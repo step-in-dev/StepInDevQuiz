@@ -1,0 +1,118 @@
+﻿using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using Avalonia;
+using Microsoft.AspNetCore.Builder;
+using StepInDev.Quiz.Hosting;
+
+namespace StepInDev.Quiz.Desktop;
+
+sealed class Program
+{
+    private const string MutexName = "StepInDev.Quiz.Desktop";
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
+        if (!createdNew)
+        {
+            return;
+        }
+
+        WebApplication? host = null;
+        var listenUrl = string.Empty;
+        var hostStatus = "Stopped";
+
+        try
+        {
+            host = QuizWebHost.Create(args, QuizHostKind.Desktop);
+            host.StartAsync().GetAwaiter().GetResult();
+            listenUrl = FormatListenUrl(QuizWebHost.GetListenAddresses(host));
+            hostStatus = "Running";
+        }
+        catch (Exception ex)
+        {
+            hostStatus = $"Failed: {ex.Message}";
+        }
+
+        try
+        {
+            BuildAvaloniaApp()
+                .AfterSetup(builder =>
+                {
+                    if (builder.Instance is App app)
+                    {
+                        app.Services = host?.Services;
+                        app.ListenUrl = listenUrl;
+                        app.HostStatus = hostStatus;
+                    }
+                })
+                .StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            if (host is not null)
+            {
+                host.StopAsync().GetAwaiter().GetResult();
+                host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+        }
+    }
+
+    public static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+#if DEBUG
+            .WithDeveloperTools()
+#endif
+            .WithInterFont()
+            .LogToTrace();
+
+    private static string FormatListenUrl(IReadOnlyCollection<string> addresses)
+    {
+        var port = QuizWebHost.DesktopListenPort;
+        foreach (var address in addresses)
+        {
+            var normalized = address
+                .Replace("*", "localhost", StringComparison.Ordinal)
+                .Replace("0.0.0.0", "localhost", StringComparison.Ordinal)
+                .Replace("[::]", "localhost", StringComparison.Ordinal);
+
+            if (Uri.TryCreate(normalized, UriKind.Absolute, out var uri))
+            {
+                port = uri.Port;
+                break;
+            }
+        }
+
+        return $"http://{GetLanIPv4()}:{port}";
+    }
+
+    private static string GetLanIPv4()
+    {
+        foreach (var networkInterface in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (networkInterface.OperationalStatus != OperationalStatus.Up)
+            {
+                continue;
+            }
+
+            if (networkInterface.NetworkInterfaceType is NetworkInterfaceType.Loopback)
+            {
+                continue;
+            }
+
+            foreach (var address in networkInterface.GetIPProperties().UnicastAddresses)
+            {
+                if (address.Address.AddressFamily == AddressFamily.InterNetwork
+                    && !IPAddress.IsLoopback(address.Address))
+                {
+                    return address.Address.ToString();
+                }
+            }
+        }
+
+        return IPAddress.Loopback.ToString();
+    }
+}

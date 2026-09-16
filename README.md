@@ -3,18 +3,19 @@
 Cross-platform school knowledge-testing application.
 
 - Product: **StepInDev Tests**
+- Code token: `StepInDev.Quiz`
 - Online application: `tests.stepindev.com` (future)
 - Local application: **StepInDev Tests Desktop**
 
-This repository currently contains the empty solution and project structure. Local classroom mode is the first target. Online mode comes later.
+This repository currently contains the solution structure for local classroom mode. Online mode comes later.
 
 ## Modes
 
-**Classroom mode:** The teacher starts a local server through a desktop GUI. Students connect from their browsers over the local network using a URL or QR code.
+**Classroom mode:** The teacher runs the Avalonia desktop app, which hosts a local HTTP server in-process. Students connect from their browsers over the LAN using the URL shown in the desktop window.
 
-**Online mode:** Teachers create and publish tests online, then share assignment links with students for remote completion.
+**Online mode:** Teachers create and publish tests in the Angular web editor, then share assignment links with students for remote completion.
 
-The same test editor and student interface are used in both modes.
+Teacher editors are separate implementations (Avalonia on desktop, Angular on the web). The student interface is the Angular app in both modes.
 
 ## Core features
 
@@ -30,33 +31,32 @@ The same test editor and student interface are used in both modes.
 
 | Layer | Stack |
 | --- | --- |
-| Frontend | Angular 22, Reactive Forms, CDK, IndexedDB, optional PWA, OpenAPI-generated API client |
-| Backend | ASP.NET Core Web API (.NET 10), OpenAPI. Serves the compiled Angular SPA in production. Shared domain and application logic for local and cloud. |
-| Desktop | Avalonia 12 launcher: starts/stops the local ASP.NET Core server, shows status, LAN address, session code, and QR code, opens the teacher UI in the system browser |
-| Persistence | SQLite locally, PostgreSQL when hosted. Repository abstractions keep application logic independent of storage. |
+| Frontend | Angular 22, Reactive Forms, CDK, IndexedDB, optional PWA, OpenAPI-generated API client. Vitest for unit tests. |
+| Backend | ASP.NET Core Web API (.NET 10), OpenAPI. Shared domain and application logic for local and cloud. |
+| Desktop | Avalonia 12 app with the teacher editor (later) and an in-process Kestrel host for students. |
+| Persistence | EF Core 10. SQLite locally, PostgreSQL when hosted. |
+| .NET tests | NUnit 4.6 |
 
 ## Architecture
 
 ```text
-Local classroom
-────────────────
-Avalonia launcher
-        │
-        ▼
-ASP.NET Core + Angular SPA
+Local classroom (one process)
+────────────────────────────
+Avalonia desktop
+  teacher UI → Application services (in-process)
+Kestrel
+  student API + student SPA (later)
         │
         ▼
       SQLite
 
-Teacher and students connect through browsers over the LAN.
-
 
 Online
 ──────
-Browser
+Angular teacher editor + student UI
    │
    ▼
-Hosted ASP.NET Core + Angular SPA
+Hosted ASP.NET Core (StepInDev.Quiz.Api)
    │
    ▼
 PostgreSQL
@@ -67,33 +67,37 @@ PostgreSQL
 ```text
 /
 ├── backend/
-│   ├── StepInDev.Tests.Api/
-│   ├── StepInDev.Tests.Application/
-│   ├── StepInDev.Tests.Domain/
-│   └── StepInDev.Tests.Infrastructure/
+│   ├── StepInDev.Quiz.Api/
+│   ├── StepInDev.Quiz.Application/
+│   ├── StepInDev.Quiz.Domain/
+│   ├── StepInDev.Quiz.Hosting/
+│   └── StepInDev.Quiz.Infrastructure/
 │
 ├── frontend/
-│   └── stepindev-tests-web/
+│   └── stepindev-quiz-web/
 │
 ├── desktop/
-│   └── StepInDev.Tests.Launcher/
+│   └── StepInDev.Quiz.Desktop/
 │
 ├── tests/
-│   ├── StepInDev.Tests.UnitTests/
-│   └── StepInDev.Tests.IntegrationTests/
+│   ├── StepInDev.Quiz.Application.Tests/
+│   └── StepInDev.Quiz.Api.Tests/
 │
-├── StepInDev.Tests.sln
+├── StepInDev.Quiz.sln
 └── README.md
 ```
 
 | Project | Role |
 | --- | --- |
-| `StepInDev.Tests.Domain` | Entities and domain rules |
-| `StepInDev.Tests.Application` | Use cases, independent of storage and UI |
-| `StepInDev.Tests.Infrastructure` | SQLite / PostgreSQL, repositories |
-| `StepInDev.Tests.Api` | HTTP API and OpenAPI; serves the SPA in production |
-| `stepindev-tests-web` | Teacher editor and student UI |
-| `StepInDev.Tests.Launcher` | Desktop host for classroom mode |
+| `StepInDev.Quiz.Domain` | Entities and domain rules |
+| `StepInDev.Quiz.Application` | Use cases, independent of storage and UI |
+| `StepInDev.Quiz.Infrastructure` | EF Core, SQLite / PostgreSQL |
+| `StepInDev.Quiz.Hosting` | Shared Kestrel composition (desktop and cloud) |
+| `StepInDev.Quiz.Api` | Cloud HTTP entry point; serves the SPA in production |
+| `stepindev-quiz-web` | Student UI and the online teacher editor |
+| `StepInDev.Quiz.Desktop` | Classroom teacher app; hosts Kestrel in-process |
+| `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
+| `StepInDev.Quiz.Api.Tests` | NUnit HTTP/host integration tests |
 
 ## Prerequisites
 
@@ -105,20 +109,28 @@ PostgreSQL
 Restore and build .NET:
 
 ```bash
-dotnet restore StepInDev.Tests.sln
-dotnet build StepInDev.Tests.sln
-dotnet test StepInDev.Tests.sln
+dotnet restore StepInDev.Quiz.sln
+dotnet build StepInDev.Quiz.sln
+dotnet test StepInDev.Quiz.sln
 ```
 
 Angular:
 
 ```bash
-cd frontend/stepindev-tests-web
+cd frontend/stepindev-quiz-web
 npm start
 ```
 
-Desktop launcher:
+Desktop (classroom host):
 
 ```bash
-dotnet run --project desktop/StepInDev.Tests.Launcher
+dotnet run --project desktop/StepInDev.Quiz.Desktop
+```
+
+The window shows the listen URL. Students can call `GET /health` on that host.
+
+API (cloud / local HTTP):
+
+```bash
+dotnet run --project backend/StepInDev.Quiz.Api
 ```

@@ -1,0 +1,112 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using StepInDev.Quiz.Infrastructure.Persistence;
+
+namespace StepInDev.Quiz.Hosting;
+
+public static class QuizWebHost
+{
+    public const int DesktopListenPort = 5080;
+
+    public static WebApplication Create(string[] args, QuizHostKind kind)
+    {
+        var builder = kind == QuizHostKind.Desktop
+            ? WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                Args = args,
+                ContentRootPath = AppContext.BaseDirectory
+            })
+            : WebApplication.CreateBuilder(args);
+
+        if (kind == QuizHostKind.Desktop)
+        {
+            builder.WebHost.UseUrls($"http://0.0.0.0:{DesktopListenPort}");
+        }
+
+        AddQuizServices(builder, kind);
+
+        var app = builder.Build();
+        ConfigurePipeline(app, kind);
+        MigrateDatabase(app);
+        return app;
+    }
+
+    public static void Run(string[] args, QuizHostKind kind) => Create(args, kind).Run();
+
+    public static IReadOnlyCollection<string> GetListenAddresses(WebApplication app)
+    {
+        var addresses = app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()
+            ?.Addresses;
+
+        return addresses is null ? [] : [.. addresses];
+    }
+
+    private static void AddQuizServices(WebApplicationBuilder builder, QuizHostKind kind)
+    {
+        builder.Services.AddControllers()
+            .AddApplicationPart(typeof(QuizWebHost).Assembly);
+
+        builder.Services.AddOpenApi();
+
+        var (provider, connectionString) = ResolveDatabase(builder, kind);
+        builder.Services.AddQuizDbContext(provider, connectionString);
+    }
+
+    private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)
+    {
+        if (kind == QuizHostKind.Cloud)
+        {
+            app.UseHttpsRedirection();
+        }
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+        }
+
+        var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+        if (Directory.Exists(wwwroot))
+        {
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
+        }
+
+        app.UseAuthorization();
+        app.MapControllers();
+    }
+
+    private static void MigrateDatabase(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
+        QuizDatabase.Migrate(db);
+    }
+
+    private static (QuizDatabaseProvider Provider, string ConnectionString) ResolveDatabase(
+        WebApplicationBuilder builder,
+        QuizHostKind kind)
+    {
+        if (kind == QuizHostKind.Desktop)
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "StepInDev",
+                "Quiz");
+            Directory.CreateDirectory(directory);
+            return (QuizDatabaseProvider.Sqlite, $"Data Source={Path.Combine(directory, "quiz.db")}");
+        }
+
+        var connectionString = builder.Configuration.GetConnectionString("Quiz")
+            ?? throw new InvalidOperationException("Connection string 'Quiz' is not configured.");
+
+        return builder.Environment.IsDevelopment()
+            ? (QuizDatabaseProvider.Sqlite, connectionString)
+            : (QuizDatabaseProvider.Postgres, connectionString);
+    }
+}

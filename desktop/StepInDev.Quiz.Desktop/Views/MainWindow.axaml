@@ -1,0 +1,31 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="StepInDev.Quiz.Desktop.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="StepInDev Tests Desktop"
+        Width="640"
+        Height="360">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <StackPanel HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="12">
+        <TextBlock Text="StepInDev Tests Desktop"
+                   FontSize="22"
+                   HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding HostStatus}"
+                   HorizontalAlignment="Center" />
+        <TextBox Text="{Binding ListenUrl}"
+                 IsReadOnly="True"
+                 MinWidth="360"
+                 PlaceholderText="Listen URL" />
+    </StackPanel>
+</Window>

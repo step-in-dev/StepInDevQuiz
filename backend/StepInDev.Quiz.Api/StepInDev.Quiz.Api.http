@@ -1,0 +1,3 @@
+@StepInDev.Quiz.Api_HostAddress = http://localhost:5279
+
+GET {{StepInDev.Quiz.Api_HostAddress}}/health
