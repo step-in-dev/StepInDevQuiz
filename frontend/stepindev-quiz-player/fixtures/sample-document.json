@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "id": "sample-algebra",
+  "version": 1,
+  "title": "Sample algebra check",
+  "questions": [
+    {
+      "id": "q-sum",
+      "prompt": "What is 2 + 2?",
+      "type": "single-choice",
+      "choices": [
+        { "id": "a", "text": "3" },
+        { "id": "b", "text": "4" },
+        { "id": "c", "text": "5" }
+      ]
+    },
+    {
+      "id": "q-product",
+      "prompt": "What is 3 × 3?",
+      "type": "single-choice",
+      "choices": [
+        { "id": "a", "text": "6" },
+        { "id": "b", "text": "9" },
+        { "id": "c", "text": "12" }
+      ]
+    }
+  ]
+}
