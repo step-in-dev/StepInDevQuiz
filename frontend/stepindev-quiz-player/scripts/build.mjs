@@ -1,0 +1,49 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+
+mkdirSync(dist, { recursive: true });
+
+await esbuild.build({
+  absWorkingDir: root,
+  entryPoints: ['src/main.ts'],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2022'],
+  outfile: 'dist/player.iife.js',
+  minify: true,
+  legalComments: 'none',
+});
+
+await esbuild.build({
+  absWorkingDir: root,
+  entryPoints: ['src/compile-html.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: ['es2022'],
+  outfile: 'dist/compile-html.mjs',
+  legalComments: 'none',
+});
+
+const { compileOfflineHtml, compilePlayerTemplate } = await import(
+  join(root, 'dist/compile-html.mjs')
+);
+const playerScript = readFileSync(join(dist, 'player.iife.js'), 'utf8');
+if (/\bimport\s+|^\s*export\s+/m.test(playerScript)) {
+  throw new Error('Player bundle must be a classic IIFE without ESM import/export.');
+}
+
+writeFileSync(join(dist, 'player.template.html'), compilePlayerTemplate(playerScript));
+
+const sampleDocument = JSON.parse(
+  readFileSync(join(root, 'fixtures/sample-document.json'), 'utf8'),
+);
+writeFileSync(join(dist, 'sample.html'), compileOfflineHtml(playerScript, sampleDocument));
+
+console.log('Wrote dist/player.iife.js, dist/player.template.html, and dist/sample.html');
