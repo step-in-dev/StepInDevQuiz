@@ -54,10 +54,28 @@ sealed class Program
         {
             if (host is not null)
             {
-                host.StopAsync().GetAwaiter().GetResult();
-                host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                StopHost(host);
             }
         }
+    }
+
+    private static void StopHost(WebApplication host)
+    {
+        // The desktop lifetime leaves Avalonia's synchronization context on this
+        // thread. Blocking on shutdown here deadlocks: Kestrel posts its stop
+        // continuation back to that context, and the context can only run on
+        // this thread.
+        Task.Run(async () =>
+        {
+            try
+            {
+                await host.StopAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await host.DisposeAsync().ConfigureAwait(false);
+            }
+        }).GetAwaiter().GetResult();
     }
 
     public static AppBuilder BuildAvaloniaApp()
