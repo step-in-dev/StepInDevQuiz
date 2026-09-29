@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -60,6 +61,7 @@ public sealed class QuizDraftServiceTests
                 new QuestionDraft(
                     questionId,
                     "What is 2 + 2?",
+                    QuestionType.SingleChoice,
                     [
                         new ChoiceDraft(correctId, "4", true),
                         new ChoiceDraft(otherId, "5", false)
@@ -73,11 +75,51 @@ public sealed class QuizDraftServiceTests
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
         Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
         Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 2 + 2?"));
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
         Assert.That(loaded.Questions[0].Choices, Has.Count.EqualTo(2));
         Assert.That(loaded.Questions[0].Choices[0].Id, Is.EqualTo(correctId));
         Assert.That(loaded.Questions[0].Choices[0].IsCorrect, Is.True);
         Assert.That(loaded.Questions[0].Choices[1].Id, Is.EqualTo(otherId));
         Assert.That(loaded.Questions[0].Choices[1].IsCorrect, Is.False);
+    }
+
+    [Test]
+    public async Task SaveAndGet_RoundTripMultipleChoiceAnswerKey()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var questionId = Guid.NewGuid();
+        var firstCorrectId = Guid.NewGuid();
+        var secondCorrectId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+        var draft = new QuizDraft(
+            id,
+            "Languages",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Which are vowels?",
+                    QuestionType.MultipleChoice,
+                    [
+                        new ChoiceDraft(firstCorrectId, "A", true),
+                        new ChoiceDraft(secondCorrectId, "E", true),
+                        new ChoiceDraft(otherId, "B", false)
+                    ])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.MultipleChoice));
+        Assert.That(loaded.Questions[0].Choices, Has.Count.EqualTo(3));
+        Assert.That(loaded.Questions[0].Choices[0].IsCorrect, Is.True);
+        Assert.That(loaded.Questions[0].Choices[1].IsCorrect, Is.True);
+        Assert.That(loaded.Questions[0].Choices[2].IsCorrect, Is.False);
     }
 
     [Test]

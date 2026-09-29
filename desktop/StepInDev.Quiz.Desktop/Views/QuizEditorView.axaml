@@ -56,6 +56,17 @@
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          MinHeight="48" />
+                                <TextBlock Text="Type" />
+                                <ComboBox ItemsSource="{Binding TypeOptions}"
+                                          SelectedItem="{Binding SelectedTypeOption}"
+                                          HorizontalAlignment="Left"
+                                          MinWidth="180">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:QuestionTypeOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <TextBlock Text="Choices" />
                                 <ItemsControl ItemsSource="{Binding Choices}">
                                     <ItemsControl.ItemsPanel>
@@ -67,9 +78,15 @@
                                         <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
                                                   ColumnSpacing="8">
-                                                <RadioButton GroupName="{Binding Question.GroupName}"
-                                                             IsChecked="{Binding IsCorrect}"
-                                                             VerticalAlignment="Center" />
+                                                <Panel>
+                                                    <RadioButton GroupName="{Binding RadioGroupName}"
+                                                                 IsVisible="{Binding Question.IsSingleChoice}"
+                                                                 IsChecked="{Binding IsCorrect}"
+                                                                 VerticalAlignment="Center" />
+                                                    <CheckBox IsVisible="{Binding Question.IsMultipleChoice}"
+                                                              IsChecked="{Binding IsCorrect}"
+                                                              VerticalAlignment="Center" />
+                                                </Panel>
                                                 <TextBox Grid.Column="1"
                                                          Text="{Binding Text}"
                                                          PlaceholderText="Choice text" />

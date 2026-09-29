@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -73,6 +74,7 @@ public sealed class EfQuizRepositoryTests
                 new QuestionDraft(
                     questionId,
                     "What is 2 + 2?",
+                    QuestionType.SingleChoice,
                     [
                         new ChoiceDraft(correctId, "4", true),
                         new ChoiceDraft(otherId, "5", false)

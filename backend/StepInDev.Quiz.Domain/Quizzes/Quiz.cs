@@ -82,29 +82,49 @@ public sealed class Quiz
                 throw new InvalidQuizException($"Duplicate question id '{question.Id}'.");
             }
 
-            var correctCount = 0;
-            foreach (var choice in question.Choices)
+            EnsureCorrectChoiceCount(question, CountCorrectChoices(question, choiceIds));
+        }
+    }
+
+    private static int CountCorrectChoices(Question question, HashSet<Guid> choiceIds)
+    {
+        var correctCount = 0;
+        foreach (var choice in question.Choices)
+        {
+            if (choice.Id == Guid.Empty)
             {
-                if (choice.Id == Guid.Empty)
-                {
-                    throw new InvalidQuizException("Choice id is required.");
-                }
-
-                if (!choiceIds.Add(choice.Id))
-                {
-                    throw new InvalidQuizException($"Duplicate choice id '{choice.Id}'.");
-                }
-
-                if (choice.IsCorrect)
-                {
-                    correctCount++;
-                }
+                throw new InvalidQuizException("Choice id is required.");
             }
 
-            if (correctCount > 1)
+            if (!choiceIds.Add(choice.Id))
             {
-                throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
+                throw new InvalidQuizException($"Duplicate choice id '{choice.Id}'.");
             }
+
+            if (choice.IsCorrect)
+            {
+                correctCount++;
+            }
+        }
+
+        return correctCount;
+    }
+
+    private static void EnsureCorrectChoiceCount(Question question, int correctCount)
+    {
+        switch (question.Type)
+        {
+            case QuestionType.SingleChoice:
+                if (correctCount > 1)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
+                }
+
+                break;
+            case QuestionType.MultipleChoice:
+                break;
+            default:
+                throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
         }
     }
 }

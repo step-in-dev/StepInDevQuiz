@@ -2,17 +2,21 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
+public sealed record QuestionTypeOption(QuestionType Type, string Label);
+
 public partial class QuestionEditorViewModel : ViewModelBase
 {
-    private QuestionEditorViewModel(QuizEditorViewModel editor, Guid id, string prompt)
+    private QuestionEditorViewModel(QuizEditorViewModel editor, Guid id, string prompt, QuestionType type)
     {
         Editor = editor;
         Id = id;
         GroupName = id.ToString("N");
         Prompt = prompt;
+        Type = type;
     }
 
     public QuizEditorViewModel Editor { get; }
@@ -21,14 +25,42 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public string GroupName { get; }
 
+    public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
+    [
+        new(QuestionType.SingleChoice, "Single choice"),
+        new(QuestionType.MultipleChoice, "Multiple choice")
+    ];
+
     [ObservableProperty]
     public partial string Prompt { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedTypeOption))]
+    [NotifyPropertyChangedFor(nameof(IsSingleChoice))]
+    [NotifyPropertyChangedFor(nameof(IsMultipleChoice))]
+    public partial QuestionType Type { get; set; }
+
+    public QuestionTypeOption SelectedTypeOption
+    {
+        get => TypeOptions.First(option => option.Type == Type);
+        set
+        {
+            if (value is not null)
+            {
+                Type = value.Type;
+            }
+        }
+    }
+
+    public bool IsSingleChoice => Type == QuestionType.SingleChoice;
+
+    public bool IsMultipleChoice => Type == QuestionType.MultipleChoice;
 
     public ObservableCollection<ChoiceEditorViewModel> Choices { get; } = [];
 
     public static QuestionEditorViewModel CreateNew(QuizEditorViewModel editor)
     {
-        var question = new QuestionEditorViewModel(editor, Guid.NewGuid(), string.Empty);
+        var question = new QuestionEditorViewModel(editor, Guid.NewGuid(), string.Empty, QuestionType.SingleChoice);
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         return question;
@@ -36,7 +68,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public static QuestionEditorViewModel FromDraft(QuizEditorViewModel editor, QuestionDraft draft)
     {
-        var question = new QuestionEditorViewModel(editor, draft.Id, draft.Prompt);
+        var question = new QuestionEditorViewModel(editor, draft.Id, draft.Prompt, draft.Type);
         foreach (var choice in draft.Choices)
         {
             question.Choices.Add(ChoiceEditorViewModel.FromDraft(question, choice));
@@ -50,6 +82,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         return new QuestionDraft(
             Id,
             Prompt ?? string.Empty,
+            Type,
             Choices.Select(choice => choice.ToDraft()).ToList());
     }
 
@@ -100,12 +133,51 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     internal void SelectCorrect(ChoiceEditorViewModel selected)
     {
+        if (Type != QuestionType.SingleChoice)
+        {
+            return;
+        }
+
         foreach (var choice in Choices)
         {
             var isSelected = ReferenceEquals(choice, selected);
             if (choice.IsCorrect != isSelected)
             {
                 choice.IsCorrect = isSelected;
+            }
+        }
+    }
+
+    partial void OnTypeChanged(QuestionType value)
+    {
+        if (value == QuestionType.SingleChoice)
+        {
+            CollapseToSingleCorrectChoice();
+        }
+
+        foreach (var choice in Choices)
+        {
+            choice.NotifyRadioGroupNameChanged();
+        }
+    }
+
+    private void CollapseToSingleCorrectChoice()
+    {
+        var kept = false;
+        foreach (var choice in Choices)
+        {
+            if (!choice.IsCorrect)
+            {
+                continue;
+            }
+
+            if (kept)
+            {
+                choice.IsCorrect = false;
+            }
+            else
+            {
+                kept = true;
             }
         }
     }

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -16,6 +17,8 @@ public partial class ChoiceEditorViewModel : ViewModelBase
     public QuestionEditorViewModel Question { get; }
 
     public Guid Id { get; }
+
+    public string RadioGroupName => Question.IsSingleChoice ? Question.GroupName : Id.ToString("N");
 
     [ObservableProperty]
     public partial string Text { get; set; } = string.Empty;
@@ -38,9 +41,14 @@ public partial class ChoiceEditorViewModel : ViewModelBase
         return new ChoiceDraft(Id, Text ?? string.Empty, IsCorrect);
     }
 
+    internal void NotifyRadioGroupNameChanged()
+    {
+        OnPropertyChanged(nameof(RadioGroupName));
+    }
+
     partial void OnIsCorrectChanged(bool value)
     {
-        if (value)
+        if (value && Question.Type == QuestionType.SingleChoice)
         {
             Question.SelectCorrect(this);
         }

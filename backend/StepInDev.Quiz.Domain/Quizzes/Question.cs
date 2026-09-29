@@ -18,7 +18,7 @@ public sealed class Question
 
     public IReadOnlyList<Choice> Choices => _choices;
 
-    public static Question Create(Guid id, string prompt, IReadOnlyList<Choice> choices)
+    public static Question Create(Guid id, string prompt, QuestionType type, IReadOnlyList<Choice> choices)
     {
         if (id == Guid.Empty)
         {
@@ -31,7 +31,7 @@ public sealed class Question
         {
             Id = id,
             Prompt = prompt ?? string.Empty,
-            Type = QuestionType.SingleChoice
+            Type = type
         };
         question.ReplaceChoices(choices);
         return question;
@@ -40,7 +40,7 @@ public sealed class Question
     internal void ReplaceWith(Question incoming, int order)
     {
         Prompt = incoming.Prompt;
-        Type = QuestionType.SingleChoice;
+        Type = incoming.Type;
         Order = order;
         ReplaceChoices(incoming.Choices);
     }

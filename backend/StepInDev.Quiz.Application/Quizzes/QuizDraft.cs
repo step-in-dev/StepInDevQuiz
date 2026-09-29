@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Domain.Quizzes;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record QuizSummary(Guid Id, string Title, DateTimeOffset UpdatedAt);
@@ -12,6 +14,7 @@ public sealed record QuizDraft(
 public sealed record QuestionDraft(
     Guid Id,
     string Prompt,
+    QuestionType Type,
     IReadOnlyList<ChoiceDraft> Choices);
 
 public sealed record ChoiceDraft(

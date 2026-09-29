@@ -41,7 +41,7 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
         var correct = Choice.Create(Guid.NewGuid(), "4", true);
         var other = Choice.Create(Guid.NewGuid(), "5", false);
-        var question = Question.Create(Guid.NewGuid(), "What is 2 + 2?", [correct, other]);
+        var question = Question.Create(Guid.NewGuid(), "What is 2 + 2?", QuestionType.SingleChoice, [correct, other]);
 
         quiz.ReplaceContent("Arithmetic", [question], time.UtcNow);
 
@@ -57,8 +57,8 @@ public sealed class QuizTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
         var sharedId = Guid.NewGuid();
-        var first = Question.Create(sharedId, "One", [Choice.Create(Guid.NewGuid(), "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
-        var second = Question.Create(sharedId, "Two", [Choice.Create(Guid.NewGuid(), "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+        var first = Question.Create(sharedId, "One", QuestionType.SingleChoice, [Choice.Create(Guid.NewGuid(), "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(sharedId, "Two", QuestionType.SingleChoice, [Choice.Create(Guid.NewGuid(), "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
 
@@ -71,8 +71,8 @@ public sealed class QuizTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
         var sharedChoiceId = Guid.NewGuid();
-        var first = Question.Create(Guid.NewGuid(), "One", [Choice.Create(sharedChoiceId, "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
-        var second = Question.Create(Guid.NewGuid(), "Two", [Choice.Create(sharedChoiceId, "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+        var first = Question.Create(Guid.NewGuid(), "One", QuestionType.SingleChoice, [Choice.Create(sharedChoiceId, "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(Guid.NewGuid(), "Two", QuestionType.SingleChoice, [Choice.Create(sharedChoiceId, "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
 
         Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
     }
@@ -85,6 +85,7 @@ public sealed class QuizTests
         var question = Question.Create(
             Guid.NewGuid(),
             "Pick one",
+            QuestionType.SingleChoice,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", true)]);
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
@@ -102,6 +103,7 @@ public sealed class QuizTests
         var first = Question.Create(
             questionId,
             "Old prompt",
+            QuestionType.SingleChoice,
             [Choice.Create(choiceId, "Old", false), Choice.Create(Guid.NewGuid(), "Other", false)]);
         quiz.ReplaceContent("Old", [first], time.UtcNow);
         var originalQuestion = quiz.Questions[0];
@@ -109,6 +111,7 @@ public sealed class QuizTests
         var updated = Question.Create(
             questionId,
             "New prompt",
+            QuestionType.SingleChoice,
             [Choice.Create(choiceId, "New", true), Choice.Create(Guid.NewGuid(), "Else", false)]);
         quiz.ReplaceContent("New", [updated], time.UtcNow.AddMinutes(1));
 
@@ -117,5 +120,53 @@ public sealed class QuizTests
         Assert.That(quiz.Questions[0].Choices[0].Id, Is.EqualTo(choiceId));
         Assert.That(quiz.Questions[0].Choices[0].Text, Is.EqualTo("New"));
         Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
+    }
+
+    [Test]
+    public void ReplaceContent_AllowsTwoCorrectChoicesForMultipleChoice()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick any",
+            QuestionType.MultipleChoice,
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", true)]);
+
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.MultipleChoice));
+        Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
+        Assert.That(quiz.Questions[0].Choices[1].IsCorrect, Is.True);
+    }
+
+    [Test]
+    public void ReplaceContent_ChangesTypeInPlace()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var questionId = Guid.NewGuid();
+        var firstChoiceId = Guid.NewGuid();
+        var secondChoiceId = Guid.NewGuid();
+        var first = Question.Create(
+            questionId,
+            "Pick one",
+            QuestionType.SingleChoice,
+            [Choice.Create(firstChoiceId, "A", true), Choice.Create(secondChoiceId, "B", false)]);
+        quiz.ReplaceContent("Title", [first], time.UtcNow);
+        var originalQuestion = quiz.Questions[0];
+
+        var updated = Question.Create(
+            questionId,
+            "Pick any",
+            QuestionType.MultipleChoice,
+            [Choice.Create(firstChoiceId, "A", true), Choice.Create(secondChoiceId, "B", true)]);
+        quiz.ReplaceContent("Title", [updated], time.UtcNow.AddMinutes(1));
+
+        Assert.That(quiz.Questions[0], Is.SameAs(originalQuestion));
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.MultipleChoice));
+        Assert.That(quiz.Questions[0].Prompt, Is.EqualTo("Pick any"));
+        Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
+        Assert.That(quiz.Questions[0].Choices[1].IsCorrect, Is.True);
     }
 }

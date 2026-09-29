@@ -60,6 +60,7 @@ public sealed class QuizDraftService : IQuizDraftService
         return new QuestionDraft(
             question.Id,
             question.Prompt,
+            question.Type,
             question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceDraft(choice.Id, choice.Text, choice.IsCorrect)).ToList());
     }
 
@@ -71,6 +72,7 @@ public sealed class QuizDraftService : IQuizDraftService
             .Select(draft => Question.Create(
                 draft.Id,
                 draft.Prompt,
+                draft.Type,
                 draft.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect)).ToList()))
             .ToList();
     }
