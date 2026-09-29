@@ -82,7 +82,43 @@ public sealed class Quiz
                 throw new InvalidQuizException($"Duplicate question id '{question.Id}'.");
             }
 
-            EnsureCorrectChoiceCount(question, CountCorrectChoices(question, choiceIds));
+            EnsureQuestionContent(question, choiceIds);
+        }
+    }
+
+    private static void EnsureQuestionContent(Question question, HashSet<Guid> choiceIds)
+    {
+        switch (question.Type)
+        {
+            case QuestionType.SingleChoice:
+                EnsureEmptyAcceptedAnswer(question);
+                if (CountCorrectChoices(question, choiceIds) > 1)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
+                }
+
+                break;
+            case QuestionType.MultipleChoice:
+                EnsureEmptyAcceptedAnswer(question);
+                CountCorrectChoices(question, choiceIds);
+                break;
+            case QuestionType.OpenText:
+                if (question.Choices.Count > 0)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' has choices.");
+                }
+
+                break;
+            default:
+                throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
+        }
+    }
+
+    private static void EnsureEmptyAcceptedAnswer(Question question)
+    {
+        if (question.AcceptedAnswer.Length > 0)
+        {
+            throw new InvalidQuizException($"Question '{question.Id}' has an accepted answer.");
         }
     }
 
@@ -108,23 +144,5 @@ public sealed class Quiz
         }
 
         return correctCount;
-    }
-
-    private static void EnsureCorrectChoiceCount(Question question, int correctCount)
-    {
-        switch (question.Type)
-        {
-            case QuestionType.SingleChoice:
-                if (correctCount > 1)
-                {
-                    throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
-                }
-
-                break;
-            case QuestionType.MultipleChoice:
-                break;
-            default:
-                throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
-        }
     }
 }

@@ -67,8 +67,10 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <TextBlock Text="Choices" />
-                                <ItemsControl ItemsSource="{Binding Choices}">
+                                <TextBlock Text="Choices"
+                                           IsVisible="{Binding IsChoiceQuestion}" />
+                                <ItemsControl ItemsSource="{Binding Choices}"
+                                              IsVisible="{Binding IsChoiceQuestion}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Spacing="8" />
@@ -108,7 +110,16 @@
                                 </ItemsControl>
                                 <Button Content="Add choice"
                                         Command="{Binding AddChoiceCommand}"
+                                        IsVisible="{Binding IsChoiceQuestion}"
                                         HorizontalAlignment="Left" />
+                                <TextBlock Text="Accepted answer"
+                                           IsVisible="{Binding IsOpenText}" />
+                                <TextBox Text="{Binding AcceptedAnswer}"
+                                         IsVisible="{Binding IsOpenText}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         MinHeight="48"
+                                         PlaceholderText="Accepted answer" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

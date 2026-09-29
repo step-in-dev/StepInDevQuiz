@@ -41,7 +41,7 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
         var correct = Choice.Create(Guid.NewGuid(), "4", true);
         var other = Choice.Create(Guid.NewGuid(), "5", false);
-        var question = Question.Create(Guid.NewGuid(), "What is 2 + 2?", QuestionType.SingleChoice, [correct, other]);
+        var question = Question.Create(Guid.NewGuid(), "What is 2 + 2?", QuestionType.SingleChoice, string.Empty, [correct, other]);
 
         quiz.ReplaceContent("Arithmetic", [question], time.UtcNow);
 
@@ -57,8 +57,8 @@ public sealed class QuizTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
         var sharedId = Guid.NewGuid();
-        var first = Question.Create(sharedId, "One", QuestionType.SingleChoice, [Choice.Create(Guid.NewGuid(), "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
-        var second = Question.Create(sharedId, "Two", QuestionType.SingleChoice, [Choice.Create(Guid.NewGuid(), "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+        var first = Question.Create(sharedId, "One", QuestionType.SingleChoice, string.Empty, [Choice.Create(Guid.NewGuid(), "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(sharedId, "Two", QuestionType.SingleChoice, string.Empty, [Choice.Create(Guid.NewGuid(), "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
 
@@ -71,8 +71,8 @@ public sealed class QuizTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
         var sharedChoiceId = Guid.NewGuid();
-        var first = Question.Create(Guid.NewGuid(), "One", QuestionType.SingleChoice, [Choice.Create(sharedChoiceId, "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
-        var second = Question.Create(Guid.NewGuid(), "Two", QuestionType.SingleChoice, [Choice.Create(sharedChoiceId, "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+        var first = Question.Create(Guid.NewGuid(), "One", QuestionType.SingleChoice, string.Empty, [Choice.Create(sharedChoiceId, "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(Guid.NewGuid(), "Two", QuestionType.SingleChoice, string.Empty, [Choice.Create(sharedChoiceId, "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
 
         Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
     }
@@ -86,6 +86,7 @@ public sealed class QuizTests
             Guid.NewGuid(),
             "Pick one",
             QuestionType.SingleChoice,
+            string.Empty,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", true)]);
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
@@ -104,6 +105,7 @@ public sealed class QuizTests
             questionId,
             "Old prompt",
             QuestionType.SingleChoice,
+            string.Empty,
             [Choice.Create(choiceId, "Old", false), Choice.Create(Guid.NewGuid(), "Other", false)]);
         quiz.ReplaceContent("Old", [first], time.UtcNow);
         var originalQuestion = quiz.Questions[0];
@@ -112,6 +114,7 @@ public sealed class QuizTests
             questionId,
             "New prompt",
             QuestionType.SingleChoice,
+            string.Empty,
             [Choice.Create(choiceId, "New", true), Choice.Create(Guid.NewGuid(), "Else", false)]);
         quiz.ReplaceContent("New", [updated], time.UtcNow.AddMinutes(1));
 
@@ -131,6 +134,7 @@ public sealed class QuizTests
             Guid.NewGuid(),
             "Pick any",
             QuestionType.MultipleChoice,
+            string.Empty,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", true)]);
 
         quiz.ReplaceContent("Title", [question], time.UtcNow);
@@ -152,6 +156,7 @@ public sealed class QuizTests
             questionId,
             "Pick one",
             QuestionType.SingleChoice,
+            string.Empty,
             [Choice.Create(firstChoiceId, "A", true), Choice.Create(secondChoiceId, "B", false)]);
         quiz.ReplaceContent("Title", [first], time.UtcNow);
         var originalQuestion = quiz.Questions[0];
@@ -160,6 +165,7 @@ public sealed class QuizTests
             questionId,
             "Pick any",
             QuestionType.MultipleChoice,
+            string.Empty,
             [Choice.Create(firstChoiceId, "A", true), Choice.Create(secondChoiceId, "B", true)]);
         quiz.ReplaceContent("Title", [updated], time.UtcNow.AddMinutes(1));
 
@@ -168,5 +174,88 @@ public sealed class QuizTests
         Assert.That(quiz.Questions[0].Prompt, Is.EqualTo("Pick any"));
         Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
         Assert.That(quiz.Questions[0].Choices[1].IsCorrect, Is.True);
+    }
+
+    [Test]
+    public void ReplaceContent_AllowsOpenTextAcceptedAnswer()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Capital of France?",
+            QuestionType.OpenText,
+            "Paris",
+            []);
+
+        quiz.ReplaceContent("Geography", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(quiz.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
+        Assert.That(quiz.Questions[0].Choices, Is.Empty);
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsChoicesOnOpenText()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Capital of France?",
+            QuestionType.OpenText,
+            "Paris",
+            [Choice.Create(Guid.NewGuid(), "Paris", true)]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has choices"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsAcceptedAnswerOnSingleChoice()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            QuestionType.SingleChoice,
+            "A",
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+    }
+
+    [Test]
+    public void ReplaceContent_ChangesTypeToOpenTextInPlace()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var questionId = Guid.NewGuid();
+        var first = Question.Create(
+            questionId,
+            "Pick one",
+            QuestionType.SingleChoice,
+            string.Empty,
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)]);
+        quiz.ReplaceContent("Title", [first], time.UtcNow);
+        var originalQuestion = quiz.Questions[0];
+
+        var updated = Question.Create(
+            questionId,
+            "Capital of France?",
+            QuestionType.OpenText,
+            "Paris",
+            []);
+        quiz.ReplaceContent("Title", [updated], time.UtcNow.AddMinutes(1));
+
+        Assert.That(quiz.Questions[0], Is.SameAs(originalQuestion));
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(quiz.Questions[0].Prompt, Is.EqualTo("Capital of France?"));
+        Assert.That(quiz.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
+        Assert.That(quiz.Questions[0].Choices, Is.Empty);
     }
 }

@@ -62,6 +62,7 @@ public sealed class QuizDraftServiceTests
                     questionId,
                     "What is 2 + 2?",
                     QuestionType.SingleChoice,
+                    string.Empty,
                     [
                         new ChoiceDraft(correctId, "4", true),
                         new ChoiceDraft(otherId, "5", false)
@@ -76,6 +77,7 @@ public sealed class QuizDraftServiceTests
         Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
         Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 2 + 2?"));
         Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(loaded.Questions[0].AcceptedAnswer, Is.Empty);
         Assert.That(loaded.Questions[0].Choices, Has.Count.EqualTo(2));
         Assert.That(loaded.Questions[0].Choices[0].Id, Is.EqualTo(correctId));
         Assert.That(loaded.Questions[0].Choices[0].IsCorrect, Is.True);
@@ -104,6 +106,7 @@ public sealed class QuizDraftServiceTests
                     questionId,
                     "Which are vowels?",
                     QuestionType.MultipleChoice,
+                    string.Empty,
                     [
                         new ChoiceDraft(firstCorrectId, "A", true),
                         new ChoiceDraft(secondCorrectId, "E", true),
@@ -120,6 +123,66 @@ public sealed class QuizDraftServiceTests
         Assert.That(loaded.Questions[0].Choices[0].IsCorrect, Is.True);
         Assert.That(loaded.Questions[0].Choices[1].IsCorrect, Is.True);
         Assert.That(loaded.Questions[0].Choices[2].IsCorrect, Is.False);
+    }
+
+    [Test]
+    public async Task SaveAndGet_RoundTripOpenTextAnswerKey()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var questionId = Guid.NewGuid();
+        var draft = new QuizDraft(
+            id,
+            "Geography",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Capital of France?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(loaded.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
+        Assert.That(loaded.Questions[0].Choices, Is.Empty);
+    }
+
+    [Test]
+    public async Task SaveAndGet_RoundTripOpenTextEmptyAcceptedAnswer()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var draft = new QuizDraft(
+            id,
+            "Writing",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Describe your day.",
+                    QuestionType.OpenText,
+                    string.Empty,
+                    [])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(loaded.Questions[0].AcceptedAnswer, Is.Empty);
+        Assert.That(loaded.Questions[0].Choices, Is.Empty);
     }
 
     [Test]

@@ -10,13 +10,14 @@ public sealed record QuestionTypeOption(QuestionType Type, string Label);
 
 public partial class QuestionEditorViewModel : ViewModelBase
 {
-    private QuestionEditorViewModel(QuizEditorViewModel editor, Guid id, string prompt, QuestionType type)
+    private QuestionEditorViewModel(QuizEditorViewModel editor, Guid id, string prompt, QuestionType type, string acceptedAnswer)
     {
         Editor = editor;
         Id = id;
         GroupName = id.ToString("N");
         Prompt = prompt;
         Type = type;
+        AcceptedAnswer = acceptedAnswer;
     }
 
     public QuizEditorViewModel Editor { get; }
@@ -28,16 +29,22 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
     [
         new(QuestionType.SingleChoice, "Single choice"),
-        new(QuestionType.MultipleChoice, "Multiple choice")
+        new(QuestionType.MultipleChoice, "Multiple choice"),
+        new(QuestionType.OpenText, "Open question")
     ];
 
     [ObservableProperty]
     public partial string Prompt { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string AcceptedAnswer { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedTypeOption))]
     [NotifyPropertyChangedFor(nameof(IsSingleChoice))]
     [NotifyPropertyChangedFor(nameof(IsMultipleChoice))]
+    [NotifyPropertyChangedFor(nameof(IsOpenText))]
+    [NotifyPropertyChangedFor(nameof(IsChoiceQuestion))]
     public partial QuestionType Type { get; set; }
 
     public QuestionTypeOption SelectedTypeOption
@@ -56,11 +63,15 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public bool IsMultipleChoice => Type == QuestionType.MultipleChoice;
 
+    public bool IsOpenText => Type == QuestionType.OpenText;
+
+    public bool IsChoiceQuestion => Type is QuestionType.SingleChoice or QuestionType.MultipleChoice;
+
     public ObservableCollection<ChoiceEditorViewModel> Choices { get; } = [];
 
     public static QuestionEditorViewModel CreateNew(QuizEditorViewModel editor)
     {
-        var question = new QuestionEditorViewModel(editor, Guid.NewGuid(), string.Empty, QuestionType.SingleChoice);
+        var question = new QuestionEditorViewModel(editor, Guid.NewGuid(), string.Empty, QuestionType.SingleChoice, string.Empty);
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         return question;
@@ -68,7 +79,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public static QuestionEditorViewModel FromDraft(QuizEditorViewModel editor, QuestionDraft draft)
     {
-        var question = new QuestionEditorViewModel(editor, draft.Id, draft.Prompt, draft.Type);
+        var question = new QuestionEditorViewModel(editor, draft.Id, draft.Prompt, draft.Type, draft.AcceptedAnswer);
         foreach (var choice in draft.Choices)
         {
             question.Choices.Add(ChoiceEditorViewModel.FromDraft(question, choice));
@@ -83,6 +94,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
             Id,
             Prompt ?? string.Empty,
             Type,
+            AcceptedAnswer ?? string.Empty,
             Choices.Select(choice => choice.ToDraft()).ToList());
     }
 
@@ -150,6 +162,14 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnTypeChanged(QuestionType value)
     {
+        if (value == QuestionType.OpenText)
+        {
+            Choices.Clear();
+            return;
+        }
+
+        AcceptedAnswer = string.Empty;
+
         if (value == QuestionType.SingleChoice)
         {
             CollapseToSingleCorrectChoice();

@@ -75,6 +75,7 @@ public sealed class EfQuizRepositoryTests
                     questionId,
                     "What is 2 + 2?",
                     QuestionType.SingleChoice,
+                    string.Empty,
                     [
                         new ChoiceDraft(correctId, "4", true),
                         new ChoiceDraft(otherId, "5", false)
@@ -114,6 +115,60 @@ public sealed class EfQuizRepositoryTests
             Assert.That(loaded.Title, Is.EqualTo("Algebra"));
             Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 3 + 3?"));
             Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
+        }
+    }
+
+    [Test]
+    public async Task Save_PersistsOpenTextAcceptedAnswerOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid id;
+        var questionId = Guid.NewGuid();
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            id = await service.Create();
+        }
+
+        time.UtcNow = time.UtcNow.AddMinutes(5);
+        var draft = new QuizDraft(
+            id,
+            "Geography",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Capital of France?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            await service.Save(draft);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            var loaded = await service.GetById(id);
+            Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+            Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
+            Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+            Assert.That(loaded.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
+            Assert.That(loaded.Questions[0].Choices, Is.Empty);
         }
     }
 }

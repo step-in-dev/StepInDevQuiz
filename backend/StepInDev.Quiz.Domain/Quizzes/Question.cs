@@ -14,11 +14,13 @@ public sealed class Question
 
     public QuestionType Type { get; private set; } = QuestionType.SingleChoice;
 
+    public string AcceptedAnswer { get; private set; } = string.Empty;
+
     public int Order { get; private set; }
 
     public IReadOnlyList<Choice> Choices => _choices;
 
-    public static Question Create(Guid id, string prompt, QuestionType type, IReadOnlyList<Choice> choices)
+    public static Question Create(Guid id, string prompt, QuestionType type, string acceptedAnswer, IReadOnlyList<Choice> choices)
     {
         if (id == Guid.Empty)
         {
@@ -31,7 +33,8 @@ public sealed class Question
         {
             Id = id,
             Prompt = prompt ?? string.Empty,
-            Type = type
+            Type = type,
+            AcceptedAnswer = acceptedAnswer ?? string.Empty
         };
         question.ReplaceChoices(choices);
         return question;
@@ -41,6 +44,7 @@ public sealed class Question
     {
         Prompt = incoming.Prompt;
         Type = incoming.Type;
+        AcceptedAnswer = incoming.AcceptedAnswer;
         Order = order;
         ReplaceChoices(incoming.Choices);
     }

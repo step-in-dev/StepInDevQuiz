@@ -34,6 +34,7 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.HasKey(question => question.Id);
         builder.Property(question => question.Prompt).IsRequired();
         builder.Property(question => question.Type).HasConversion<string>().IsRequired();
+        builder.Property(question => question.AcceptedAnswer).IsRequired();
         builder.Property(question => question.Order).IsRequired();
         builder.HasIndex("QuizId", nameof(Question.Order));
 

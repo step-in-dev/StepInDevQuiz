@@ -15,6 +15,7 @@ public sealed record QuestionDraft(
     Guid Id,
     string Prompt,
     QuestionType Type,
+    string AcceptedAnswer,
     IReadOnlyList<ChoiceDraft> Choices);
 
 public sealed record ChoiceDraft(
