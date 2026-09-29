@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
+             x:DataType="vm:QuizEditorViewModel">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Back"
+                        Command="{Binding BackCommand}" />
+                <Button Content="Save"
+                        Command="{Binding SaveCommand}" />
+                <TextBlock Text="{Binding Status}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="Title" />
+            <TextBox Text="{Binding Title}"
+                     PlaceholderText="Quiz title" />
+            <Button Content="Add question"
+                    Command="{Binding AddQuestionCommand}"
+                    HorizontalAlignment="Left" />
+        </StackPanel>
+
+        <ScrollViewer Margin="0,12,0,0"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Questions}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="16" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:QuestionEditorViewModel">
+                        <Border Padding="12"
+                                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="Question"
+                                               VerticalAlignment="Center"
+                                               FontWeight="SemiBold" />
+                                    <Button Content="Up"
+                                            Command="{Binding Editor.MoveQuestionUpCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button Content="Down"
+                                            Command="{Binding Editor.MoveQuestionDownCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <Button Content="Remove"
+                                            Command="{Binding Editor.RemoveQuestionCommand}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                                <TextBlock Text="Prompt" />
+                                <TextBox Text="{Binding Prompt}"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         MinHeight="48" />
+                                <TextBlock Text="Choices" />
+                                <ItemsControl ItemsSource="{Binding Choices}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                                                  ColumnSpacing="8">
+                                                <RadioButton GroupName="{Binding Question.GroupName}"
+                                                             IsChecked="{Binding IsCorrect}"
+                                                             VerticalAlignment="Center" />
+                                                <TextBox Grid.Column="1"
+                                                         Text="{Binding Text}"
+                                                         PlaceholderText="Choice text" />
+                                                <Button Grid.Column="2"
+                                                        Content="Up"
+                                                        Command="{Binding Question.MoveChoiceUpCommand}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Grid.Column="3"
+                                                        Content="Down"
+                                                        Command="{Binding Question.MoveChoiceDownCommand}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Grid.Column="4"
+                                                        Content="Remove"
+                                                        Command="{Binding Question.RemoveChoiceCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Add choice"
+                                        Command="{Binding AddChoiceCommand}"
+                                        HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

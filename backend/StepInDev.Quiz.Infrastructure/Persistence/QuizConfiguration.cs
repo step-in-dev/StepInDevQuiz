@@ -1,0 +1,63 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Infrastructure.Persistence;
+
+public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.Quiz>
+{
+    public void Configure(EntityTypeBuilder<Domain.Quizzes.Quiz> builder)
+    {
+        builder.ToTable("Quizzes");
+        builder.HasKey(quiz => quiz.Id);
+        builder.Property(quiz => quiz.Title).IsRequired();
+        builder.Property(quiz => quiz.CreatedAt).IsRequired();
+        builder.Property(quiz => quiz.UpdatedAt).IsRequired();
+
+        builder.HasMany(quiz => quiz.Questions)
+            .WithOne()
+            .HasForeignKey("QuizId")
+            .OnDelete(DeleteBehavior.Cascade)
+            .IsRequired();
+
+        builder.Navigation(quiz => quiz.Questions)
+            .HasField("_questions")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
+{
+    public void Configure(EntityTypeBuilder<Question> builder)
+    {
+        builder.ToTable("Questions");
+        builder.HasKey(question => question.Id);
+        builder.Property(question => question.Prompt).IsRequired();
+        builder.Property(question => question.Type).HasConversion<string>().IsRequired();
+        builder.Property(question => question.Order).IsRequired();
+        builder.HasIndex("QuizId", nameof(Question.Order));
+
+        builder.HasMany(question => question.Choices)
+            .WithOne()
+            .HasForeignKey("QuestionId")
+            .OnDelete(DeleteBehavior.Cascade)
+            .IsRequired();
+
+        builder.Navigation(question => question.Choices)
+            .HasField("_choices")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ChoiceConfiguration : IEntityTypeConfiguration<Choice>
+{
+    public void Configure(EntityTypeBuilder<Choice> builder)
+    {
+        builder.ToTable("Choices");
+        builder.HasKey(choice => choice.Id);
+        builder.Property(choice => choice.Text).IsRequired();
+        builder.Property(choice => choice.IsCorrect).IsRequired();
+        builder.Property(choice => choice.Order).IsRequired();
+        builder.HasIndex("QuestionId", nameof(Choice.Order));
+    }
+}

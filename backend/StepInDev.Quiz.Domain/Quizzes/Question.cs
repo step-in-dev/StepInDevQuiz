@@ -1,0 +1,79 @@
+namespace StepInDev.Quiz.Domain.Quizzes;
+
+public sealed class Question
+{
+    private readonly List<Choice> _choices = [];
+
+    private Question()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public string Prompt { get; private set; } = string.Empty;
+
+    public QuestionType Type { get; private set; } = QuestionType.SingleChoice;
+
+    public int Order { get; private set; }
+
+    public IReadOnlyList<Choice> Choices => _choices;
+
+    public static Question Create(Guid id, string prompt, IReadOnlyList<Choice> choices)
+    {
+        if (id == Guid.Empty)
+        {
+            throw new InvalidQuizException("Question id is required.");
+        }
+
+        ArgumentNullException.ThrowIfNull(choices);
+
+        var question = new Question
+        {
+            Id = id,
+            Prompt = prompt ?? string.Empty,
+            Type = QuestionType.SingleChoice
+        };
+        question.ReplaceChoices(choices);
+        return question;
+    }
+
+    internal void ReplaceWith(Question incoming, int order)
+    {
+        Prompt = incoming.Prompt;
+        Type = QuestionType.SingleChoice;
+        Order = order;
+        ReplaceChoices(incoming.Choices);
+    }
+
+    internal void SetOrder(int order)
+    {
+        Order = order;
+    }
+
+    private void ReplaceChoices(IReadOnlyList<Choice> incoming)
+    {
+        var incomingIds = incoming.Select(choice => choice.Id).ToHashSet();
+        _choices.RemoveAll(choice => !incomingIds.Contains(choice.Id));
+
+        var existingById = _choices.ToDictionary(choice => choice.Id);
+        var next = new List<Choice>(incoming.Count);
+        var order = 0;
+        foreach (var incomingChoice in incoming)
+        {
+            if (existingById.TryGetValue(incomingChoice.Id, out var existing))
+            {
+                existing.ReplaceWith(incomingChoice, order);
+                next.Add(existing);
+            }
+            else
+            {
+                incomingChoice.SetOrder(order);
+                next.Add(incomingChoice);
+            }
+
+            order++;
+        }
+
+        OrderedCollection.Sync(_choices, next);
+    }
+}

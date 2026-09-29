@@ -1,0 +1,117 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
+using StepInDev.Quiz.Infrastructure.Repositories;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+
+namespace StepInDev.Quiz.Application.Tests.Infrastructure;
+
+[TestFixture]
+public sealed class EfQuizRepositoryTests
+{
+    [Test]
+    public async Task ListSummaries_OrdersNewestFirstOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var older = QuizAggregate.Create(time);
+        db.Quizzes.Add(older);
+        await db.SaveChangesAsync();
+
+        time.UtcNow = time.UtcNow.AddHours(1);
+        var newer = QuizAggregate.Create(time);
+        db.Quizzes.Add(newer);
+        await db.SaveChangesAsync();
+
+        var repository = new EfQuizRepository(db);
+        var list = await repository.ListSummaries();
+
+        Assert.That(list.Select(item => item.Id), Is.EqualTo(new[] { newer.Id, older.Id }));
+    }
+
+    [Test]
+    public async Task Save_PersistsAndUpdatesQuestionsOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid id;
+        var questionId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            id = await service.Create();
+        }
+
+        time.UtcNow = time.UtcNow.AddMinutes(5);
+        var draft = new QuizDraft(
+            id,
+            "Arithmetic",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "What is 2 + 2?",
+                    [
+                        new ChoiceDraft(correctId, "4", true),
+                        new ChoiceDraft(otherId, "5", false)
+                    ])
+            ]);
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            await service.Save(draft);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            var loaded = await service.GetById(id);
+            Assert.That(loaded.Title, Is.EqualTo("Arithmetic"));
+            Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+            Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 2 + 2?"));
+            Assert.That(loaded.Questions[0].Choices[0].IsCorrect, Is.True);
+
+            time.UtcNow = time.UtcNow.AddMinutes(5);
+            await service.Save(loaded with
+            {
+                Title = "Algebra",
+                Questions =
+                [
+                    loaded.Questions[0] with { Prompt = "What is 3 + 3?" }
+                ]
+            });
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            var loaded = await service.GetById(id);
+            Assert.That(loaded.Title, Is.EqualTo("Algebra"));
+            Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 3 + 3?"));
+            Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
+        }
+    }
+}

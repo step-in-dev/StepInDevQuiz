@@ -29,6 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\backend\StepInDev.Quiz.Application\StepInDev.Quiz.Application.csproj" />
     <ProjectReference Include="..\..\backend\StepInDev.Quiz.Hosting\StepInDev.Quiz.Hosting.csproj" />
   </ItemGroup>
 </Project>

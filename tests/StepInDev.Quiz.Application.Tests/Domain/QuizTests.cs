@@ -1,0 +1,121 @@
+using StepInDev.Quiz.Domain.Quizzes;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+
+namespace StepInDev.Quiz.Application.Tests.Domain;
+
+[TestFixture]
+public sealed class QuizTests
+{
+    [Test]
+    public void Create_StartsEmpty()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+
+        var quiz = QuizAggregate.Create(time);
+
+        Assert.That(quiz.Id, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(quiz.Title, Is.Empty);
+        Assert.That(quiz.Questions, Is.Empty);
+        Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void ReplaceContent_AllowsEmptyDraft()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var later = time.UtcNow.AddMinutes(5);
+
+        quiz.ReplaceContent(string.Empty, [], later);
+
+        Assert.That(quiz.Title, Is.Empty);
+        Assert.That(quiz.Questions, Is.Empty);
+        Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
+    }
+
+    [Test]
+    public void ReplaceContent_KeepsSingleCorrectChoice()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var correct = Choice.Create(Guid.NewGuid(), "4", true);
+        var other = Choice.Create(Guid.NewGuid(), "5", false);
+        var question = Question.Create(Guid.NewGuid(), "What is 2 + 2?", [correct, other]);
+
+        quiz.ReplaceContent("Arithmetic", [question], time.UtcNow);
+
+        Assert.That(quiz.Title, Is.EqualTo("Arithmetic"));
+        Assert.That(quiz.Questions, Has.Count.EqualTo(1));
+        Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
+        Assert.That(quiz.Questions[0].Choices[1].IsCorrect, Is.False);
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsDuplicateQuestionIds()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var sharedId = Guid.NewGuid();
+        var first = Question.Create(sharedId, "One", [Choice.Create(Guid.NewGuid(), "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(sharedId, "Two", [Choice.Create(Guid.NewGuid(), "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain(sharedId.ToString()));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsDuplicateChoiceIds()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var sharedChoiceId = Guid.NewGuid();
+        var first = Question.Create(Guid.NewGuid(), "One", [Choice.Create(sharedChoiceId, "A", false), Choice.Create(Guid.NewGuid(), "B", false)]);
+        var second = Question.Create(Guid.NewGuid(), "Two", [Choice.Create(sharedChoiceId, "C", false), Choice.Create(Guid.NewGuid(), "D", false)]);
+
+        Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [first, second], time.UtcNow));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsTwoCorrectChoices()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", true)]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("more than one correct choice"));
+    }
+
+    [Test]
+    public void ReplaceContent_UpdatesExistingQuestionInPlace()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var questionId = Guid.NewGuid();
+        var choiceId = Guid.NewGuid();
+        var first = Question.Create(
+            questionId,
+            "Old prompt",
+            [Choice.Create(choiceId, "Old", false), Choice.Create(Guid.NewGuid(), "Other", false)]);
+        quiz.ReplaceContent("Old", [first], time.UtcNow);
+        var originalQuestion = quiz.Questions[0];
+
+        var updated = Question.Create(
+            questionId,
+            "New prompt",
+            [Choice.Create(choiceId, "New", true), Choice.Create(Guid.NewGuid(), "Else", false)]);
+        quiz.ReplaceContent("New", [updated], time.UtcNow.AddMinutes(1));
+
+        Assert.That(quiz.Questions[0], Is.SameAs(originalQuestion));
+        Assert.That(quiz.Questions[0].Prompt, Is.EqualTo("New prompt"));
+        Assert.That(quiz.Questions[0].Choices[0].Id, Is.EqualTo(choiceId));
+        Assert.That(quiz.Questions[0].Choices[0].Text, Is.EqualTo("New"));
+        Assert.That(quiz.Questions[0].Choices[0].IsCorrect, Is.True);
+    }
+}

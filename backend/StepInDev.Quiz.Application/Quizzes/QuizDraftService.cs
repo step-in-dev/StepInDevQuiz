@@ -1,0 +1,77 @@
+using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed class QuizDraftService : IQuizDraftService
+{
+    private readonly IQuizRepository _repository;
+    private readonly TimeProvider _timeProvider;
+
+    public QuizDraftService(IQuizRepository repository, TimeProvider timeProvider)
+    {
+        _repository = repository;
+        _timeProvider = timeProvider;
+    }
+
+    public async Task<Guid> Create(CancellationToken cancellationToken = default)
+    {
+        var quiz = Domain.Quizzes.Quiz.Create(_timeProvider);
+        await _repository.Add(quiz, cancellationToken);
+        return quiz.Id;
+    }
+
+    public async Task Save(QuizDraft draft, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var quiz = await _repository.GetById(draft.Id, cancellationToken)
+            ?? throw new QuizNotFoundException(draft.Id);
+
+        quiz.ReplaceContent(draft.Title, ToQuestions(draft.Questions), _timeProvider.GetUtcNow());
+        await _repository.SaveChanges(cancellationToken);
+    }
+
+    public async Task<QuizDraft> GetById(Guid id, CancellationToken cancellationToken = default)
+    {
+        var quiz = await _repository.GetById(id, cancellationToken)
+            ?? throw new QuizNotFoundException(id);
+
+        return ToDraft(quiz);
+    }
+
+    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
+    {
+        return _repository.ListSummaries(cancellationToken);
+    }
+
+    private static QuizDraft ToDraft(Domain.Quizzes.Quiz quiz)
+    {
+        return new QuizDraft(
+            quiz.Id,
+            quiz.Title,
+            quiz.CreatedAt,
+            quiz.UpdatedAt,
+            quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList());
+    }
+
+    private static QuestionDraft ToQuestionDraft(Question question)
+    {
+        return new QuestionDraft(
+            question.Id,
+            question.Prompt,
+            question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceDraft(choice.Id, choice.Text, choice.IsCorrect)).ToList());
+    }
+
+    private static List<Question> ToQuestions(IReadOnlyList<QuestionDraft> drafts)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+
+        return drafts
+            .Select(draft => Question.Create(
+                draft.Id,
+                draft.Prompt,
+                draft.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect)).ToList()))
+            .ToList();
+    }
+}

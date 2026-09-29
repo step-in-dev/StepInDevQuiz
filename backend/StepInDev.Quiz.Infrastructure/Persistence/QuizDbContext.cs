@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -9,8 +10,15 @@ public class QuizDbContext : DbContext
     {
     }
 
+    public DbSet<Domain.Quizzes.Quiz> Quizzes => Set<Domain.Quizzes.Quiz>();
+
+    public DbSet<Question> Questions => Set<Question>();
+
+    public DbSet<Choice> Choices => Set<Choice>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(QuizDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }
 }

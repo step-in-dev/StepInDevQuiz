@@ -5,7 +5,10 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence;
+using StepInDev.Quiz.Infrastructure.Repositories;
 
 namespace StepInDev.Quiz.Hosting;
 
@@ -56,6 +59,9 @@ public static class QuizWebHost
 
         var (provider, connectionString) = ResolveDatabase(builder, kind);
         builder.Services.AddQuizDbContext(provider, connectionString);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
+        builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
     }
 
     private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)

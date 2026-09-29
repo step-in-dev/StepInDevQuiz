@@ -1,0 +1,20 @@
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed record QuizSummary(Guid Id, string Title, DateTimeOffset UpdatedAt);
+
+public sealed record QuizDraft(
+    Guid Id,
+    string Title,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<QuestionDraft> Questions);
+
+public sealed record QuestionDraft(
+    Guid Id,
+    string Prompt,
+    IReadOnlyList<ChoiceDraft> Choices);
+
+public sealed record ChoiceDraft(
+    Guid Id,
+    string Text,
+    bool IsCorrect);

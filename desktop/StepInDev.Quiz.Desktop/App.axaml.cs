@@ -6,7 +6,7 @@ using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop;
 
-public partial class App : Application
+public partial class App : Avalonia.Application
 {
     public IServiceProvider? Services { get; set; }
 
@@ -23,14 +23,16 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var mainViewModel = new MainViewModel(Services)
+            {
+                HostStatus = HostStatus,
+                ListenUrl = ListenUrl
+            };
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainViewModel
-                {
-                    HostStatus = HostStatus,
-                    ListenUrl = ListenUrl
-                }
+                DataContext = mainViewModel
             };
+            _ = mainViewModel.InitializeAsync();
         }
 
         base.OnFrameworkInitializationCompleted();

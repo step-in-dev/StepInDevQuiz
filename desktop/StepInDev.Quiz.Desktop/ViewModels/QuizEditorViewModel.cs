@@ -1,0 +1,108 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public partial class QuizEditorViewModel : ViewModelBase
+{
+    private readonly MainViewModel _shell;
+    private readonly Guid _id;
+    private readonly DateTimeOffset _createdAt;
+    private DateTimeOffset _updatedAt;
+
+    public QuizEditorViewModel(MainViewModel shell, QuizDraft draft)
+    {
+        _shell = shell;
+        _id = draft.Id;
+        _createdAt = draft.CreatedAt;
+        _updatedAt = draft.UpdatedAt;
+        Title = draft.Title;
+
+        foreach (var question in draft.Questions)
+        {
+            Questions.Add(QuestionEditorViewModel.FromDraft(this, question));
+        }
+    }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = string.Empty;
+
+    public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
+
+    [RelayCommand]
+    private void AddQuestion()
+    {
+        Questions.Add(QuestionEditorViewModel.CreateNew(this));
+    }
+
+    [RelayCommand]
+    private void RemoveQuestion(QuestionEditorViewModel? question)
+    {
+        if (question is not null)
+        {
+            Questions.Remove(question);
+        }
+    }
+
+    [RelayCommand]
+    private void MoveQuestionUp(QuestionEditorViewModel? question)
+    {
+        if (question is null)
+        {
+            return;
+        }
+
+        var index = Questions.IndexOf(question);
+        if (index > 0)
+        {
+            Questions.Move(index, index - 1);
+        }
+    }
+
+    [RelayCommand]
+    private void MoveQuestionDown(QuestionEditorViewModel? question)
+    {
+        if (question is null)
+        {
+            return;
+        }
+
+        var index = Questions.IndexOf(question);
+        if (index >= 0 && index < Questions.Count - 1)
+        {
+            Questions.Move(index, index + 1);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        try
+        {
+            var draft = new QuizDraft(
+                _id,
+                Title ?? string.Empty,
+                _createdAt,
+                _updatedAt,
+                Questions.Select(question => question.ToDraft()).ToList());
+
+            await _shell.UseDraftServiceAsync(service => service.Save(draft));
+            Status = "Saved.";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task BackAsync()
+    {
+        await _shell.ShowLibraryAsync();
+    }
+}
