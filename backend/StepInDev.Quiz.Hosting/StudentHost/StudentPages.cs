@@ -1,0 +1,73 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Hosting.StudentHost;
+
+internal static class StudentPages
+{
+    public static string Index(IReadOnlyList<QuizSummary> quizzes)
+    {
+        var body = new StringBuilder();
+        if (quizzes.Count == 0)
+        {
+            body.Append("<p>No quizzes yet.</p>");
+        }
+        else
+        {
+            body.Append("<ul>");
+            foreach (var quiz in quizzes)
+            {
+                var title = string.IsNullOrWhiteSpace(quiz.Title) ? QuizTakingService.UntitledTitle : quiz.Title;
+                body.Append("<li><a href=\"/take/")
+                    .Append(quiz.Id)
+                    .Append("\">")
+                    .Append(HtmlEncoder.Default.Encode(title))
+                    .Append("</a></li>");
+            }
+
+            body.Append("</ul>");
+        }
+
+        return
+            """
+            <!doctype html>
+            <html lang="en">
+              <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <title>StepInDev Tests</title>
+                <style>
+                  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 1.5rem auto; padding: 0 1rem; color: #12202b; }
+                  h1 { font-size: 1.5rem; }
+                  a { color: #185fa5; }
+                </style>
+              </head>
+              <body>
+                <h1>StepInDev Tests</h1>
+            """
+            + body
+            + """
+              </body>
+            </html>
+            """;
+    }
+
+    public static string Take(Guid id)
+    {
+        return $"""
+            <!doctype html>
+            <html lang="en">
+              <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1" />
+                <title>StepInDev Tests</title>
+              </head>
+              <body>
+                <stepindev-player src="/api/quizzes/{id}"></stepindev-player>
+                <script src="/player.iife.js"></script>
+              </body>
+            </html>
+            """;
+    }
+}

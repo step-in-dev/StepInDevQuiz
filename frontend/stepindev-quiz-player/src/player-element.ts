@@ -5,7 +5,8 @@ import {
   TEST_DOCUMENT_SCRIPT_ID,
 } from './constants';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
-import { renderError, renderPlayer, type AnswerMap } from './render';
+import { type Question, type TestDocument } from './document';
+import { renderError, renderPlayer, type AnswerMap, type AnswerValue } from './render';
 
 export class StepindevPlayerElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
@@ -31,10 +32,12 @@ export class StepindevPlayerElement extends HTMLElement {
     try {
       const document = await resolveSessionSource(this).load();
       const storageKey = `stepindev.player.answers:${document.id}:${document.version}`;
-      const answers = readStoredAnswers(storageKey);
+      const answers = readStoredAnswers(storageKey, document);
+      const src = this.getAttribute('src');
+      const submitUrl = src ? `${src.replace(/\/$/, '')}/submit` : null;
       renderPlayer(this.#shadow, document, answers, (next) => {
-        writeStoredAnswers(storageKey, next);
-      });
+        writeStoredAnswers(storageKey, document, next);
+      }, submitUrl);
       notifyEmbedHeight(this);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to load the test.';
@@ -66,7 +69,7 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
   return embeddedSessionSource(json);
 }
 
-function readStoredAnswers(key: string): AnswerMap {
+function readStoredAnswers(key: string, document: TestDocument): AnswerMap {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {
@@ -79,9 +82,10 @@ function readStoredAnswers(key: string): AnswerMap {
     }
 
     const answers: AnswerMap = {};
-    for (const [questionId, choiceId] of Object.entries(parsed)) {
-      if (typeof choiceId === 'string') {
-        answers[questionId] = choiceId;
+    for (const question of document.questions) {
+      const restored = restoreAnswer(question, (parsed as Record<string, unknown>)[question.id]);
+      if (restored !== undefined) {
+        answers[question.id] = restored;
       }
     }
 
@@ -91,12 +95,83 @@ function readStoredAnswers(key: string): AnswerMap {
   }
 }
 
-function writeStoredAnswers(key: string, answers: AnswerMap): void {
+function writeStoredAnswers(key: string, document: TestDocument, answers: AnswerMap): void {
   try {
-    localStorage.setItem(key, JSON.stringify(answers));
+    const payload: Record<string, { type: string; value: AnswerValue }> = {};
+    for (const question of document.questions) {
+      const value = answers[question.id];
+      if (value === undefined) {
+        continue;
+      }
+
+      payload[question.id] = { type: question.type, value };
+    }
+
+    localStorage.setItem(key, JSON.stringify(payload));
   } catch {
     // file:// storage can be unavailable; taking the test still works in memory.
   }
+}
+
+const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function restoreAnswer(question: Question, stored: unknown): AnswerValue | undefined {
+  const entry = normalizeStoredEntry(stored);
+  if (entry === undefined) {
+    return undefined;
+  }
+
+  if (entry.type !== undefined && entry.type !== question.type) {
+    return undefined;
+  }
+
+  if (question.type === 'open-text') {
+    if (typeof entry.value !== 'string' || entry.value.length === 0) {
+      return undefined;
+    }
+
+    // Legacy choice ids were stored as a bare string under the same question id.
+    if (entry.type === undefined && guidPattern.test(entry.value)) {
+      return undefined;
+    }
+
+    return entry.value;
+  }
+
+  const choiceIds = new Set(question.choices.map((choice) => choice.id));
+  const selected = Array.isArray(entry.value) ? entry.value : [entry.value];
+  const valid = selected.filter((id) => typeof id === 'string' && choiceIds.has(id));
+  if (valid.length === 0) {
+    return undefined;
+  }
+
+  return question.type === 'multiple-choice' ? valid : valid[0]!;
+}
+
+function normalizeStoredEntry(
+  stored: unknown,
+): { type?: string; value: AnswerValue } | undefined {
+  if (typeof stored === 'string') {
+    return { value: stored };
+  }
+
+  if (Array.isArray(stored) && stored.every((item) => typeof item === 'string')) {
+    return { value: stored };
+  }
+
+  if (typeof stored === 'object' && stored !== null && !Array.isArray(stored)) {
+    const record = stored as Record<string, unknown>;
+    const type = typeof record.type === 'string' ? record.type : undefined;
+    if (typeof record.value === 'string') {
+      return { type, value: record.value };
+    }
+
+    if (Array.isArray(record.value) && record.value.every((item) => typeof item === 'string')) {
+      return { type, value: record.value };
+    }
+  }
+
+  return undefined;
 }
 
 function notifyEmbedHeight(element: StepindevPlayerElement): void {

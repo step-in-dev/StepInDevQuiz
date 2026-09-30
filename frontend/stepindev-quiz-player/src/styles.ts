@@ -64,6 +64,29 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  border: 1px solid #d5dee6;
+  border-radius: 0.45rem;
+}
+
+fieldset.correct {
+  border-color: #2f7d32;
+}
+
+fieldset.incorrect {
+  border-color: #b42318;
+}
+
 button:focus-visible,
 input:focus-visible {
   outline: 2px solid #185fa5;

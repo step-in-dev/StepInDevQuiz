@@ -10,4 +10,13 @@
     <ProjectReference Include="..\StepInDev.Quiz.Hosting\StepInDev.Quiz.Hosting.csproj" />
   </ItemGroup>
 
+  <Target Name="CopyStudentPlayer" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <_StudentPlayerSource>$(MSBuildThisFileDirectory)..\..\frontend\stepindev-quiz-player\dist\player.iife.js</_StudentPlayerSource>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_StudentPlayerSource)')" Text="Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <MakeDir Directories="$(MSBuildThisFileDirectory)wwwroot" />
+    <Copy SourceFiles="$(_StudentPlayerSource)" DestinationFiles="$(MSBuildThisFileDirectory)wwwroot\player.iife.js" SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

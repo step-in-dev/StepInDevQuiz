@@ -1,0 +1,24 @@
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed record StudentTestDocument(
+    int FormatVersion,
+    string Id,
+    int Version,
+    string Title,
+    IReadOnlyList<StudentQuestion> Questions);
+
+public sealed record StudentQuestion(
+    string Id,
+    string Prompt,
+    string Type,
+    IReadOnlyList<StudentChoice> Choices);
+
+public sealed record StudentChoice(string Id, string Text);
+
+public sealed record QuizSubmission(IReadOnlyList<SubmittedAnswer> Answers);
+
+public sealed record SubmittedAnswer(Guid QuestionId, IReadOnlyList<Guid>? ChoiceIds, string? Text);
+
+public sealed record QuizGrade(int Correct, int Total, IReadOnlyList<QuestionGrade> Questions);
+
+public sealed record QuestionGrade(Guid QuestionId, bool IsCorrect);

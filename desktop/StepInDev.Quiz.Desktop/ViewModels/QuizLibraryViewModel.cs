@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -74,10 +75,39 @@ public partial class QuizLibraryViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanTakeInBrowser))]
+    private void TakeInBrowser()
+    {
+        if (SelectedQuiz is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_shell.ListenUrl))
+        {
+            Status = "The local host is not running.";
+            return;
+        }
+
+        var url = $"{_shell.ListenUrl.TrimEnd('/')}/take/{SelectedQuiz.Id}";
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
     private bool CanOpen() => SelectedQuiz is not null;
+
+    private bool CanTakeInBrowser() => SelectedQuiz is not null && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
 
     partial void OnSelectedQuizChanged(QuizListItemViewModel? value)
     {
         OpenQuizCommand.NotifyCanExecuteChanged();
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
     }
 }

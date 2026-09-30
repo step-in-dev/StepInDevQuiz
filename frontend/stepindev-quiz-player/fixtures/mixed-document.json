@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "id": "mixed-classroom",
+  "version": 1,
+  "title": "Mixed classroom check",
+  "questions": [
+    {
+      "id": "q-sum",
+      "prompt": "What is 2 + 2?",
+      "type": "single-choice",
+      "choices": [
+        { "id": "a", "text": "3" },
+        { "id": "b", "text": "4" }
+      ]
+    },
+    {
+      "id": "q-vowels",
+      "prompt": "Which are vowels?",
+      "type": "multiple-choice",
+      "choices": [
+        { "id": "a", "text": "A" },
+        { "id": "b", "text": "B" },
+        { "id": "c", "text": "E" }
+      ]
+    },
+    {
+      "id": "q-capital",
+      "prompt": "Capital of France?",
+      "type": "open-text"
+    }
+  ]
+}

@@ -489,3 +489,6 @@ $RECYCLE.BIN/
 *.db
 *.db-shm
 *.db-wal
+
+# Generated student player copied into hosts
+**/wwwroot/player.iife.js

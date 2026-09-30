@@ -1,6 +1,6 @@
 export const TEST_DOCUMENT_FORMAT_VERSION = 1;
 
-export type QuestionType = 'single-choice';
+export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text';
 
 export interface Choice {
   id: string;
@@ -78,7 +78,20 @@ function parseQuestion(value: unknown, index: number): Question {
     throw new Error(`Question ${index} is missing prompt.`);
   }
 
-  if (value.type !== 'single-choice') {
+  if (value.type === 'open-text') {
+    if (Array.isArray(value.choices) && value.choices.length > 0) {
+      throw new Error(`Question ${index} must not include choices.`);
+    }
+
+    return {
+      id: value.id,
+      prompt: value.prompt,
+      type: 'open-text',
+      choices: [],
+    };
+  }
+
+  if (value.type !== 'single-choice' && value.type !== 'multiple-choice') {
     throw new Error(`Question ${index} has unsupported type: ${String(value.type)}.`);
   }
 
@@ -89,7 +102,7 @@ function parseQuestion(value: unknown, index: number): Question {
   return {
     id: value.id,
     prompt: value.prompt,
-    type: 'single-choice',
+    type: value.type,
     choices: value.choices.map((choice, choiceIndex) => parseChoice(choice, index, choiceIndex)),
   };
 }

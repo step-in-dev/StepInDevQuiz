@@ -156,7 +156,14 @@ Desktop (classroom host):
 dotnet run --project desktop/StepInDev.Quiz.Desktop
 ```
 
-The window shows the listen URL. Students can call `GET /health` on that host.
+The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers in memory and returns a score (nothing is stored yet). From the library, **Take in browser** opens the selected quiz.
+
+Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`:
+
+```bash
+cd frontend/stepindev-quiz-player
+corepack npm run build
+```
 
 API (cloud / local HTTP):
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Hosting.Filters;
 using StepInDev.Quiz.Infrastructure.Persistence;
 using StepInDev.Quiz.Infrastructure.Repositories;
 
@@ -52,7 +53,7 @@ public static class QuizWebHost
 
     private static void AddQuizServices(WebApplicationBuilder builder, QuizHostKind kind)
     {
-        builder.Services.AddControllers()
+        builder.Services.AddControllers(options => options.Filters.Add<QuizExceptionFilter>())
             .AddApplicationPart(typeof(QuizWebHost).Assembly);
 
         builder.Services.AddOpenApi();
@@ -62,6 +63,7 @@ public static class QuizWebHost
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
+        builder.Services.AddScoped<IQuizTakingService, QuizTakingService>();
     }
 
     private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)

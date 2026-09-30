@@ -12,6 +12,8 @@
                     Command="{Binding NewQuizCommand}" />
             <Button Content="Open"
                     Command="{Binding OpenQuizCommand}" />
+            <Button Content="Take in browser"
+                    Command="{Binding TakeInBrowserCommand}" />
             <TextBlock Text="{Binding Status}"
                        VerticalAlignment="Center" />
         </StackPanel>

@@ -21,7 +21,7 @@ HTML is a **compiled runtime**, not a test format. The app is the source of trut
 | Host | How the player gets the test |
 | --- | --- |
 | Compiled `.html` (USB, disk, or uploaded page) | `<script type="application/json" id="test-document">` in the same file |
-| Classroom / online page | `<stepindev-player src="/api/…">` plus `player.iife.js` |
+| Classroom / online page | `<stepindev-player src="/api/quizzes/{id}">` plus `player.iife.js`. Submit posts to `{src}/submit`. |
 | Teacher’s own web page | Host the compiled HTML, then iframe that URL |
 
 Embed snippet (after the file is on a real HTTP origin):

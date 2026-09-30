@@ -1,0 +1,162 @@
+using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain.Quizzes;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed class QuizTakingService : IQuizTakingService
+{
+    public const int StudentDocumentFormatVersion = 1;
+    public const int StudentDocumentVersion = 1;
+    public const string SingleChoiceType = "single-choice";
+    public const string MultipleChoiceType = "multiple-choice";
+    public const string OpenTextType = "open-text";
+    public const string UntitledTitle = "Untitled";
+
+    private readonly IQuizRepository _repository;
+
+    public QuizTakingService(IQuizRepository repository)
+    {
+        _repository = repository;
+    }
+
+    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
+    {
+        return _repository.ListSummaries(cancellationToken);
+    }
+
+    public async Task<StudentTestDocument> GetStudentDocument(Guid id, CancellationToken cancellationToken = default)
+    {
+        var quiz = await LoadQuiz(id, cancellationToken);
+        EnsureHasQuestions(quiz);
+
+        return new StudentTestDocument(
+            StudentDocumentFormatVersion,
+            quiz.Id.ToString(),
+            StudentDocumentVersion,
+            StudentTitle(quiz.Title),
+            quiz.Questions.OrderBy(question => question.Order).Select(ToStudentQuestion).ToList());
+    }
+
+    public async Task<QuizGrade> Grade(Guid id, QuizSubmission submission, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+
+        var quiz = await LoadQuiz(id, cancellationToken);
+        EnsureHasQuestions(quiz);
+
+        var answersByQuestionId = new Dictionary<Guid, SubmittedAnswer>();
+        foreach (var answer in submission.Answers ?? [])
+        {
+            if (answer.QuestionId == Guid.Empty)
+            {
+                continue;
+            }
+
+            answersByQuestionId[answer.QuestionId] = answer;
+        }
+
+        var questions = quiz.Questions.OrderBy(question => question.Order).ToList();
+        var grades = new List<QuestionGrade>(questions.Count);
+        var correct = 0;
+        foreach (var question in questions)
+        {
+            answersByQuestionId.TryGetValue(question.Id, out var answer);
+            var isCorrect = GradeQuestion(question, answer);
+            if (isCorrect)
+            {
+                correct++;
+            }
+
+            grades.Add(new QuestionGrade(question.Id, isCorrect));
+        }
+
+        return new QuizGrade(correct, questions.Count, grades);
+    }
+
+    private async Task<QuizAggregate> LoadQuiz(Guid id, CancellationToken cancellationToken)
+    {
+        return await _repository.GetById(id, cancellationToken)
+            ?? throw new QuizNotFoundException(id);
+    }
+
+    private static void EnsureHasQuestions(QuizAggregate quiz)
+    {
+        if (quiz.Questions.Count == 0)
+        {
+            throw new QuizHasNoQuestionsException(quiz.Id);
+        }
+    }
+
+    private static string StudentTitle(string title)
+    {
+        return string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
+    }
+
+    private static StudentQuestion ToStudentQuestion(Question question)
+    {
+        return new StudentQuestion(
+            question.Id.ToString(),
+            question.Prompt,
+            ToStudentType(question.Type),
+            question.Choices
+                .OrderBy(choice => choice.Order)
+                .Select(choice => new StudentChoice(choice.Id.ToString(), choice.Text))
+                .ToList());
+    }
+
+    private static string ToStudentType(QuestionType type)
+    {
+        return type switch
+        {
+            QuestionType.SingleChoice => SingleChoiceType,
+            QuestionType.MultipleChoice => MultipleChoiceType,
+            QuestionType.OpenText => OpenTextType,
+            _ => throw new InvalidQuizException($"Unsupported question type '{type}'.")
+        };
+    }
+
+    private static bool GradeQuestion(Question question, SubmittedAnswer? answer)
+    {
+        return question.Type switch
+        {
+            QuestionType.SingleChoice => GradeSingleChoice(question, answer),
+            QuestionType.MultipleChoice => GradeMultipleChoice(question, answer),
+            QuestionType.OpenText => GradeOpenText(question, answer),
+            _ => false
+        };
+    }
+
+    private static bool GradeSingleChoice(Question question, SubmittedAnswer? answer)
+    {
+        if (answer?.ChoiceIds is not { Count: 1 })
+        {
+            return false;
+        }
+
+        var selectedId = answer.ChoiceIds[0];
+        foreach (var choice in question.Choices)
+        {
+            if (choice.Id == selectedId)
+            {
+                return choice.IsCorrect;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool GradeMultipleChoice(Question question, SubmittedAnswer? answer)
+    {
+        var selected = (answer?.ChoiceIds ?? []).ToHashSet();
+        var correct = question.Choices.Where(choice => choice.IsCorrect).Select(choice => choice.Id).ToHashSet();
+        return selected.SetEquals(correct);
+    }
+
+    private static bool GradeOpenText(Question question, SubmittedAnswer? answer)
+    {
+        var submitted = (answer?.Text ?? string.Empty).Trim();
+        var accepted = question.AcceptedAnswer.Trim();
+        return string.Equals(submitted, accepted, StringComparison.OrdinalIgnoreCase);
+    }
+}
