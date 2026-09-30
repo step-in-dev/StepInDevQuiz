@@ -3,7 +3,7 @@ import mixedJson from '../fixtures/mixed-document.json';
 import sampleJson from '../fixtures/sample-document.json';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
 import { parseTestDocument } from './document';
-import { definePlayerElement } from './player-element';
+import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
 const sample = parseTestDocument(sampleJson);
 const mixed = parseTestDocument(mixedJson);
@@ -104,6 +104,101 @@ describe('stepindev-player', () => {
     try {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('loads once when the element is upgraded with src already set', async () => {
+    const tag = `stepindev-player-upgrade-${crypto.randomUUID()}`;
+    const src = '/api/quizzes/sample';
+    let getCount = 0;
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (!init?.method || init.method === 'GET') {
+        expect(String(input)).toBe(src);
+        getCount += 1;
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.innerHTML = `<${tag} src="${src}"></${tag}>`;
+      customElements.define(
+        tag,
+        class extends StepindevPlayerElement {},
+      );
+
+      const player = document.body.querySelector(tag);
+      expect(player).toBeInstanceOf(HTMLElement);
+      await waitFor(() => player?.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+      expect(getCount).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('loads once when connectedCallback runs before attributeChangedCallback', async () => {
+    const src = '/api/quizzes/sample';
+    let getCount = 0;
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (!init?.method || init.method === 'GET') {
+        expect(String(input)).toBe(src);
+        getCount += 1;
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      const player = document.createElement(PLAYER_TAG) as StepindevPlayerElement;
+      player.setAttribute('src', src);
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+      expect(getCount).toBe(1);
+
+      player.attributeChangedCallback('src', null, src);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(getCount).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('reloads when src changes after connect', async () => {
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const urls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      urls.push(url);
+      const body = url.includes('mixed') ? mixed : sample;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+      expect(urls).toEqual(['/api/quizzes/sample']);
+
+      player.setAttribute('src', '/api/quizzes/mixed');
+      await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === mixed.title);
+      expect(urls).toEqual(['/api/quizzes/sample', '/api/quizzes/mixed']);
     } finally {
       globalThis.fetch = originalFetch;
     }

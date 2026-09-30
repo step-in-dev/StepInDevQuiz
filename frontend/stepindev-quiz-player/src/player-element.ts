@@ -12,6 +12,8 @@ export class StepindevPlayerElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
 
   readonly #shadow: ShadowRoot;
+  #syncedSrc: string | null | undefined;
+  #bootId = 0;
 
   constructor() {
     super();
@@ -19,18 +21,33 @@ export class StepindevPlayerElement extends HTMLElement {
   }
 
   connectedCallback(): void {
-    void this.#boot();
+    this.#syncFromSrc();
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (name === 'src' && oldValue !== newValue && this.isConnected) {
-      void this.#boot();
+      this.#syncFromSrc();
     }
   }
 
+  #syncFromSrc(): void {
+    const src = this.getAttribute('src');
+    if (src === this.#syncedSrc) {
+      return;
+    }
+
+    this.#syncedSrc = src;
+    void this.#boot();
+  }
+
   async #boot(): Promise<void> {
+    const bootId = ++this.#bootId;
     try {
       const document = await resolveSessionSource(this).load();
+      if (bootId !== this.#bootId) {
+        return;
+      }
+
       const storageKey = `stepindev.player.answers:${document.id}:${document.version}`;
       const answers = readStoredAnswers(storageKey, document);
       const src = this.getAttribute('src');
@@ -40,6 +57,10 @@ export class StepindevPlayerElement extends HTMLElement {
       }, submitUrl);
       notifyEmbedHeight(this);
     } catch (error) {
+      if (bootId !== this.#bootId) {
+        return;
+      }
+
       const message = error instanceof Error ? error.message : 'Unable to load the test.';
       renderError(this.#shadow, message);
     }
