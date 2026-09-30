@@ -6,8 +6,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting.Filters;
+using StepInDev.Quiz.Infrastructure.Llm;
 using StepInDev.Quiz.Infrastructure.Persistence;
 using StepInDev.Quiz.Infrastructure.Repositories;
 
@@ -61,9 +63,13 @@ public static class QuizWebHost
         var (provider, connectionString) = ResolveDatabase(builder, kind);
         builder.Services.AddQuizDbContext(provider, connectionString);
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<ILlmSettingsStore>(_ =>
+            new FileLlmSettingsStore(Path.Combine(GetQuizDataDirectory(), "llm-settings.json")));
+        builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
         builder.Services.AddScoped<IQuizTakingService, QuizTakingService>();
+        builder.Services.AddScoped<IQuizGenerationService, QuizGenerationService>();
     }
 
     private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)
@@ -103,11 +109,7 @@ public static class QuizWebHost
     {
         if (kind == QuizHostKind.Desktop)
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "StepInDev",
-                "Quiz");
-            Directory.CreateDirectory(directory);
+            var directory = GetQuizDataDirectory();
             return (QuizDatabaseProvider.Sqlite, $"Data Source={Path.Combine(directory, "quiz.db")}");
         }
 
@@ -117,5 +119,15 @@ public static class QuizWebHost
         return builder.Environment.IsDevelopment()
             ? (QuizDatabaseProvider.Sqlite, connectionString)
             : (QuizDatabaseProvider.Postgres, connectionString);
+    }
+
+    private static string GetQuizDataDirectory()
+    {
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "StepInDev",
+            "Quiz");
+        Directory.CreateDirectory(directory);
+        return directory;
     }
 }

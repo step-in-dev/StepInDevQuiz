@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.GenerateQuizWindow"
+        x:DataType="vm:GenerateQuizViewModel"
+        Title="Generate quiz"
+        Width="640"
+        Height="420"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+            <TextBlock Text="{Binding Status}"
+                       TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        HorizontalAlignment="Right">
+                <Button Content="Cancel"
+                        Command="{Binding CancelCommand}" />
+                <Button Content="Generate"
+                        Command="{Binding GenerateCommand}" />
+            </StackPanel>
+        </StackPanel>
+        <StackPanel Spacing="8">
+            <TextBlock Text="Describe the quiz to create."
+                       TextWrapping="Wrap" />
+            <TextBox Text="{Binding Prompt}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="180"
+                     IsReadOnly="{Binding IsBusy}"
+                     PlaceholderText="Year 7 fractions: mix of single choice, multiple choice, and short answer" />
+            <TextBlock Text="Number of questions" />
+            <NumericUpDown Value="{Binding QuestionCount}"
+                           Minimum="1"
+                           Maximum="30"
+                           Increment="1"
+                           FormatString="0"
+                           HorizontalAlignment="Left"
+                           MinWidth="100"
+                           IsEnabled="{Binding !IsBusy}" />
+        </StackPanel>
+    </DockPanel>
+</Window>

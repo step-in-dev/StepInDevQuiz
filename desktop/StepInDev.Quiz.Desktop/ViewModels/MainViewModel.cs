@@ -1,6 +1,10 @@
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -49,16 +53,66 @@ public partial class MainViewModel : ViewModelBase
         CurrentPage = new QuizEditorViewModel(this, draft);
     }
 
+    public async Task ShowLlmSettingsAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        var viewModel = new LlmSettingsViewModel(this);
+        var window = new LlmSettingsWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        await viewModel.LoadAsync();
+        await window.ShowDialog(owner);
+    }
+
+    public async Task ShowGenerateQuizAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        var viewModel = new GenerateQuizViewModel(this);
+        var window = new GenerateQuizWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        await window.ShowDialog(owner);
+    }
+
+    public async Task GenerateQuizAndOpenAsync(string prompt, int questionCount)
+    {
+        using var scope = CreateScope();
+        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
+        var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
+        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+
+        var settings = await settingsStore.Load();
+        var generated = await generation.Generate(new QuizGenerationRequest(prompt, questionCount), settings);
+        var id = await drafts.Create();
+        var existing = await drafts.GetById(id);
+        await drafts.Save(existing with
+        {
+            Title = generated.Title,
+            Questions = generated.Questions
+        });
+
+        OpenEditor(await drafts.GetById(id));
+    }
+
     public async Task<T> UseDraftServiceAsync<T>(Func<IQuizDraftService, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        if (_services is null)
-        {
-            throw new InvalidOperationException("The local host is not running.");
-        }
-
-        using var scope = _services.CreateScope();
+        using var scope = CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
         return await action(service);
     }
@@ -72,5 +126,42 @@ public partial class MainViewModel : ViewModelBase
             await action(service);
             return 0;
         });
+    }
+
+    public async Task<T> UseLlmSettingsStoreAsync<T>(Func<ILlmSettingsStore, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
+        return await action(store);
+    }
+
+    public Task UseLlmSettingsStoreAsync(Func<ILlmSettingsStore, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseLlmSettingsStoreAsync(async store =>
+        {
+            await action(store);
+            return 0;
+        });
+    }
+
+    private IServiceScope CreateScope()
+    {
+        if (_services is null)
+        {
+            throw new InvalidOperationException("The local host is not running.");
+        }
+
+        return _services.CreateScope();
+    }
+
+    private static Window? GetOwnerWindow()
+    {
+        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow
+            : null;
     }
 }

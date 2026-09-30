@@ -158,6 +158,16 @@ dotnet run --project desktop/StepInDev.Quiz.Desktop
 
 The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers in memory and returns a score (nothing is stored yet). From the library, **Take in browser** opens the selected quiz.
 
+**Generate a quiz with an LLM:** In the library, open **Settings** and enter an OpenAI-compatible provider URL, API key, and DeepSeek V4.1 Flash model id. Then use **Generate**, describe the quiz, and review the result in the editor before students take it.
+
+| Provider | Base URL | Model |
+| --- | --- | --- |
+| OpenCode Go | `https://opencode.ai/zen/go/v1` | `deepseek-v4.1-flash` or `deepseek-v4-flash` |
+| OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-v4.1-flash` |
+| DeepSeek API | `https://api.deepseek.com` | `deepseek-flash` |
+
+Settings are stored only on this machine (`%LocalAppData%/StepInDev/Quiz/llm-settings.json`), not in the quiz database.
+
 Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`:
 
 ```bash

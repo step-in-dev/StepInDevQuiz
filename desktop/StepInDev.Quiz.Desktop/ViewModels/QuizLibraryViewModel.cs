@@ -56,6 +56,34 @@ public partial class QuizLibraryViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand]
+    private async Task GenerateQuizAsync()
+    {
+        try
+        {
+            await _shell.ShowGenerateQuizAsync();
+            Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenSettingsAsync()
+    {
+        try
+        {
+            await _shell.ShowLlmSettingsAsync();
+            Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task OpenQuizAsync()
     {
