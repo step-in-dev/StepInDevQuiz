@@ -39,7 +39,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [
         new(QuizGenerationDifficulty.Easy, "Easy"),
         new(QuizGenerationDifficulty.OnLevel, "On-level"),
-        new(QuizGenerationDifficulty.Challenge, "Challenge")
+        new(QuizGenerationDifficulty.Challenge, "Challenge"),
+        new(QuizGenerationDifficulty.Mixed, "Mixed")
     ];
 
     public string SelectedTypesSummary

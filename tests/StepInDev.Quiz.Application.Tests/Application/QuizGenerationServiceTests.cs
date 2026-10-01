@@ -59,6 +59,28 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
+    public async Task Generate_SendsMixedDifficultyInPrompts()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            new QuizGenerationRequest(
+                "Equivalent fractions",
+                3,
+                "Year 7",
+                QuizGenerationDifficulty.Mixed,
+                QuizGenerationQuestionTypes.All),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Mixed"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("spread difficulty across the quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("very easy"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("extremely difficult"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("On-level — a typical lesson check"));
+    }
+
+    [Test]
     public async Task Generate_AllTypesVsSingleChoiceInstructionsDiffer()
     {
         var allClient = new FakeLlmChatClient(MixedTypesJson());

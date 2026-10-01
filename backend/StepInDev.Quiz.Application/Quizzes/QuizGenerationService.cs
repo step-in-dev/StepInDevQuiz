@@ -263,6 +263,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         {
             QuizGenerationDifficulty.Easy => "Easy",
             QuizGenerationDifficulty.Challenge => "Challenge",
+            QuizGenerationDifficulty.Mixed => "Mixed",
             _ => "On-level"
         };
     }
@@ -280,6 +281,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 "Easy — fluency and recall. Straightforward items a typical student at this grade should get right after the lesson.",
             QuizGenerationDifficulty.Challenge =>
                 "Challenge — stretch items that are still solvable in class, not the next grade up or university.",
+            QuizGenerationDifficulty.Mixed =>
+                "Mixed — spread difficulty across the quiz. Include some very easy items a typical student should get right at a glance, some on-level lesson checks, and some extremely difficult items. Do not make every question the same difficulty.",
             _ =>
                 "On-level — a typical lesson check for this classroom."
         };
