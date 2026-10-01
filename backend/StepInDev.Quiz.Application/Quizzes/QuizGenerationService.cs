@@ -232,7 +232,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 {
                   "prompt": "Short answer question",
                   "type": "open-text",
-                  "acceptedAnswer": "Expected answer"
+                  "acceptedAnswer": "Paris"
                 }
               ]
             }
@@ -243,7 +243,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Difficulty is relative to that grade: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible same-grade mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
-            - Open-text: a short, grade-appropriate accepted answer (one phrase or number), not an essay.
+            - Open-text: acceptedAnswer must be a single token with no spaces. If the true answer needs spaces, rewrite the question so a one-token answer works. Do not drop words from a longer answer.
 
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}
@@ -253,7 +253,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Return exactly {{questionCount}} questions.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer.
+            - open-text: no choices, non-empty acceptedAnswer with no spaces.
             """;
     }
 
@@ -349,13 +349,22 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var questions = new List<QuestionDraft>(take);
         for (var index = 0; index < take; index++)
         {
-            questions.Add(ToQuestionDraft(document.Questions[index], index));
+            var draft = ToQuestionDraft(document.Questions[index], index);
+            if (draft is not null)
+            {
+                questions.Add(draft);
+            }
+        }
+
+        if (questions.Count == 0)
+        {
+            throw new QuizGenerationException("The generated quiz must include at least one question.");
         }
 
         return new GeneratedQuiz(title, questions);
     }
 
-    private static QuestionDraft ToQuestionDraft(GeneratedQuestionDocument question, int index)
+    private static QuestionDraft? ToQuestionDraft(GeneratedQuestionDocument question, int index)
     {
         var prompt = question.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
@@ -389,10 +398,28 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     throw new QuizGenerationException($"Question {index + 1} is missing an accepted answer.");
                 }
 
+                if (ContainsWhiteSpace(acceptedAnswer))
+                {
+                    return null;
+                }
+
                 return new QuestionDraft(Guid.NewGuid(), prompt, type, acceptedAnswer, []);
             default:
                 throw new QuizGenerationException($"Question {index + 1} has unsupported type '{question.Type}'.");
         }
+    }
+
+    private static bool ContainsWhiteSpace(string value)
+    {
+        foreach (var ch in value)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static QuestionType ParseQuestionType(string? type, int index)

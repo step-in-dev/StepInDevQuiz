@@ -26,7 +26,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(generated.Questions[1].Type, Is.EqualTo(QuestionType.MultipleChoice));
         Assert.That(generated.Questions[1].Choices.Count(choice => choice.IsCorrect), Is.EqualTo(2));
         Assert.That(generated.Questions[2].Type, Is.EqualTo(QuestionType.OpenText));
-        Assert.That(generated.Questions[2].AcceptedAnswer, Is.EqualTo("2/4"));
+        Assert.That(generated.Questions[2].AcceptedAnswer, Is.EqualTo("0.5"));
         Assert.That(generated.Questions[2].Choices, Is.Empty);
     }
 
@@ -56,6 +56,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Target the stated grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("single token with no spaces"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"Paris\""));
     }
 
     [Test]
@@ -270,6 +272,52 @@ public sealed class QuizGenerationServiceTests
         Assert.That(ex!.Message, Does.Contain("accepted answer"));
     }
 
+    [TestCase("Paris")]
+    [TestCase("42")]
+    [TestCase("-3")]
+    [TestCase("3.14")]
+    [TestCase("1/2")]
+    public async Task Generate_KeepsOpenTextWithoutWhiteSpace(string acceptedAnswer)
+    {
+        var client = new FakeLlmChatClient(OpenTextJson(acceptedAnswer));
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(
+            Request("Geography", 1, QuizGenerationQuestionTypes.OpenText),
+            Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo(acceptedAnswer));
+        Assert.That(client.CallCount, Is.EqualTo(1));
+    }
+
+    [TestCase("New York")]
+    [TestCase("12 cm")]
+    public async Task Generate_DropsOpenTextWithWhiteSpace(string acceptedAnswer)
+    {
+        var client = new FakeLlmChatClient(ChoiceThenOpenTextJson(acceptedAnswer));
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(Request("Mixed", 2), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(client.CallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Generate_RejectsQuizWhenEveryOpenTextAnswerIsDropped()
+    {
+        var client = new FakeLlmChatClient(OpenTextJson("New York"));
+        var service = new QuizGenerationService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
+        Assert.That(ex!.Message, Does.Contain("at least one question"));
+        Assert.That(client.CallCount, Is.EqualTo(1));
+    }
+
     [Test]
     public void Generate_RejectsEmptyModelContent()
     {
@@ -447,9 +495,9 @@ public sealed class QuizGenerationServiceTests
                   ]
                 },
                 {
-                  "prompt": "Name a fraction equal to 1/2.",
+                  "prompt": "Write one half as a decimal.",
                   "type": "open-text",
-                  "acceptedAnswer": "2/4"
+                  "acceptedAnswer": "0.5"
                 }
               ]
             }
@@ -477,16 +525,42 @@ public sealed class QuizGenerationServiceTests
             """;
     }
 
-    private static string OpenTextJson()
+    private static string OpenTextJson(string acceptedAnswer = "0.5")
     {
-        return """
+        return $$"""
             {
               "title": "Fractions",
               "questions": [
                 {
-                  "prompt": "Name a fraction equal to 1/2.",
+                  "prompt": "Write one half as a decimal.",
                   "type": "open-text",
-                  "acceptedAnswer": "2/4"
+                  "acceptedAnswer": "{{acceptedAnswer}}"
+                }
+              ]
+            }
+            """;
+    }
+
+    private static string ChoiceThenOpenTextJson(string acceptedAnswer)
+    {
+        return $$"""
+            {
+              "title": "Mixed",
+              "questions": [
+                {
+                  "prompt": "Which equals one half?",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "2/3", "isCorrect": false },
+                    { "text": "1/4", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Write one half as a decimal.",
+                  "type": "open-text",
+                  "acceptedAnswer": "{{acceptedAnswer}}"
                 }
               ]
             }
