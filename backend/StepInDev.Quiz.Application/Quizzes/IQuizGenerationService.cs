@@ -22,7 +22,6 @@ public sealed record QuizGenerationRequest(
     string Prompt,
     int QuestionCount,
     string GradeLevel,
-    string Language,
     QuizGenerationDifficulty Difficulty,
     QuizGenerationTypeMix TypeMix,
     string? MaterialsFolderPath = null);

@@ -34,12 +34,6 @@
                 <TextBox Text="{Binding GradeLevel}"
                          PlaceholderText="Year 7 / Grade 5 / 6 класс"
                          IsReadOnly="{Binding IsBusy}" />
-                <TextBlock Text="Language" />
-                <ComboBox ItemsSource="{Binding LanguageOptions}"
-                          Text="{Binding Language}"
-                          IsEditable="True"
-                          HorizontalAlignment="Stretch"
-                          IsEnabled="{Binding !IsBusy}" />
                 <TextBlock Text="Difficulty" />
                 <ComboBox ItemsSource="{Binding DifficultyOptions}"
                           SelectedItem="{Binding SelectedDifficultyOption}"

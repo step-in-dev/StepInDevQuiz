@@ -38,8 +38,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
     }
 
-    public IReadOnlyList<string> LanguageOptions { get; } = ["English", "Russian", "Belarusian"];
-
     public IReadOnlyList<GenerationDifficultyOption> DifficultyOptions { get; } =
     [
         new(QuizGenerationDifficulty.Easy, "Easy"),
@@ -63,9 +61,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     public partial string GradeLevel { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Language { get; set; } = QuizGenerationService.DefaultLanguage;
 
     [ObservableProperty]
     public partial GenerationDifficultyOption SelectedDifficultyOption { get; set; }
@@ -108,7 +103,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
                     Prompt,
                     (int)QuestionCount,
                     GradeLevel,
-                    Language,
                     SelectedDifficultyOption.Value,
                     SelectedTypeMixOption.Value,
                     string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),

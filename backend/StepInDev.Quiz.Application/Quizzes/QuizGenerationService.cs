@@ -11,7 +11,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = 3;
-    public const string DefaultLanguage = "English";
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
     public const QuizGenerationTypeMix DefaultTypeMix = QuizGenerationTypeMix.Mix;
 
@@ -50,10 +49,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Enter the grade or year the quiz is for.");
         }
 
-        var language = string.IsNullOrWhiteSpace(request.Language)
-            ? DefaultLanguage
-            : request.Language.Trim();
-
         var configured = settings.Normalized();
         if (!configured.IsConfigured)
         {
@@ -70,7 +65,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
             BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount, hasMaterials),
-            BuildUserPrompt(prompt, gradeLevel, language, request.Difficulty, request.TypeMix, questionCount, hasMaterials),
+            BuildUserPrompt(prompt, gradeLevel, request.Difficulty, request.TypeMix, questionCount, hasMaterials),
             configured,
             tools,
             cancellationToken);
@@ -153,7 +148,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
     internal static string BuildUserPrompt(
         string prompt,
         string gradeLevel,
-        string language,
         QuizGenerationDifficulty difficulty,
         QuizGenerationTypeMix typeMix,
         int questionCount,
@@ -168,7 +162,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         return $"""
             Grade: {gradeLevel}
-            Language: {language}
             Difficulty: {DifficultyLabel(difficulty)}
             Question types: {TypeMixLabel(typeMix)}
             Number of questions: {questionCount}
@@ -239,7 +232,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             }
 
             Audience:
-            - Write the entire quiz (title, prompts, choices, accepted answers) in the language given in the user message.
+            - Write the entire quiz (title, prompts, choices, accepted answers) in the same language as the topic and focus text. If that text asks for a different language, use the requested language.
             - Target the stated grade or year. Vocabulary, numbers, contexts, and cognitive demand must match that classroom — not university, not infant.
             - Difficulty is relative to that grade: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.

@@ -41,18 +41,18 @@ public sealed class QuizGenerationServiceTests
                 "Equivalent fractions",
                 1,
                 "Year 7",
-                "Russian",
                 QuizGenerationDifficulty.Challenge,
                 QuizGenerationTypeMix.OpenText),
             Settings);
 
         Assert.That(client.LastUserPrompt, Does.Contain("Grade: Year 7"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Language: Russian"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Language:"));
         Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Challenge"));
         Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text only"));
         Assert.That(client.LastUserPrompt, Does.Contain("Number of questions: 1"));
         Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Write the entire quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the topic and focus text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("asks for a different language"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Target the stated grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
     }
@@ -258,7 +258,6 @@ public sealed class QuizGenerationServiceTests
                     "Fractions",
                     1,
                     "  ",
-                    "English",
                     QuizGenerationDifficulty.OnLevel,
                     QuizGenerationTypeMix.Mix),
                 Settings));
@@ -355,7 +354,6 @@ public sealed class QuizGenerationServiceTests
             prompt,
             questionCount,
             "Year 7",
-            "English",
             QuizGenerationDifficulty.OnLevel,
             typeMix,
             materialsFolderPath);
