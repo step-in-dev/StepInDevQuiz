@@ -21,6 +21,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
 
     public Action? CloseRequested { get; set; }
 
+    public Func<Task<string?>>? PickFolderAsync { get; set; }
+
     public IReadOnlyList<string> LanguageOptions { get; } = ["English", "Russian", "Belarusian"];
 
     public IReadOnlyList<GenerationDifficultyOption> DifficultyOptions { get; } =
@@ -60,7 +62,12 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial decimal QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
 
     [ObservableProperty]
+    public partial string MaterialsFolderPath { get; set; } = string.Empty;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BrowseMaterialsFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearMaterialsFolderCommand))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -79,7 +86,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
                 GradeLevel,
                 Language,
                 SelectedDifficultyOption.Value,
-                SelectedTypeMixOption.Value));
+                SelectedTypeMixOption.Value,
+                string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()));
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
@@ -90,6 +98,27 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
+    private async Task BrowseMaterialsFolderAsync()
+    {
+        if (PickFolderAsync is null)
+        {
+            return;
+        }
+
+        var path = await PickFolderAsync();
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            MaterialsFolderPath = path;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
+    private void ClearMaterialsFolder()
+    {
+        MaterialsFolderPath = string.Empty;
     }
 
     [RelayCommand]
@@ -105,4 +134,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
         !IsBusy
         && !string.IsNullOrWhiteSpace(Prompt)
         && !string.IsNullOrWhiteSpace(GradeLevel);
+
+    private bool CanBrowseMaterialsFolder() => !IsBusy;
 }

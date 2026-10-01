@@ -275,6 +275,63 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
+    public async Task Generate_WithoutMaterials_DoesNotAttachTools()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(Request("Year 7 fractions", 3), Settings);
+
+        Assert.That(client.LastTools, Is.Null);
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("list_files"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Materials folder"));
+        Assert.That(client.CallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Generate_WithMaterialsFolder_AttachesToolsAndMentionsThemInPrompts()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "syllabus.md"), "Equivalent fractions\n");
+        var client = new FakeLlmChatClient(MixedTypesJson()) { ExecuteListFiles = true };
+        try
+        {
+            var generated = await new QuizGenerationService(client).Generate(
+                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Settings);
+
+            Assert.That(generated.Title, Is.EqualTo("Fractions"));
+            Assert.That(client.LastTools, Is.Not.Null);
+            Assert.That(client.LastTools!.Tools.Select(tool => tool.Name), Does.Contain("grep"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("list_files"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("grep"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("read_file"));
+            Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
+            Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void Generate_MissingMaterialsFolder_DoesNotCallLlm()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var missing = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            new QuizGenerationService(client).Generate(
+                Request("Fractions", 1, materialsFolderPath: missing),
+                Settings));
+
+        Assert.That(ex!.Message, Does.Contain("materials folder"));
+        Assert.That(client.CallCount, Is.EqualTo(0));
+    }
+
+    [Test]
     public void ClampQuestionCount_DefaultsAndCaps()
     {
         Assert.That(QuizGenerationService.ClampQuestionCount(0), Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -287,7 +344,8 @@ public sealed class QuizGenerationServiceTests
     private static QuizGenerationRequest Request(
         string prompt,
         int questionCount,
-        QuizGenerationTypeMix typeMix = QuizGenerationTypeMix.Mix)
+        QuizGenerationTypeMix typeMix = QuizGenerationTypeMix.Mix,
+        string? materialsFolderPath = null)
     {
         return new QuizGenerationRequest(
             prompt,
@@ -295,7 +353,8 @@ public sealed class QuizGenerationServiceTests
             "Year 7",
             "English",
             QuizGenerationDifficulty.OnLevel,
-            typeMix);
+            typeMix,
+            materialsFolderPath);
     }
 
     private static string MixedTypesJson()
@@ -380,20 +439,36 @@ public sealed class QuizGenerationServiceTests
             _content = content;
         }
 
+        public bool ExecuteListFiles { get; init; }
+
+        public int CallCount { get; private set; }
+
         public string LastSystemPrompt { get; private set; } = string.Empty;
 
         public string LastUserPrompt { get; private set; } = string.Empty;
 
-        public Task<string> CompleteJsonAsync(
+        public ILlmToolSession? LastTools { get; private set; }
+
+        public string LastToolResult { get; private set; } = string.Empty;
+
+        public async Task<string> CompleteJsonAsync(
             string systemPrompt,
             string userPrompt,
             LlmSettings settings,
+            ILlmToolSession? tools = null,
             CancellationToken cancellationToken = default)
         {
+            CallCount++;
             LastSystemPrompt = systemPrompt;
             LastUserPrompt = userPrompt;
+            LastTools = tools;
             Assert.That(systemPrompt, Does.Contain("json"));
-            return Task.FromResult(_content);
+            if (ExecuteListFiles && tools is not null)
+            {
+                LastToolResult = await tools.ExecuteAsync("list_files", "{}", cancellationToken);
+            }
+
+            return _content;
         }
     }
 }

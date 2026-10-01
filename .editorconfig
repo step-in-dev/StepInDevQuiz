@@ -21,5 +21,8 @@ csharp_using_directive_placement = outside_namespace:suggestion
 dotnet_sort_system_directives_first = true:suggestion
 dotnet_separate_import_directive_groups = false:suggestion
 
+# Roslynator defaults this to Hidden, so nested ?: never failed the build.
+dotnet_diagnostic.RCS1238.severity = warning
+
 [**/Migrations/*.cs]
 dotnet_diagnostic.CA1861.severity = none

@@ -11,12 +11,14 @@ namespace StepInDev.Quiz.Infrastructure.Llm;
 public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 {
     private const string UserAgent = "StepInDev.Quiz.Desktop/1.0";
+    private const int MaxToolRounds = 8;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
 
     public async Task<string> CompleteJsonAsync(
         string systemPrompt,
         string userPrompt,
         LlmSettings settings,
+        ILlmToolSession? tools = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(systemPrompt);
@@ -52,17 +54,50 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 
         try
         {
-            return await CompleteAsync(client, systemPrompt, userPrompt, includeProviderExtras: true, cancellationToken);
+            if (tools is null)
+            {
+                return await CompleteWithoutToolsAsync(client, systemPrompt, userPrompt, cancellationToken);
+            }
+
+            return await CompleteWithToolsAsync(client, systemPrompt, userPrompt, tools, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
+        catch (QuizGenerationException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw Wrap(ex);
+        }
+    }
+
+    private static async Task<string> CompleteWithoutToolsAsync(
+        ChatClient client,
+        string systemPrompt,
+        string userPrompt,
+        CancellationToken cancellationToken)
+    {
+        ChatMessage[] messages =
+        [
+            new SystemChatMessage(systemPrompt),
+            new UserChatMessage(userPrompt)
+        ];
+
+        try
+        {
+            return ExtractRequiredText(
+                await CompleteTurnAsync(client, messages, includeProviderExtras: true, jsonObject: true, tools: null, cancellationToken));
+        }
         catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest && ShouldRetryWithoutProviderExtras(ex))
         {
             try
             {
-                return await CompleteAsync(client, systemPrompt, userPrompt, includeProviderExtras: false, cancellationToken);
+                return ExtractRequiredText(
+                    await CompleteTurnAsync(client, messages, includeProviderExtras: false, jsonObject: false, tools: null, cancellationToken));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -73,34 +108,191 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 throw Wrap(retryEx);
             }
         }
-        catch (Exception ex)
+    }
+
+    private static async Task<string> CompleteWithToolsAsync(
+        ChatClient client,
+        string systemPrompt,
+        string userPrompt,
+        ILlmToolSession tools,
+        CancellationToken cancellationToken)
+    {
+        var messages = new List<ChatMessage>
         {
+            new SystemChatMessage(systemPrompt),
+            new UserChatMessage(userPrompt)
+        };
+
+        for (var round = 0; round < MaxToolRounds; round++)
+        {
+            var completion = await CompleteTurnWithRetryAsync(
+                client,
+                messages,
+                jsonObject: false,
+                tools,
+                cancellationToken);
+
+            if (HasToolCalls(completion))
+            {
+                messages.Add(new AssistantChatMessage(completion));
+                foreach (var toolCall in completion.ToolCalls)
+                {
+                    var arguments = toolCall.FunctionArguments?.ToString() ?? "{}";
+                    string result;
+                    try
+                    {
+                        result = await tools.ExecuteAsync(toolCall.FunctionName, arguments, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        result = $"Tool error: {ex.Message}";
+                    }
+
+                    if (string.IsNullOrWhiteSpace(result))
+                    {
+                        result = "(empty)";
+                    }
+
+                    messages.Add(new ToolChatMessage(toolCall.Id, result));
+                }
+
+                continue;
+            }
+
+            var text = ExtractText(completion);
+            if (!string.IsNullOrWhiteSpace(text) && LooksLikeJsonObject(text))
+            {
+                return text;
+            }
+
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                messages.Add(new AssistantChatMessage(completion));
+            }
+
+            messages.Add(new UserChatMessage("Return the quiz as a json object only. Do not call tools."));
+            return ExtractRequiredText(
+                await CompleteTurnWithRetryAsync(
+                    client,
+                    messages,
+                    jsonObject: true,
+                    tools: null,
+                    cancellationToken));
+        }
+
+        throw new QuizGenerationException("The model used too many tool calls before returning the quiz.");
+    }
+
+    private static async Task<ChatCompletion> CompleteTurnWithRetryAsync(
+        ChatClient client,
+        IReadOnlyList<ChatMessage> messages,
+        bool jsonObject,
+        ILlmToolSession? tools,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await CompleteTurnAsync(client, messages, includeProviderExtras: true, jsonObject, tools, cancellationToken);
+        }
+        catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
+        {
+            if (ShouldRetryWithoutProviderExtras(ex))
+            {
+                try
+                {
+                    return await CompleteTurnAsync(
+                        client,
+                        messages,
+                        includeProviderExtras: false,
+                        jsonObject: false,
+                        tools,
+                        cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (ClientResultException retryEx) when (retryEx.Status == (int)HttpStatusCode.BadRequest && tools is not null && LooksLikeToolsUnsupported(retryEx))
+                {
+                    throw ToolsUnsupported(retryEx);
+                }
+                catch (Exception retryEx)
+                {
+                    throw Wrap(retryEx);
+                }
+            }
+
+            if (tools is not null && LooksLikeToolsUnsupported(ex))
+            {
+                throw ToolsUnsupported(ex);
+            }
+
             throw Wrap(ex);
         }
     }
 
-    private static async Task<string> CompleteAsync(
+    private static async Task<ChatCompletion> CompleteTurnAsync(
         ChatClient client,
-        string systemPrompt,
-        string userPrompt,
+        IReadOnlyList<ChatMessage> messages,
         bool includeProviderExtras,
+        bool jsonObject,
+        ILlmToolSession? tools,
         CancellationToken cancellationToken)
     {
-        var options = CreateOptions(includeProviderExtras);
-        var completion = (await client.CompleteChatAsync(
-            [
-                new SystemChatMessage(systemPrompt),
-                new UserChatMessage(userPrompt)
-            ],
-            options,
-            cancellationToken)).Value;
-
+        var options = CreateOptions(includeProviderExtras, jsonObject, tools);
+        var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
         if (completion.FinishReason == ChatFinishReason.Length)
         {
             throw new QuizGenerationException("The model response was cut off before the quiz JSON was complete.");
         }
 
-        var text = string.Concat(completion.Content.Select(part => part.Text));
+        return completion;
+    }
+
+    private static ChatCompletionOptions CreateOptions(
+        bool includeProviderExtras,
+        bool jsonObject,
+        ILlmToolSession? tools)
+    {
+        var options = new ChatCompletionOptions
+        {
+            MaxOutputTokenCount = 8192,
+            Temperature = 0.2f
+        };
+
+        if (tools is not null)
+        {
+            foreach (var tool in tools.Tools)
+            {
+                options.Tools.Add(ChatTool.CreateFunctionTool(
+                    tool.Name,
+                    tool.Description,
+                    BinaryData.FromString(tool.ParametersJsonSchema)));
+            }
+        }
+
+        if (includeProviderExtras)
+        {
+            if (jsonObject)
+            {
+                options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
+            }
+
+#pragma warning disable SCME0001
+            options.Patch.Set("$.thinking"u8, BinaryData.FromString("""{"type":"disabled"}"""));
+#pragma warning restore SCME0001
+        }
+
+        return options;
+    }
+
+    private static string ExtractRequiredText(ChatCompletion completion)
+    {
+        var text = ExtractText(completion);
         if (string.IsNullOrWhiteSpace(text))
         {
             throw new QuizGenerationException("The model returned an empty response.");
@@ -109,23 +301,46 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         return text;
     }
 
-    private static ChatCompletionOptions CreateOptions(bool includeProviderExtras)
+    private static string ExtractText(ChatCompletion completion)
     {
-        var options = new ChatCompletionOptions
-        {
-            MaxOutputTokenCount = 8192,
-            Temperature = 0.2f
-        };
+        return string.Concat(completion.Content.Select(part => part.Text));
+    }
 
-        if (includeProviderExtras)
+    private static bool HasToolCalls(ChatCompletion completion)
+    {
+        return completion.FinishReason == ChatFinishReason.ToolCalls
+            || (completion.ToolCalls is { Count: > 0 });
+    }
+
+    private static bool LooksLikeJsonObject(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.StartsWith("```", StringComparison.Ordinal))
         {
-            options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
-#pragma warning disable SCME0001
-            options.Patch.Set("$.thinking"u8, BinaryData.FromString("""{"type":"disabled"}"""));
-#pragma warning restore SCME0001
+            var firstLineEnd = trimmed.IndexOf('\n');
+            if (firstLineEnd < 0)
+            {
+                return false;
+            }
+
+            trimmed = trimmed[(firstLineEnd + 1)..];
+            var fence = trimmed.LastIndexOf("```", StringComparison.Ordinal);
+            if (fence >= 0)
+            {
+                trimmed = trimmed[..fence];
+            }
+
+            trimmed = trimmed.Trim();
         }
 
-        return options;
+        return trimmed.StartsWith('{');
+    }
+
+    private static QuizGenerationException ToolsUnsupported(Exception exception)
+    {
+        return new QuizGenerationException(
+            "This LLM provider does not support tools. Choose a model that supports function calling, or generate without a materials folder.",
+            exception);
     }
 
     private static QuizGenerationException Wrap(Exception exception)
@@ -157,6 +372,20 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         return message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
             || message.Contains("json_object", StringComparison.OrdinalIgnoreCase)
             || message.Contains("thinking", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool LooksLikeToolsUnsupported(ClientResultException exception)
+    {
+        var message = exception.Message ?? string.Empty;
+        return message.Contains("tool_choice", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("tool_calls", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("function calling", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("unknown parameter: tools", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("'tools'", StringComparison.OrdinalIgnoreCase)
+            || (message.Contains("tools", StringComparison.OrdinalIgnoreCase)
+                && (message.Contains("unsupported", StringComparison.OrdinalIgnoreCase)
+                    || message.Contains("not support", StringComparison.OrdinalIgnoreCase)
+                    || message.Contains("unrecognized", StringComparison.OrdinalIgnoreCase)));
     }
 
     private sealed class RequestHeaderPolicy : PipelinePolicy

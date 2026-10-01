@@ -1,0 +1,164 @@
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class MaterialFolderToolsTests
+{
+    [Test]
+    public async Task ListFiles_ReturnsRelativeTextFiles()
+    {
+        using var folder = MaterialFolder.Create();
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "syllabus.md"), "# Fractions\n");
+        Directory.CreateDirectory(Path.Combine(folder.Path, "unit1"));
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "unit1", "notes.txt"), "Equivalent fractions\n");
+
+        var tools = new MaterialFolderTools(folder.Path);
+        var listed = await tools.ExecuteAsync("list_files", "{}", CancellationToken.None);
+
+        Assert.That(listed, Does.Contain("syllabus.md"));
+        Assert.That(listed, Does.Contain("unit1/notes.txt"));
+    }
+
+    [Test]
+    public async Task ListFiles_SkipsPdfGitAndBinaryFiles()
+    {
+        using var folder = MaterialFolder.Create();
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "keep.md"), "keep");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "handout.pdf"), "%PDF-1.4 syllabus");
+        Directory.CreateDirectory(Path.Combine(folder.Path, ".git"));
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, ".git", "notes.md"), "hidden");
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "binary.txt"), [0x68, 0x00, 0x69]);
+
+        var listed = await new MaterialFolderTools(folder.Path).ExecuteAsync("list_files", "{}", CancellationToken.None);
+
+        Assert.That(listed, Does.Contain("keep.md"));
+        Assert.That(listed, Does.Not.Contain("handout.pdf"));
+        Assert.That(listed, Does.Not.Contain(".git"));
+        Assert.That(listed, Does.Not.Contain("binary.txt"));
+    }
+
+    [Test]
+    public async Task Grep_FindsMatchingLines()
+    {
+        using var folder = MaterialFolder.Create();
+        await File.WriteAllTextAsync(
+            Path.Combine(folder.Path, "syllabus.md"),
+            "Week 1: place value\nWeek 2: equivalent fractions\nWeek 3: decimals\n");
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "grep",
+            """{"pattern":"fraction","case_insensitive":true}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.Contain("syllabus.md:2:Week 2: equivalent fractions"));
+        Assert.That(result, Does.Not.Contain("place value"));
+    }
+
+    [Test]
+    public async Task ReadFile_ReturnsRequestedLines()
+    {
+        using var folder = MaterialFolder.Create();
+        await File.WriteAllTextAsync(
+            Path.Combine(folder.Path, "notes.txt"),
+            "one\ntwo\nthree\nfour\n");
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "read_file",
+            """{"path":"notes.txt","offset":2,"limit":2}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.Contain("notes.txt lines 2-3"));
+        Assert.That(result, Does.Contain("two"));
+        Assert.That(result, Does.Contain("three"));
+        Assert.That(result, Does.Not.Contain("four"));
+    }
+
+    [Test]
+    public async Task ReadFile_RejectsPathTraversal()
+    {
+        using var folder = MaterialFolder.Create();
+        var secret = Path.Combine(Path.GetDirectoryName(folder.Path)!, "secret.md");
+        await File.WriteAllTextAsync(secret, "do not read");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "ok.md"), "inside");
+
+        try
+        {
+            var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+                "read_file",
+                """{"path":"../secret.md"}""",
+                CancellationToken.None);
+
+            Assert.That(result, Does.Contain("outside"));
+            Assert.That(result, Does.Not.Contain("do not read"));
+        }
+        finally
+        {
+            File.Delete(secret);
+        }
+    }
+
+    [Test]
+    public async Task Grep_RejectsPathTraversal()
+    {
+        using var folder = MaterialFolder.Create();
+        var secret = Path.Combine(Path.GetDirectoryName(folder.Path)!, "secret.md");
+        await File.WriteAllTextAsync(secret, "classified fractions");
+
+        try
+        {
+            var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+                "grep",
+                """{"pattern":"classified","path":"../secret.md"}""",
+                CancellationToken.None);
+
+            Assert.That(result, Does.Contain("outside"));
+            Assert.That(result, Does.Not.Contain("classified fractions"));
+        }
+        finally
+        {
+            File.Delete(secret);
+        }
+    }
+
+    [Test]
+    public async Task Execute_UnknownToolAndInvalidRegex_ReturnErrors()
+    {
+        using var folder = MaterialFolder.Create();
+        var tools = new MaterialFolderTools(folder.Path);
+
+        var unknown = await tools.ExecuteAsync("delete_file", "{}", CancellationToken.None);
+        var invalid = await tools.ExecuteAsync("grep", """{"pattern":"("}""", CancellationToken.None);
+
+        Assert.That(unknown, Does.Contain("Unknown tool"));
+        Assert.That(invalid, Does.Contain("Invalid regular expression"));
+    }
+
+    private sealed class MaterialFolder : IDisposable
+    {
+        public string Path { get; }
+
+        private MaterialFolder(string path)
+        {
+            Path = path;
+        }
+
+        public static MaterialFolder Create()
+        {
+            var path = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                "stepindev-quiz-tests",
+                Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            return new MaterialFolder(path);
+        }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Path))
+            {
+                Directory.Delete(Path, recursive: true);
+            }
+        }
+    }
+}

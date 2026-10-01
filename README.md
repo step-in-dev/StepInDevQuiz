@@ -158,7 +158,7 @@ dotnet run --project desktop/StepInDev.Quiz.Desktop
 
 The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers in memory and returns a score (nothing is stored yet). From the library, **Take in browser** opens the selected quiz.
 
-**Generate a quiz with an LLM:** In the library, open **Settings** and enter an OpenAI-compatible provider URL, API key, and DeepSeek V4.1 Flash model id. Then use **Generate**, describe the quiz, and review the result in the editor before students take it.
+**Generate a quiz with an LLM:** In the library, open **Settings** and enter an OpenAI-compatible provider URL, API key, and DeepSeek V4.1 Flash model id. Then use **Generate**, describe the quiz, and review the result in the editor before students take it. Optionally pick a folder of text files (syllabus, notes). The model can search those files when writing questions. PDFs and other binaries are skipped.
 
 | Provider | Base URL | Model |
 | --- | --- | --- |

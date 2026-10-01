@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Llm;
@@ -85,6 +86,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
+        viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
         await window.ShowDialog(owner);
     }
 
@@ -158,6 +160,17 @@ public partial class MainViewModel : ViewModelBase
         }
 
         return _services.CreateScope();
+    }
+
+    private static async Task<string?> PickMaterialsFolderAsync(Window owner)
+    {
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Materials folder",
+            AllowMultiple = false
+        });
+
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
     private static Window? GetOwnerWindow()

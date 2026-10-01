@@ -24,7 +24,8 @@ public sealed record QuizGenerationRequest(
     string GradeLevel,
     string Language,
     QuizGenerationDifficulty Difficulty,
-    QuizGenerationTypeMix TypeMix);
+    QuizGenerationTypeMix TypeMix,
+    string? MaterialsFolderPath = null);
 
 public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionDraft> Questions);
 

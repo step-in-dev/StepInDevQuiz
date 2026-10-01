@@ -71,6 +71,23 @@
                      MinHeight="120"
                      IsReadOnly="{Binding IsBusy}"
                      PlaceholderText="Equivalent fractions and simplifying, including word problems" />
+            <TextBlock Text="Materials folder (optional)"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Text files the model can search, such as a syllabus or notes. PDFs are skipped."
+                       TextWrapping="Wrap"
+                       Opacity="0.7" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBox Grid.Column="0"
+                         Text="{Binding MaterialsFolderPath}"
+                         IsReadOnly="True"
+                         PlaceholderText="None" />
+                <Button Grid.Column="1"
+                        Content="Browse"
+                        Command="{Binding BrowseMaterialsFolderCommand}" />
+                <Button Grid.Column="2"
+                        Content="Clear"
+                        Command="{Binding ClearMaterialsFolderCommand}" />
+            </Grid>
         </StackPanel>
     </DockPanel>
 </Window>

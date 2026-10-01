@@ -60,10 +60,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         var questionCount = ClampQuestionCount(request.QuestionCount);
+        var tools = CreateMaterialTools(request.MaterialsFolderPath);
+        var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
-            BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount),
-            BuildUserPrompt(prompt, gradeLevel, language, request.Difficulty, request.TypeMix, questionCount),
+            BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount, hasMaterials),
+            BuildUserPrompt(prompt, gradeLevel, language, request.Difficulty, request.TypeMix, questionCount, hasMaterials),
             configured,
+            tools,
             cancellationToken);
 
         if (string.IsNullOrWhiteSpace(content))
@@ -82,6 +85,22 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
+    }
+
+    internal static ILlmToolSession? CreateMaterialTools(string? materialsFolderPath)
+    {
+        var path = materialsFolderPath?.Trim() ?? string.Empty;
+        if (path.Length == 0)
+        {
+            return null;
+        }
+
+        if (!Directory.Exists(path))
+        {
+            throw new QuizGenerationException("The materials folder was not found or is not a folder.");
+        }
+
+        return new MaterialFolderTools(path);
     }
 
     internal static GeneratedQuiz Parse(string content, int questionCount)
@@ -131,15 +150,23 @@ public sealed class QuizGenerationService : IQuizGenerationService
         string language,
         QuizGenerationDifficulty difficulty,
         QuizGenerationTypeMix typeMix,
-        int questionCount)
+        int questionCount,
+        bool hasMaterials = false)
     {
+        var materials = hasMaterials
+            ? """
+
+              Materials folder: available via list_files, grep, and read_file. Search it before writing questions.
+              """
+            : string.Empty;
+
         return $"""
             Grade: {gradeLevel}
             Language: {language}
             Difficulty: {DifficultyLabel(difficulty)}
             Question types: {TypeMixLabel(typeMix)}
             Number of questions: {questionCount}
-
+            {materials}
             Topic and focus:
             {prompt}
             """;
@@ -148,10 +175,27 @@ public sealed class QuizGenerationService : IQuizGenerationService
     internal static string BuildSystemPrompt(
         QuizGenerationDifficulty difficulty,
         QuizGenerationTypeMix typeMix,
-        int questionCount)
+        int questionCount,
+        bool hasMaterials = false)
     {
-        return $$"""
+        var intro = hasMaterials
+            ? """
+            You generate school quizzes for StepInDev Tests.
+
+            You have tools to inspect a teacher-supplied materials folder (syllabus, notes, worksheets):
+            - list_files: list text files in the folder
+            - grep: search file contents with a regular expression
+            - read_file: read a file or a range of lines
+
+            Search those materials before writing questions. Ground items in what you find. Do not invent syllabus facts that are not in the materials or the user topic.
+            When you have enough context, reply with a json object only. Do not wrap it in markdown.
+            """
+            : """
             You generate school quizzes for StepInDev Tests. Reply with a json object only.
+            """;
+
+        return $$"""
+            {{intro}}
 
             Allowed question types: "single-choice", "multiple-choice", "open-text".
             Include an answer key. Do not invent other question types.
