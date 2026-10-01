@@ -2,7 +2,29 @@ using StepInDev.Quiz.Application.Llm;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record QuizGenerationRequest(string Prompt, int QuestionCount);
+public enum QuizGenerationDifficulty
+{
+    Easy = 0,
+    OnLevel = 1,
+    Challenge = 2
+}
+
+public enum QuizGenerationTypeMix
+{
+    Mix = 0,
+    SingleChoice = 1,
+    MultipleChoice = 2,
+    OpenText = 3,
+    ChoiceOnly = 4
+}
+
+public sealed record QuizGenerationRequest(
+    string Prompt,
+    int QuestionCount,
+    string GradeLevel,
+    string Language,
+    QuizGenerationDifficulty Difficulty,
+    QuizGenerationTypeMix TypeMix);
 
 public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionDraft> Questions);
 

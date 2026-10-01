@@ -10,6 +10,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int DefaultQuestionCount = 8;
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
+    public const int MinGeneratedChoiceCount = 3;
+    public const string DefaultLanguage = "English";
+    public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
+    public const QuizGenerationTypeMix DefaultTypeMix = QuizGenerationTypeMix.Mix;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -39,6 +43,16 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Enter a prompt describing the quiz to create.");
         }
 
+        var gradeLevel = request.GradeLevel?.Trim() ?? string.Empty;
+        if (gradeLevel.Length == 0)
+        {
+            throw new QuizGenerationException("Enter the grade or year the quiz is for.");
+        }
+
+        var language = string.IsNullOrWhiteSpace(request.Language)
+            ? DefaultLanguage
+            : request.Language.Trim();
+
         var configured = settings.Normalized();
         if (!configured.IsConfigured)
         {
@@ -47,8 +61,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var questionCount = ClampQuestionCount(request.QuestionCount);
         var content = await _chatClient.CompleteJsonAsync(
-            SystemPrompt,
-            BuildUserPrompt(prompt, questionCount),
+            BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount),
+            BuildUserPrompt(prompt, gradeLevel, language, request.Difficulty, request.TypeMix, questionCount),
             configured,
             cancellationToken);
 
@@ -57,7 +71,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("The model returned an empty response.");
         }
 
-        return Parse(content);
+        return Parse(content, questionCount);
     }
 
     public static int ClampQuestionCount(int questionCount)
@@ -70,7 +84,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
     }
 
-    internal static GeneratedQuiz Parse(string content)
+    internal static GeneratedQuiz Parse(string content, int questionCount)
     {
         var json = StripMarkdownFence(content);
         GeneratedQuizDocument document;
@@ -84,7 +98,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("The model did not return valid JSON.", ex);
         }
 
-        return ToGeneratedQuiz(document);
+        return ToGeneratedQuiz(document, ClampQuestionCount(questionCount));
     }
 
     internal static string StripMarkdownFence(string content)
@@ -111,7 +125,142 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return text.Trim();
     }
 
-    private static GeneratedQuiz ToGeneratedQuiz(GeneratedQuizDocument document)
+    internal static string BuildUserPrompt(
+        string prompt,
+        string gradeLevel,
+        string language,
+        QuizGenerationDifficulty difficulty,
+        QuizGenerationTypeMix typeMix,
+        int questionCount)
+    {
+        return $"""
+            Grade: {gradeLevel}
+            Language: {language}
+            Difficulty: {DifficultyLabel(difficulty)}
+            Question types: {TypeMixLabel(typeMix)}
+            Number of questions: {questionCount}
+
+            Topic and focus:
+            {prompt}
+            """;
+    }
+
+    internal static string BuildSystemPrompt(
+        QuizGenerationDifficulty difficulty,
+        QuizGenerationTypeMix typeMix,
+        int questionCount)
+    {
+        return $$"""
+            You generate school quizzes for StepInDev Tests. Reply with a json object only.
+
+            Allowed question types: "single-choice", "multiple-choice", "open-text".
+            Include an answer key. Do not invent other question types.
+
+            JSON shape:
+            {
+              "title": "Quiz title",
+              "questions": [
+                {
+                  "prompt": "Question text",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "Correct option", "isCorrect": true },
+                    { "text": "Plausible mistake", "isCorrect": false },
+                    { "text": "Another plausible mistake", "isCorrect": false },
+                    { "text": "Third plausible mistake", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Select all that apply",
+                  "type": "multiple-choice",
+                  "choices": [
+                    { "text": "A", "isCorrect": true },
+                    { "text": "B", "isCorrect": true },
+                    { "text": "C", "isCorrect": false },
+                    { "text": "D", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Short answer question",
+                  "type": "open-text",
+                  "acceptedAnswer": "Expected answer"
+                }
+              ]
+            }
+
+            Audience:
+            - Write the entire quiz (title, prompts, choices, accepted answers) in the language given in the user message.
+            - Target the stated grade or year. Vocabulary, numbers, contexts, and cognitive demand must match that classroom — not university, not infant.
+            - Difficulty is relative to that grade: {{DifficultyInstruction(difficulty)}}
+            - Cover distinct parts of the topic. Do not write near-duplicate questions.
+            - Choice questions: prefer four options; include at least three. Distractors are plausible same-grade mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
+            - Open-text: a short, grade-appropriate accepted answer (one phrase or number), not an essay.
+
+            Question types:
+            {{TypeMixInstruction(typeMix)}}
+
+            Rules:
+            - title and every prompt must be non-empty.
+            - Return exactly {{questionCount}} questions.
+            - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
+            - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
+            - open-text: no choices, non-empty acceptedAnswer.
+            """;
+    }
+
+    internal static string DifficultyLabel(QuizGenerationDifficulty difficulty)
+    {
+        return difficulty switch
+        {
+            QuizGenerationDifficulty.Easy => "Easy",
+            QuizGenerationDifficulty.Challenge => "Challenge",
+            _ => "On-level"
+        };
+    }
+
+    internal static string TypeMixLabel(QuizGenerationTypeMix typeMix)
+    {
+        return typeMix switch
+        {
+            QuizGenerationTypeMix.SingleChoice => "single-choice only",
+            QuizGenerationTypeMix.MultipleChoice => "multiple-choice only",
+            QuizGenerationTypeMix.OpenText => "open-text only",
+            QuizGenerationTypeMix.ChoiceOnly => "choice questions only",
+            _ => "mix"
+        };
+    }
+
+    private static string DifficultyInstruction(QuizGenerationDifficulty difficulty)
+    {
+        return difficulty switch
+        {
+            QuizGenerationDifficulty.Easy =>
+                "Easy — fluency and recall. Straightforward items a typical student at this grade should get right after the lesson.",
+            QuizGenerationDifficulty.Challenge =>
+                "Challenge — stretch items that are still solvable in class, not the next grade up or university.",
+            _ =>
+                "On-level — a typical lesson check for this classroom."
+        };
+    }
+
+    private static string TypeMixInstruction(QuizGenerationTypeMix typeMix)
+    {
+        return typeMix switch
+        {
+            QuizGenerationTypeMix.SingleChoice =>
+                "Use only \"single-choice\" questions. Do not include multiple-choice or open-text.",
+            QuizGenerationTypeMix.MultipleChoice =>
+                "Use only \"multiple-choice\" questions. Do not include single-choice or open-text.",
+            QuizGenerationTypeMix.OpenText =>
+                "Use only \"open-text\" questions. Do not include choice questions.",
+            QuizGenerationTypeMix.ChoiceOnly =>
+                "Use only \"single-choice\" and \"multiple-choice\" questions. Do not include open-text.",
+            _ =>
+                "Use a mix of \"single-choice\", \"multiple-choice\", and \"open-text\" questions. Do not use only one type."
+        };
+    }
+
+    private static GeneratedQuiz ToGeneratedQuiz(GeneratedQuizDocument document, int questionCount)
     {
         var title = document.Title?.Trim() ?? string.Empty;
         if (title.Length == 0)
@@ -124,8 +273,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("The generated quiz must include at least one question.");
         }
 
-        var questions = new List<QuestionDraft>(document.Questions.Count);
-        for (var index = 0; index < document.Questions.Count; index++)
+        var take = Math.Min(document.Questions.Count, questionCount);
+        var questions = new List<QuestionDraft>(take);
+        for (var index = 0; index < take; index++)
         {
             questions.Add(ToQuestionDraft(document.Questions[index], index));
         }
@@ -189,12 +339,14 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuestionType type,
         int index)
     {
-        if (choices.Count < 2)
+        if (choices.Count < MinGeneratedChoiceCount)
         {
-            throw new QuizGenerationException($"Question {index + 1} must include at least two choices.");
+            throw new QuizGenerationException(
+                $"Question {index + 1} must include at least {MinGeneratedChoiceCount} choices.");
         }
 
         var drafts = new List<ChoiceDraft>(choices.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var correctCount = 0;
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
@@ -202,6 +354,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
             if (text.Length == 0)
             {
                 throw new QuizGenerationException($"Question {index + 1} choice {choiceIndex + 1} is missing text.");
+            }
+
+            if (!seen.Add(text))
+            {
+                throw new QuizGenerationException($"Question {index + 1} has duplicate choice text.");
             }
 
             if (choices[choiceIndex].IsCorrect)
@@ -227,63 +384,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     private static void EnsureEmptyAcceptedAnswer(string acceptedAnswer, int index)
     {
-        if (acceptedAnswer.Length > 0)
+        if (acceptedAnswer.Length == 0)
         {
-            throw new QuizGenerationException($"Question {index + 1} is a choice question and must not include an accepted answer.");
-        }
-    }
-
-    private static string BuildUserPrompt(string prompt, int questionCount)
-    {
-        return $"""
-            Create a quiz with {questionCount} questions based on this request:
-
-            {prompt}
-            """;
-    }
-
-    private const string SystemPrompt = """
-        You generate school quizzes for StepInDev Tests. Reply with a json object only.
-
-        Allowed question types: "single-choice", "multiple-choice", "open-text".
-        Include an answer key. Do not invent other question types.
-
-        JSON shape:
-        {
-          "title": "Quiz title",
-          "questions": [
-            {
-              "prompt": "Question text",
-              "type": "single-choice",
-              "choices": [
-                { "text": "Correct option", "isCorrect": true },
-                { "text": "Wrong option", "isCorrect": false }
-              ]
-            },
-            {
-              "prompt": "Select all that apply",
-              "type": "multiple-choice",
-              "choices": [
-                { "text": "A", "isCorrect": true },
-                { "text": "B", "isCorrect": true },
-                { "text": "C", "isCorrect": false }
-              ]
-            },
-            {
-              "prompt": "Short answer question",
-              "type": "open-text",
-              "acceptedAnswer": "Expected answer"
-            }
-          ]
+            return;
         }
 
-        Rules:
-        - title and every prompt must be non-empty.
-        - single-choice: at least two choices, exactly one with isCorrect true, no acceptedAnswer.
-        - multiple-choice: at least two choices, at least one with isCorrect true, no acceptedAnswer.
-        - open-text: no choices, non-empty acceptedAnswer.
-        - Use a mix of the allowed types when the request does not specify one type.
-        """;
+        throw new QuizGenerationException($"Question {index + 1} is a choice question and must not include an accepted answer.");
+    }
 
     private sealed class GeneratedQuizDocument
     {

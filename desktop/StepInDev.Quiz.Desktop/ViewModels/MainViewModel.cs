@@ -88,15 +88,17 @@ public partial class MainViewModel : ViewModelBase
         await window.ShowDialog(owner);
     }
 
-    public async Task GenerateQuizAndOpenAsync(string prompt, int questionCount)
+    public async Task GenerateQuizAndOpenAsync(QuizGenerationRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
         using var scope = CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
         var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
 
         var settings = await settingsStore.Load();
-        var generated = await generation.Generate(new QuizGenerationRequest(prompt, questionCount), settings);
+        var generated = await generation.Generate(request, settings);
         var id = await drafts.Create();
         var existing = await drafts.GetById(id);
         await drafts.Save(existing with

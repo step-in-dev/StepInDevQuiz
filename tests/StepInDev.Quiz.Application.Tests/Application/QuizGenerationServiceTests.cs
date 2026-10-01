@@ -12,44 +12,15 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_MapsAllQuestionTypesAndAssignsIds()
     {
-        const string json = """
-            {
-              "title": "Fractions",
-              "questions": [
-                {
-                  "prompt": "Which equals one half?",
-                  "type": "single-choice",
-                  "choices": [
-                    { "text": "2/4", "isCorrect": true },
-                    { "text": "1/3", "isCorrect": false }
-                  ]
-                },
-                {
-                  "prompt": "Select equivalent fractions.",
-                  "type": "multiple-choice",
-                  "choices": [
-                    { "text": "2/4", "isCorrect": true },
-                    { "text": "3/6", "isCorrect": true },
-                    { "text": "1/3", "isCorrect": false }
-                  ]
-                },
-                {
-                  "prompt": "Name a fraction equal to 1/2.",
-                  "type": "open-text",
-                  "acceptedAnswer": "2/4"
-                }
-              ]
-            }
-            """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
 
-        var generated = await service.Generate(new QuizGenerationRequest("Year 7 fractions", 3), Settings);
+        var generated = await service.Generate(Request("Year 7 fractions", 3), Settings);
 
         Assert.That(generated.Title, Is.EqualTo("Fractions"));
         Assert.That(generated.Questions, Has.Count.EqualTo(3));
         Assert.That(generated.Questions[0].Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
-        Assert.That(generated.Questions[0].Choices, Has.Count.EqualTo(2));
+        Assert.That(generated.Questions[0].Choices, Has.Count.EqualTo(4));
         Assert.That(generated.Questions[0].Choices[0].IsCorrect, Is.True);
         Assert.That(generated.Questions[0].Choices[0].Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(generated.Questions[1].Type, Is.EqualTo(QuestionType.MultipleChoice));
@@ -57,6 +28,53 @@ public sealed class QuizGenerationServiceTests
         Assert.That(generated.Questions[2].Type, Is.EqualTo(QuestionType.OpenText));
         Assert.That(generated.Questions[2].AcceptedAnswer, Is.EqualTo("2/4"));
         Assert.That(generated.Questions[2].Choices, Is.Empty);
+    }
+
+    [Test]
+    public async Task Generate_SendsAudienceAndTypeMixInPrompts()
+    {
+        var client = new FakeLlmChatClient(OpenTextJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            new QuizGenerationRequest(
+                "Equivalent fractions",
+                1,
+                "Year 7",
+                "Russian",
+                QuizGenerationDifficulty.Challenge,
+                QuizGenerationTypeMix.OpenText),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("Grade: Year 7"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Language: Russian"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Challenge"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text only"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Number of questions: 1"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Write the entire quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Target the stated grade"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
+    }
+
+    [Test]
+    public async Task Generate_MixVsSingleChoiceInstructionsDiffer()
+    {
+        var mixClient = new FakeLlmChatClient(MixedTypesJson());
+        await new QuizGenerationService(mixClient).Generate(
+            Request("Fractions", 3, QuizGenerationTypeMix.Mix),
+            Settings);
+
+        var singleClient = new FakeLlmChatClient(SingleChoiceJson());
+        await new QuizGenerationService(singleClient).Generate(
+            Request("Fractions", 1, QuizGenerationTypeMix.SingleChoice),
+            Settings);
+
+        Assert.That(mixClient.LastUserPrompt, Does.Contain("Question types: mix"));
+        Assert.That(mixClient.LastSystemPrompt, Does.Contain("Use a mix of"));
+        Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice only"));
+        Assert.That(singleClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\" questions"));
+        Assert.That(singleClient.LastSystemPrompt, Does.Not.Contain("Use a mix of"));
     }
 
     [Test]
@@ -78,11 +96,74 @@ public sealed class QuizGenerationServiceTests
             """;
         var service = new QuizGenerationService(new FakeLlmChatClient(json));
 
-        var generated = await service.Generate(new QuizGenerationRequest("Geography", 1), Settings);
+        var generated = await service.Generate(Request("Geography", 1), Settings);
 
         Assert.That(generated.Title, Is.EqualTo("Capitals"));
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
         Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Capital of France?"));
+    }
+
+    [Test]
+    public async Task Generate_TruncatesExtraQuestionsToRequestedCount()
+    {
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
+
+        var generated = await service.Generate(Request("Fractions", 2), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(2));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(generated.Questions[1].Type, Is.EqualTo(QuestionType.MultipleChoice));
+    }
+
+    [Test]
+    public void Generate_RejectsChoiceQuestionWithFewerThanThreeChoices()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Pick one",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "A", "isCorrect": true },
+                    { "text": "B", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("One", 1), Settings));
+        Assert.That(ex!.Message, Does.Contain("at least 3 choices"));
+    }
+
+    [Test]
+    public void Generate_RejectsDuplicateChoiceText()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Pick one",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "Paris", "isCorrect": true },
+                    { "text": "paris", "isCorrect": false },
+                    { "text": "Lyon", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Capitals", 1), Settings));
+        Assert.That(ex!.Message, Does.Contain("duplicate choice text"));
     }
 
     [Test]
@@ -99,7 +180,7 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient(json));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("Match", 1), Settings));
+            service.Generate(Request("Match", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("unsupported type"));
     }
 
@@ -115,7 +196,8 @@ public sealed class QuizGenerationServiceTests
                   "type": "single-choice",
                   "choices": [
                     { "text": "A", "isCorrect": true },
-                    { "text": "B", "isCorrect": true }
+                    { "text": "B", "isCorrect": true },
+                    { "text": "C", "isCorrect": false }
                   ]
                 }
               ]
@@ -124,7 +206,7 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient(json));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("One", 1), Settings));
+            service.Generate(Request("One", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("exactly one correct choice"));
     }
 
@@ -142,7 +224,7 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient(json));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("Science", 1), Settings));
+            service.Generate(Request("Science", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("accepted answer"));
     }
 
@@ -152,7 +234,7 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient("   "));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("Anything", 1), Settings));
+            service.Generate(Request("Anything", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("empty"));
     }
 
@@ -162,7 +244,25 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient("{}"));
 
         Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("  ", 1), Settings));
+            service.Generate(Request("  ", 1), Settings));
+    }
+
+    [Test]
+    public void Generate_RejectsEmptyGradeLevel()
+    {
+        var service = new QuizGenerationService(new FakeLlmChatClient("{}"));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(
+                new QuizGenerationRequest(
+                    "Fractions",
+                    1,
+                    "  ",
+                    "English",
+                    QuizGenerationDifficulty.OnLevel,
+                    QuizGenerationTypeMix.Mix),
+                Settings));
+        Assert.That(ex!.Message, Does.Contain("grade"));
     }
 
     [Test]
@@ -171,7 +271,7 @@ public sealed class QuizGenerationServiceTests
         var service = new QuizGenerationService(new FakeLlmChatClient("{}"));
 
         Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(new QuizGenerationRequest("Fractions", 1), LlmSettings.Empty));
+            service.Generate(Request("Fractions", 1), LlmSettings.Empty));
     }
 
     [Test]
@@ -184,6 +284,93 @@ public sealed class QuizGenerationServiceTests
         Assert.That(QuizGenerationService.ClampQuestionCount(99), Is.EqualTo(30));
     }
 
+    private static QuizGenerationRequest Request(
+        string prompt,
+        int questionCount,
+        QuizGenerationTypeMix typeMix = QuizGenerationTypeMix.Mix)
+    {
+        return new QuizGenerationRequest(
+            prompt,
+            questionCount,
+            "Year 7",
+            "English",
+            QuizGenerationDifficulty.OnLevel,
+            typeMix);
+    }
+
+    private static string MixedTypesJson()
+    {
+        return """
+            {
+              "title": "Fractions",
+              "questions": [
+                {
+                  "prompt": "Which equals one half?",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "2/3", "isCorrect": false },
+                    { "text": "1/4", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Select equivalent fractions.",
+                  "type": "multiple-choice",
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "3/6", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "3/4", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Name a fraction equal to 1/2.",
+                  "type": "open-text",
+                  "acceptedAnswer": "2/4"
+                }
+              ]
+            }
+            """;
+    }
+
+    private static string SingleChoiceJson()
+    {
+        return """
+            {
+              "title": "Fractions",
+              "questions": [
+                {
+                  "prompt": "Which equals one half?",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "2/3", "isCorrect": false },
+                    { "text": "1/4", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+    }
+
+    private static string OpenTextJson()
+    {
+        return """
+            {
+              "title": "Fractions",
+              "questions": [
+                {
+                  "prompt": "Name a fraction equal to 1/2.",
+                  "type": "open-text",
+                  "acceptedAnswer": "2/4"
+                }
+              ]
+            }
+            """;
+    }
+
     private sealed class FakeLlmChatClient : ILlmChatClient
     {
         private readonly string _content;
@@ -193,14 +380,19 @@ public sealed class QuizGenerationServiceTests
             _content = content;
         }
 
+        public string LastSystemPrompt { get; private set; } = string.Empty;
+
+        public string LastUserPrompt { get; private set; } = string.Empty;
+
         public Task<string> CompleteJsonAsync(
             string systemPrompt,
             string userPrompt,
             LlmSettings settings,
             CancellationToken cancellationToken = default)
         {
+            LastSystemPrompt = systemPrompt;
+            LastUserPrompt = userPrompt;
             Assert.That(systemPrompt, Does.Contain("json"));
-            Assert.That(userPrompt, Does.Contain("quiz"));
             return Task.FromResult(_content);
         }
     }
