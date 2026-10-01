@@ -87,6 +87,7 @@ public partial class MainViewModel : ViewModelBase
         };
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
+        await viewModel.LoadAsync();
         await window.ShowDialog(owner);
     }
 
@@ -146,6 +147,26 @@ public partial class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(action);
 
         return UseLlmSettingsStoreAsync(async store =>
+        {
+            await action(store);
+            return 0;
+        });
+    }
+
+    public async Task<T> UseGenerationPreferencesStoreAsync<T>(Func<IGenerationPreferencesStore, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IGenerationPreferencesStore>();
+        return await action(store);
+    }
+
+    public Task UseGenerationPreferencesStoreAsync(Func<IGenerationPreferencesStore, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseGenerationPreferencesStoreAsync(async store =>
         {
             await action(store);
             return 0;

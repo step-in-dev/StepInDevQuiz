@@ -11,6 +11,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting.Filters;
 using StepInDev.Quiz.Infrastructure.Llm;
 using StepInDev.Quiz.Infrastructure.Persistence;
+using StepInDev.Quiz.Infrastructure.Quizzes;
 using StepInDev.Quiz.Infrastructure.Repositories;
 
 namespace StepInDev.Quiz.Hosting;
@@ -65,6 +66,8 @@ public static class QuizWebHost
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ILlmSettingsStore>(_ =>
             new FileLlmSettingsStore(Path.Combine(GetQuizDataDirectory(), "llm-settings.json")));
+        builder.Services.AddSingleton<IGenerationPreferencesStore>(_ =>
+            new FileGenerationPreferencesStore(Path.Combine(GetQuizDataDirectory(), "generation-preferences.json")));
         builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();

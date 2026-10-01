@@ -23,6 +23,19 @@ public partial class GenerateQuizViewModel : ViewModelBase
 
     public Func<Task<string?>>? PickFolderAsync { get; set; }
 
+    public async Task LoadAsync()
+    {
+        try
+        {
+            var preferences = await _shell.UseGenerationPreferencesStoreAsync(store => store.Load());
+            MaterialsFolderPath = preferences.MaterialsFolderPath;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
     public IReadOnlyList<string> LanguageOptions { get; } = ["English", "Russian", "Belarusian"];
 
     public IReadOnlyList<GenerationDifficultyOption> DifficultyOptions { get; } =
@@ -112,13 +125,28 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(path))
         {
             MaterialsFolderPath = path;
+            await RememberMaterialsFolderAsync();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private void ClearMaterialsFolder()
+    private async Task ClearMaterialsFolderAsync()
     {
         MaterialsFolderPath = string.Empty;
+        await RememberMaterialsFolderAsync();
+    }
+
+    private async Task RememberMaterialsFolderAsync()
+    {
+        try
+        {
+            await _shell.UseGenerationPreferencesStoreAsync(store =>
+                store.Save(new GenerationPreferences(MaterialsFolderPath)));
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
     }
 
     [RelayCommand]
