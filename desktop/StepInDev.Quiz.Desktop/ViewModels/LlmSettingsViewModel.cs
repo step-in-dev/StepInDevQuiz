@@ -27,6 +27,9 @@ public partial class LlmSettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string RequestLogPath { get; set; } = string.Empty;
+
     public async Task LoadAsync()
     {
         try
@@ -36,6 +39,7 @@ public partial class LlmSettingsViewModel : ViewModelBase
             ApiKey = settings.ApiKey;
             Model = settings.Model;
             Status = string.Empty;
+            RequestLogPath = _shell.GetLlmRequestLogPath() ?? string.Empty;
         }
         catch (Exception ex)
         {
@@ -65,5 +69,18 @@ public partial class LlmSettingsViewModel : ViewModelBase
     private void Cancel()
     {
         CloseRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void OpenRequestLog()
+    {
+        try
+        {
+            _shell.OpenLlmRequestLog();
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
     }
 }

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Llm;
@@ -31,6 +30,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             var preferences = await _shell.UseGenerationPreferencesStoreAsync(store => store.Load());
             MaterialsFolderPath = preferences.MaterialsFolderPath;
+            RequestLogPath = _shell.GetLlmRequestLogPath() ?? string.Empty;
         }
         catch (Exception ex)
         {
@@ -88,15 +88,19 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
-    public ObservableCollection<string> ToolActivity { get; } = [];
+    [ObservableProperty]
+    public partial string CurrentToolCall { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string RequestLogPath { get; set; } = string.Empty;
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateAsync()
     {
         IsBusy = true;
         Status = "Generating quiz…";
-        ToolActivity.Clear();
-        var toolProgress = new Progress<LlmToolActivity>(activity => ToolActivity.Add(activity.DisplayText));
+        CurrentToolCall = string.Empty;
+        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
         try
         {
             await _shell.GenerateQuizAndOpenAsync(
@@ -163,6 +167,19 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (!IsBusy)
         {
             CloseRequested?.Invoke();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenRequestLog()
+    {
+        try
+        {
+            _shell.OpenLlmRequestLog();
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
         }
     }
 

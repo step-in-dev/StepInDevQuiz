@@ -14,6 +14,19 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private const int MaxToolRounds = 8;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
 
+    private readonly ILlmRequestLog _requestLog;
+    private int _turn;
+
+    public OpenAiCompatibleChatClient()
+        : this(NullLlmRequestLog.Instance)
+    {
+    }
+
+    public OpenAiCompatibleChatClient(ILlmRequestLog requestLog)
+    {
+        _requestLog = requestLog ?? NullLlmRequestLog.Instance;
+    }
+
     public async Task<string> CompleteJsonAsync(
         string systemPrompt,
         string userPrompt,
@@ -52,6 +65,12 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new ApiKeyCredential(configured.ApiKey),
             clientOptions);
 
+        _turn = 0;
+        _requestLog.BeginSession(
+            configured.Model,
+            configured.BaseUrl,
+            tools?.Tools.Select(tool => tool.Name).ToArray() ?? []);
+
         try
         {
             if (tools is null)
@@ -75,7 +94,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
     }
 
-    private static async Task<string> CompleteWithoutToolsAsync(
+    private async Task<string> CompleteWithoutToolsAsync(
         ChatClient client,
         string systemPrompt,
         string userPrompt,
@@ -110,7 +129,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
     }
 
-    private static async Task<string> CompleteWithToolsAsync(
+    private async Task<string> CompleteWithToolsAsync(
         ChatClient client,
         string systemPrompt,
         string userPrompt,
@@ -187,7 +206,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         throw new QuizGenerationException("The model used too many tool calls before returning the quiz.");
     }
 
-    private static async Task<ChatCompletion> CompleteTurnWithRetryAsync(
+    private async Task<ChatCompletion> CompleteTurnWithRetryAsync(
         ChatClient client,
         IReadOnlyList<ChatMessage> messages,
         bool jsonObject,
@@ -235,7 +254,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
     }
 
-    private static async Task<ChatCompletion> CompleteTurnAsync(
+    private async Task<ChatCompletion> CompleteTurnAsync(
         ChatClient client,
         IReadOnlyList<ChatMessage> messages,
         bool includeProviderExtras,
@@ -243,6 +262,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         ILlmToolSession? tools,
         CancellationToken cancellationToken)
     {
+        _turn++;
+        _requestLog.RecordTurn(
+            _turn,
+            jsonObject,
+            tools is not null,
+            [.. messages.Select(ToLogMessage)]);
+
         var options = CreateOptions(includeProviderExtras, jsonObject, tools);
         var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
         if (completion.FinishReason == ChatFinishReason.Length)
@@ -304,6 +330,42 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private static string ExtractText(ChatCompletion completion)
     {
         return string.Concat(completion.Content.Select(part => part.Text));
+    }
+
+    private static LlmRequestLogMessage ToLogMessage(ChatMessage message)
+    {
+        var role = message switch
+        {
+            SystemChatMessage => "system",
+            UserChatMessage => "user",
+            AssistantChatMessage => "assistant",
+            ToolChatMessage => "tool",
+            _ => message.GetType().Name
+        };
+
+        var body = message.Content is { Count: > 0 }
+            ? string.Concat(message.Content.Select(part => part.Text))
+            : string.Empty;
+
+        if (message is AssistantChatMessage assistant && assistant.ToolCalls is { Count: > 0 })
+        {
+            var calls = string.Join(
+                Environment.NewLine,
+                assistant.ToolCalls.Select(call =>
+                    $"tool_call {call.FunctionName} {call.FunctionArguments}"));
+            body = string.IsNullOrWhiteSpace(body)
+                ? calls
+                : body + Environment.NewLine + calls;
+        }
+
+        if (message is ToolChatMessage tool && !string.IsNullOrWhiteSpace(tool.ToolCallId))
+        {
+            body = string.IsNullOrWhiteSpace(body)
+                ? $"tool_call_id {tool.ToolCallId}"
+                : $"tool_call_id {tool.ToolCallId}{Environment.NewLine}{body}";
+        }
+
+        return new LlmRequestLogMessage(role, body);
     }
 
     private static bool HasToolCalls(ChatCompletion completion)

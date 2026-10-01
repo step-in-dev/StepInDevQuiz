@@ -68,6 +68,8 @@ public static class QuizWebHost
             new FileLlmSettingsStore(Path.Combine(GetQuizDataDirectory(), "llm-settings.json")));
         builder.Services.AddSingleton<IGenerationPreferencesStore>(_ =>
             new FileGenerationPreferencesStore(Path.Combine(GetQuizDataDirectory(), "generation-preferences.json")));
+        builder.Services.AddSingleton<ILlmRequestLog>(_ =>
+            new FileLlmRequestLog(Path.Combine(GetQuizDataDirectory(), "llm-requests.log")));
         builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
