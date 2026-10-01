@@ -34,5 +34,6 @@ public interface IQuizGenerationService
     Task<GeneratedQuiz> Generate(
         QuizGenerationRequest request,
         LlmSettings settings,
+        IProgress<LlmToolActivity>? toolProgress = null,
         CancellationToken cancellationToken = default);
 }

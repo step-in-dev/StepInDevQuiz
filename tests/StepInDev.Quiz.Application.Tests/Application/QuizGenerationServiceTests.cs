@@ -297,9 +297,11 @@ public sealed class QuizGenerationServiceTests
         var client = new FakeLlmChatClient(MixedTypesJson()) { ExecuteListFiles = true };
         try
         {
+            var reported = new List<LlmToolActivity>();
             var generated = await new QuizGenerationService(client).Generate(
                 Request("Year 7 fractions", 3, materialsFolderPath: folder),
-                Settings);
+                Settings,
+                toolProgress: new CollectingProgress(reported));
 
             Assert.That(generated.Title, Is.EqualTo("Fractions"));
             Assert.That(client.LastTools, Is.Not.Null);
@@ -309,6 +311,8 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastSystemPrompt, Does.Contain("read_file"));
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
+            Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
+            Assert.That(reported[0].DisplayText, Is.EqualTo("Using list_files"));
         }
         finally
         {
@@ -470,5 +474,10 @@ public sealed class QuizGenerationServiceTests
 
             return _content;
         }
+    }
+
+    private sealed class CollectingProgress(List<LlmToolActivity> items) : IProgress<LlmToolActivity>
+    {
+        public void Report(LlmToolActivity value) => items.Add(value);
     }
 }

@@ -1,5 +1,7 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -86,21 +88,27 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    public ObservableCollection<string> ToolActivity { get; } = [];
+
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateAsync()
     {
         IsBusy = true;
         Status = "Generating quiz…";
+        ToolActivity.Clear();
+        var toolProgress = new Progress<LlmToolActivity>(activity => ToolActivity.Add(activity.DisplayText));
         try
         {
-            await _shell.GenerateQuizAndOpenAsync(new QuizGenerationRequest(
-                Prompt,
-                (int)QuestionCount,
-                GradeLevel,
-                Language,
-                SelectedDifficultyOption.Value,
-                SelectedTypeMixOption.Value,
-                string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()));
+            await _shell.GenerateQuizAndOpenAsync(
+                new QuizGenerationRequest(
+                    Prompt,
+                    (int)QuestionCount,
+                    GradeLevel,
+                    Language,
+                    SelectedDifficultyOption.Value,
+                    SelectedTypeMixOption.Value,
+                    string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),
+                toolProgress);
             CloseRequested?.Invoke();
         }
         catch (Exception ex)

@@ -32,6 +32,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public async Task<GeneratedQuiz> Generate(
         QuizGenerationRequest request,
         LlmSettings settings,
+        IProgress<LlmToolActivity>? toolProgress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -61,6 +62,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var questionCount = ClampQuestionCount(request.QuestionCount);
         var tools = CreateMaterialTools(request.MaterialsFolderPath);
+        if (tools is not null && toolProgress is not null)
+        {
+            tools = new ReportingLlmToolSession(tools, toolProgress);
+        }
+
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
             BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount, hasMaterials),

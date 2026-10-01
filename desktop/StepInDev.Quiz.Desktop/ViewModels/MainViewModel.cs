@@ -91,7 +91,9 @@ public partial class MainViewModel : ViewModelBase
         await window.ShowDialog(owner);
     }
 
-    public async Task GenerateQuizAndOpenAsync(QuizGenerationRequest request)
+    public async Task GenerateQuizAndOpenAsync(
+        QuizGenerationRequest request,
+        IProgress<LlmToolActivity>? toolProgress = null)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -101,7 +103,7 @@ public partial class MainViewModel : ViewModelBase
         var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
 
         var settings = await settingsStore.Load();
-        var generated = await generation.Generate(request, settings);
+        var generated = await generation.Generate(request, settings, toolProgress);
         var id = await drafts.Create();
         var existing = await drafts.GetById(id);
         await drafts.Save(existing with
