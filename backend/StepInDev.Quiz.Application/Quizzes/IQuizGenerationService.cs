@@ -9,13 +9,14 @@ public enum QuizGenerationDifficulty
     Challenge = 2
 }
 
-public enum QuizGenerationTypeMix
+[Flags]
+public enum QuizGenerationQuestionTypes
 {
-    Mix = 0,
+    None = 0,
     SingleChoice = 1,
     MultipleChoice = 2,
-    OpenText = 3,
-    ChoiceOnly = 4
+    OpenText = 4,
+    All = SingleChoice | MultipleChoice | OpenText
 }
 
 public sealed record QuizGenerationRequest(
@@ -23,7 +24,7 @@ public sealed record QuizGenerationRequest(
     int QuestionCount,
     string GradeLevel,
     QuizGenerationDifficulty Difficulty,
-    QuizGenerationTypeMix TypeMix,
+    QuizGenerationQuestionTypes QuestionTypes,
     string? MaterialsFolderPath = null);
 
 public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionDraft> Questions);

@@ -31,7 +31,7 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
-    public async Task Generate_SendsAudienceAndTypeMixInPrompts()
+    public async Task Generate_SendsAudienceAndQuestionTypesInPrompts()
     {
         var client = new FakeLlmChatClient(OpenTextJson());
         var service = new QuizGenerationService(client);
@@ -42,39 +42,59 @@ public sealed class QuizGenerationServiceTests
                 1,
                 "Year 7",
                 QuizGenerationDifficulty.Challenge,
-                QuizGenerationTypeMix.OpenText),
+                QuizGenerationQuestionTypes.OpenText),
             Settings);
 
         Assert.That(client.LastUserPrompt, Does.Contain("Grade: Year 7"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Language:"));
         Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Challenge"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text only"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text"));
         Assert.That(client.LastUserPrompt, Does.Contain("Number of questions: 1"));
         Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the topic and focus text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("asks for a different language"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Target the stated grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
     }
 
     [Test]
-    public async Task Generate_MixVsSingleChoiceInstructionsDiffer()
+    public async Task Generate_AllTypesVsSingleChoiceInstructionsDiffer()
     {
-        var mixClient = new FakeLlmChatClient(MixedTypesJson());
-        await new QuizGenerationService(mixClient).Generate(
-            Request("Fractions", 3, QuizGenerationTypeMix.Mix),
+        var allClient = new FakeLlmChatClient(MixedTypesJson());
+        await new QuizGenerationService(allClient).Generate(
+            Request("Fractions", 3, QuizGenerationQuestionTypes.All),
             Settings);
 
         var singleClient = new FakeLlmChatClient(SingleChoiceJson());
         await new QuizGenerationService(singleClient).Generate(
-            Request("Fractions", 1, QuizGenerationTypeMix.SingleChoice),
+            Request("Fractions", 1, QuizGenerationQuestionTypes.SingleChoice),
             Settings);
 
-        Assert.That(mixClient.LastUserPrompt, Does.Contain("Question types: mix"));
-        Assert.That(mixClient.LastSystemPrompt, Does.Contain("Use a mix of"));
-        Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice only"));
+        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text"));
+        Assert.That(allClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", and \"open-text\" questions"));
+        Assert.That(allClient.LastSystemPrompt, Does.Contain("do not use only one of them"));
+        Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice"));
         Assert.That(singleClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\" questions"));
-        Assert.That(singleClient.LastSystemPrompt, Does.Not.Contain("Use a mix of"));
+        Assert.That(singleClient.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
+    }
+
+    [Test]
+    public async Task Generate_TwoTypesOmitsUnselectedTypeInInstructions()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        await new QuizGenerationService(client).Generate(
+            Request(
+                "Fractions",
+                3,
+                QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.MultipleChoice),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("open-text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"single-choice\" and \"multiple-choice\" questions"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not include other question types"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not use only one of them"));
     }
 
     [Test]
@@ -259,9 +279,28 @@ public sealed class QuizGenerationServiceTests
                     1,
                     "  ",
                     QuizGenerationDifficulty.OnLevel,
-                    QuizGenerationTypeMix.Mix),
+                    QuizGenerationQuestionTypes.All),
                 Settings));
         Assert.That(ex!.Message, Does.Contain("grade"));
+    }
+
+    [Test]
+    public void Generate_RejectsEmptyQuestionTypes()
+    {
+        var client = new FakeLlmChatClient("{}");
+        var service = new QuizGenerationService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(
+                new QuizGenerationRequest(
+                    "Fractions",
+                    1,
+                    "Year 7",
+                    QuizGenerationDifficulty.OnLevel,
+                    QuizGenerationQuestionTypes.None),
+                Settings));
+        Assert.That(ex!.Message, Does.Contain("question type"));
+        Assert.That(client.CallCount, Is.EqualTo(0));
     }
 
     [Test]
@@ -347,7 +386,7 @@ public sealed class QuizGenerationServiceTests
     private static QuizGenerationRequest Request(
         string prompt,
         int questionCount,
-        QuizGenerationTypeMix typeMix = QuizGenerationTypeMix.Mix,
+        QuizGenerationQuestionTypes questionTypes = QuizGenerationQuestionTypes.All,
         string? materialsFolderPath = null)
     {
         return new QuizGenerationRequest(
@@ -355,7 +394,7 @@ public sealed class QuizGenerationServiceTests
             questionCount,
             "Year 7",
             QuizGenerationDifficulty.OnLevel,
-            typeMix,
+            questionTypes,
             materialsFolderPath);
     }
 

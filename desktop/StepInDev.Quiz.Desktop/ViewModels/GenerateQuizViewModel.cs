@@ -7,8 +7,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed record GenerationDifficultyOption(QuizGenerationDifficulty Value, string Label);
 
-public sealed record GenerationTypeMixOption(QuizGenerationTypeMix Value, string Label);
-
 public partial class GenerateQuizViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
@@ -17,7 +15,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     {
         _shell = shell;
         SelectedDifficultyOption = DifficultyOptions.First(option => option.Value == QuizGenerationService.DefaultDifficulty);
-        SelectedTypeMixOption = TypeMixOptions.First(option => option.Value == QuizGenerationService.DefaultTypeMix);
     }
 
     public Action? CloseRequested { get; set; }
@@ -45,14 +42,34 @@ public partial class GenerateQuizViewModel : ViewModelBase
         new(QuizGenerationDifficulty.Challenge, "Challenge")
     ];
 
-    public IReadOnlyList<GenerationTypeMixOption> TypeMixOptions { get; } =
-    [
-        new(QuizGenerationTypeMix.Mix, "Mix of all types"),
-        new(QuizGenerationTypeMix.SingleChoice, "Single choice only"),
-        new(QuizGenerationTypeMix.MultipleChoice, "Multiple choice only"),
-        new(QuizGenerationTypeMix.OpenText, "Short answer only"),
-        new(QuizGenerationTypeMix.ChoiceOnly, "Choice questions only")
-    ];
+    public string SelectedTypesSummary
+    {
+        get
+        {
+            var labels = new List<string>(3);
+            if (IncludeSingleChoice)
+            {
+                labels.Add("Single choice");
+            }
+
+            if (IncludeMultipleChoice)
+            {
+                labels.Add("Multiple choice");
+            }
+
+            if (IncludeOpenText)
+            {
+                labels.Add("Short answer");
+            }
+
+            return labels.Count switch
+            {
+                0 => "None",
+                3 => "All types",
+                _ => string.Join(", ", labels)
+            };
+        }
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
@@ -66,7 +83,19 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial GenerationDifficultyOption SelectedDifficultyOption { get; set; }
 
     [ObservableProperty]
-    public partial GenerationTypeMixOption SelectedTypeMixOption { get; set; }
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [NotifyPropertyChangedFor(nameof(SelectedTypesSummary))]
+    public partial bool IncludeSingleChoice { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [NotifyPropertyChangedFor(nameof(SelectedTypesSummary))]
+    public partial bool IncludeMultipleChoice { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [NotifyPropertyChangedFor(nameof(SelectedTypesSummary))]
+    public partial bool IncludeOpenText { get; set; } = true;
 
     [ObservableProperty]
     public partial decimal QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
@@ -104,7 +133,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
                     (int)QuestionCount,
                     GradeLevel,
                     SelectedDifficultyOption.Value,
-                    SelectedTypeMixOption.Value,
+                    SelectedQuestionTypes(),
                     string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),
                 toolProgress);
             CloseRequested?.Invoke();
@@ -180,7 +209,29 @@ public partial class GenerateQuizViewModel : ViewModelBase
     private bool CanGenerate() =>
         !IsBusy
         && !string.IsNullOrWhiteSpace(Prompt)
-        && !string.IsNullOrWhiteSpace(GradeLevel);
+        && !string.IsNullOrWhiteSpace(GradeLevel)
+        && SelectedQuestionTypes() != QuizGenerationQuestionTypes.None;
+
+    private QuizGenerationQuestionTypes SelectedQuestionTypes()
+    {
+        var types = QuizGenerationQuestionTypes.None;
+        if (IncludeSingleChoice)
+        {
+            types |= QuizGenerationQuestionTypes.SingleChoice;
+        }
+
+        if (IncludeMultipleChoice)
+        {
+            types |= QuizGenerationQuestionTypes.MultipleChoice;
+        }
+
+        if (IncludeOpenText)
+        {
+            types |= QuizGenerationQuestionTypes.OpenText;
+        }
+
+        return types;
+    }
 
     private bool CanBrowseMaterialsFolder() => !IsBusy;
 }

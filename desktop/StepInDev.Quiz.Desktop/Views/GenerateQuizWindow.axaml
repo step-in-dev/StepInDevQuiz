@@ -46,16 +46,26 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <TextBlock Text="Question types" />
-                <ComboBox ItemsSource="{Binding TypeMixOptions}"
-                          SelectedItem="{Binding SelectedTypeMixOption}"
-                          HorizontalAlignment="Stretch"
-                          IsEnabled="{Binding !IsBusy}">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:GenerationTypeMixOption">
-                            <TextBlock Text="{Binding Label}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
+                <DropDownButton Content="{Binding SelectedTypesSummary}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                IsEnabled="{Binding !IsBusy}">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft">
+                            <StackPanel Spacing="8"
+                                        MinWidth="220"
+                                        x:DataType="vm:GenerateQuizViewModel"
+                                        DataContext="{Binding $parent[DropDownButton].DataContext}">
+                                <CheckBox Content="Single choice"
+                                          IsChecked="{Binding IncludeSingleChoice}" />
+                                <CheckBox Content="Multiple choice"
+                                          IsChecked="{Binding IncludeMultipleChoice}" />
+                                <CheckBox Content="Short answer"
+                                          IsChecked="{Binding IncludeOpenText}" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
                 <TextBlock Text="Number of questions" />
                 <NumericUpDown Value="{Binding QuestionCount}"
                                Minimum="1"

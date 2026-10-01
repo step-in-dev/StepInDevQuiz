@@ -12,7 +12,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = 3;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
-    public const QuizGenerationTypeMix DefaultTypeMix = QuizGenerationTypeMix.Mix;
+    public const QuizGenerationQuestionTypes DefaultQuestionTypes = QuizGenerationQuestionTypes.All;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -49,6 +49,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Enter the grade or year the quiz is for.");
         }
 
+        var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
+        if (questionTypes == QuizGenerationQuestionTypes.None)
+        {
+            throw new QuizGenerationException("Select at least one question type.");
+        }
+
         var configured = settings.Normalized();
         if (!configured.IsConfigured)
         {
@@ -64,8 +70,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
-            BuildSystemPrompt(request.Difficulty, request.TypeMix, questionCount, hasMaterials),
-            BuildUserPrompt(prompt, gradeLevel, request.Difficulty, request.TypeMix, questionCount, hasMaterials),
+            BuildSystemPrompt(request.Difficulty, questionTypes, questionCount, hasMaterials),
+            BuildUserPrompt(prompt, gradeLevel, request.Difficulty, questionTypes, questionCount, hasMaterials),
             configured,
             tools,
             cancellationToken);
@@ -149,7 +155,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         string prompt,
         string gradeLevel,
         QuizGenerationDifficulty difficulty,
-        QuizGenerationTypeMix typeMix,
+        QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false)
     {
@@ -163,7 +169,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return $"""
             Grade: {gradeLevel}
             Difficulty: {DifficultyLabel(difficulty)}
-            Question types: {TypeMixLabel(typeMix)}
+            Question types: {QuestionTypesLabel(questionTypes)}
             Number of questions: {questionCount}
             {materials}
             Topic and focus:
@@ -173,7 +179,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     internal static string BuildSystemPrompt(
         QuizGenerationDifficulty difficulty,
-        QuizGenerationTypeMix typeMix,
+        QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false)
     {
@@ -196,7 +202,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return $$"""
             {{intro}}
 
-            Allowed question types: "single-choice", "multiple-choice", "open-text".
+            Allowed question types: {{FormatQuotedTypeNames(TypeJsonNames(questionTypes))}}.
             Include an answer key. Do not invent other question types.
 
             JSON shape:
@@ -240,7 +246,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Open-text: a short, grade-appropriate accepted answer (one phrase or number), not an essay.
 
             Question types:
-            {{TypeMixInstruction(typeMix)}}
+            {{QuestionTypesInstruction(questionTypes)}}
 
             Rules:
             - title and every prompt must be non-empty.
@@ -261,16 +267,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
         };
     }
 
-    internal static string TypeMixLabel(QuizGenerationTypeMix typeMix)
+    internal static string QuestionTypesLabel(QuizGenerationQuestionTypes questionTypes)
     {
-        return typeMix switch
-        {
-            QuizGenerationTypeMix.SingleChoice => "single-choice only",
-            QuizGenerationTypeMix.MultipleChoice => "multiple-choice only",
-            QuizGenerationTypeMix.OpenText => "open-text only",
-            QuizGenerationTypeMix.ChoiceOnly => "choice questions only",
-            _ => "mix"
-        };
+        return string.Join(", ", TypeJsonNames(questionTypes));
     }
 
     private static string DifficultyInstruction(QuizGenerationDifficulty difficulty)
@@ -286,20 +285,47 @@ public sealed class QuizGenerationService : IQuizGenerationService
         };
     }
 
-    private static string TypeMixInstruction(QuizGenerationTypeMix typeMix)
+    private static string QuestionTypesInstruction(QuizGenerationQuestionTypes questionTypes)
     {
-        return typeMix switch
+        var names = TypeJsonNames(questionTypes);
+        var quoted = FormatQuotedTypeNames(names);
+        if (names.Count == 1)
         {
-            QuizGenerationTypeMix.SingleChoice =>
-                "Use only \"single-choice\" questions. Do not include multiple-choice or open-text.",
-            QuizGenerationTypeMix.MultipleChoice =>
-                "Use only \"multiple-choice\" questions. Do not include single-choice or open-text.",
-            QuizGenerationTypeMix.OpenText =>
-                "Use only \"open-text\" questions. Do not include choice questions.",
-            QuizGenerationTypeMix.ChoiceOnly =>
-                "Use only \"single-choice\" and \"multiple-choice\" questions. Do not include open-text.",
-            _ =>
-                "Use a mix of \"single-choice\", \"multiple-choice\", and \"open-text\" questions. Do not use only one type."
+            return $"Use only {quoted} questions. Do not include other question types.";
+        }
+
+        return $"Use only {quoted} questions. Do not include other question types. When the requested question count is greater than 1, do not use only one of them.";
+    }
+
+    private static List<string> TypeJsonNames(QuizGenerationQuestionTypes questionTypes)
+    {
+        var names = new List<string>(3);
+        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.SingleChoice))
+        {
+            names.Add("single-choice");
+        }
+
+        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.MultipleChoice))
+        {
+            names.Add("multiple-choice");
+        }
+
+        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.OpenText))
+        {
+            names.Add("open-text");
+        }
+
+        return names;
+    }
+
+    private static string FormatQuotedTypeNames(List<string> names)
+    {
+        return names.Count switch
+        {
+            0 => string.Empty,
+            1 => $"\"{names[0]}\"",
+            2 => $"\"{names[0]}\" and \"{names[1]}\"",
+            _ => $"{string.Join(", ", names.Take(names.Count - 1).Select(name => $"\"{name}\""))}, and \"{names[^1]}\""
         };
     }
 
