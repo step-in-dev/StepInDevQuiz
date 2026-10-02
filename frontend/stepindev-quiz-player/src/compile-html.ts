@@ -9,7 +9,7 @@ import { serializeTestDocument, type TestDocument } from './document';
  * Player envelope used for USB/file:// and for hosting/iframe on a teacher’s site.
  * Classic IIFE only — no type=module, no base href, no extra files.
  */
-export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Tests'): string {
+export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Quiz'): string {
   const script = escapeEmbeddedScript(playerScript);
 
   return `<!doctype html>

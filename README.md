@@ -1,11 +1,11 @@
-# StepInDev Tests
+# StepInDev Quiz
 
 Cross-platform school knowledge-testing application.
 
-- Product: **StepInDev Tests**
+- Product: **StepInDev Quiz**
 - Code token: `StepInDev.Quiz`
 - Online application: `tests.stepindev.com` (future)
-- Local application: **StepInDev Tests Desktop**
+- Local application: **StepInDev Quiz Desktop**
 
 This repository currently contains the solution structure for local classroom mode. Online mode comes later.
 

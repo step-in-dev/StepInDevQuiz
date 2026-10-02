@@ -36,7 +36,7 @@ internal static class StudentPages
               <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
-                <title>StepInDev Tests</title>
+                <title>StepInDev Quiz</title>
                 <style>
                   body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 1.5rem auto; padding: 0 1rem; color: #12202b; }
                   h1 { font-size: 1.5rem; }
@@ -44,7 +44,7 @@ internal static class StudentPages
                 </style>
               </head>
               <body>
-                <h1>StepInDev Tests</h1>
+                <h1>StepInDev Quiz</h1>
             """
             + body
             + """
@@ -61,7 +61,7 @@ internal static class StudentPages
               <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
-                <title>StepInDev Tests</title>
+                <title>StepInDev Quiz</title>
               </head>
               <body>
                 <stepindev-player src="/api/quizzes/{id}"></stepindev-player>

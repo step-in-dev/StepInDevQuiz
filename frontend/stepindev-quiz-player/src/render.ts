@@ -165,7 +165,7 @@ async function handleSubmit(
     status.classList.remove('error');
     status.textContent =
       `Recorded ${answered} of ${document.questions.length} answers on this device. ` +
-      'This runtime does not send results to StepInDev Tests.';
+      'This runtime does not send results to StepInDev Quiz.';
     return;
   }
 

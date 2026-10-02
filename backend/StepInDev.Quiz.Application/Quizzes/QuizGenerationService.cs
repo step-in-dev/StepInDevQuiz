@@ -177,7 +177,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
     {
         var intro = hasMaterials
             ? """
-            You generate school quizzes for StepInDev Tests.
+            You generate school quizzes for StepInDev Quiz.
 
             You have tools to inspect a teacher-supplied materials folder (syllabus, notes, worksheets):
             - list_files: list text files in the folder
@@ -188,7 +188,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             When you have enough context, reply with a json object only. Do not wrap it in markdown.
             """
             : """
-            You generate school quizzes for StepInDev Tests. Reply with a json object only.
+            You generate school quizzes for StepInDev Quiz. Reply with a json object only.
             """;
 
         return $$"""
