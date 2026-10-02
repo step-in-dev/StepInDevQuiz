@@ -230,7 +230,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             }
 
             Audience:
-            - Write the entire quiz (title, prompts, choices, accepted answers) in the same language as the topic and focus text. If that text asks for a different language, use the requested language.
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.

@@ -50,8 +50,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text"));
         Assert.That(client.LastUserPrompt, Does.Contain("Number of questions: 1"));
         Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the topic and focus text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("asks for a different language"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("language"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
