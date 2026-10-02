@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -114,31 +113,6 @@ public partial class MainViewModel : ViewModelBase
         });
 
         OpenEditor(await drafts.GetById(id));
-    }
-
-    public string? GetLlmRequestLogPath()
-    {
-        using var scope = CreateScope();
-        var path = scope.ServiceProvider.GetRequiredService<ILlmRequestLog>().FilePath;
-        return string.IsNullOrWhiteSpace(path) ? null : path;
-    }
-
-    public void OpenLlmRequestLog()
-    {
-        var path = GetLlmRequestLogPath();
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            throw new InvalidOperationException("The LLM request log is not configured.");
-        }
-
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException(
-                $"Generate a quiz to write the request log.{Environment.NewLine}{path}",
-                path);
-        }
-
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 
     public async Task<T> UseDraftServiceAsync<T>(Func<IQuizDraftService, Task<T>> action)
