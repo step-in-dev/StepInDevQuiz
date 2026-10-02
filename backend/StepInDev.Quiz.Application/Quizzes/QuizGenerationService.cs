@@ -233,7 +233,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
-            - Open-text: acceptedAnswer must be a single token with no spaces. If the true answer needs spaces, rewrite the question so a one-token answer works. Do not drop words from a longer answer.
+            - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
 
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}
@@ -243,7 +243,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Return exactly {{questionCount}} questions.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer with no spaces.
+            - open-text: no choices, non-empty acceptedAnswer of at most two tokens.
             """;
     }
 
@@ -388,27 +388,27 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     throw new QuizGenerationException($"Question {index + 1} is missing an accepted answer.");
                 }
 
-                if (ContainsWhiteSpace(acceptedAnswer))
+                if (!TryNormalizeOpenTextAnswer(acceptedAnswer, out var normalized))
                 {
                     return null;
                 }
 
-                return new QuestionDraft(Guid.NewGuid(), prompt, type, acceptedAnswer, []);
+                return new QuestionDraft(Guid.NewGuid(), prompt, type, normalized, []);
             default:
                 throw new QuizGenerationException($"Question {index + 1} has unsupported type '{question.Type}'.");
         }
     }
 
-    private static bool ContainsWhiteSpace(string value)
+    private static bool TryNormalizeOpenTextAnswer(string acceptedAnswer, out string normalized)
     {
-        foreach (var ch in value)
+        var tokens = acceptedAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length is 1 or 2)
         {
-            if (char.IsWhiteSpace(ch))
-            {
-                return true;
-            }
+            normalized = string.Join(' ', tokens);
+            return true;
         }
 
+        normalized = string.Empty;
         return false;
     }
 

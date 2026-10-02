@@ -54,7 +54,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("single token with no spaces"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("prefer a one-token acceptedAnswer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Two tokens are allowed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"Paris\""));
     }
 
@@ -274,7 +275,10 @@ public sealed class QuizGenerationServiceTests
     [TestCase("-3")]
     [TestCase("3.14")]
     [TestCase("1/2")]
-    public async Task Generate_KeepsOpenTextWithoutWhiteSpace(string acceptedAnswer)
+    [TestCase("New York")]
+    [TestCase("12 cm")]
+    [TestCase("синтез речи")]
+    public async Task Generate_KeepsOpenTextWithAtMostTwoTokens(string acceptedAnswer)
     {
         var client = new FakeLlmChatClient(OpenTextJson(acceptedAnswer));
         var service = new QuizGenerationService(client);
@@ -289,9 +293,18 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.CallCount, Is.EqualTo(1));
     }
 
-    [TestCase("New York")]
-    [TestCase("12 cm")]
-    public async Task Generate_DropsOpenTextWithWhiteSpace(string acceptedAnswer)
+    [Test]
+    public async Task Generate_NormalizesOpenTextWhiteSpaceBetweenTwoTokens()
+    {
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(OpenTextJson("синтез  речи")))
+            .Generate(Request("AI", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("синтез речи"));
+    }
+
+    [TestCase("the Pacific Ocean")]
+    [TestCase("one half exactly")]
+    public async Task Generate_DropsOpenTextWithMoreThanTwoTokens(string acceptedAnswer)
     {
         var client = new FakeLlmChatClient(ChoiceThenOpenTextJson(acceptedAnswer));
         var service = new QuizGenerationService(client);
@@ -306,7 +319,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public void Generate_RejectsQuizWhenEveryOpenTextAnswerIsDropped()
     {
-        var client = new FakeLlmChatClient(OpenTextJson("New York"));
+        var client = new FakeLlmChatClient(OpenTextJson("the Pacific Ocean"));
         var service = new QuizGenerationService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
