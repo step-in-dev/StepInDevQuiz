@@ -155,7 +155,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var materials = hasMaterials
             ? """
 
-              Materials folder: available via list_files, grep, and read_file. Search it before writing questions.
+              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the questions.
               """
             : string.Empty;
 
@@ -184,8 +184,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - grep: search file contents with a regular expression
             - read_file: read a file or a range of lines
 
-            Search those materials before writing questions. Ground items in what you find. Do not invent syllabus facts that are not in the materials or the user topic.
-            When you have enough context, reply with a json object only. Do not wrap it in markdown.
+            Search the materials, then read the matching lines once.
+            When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
+            Do not call a tool again with a similar search.
+            Ground items in what you find. Do not invent syllabus facts that are not in the materials or the user topic.
             """
             : """
             You generate school quizzes for StepInDev Quiz. Reply with a json object only.

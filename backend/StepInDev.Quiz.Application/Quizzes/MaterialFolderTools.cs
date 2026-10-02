@@ -54,7 +54,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             """),
         new(
             "grep",
-            "Search text files for a regular expression and return matching lines.",
+            "Search text files for a regular expression. Each hit is path:line:text. Pass line to read_file as offset.",
             """
             {
               "type": "object",
@@ -92,7 +92,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
                 },
                 "offset": {
                   "type": "integer",
-                  "description": "1-based line number to start reading from."
+                  "description": "1-based file line number. Use the line number from a grep hit."
                 },
                 "limit": {
                   "type": "integer",

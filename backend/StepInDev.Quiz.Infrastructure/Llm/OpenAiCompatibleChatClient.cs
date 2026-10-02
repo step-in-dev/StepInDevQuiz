@@ -11,7 +11,7 @@ namespace StepInDev.Quiz.Infrastructure.Llm;
 public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 {
     private const string UserAgent = "StepInDev.Quiz.Desktop/1.0";
-    private const int MaxToolRounds = 8;
+    private const int MaxToolRounds = 20;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
 
     private readonly ILlmRequestLog _requestLog;
