@@ -27,7 +27,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             var preferences = await _shell.UseGenerationPreferencesStoreAsync(store => store.Load());
             MaterialsFolderPath = preferences.MaterialsFolderPath;
-            RequestLogPath = _shell.GetLlmRequestLogPath() ?? string.Empty;
         }
         catch (Exception ex)
         {
@@ -112,9 +111,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     public partial string CurrentToolCall { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial string RequestLogPath { get; set; } = string.Empty;
-
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateAsync()
     {
@@ -186,19 +182,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (!IsBusy)
         {
             CloseRequested?.Invoke();
-        }
-    }
-
-    [RelayCommand]
-    private void OpenRequestLog()
-    {
-        try
-        {
-            _shell.OpenLlmRequestLog();
-        }
-        catch (Exception ex)
-        {
-            Status = ex.Message;
         }
     }
 

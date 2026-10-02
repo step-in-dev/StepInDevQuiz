@@ -12,20 +12,13 @@
         CanResize="True">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom"
-                    Spacing="8">
-            <TextBlock Text="{Binding RequestLogPath}"
-                       TextWrapping="Wrap"
-                       Opacity="0.7" />
-            <StackPanel Orientation="Horizontal"
-                        Spacing="8"
-                        HorizontalAlignment="Right">
-                <Button Content="Open request log"
-                        Command="{Binding OpenRequestLogCommand}" />
-                <Button Content="Cancel"
-                        Command="{Binding CancelCommand}" />
-                <Button Content="Generate"
-                        Command="{Binding GenerateCommand}" />
-            </StackPanel>
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right">
+            <Button Content="Cancel"
+                    Command="{Binding CancelCommand}" />
+            <Button Content="Generate"
+                    Command="{Binding GenerateCommand}" />
         </StackPanel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
