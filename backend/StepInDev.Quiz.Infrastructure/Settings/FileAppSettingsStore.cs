@@ -1,0 +1,143 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Infrastructure.Settings;
+
+public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPreferencesStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private readonly object _gate = new();
+    private readonly string _path;
+
+    public FileAppSettingsStore(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        _path = path;
+    }
+
+    Task<LlmSettings> ILlmSettingsStore.Load(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var stored = ReadDocument().Llm;
+            if (stored is null)
+            {
+                return Task.FromResult(LlmSettings.Empty);
+            }
+
+            return Task.FromResult(new LlmSettings(
+                stored.BaseUrl ?? string.Empty,
+                stored.ApiKey ?? string.Empty,
+                stored.Model ?? string.Empty).Normalized());
+        }
+    }
+
+    Task<GenerationPreferences> IGenerationPreferencesStore.Load(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var stored = ReadDocument().Generation;
+            if (stored is null)
+            {
+                return Task.FromResult(GenerationPreferences.Empty);
+            }
+
+            return Task.FromResult(
+                new GenerationPreferences(stored.MaterialsFolderPath ?? string.Empty).Normalized());
+        }
+    }
+
+    public Task Save(LlmSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var document = ReadDocument();
+            var normalized = settings.Normalized();
+            document.Llm = new StoredLlmSettings
+            {
+                BaseUrl = normalized.BaseUrl,
+                ApiKey = normalized.ApiKey,
+                Model = normalized.Model
+            };
+            WriteDocument(document);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var document = ReadDocument();
+            var normalized = preferences.Normalized();
+            document.Generation = new StoredGenerationPreferences
+            {
+                MaterialsFolderPath = normalized.MaterialsFolderPath
+            };
+            WriteDocument(document);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private StoredAppSettings ReadDocument()
+    {
+        if (!File.Exists(_path))
+        {
+            return new StoredAppSettings();
+        }
+
+        var json = File.ReadAllText(_path);
+        return JsonSerializer.Deserialize<StoredAppSettings>(json, JsonOptions) ?? new StoredAppSettings();
+    }
+
+    private void WriteDocument(StoredAppSettings document)
+    {
+        var directory = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(document, JsonOptions);
+        File.WriteAllText(_path, json);
+    }
+
+    private sealed class StoredAppSettings
+    {
+        public StoredLlmSettings? Llm { get; set; }
+
+        public StoredGenerationPreferences? Generation { get; set; }
+    }
+
+    private sealed class StoredLlmSettings
+    {
+        public string? BaseUrl { get; set; }
+
+        public string? ApiKey { get; set; }
+
+        public string? Model { get; set; }
+    }
+
+    private sealed class StoredGenerationPreferences
+    {
+        public string? MaterialsFolderPath { get; set; }
+    }
+}
