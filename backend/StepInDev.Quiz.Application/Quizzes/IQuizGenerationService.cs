@@ -23,7 +23,6 @@ public enum QuizGenerationQuestionTypes
 public sealed record QuizGenerationRequest(
     string Prompt,
     int QuestionCount,
-    string GradeLevel,
     QuizGenerationDifficulty Difficulty,
     QuizGenerationQuestionTypes QuestionTypes,
     string? MaterialsFolderPath = null);

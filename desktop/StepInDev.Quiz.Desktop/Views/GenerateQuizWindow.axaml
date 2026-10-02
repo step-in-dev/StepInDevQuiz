@@ -30,10 +30,6 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="8">
-                <TextBlock Text="Grade or year" />
-                <TextBox Text="{Binding GradeLevel}"
-                         PlaceholderText="Year 7 / Grade 5 / 6 класс"
-                         IsReadOnly="{Binding IsBusy}" />
                 <TextBlock Text="Difficulty" />
                 <ComboBox ItemsSource="{Binding DifficultyOptions}"
                           SelectedItem="{Binding SelectedDifficultyOption}"

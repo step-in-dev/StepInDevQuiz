@@ -77,10 +77,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial string Prompt { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
-    public partial string GradeLevel { get; set; } = string.Empty;
-
-    [ObservableProperty]
     public partial GenerationDifficultyOption SelectedDifficultyOption { get; set; }
 
     [ObservableProperty]
@@ -132,7 +128,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
                 new QuizGenerationRequest(
                     Prompt,
                     (int)QuestionCount,
-                    GradeLevel,
                     SelectedDifficultyOption.Value,
                     SelectedQuestionTypes(),
                     string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),
@@ -210,7 +205,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     private bool CanGenerate() =>
         !IsBusy
         && !string.IsNullOrWhiteSpace(Prompt)
-        && !string.IsNullOrWhiteSpace(GradeLevel)
         && SelectedQuestionTypes() != QuizGenerationQuestionTypes.None;
 
     private QuizGenerationQuestionTypes SelectedQuestionTypes()

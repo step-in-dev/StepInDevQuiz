@@ -40,12 +40,11 @@ public sealed class QuizGenerationServiceTests
             new QuizGenerationRequest(
                 "Equivalent fractions",
                 1,
-                "Year 7",
                 QuizGenerationDifficulty.Challenge,
                 QuizGenerationQuestionTypes.OpenText),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("Grade: Year 7"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Grade:"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Language:"));
         Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Challenge"));
         Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text"));
@@ -53,7 +52,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the topic and focus text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("asks for a different language"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Target the stated grade"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("grade"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single token with no spaces"));
@@ -70,7 +69,6 @@ public sealed class QuizGenerationServiceTests
             new QuizGenerationRequest(
                 "Equivalent fractions",
                 3,
-                "Year 7",
                 QuizGenerationDifficulty.Mixed,
                 QuizGenerationQuestionTypes.All),
             Settings);
@@ -338,23 +336,6 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
-    public void Generate_RejectsEmptyGradeLevel()
-    {
-        var service = new QuizGenerationService(new FakeLlmChatClient("{}"));
-
-        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(
-                new QuizGenerationRequest(
-                    "Fractions",
-                    1,
-                    "  ",
-                    QuizGenerationDifficulty.OnLevel,
-                    QuizGenerationQuestionTypes.All),
-                Settings));
-        Assert.That(ex!.Message, Does.Contain("grade"));
-    }
-
-    [Test]
     public void Generate_RejectsEmptyQuestionTypes()
     {
         var client = new FakeLlmChatClient("{}");
@@ -365,7 +346,6 @@ public sealed class QuizGenerationServiceTests
                 new QuizGenerationRequest(
                     "Fractions",
                     1,
-                    "Year 7",
                     QuizGenerationDifficulty.OnLevel,
                     QuizGenerationQuestionTypes.None),
                 Settings));
@@ -462,7 +442,6 @@ public sealed class QuizGenerationServiceTests
         return new QuizGenerationRequest(
             prompt,
             questionCount,
-            "Year 7",
             QuizGenerationDifficulty.OnLevel,
             questionTypes,
             materialsFolderPath);

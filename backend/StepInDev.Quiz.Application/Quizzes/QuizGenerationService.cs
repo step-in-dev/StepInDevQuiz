@@ -43,12 +43,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Enter a prompt describing the quiz to create.");
         }
 
-        var gradeLevel = request.GradeLevel?.Trim() ?? string.Empty;
-        if (gradeLevel.Length == 0)
-        {
-            throw new QuizGenerationException("Enter the grade or year the quiz is for.");
-        }
-
         var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
         if (questionTypes == QuizGenerationQuestionTypes.None)
         {
@@ -71,7 +65,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
             BuildSystemPrompt(request.Difficulty, questionTypes, questionCount, hasMaterials),
-            BuildUserPrompt(prompt, gradeLevel, request.Difficulty, questionTypes, questionCount, hasMaterials),
+            BuildUserPrompt(prompt, request.Difficulty, questionTypes, questionCount, hasMaterials),
             configured,
             tools,
             cancellationToken);
@@ -153,7 +147,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     internal static string BuildUserPrompt(
         string prompt,
-        string gradeLevel,
         QuizGenerationDifficulty difficulty,
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
@@ -167,7 +160,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             : string.Empty;
 
         return $"""
-            Grade: {gradeLevel}
             Difficulty: {DifficultyLabel(difficulty)}
             Question types: {QuestionTypesLabel(questionTypes)}
             Number of questions: {questionCount}
@@ -239,10 +231,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
             Audience:
             - Write the entire quiz (title, prompts, choices, accepted answers) in the same language as the topic and focus text. If that text asks for a different language, use the requested language.
-            - Target the stated grade or year. Vocabulary, numbers, contexts, and cognitive demand must match that classroom — not university, not infant.
-            - Difficulty is relative to that grade: {{DifficultyInstruction(difficulty)}}
+            - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
-            - Choice questions: prefer four options; include at least three. Distractors are plausible same-grade mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
+            - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
             - Open-text: acceptedAnswer must be a single token with no spaces. If the true answer needs spaces, rewrite the question so a one-token answer works. Do not drop words from a longer answer.
 
             Question types:
@@ -278,13 +269,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return difficulty switch
         {
             QuizGenerationDifficulty.Easy =>
-                "Easy — fluency and recall. Straightforward items a typical student at this grade should get right after the lesson.",
+                "Easy — fluency and recall. Straightforward items a typical student should get right after the lesson.",
             QuizGenerationDifficulty.Challenge =>
-                "Challenge — stretch items that are still solvable in class, not the next grade up or university.",
+                "Challenge — stretch items that are still solvable in class, not university-level.",
             QuizGenerationDifficulty.Mixed =>
                 "Mixed — spread difficulty across the quiz. Include some very easy items a typical student should get right at a glance, some on-level lesson checks, and some extremely difficult items. Do not make every question the same difficulty.",
             _ =>
-                "On-level — a typical lesson check for this classroom."
+                "On-level — a typical lesson check."
         };
     }
 
