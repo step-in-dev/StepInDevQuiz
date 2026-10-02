@@ -187,7 +187,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Search the materials, then read the matching lines once.
             When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
             Do not call a tool again with a similar search.
-            Ground items in what you find. Do not invent syllabus facts that are not in the materials or the user topic.
+            Invented programs and tool actions are allowed. The correct outcome must follow from the materials or the topic, and must not contradict the materials.
             """
             : """
             You generate school quizzes for StepInDev Quiz. Reply with a json object only.
@@ -204,29 +204,29 @@ public sealed class QuizGenerationService : IQuizGenerationService
               "title": "Quiz title",
               "questions": [
                 {
-                  "prompt": "Question text",
+                  "prompt": "A student selected a rectangle and chose Invert. What happens?",
                   "type": "single-choice",
                   "choices": [
-                    { "text": "Correct option", "isCorrect": true },
-                    { "text": "Plausible mistake", "isCorrect": false },
-                    { "text": "Another plausible mistake", "isCorrect": false },
-                    { "text": "Third plausible mistake", "isCorrect": false }
+                    { "text": "Only the selected region inverts", "isCorrect": true },
+                    { "text": "The whole image inverts", "isCorrect": false },
+                    { "text": "The selection is deleted", "isCorrect": false },
+                    { "text": "The selection is duplicated", "isCorrect": false }
                   ]
                 },
                 {
-                  "prompt": "Select all that apply",
+                  "prompt": "Which of these print 6?",
                   "type": "multiple-choice",
                   "choices": [
-                    { "text": "A", "isCorrect": true },
-                    { "text": "B", "isCorrect": true },
-                    { "text": "C", "isCorrect": false },
-                    { "text": "D", "isCorrect": false }
+                    { "text": "print(2 * 3)", "isCorrect": true },
+                    { "text": "print(1 + 5)", "isCorrect": true },
+                    { "text": "print(2 + 3)", "isCorrect": false },
+                    { "text": "print(6 - 1)", "isCorrect": false }
                   ]
                 },
                 {
-                  "prompt": "Short answer question",
+                  "prompt": "What does print(2 + 3 * 4) write?",
                   "type": "open-text",
-                  "acceptedAnswer": "Paris"
+                  "acceptedAnswer": "14"
                 }
               ]
             }
@@ -236,6 +236,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
+
+            Question form:
+            - Prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name.
+            - Show a short program, expression, or command and ask what is printed or what a named variable holds afterward. The answer is that value only.
+            - Describe one concrete action in a tool (image editor, spreadsheet, shell) and ask for the visible result.
+            - You may invent the snippet or the action. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
+            - Keep programs to a few simple statements. No tricks and no undefined behavior. The result must be determined.
+            - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. If the result needs a sentence, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
+            - Prompts are plain text. A multiline snippet uses newline characters inside the JSON string, not a markdown fence.
 
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}
@@ -270,13 +279,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return difficulty switch
         {
             QuizGenerationDifficulty.Easy =>
-                "Easy — fluency and recall. Straightforward items a typical student should get right after the lesson.",
+                "Easy — straightforward outcomes a typical student should get right after the lesson.",
             QuizGenerationDifficulty.Challenge =>
                 "Challenge — stretch items that are still solvable in class, not university-level.",
             QuizGenerationDifficulty.Mixed =>
                 "Mixed — spread difficulty across the quiz. Include some very easy items a typical student should get right at a glance, some on-level lesson checks, and some extremely difficult items. Do not make every question the same difficulty.",
             _ =>
-                "On-level — a typical lesson check."
+                "On-level — a typical lesson check of working out a result."
         };
     }
 

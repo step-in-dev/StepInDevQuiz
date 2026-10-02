@@ -56,7 +56,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
         Assert.That(client.LastSystemPrompt, Does.Contain("prefer a one-token acceptedAnswer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Two tokens are allowed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"Paris\""));
+        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"14\""));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Prefer an outcome"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("plain text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("markdown fence"));
     }
 
     [Test]
