@@ -75,4 +75,21 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             File.AppendAllText(_path, builder.ToString());
         }
     }
+
+    public void RecordToolCall(string name, string argumentsJson, TimeSpan elapsed, int resultChars)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var builder = new StringBuilder();
+        builder.AppendLine();
+        builder.Append("======== Tool ").Append(name).AppendLine(" ========");
+        builder.Append("elapsed_ms: ").Append((long)elapsed.TotalMilliseconds).AppendLine();
+        builder.Append("arguments: ").AppendLine(argumentsJson ?? "{}");
+        builder.Append("result_chars: ").Append(resultChars).AppendLine();
+
+        lock (_gate)
+        {
+            File.AppendAllText(_path, builder.ToString());
+        }
+    }
 }

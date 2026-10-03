@@ -1,5 +1,6 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
+using System.Diagnostics;
 using System.Net;
 using OpenAI;
 using OpenAI.Chat;
@@ -157,6 +158,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 foreach (var toolCall in completion.ToolCalls)
                 {
                     var arguments = toolCall.FunctionArguments?.ToString() ?? "{}";
+                    var stopwatch = Stopwatch.StartNew();
                     string result;
                     try
                     {
@@ -171,11 +173,18 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                         result = $"Tool error: {ex.Message}";
                     }
 
+                    stopwatch.Stop();
+
                     if (string.IsNullOrWhiteSpace(result))
                     {
                         result = "(empty)";
                     }
 
+                    _requestLog.RecordToolCall(
+                        toolCall.FunctionName,
+                        arguments,
+                        stopwatch.Elapsed,
+                        result.Length);
                     messages.Add(new ToolChatMessage(toolCall.Id, result));
                 }
 
