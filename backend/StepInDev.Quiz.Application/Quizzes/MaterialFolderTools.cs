@@ -246,17 +246,10 @@ public sealed class MaterialFolderTools : ILlmToolSession
             {
                 using var reader = new StreamReader(file, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 var lineNumber = 0;
-                var bytesRead = 0;
                 string? line;
                 while ((line = reader.ReadLine()) is not null)
                 {
                     lineNumber++;
-                    bytesRead += Encoding.UTF8.GetByteCount(line) + 1;
-                    if (bytesRead > MaxReadBytes)
-                    {
-                        break;
-                    }
-
                     if (!regex.IsMatch(line))
                     {
                         continue;

@@ -56,6 +56,32 @@ public sealed class MaterialFolderToolsTests
     }
 
     [Test]
+    public async Task Grep_FindsMatchPastReadFileByteCap()
+    {
+        using var folder = MaterialFolder.Create();
+        var path = Path.Combine(folder.Path, "textbook.txt");
+        await using (var writer = new StreamWriter(path))
+        {
+            var filler = new string('x', 1024);
+            var bytes = 0;
+            while (bytes <= MaterialFolderTools.MaxReadBytes)
+            {
+                await writer.WriteLineAsync(filler);
+                bytes += filler.Length + 1;
+            }
+
+            await writer.WriteLineAsync("late match: sampling frequency");
+        }
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "grep",
+            """{"pattern":"sampling frequency"}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.Contain("late match: sampling frequency"));
+    }
+
+    [Test]
     public async Task ReadFile_ReturnsRequestedLines()
     {
         using var folder = MaterialFolder.Create();
