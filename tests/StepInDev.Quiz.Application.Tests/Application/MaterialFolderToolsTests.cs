@@ -51,8 +51,27 @@ public sealed class MaterialFolderToolsTests
             """{"pattern":"fraction","case_insensitive":true}""",
             CancellationToken.None);
 
-        Assert.That(result, Does.Contain("syllabus.md:2:Week 2: equivalent fractions"));
+        Assert.That(result, Does.Contain("syllabus.md:2:20:Week 2: equivalent fractions"));
         Assert.That(result, Does.Not.Contain("place value"));
+    }
+
+    [Test]
+    public async Task Grep_ClipsLongLineAroundMatch()
+    {
+        using var folder = MaterialFolder.Create();
+        var line = new string('a', 200) + "MATCH" + new string('b', 200);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line + "\n");
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "grep",
+            """{"pattern":"MATCH"}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.StartWith("notes.txt:1:201:"));
+        Assert.That(result, Does.Contain("MATCH"));
+        Assert.That(result, Does.Contain("…"));
+        Assert.That(result, Does.Not.Contain(line));
+        Assert.That(result, Does.Not.Contain(new string('a', 200)));
     }
 
     [Test]
@@ -79,6 +98,42 @@ public sealed class MaterialFolderToolsTests
             CancellationToken.None);
 
         Assert.That(result, Does.Contain("late match: sampling frequency"));
+    }
+
+    [Test]
+    public async Task ReadFile_StartsAtColumnOnLongLine()
+    {
+        using var folder = MaterialFolder.Create();
+        var line = new string('a', 200) + "MATCH" + new string('b', 200);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line + "\n");
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "read_file",
+            """{"path":"notes.txt","offset":1,"column":201}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.Contain("notes.txt lines 1-1 from character 201"));
+        Assert.That(result, Does.Contain("MATCH"));
+        Assert.That(result, Does.Contain(new string('b', 200)));
+        Assert.That(result, Does.Not.Contain(new string('a', 200)));
+    }
+
+    [Test]
+    public async Task ReadFile_ShortensLineOverByteBudget()
+    {
+        using var folder = MaterialFolder.Create();
+        var line = new string('x', MaterialFolderTools.MaxReadBytes + 1024);
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line);
+
+        var result = await new MaterialFolderTools(folder.Path).ExecuteAsync(
+            "read_file",
+            """{"path":"notes.txt"}""",
+            CancellationToken.None);
+
+        Assert.That(result, Does.Contain("…"));
+        Assert.That(result, Does.Not.Contain("(empty range)"));
+        Assert.That(result, Does.Contain("xxx"));
+        Assert.That(result.Length, Is.LessThan(line.Length));
     }
 
     [Test]

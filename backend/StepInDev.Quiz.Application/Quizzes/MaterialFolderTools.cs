@@ -9,8 +9,10 @@ public sealed class MaterialFolderTools : ILlmToolSession
 {
     public const int MaxListedFiles = 500;
     public const int MaxGrepHits = 50;
+    public const int MaxGrepSnippetChars = 300;
     public const int MaxReadBytes = 128 * 1024;
     public const int DefaultReadLineLimit = 400;
+    private const char TruncationMark = '…';
 
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -54,7 +56,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             """),
         new(
             "grep",
-            "Search text files for a regular expression. Each hit is path:line:text. Pass line to read_file as offset.",
+            "Search text files for a regular expression. Each hit is path:line:column:text. … means the line was shortened. Pass line to read_file as offset and column as column, or a smaller column to include text before the match.",
             """
             {
               "type": "object",
@@ -81,7 +83,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             """),
         new(
             "read_file",
-            "Read a text file, or a range of lines, from the materials folder.",
+            "Read a text file, a range of lines, or part of a long line from the materials folder.",
             """
             {
               "type": "object",
@@ -97,6 +99,10 @@ public sealed class MaterialFolderTools : ILlmToolSession
                 "limit": {
                   "type": "integer",
                   "description": "Maximum number of lines to return."
+                },
+                "column": {
+                  "type": "integer",
+                  "description": "1-based character index on the first line. Use the column from a grep hit, or a smaller column to include text before the match."
                 }
               },
               "required": ["path"]
@@ -152,7 +158,8 @@ public sealed class MaterialFolderTools : ILlmToolSession
             "read_file" => ReadFile(
                 OptionalString(args, "path"),
                 OptionalInt(args, "offset"),
-                OptionalInt(args, "limit")),
+                OptionalInt(args, "limit"),
+                OptionalInt(args, "column")),
             _ => $"Unknown tool '{name}'."
         };
     }
@@ -250,12 +257,13 @@ public sealed class MaterialFolderTools : ILlmToolSession
                 while ((line = reader.ReadLine()) is not null)
                 {
                     lineNumber++;
-                    if (!regex.IsMatch(line))
+                    var match = regex.Match(line);
+                    if (!match.Success)
                     {
                         continue;
                     }
 
-                    hits.Add($"{ToRelativePath(file)}:{lineNumber}:{line}");
+                    hits.Add($"{ToRelativePath(file)}:{lineNumber}:{match.Index + 1}:{FormatGrepSnippet(line, match)}");
                     if (hits.Count >= MaxGrepHits)
                     {
                         truncated = true;
@@ -291,7 +299,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
         return string.Join('\n', hits);
     }
 
-    private string ReadFile(string? relativePath, int? offset, int? limit)
+    private string ReadFile(string? relativePath, int? offset, int? limit, int? column)
     {
         if (string.IsNullOrWhiteSpace(relativePath))
         {
@@ -320,6 +328,8 @@ public sealed class MaterialFolderTools : ILlmToolSession
 
         var startLine = offset is > 0 ? offset.Value : 1;
         var maxLines = limit is > 0 ? Math.Min(limit.Value, DefaultReadLineLimit) : DefaultReadLineLimit;
+        var startColumn = column is > 1 ? column.Value : 1;
+        var relative = ToRelativePath(fullPath);
 
         try
         {
@@ -329,49 +339,170 @@ public sealed class MaterialFolderTools : ILlmToolSession
             {
                 if (reader.ReadLine() is null)
                 {
-                    return $"{ToRelativePath(fullPath)} has only {skipped} lines.";
+                    return $"{relative} has only {skipped} lines.";
                 }
 
                 skipped++;
             }
 
             var builder = new StringBuilder();
-            builder.Append("# ").Append(ToRelativePath(fullPath)).Append(" lines ").Append(startLine);
             var linesRead = 0;
             var bytesRead = 0;
             string? line;
             while (linesRead < maxLines && (line = reader.ReadLine()) is not null)
             {
-                var lineBytes = Encoding.UTF8.GetByteCount(line) + 1;
-                if (bytesRead + lineBytes > MaxReadBytes)
+                if (linesRead == 0 && startColumn > 1)
+                {
+                    if (startColumn > line.Length)
+                    {
+                        return $"{relative} line {startLine} has only {line.Length} characters.";
+                    }
+
+                    line = line[(startColumn - 1)..];
+                }
+
+                if (!TryAppendReadLine(builder, line, ref bytesRead, out var truncatedLine))
                 {
                     break;
                 }
 
-                builder.Append('\n').Append(line);
-                bytesRead += lineBytes;
                 linesRead++;
+                if (truncatedLine)
+                {
+                    break;
+                }
+            }
+
+            var header = new StringBuilder();
+            header.Append("# ").Append(relative).Append(" lines ").Append(startLine);
+            if (linesRead > 0)
+            {
+                header.Append('-').Append(startLine + linesRead - 1);
+            }
+
+            if (startColumn > 1 && linesRead > 0)
+            {
+                header.Append(" from character ").Append(startColumn);
             }
 
             if (linesRead == 0)
             {
-                builder.Append('\n').Append("(empty range)");
-            }
-            else
-            {
-                builder.Replace(
-                    $"lines {startLine}",
-                    $"lines {startLine}-{startLine + linesRead - 1}",
-                    0,
-                    builder.Length);
+                header.Append('\n').Append("(empty range)");
             }
 
-            return builder.ToString();
+            return header.Append(builder).ToString();
         }
         catch (IOException ex)
         {
             return ex.Message;
         }
+    }
+
+    private static string FormatGrepSnippet(string line, Match match)
+    {
+        if (line.Length <= MaxGrepSnippetChars)
+        {
+            return line;
+        }
+
+        int start;
+        int length;
+        if (match.Length >= MaxGrepSnippetChars)
+        {
+            start = match.Index;
+            length = Math.Min(MaxGrepSnippetChars, line.Length - start);
+        }
+        else
+        {
+            var extra = MaxGrepSnippetChars - match.Length;
+            var before = extra / 2;
+            start = match.Index - before;
+            var end = match.Index + match.Length + extra - before;
+            if (start < 0)
+            {
+                end -= start;
+                start = 0;
+            }
+
+            if (end > line.Length)
+            {
+                start -= end - line.Length;
+                end = line.Length;
+                if (start < 0)
+                {
+                    start = 0;
+                }
+            }
+
+            length = end - start;
+        }
+
+        var snippet = line.Substring(start, length);
+        if (start > 0)
+        {
+            snippet = TruncationMark + snippet;
+        }
+
+        if (start + length < line.Length)
+        {
+            snippet += TruncationMark;
+        }
+
+        return snippet;
+    }
+
+    private static bool TryAppendReadLine(StringBuilder builder, string line, ref int bytesRead, out bool truncated)
+    {
+        truncated = false;
+        var lineBytes = Encoding.UTF8.GetByteCount(line) + 1;
+        if (bytesRead + lineBytes <= MaxReadBytes)
+        {
+            builder.Append('\n').Append(line);
+            bytesRead += lineBytes;
+            return true;
+        }
+
+        var ellipsisBytes = Encoding.UTF8.GetByteCount([TruncationMark]);
+        var remaining = MaxReadBytes - bytesRead - 1 - ellipsisBytes;
+        if (remaining <= 0)
+        {
+            return false;
+        }
+
+        var prefix = PrefixThatFits(line, remaining);
+        builder.Append('\n').Append(prefix).Append(TruncationMark);
+        truncated = true;
+        return true;
+    }
+
+    private static string PrefixThatFits(string text, int maxUtf8Bytes)
+    {
+        if (maxUtf8Bytes <= 0 || text.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (Encoding.UTF8.GetByteCount(text) <= maxUtf8Bytes)
+        {
+            return text;
+        }
+
+        var bytes = 0;
+        var index = 0;
+        while (index < text.Length)
+        {
+            var width = index < text.Length - 1 && char.IsSurrogatePair(text, index) ? 2 : 1;
+            var chunkBytes = Encoding.UTF8.GetByteCount(text.AsSpan(index, width));
+            if (bytes + chunkBytes > maxUtf8Bytes)
+            {
+                break;
+            }
+
+            bytes += chunkBytes;
+            index += width;
+        }
+
+        return text[..index];
     }
 
     private bool TryResolveStart(string? relativePath, bool requireDirectory, out string fullPath, out string error)

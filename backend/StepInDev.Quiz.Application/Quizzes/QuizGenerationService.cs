@@ -182,7 +182,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             You have tools to inspect a teacher-supplied materials folder (syllabus, notes, worksheets):
             - list_files: list text files in the folder
             - grep: search file contents with a regular expression
-            - read_file: read a file or a range of lines
+            - read_file: read a file, a range of lines, or part of a long line
 
             Search the materials, then read the matching lines once.
             When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
