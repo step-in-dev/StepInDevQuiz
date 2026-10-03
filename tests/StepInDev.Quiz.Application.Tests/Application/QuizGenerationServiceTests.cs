@@ -52,6 +52,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("language"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("grade"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("StepInDev"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use only \"open-text\" questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
         Assert.That(client.LastSystemPrompt, Does.Contain("prefer a one-token acceptedAnswer"));
@@ -426,7 +427,11 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastSystemPrompt, Does.Contain("list_files"));
             Assert.That(client.LastSystemPrompt, Does.Contain("grep"));
             Assert.That(client.LastSystemPrompt, Does.Contain("read_file"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("Names, terms, notation, commands, and wording come from the materials"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("StepInDev"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("is_free_left"));
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
+            Assert.That(client.LastUserPrompt, Does.Contain("Names, terms, and notation in the questions come from those lines"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
             Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
             Assert.That(reported[0].DisplayText, Is.EqualTo("Using list_files"));

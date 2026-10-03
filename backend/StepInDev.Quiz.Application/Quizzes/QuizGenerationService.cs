@@ -155,7 +155,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var materials = hasMaterials
             ? """
 
-              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the questions.
+              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.
               """
             : string.Empty;
 
@@ -177,9 +177,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
     {
         var intro = hasMaterials
             ? """
-            You generate school quizzes for StepInDev Quiz.
+            You generate school quizzes from a teacher-supplied materials folder (a textbook chapter, notes, a worksheet).
 
-            You have tools to inspect a teacher-supplied materials folder (syllabus, notes, worksheets):
+            You have tools to inspect that folder:
             - list_files: list text files in the folder
             - grep: search file contents with a regular expression
             - read_file: read a file, a range of lines, or part of a long line
@@ -187,10 +187,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Search the materials, then read the matching lines once.
             When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
             Do not call a tool again with a similar search.
-            Invented programs and tool actions are allowed. The correct outcome must follow from the materials or the topic, and must not contradict the materials.
+            You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
             """
             : """
-            You generate school quizzes for StepInDev Quiz. Reply with a json object only.
+            You generate school quizzes. Reply with a json object only.
             """;
 
         return $$"""
@@ -242,16 +242,16 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
             - Prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name.
             - The JSON samples show the schema and three different forms. They are not the only forms.
-            - Predict: what is printed, or what a named variable holds. The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
-            - Diagnose: one mistake in a few lines or a tool sequence. The answer is the line, the wrong menu, or what they see because of that mistake.
-            - Choose the one that works: a few short snippets or actions; which ones produce a stated result.
-            - Fill the gap: one missing token (number, operator, flag, or menu name) that makes the shown result true.
-            - What changed: two versions differ by one detail. Ask for the new output, or which detail differs.
-            - Disagree: two claims; which one matches what the program or tool actually does. Use this form at most once. Write both claims in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
+            - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
+            - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake.
+            - Choose the one that works: a few short snippets, expressions, or actions; which ones produce a stated result.
+            - Fill the gap: one missing token (number, word, operator, flag, or menu name) that makes the shown result true.
+            - What changed: two versions differ by one detail. Ask for the new result, or which detail differs.
+            - Disagree: two claims; which one matches what the text, the program, or the tool actually does. Use this form at most once. Write both claims in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
             - Use a different form on each question until every form has been used once. When there are 6 or more questions, use at least 4 forms. Do not place the same form on two questions in a row.
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
-            - You may invent the snippet or the action. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
-            - Keep programs to a few simple statements. No tricks and no undefined behavior. The result must be determined.
+            - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
+            - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
             - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
             - Prompts are plain text. A multiline snippet uses newline characters inside the JSON string, not a markdown fence.
 
