@@ -70,6 +70,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
         Assert.That(client.LastSystemPrompt, Does.Contain("at least 4 forms"));
         Assert.That(client.LastSystemPrompt, Does.Contain("in a row"));
     }

@@ -238,6 +238,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
 
             Question form:
+            - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
+            - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
             - Prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name.
             - The JSON samples show the schema and three different forms. They are not the only forms.
             - Predict: what is printed, or what a named variable holds. The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
@@ -245,7 +247,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Choose the one that works: a few short snippets or actions; which ones produce a stated result.
             - Fill the gap: one missing token (number, operator, flag, or menu name) that makes the shown result true.
             - What changed: two versions differ by one detail. Ask for the new output, or which detail differs.
-            - Disagree: two claims; which one matches what the program or tool actually does. Use this form at most once.
+            - Disagree: two claims; which one matches what the program or tool actually does. Use this form at most once. Write both claims in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
             - Use a different form on each question until every form has been used once. When there are 6 or more questions, use at least 4 forms. Do not place the same form on two questions in a row.
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
             - You may invent the snippet or the action. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
