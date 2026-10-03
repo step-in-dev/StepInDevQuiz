@@ -55,6 +55,11 @@ _SHORT_PIECE_RE = re.compile(r"[A-Za-zА-Яа-яЁё]{1,3}")
 _BLOCK_END_RE = re.compile(r"[.!?…:;][\"»”)\]]*$")
 _LEADERS_RE = re.compile(r"(?:\s*\.\s*){3,}")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_WORD_TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё]{2,}")
+_MIN_SPACE_GAP = 0.3
+_MAX_SPACE_GAP = 8.0
+_MIN_COLUMN_GAP = 12.0
+_MIN_GUTTER_LINES = 4
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,17 @@ class Word:
     x1: float
     y1: float
     text: str
+
+
+@dataclass(frozen=True)
+class Gutter:
+    left: float
+    right: float
+    min_gap: float
+
+    @property
+    def mid(self) -> float:
+        return (self.left + self.right) / 2
 
 
 def convert_pdf(path: str, first_page: int | None, last_page: int | None) -> str:
@@ -186,68 +202,172 @@ def drop_margins(
     return lines
 
 
-def detect_gutter(lines: list[list[Word]]) -> float | None:
-    """X position of a vertical gap that separates two columns.
+def detect_gutter(lines: list[list[Word]]) -> Gutter | None:
+    """A vertical gap that repeats down the page, splitting two columns.
 
-    Only lines that already contain a wide gap vote. A heading that
-    spans the page has no such gap, so it does not fill the gutter in.
+    A single line with several wide gaps does not form a gutter. A gap
+    whose shorter side is a page number or a symbol is ignored.
     """
-    gapped: list[list[Word]] = []
+    min_gap = column_gap_width(lines)
+    return detect_overlap_gutter(lines, min_gap) or detect_band_gutter(lines, min_gap)
+
+
+def column_gap_width(lines: list[list[Word]]) -> float:
+    spaces: list[float] = []
     for line in lines:
         ordered = sorted(line, key=lambda word: word.x0)
-        if any(right.x0 - left.x1 >= 18 for left, right in zip(ordered, ordered[1:])):
-            gapped.append(ordered)
-    if len(gapped) < 6:
+        for left, right in zip(ordered, ordered[1:]):
+            gap = right.x0 - left.x1
+            if _MIN_SPACE_GAP <= gap <= _MAX_SPACE_GAP:
+                spaces.append(gap)
+    if len(spaces) < 3:
+        return _MIN_COLUMN_GAP
+    return max(_MIN_COLUMN_GAP, 4 * statistics.median(spaces))
+
+
+def detect_overlap_gutter(lines: list[list[Word]], min_gap: float) -> Gutter | None:
+    gap_records: list[tuple[int, float, float]] = []
+    ordered_lines = [sorted(line, key=lambda word: word.x0) for line in lines]
+    for index, ordered in enumerate(ordered_lines):
+        for left, right in zip(ordered, ordered[1:]):
+            gap = right.x0 - left.x1
+            if gap >= min_gap:
+                gap_records.append((index, left.x1, right.x0))
+    if not gap_records:
         return None
 
-    words = [word for line in gapped for word in line]
-    min_x = min(word.x0 for word in words)
-    max_x = max(word.x1 for word in words)
-    width = max_x - min_x
-    if width < 160:
+    points = sorted({lo for _, lo, _ in gap_records} | {hi for _, _, hi in gap_records})
+    atomic: list[tuple[float, float, int]] = []
+    for start, stop in zip(points, points[1:]):
+        if stop <= start:
+            continue
+        mid = (start + stop) / 2
+        count = len({line for line, lo, hi in gap_records if lo < mid < hi})
+        atomic.append((start, stop, count))
+
+    runs: list[tuple[int, float, float]] = []
+    current: list[float] | None = None
+    peak = 0
+    for start, stop, count in atomic:
+        if count >= _MIN_GUTTER_LINES:
+            if current is None:
+                current = [count, start, stop]
+                peak = count
+            else:
+                peak = max(peak, count)
+                current[0] = peak
+                current[2] = stop
+        elif current is not None:
+            runs.append((int(current[0]), current[1], current[2]))
+            current = None
+            peak = 0
+    if current is not None:
+        runs.append((int(current[0]), current[1], current[2]))
+
+    runs.sort(key=lambda run: (run[0], run[2] - run[1]), reverse=True)
+    for count, run_lo, run_hi in runs:
+        lo, hi = peak_interval(atomic, run_lo, run_hi, count)
+        gutter = Gutter(lo, hi, min_gap)
+        left_words, right_words = split_words_at_gutter(ordered_lines, gutter)
+        if sides_are_columns(left_words, right_words):
+            return gutter
+    return None
+
+
+def peak_interval(
+    atomic: list[tuple[float, float, int]],
+    run_lo: float,
+    run_hi: float,
+    peak: int,
+) -> tuple[float, float]:
+    lo = run_lo
+    hi = run_hi
+    started = False
+    for start, stop, count in atomic:
+        if start < run_lo or stop > run_hi:
+            continue
+        if count == peak:
+            if not started:
+                lo = start
+                started = True
+            hi = stop
+        elif started:
+            break
+    return lo, hi
+
+
+def detect_band_gutter(lines: list[list[Word]], min_gap: float) -> Gutter | None:
+    boxes = [
+        (min(word.x0 for word in line), max(word.x1 for word in line), line)
+        for line in lines
+        if line
+    ]
+    if len(boxes) < _MIN_GUTTER_LINES * 2:
         return None
 
-    bins = int(width) + 2
-    cover = [0] * bins
+    ends = sorted({x1 for _, x1, _ in boxes})
+    starts = sorted({x0 for x0, _, _ in boxes})
+    best: tuple[int, float, float] | None = None
+    for left_edge in ends:
+        for right_edge in starts:
+            if right_edge - left_edge < min_gap:
+                continue
+            left_lines = [line for x0, x1, line in boxes if x1 <= left_edge + 0.5]
+            right_lines = [line for x0, x1, line in boxes if x0 >= right_edge - 0.5]
+            if len(left_lines) < _MIN_GUTTER_LINES or len(right_lines) < _MIN_GUTTER_LINES:
+                continue
+            left_words = [word for line in left_lines for word in line]
+            right_words = [word for line in right_lines for word in line]
+            if not sides_are_columns(left_words, right_words):
+                continue
+            score = len(left_lines) + len(right_lines)
+            if best is None or score > best[0] or (
+                score == best[0] and right_edge - left_edge > best[2] - best[1]
+            ):
+                best = (score, left_edge, right_edge)
+    if best is None:
+        return None
+    return Gutter(best[1], best[2], min_gap)
+
+
+def split_words_at_gutter(
+    ordered_lines: list[list[Word]],
+    gutter: Gutter,
+) -> tuple[list[Word], list[Word]]:
+    left_words: list[Word] = []
+    right_words: list[Word] = []
+    for ordered in ordered_lines:
+        split = split_at_gutter(ordered, gutter)
+        if split is None:
+            continue
+        left, right = split
+        left_words.extend(left)
+        right_words.extend(right)
+    return left_words, right_words
+
+
+def sides_are_columns(left_words: list[Word], right_words: list[Word]) -> bool:
+    if not side_has_words(left_words) or not side_has_words(right_words):
+        return False
+    left_letters = side_letter_count(left_words)
+    right_letters = side_letter_count(right_words)
+    shorter = left_words if left_letters <= right_letters else right_words
+    return side_has_words(shorter)
+
+
+def side_has_words(words: list[Word]) -> bool:
     for word in words:
-        start = max(0, int(word.x0 - min_x))
-        stop = min(bins, int(word.x1 - min_x) + 1)
-        for index in range(start, stop):
-            cover[index] += 1
-
-    lo = int(width * 0.28)
-    hi = int(width * 0.72)
-    if hi <= lo:
-        return None
-    peak = max(cover[lo:hi])
-    if peak < 6:
-        return None
-    limit = max(1, peak // 8)
-
-    best: tuple[int, int] | None = None
-    index = lo
-    while index < hi:
-        if cover[index] <= limit:
-            end = index
-            while end < hi and cover[end] <= limit:
-                end += 1
-            if best is None or end - index > best[1] - best[0]:
-                best = (index, end)
-            index = end
-        else:
-            index += 1
-    if best is None or best[1] - best[0] < 8:
-        return None
-
-    gutter = min_x + (best[0] + best[1]) / 2
-    left = sum(1 for word in words if word.x1 < gutter)
-    right = sum(1 for word in words if word.x0 > gutter)
-    if left < 8 or right < 8:
-        return None
-    return gutter
+        token = clean_token(word.text)
+        if _WORD_TOKEN_RE.search(token) or is_code(token):
+            return True
+    return False
 
 
-def reading_order(lines: list[list[Word]], gutter: float | None) -> list[str]:
+def side_letter_count(words: list[Word]) -> int:
+    return sum(len(_WORD_TOKEN_RE.findall(clean_token(word.text))) for word in words)
+
+
+def reading_order(lines: list[list[Word]], gutter: Gutter | None) -> list[str]:
     if gutter is None:
         stream: list[str] = []
         for line in lines:
@@ -277,14 +397,14 @@ def reading_order(lines: list[list[Word]], gutter: float | None) -> list[str]:
         parts = emit_lines(line)
         if not parts:
             continue
-        if x1 < gutter - 4:
+        if x1 < gutter.left - 4:
             left_band.extend(parts)
-        elif x0 > gutter + 4:
+        elif x0 > gutter.right + 4:
             right_band.extend(parts)
-        elif x0 < gutter - 8 and x1 > gutter + 8:
+        elif x0 < gutter.left and x1 > gutter.right:
             flush()
             stream.extend(parts)
-        elif (x0 + x1) / 2 < gutter:
+        elif (x0 + x1) / 2 < gutter.mid:
             left_band.extend(parts)
         else:
             right_band.extend(parts)
@@ -312,12 +432,16 @@ def split_vertical(words: list[Word]) -> list[list[Word]]:
     return groups
 
 
-def split_at_gutter(line: list[Word], gutter: float) -> tuple[list[Word], list[Word]] | None:
+def split_at_gutter(line: list[Word], gutter: Gutter) -> tuple[list[Word], list[Word]] | None:
     ordered = sorted(line, key=lambda word: word.x0)
     best: tuple[float, int] | None = None
     for index, (left, right) in enumerate(zip(ordered, ordered[1:])):
-        gap = right.x0 - left.x1
-        if gap >= 12 and left.x1 - 2 <= gutter <= right.x0 + 2:
+        gap_lo = left.x1
+        gap_hi = right.x0
+        gap = gap_hi - gap_lo
+        if gap < gutter.min_gap:
+            continue
+        if gap_lo < gutter.right and gap_hi > gutter.left:
             if best is None or gap > best[0]:
                 best = (gap, index)
     if best is None:
