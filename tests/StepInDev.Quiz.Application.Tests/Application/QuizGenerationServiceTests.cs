@@ -56,6 +56,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("do not use only one of them"));
         Assert.That(client.LastSystemPrompt, Does.Contain("prefer a one-token acceptedAnswer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Two tokens are allowed"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("not several values from program output"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write it"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not join printed lines"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not ask the student to type the whole output"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\""));
         Assert.That(client.LastSystemPrompt, Does.Contain("Prefer an outcome"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain text"));

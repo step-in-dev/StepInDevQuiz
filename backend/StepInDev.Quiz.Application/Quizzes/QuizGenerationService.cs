@@ -235,12 +235,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
-            - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
+            - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
 
             Question form:
             - Prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name.
             - The JSON samples show the schema and three different forms. They are not the only forms.
-            - Predict: what is printed, or what a named variable holds. The answer is that value only.
+            - Predict: what is printed, or what a named variable holds. The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
             - Diagnose: one mistake in a few lines or a tool sequence. The answer is the line, the wrong menu, or what they see because of that mistake.
             - Choose the one that works: a few short snippets or actions; which ones produce a stated result.
             - Fill the gap: one missing token (number, operator, flag, or menu name) that makes the shown result true.
@@ -250,7 +250,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
             - You may invent the snippet or the action. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
             - Keep programs to a few simple statements. No tricks and no undefined behavior. The result must be determined.
-            - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. If the result needs a sentence, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
+            - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
             - Prompts are plain text. A multiline snippet uses newline characters inside the JSON string, not a markdown fence.
 
             Question types:
@@ -261,7 +261,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Return exactly {{questionCount}} questions.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer of at most two tokens.
+            - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
             """;
     }
 
