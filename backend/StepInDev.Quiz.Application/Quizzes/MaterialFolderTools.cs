@@ -12,6 +12,8 @@ public sealed class MaterialFolderTools : ILlmToolSession
     public const int MaxGrepSnippetChars = 300;
     public const int MaxReadBytes = 128 * 1024;
     public const int DefaultReadLineLimit = 400;
+    public const int MaxAgentsFileBytes = 16 * 1024;
+    public const string AgentsFileName = "AGENTS.md";
     private const char TruncationMark = '…';
 
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -131,6 +133,52 @@ public sealed class MaterialFolderTools : ILlmToolSession
 
     public IReadOnlyList<LlmToolDefinition> Tools => ToolDefinitions;
 
+    public string? ReadRootAgentsFile()
+    {
+        var path = Path.Combine(_rootPath, AgentsFileName);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        if (!IsInsideRoot(path))
+        {
+            throw new QuizGenerationException("AGENTS.md is outside the materials folder.");
+        }
+
+        try
+        {
+            var length = new FileInfo(path).Length;
+            if (length > MaxAgentsFileBytes)
+            {
+                throw new QuizGenerationException(
+                    "AGENTS.md in the materials folder is larger than 16 KB.");
+            }
+
+            var text = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false));
+            if (Encoding.UTF8.GetByteCount(text) > MaxAgentsFileBytes)
+            {
+                throw new QuizGenerationException(
+                    "AGENTS.md in the materials folder is larger than 16 KB.");
+            }
+
+            var trimmed = text.Trim();
+            return trimmed.Length == 0 ? null : trimmed;
+        }
+        catch (QuizGenerationException)
+        {
+            throw;
+        }
+        catch (IOException ex)
+        {
+            throw new QuizGenerationException("AGENTS.md in the materials folder could not be read.", ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new QuizGenerationException("AGENTS.md in the materials folder could not be read.", ex);
+        }
+    }
+
     public Task<string> ExecuteAsync(
         string name,
         string argumentsJson,
@@ -228,6 +276,11 @@ public sealed class MaterialFolderTools : ILlmToolSession
         IEnumerable<string> files;
         if (File.Exists(start))
         {
+            if (IsRootAgentsFile(start))
+            {
+                return "File not found.";
+            }
+
             if (!IsAllowedTextFile(start))
             {
                 return "That file is not a searchable text file.";
@@ -311,7 +364,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             return error;
         }
 
-        if (!File.Exists(fullPath))
+        if (!File.Exists(fullPath) || IsRootAgentsFile(fullPath))
         {
             return "File not found.";
         }
@@ -619,7 +672,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
                     yield break;
                 }
 
-                if (!IsAllowedTextFile(file) || !IsInsideRoot(file))
+                if (!IsAllowedTextFile(file) || !IsInsideRoot(file) || IsRootAgentsFile(file))
                 {
                     continue;
                 }
@@ -673,6 +726,12 @@ public sealed class MaterialFolderTools : ILlmToolSession
     {
         var relative = Path.GetRelativePath(_rootPath, fullPath);
         return relative.Replace('\\', '/');
+    }
+
+    private bool IsRootAgentsFile(string fullPath)
+    {
+        var relative = ToRelativePath(fullPath).TrimEnd('/');
+        return relative.Equals(AgentsFileName, _pathComparison);
     }
 
     private bool IsSkippedSubdirectory(string directory)

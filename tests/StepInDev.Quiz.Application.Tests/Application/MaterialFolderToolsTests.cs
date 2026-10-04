@@ -39,6 +39,51 @@ public sealed class MaterialFolderToolsTests
     }
 
     [Test]
+    public async Task Tools_HideRootAgentsFileAndKeepNestedCopy()
+    {
+        using var folder = MaterialFolder.Create();
+        await File.WriteAllTextAsync(
+            Path.Combine(folder.Path, "AGENTS.md"),
+            "Avoid asking which colour fill(0, 80, 255) produces.\n");
+        Directory.CreateDirectory(Path.Combine(folder.Path, "unit1"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder.Path, "unit1", "AGENTS.md"),
+            "Nested fill(0, 80, 255) note.\n");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "keep.md"), "keep");
+
+        var tools = new MaterialFolderTools(folder.Path);
+        var listed = await tools.ExecuteAsync("list_files", "{}", CancellationToken.None);
+        var grepRoot = await tools.ExecuteAsync(
+            "grep",
+            """{"pattern":"fill\\(0, 80, 255\\)"}""",
+            CancellationToken.None);
+        var grepDirect = await tools.ExecuteAsync(
+            "grep",
+            """{"pattern":"colour","path":"AGENTS.md"}""",
+            CancellationToken.None);
+        var readRoot = await tools.ExecuteAsync(
+            "read_file",
+            """{"path":"AGENTS.md"}""",
+            CancellationToken.None);
+        var readNested = await tools.ExecuteAsync(
+            "read_file",
+            """{"path":"unit1/AGENTS.md"}""",
+            CancellationToken.None);
+
+        Assert.That(listed, Does.Contain("keep.md"));
+        Assert.That(listed, Does.Contain("unit1/AGENTS.md"));
+        Assert.That(listed.Split('\n'), Does.Not.Contain("AGENTS.md"));
+        Assert.That(grepRoot, Does.Contain("unit1/AGENTS.md"));
+        Assert.That(grepRoot, Does.Not.Contain("Avoid asking"));
+        Assert.That(grepDirect, Does.Contain("File not found"));
+        Assert.That(grepDirect, Does.Not.Contain("colour"));
+        Assert.That(readRoot, Does.Contain("File not found"));
+        Assert.That(readRoot, Does.Not.Contain("Avoid asking"));
+        Assert.That(readNested, Does.Contain("Nested fill(0, 80, 255) note."));
+        Assert.That(tools.ReadRootAgentsFile(), Does.Contain("Avoid asking which colour fill(0, 80, 255) produces."));
+    }
+
+    [Test]
     public async Task Grep_FindsMatchingLines()
     {
         using var folder = MaterialFolder.Create();

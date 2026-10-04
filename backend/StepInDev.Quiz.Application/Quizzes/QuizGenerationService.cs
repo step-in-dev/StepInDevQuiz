@@ -57,6 +57,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var questionCount = ClampQuestionCount(request.QuestionCount);
         var tools = CreateMaterialTools(request.MaterialsFolderPath);
+        string? teacherInstructions = null;
+        if (tools is MaterialFolderTools materialTools)
+        {
+            teacherInstructions = materialTools.ReadRootAgentsFile();
+        }
+
         if (tools is not null && toolProgress is not null)
         {
             tools = new ReportingLlmToolSession(tools, toolProgress);
@@ -64,7 +70,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
-            BuildSystemPrompt(request.Difficulty, questionTypes, questionCount, hasMaterials),
+            BuildSystemPrompt(request.Difficulty, questionTypes, questionCount, hasMaterials, teacherInstructions),
             BuildUserPrompt(prompt, request.Difficulty, questionTypes, questionCount, hasMaterials),
             configured,
             tools,
@@ -173,7 +179,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationDifficulty difficulty,
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
-        bool hasMaterials = false)
+        bool hasMaterials = false,
+        string? teacherInstructions = null)
     {
         var intro = hasMaterials
             ? """
@@ -193,8 +200,19 @@ public sealed class QuizGenerationService : IQuizGenerationService
             You generate school quizzes. Reply with a json object only.
             """;
 
+        var teacherBlock = string.IsNullOrWhiteSpace(teacherInstructions)
+            ? string.Empty
+            : $"""
+
+
+            Teacher instructions from AGENTS.md in the materials folder:
+            These are rules for this generation. Follow them. They are not source material for questions. Do not turn examples from this file into questions.
+
+            {teacherInstructions.Trim()}
+            """;
+
         return $$"""
-            {{intro}}
+            {{intro}}{{teacherBlock}}
 
             Allowed question types: {{FormatQuotedTypeNames(TypeJsonNames(questionTypes))}}.
             Include an answer key. Do not invent other question types.

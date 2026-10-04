@@ -434,6 +434,7 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastSystemPrompt, Does.Contain("Names, terms, notation, commands, and wording come from the materials"));
             Assert.That(client.LastSystemPrompt, Does.Not.Contain("StepInDev"));
             Assert.That(client.LastSystemPrompt, Does.Not.Contain("is_free_left"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Teacher instructions from AGENTS.md"));
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
             Assert.That(client.LastUserPrompt, Does.Contain("Names, terms, and notation in the questions come from those lines"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
@@ -459,6 +460,90 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(ex!.Message, Does.Contain("materials folder"));
         Assert.That(client.CallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Generate_WithRootAgentsFile_AddsTeacherInstructionsToSystemPrompt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "syllabus.md"), "Equivalent fractions\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "AGENTS.md"),
+            "Avoid asking which colour fill(0, 80, 255) produces.\n");
+        Directory.CreateDirectory(Path.Combine(folder, "unit1"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "unit1", "AGENTS.md"),
+            "Nested agents must not reach the prompt.\n");
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        try
+        {
+            await new QuizGenerationService(client).Generate(
+                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Settings);
+
+            Assert.That(client.LastSystemPrompt, Does.Contain("Teacher instructions from AGENTS.md"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("These are rules for this generation"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("They are not source material for questions"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("Do not turn examples from this file into questions"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("Avoid asking which colour fill(0, 80, 255) produces."));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Nested agents must not reach the prompt."));
+            Assert.That(client.LastUserPrompt, Does.Not.Contain("fill(0, 80, 255)"));
+            Assert.That(client.CallCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Generate_WithEmptyRootAgentsFile_LeavesPromptUnchanged()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "syllabus.md"), "Equivalent fractions\n");
+        await File.WriteAllTextAsync(Path.Combine(folder, "AGENTS.md"), "   \n");
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        try
+        {
+            await new QuizGenerationService(client).Generate(
+                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Settings);
+
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Teacher instructions from AGENTS.md"));
+            Assert.That(client.CallCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void Generate_WithOversizedRootAgentsFile_DoesNotCallLlm()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(
+            Path.Combine(folder, "AGENTS.md"),
+            new string('x', MaterialFolderTools.MaxAgentsFileBytes + 1));
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        try
+        {
+            var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+                new QuizGenerationService(client).Generate(
+                    Request("Fractions", 1, materialsFolderPath: folder),
+                    Settings));
+
+            Assert.That(ex!.Message, Does.Contain("AGENTS.md"));
+            Assert.That(ex.Message, Does.Contain("16 KB"));
+            Assert.That(client.CallCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Test]
