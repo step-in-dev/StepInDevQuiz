@@ -1,4 +1,5 @@
-import type { TestDocument } from './document';
+import type { Question, TestDocument } from './document';
+import { identityPresentation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
 
 export type AnswerValue = string | string[];
@@ -21,6 +22,7 @@ export function renderPlayer(
   answers: AnswerMap,
   onAnswersChange: (answers: AnswerMap) => void,
   submitUrl: string | null = null,
+  presentation: Presentation = identityPresentation(document),
 ): void {
   root.innerHTML = '';
 
@@ -35,72 +37,91 @@ export function renderPlayer(
   heading.textContent = document.title;
   wrapper.append(heading);
 
+  const questions = presentQuestions(document, presentation);
+  let currentIndex = 0;
+  let currentAnswers: AnswerMap = { ...answers };
+  let grade: GradeResult | null = null;
+
+  const progress = root.ownerDocument.createElement('p');
+  progress.className = 'progress';
+  wrapper.append(progress);
+
   const form = root.ownerDocument.createElement('form');
-  const list = root.ownerDocument.createElement('ol');
+  const questionHost = root.ownerDocument.createElement('div');
+  questionHost.className = 'question';
 
-  for (const question of document.questions) {
-    const item = root.ownerDocument.createElement('li');
-    const fieldset = root.ownerDocument.createElement('fieldset');
-    fieldset.dataset.questionId = question.id;
-    const legend = root.ownerDocument.createElement('legend');
-    legend.textContent = question.prompt;
-    fieldset.append(legend);
+  const previous = root.ownerDocument.createElement('button');
+  previous.type = 'button';
+  previous.className = 'previous';
+  previous.textContent = 'Previous';
 
-    if (question.type === 'open-text') {
-      const input = root.ownerDocument.createElement('input');
-      input.type = 'text';
-      input.name = fieldName(question);
-      input.autocomplete = 'off';
-      const stored = answers[question.id];
-      if (typeof stored === 'string') {
-        input.value = stored;
-      }
-      fieldset.append(input);
-    } else {
-      const choices = root.ownerDocument.createElement('div');
-      choices.className = 'choices';
-      const stored = answers[question.id];
-
-      for (const choice of question.choices) {
-        const label = root.ownerDocument.createElement('label');
-        const input = root.ownerDocument.createElement('input');
-        input.type = question.type === 'multiple-choice' ? 'checkbox' : 'radio';
-        input.name = fieldName(question);
-        input.value = choice.id;
-        input.checked = isChoiceSelected(stored, choice.id);
-        label.append(input, root.ownerDocument.createTextNode(choice.text));
-        choices.append(label);
-      }
-
-      fieldset.append(choices);
-    }
-
-    item.append(fieldset);
-    list.append(item);
-  }
+  const next = root.ownerDocument.createElement('button');
+  next.type = 'button';
+  next.className = 'next';
+  next.textContent = 'Next';
 
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'submit';
   submit.textContent = 'Submit';
 
+  const actions = root.ownerDocument.createElement('div');
+  actions.className = 'actions';
+  actions.append(previous, next, submit);
+
   const status = root.ownerDocument.createElement('p');
   status.className = 'status';
   status.hidden = true;
 
-  form.append(list, submit, status);
-  form.addEventListener('input', () => {
-    onAnswersChange(readAnswers(form, document));
+  const persist = (): void => {
+    currentAnswers = mergeVisibleAnswer(form, questions[currentIndex]!, currentAnswers);
+    onAnswersChange(currentAnswers);
+  };
+
+  const showQuestion = (): void => {
+    const question = questions[currentIndex]!;
+    progress.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+    previous.disabled = currentIndex === 0;
+    next.disabled = currentIndex === questions.length - 1;
+    questionHost.replaceChildren(
+      createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
+    );
+    if (grade) {
+      applyGrade(form, grade);
+    }
+  };
+
+  previous.addEventListener('click', () => {
+    persist();
+    if (currentIndex === 0) {
+      return;
+    }
+
+    currentIndex -= 1;
+    showQuestion();
   });
-  form.addEventListener('change', () => {
-    onAnswersChange(readAnswers(form, document));
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const current = readAnswers(form, document);
-    onAnswersChange(current);
-    void handleSubmit(form, document, current, submit, status, submitUrl);
+  next.addEventListener('click', () => {
+    persist();
+    if (currentIndex >= questions.length - 1) {
+      return;
+    }
+
+    currentIndex += 1;
+    showQuestion();
   });
 
+  form.append(questionHost, actions, status);
+  form.addEventListener('input', persist);
+  form.addEventListener('change', persist);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    persist();
+    void handleSubmit(form, document, currentAnswers, submit, status, submitUrl, (result) => {
+      grade = result;
+      applyGrade(form, result);
+    });
+  });
+
+  showQuestion();
   wrapper.append(form);
   root.append(wrapper);
 }
@@ -118,6 +139,57 @@ export function renderError(root: ShadowRoot, message: string): void {
   root.append(style, wrapper);
 }
 
+function createFieldset(
+  ownerDocument: globalThis.Document,
+  question: Question,
+  questionNumber: number,
+  answers: AnswerMap,
+): HTMLFieldSetElement {
+  const fieldset = ownerDocument.createElement('fieldset');
+  fieldset.dataset.questionId = question.id;
+
+  const legend = ownerDocument.createElement('legend');
+  legend.className = 'visually-hidden';
+  legend.textContent = `Question ${questionNumber}`;
+  fieldset.append(legend);
+
+  const prompt = ownerDocument.createElement('p');
+  prompt.className = 'prompt';
+  prompt.textContent = question.prompt;
+  fieldset.append(prompt);
+
+  if (question.type === 'open-text') {
+    const input = ownerDocument.createElement('input');
+    input.type = 'text';
+    input.name = fieldName(question);
+    input.autocomplete = 'off';
+    const stored = answers[question.id];
+    if (typeof stored === 'string') {
+      input.value = stored;
+    }
+    fieldset.append(input);
+    return fieldset;
+  }
+
+  const choices = ownerDocument.createElement('div');
+  choices.className = 'choices';
+  const stored = answers[question.id];
+
+  for (const choice of question.choices) {
+    const label = ownerDocument.createElement('label');
+    const input = ownerDocument.createElement('input');
+    input.type = question.type === 'multiple-choice' ? 'checkbox' : 'radio';
+    input.name = fieldName(question);
+    input.value = choice.id;
+    input.checked = isChoiceSelected(stored, choice.id);
+    label.append(input, ownerDocument.createTextNode(choice.text));
+    choices.append(label);
+  }
+
+  fieldset.append(choices);
+  return fieldset;
+}
+
 function fieldName(question: { id: string; type: string }): string {
   return `${question.id}::${question.type}`;
 }
@@ -130,25 +202,31 @@ function isChoiceSelected(stored: AnswerValue | undefined, choiceId: string): bo
   return stored === choiceId;
 }
 
-function readAnswers(form: HTMLFormElement, document: TestDocument): AnswerMap {
-  const data = new FormData(form);
-  const answers: AnswerMap = {};
-
-  for (const question of document.questions) {
-    if (question.type === 'multiple-choice') {
-      const values = data.getAll(fieldName(question)).filter((value): value is string => typeof value === 'string');
-      if (values.length > 0) {
-        answers[question.id] = values;
-      }
-    } else {
-      const value = data.get(fieldName(question));
-      if (typeof value === 'string' && value.length > 0) {
-        answers[question.id] = value;
-      }
-    }
+function mergeVisibleAnswer(form: HTMLFormElement, question: Question, answers: AnswerMap): AnswerMap {
+  const next: AnswerMap = { ...answers };
+  const value = readVisibleAnswer(form, question);
+  if (value === undefined) {
+    delete next[question.id];
+  } else {
+    next[question.id] = value;
   }
 
-  return answers;
+  return next;
+}
+
+function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerValue | undefined {
+  const data = new FormData(form);
+  if (question.type === 'multiple-choice') {
+    const values = data.getAll(fieldName(question)).filter((value): value is string => typeof value === 'string');
+    return values.length > 0 ? values : undefined;
+  }
+
+  const value = data.get(fieldName(question));
+  if (typeof value === 'string' && value.length > 0) {
+    return value;
+  }
+
+  return undefined;
 }
 
 async function handleSubmit(
@@ -158,6 +236,7 @@ async function handleSubmit(
   submit: HTMLButtonElement,
   status: HTMLParagraphElement,
   submitUrl: string | null,
+  onGrade: (result: GradeResult) => void,
 ): Promise<void> {
   if (!submitUrl) {
     const answered = Object.keys(answers).length;
@@ -191,7 +270,7 @@ async function handleSubmit(
 
     const result = parseGradeResult(await response.json());
     status.textContent = `You scored ${result.correct} of ${result.total}.`;
-    applyGrade(form, result);
+    onGrade(result);
   } catch (error) {
     status.classList.add('error');
     status.textContent = error instanceof Error ? error.message : 'Could not submit answers.';

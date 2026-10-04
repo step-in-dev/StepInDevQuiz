@@ -16,15 +16,12 @@ export const playerStyles = `
 h1 {
   font-size: 1.5rem;
   font-weight: 650;
-  margin: 0 0 1.25rem;
+  margin: 0 0 0.5rem;
 }
 
-ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 1.25rem;
+.progress {
+  margin: 0 0 1rem;
+  color: #4a5d6a;
 }
 
 fieldset {
@@ -34,9 +31,22 @@ fieldset {
   padding: 0.9rem 1rem 1rem;
 }
 
-legend {
-  padding: 0 0.35rem;
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.prompt {
+  margin: 0;
   font-weight: 600;
+  white-space: pre-wrap;
 }
 
 .choices {
@@ -52,8 +62,14 @@ label {
   cursor: pointer;
 }
 
-button {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
   margin-top: 1.25rem;
+}
+
+button {
   background: #185fa5;
   color: #fff;
   border: 0;

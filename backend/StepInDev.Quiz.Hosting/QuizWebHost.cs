@@ -91,9 +91,9 @@ public static class QuizWebHost
         var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
         if (Directory.Exists(wwwroot))
         {
-        // Serve the TypeScript player (and later the teacher editor) as static files.
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
+            // Serve the TypeScript player (and later the teacher editor) as static files.
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
         }
 
         app.UseAuthorization();

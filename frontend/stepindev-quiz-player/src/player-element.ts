@@ -6,6 +6,7 @@ import {
 } from './constants';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 import { type Question, type TestDocument } from './document';
+import { resolvePresentation } from './order';
 import { renderError, renderPlayer, type AnswerMap, type AnswerValue } from './render';
 
 export class StepindevPlayerElement extends HTMLElement {
@@ -50,11 +51,12 @@ export class StepindevPlayerElement extends HTMLElement {
 
       const storageKey = `stepindev.player.answers:${document.id}:${document.version}`;
       const answers = readStoredAnswers(storageKey, document);
+      const presentation = resolvePresentation(document);
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.replace(/\/$/, '')}/submit` : null;
       renderPlayer(this.#shadow, document, answers, (next) => {
         writeStoredAnswers(storageKey, document, next);
-      }, submitUrl);
+      }, submitUrl, presentation);
       notifyEmbedHeight(this);
     } catch (error) {
       if (bootId !== this.#bootId) {

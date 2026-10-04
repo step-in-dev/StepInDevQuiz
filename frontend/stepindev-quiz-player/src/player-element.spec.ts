@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import mixedJson from '../fixtures/mixed-document.json';
 import sampleJson from '../fixtures/sample-document.json';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
-import { parseTestDocument } from './document';
+import { parseTestDocument, type TestDocument } from './document';
+import { identityPresentation, orderStorageKey } from './order';
 import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
 const sample = parseTestDocument(sampleJson);
@@ -18,73 +19,105 @@ describe('stepindev-player', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     localStorage.clear();
+    sessionStorage.clear();
   });
 
-  it('renders an embedded document', async () => {
-    const payload = document.createElement('script');
-    payload.type = 'application/json';
-    payload.id = TEST_DOCUMENT_SCRIPT_ID;
-    payload.textContent = JSON.stringify(sample);
-
-    const player = document.createElement(PLAYER_TAG);
-    document.body.append(payload, player);
+  it('renders an embedded document one question at a time', async () => {
+    seedOrder(sample);
+    const player = mountEmbedded(sample);
 
     await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
 
-    expect(player.shadowRoot?.querySelectorAll('fieldset')).toHaveLength(sample.questions.length);
-    expect(player.shadowRoot?.querySelector('button')?.textContent).toBe('Submit');
+    const root = player.shadowRoot!;
+    expect(root.querySelectorAll('fieldset')).toHaveLength(1);
+    expect(root.querySelector('.progress')?.textContent).toBe('Question 1 of 2');
+    expect((root.querySelector('.previous') as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect((root.querySelector('.next') as HTMLButtonElement | null)?.disabled).toBe(false);
+    expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Submit');
+  });
+
+  it('keeps line breaks in the prompt', async () => {
+    const multiline = {
+      ...sample,
+      questions: [
+        { ...firstSampleQuestion, prompt: 'Read this:\n2 + 2' },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(multiline);
+    const player = mountEmbedded(multiline);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt') instanceof HTMLParagraphElement);
+
+    expect(player.shadowRoot?.querySelector('.prompt')?.textContent).toBe('Read this:\n2 + 2');
+    expect(player.shadowRoot?.querySelector('style')?.textContent).toContain('pre-wrap');
+  });
+
+  it('moves between questions and keeps an earlier answer', async () => {
+    seedOrder(sample);
+    const player = mountEmbedded(sample);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+    const firstChoice = player.shadowRoot?.querySelector(
+      `input[value="${firstSampleChoice.id}"]`,
+    ) as HTMLInputElement;
+    firstChoice.checked = true;
+    firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+
+    (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 2 of 2',
+    );
+    expect(player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)).not.toBeNull();
+    expect((player.shadowRoot?.querySelector('.next') as HTMLButtonElement).disabled).toBe(true);
+
+    (player.shadowRoot?.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 1 of 2',
+    );
+    expect(
+      (player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 
   it('renders radios, checkboxes, and a text field', async () => {
-    const payload = document.createElement('script');
-    payload.type = 'application/json';
-    payload.id = TEST_DOCUMENT_SCRIPT_ID;
-    payload.textContent = JSON.stringify(mixed);
-
-    const player = document.createElement(PLAYER_TAG);
-    document.body.append(payload, player);
+    seedOrder(mixed);
+    const player = mountEmbedded(mixed);
 
     await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === mixed.title);
 
     const root = player.shadowRoot!;
     expect(root.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+
+    (root.querySelector('.next') as HTMLButtonElement).click();
     expect(root.querySelectorAll('input[type="checkbox"]')).toHaveLength(3);
+
+    (root.querySelector('.next') as HTMLButtonElement).click();
     expect(root.querySelectorAll('input[type="text"]')).toHaveLength(1);
   });
 
   it('does not restore a leftover choice id into an open-text question', async () => {
+    seedOpenTextFirst();
     localStorage.setItem(
       `stepindev.player.answers:${mixed.id}:${mixed.version}`,
       JSON.stringify({ [openTextQuestion.id]: 'df078ab3-0219-4f0f-af6a-d981e2e9912d' }),
     );
 
-    const payload = document.createElement('script');
-    payload.type = 'application/json';
-    payload.id = TEST_DOCUMENT_SCRIPT_ID;
-    payload.textContent = JSON.stringify(mixed);
-
-    const player = document.createElement(PLAYER_TAG);
-    document.body.append(payload, player);
-
+    const player = mountEmbedded(mixed);
     await waitFor(() => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement);
 
     expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('');
   });
 
   it('restores a typed open-text answer', async () => {
+    seedOpenTextFirst();
     localStorage.setItem(
       `stepindev.player.answers:${mixed.id}:${mixed.version}`,
       JSON.stringify({ [openTextQuestion.id]: { type: 'open-text', value: 'Paris' } }),
     );
 
-    const payload = document.createElement('script');
-    payload.type = 'application/json';
-    payload.id = TEST_DOCUMENT_SCRIPT_ID;
-    payload.textContent = JSON.stringify(mixed);
-
-    const player = document.createElement(PLAYER_TAG);
-    document.body.append(payload, player);
-
+    const player = mountEmbedded(mixed);
     await waitFor(() => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement);
 
     expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('Paris');
@@ -224,6 +257,7 @@ describe('stepindev-player', () => {
   });
 
   it('posts answers and shows the score', async () => {
+    seedOrder(sample);
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
 
@@ -235,6 +269,10 @@ describe('stepindev-player', () => {
         const body = JSON.parse(String(init.body)) as {
           answers: Array<{ questionId: string; choiceIds?: string[] }>;
         };
+        expect(body.answers.map((answer) => answer.questionId)).toEqual([
+          firstSampleQuestion.id,
+          secondSampleQuestion.id,
+        ]);
         expect(body.answers[0]?.choiceIds).toEqual([firstSampleChoice.id]);
         return new Response(
           JSON.stringify({
@@ -275,6 +313,8 @@ describe('stepindev-player', () => {
           'correct',
         ),
       ).toBe(true);
+
+      (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
       expect(
         player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)?.classList.contains(
           'incorrect',
@@ -326,4 +366,33 @@ async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void
   }
 
   throw new Error('Timed out waiting for player to render.');
+}
+
+function seedOrder(document: TestDocument): void {
+  sessionStorage.setItem(orderStorageKey(document), JSON.stringify(identityPresentation(document)));
+}
+
+function seedOpenTextFirst(): void {
+  const identity = identityPresentation(mixed);
+  sessionStorage.setItem(
+    orderStorageKey(mixed),
+    JSON.stringify({
+      questionIds: [
+        openTextQuestion.id,
+        ...identity.questionIds.filter((id) => id !== openTextQuestion.id),
+      ],
+      choiceIdsByQuestion: identity.choiceIdsByQuestion,
+    }),
+  );
+}
+
+function mountEmbedded(document: TestDocument): HTMLElement {
+  const payload = window.document.createElement('script');
+  payload.type = 'application/json';
+  payload.id = TEST_DOCUMENT_SCRIPT_ID;
+  payload.textContent = JSON.stringify(document);
+
+  const player = window.document.createElement(PLAYER_TAG);
+  window.document.body.append(payload, player);
+  return player;
 }
