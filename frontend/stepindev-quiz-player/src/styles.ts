@@ -3,32 +3,57 @@ export const playerStyles = `
   display: block;
   font-family: system-ui, sans-serif;
   color: #12202b;
-  line-height: 1.45;
+  line-height: 1.5;
+  background: #f3f6f9;
 }
 
 .player {
   box-sizing: border-box;
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
+  padding: 1.5rem 1.1rem 2.25rem;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.55rem;
   font-weight: 650;
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.85rem;
+  letter-spacing: -0.02em;
+}
+
+.progress-header {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
 }
 
 .progress {
-  margin: 0 0 1rem;
+  margin: 0;
   color: #4a5d6a;
+  font-size: 0.95rem;
+}
+
+.progress-track {
+  height: 0.4rem;
+  background: #dce4eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: #185fa5;
+  border-radius: inherit;
 }
 
 fieldset {
   border: 1px solid #d5dee6;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   margin: 0;
-  padding: 0.9rem 1rem 1rem;
+  padding: 1.25rem 1.2rem 1.3rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(18, 32, 43, 0.05), 0 10px 28px rgba(18, 32, 43, 0.07);
 }
 
 .visually-hidden {
@@ -45,7 +70,7 @@ fieldset {
 
 .prompt {
   margin: 0;
-  font-weight: 600;
+  font-weight: 400;
   white-space: pre-wrap;
 }
 
@@ -54,15 +79,23 @@ fieldset {
   white-space: pre-wrap;
 }
 
+.prompt-ask {
+  margin-top: 0.9rem;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
 .prompt pre,
 .choices pre {
-  margin: 0.5rem 0 0;
-  padding: 0.65rem 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0.9rem 1rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 400;
-  font-size: 0.95em;
-  background: #eef2f5;
-  border-radius: 0.45rem;
+  font-size: 0.98em;
+  line-height: 1.5;
+  background: #1c2832;
+  color: #e7eef4;
+  border-radius: 0.65rem;
   overflow-x: auto;
   white-space: pre;
 }
@@ -74,8 +107,8 @@ fieldset {
 
 .choices {
   display: grid;
-  gap: 0.45rem;
-  margin-top: 0.35rem;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
 }
 
 .choices pre {
@@ -91,16 +124,37 @@ fieldset {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 400;
   font-size: 0.95em;
-  background: #eef2f5;
-  border-radius: 0.25rem;
-  padding: 0.05em 0.3em;
+  background: #e8eef4;
+  color: #12202b;
+  border-radius: 0.3rem;
+  padding: 0.08em 0.35em;
+}
+
+.prompt pre .inline,
+.choices pre .inline {
+  background: #2c3d4a;
+  color: #e7eef4;
 }
 
 label {
   display: flex;
-  gap: 0.55rem;
+  gap: 0.65rem;
   align-items: flex-start;
   cursor: pointer;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #d5dee6;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+label:hover {
+  background: #f4f8fb;
+  border-color: #bcd0e0;
+}
+
+label:has(input:checked) {
+  background: #e8f1fa;
+  border-color: #185fa5;
 }
 
 .actions {
@@ -115,10 +169,17 @@ button {
   color: #fff;
   border: 0;
   border-radius: 0.55rem;
-  padding: 0.55rem 0.9rem;
+  padding: 0.6rem 1rem;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.previous,
+.next {
+  background: #fff;
+  color: #185fa5;
+  border: 1.5px solid #185fa5;
 }
 
 button:disabled {
@@ -126,14 +187,24 @@ button:disabled {
   cursor: default;
 }
 
+.previous:disabled,
+.next:disabled {
+  color: #7a8b97;
+  border-color: #c5d0d9;
+  background: #f7f9fb;
+  opacity: 1;
+}
+
 input[type="text"] {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 0.35rem;
-  padding: 0.45rem 0.55rem;
+  margin-top: 0.85rem;
+  min-height: 2.75rem;
+  padding: 0.7rem 0.8rem;
   font: inherit;
   border: 1px solid #d5dee6;
-  border-radius: 0.45rem;
+  border-radius: 0.65rem;
+  background: #fff;
 }
 
 fieldset.correct {
@@ -150,11 +221,17 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+input[type="text"]:focus-visible {
+  border-color: #185fa5;
+}
+
 .status {
-  margin: 0.9rem 0 0;
-  padding: 0.75rem 0.85rem;
-  background: #eef6ee;
-  border-radius: 0.55rem;
+  margin: 1rem 0 0;
+  padding: 0.9rem 1rem;
+  background: #e8f5e9;
+  border: 1px solid #c8e6c9;
+  border-radius: 0.7rem;
+  font-weight: 600;
 }
 
 .status[hidden] {
@@ -163,5 +240,6 @@ input:focus-visible {
 
 .error {
   background: #fdecec;
+  border-color: #f5c2c0;
 }
 `;

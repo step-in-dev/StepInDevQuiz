@@ -43,9 +43,21 @@ export function renderPlayer(
   let currentAnswers: AnswerMap = { ...answers };
   let grade: GradeResult | null = null;
 
+  const progressHeader = root.ownerDocument.createElement('div');
+  progressHeader.className = 'progress-header';
+
   const progress = root.ownerDocument.createElement('p');
   progress.className = 'progress';
-  wrapper.append(progress);
+
+  const progressTrack = root.ownerDocument.createElement('div');
+  progressTrack.className = 'progress-track';
+  progressTrack.setAttribute('aria-hidden', 'true');
+
+  const progressFill = root.ownerDocument.createElement('div');
+  progressFill.className = 'progress-fill';
+  progressTrack.append(progressFill);
+  progressHeader.append(progress, progressTrack);
+  wrapper.append(progressHeader);
 
   const form = root.ownerDocument.createElement('form');
   const questionHost = root.ownerDocument.createElement('div');
@@ -81,6 +93,7 @@ export function renderPlayer(
   const showQuestion = (): void => {
     const question = questions[currentIndex]!;
     progress.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+    progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
     previous.disabled = currentIndex === 0;
     next.disabled = currentIndex === questions.length - 1;
     questionHost.replaceChildren(
@@ -208,7 +221,21 @@ function createPrompt(ownerDocument: globalThis.Document, prompt: string): HTMLE
   const element = ownerDocument.createElement('div');
   element.className = 'prompt';
   appendSegments(ownerDocument, element, segments, 'p');
+  markTrailingAsk(element);
   return element;
+}
+
+function markTrailingAsk(prompt: HTMLElement): void {
+  const last = prompt.lastElementChild;
+  if (!(last instanceof HTMLParagraphElement)) {
+    return;
+  }
+
+  if (!(last.previousElementSibling instanceof HTMLPreElement)) {
+    return;
+  }
+
+  last.className = 'prompt-ask';
 }
 
 function appendChoiceText(
