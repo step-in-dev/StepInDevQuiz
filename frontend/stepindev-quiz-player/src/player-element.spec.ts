@@ -82,6 +82,30 @@ describe('stepindev-player', () => {
     ]);
   });
 
+  it('renders inline code in the prompt paragraph', async () => {
+    const inline = {
+      ...sample,
+      questions: [
+        { ...firstSampleQuestion, prompt: 'Run `print(2 < 3)` now.' },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(inline);
+    const player = mountEmbedded(inline);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt code.inline') instanceof HTMLElement);
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    expect(prompt).toBeInstanceOf(HTMLParagraphElement);
+    const code = prompt?.querySelector('code.inline');
+    expect(code?.textContent).toBe('print(2 < 3)');
+    expect(code?.childNodes).toHaveLength(1);
+    expect(code?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.childNodes[0]?.textContent).toBe('Run ');
+    expect(prompt?.childNodes[2]?.textContent).toBe(' now.');
+  });
+
   it('moves between questions and keeps an earlier answer', async () => {
     seedOrder(sample);
     const player = mountEmbedded(sample);

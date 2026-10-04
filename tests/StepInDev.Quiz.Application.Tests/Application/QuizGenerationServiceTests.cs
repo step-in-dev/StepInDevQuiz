@@ -65,7 +65,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Prefer an outcome"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
         Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not fence a single token"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not wrap a whole sentence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
         Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));

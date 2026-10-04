@@ -1,10 +1,17 @@
 export type PromptSegment =
   | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string };
+  | { kind: 'code'; text: string }
+  | { kind: 'inline'; text: string };
 
 const FENCE_LINE = /^[ \t]*```[ \t]*[A-Za-z0-9_+-]*[ \t]*$/;
 
 export function splitCodeFences(source: string): PromptSegment[] {
+  return splitFences(source).flatMap((segment) =>
+    segment.kind === 'text' ? splitInline(segment.text) : [segment],
+  );
+}
+
+function splitFences(source: string): PromptSegment[] {
   const lines = source.split('\n');
   const segments: PromptSegment[] = [];
   let from = 0;
@@ -29,6 +36,54 @@ export function splitCodeFences(source: string): PromptSegment[] {
 
   pushText(segments, lines, from, lines.length);
   return segments.length > 0 ? segments : [{ kind: 'text', text: source }];
+}
+
+function splitInline(source: string): PromptSegment[] {
+  const segments: PromptSegment[] = [];
+  let index = 0;
+  let textStart = 0;
+
+  while (index < source.length) {
+    if (source[index] !== '`') {
+      index += 1;
+      continue;
+    }
+
+    const close = nextBacktickOnLine(source, index + 1);
+    if (close === -1 || close === index + 1) {
+      index += 1;
+      continue;
+    }
+
+    if (index > textStart) {
+      segments.push({ kind: 'text', text: source.slice(textStart, index) });
+    }
+
+    segments.push({ kind: 'inline', text: source.slice(index + 1, close) });
+    index = close + 1;
+    textStart = index;
+  }
+
+  if (textStart < source.length) {
+    segments.push({ kind: 'text', text: source.slice(textStart) });
+  }
+
+  return segments.length > 0 ? segments : [{ kind: 'text', text: source }];
+}
+
+function nextBacktickOnLine(source: string, start: number): number {
+  for (let index = start; index < source.length; index += 1) {
+    const character = source[index]!;
+    if (character === '\n') {
+      return -1;
+    }
+
+    if (character === '`') {
+      return index;
+    }
+  }
+
+  return -1;
 }
 
 function isFenceLine(line: string): boolean {

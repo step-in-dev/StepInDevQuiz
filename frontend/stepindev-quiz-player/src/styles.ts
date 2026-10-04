@@ -87,6 +87,15 @@ fieldset {
   white-space: pre-wrap;
 }
 
+.inline {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 400;
+  font-size: 0.95em;
+  background: #eef2f5;
+  border-radius: 0.25rem;
+  padding: 0.05em 0.3em;
+}
+
 label {
   display: flex;
   gap: 0.55rem;

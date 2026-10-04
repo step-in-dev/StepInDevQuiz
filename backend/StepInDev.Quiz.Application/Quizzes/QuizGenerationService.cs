@@ -217,10 +217,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
                   "prompt": "Which of these print 6?",
                   "type": "multiple-choice",
                   "choices": [
-                    { "text": "print(2 * 3)", "isCorrect": true },
-                    { "text": "print(1 + 5)", "isCorrect": true },
-                    { "text": "print(2 + 3)", "isCorrect": false },
-                    { "text": "print(6 - 1)", "isCorrect": false }
+                    { "text": "`print(2 * 3)`", "isCorrect": true },
+                    { "text": "`print(1 + 5)`", "isCorrect": true },
+                    { "text": "`print(2 + 3)`", "isCorrect": false },
+                    { "text": "`print(6 - 1)`", "isCorrect": false }
                   ]
                 },
                 {
@@ -254,9 +254,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
             - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
             - Prompt and choice text stay plain sentences.
-            - A program or snippet of more than one line is wrapped in a fence: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters.
-            - Do not fence a single token, a menu name, a one-line expression, or a whole sentence.
-            - The fence is the only markdown. Do not wrap the JSON reply in a fence.
+            - A command, flag, operator, or short expression inside a sentence is wrapped in single backticks, as in `print(a + 2)`. The same applies to choice text.
+            - Do not wrap a whole sentence or a menu name.
+            - A program of more than one line is wrapped in a fence: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters.
+            - Those two marks are the only markdown. Do not wrap the JSON reply in a fence.
 
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}

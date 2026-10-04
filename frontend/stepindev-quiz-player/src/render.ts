@@ -191,10 +191,17 @@ function createFieldset(
 
 function createPrompt(ownerDocument: globalThis.Document, prompt: string): HTMLElement {
   const segments = splitCodeFences(prompt);
-  if (!hasCode(segments)) {
+  if (!hasBlockCode(segments) && !hasInlineCode(segments)) {
     const element = ownerDocument.createElement('p');
     element.className = 'prompt';
     element.textContent = prompt;
+    return element;
+  }
+
+  if (!hasBlockCode(segments)) {
+    const element = ownerDocument.createElement('p');
+    element.className = 'prompt';
+    appendInlineInto(ownerDocument, element, segments);
     return element;
   }
 
@@ -210,8 +217,13 @@ function appendChoiceText(
   text: string,
 ): void {
   const segments = splitCodeFences(text);
-  if (!hasCode(segments)) {
+  if (!hasBlockCode(segments) && !hasInlineCode(segments)) {
     label.append(ownerDocument.createTextNode(text));
+    return;
+  }
+
+  if (!hasBlockCode(segments)) {
+    appendInlineInto(ownerDocument, label, segments);
     return;
   }
 
@@ -224,28 +236,57 @@ function appendSegments(
   segments: PromptSegment[],
   textTag: 'p' | 'span',
 ): void {
-  for (const segment of segments) {
+  let index = 0;
+  while (index < segments.length) {
+    const segment = segments[index]!;
     if (segment.kind === 'code') {
       const pre = ownerDocument.createElement('pre');
       const code = ownerDocument.createElement('code');
       code.textContent = segment.text;
       pre.append(code);
       parent.append(pre);
+      index += 1;
       continue;
     }
 
-    if (segment.text.length === 0) {
-      continue;
+    const run: PromptSegment[] = [];
+    while (index < segments.length && segments[index]!.kind !== 'code') {
+      run.push(segments[index]!);
+      index += 1;
     }
 
     const text = ownerDocument.createElement(textTag);
-    text.textContent = segment.text;
+    appendInlineInto(ownerDocument, text, run);
     parent.append(text);
   }
 }
 
-function hasCode(segments: PromptSegment[]): boolean {
+function appendInlineInto(
+  ownerDocument: globalThis.Document,
+  parent: ParentNode,
+  segments: PromptSegment[],
+): void {
+  for (const segment of segments) {
+    if (segment.kind === 'inline') {
+      const code = ownerDocument.createElement('code');
+      code.className = 'inline';
+      code.textContent = segment.text;
+      parent.append(code);
+      continue;
+    }
+
+    if (segment.kind === 'text' && segment.text.length > 0) {
+      parent.append(ownerDocument.createTextNode(segment.text));
+    }
+  }
+}
+
+function hasBlockCode(segments: PromptSegment[]): boolean {
   return segments.some((segment) => segment.kind === 'code');
+}
+
+function hasInlineCode(segments: PromptSegment[]): boolean {
+  return segments.some((segment) => segment.kind === 'inline');
 }
 
 function fieldName(question: { id: string; type: string }): string {

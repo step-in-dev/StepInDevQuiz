@@ -27,4 +27,30 @@ describe('splitCodeFences', () => {
       { kind: 'text', text: 'oops\n```\nstill going' },
     ]);
   });
+
+  it('splits an inline span in a sentence', () => {
+    expect(splitCodeFences('Run `print(a + 2)` now.')).toEqual([
+      { kind: 'text', text: 'Run ' },
+      { kind: 'inline', text: 'print(a + 2)' },
+      { kind: 'text', text: ' now.' },
+    ]);
+  });
+
+  it('leaves an unmatched backtick as plain text', () => {
+    expect(splitCodeFences('Run `print now.')).toEqual([{ kind: 'text', text: 'Run `print now.' }]);
+  });
+
+  it('does not let an inline span cross a newline', () => {
+    expect(splitCodeFences('Run `print\nme` now.')).toEqual([
+      { kind: 'text', text: 'Run `print\nme` now.' },
+    ]);
+  });
+
+  it('leaves backticks inside a fence as code text', () => {
+    expect(splitCodeFences('before\n```\nprint(`x`)\n```\nafter')).toEqual([
+      { kind: 'text', text: 'before' },
+      { kind: 'code', text: 'print(`x`)' },
+      { kind: 'text', text: 'after' },
+    ]);
+  });
 });
