@@ -12,7 +12,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
     public const int MaxGrepSnippetChars = 300;
     public const int MaxReadBytes = 128 * 1024;
     public const int DefaultReadLineLimit = 400;
-    public const int MaxAgentsFileBytes = 16 * 1024;
+    public const int MaxAgentsFileBytes = 32 * 1024;
     public const string AgentsFileName = "AGENTS.md";
     private const char TruncationMark = '…';
 
