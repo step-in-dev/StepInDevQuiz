@@ -53,6 +53,35 @@ describe('stepindev-player', () => {
     expect(player.shadowRoot?.querySelector('style')?.textContent).toContain('pre-wrap');
   });
 
+  it('renders a fenced program in a pre tag', async () => {
+    const fenced = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: 'Read this:\n```\nprint(2 < 3)\n```\nWhat is printed?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(fenced);
+    const player = mountEmbedded(fenced);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt pre') instanceof HTMLPreElement);
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    expect(prompt).toBeInstanceOf(HTMLDivElement);
+    const code = prompt?.querySelector('code');
+    expect(code?.textContent).toBe('print(2 < 3)');
+    expect(code?.childNodes).toHaveLength(1);
+    expect(code?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.querySelector('b, em, span, print')).toBeNull();
+    expect([...prompt?.querySelectorAll('p') ?? []].map((paragraph) => paragraph.textContent)).toEqual([
+      'Read this:',
+      'What is printed?',
+    ]);
+  });
+
   it('moves between questions and keeps an earlier answer', async () => {
     seedOrder(sample);
     const player = mountEmbedded(sample);

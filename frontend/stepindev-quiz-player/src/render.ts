@@ -1,3 +1,4 @@
+import { splitCodeFences, type PromptSegment } from './code-fences';
 import type { Question, TestDocument } from './document';
 import { identityPresentation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
@@ -153,10 +154,7 @@ function createFieldset(
   legend.textContent = `Question ${questionNumber}`;
   fieldset.append(legend);
 
-  const prompt = ownerDocument.createElement('p');
-  prompt.className = 'prompt';
-  prompt.textContent = question.prompt;
-  fieldset.append(prompt);
+  fieldset.append(createPrompt(ownerDocument, question.prompt));
 
   if (question.type === 'open-text') {
     const input = ownerDocument.createElement('input');
@@ -182,12 +180,72 @@ function createFieldset(
     input.name = fieldName(question);
     input.value = choice.id;
     input.checked = isChoiceSelected(stored, choice.id);
-    label.append(input, ownerDocument.createTextNode(choice.text));
+    label.append(input);
+    appendChoiceText(ownerDocument, label, choice.text);
     choices.append(label);
   }
 
   fieldset.append(choices);
   return fieldset;
+}
+
+function createPrompt(ownerDocument: globalThis.Document, prompt: string): HTMLElement {
+  const segments = splitCodeFences(prompt);
+  if (!hasCode(segments)) {
+    const element = ownerDocument.createElement('p');
+    element.className = 'prompt';
+    element.textContent = prompt;
+    return element;
+  }
+
+  const element = ownerDocument.createElement('div');
+  element.className = 'prompt';
+  appendSegments(ownerDocument, element, segments, 'p');
+  return element;
+}
+
+function appendChoiceText(
+  ownerDocument: globalThis.Document,
+  label: HTMLLabelElement,
+  text: string,
+): void {
+  const segments = splitCodeFences(text);
+  if (!hasCode(segments)) {
+    label.append(ownerDocument.createTextNode(text));
+    return;
+  }
+
+  appendSegments(ownerDocument, label, segments, 'span');
+}
+
+function appendSegments(
+  ownerDocument: globalThis.Document,
+  parent: ParentNode,
+  segments: PromptSegment[],
+  textTag: 'p' | 'span',
+): void {
+  for (const segment of segments) {
+    if (segment.kind === 'code') {
+      const pre = ownerDocument.createElement('pre');
+      const code = ownerDocument.createElement('code');
+      code.textContent = segment.text;
+      pre.append(code);
+      parent.append(pre);
+      continue;
+    }
+
+    if (segment.text.length === 0) {
+      continue;
+    }
+
+    const text = ownerDocument.createElement(textTag);
+    text.textContent = segment.text;
+    parent.append(text);
+  }
+}
+
+function hasCode(segments: PromptSegment[]): boolean {
+  return segments.some((segment) => segment.kind === 'code');
 }
 
 function fieldName(question: { id: string; type: string }): string {

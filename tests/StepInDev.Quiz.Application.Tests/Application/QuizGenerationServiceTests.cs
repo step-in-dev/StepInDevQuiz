@@ -63,8 +63,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("do not ask the student to type the whole output"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\""));
         Assert.That(client.LastSystemPrompt, Does.Contain("Prefer an outcome"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("plain text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("markdown fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not fence a single token"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));

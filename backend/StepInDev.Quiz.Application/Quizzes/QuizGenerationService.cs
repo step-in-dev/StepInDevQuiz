@@ -224,7 +224,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                   ]
                 },
                 {
-                  "prompt": "print(2 + _) writes 6. What goes in the blank?",
+                  "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
                   "type": "open-text",
                   "acceptedAnswer": "4"
                 }
@@ -253,7 +253,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
             - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
             - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
-            - Prompts are plain text. A multiline snippet uses newline characters inside the JSON string, not a markdown fence.
+            - Prompt and choice text stay plain sentences.
+            - A program or snippet of more than one line is wrapped in a fence: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters.
+            - Do not fence a single token, a menu name, a one-line expression, or a whole sentence.
+            - The fence is the only markdown. Do not wrap the JSON reply in a fence.
 
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}

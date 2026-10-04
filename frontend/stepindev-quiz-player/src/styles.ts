@@ -49,10 +49,42 @@ fieldset {
   white-space: pre-wrap;
 }
 
+.prompt p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.prompt pre,
+.choices pre {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 400;
+  font-size: 0.95em;
+  background: #eef2f5;
+  border-radius: 0.45rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.prompt pre:first-child,
+.choices pre:first-child {
+  margin-top: 0;
+}
+
 .choices {
   display: grid;
   gap: 0.45rem;
   margin-top: 0.35rem;
+}
+
+.choices pre {
+  flex: 1;
+  min-width: 0;
+}
+
+.choices span {
+  white-space: pre-wrap;
 }
 
 label {
