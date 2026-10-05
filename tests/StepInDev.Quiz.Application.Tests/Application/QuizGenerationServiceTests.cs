@@ -71,6 +71,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not already have"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("already match the correct choice"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
