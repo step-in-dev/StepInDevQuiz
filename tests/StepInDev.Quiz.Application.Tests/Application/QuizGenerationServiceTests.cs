@@ -71,7 +71,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
         Assert.That(client.LastSystemPrompt, Does.Contain("does not appear in the prompt's own sentences"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("only as an input"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("neither as a digit nor as a word"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Five and 5 are the same value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
         Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
