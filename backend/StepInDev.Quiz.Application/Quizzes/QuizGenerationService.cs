@@ -205,14 +205,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
             : $"""
 
 
-            Teacher instructions from AGENTS.md in the materials folder:
-            These are rules for this generation. Follow them. They are not source material for questions. Do not turn examples from this file into questions.
+            Follow the teacher rules between the markers. They override a conflicting default above. They are not source material. Do not turn an example between the markers into a question.
 
+            ----- AGENTS.md -----
             {teacherInstructions.Trim()}
+            ----- end AGENTS.md -----
             """;
 
         return $$"""
-            {{intro}}{{teacherBlock}}
+            {{intro}}
 
             Allowed question types: {{FormatQuotedTypeNames(TypeJsonNames(questionTypes))}}.
             Include an answer key. Do not invent other question types.
@@ -285,7 +286,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Return exactly {{questionCount}} questions.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
+            - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.{{teacherBlock}}
             """;
     }
 

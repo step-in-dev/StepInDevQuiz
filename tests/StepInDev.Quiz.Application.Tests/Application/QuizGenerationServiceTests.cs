@@ -434,7 +434,7 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastSystemPrompt, Does.Contain("Names, terms, notation, commands, and wording come from the materials"));
             Assert.That(client.LastSystemPrompt, Does.Not.Contain("StepInDev"));
             Assert.That(client.LastSystemPrompt, Does.Not.Contain("is_free_left"));
-            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Teacher instructions from AGENTS.md"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("----- AGENTS.md -----"));
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
             Assert.That(client.LastUserPrompt, Does.Contain("Names, terms, and notation in the questions come from those lines"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
@@ -482,12 +482,20 @@ public sealed class QuizGenerationServiceTests
                 Request("Year 7 fractions", 3, materialsFolderPath: folder),
                 Settings);
 
-            Assert.That(client.LastSystemPrompt, Does.Contain("Teacher instructions from AGENTS.md"));
-            Assert.That(client.LastSystemPrompt, Does.Contain("These are rules for this generation"));
-            Assert.That(client.LastSystemPrompt, Does.Contain("They are not source material for questions"));
-            Assert.That(client.LastSystemPrompt, Does.Contain("Do not turn examples from this file into questions"));
-            Assert.That(client.LastSystemPrompt, Does.Contain("Avoid asking which colour fill(0, 80, 255) produces."));
-            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Nested agents must not reach the prompt."));
+            var prompt = client.LastSystemPrompt;
+            var rules = prompt.IndexOf("Return exactly", StringComparison.Ordinal);
+            var start = prompt.IndexOf("----- AGENTS.md -----", StringComparison.Ordinal);
+            var body = prompt.IndexOf("Avoid asking which colour fill(0, 80, 255) produces.", StringComparison.Ordinal);
+            var end = prompt.IndexOf("----- end AGENTS.md -----", StringComparison.Ordinal);
+            Assert.That(prompt, Does.Contain("Follow the teacher rules between the markers"));
+            Assert.That(prompt, Does.Contain("They override a conflicting default above"));
+            Assert.That(prompt, Does.Contain("They are not source material"));
+            Assert.That(prompt, Does.Contain("Do not turn an example between the markers into a question"));
+            Assert.That(rules, Is.GreaterThanOrEqualTo(0));
+            Assert.That(start, Is.GreaterThan(rules));
+            Assert.That(body, Is.GreaterThan(start));
+            Assert.That(end, Is.GreaterThan(body));
+            Assert.That(prompt, Does.Not.Contain("Nested agents must not reach the prompt."));
             Assert.That(client.LastUserPrompt, Does.Not.Contain("fill(0, 80, 255)"));
             Assert.That(client.CallCount, Is.EqualTo(1));
         }
@@ -511,7 +519,7 @@ public sealed class QuizGenerationServiceTests
                 Request("Year 7 fractions", 3, materialsFolderPath: folder),
                 Settings);
 
-            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Teacher instructions from AGENTS.md"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("----- AGENTS.md -----"));
             Assert.That(client.CallCount, Is.EqualTo(1));
         }
         finally
