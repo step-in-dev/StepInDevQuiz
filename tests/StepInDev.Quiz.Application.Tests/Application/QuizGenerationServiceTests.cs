@@ -74,6 +74,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("neither as a digit nor as a word"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Five and 5 are the same value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Use a definition only on the Define slot"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
         Assert.That(client.LastSystemPrompt, Does.Contain("not a final value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
@@ -90,6 +91,11 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
         Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Define"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("short meaning"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("A wall is a ___"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("What is an environment?"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("in this lesson"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
         Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
@@ -114,11 +120,13 @@ public sealed class QuizGenerationServiceTests
             4. Next step, single-choice
             5. Apply, single-choice
             6. Disagree, single-choice
-            7. Fill the gap, open-text
+            7. Define, single-choice
             8. Choose the one that works, multiple-choice
             """));
         Assert.That(client.LastUserPrompt, Does.Contain("6. Disagree, single-choice"));
         Assert.That(client.LastUserPrompt.Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt.Split("Define", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Fill the gap"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("follows the question plan"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("a typical lesson check of working out a result"));
@@ -146,6 +154,7 @@ public sealed class QuizGenerationServiceTests
             """));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Order"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Disagree"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("multiple-choice"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Choose the one that works"));
     }
