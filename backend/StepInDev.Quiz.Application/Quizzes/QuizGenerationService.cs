@@ -353,6 +353,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
             Audience:
             - Difficulty: {{DifficultyInstruction(difficulty)}}
+            - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
@@ -417,13 +418,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return difficulty switch
         {
             QuizGenerationDifficulty.Easy =>
-                "Easy — straightforward outcomes a typical student should get right after the lesson.",
+                "Easy — straightforward items a typical student should get right after the lesson. Follow the question plan. Easy is the demand, not the job.",
             QuizGenerationDifficulty.Challenge =>
-                "Challenge — stretch items that are still solvable in class, not university-level.",
+                "Challenge — stretch items that are still solvable in class, not university-level. Follow the question plan. Challenge is the demand, not the job.",
             QuizGenerationDifficulty.Mixed =>
-                "Mixed — spread difficulty across the quiz. Include some very easy items a typical student should get right at a glance, some on-level lesson checks, and some extremely difficult items. Do not make every question the same difficulty.",
+                "Mixed — spread how hard the items are: some very easy at a glance, some classroom-typical, some extremely difficult but still solvable in class. Follow the question plan. Mixed changes difficulty, not the job. An easy item can still be Order or Diagnose; a hard item can still be Apply. Do not make every question the same difficulty.",
             _ =>
-                "On-level — a typical lesson check that follows the question plan. A sequence, a next step, and a new situation sit alongside working out a result."
+                "On-level — classroom-typical demand, not easier and not a stretch. Follow the question plan. A lesson check is a spread of jobs, not copies of working out a result: one short recall (Define), several applications of the taught skill, one mistake to find (Diagnose), and one transfer to a new situation (Apply). Difficulty does not change those jobs."
         };
     }
 

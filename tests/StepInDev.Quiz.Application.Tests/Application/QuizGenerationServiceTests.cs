@@ -102,6 +102,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("1. Predict, open-text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan in the user message"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not reorder, drop, or swap them"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Difficulty is how hard each item is"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("The question plan names the job"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Challenge is the demand, not the job"));
     }
 
     [Test]
@@ -128,8 +131,13 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt.Split("Define", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Fill the gap"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("What changed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("follows the question plan"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("spread of jobs"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("one short recall"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("one mistake to find"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("one transfer"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("a typical lesson check of working out a result"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Mixed changes difficulty, not the job"));
     }
 
     [Test]
@@ -191,10 +199,13 @@ public sealed class QuizGenerationServiceTests
             Settings);
 
         Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Mixed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("spread difficulty across the quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("spread how hard the items are"));
         Assert.That(client.LastSystemPrompt, Does.Contain("very easy"));
         Assert.That(client.LastSystemPrompt, Does.Contain("extremely difficult"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("On-level — a typical lesson check"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Mixed changes difficulty, not the job"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("An easy item can still be Order or Diagnose"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("On-level — classroom-typical demand"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("spread of jobs"));
     }
 
     [Test]
