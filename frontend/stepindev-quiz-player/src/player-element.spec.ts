@@ -82,6 +82,39 @@ describe('stepindev-player', () => {
     ]);
   });
 
+  it('wraps choice text so inline code stays in one aligned block', async () => {
+    const withInlineChoice = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          choices: [
+            { ...firstSampleQuestion.choices[0]!, text: 'plain option' },
+            {
+              ...firstSampleChoice,
+              text: 'Внутри `draw` будет создаваться новая локальная переменная, и круг не сдвинется',
+            },
+          ],
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withInlineChoice);
+    const player = mountEmbedded(withInlineChoice);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.choice-text code.inline') instanceof HTMLElement);
+
+    const label = player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`)?.closest('label');
+    expect(label?.children).toHaveLength(2);
+    const wrapper = label?.children[1];
+    expect(wrapper).toBeInstanceOf(HTMLSpanElement);
+    expect(wrapper?.className).toBe('choice-text');
+    expect(wrapper?.querySelector('code.inline')?.textContent).toBe('draw');
+    expect(wrapper?.textContent).toBe(
+      'Внутри draw будет создаваться новая локальная переменная, и круг не сдвинется',
+    );
+  });
+
   it('renders inline code in the prompt paragraph', async () => {
     const inline = {
       ...sample,

@@ -243,18 +243,18 @@ function appendChoiceText(
   label: HTMLLabelElement,
   text: string,
 ): void {
+  const wrapper = ownerDocument.createElement('span');
+  wrapper.className = 'choice-text';
   const segments = splitCodeFences(text);
   if (!hasBlockCode(segments) && !hasInlineCode(segments)) {
-    label.append(ownerDocument.createTextNode(text));
-    return;
+    wrapper.textContent = text;
+  } else if (!hasBlockCode(segments)) {
+    appendInlineInto(ownerDocument, wrapper, segments);
+  } else {
+    appendSegments(ownerDocument, wrapper, segments, 'span');
   }
 
-  if (!hasBlockCode(segments)) {
-    appendInlineInto(ownerDocument, label, segments);
-    return;
-  }
-
-  appendSegments(ownerDocument, label, segments, 'span');
+  label.append(wrapper);
 }
 
 function appendSegments(

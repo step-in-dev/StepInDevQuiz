@@ -116,6 +116,12 @@ fieldset {
   min-width: 0;
 }
 
+.choice-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
 .choices span {
   white-space: pre-wrap;
 }
