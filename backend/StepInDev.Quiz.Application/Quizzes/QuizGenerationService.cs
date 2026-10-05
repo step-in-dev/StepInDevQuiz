@@ -21,6 +21,19 @@ public sealed class QuizGenerationService : IQuizGenerationService
         ReadCommentHandling = JsonCommentHandling.Skip
     };
 
+    private static readonly QuestionFormSpec[] QuestionForms =
+    [
+        new("Predict", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
+        new("Order", [QuizGenerationQuestionTypes.SingleChoice], Once: false),
+        new("Diagnose", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
+        new("Next step", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
+        new("Apply", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
+        new("Disagree", [QuizGenerationQuestionTypes.SingleChoice], Once: true),
+        new("Fill the gap", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
+        new("Choose the one that works", [QuizGenerationQuestionTypes.MultipleChoice, QuizGenerationQuestionTypes.SingleChoice], Once: false),
+        new("What changed", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false)
+    ];
+
     private readonly ILlmChatClient _chatClient;
 
     public QuizGenerationService(ILlmChatClient chatClient)
@@ -170,9 +183,96 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Question types: {QuestionTypesLabel(questionTypes)}
             Number of questions: {questionCount}
             {materials}
+            Question plan (write the questions in this order; each item uses a different part of the topic):
+            {BuildQuestionPlan(questionCount, questionTypes)}
             Topic and focus:
             {prompt}
             """;
+    }
+
+    internal static string BuildQuestionPlan(int questionCount, QuizGenerationQuestionTypes questionTypes)
+    {
+        var slots = AssignQuestionPlan(questionCount, questionTypes);
+        var lines = new string[slots.Count];
+        for (var index = 0; index < slots.Count; index++)
+        {
+            lines[index] = $"{index + 1}. {slots[index].Form}, {slots[index].Type}";
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private static List<QuestionPlanSlot> AssignQuestionPlan(
+        int questionCount,
+        QuizGenerationQuestionTypes questionTypes)
+    {
+        var usable = new List<QuestionPlanSlot>(QuestionForms.Length);
+        var repeatable = new List<QuestionPlanSlot>(QuestionForms.Length);
+        foreach (var form in QuestionForms)
+        {
+            var type = ResolveFormType(form.PreferredTypes, questionTypes);
+            if (type is null)
+            {
+                continue;
+            }
+
+            var slot = new QuestionPlanSlot(form.Name, type);
+            usable.Add(slot);
+            if (!form.Once)
+            {
+                repeatable.Add(slot);
+            }
+        }
+
+        if (repeatable.Count == 0)
+        {
+            repeatable.AddRange(usable);
+        }
+
+        var slots = new List<QuestionPlanSlot>(questionCount);
+        foreach (var slot in usable)
+        {
+            if (slots.Count == questionCount)
+            {
+                break;
+            }
+
+            slots.Add(slot);
+        }
+
+        var repeatIndex = 0;
+        while (slots.Count < questionCount)
+        {
+            var candidateIndex = repeatIndex % repeatable.Count;
+            var candidate = repeatable[candidateIndex];
+            if (slots.Count > 0
+                && candidate.Form == slots[^1].Form
+                && repeatable.Count > 1)
+            {
+                candidateIndex = (candidateIndex + 1) % repeatable.Count;
+                candidate = repeatable[candidateIndex];
+            }
+
+            slots.Add(candidate);
+            repeatIndex = candidateIndex + 1;
+        }
+
+        return slots;
+    }
+
+    private static string? ResolveFormType(
+        QuizGenerationQuestionTypes[] preferredTypes,
+        QuizGenerationQuestionTypes selectedTypes)
+    {
+        foreach (var type in preferredTypes)
+        {
+            if (selectedTypes.HasFlag(type))
+            {
+                return JsonName(type);
+            }
+        }
+
+        return null;
     }
 
     internal static string BuildSystemPrompt(
@@ -259,16 +359,19 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Question form:
             - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
             - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
-            - Prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name.
+            - For Predict, Fill the gap, and What changed, prefer an outcome the student must work out. Use a definition question only when the topic is a term or a name. Order, Next step, Apply, and Disagree keep the jobs defined below.
             - The JSON samples show the schema and three different forms. They are not the only forms.
             - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
             - The value the student must give does not appear in the prompt's own sentences, neither as a digit nor as a word. Five and 5 are the same value, and so are пять and 5. A program or a calculation may contain that value once, as an input, inside a code fence or inline code. The sentences around it do not use it as a wish, a goal, or an expected result. Bad: "The student wants the action done five times" above a loop `for i in range(5)`, with accepted answer 5. Good: "The student wants the action done on each pass" above that same loop; the sentence has neither five nor 5. A stated result may appear once when the student must choose which option produces it, because that result is the target, not the answer.
+            - Order: each choice is one complete sequence of 3 to 5 steps. The sequences share those steps and differ by order, or by one step. Exactly one sequence is right. The answer is that sequence, not a final value and not a single next action. Bad: the prompt asks what the steps produce, or the choices are next actions. Good: four short lists of the same steps in different orders; the student picks the order that works.
             - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake. The shown code, calculation, or steps produce that failure. The correct choice is a change those lines do not already have. Bad: the prompt says those steps failed, but they already match the correct choice. Good: the shown steps contain the mistake, and the correct choice is the change that removes it.
+            - Next step: the prompt states the goal and the correct steps already done. Those steps contain no mistake. The answer is the one next action, not the rest of the sequence. Open-text only when that action is one token (a command, a menu name, or an operator). Bad: the shown steps already contain a mistake, or the student is asked for the whole remaining sequence. Good: the done steps are right, and the correct choice is the next command or menu.
+            - Apply: a new situation, with new names or numbers, not the worked example copied. The answer is the rule, tool, or method that fits, not the value produced by applying it. Open-text is that name, one or two tokens. Bad: the prompt asks for the computed result of the new numbers. Good: a fresh situation, and the answer is the named method, tool, or rule from the lesson.
             - Choose the one that works: a few short snippets, expressions, or actions; which ones produce a stated result.
             - Fill the gap: one missing token (number, word, operator, flag, or menu name) that makes the shown result true.
             - What changed: two versions differ by one detail. Ask for the new result, or which detail differs.
-            - Disagree: two claims; which one matches what the text, the program, or the tool actually does. Use this form at most once. Write both claims in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
-            - Use a different form on each question until every form has been used once. When there are 6 or more questions, use at least 4 forms. Do not place the same form on two questions in a row.
+            - Disagree: two claims, or two finished attempts at the same goal; which claim matches the text, the program, or the tool, or which attempt fails and which step makes it fail. Use this form at most once. Write both sides in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
+            - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
             - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
@@ -318,7 +421,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             QuizGenerationDifficulty.Mixed =>
                 "Mixed — spread difficulty across the quiz. Include some very easy items a typical student should get right at a glance, some on-level lesson checks, and some extremely difficult items. Do not make every question the same difficulty.",
             _ =>
-                "On-level — a typical lesson check of working out a result."
+                "On-level — a typical lesson check that follows the question plan. A sequence, a next step, and a new situation sit alongside working out a result."
         };
     }
 
@@ -353,6 +456,17 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         return names;
+    }
+
+    private static string JsonName(QuizGenerationQuestionTypes type)
+    {
+        return type switch
+        {
+            QuizGenerationQuestionTypes.SingleChoice => "single-choice",
+            QuizGenerationQuestionTypes.MultipleChoice => "multiple-choice",
+            QuizGenerationQuestionTypes.OpenText => "open-text",
+            _ => throw new ArgumentOutOfRangeException(nameof(type))
+        };
     }
 
     private static string FormatQuotedTypeNames(List<string> names)
@@ -557,4 +671,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
         [JsonPropertyName("isCorrect")]
         public bool IsCorrect { get; set; }
     }
+
+    private readonly record struct QuestionFormSpec(
+        string Name,
+        QuizGenerationQuestionTypes[] PreferredTypes,
+        bool Once);
+
+    private readonly record struct QuestionPlanSlot(string Form, string Type);
 }

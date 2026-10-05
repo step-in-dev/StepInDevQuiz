@@ -62,7 +62,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not join printed lines"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not ask the student to type the whole output"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\""));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Prefer an outcome"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("For Predict, Fill the gap, and What changed, prefer an outcome"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
         Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
@@ -74,18 +74,97 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("neither as a digit nor as a word"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Five and 5 are the same value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("not a final value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
         Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not already have"));
         Assert.That(client.LastSystemPrompt, Does.Contain("already match the correct choice"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Next step"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Those steps contain no mistake"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("not the rest of the sequence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Apply"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("the rule, tool, or method that fits"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("at least 4 forms"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("in a row"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
+        Assert.That(client.LastUserPrompt, Does.Contain("1. Predict, open-text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan in the user message"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not reorder, drop, or swap them"));
+    }
+
+    [Test]
+    public async Task Generate_AllTypesEightQuestions_SendsFullFormPlan()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(Request("Equivalent fractions", 8), Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("""
+            Question plan (write the questions in this order; each item uses a different part of the topic):
+            1. Predict, open-text
+            2. Order, single-choice
+            3. Diagnose, single-choice
+            4. Next step, single-choice
+            5. Apply, single-choice
+            6. Disagree, single-choice
+            7. Fill the gap, open-text
+            8. Choose the one that works, multiple-choice
+            """));
+        Assert.That(client.LastUserPrompt, Does.Contain("6. Disagree, single-choice"));
+        Assert.That(client.LastUserPrompt.Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("What changed"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("follows the question plan"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("a typical lesson check of working out a result"));
+    }
+
+    [Test]
+    public async Task Generate_OpenTextFourQuestions_OmitsUnavailableForms()
+    {
+        var client = new FakeLlmChatClient(OpenTextJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            new QuizGenerationRequest(
+                "Equivalent fractions",
+                4,
+                QuizGenerationDifficulty.OnLevel,
+                QuizGenerationQuestionTypes.OpenText),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("""
+            1. Predict, open-text
+            2. Diagnose, open-text
+            3. Next step, open-text
+            4. Apply, open-text
+            """));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Order"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Disagree"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("multiple-choice"));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Choose the one that works"));
+    }
+
+    [Test]
+    public async Task Generate_MultipleChoiceOnly_RepeatsChooseTheOneThatWorks()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            Request("Equivalent fractions", 3, QuizGenerationQuestionTypes.MultipleChoice),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("""
+            1. Choose the one that works, multiple-choice
+            2. Choose the one that works, multiple-choice
+            3. Choose the one that works, multiple-choice
+            """));
     }
 
     [Test]
