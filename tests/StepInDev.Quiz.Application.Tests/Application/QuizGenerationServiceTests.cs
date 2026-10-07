@@ -76,7 +76,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use a definition only on the Define slot"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("not a final value"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("not a whole sequence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("array order is the correct order"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
         Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not already have"));
@@ -118,7 +119,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("""
             Question plan (write the questions in this order; each item uses a different part of the topic):
             1. Predict, open-text
-            2. Order, single-choice
+            2. Order, order
             3. Diagnose, single-choice
             4. Next step, single-choice
             5. Apply, single-choice
@@ -221,8 +222,8 @@ public sealed class QuizGenerationServiceTests
             Request("Fractions", 1, QuizGenerationQuestionTypes.SingleChoice),
             Settings);
 
-        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text"));
-        Assert.That(allClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", and \"open-text\" questions"));
+        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text, order"));
+        Assert.That(allClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", \"open-text\", and \"order\" questions"));
         Assert.That(allClient.LastSystemPrompt, Does.Contain("do not use only one of them"));
         Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice"));
         Assert.That(singleClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\" questions"));
@@ -334,6 +335,108 @@ public sealed class QuizGenerationServiceTests
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Capitals", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("duplicate choice text"));
+    }
+
+    [Test]
+    public async Task Generate_MapsOrderStepsAndIgnoresIsCorrect()
+    {
+        const string json = """
+            {
+              "title": "Layers",
+              "questions": [
+                {
+                  "prompt": "Put these steps in order so only the sky is inverted.",
+                  "type": "order",
+                  "choices": [
+                    { "text": "Select the sky", "isCorrect": true },
+                    { "text": "Choose the sky layer" },
+                    { "text": "Choose Invert", "isCorrect": true }
+                  ]
+                }
+              ]
+            }
+            """;
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(json))
+            .Generate(Request("Layers", 1, QuizGenerationQuestionTypes.Order), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.Order));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.Empty);
+        Assert.That(
+            generated.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["Select the sky", "Choose the sky layer", "Choose Invert"]));
+        Assert.That(generated.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+    }
+
+    [Test]
+    public void Generate_RejectsOrderWithTooFewSteps()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Put these in order.",
+                  "type": "order",
+                  "choices": [
+                    { "text": "First" },
+                    { "text": "Second" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
+        Assert.That(ex!.Message, Does.Contain("between 3 and 5 steps"));
+    }
+
+    [Test]
+    public void Generate_RejectsOrderWithTooManySteps()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Put these in order.",
+                  "type": "order",
+                  "choices": [
+                    { "text": "One" },
+                    { "text": "Two" },
+                    { "text": "Three" },
+                    { "text": "Four" },
+                    { "text": "Five" },
+                    { "text": "Six" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
+        Assert.That(ex!.Message, Does.Contain("between 3 and 5 steps"));
+    }
+
+    [Test]
+    public async Task Generate_WithoutOrderType_OmitsOrderForm()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            Request(
+                "Equivalent fractions",
+                8,
+                QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.MultipleChoice | QuizGenerationQuestionTypes.OpenText),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Order, order"));
+        Assert.That(client.LastUserPrompt, Does.Contain("2. Diagnose, single-choice"));
     }
 
     [Test]

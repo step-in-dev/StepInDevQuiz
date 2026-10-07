@@ -69,8 +69,10 @@
                                 </ComboBox>
                                 <TextBlock Text="Choices"
                                            IsVisible="{Binding IsChoiceQuestion}" />
+                                <TextBlock Text="Steps"
+                                           IsVisible="{Binding IsOrder}" />
                                 <ItemsControl ItemsSource="{Binding Choices}"
-                                              IsVisible="{Binding IsChoiceQuestion}">
+                                              IsVisible="{Binding HasChoices}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <StackPanel Spacing="8" />
@@ -111,6 +113,10 @@
                                 <Button Content="Add choice"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding IsChoiceQuestion}"
+                                        HorizontalAlignment="Left" />
+                                <Button Content="Add step"
+                                        Command="{Binding AddChoiceCommand}"
+                                        IsVisible="{Binding IsOrder}"
                                         HorizontalAlignment="Left" />
                                 <TextBlock Text="Accepted answer"
                                            IsVisible="{Binding IsOpenText}" />

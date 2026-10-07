@@ -230,6 +230,88 @@ public sealed class QuizTests
     }
 
     [Test]
+    public void ReplaceContent_AllowsOrderSteps()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var first = Choice.Create(Guid.NewGuid(), "Select the sky", false);
+        var second = Choice.Create(Guid.NewGuid(), "Choose the sky layer", false);
+        var third = Choice.Create(Guid.NewGuid(), "Choose Invert", false);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Put the steps in order.",
+            QuestionType.Order,
+            string.Empty,
+            [first, second, third]);
+
+        quiz.ReplaceContent("Layers", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.Order));
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(3));
+        Assert.That(quiz.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+        Assert.That(quiz.Questions[0].AcceptedAnswer, Is.Empty);
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsOrderWithFewerThanThreeSteps()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Put the steps in order.",
+            QuestionType.Order,
+            string.Empty,
+            [Choice.Create(Guid.NewGuid(), "First", false), Choice.Create(Guid.NewGuid(), "Second", false)]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("at least 3 steps"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsCorrectChoiceOnOrder()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Put the steps in order.",
+            QuestionType.Order,
+            string.Empty,
+            [
+                Choice.Create(Guid.NewGuid(), "First", true),
+                Choice.Create(Guid.NewGuid(), "Second", false),
+                Choice.Create(Guid.NewGuid(), "Third", false)
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has a correct choice"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsAcceptedAnswerOnOrder()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Put the steps in order.",
+            QuestionType.Order,
+            "First",
+            [
+                Choice.Create(Guid.NewGuid(), "First", false),
+                Choice.Create(Guid.NewGuid(), "Second", false),
+                Choice.Create(Guid.NewGuid(), "Third", false)
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+    }
+
+    [Test]
     public void ReplaceContent_ChangesTypeToOpenTextInPlace()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));

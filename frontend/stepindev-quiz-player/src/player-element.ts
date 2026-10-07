@@ -6,7 +6,7 @@ import {
 } from './constants';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 import { type Question, type TestDocument } from './document';
-import { resolvePresentation } from './order';
+import { isPermutation, resolvePresentation } from './order';
 import { renderError, renderPlayer, type AnswerMap, type AnswerValue } from './render';
 
 export class StepindevPlayerElement extends HTMLElement {
@@ -159,6 +159,15 @@ function restoreAnswer(question: Question, stored: unknown): AnswerValue | undef
     }
 
     return entry.value;
+  }
+
+  if (question.type === 'order') {
+    const selected = Array.isArray(entry.value) ? entry.value : undefined;
+    if (!selected || !isPermutation(question.choices.map((choice) => choice.id), selected)) {
+      return undefined;
+    }
+
+    return selected;
   }
 
   const choiceIds = new Set(question.choices.map((choice) => choice.id));

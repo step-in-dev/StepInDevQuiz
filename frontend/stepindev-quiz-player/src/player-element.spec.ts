@@ -342,6 +342,85 @@ describe('stepindev-player', () => {
     );
   });
 
+  it('seeds an order question with the displayed step order', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+
+    expect(stepIds(player)).toEqual(['a', 'b', 'c']);
+    expect((player.shadowRoot?.querySelector('.step-up') as HTMLButtonElement).disabled).toBe(true);
+    expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
+      'q-order': { type: 'order', value: ['a', 'b', 'c'] },
+    });
+  });
+
+  it('moves an order step down and submits that permutation', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/order');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { answers: Array<{ choiceIds?: string[] }> };
+        expect(body.answers[0]?.choiceIds).toEqual(['b', 'a', 'c']);
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 1,
+            questions: [{ questionId: 'q-order', isCorrect: false }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(String(input)).toBe('/api/quizzes/order');
+      return new Response(JSON.stringify(quiz), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('.step-down') instanceof HTMLButtonElement);
+      (player.shadowRoot?.querySelector('.step-down') as HTMLButtonElement).click();
+      expect(stepIds(player)).toEqual(['b', 'a', 'c']);
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(() => (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored'));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('restores a saved order permutation', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    localStorage.setItem(
+      `stepindev.player.answers:${quiz.id}:${quiz.version}`,
+      JSON.stringify({ 'q-order': { type: 'order', value: ['c', 'a', 'b'] } }),
+    );
+
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+    expect(stepIds(player)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('does not restore a partial order answer', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    localStorage.setItem(
+      `stepindev.player.answers:${quiz.id}:${quiz.version}`,
+      JSON.stringify({ 'q-order': { type: 'order', value: ['a', 'b'] } }),
+    );
+
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+    expect(stepIds(player)).toEqual(['a', 'b', 'c']);
+  });
+
   it('posts answers and shows the score', async () => {
     seedOrder(sample);
     const player = document.createElement(PLAYER_TAG);
@@ -422,6 +501,31 @@ describe('parseTestDocument', () => {
     expect(openTextQuestion.choices).toEqual([]);
   });
 
+  it('accepts order questions with at least three steps', () => {
+    const document = parseTestDocument(orderDocumentJson);
+    expect(document.questions[0]?.type).toBe('order');
+    expect(document.questions[0]?.choices).toHaveLength(3);
+  });
+
+  it('rejects order questions with fewer than three steps', () => {
+    expect(() =>
+      parseTestDocument({
+        ...orderDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Put the steps in order.',
+            type: 'order',
+            choices: [
+              { id: 'a', text: 'First' },
+              { id: 'b', text: 'Second' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/at least three choices/);
+  });
+
   it('rejects choices on open-text questions', () => {
     expect(() =>
       parseTestDocument({
@@ -452,6 +556,31 @@ async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void
   }
 
   throw new Error('Timed out waiting for player to render.');
+}
+
+const orderDocumentJson = {
+  formatVersion: 1,
+  id: 'order-quiz',
+  version: 1,
+  title: 'Order',
+  questions: [
+    {
+      id: 'q-order',
+      prompt: 'Put the steps in order.',
+      type: 'order',
+      choices: [
+        { id: 'a', text: 'Select the sky' },
+        { id: 'b', text: 'Choose the sky layer' },
+        { id: 'c', text: 'Choose Invert' },
+      ],
+    },
+  ],
+};
+
+function stepIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('[data-step-id]') ?? [])].map(
+    (row) => (row as HTMLElement).dataset.stepId ?? '',
+  );
 }
 
 function seedOrder(document: TestDocument): void {

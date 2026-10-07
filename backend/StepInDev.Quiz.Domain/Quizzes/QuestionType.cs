@@ -4,5 +4,6 @@ public enum QuestionType
 {
     SingleChoice = 0,
     MultipleChoice = 1,
-    OpenText = 2
+    OpenText = 2,
+    Order = 3
 }

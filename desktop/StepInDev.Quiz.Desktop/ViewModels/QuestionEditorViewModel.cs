@@ -30,6 +30,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [
         new(QuestionType.SingleChoice, "Single choice"),
         new(QuestionType.MultipleChoice, "Multiple choice"),
+        new(QuestionType.Order, "Put in order"),
         new(QuestionType.OpenText, "Open question")
     ];
 
@@ -43,8 +44,10 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(SelectedTypeOption))]
     [NotifyPropertyChangedFor(nameof(IsSingleChoice))]
     [NotifyPropertyChangedFor(nameof(IsMultipleChoice))]
+    [NotifyPropertyChangedFor(nameof(IsOrder))]
     [NotifyPropertyChangedFor(nameof(IsOpenText))]
     [NotifyPropertyChangedFor(nameof(IsChoiceQuestion))]
+    [NotifyPropertyChangedFor(nameof(HasChoices))]
     public partial QuestionType Type { get; set; }
 
     public QuestionTypeOption SelectedTypeOption
@@ -63,9 +66,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public bool IsMultipleChoice => Type == QuestionType.MultipleChoice;
 
+    public bool IsOrder => Type == QuestionType.Order;
+
     public bool IsOpenText => Type == QuestionType.OpenText;
 
     public bool IsChoiceQuestion => Type is QuestionType.SingleChoice or QuestionType.MultipleChoice;
+
+    public bool HasChoices => Type is QuestionType.SingleChoice or QuestionType.MultipleChoice or QuestionType.Order;
 
     public ObservableCollection<ChoiceEditorViewModel> Choices { get; } = [];
 
@@ -170,7 +177,12 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
         AcceptedAnswer = string.Empty;
 
-        if (value == QuestionType.SingleChoice)
+        if (value == QuestionType.Order)
+        {
+            ClearCorrectMarks();
+            EnsureOrderStepCount();
+        }
+        else if (value == QuestionType.SingleChoice)
         {
             CollapseToSingleCorrectChoice();
         }
@@ -178,6 +190,25 @@ public partial class QuestionEditorViewModel : ViewModelBase
         foreach (var choice in Choices)
         {
             choice.NotifyRadioGroupNameChanged();
+        }
+    }
+
+    private void ClearCorrectMarks()
+    {
+        foreach (var choice in Choices)
+        {
+            if (choice.IsCorrect)
+            {
+                choice.IsCorrect = false;
+            }
+        }
+    }
+
+    private void EnsureOrderStepCount()
+    {
+        while (Choices.Count < 3)
+        {
+            Choices.Add(ChoiceEditorViewModel.CreateNew(this));
         }
     }
 

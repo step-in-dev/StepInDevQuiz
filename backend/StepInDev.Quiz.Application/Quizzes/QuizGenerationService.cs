@@ -11,6 +11,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = 3;
+    public const int MaxGeneratedOrderStepCount = 5;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
     public const QuizGenerationQuestionTypes DefaultQuestionTypes = QuizGenerationQuestionTypes.All;
 
@@ -24,7 +25,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
     private static readonly QuestionFormSpec[] QuestionForms =
     [
         new("Predict", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
-        new("Order", [QuizGenerationQuestionTypes.SingleChoice], Once: false),
+        new("Order", [QuizGenerationQuestionTypes.Order], Once: false),
         new("Diagnose", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
         new("Next step", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
         new("Apply", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
@@ -347,6 +348,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
                   "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
                   "type": "open-text",
                   "acceptedAnswer": "4"
+                },
+                {
+                  "prompt": "Put these steps in order so only the sky is inverted.",
+                  "type": "order",
+                  "choices": [
+                    { "text": "Select the sky" },
+                    { "text": "Choose the sky layer" },
+                    { "text": "Choose Invert" }
+                  ]
                 }
               ]
             }
@@ -362,10 +372,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
             - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
             - For Predict, Fill the gap, and What changed, prefer an outcome the student must work out. Use a definition only on the Define slot. Order, Next step, Apply, Disagree, and Define keep the jobs defined below.
-            - The JSON samples show the schema and three different forms. They are not the only forms.
+            - The JSON samples show the schema and four different forms. They are not the only forms.
             - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
             - The value the student must give does not appear in the prompt's own sentences, neither as a digit nor as a word. Five and 5 are the same value, and so are пять and 5. A program or a calculation may contain that value once, as an input, inside a code fence or inline code. The sentences around it do not use it as a wish, a goal, or an expected result. Bad: "The student wants the action done five times" above a loop `for i in range(5)`, with accepted answer 5. Good: "The student wants the action done on each pass" above that same loop; the sentence has neither five nor 5. A stated result may appear once when the student must choose which option produces it, because that result is the target, not the answer.
-            - Order: each choice is one complete sequence of 3 to 5 steps. The sequences share those steps and differ by order, or by one step. Exactly one sequence is right. The answer is that sequence, not a final value and not a single next action. Bad: the prompt asks what the steps produce, or the choices are next actions. Good: four short lists of the same steps in different orders; the student picks the order that works.
+            - Order: the prompt asks the student to put the steps in order. Each choice is one step, not a whole sequence. Write 3 to 5 steps. The JSON array order is the correct order. The student sees those steps shuffled. Bad: each choice is a complete sequence, or the prompt asks what the steps produce, or the answer is a single next action. Good: four short steps for one procedure, listed in the order that works.
             - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake. The shown code, calculation, or steps produce that failure. The correct choice is a change those lines do not already have. Bad: the prompt says those steps failed, but they already match the correct choice. Good: the shown steps contain the mistake, and the correct choice is the change that removes it.
             - Next step: the prompt states the goal and the correct steps already done. Those steps contain no mistake. The answer is the one next action, not the rest of the sequence. Open-text only when that action is one token (a command, a menu name, or an operator). Bad: the shown steps already contain a mistake, or the student is asked for the whole remaining sequence. Good: the done steps are right, and the correct choice is the next command or menu.
             - Apply: a new situation, with new names or numbers, not the worked example copied. The answer is the rule, tool, or method that fits, not the value produced by applying it. Open-text is that name, one or two tokens. Bad: the prompt asks for the computed result of the new numbers. Good: a fresh situation, and the answer is the named method, tool, or rule from the lesson.
@@ -393,7 +403,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Return exactly {{questionCount}} questions.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.{{teacherBlock}}
+            - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
+            - order: 3 to 5 choices, each one step, listed in the correct order, no isCorrect, no acceptedAnswer.{{teacherBlock}}
             """;
     }
 
@@ -442,7 +453,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     private static List<string> TypeJsonNames(QuizGenerationQuestionTypes questionTypes)
     {
-        var names = new List<string>(3);
+        var names = new List<string>(4);
         if (questionTypes.HasFlag(QuizGenerationQuestionTypes.SingleChoice))
         {
             names.Add("single-choice");
@@ -458,6 +469,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
             names.Add("open-text");
         }
 
+        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.Order))
+        {
+            names.Add("order");
+        }
+
         return names;
     }
 
@@ -468,6 +484,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             QuizGenerationQuestionTypes.SingleChoice => "single-choice",
             QuizGenerationQuestionTypes.MultipleChoice => "multiple-choice",
             QuizGenerationQuestionTypes.OpenText => "open-text",
+            QuizGenerationQuestionTypes.Order => "order",
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };
     }
@@ -555,6 +572,14 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 }
 
                 return new QuestionDraft(Guid.NewGuid(), prompt, type, normalized, []);
+            case QuestionType.Order:
+                EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
+                return new QuestionDraft(
+                    Guid.NewGuid(),
+                    prompt,
+                    type,
+                    string.Empty,
+                    ToOrderStepDrafts(choices, index));
             default:
                 throw new QuizGenerationException($"Question {index + 1} has unsupported type '{question.Type}'.");
         }
@@ -580,6 +605,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             "single-choice" or "singlechoice" => QuestionType.SingleChoice,
             "multiple-choice" or "multiplechoice" => QuestionType.MultipleChoice,
             "open-text" or "opentext" or "open-question" => QuestionType.OpenText,
+            "order" => QuestionType.Order,
             _ => throw new QuizGenerationException($"Question {index + 1} has unsupported type '{type}'.")
         };
     }
@@ -627,6 +653,37 @@ public sealed class QuizGenerationService : IQuizGenerationService
         if (type == QuestionType.MultipleChoice && correctCount < 1)
         {
             throw new QuizGenerationException($"Question {index + 1} must have at least one correct choice.");
+        }
+
+        return drafts;
+    }
+
+    private static List<ChoiceDraft> ToOrderStepDrafts(
+        IReadOnlyList<GeneratedChoiceDocument> choices,
+        int index)
+    {
+        if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedOrderStepCount)
+        {
+            throw new QuizGenerationException(
+                $"Question {index + 1} must include between {MinGeneratedChoiceCount} and {MaxGeneratedOrderStepCount} steps.");
+        }
+
+        var drafts = new List<ChoiceDraft>(choices.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
+        {
+            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
+            if (text.Length == 0)
+            {
+                throw new QuizGenerationException($"Question {index + 1} choice {choiceIndex + 1} is missing text.");
+            }
+
+            if (!seen.Add(text))
+            {
+                throw new QuizGenerationException($"Question {index + 1} has duplicate choice text.");
+            }
+
+            drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, false));
         }
 
         return drafts;

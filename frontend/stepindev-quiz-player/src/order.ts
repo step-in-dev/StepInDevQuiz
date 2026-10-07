@@ -44,10 +44,12 @@ export function shufflePresentation(document: TestDocument, random: RandomFn = M
     choiceIdsByQuestion: Object.fromEntries(
       document.questions.map((question) => [
         question.id,
-        shuffle(
-          question.choices.map((choice) => choice.id),
-          random,
-        ),
+        question.type === 'order'
+          ? question.choices.map((choice) => choice.id)
+          : shuffle(
+              question.choices.map((choice) => choice.id),
+              random,
+            ),
       ]),
     ),
   };
@@ -63,10 +65,15 @@ export function isValidPresentation(document: TestDocument, presentation: Presen
 
   for (const question of document.questions) {
     const storedChoices = presentation.choiceIdsByQuestion[question.id] ?? [];
-    if (!isPermutation(
-      question.choices.map((choice) => choice.id),
-      storedChoices,
-    )) {
+    const expectedChoices = question.choices.map((choice) => choice.id);
+    if (question.type === 'order') {
+      if (!sameSequence(expectedChoices, storedChoices)) {
+        return false;
+      }
+      continue;
+    }
+
+    if (!isPermutation(expectedChoices, storedChoices)) {
       return false;
     }
   }
@@ -162,7 +169,7 @@ function shuffle<T>(items: T[], random: RandomFn): T[] {
   return next;
 }
 
-function isPermutation(expected: string[], actual: unknown): actual is string[] {
+export function isPermutation(expected: string[], actual: unknown): actual is string[] {
   if (!Array.isArray(actual) || actual.length !== expected.length) {
     return false;
   }
@@ -178,6 +185,12 @@ function isPermutation(expected: string[], actual: unknown): actual is string[] 
   }
 
   return seen.size === expectedSet.size;
+}
+
+function sameSequence(expected: string[], actual: unknown): actual is string[] {
+  return Array.isArray(actual)
+    && actual.length === expected.length
+    && actual.every((id, index) => id === expected[index]);
 }
 
 function sessionStore(): Storage | null {

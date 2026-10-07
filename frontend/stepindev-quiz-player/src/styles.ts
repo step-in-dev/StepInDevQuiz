@@ -86,7 +86,8 @@ fieldset {
 }
 
 .prompt pre,
-.choices pre {
+.choices pre,
+.steps pre {
   margin: 0.75rem 0 0;
   padding: 0.9rem 1rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -101,17 +102,55 @@ fieldset {
 }
 
 .prompt pre:first-child,
-.choices pre:first-child {
+.choices pre:first-child,
+.steps pre:first-child {
   margin-top: 0;
 }
 
-.choices {
+.choices,
+.steps {
   display: grid;
   gap: 0.5rem;
   margin-top: 0.85rem;
 }
 
-.choices pre {
+.step {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #d5dee6;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.step-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+}
+
+.step-up,
+.step-down {
+  background: #fff;
+  color: #185fa5;
+  border: 1.5px solid #185fa5;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.step-up:disabled,
+.step-down:disabled {
+  color: #7a8b97;
+  border-color: #c5d0d9;
+  background: #f7f9fb;
+  opacity: 1;
+}
+
+.choices pre,
+.steps pre {
   flex: 1;
   min-width: 0;
 }
@@ -122,7 +161,8 @@ fieldset {
   white-space: pre-wrap;
 }
 
-.choices span {
+.choices span,
+.steps span {
   white-space: pre-wrap;
 }
 
@@ -137,7 +177,8 @@ fieldset {
 }
 
 .prompt pre .inline,
-.choices pre .inline {
+.choices pre .inline,
+.steps pre .inline {
   background: #2c3d4a;
   color: #e7eef4;
 }

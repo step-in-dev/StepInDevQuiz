@@ -1,6 +1,6 @@
 export const TEST_DOCUMENT_FORMAT_VERSION = 1;
 
-export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text';
+export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order';
 
 export interface Choice {
   id: string;
@@ -91,12 +91,17 @@ function parseQuestion(value: unknown, index: number): Question {
     };
   }
 
-  if (value.type !== 'single-choice' && value.type !== 'multiple-choice') {
+  if (value.type !== 'single-choice' && value.type !== 'multiple-choice' && value.type !== 'order') {
     throw new Error(`Question ${index} has unsupported type: ${String(value.type)}.`);
   }
 
-  if (!Array.isArray(value.choices) || value.choices.length < 2) {
-    throw new Error(`Question ${index} must include at least two choices.`);
+  const minimumChoices = value.type === 'order' ? 3 : 2;
+  if (!Array.isArray(value.choices) || value.choices.length < minimumChoices) {
+    throw new Error(
+      value.type === 'order'
+        ? `Question ${index} must include at least three choices.`
+        : `Question ${index} must include at least two choices.`,
+    );
   }
 
   return {

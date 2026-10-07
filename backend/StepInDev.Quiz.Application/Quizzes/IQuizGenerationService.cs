@@ -17,7 +17,8 @@ public enum QuizGenerationQuestionTypes
     SingleChoice = 1,
     MultipleChoice = 2,
     OpenText = 4,
-    All = SingleChoice | MultipleChoice | OpenText
+    Order = 8,
+    All = SingleChoice | MultipleChoice | OpenText | Order
 }
 
 public sealed record QuizGenerationRequest(

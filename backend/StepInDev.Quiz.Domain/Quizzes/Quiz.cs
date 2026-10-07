@@ -109,6 +109,19 @@ public sealed class Quiz
                 }
 
                 break;
+            case QuestionType.Order:
+                EnsureEmptyAcceptedAnswer(question);
+                if (question.Choices.Count < 3)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' must include at least 3 steps.");
+                }
+
+                if (CountCorrectChoices(question, choiceIds) > 0)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' has a correct choice.");
+                }
+
+                break;
             default:
                 throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
         }

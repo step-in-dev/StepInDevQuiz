@@ -49,6 +49,8 @@
                                           IsChecked="{Binding IncludeSingleChoice}" />
                                 <CheckBox Content="Multiple choice"
                                           IsChecked="{Binding IncludeMultipleChoice}" />
+                                <CheckBox Content="Put in order"
+                                          IsChecked="{Binding IncludeOrder}" />
                                 <CheckBox Content="Short answer"
                                           IsChecked="{Binding IncludeOpenText}" />
                             </StackPanel>

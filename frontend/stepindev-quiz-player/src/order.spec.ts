@@ -29,6 +29,13 @@ describe('shufflePresentation', () => {
     expect(presentation.questionIds).toEqual(['q-sum']);
     expect(presentation.choiceIdsByQuestion['q-sum']).toEqual(['b', 'c', 'a']);
   });
+
+  it('keeps order-question steps in document order', () => {
+    const presentation = shufflePresentation(orderDocument, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q-order']);
+    expect(presentation.choiceIdsByQuestion['q-order']).toEqual(['a', 'b', 'c']);
+  });
 });
 
 describe('resolvePresentation', () => {
@@ -87,6 +94,16 @@ describe('isValidPresentation', () => {
     expect(isValidPresentation(mixed, identityPresentation(mixed))).toBe(true);
   });
 
+  it('rejects a shuffled order-question step list', () => {
+    const identity = identityPresentation(orderDocument);
+    expect(
+      isValidPresentation(orderDocument, {
+        ...identity,
+        choiceIdsByQuestion: { 'q-order': ['b', 'c', 'a'] },
+      }),
+    ).toBe(false);
+  });
+
   it('rejects duplicate question ids', () => {
     const identity = identityPresentation(sample);
     expect(
@@ -101,3 +118,22 @@ describe('isValidPresentation', () => {
 function withQuestions(document: TestDocument, questions: TestDocument['questions']): TestDocument {
   return { ...document, questions };
 }
+
+const orderDocument = parseTestDocument({
+  formatVersion: 1,
+  id: 'order-quiz',
+  version: 1,
+  title: 'Order',
+  questions: [
+    {
+      id: 'q-order',
+      prompt: 'Put the steps in order.',
+      type: 'order',
+      choices: [
+        { id: 'a', text: 'Select the sky' },
+        { id: 'b', text: 'Choose the sky layer' },
+        { id: 'c', text: 'Choose Invert' },
+      ],
+    },
+  ],
+});

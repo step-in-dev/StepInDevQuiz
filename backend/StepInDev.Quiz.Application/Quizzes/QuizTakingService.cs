@@ -11,6 +11,7 @@ public sealed class QuizTakingService : IQuizTakingService
     public const string SingleChoiceType = "single-choice";
     public const string MultipleChoiceType = "multiple-choice";
     public const string OpenTextType = "open-text";
+    public const string OrderType = "order";
     public const string UntitledTitle = "Untitled";
 
     private readonly IQuizRepository _repository;
@@ -99,10 +100,38 @@ public sealed class QuizTakingService : IQuizTakingService
             question.Id.ToString(),
             question.Prompt,
             ToStudentType(question.Type),
-            question.Choices
-                .OrderBy(choice => choice.Order)
-                .Select(choice => new StudentChoice(choice.Id.ToString(), choice.Text))
-                .ToList());
+            ToStudentChoices(question));
+    }
+
+    private static List<StudentChoice> ToStudentChoices(Question question)
+    {
+        var choices = question.Choices
+            .OrderBy(choice => choice.Order)
+            .Select(choice => new StudentChoice(choice.Id.ToString(), choice.Text))
+            .ToList();
+
+        if (question.Type != QuestionType.Order)
+        {
+            return choices;
+        }
+
+        Shuffle(choices);
+        if (choices.Select(choice => choice.Id).SequenceEqual(
+                question.Choices.OrderBy(choice => choice.Order).Select(choice => choice.Id.ToString())))
+        {
+            (choices[0], choices[1]) = (choices[1], choices[0]);
+        }
+
+        return choices;
+    }
+
+    private static void Shuffle(List<StudentChoice> choices)
+    {
+        for (var index = choices.Count - 1; index > 0; index--)
+        {
+            var swapIndex = Random.Shared.Next(index + 1);
+            (choices[index], choices[swapIndex]) = (choices[swapIndex], choices[index]);
+        }
     }
 
     private static string ToStudentType(QuestionType type)
@@ -112,6 +141,7 @@ public sealed class QuizTakingService : IQuizTakingService
             QuestionType.SingleChoice => SingleChoiceType,
             QuestionType.MultipleChoice => MultipleChoiceType,
             QuestionType.OpenText => OpenTextType,
+            QuestionType.Order => OrderType,
             _ => throw new InvalidQuizException($"Unsupported question type '{type}'.")
         };
     }
@@ -123,6 +153,7 @@ public sealed class QuizTakingService : IQuizTakingService
             QuestionType.SingleChoice => GradeSingleChoice(question, answer),
             QuestionType.MultipleChoice => GradeMultipleChoice(question, answer),
             QuestionType.OpenText => GradeOpenText(question, answer),
+            QuestionType.Order => GradeOrder(question, answer),
             _ => false
         };
     }
@@ -158,5 +189,17 @@ public sealed class QuizTakingService : IQuizTakingService
         var submitted = (answer?.Text ?? string.Empty).Trim();
         var accepted = question.AcceptedAnswer.Trim();
         return string.Equals(submitted, accepted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool GradeOrder(Question question, SubmittedAnswer? answer)
+    {
+        var submitted = answer?.ChoiceIds;
+        if (submitted is null)
+        {
+            return false;
+        }
+
+        var expected = question.Choices.OrderBy(choice => choice.Order).Select(choice => choice.Id);
+        return submitted.SequenceEqual(expected);
     }
 }

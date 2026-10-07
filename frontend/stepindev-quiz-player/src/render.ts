@@ -1,6 +1,6 @@
 import { splitCodeFences, type PromptSegment } from './code-fences';
-import type { Question, TestDocument } from './document';
-import { identityPresentation, presentQuestions, type Presentation } from './order';
+import type { Choice, Question, TestDocument } from './document';
+import { identityPresentation, isPermutation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
 
 export type AnswerValue = string | string[];
@@ -99,6 +99,9 @@ export function renderPlayer(
     questionHost.replaceChildren(
       createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
     );
+    if (question.type === 'order' && currentAnswers[question.id] === undefined) {
+      persist();
+    }
     if (grade) {
       applyGrade(form, grade);
     }
@@ -182,6 +185,11 @@ function createFieldset(
     return fieldset;
   }
 
+  if (question.type === 'order') {
+    fieldset.append(createSteps(ownerDocument, question, answers));
+    return fieldset;
+  }
+
   const choices = ownerDocument.createElement('div');
   choices.className = 'choices';
   const stored = answers[question.id];
@@ -240,7 +248,7 @@ function markTrailingAsk(prompt: HTMLElement): void {
 
 function appendChoiceText(
   ownerDocument: globalThis.Document,
-  label: HTMLLabelElement,
+  parent: HTMLElement,
   text: string,
 ): void {
   const wrapper = ownerDocument.createElement('span');
@@ -254,7 +262,7 @@ function appendChoiceText(
     appendSegments(ownerDocument, wrapper, segments, 'span');
   }
 
-  label.append(wrapper);
+  parent.append(wrapper);
 }
 
 function appendSegments(
@@ -316,6 +324,103 @@ function hasInlineCode(segments: PromptSegment[]): boolean {
   return segments.some((segment) => segment.kind === 'inline');
 }
 
+function createSteps(
+  ownerDocument: globalThis.Document,
+  question: Question,
+  answers: AnswerMap,
+): HTMLDivElement {
+  const list = ownerDocument.createElement('div');
+  list.className = 'steps';
+  for (const [index, choice] of orderedSteps(question, answers).entries()) {
+    list.append(createStep(ownerDocument, choice, index, question.choices.length));
+  }
+
+  return list;
+}
+
+function orderedSteps(question: Question, answers: AnswerMap): Choice[] {
+  const stored = answers[question.id];
+  const expected = question.choices.map((choice) => choice.id);
+  if (!Array.isArray(stored) || !isPermutation(expected, stored)) {
+    return question.choices;
+  }
+
+  const byId = new Map(question.choices.map((choice) => [choice.id, choice]));
+  return stored.flatMap((id) => {
+    const choice = byId.get(id);
+    return choice ? [choice] : [];
+  });
+}
+
+function createStep(
+  ownerDocument: globalThis.Document,
+  choice: Choice,
+  index: number,
+  total: number,
+): HTMLDivElement {
+  const row = ownerDocument.createElement('div');
+  row.className = 'step';
+  row.dataset.stepId = choice.id;
+
+  const actions = ownerDocument.createElement('div');
+  actions.className = 'step-actions';
+
+  const up = ownerDocument.createElement('button');
+  up.type = 'button';
+  up.className = 'step-up';
+  up.textContent = 'Up';
+  up.setAttribute('aria-label', 'Move up');
+  up.disabled = index === 0;
+  up.addEventListener('click', () => moveStep(row, -1));
+
+  const down = ownerDocument.createElement('button');
+  down.type = 'button';
+  down.className = 'step-down';
+  down.textContent = 'Down';
+  down.setAttribute('aria-label', 'Move down');
+  down.disabled = index === total - 1;
+  down.addEventListener('click', () => moveStep(row, 1));
+
+  actions.append(up, down);
+  row.append(actions);
+  appendChoiceText(ownerDocument, row, choice.text);
+  return row;
+}
+
+function moveStep(row: HTMLElement, delta: number): void {
+  const list = row.parentElement;
+  if (!(list instanceof HTMLElement)) {
+    return;
+  }
+
+  const rows = [...list.children];
+  const index = rows.indexOf(row);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= rows.length) {
+    return;
+  }
+
+  const reference = delta < 0 ? rows[target]! : rows[target]!.nextSibling;
+  list.insertBefore(row, reference);
+  refreshStepButtons(list);
+  list.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function refreshStepButtons(list: HTMLElement): void {
+  const rows = [...list.children];
+  rows.forEach((child, index) => {
+    const up = child.querySelector('.step-up');
+    const down = child.querySelector('.step-down');
+    if (up instanceof HTMLButtonElement) {
+      up.disabled = index === 0;
+    }
+
+    if (down instanceof HTMLButtonElement) {
+      down.disabled = index === rows.length - 1;
+    }
+  });
+}
+
 function fieldName(question: { id: string; type: string }): string {
   return `${question.id}::${question.type}`;
 }
@@ -341,6 +446,19 @@ function mergeVisibleAnswer(form: HTMLFormElement, question: Question, answers: 
 }
 
 function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerValue | undefined {
+  if (question.type === 'order') {
+    const fieldset = form.querySelector(`[data-question-id="${cssEscape(question.id)}"]`);
+    if (!(fieldset instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    const ids = [...fieldset.querySelectorAll('[data-step-id]')].flatMap((row) => {
+      const id = row instanceof HTMLElement ? row.dataset.stepId : undefined;
+      return id ? [id] : [];
+    });
+    return ids.length > 0 ? ids : undefined;
+  }
+
   const data = new FormData(form);
   if (question.type === 'multiple-choice') {
     const values = data.getAll(fieldName(question)).filter((value): value is string => typeof value === 'string');

@@ -157,6 +157,45 @@ public sealed class QuizDraftServiceTests
     }
 
     [Test]
+    public async Task SaveAndGet_RoundTripOrderSteps()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var questionId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+        var draft = new QuizDraft(
+            id,
+            "Layers",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Put the steps in order.",
+                    QuestionType.Order,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(firstId, "Select the sky", false),
+                        new ChoiceDraft(secondId, "Choose the sky layer", false),
+                        new ChoiceDraft(thirdId, "Choose Invert", false)
+                    ])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.Order));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Id), Is.EqualTo(new[] { firstId, secondId, thirdId }));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+        Assert.That(loaded.Questions[0].AcceptedAnswer, Is.Empty);
+    }
+
+    [Test]
     public async Task SaveAndGet_RoundTripOpenTextEmptyAcceptedAnswer()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
