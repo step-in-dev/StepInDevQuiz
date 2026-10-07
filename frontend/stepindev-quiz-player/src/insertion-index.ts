@@ -26,3 +26,15 @@ export function insertionIndex(
 
   return destination;
 }
+
+export function gapIndex(pointerY: number, otherRects: readonly RowRect[]): number {
+  for (let index = 0; index < otherRects.length; index += 1) {
+    const rect = otherRects[index]!;
+    const mid = (rect.top + rect.bottom) / 2;
+    if (pointerY < mid) {
+      return index;
+    }
+  }
+
+  return otherRects.length;
+}

@@ -114,6 +114,10 @@ fieldset {
   margin-top: 0.85rem;
 }
 
+.steps {
+  position: relative;
+}
+
 .step {
   display: flex;
   gap: 0.65rem;
@@ -133,10 +137,20 @@ fieldset {
 }
 
 .step.is-dragging {
+  z-index: 2;
   cursor: grabbing;
+  pointer-events: none;
   background: #e8f1fa;
   border-color: #185fa5;
   box-shadow: 0 8px 22px rgba(18, 32, 43, 0.16);
+}
+
+.step-placeholder {
+  box-sizing: border-box;
+  border: 1px dashed #bcd0e0;
+  border-radius: 0.65rem;
+  background: #eef3f7;
+  pointer-events: none;
 }
 
 .step pre,
@@ -158,13 +172,6 @@ fieldset {
   font-size: 1.05rem;
   line-height: 1;
   letter-spacing: 0.02em;
-}
-
-.step-position {
-  min-width: 1.25rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .choices pre,

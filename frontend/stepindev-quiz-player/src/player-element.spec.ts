@@ -349,8 +349,8 @@ describe('stepindev-player', () => {
     await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
 
     expect(stepIds(player)).toEqual(['a', 'b', 'c']);
-    expect(stepPositions(player)).toEqual(['1', '2', '3']);
     expect(player.shadowRoot?.querySelector('.step-grip')?.textContent).toBe('⠿');
+    expect(player.shadowRoot?.querySelector('.step-position')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
     expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
@@ -393,7 +393,6 @@ describe('stepindev-player', () => {
       first.focus();
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(stepIds(player)).toEqual(['b', 'a', 'c']);
-      expect(stepPositions(player)).toEqual(['1', '2', '3']);
       expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
         'Select the sky, position 2 of 3',
       );
@@ -414,9 +413,17 @@ describe('stepindev-player', () => {
     stubStackedRects(player);
     dispatchPointer(first, 'pointerdown', 20);
     dispatchPointer(first, 'pointermove', 25);
+    expect(first.classList.contains('is-dragging')).toBe(true);
+    expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeInstanceOf(HTMLElement);
+    expect(first.style.position).toBe('absolute');
     dispatchPointer(first, 'pointermove', 80);
+    expect(first.getAttribute('aria-posinset')).toBe('2');
+    expect(player.shadowRoot?.querySelector('[data-step-id="b"]')?.getAttribute('aria-posinset')).toBe('1');
     dispatchPointer(first, 'pointerup', 80);
 
+    expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeNull();
+    expect(first.classList.contains('is-dragging')).toBe(false);
+    expect(first.style.position).toBe('');
     expect(stepIds(player)).toEqual(['b', 'a', 'c']);
     expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
       'q-order': { type: 'order', value: ['b', 'a', 'c'] },
@@ -614,12 +621,6 @@ function stepIds(player: HTMLElement): string[] {
   );
 }
 
-function stepPositions(player: HTMLElement): string[] {
-  return [...(player.shadowRoot?.querySelectorAll('.step-position') ?? [])].map(
-    (node) => node.textContent ?? '',
-  );
-}
-
 function stubStackedRects(player: HTMLElement): void {
   const list = player.shadowRoot?.querySelector('.steps');
   if (!(list instanceof HTMLElement)) {
@@ -628,25 +629,36 @@ function stubStackedRects(player: HTMLElement): void {
 
   const height = 40;
   const gap = 10;
+  const stackedRect = (index: number) => {
+    const top = index * (height + gap);
+    return {
+      x: 0,
+      y: top,
+      top,
+      bottom: top + height,
+      left: 0,
+      right: 100,
+      width: 100,
+      height,
+      toJSON() {
+        return {};
+      },
+    };
+  };
+
+  Object.defineProperty(list, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => stackedRect(0),
+  });
+
   for (const row of list.querySelectorAll('.step')) {
     Object.defineProperty(row, 'getBoundingClientRect', {
       configurable: true,
       value() {
-        const index = [...list.children].indexOf(row);
-        const top = index * (height + gap);
-        return {
-          x: 0,
-          y: top,
-          top,
-          bottom: top + height,
-          left: 0,
-          right: 100,
-          width: 100,
-          height,
-          toJSON() {
-            return {};
-          },
-        };
+        const dragged = list.querySelector('.step.is-dragging');
+        const inFlow = [...list.children].filter((child) => child !== dragged);
+        const index = inFlow.indexOf(this as HTMLElement);
+        return stackedRect(index < 0 ? 0 : index);
       },
     });
   }

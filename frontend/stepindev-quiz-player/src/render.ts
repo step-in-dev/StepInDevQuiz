@@ -1,6 +1,6 @@
 import { splitCodeFences, type PromptSegment } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
-import { insertionIndex } from './insertion-index';
+import { gapIndex } from './insertion-index';
 import { identityPresentation, isPermutation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
 
@@ -385,12 +385,7 @@ function createStep(
   grip.setAttribute('aria-hidden', 'true');
   grip.textContent = '⠿';
 
-  const position = ownerDocument.createElement('span');
-  position.className = 'step-position';
-  position.setAttribute('aria-hidden', 'true');
-  position.textContent = String(index + 1);
-
-  rail.append(grip, position);
+  rail.append(grip);
   row.append(rail);
   appendChoiceText(ownerDocument, row, choice.text);
   applyStepPosition(row, index, total);
@@ -398,19 +393,26 @@ function createStep(
 }
 
 const DRAG_THRESHOLD_PX = 4;
+const FLIP_MS = 160;
 
 interface StepDrag {
   row: HTMLElement;
   pointerId: number;
   startY: number;
   startIds: string[];
+  grabOffsetY: number;
   active: boolean;
+  placeholder: HTMLElement | null;
 }
 
 function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
   let drag: StepDrag | null = null;
 
   list.addEventListener('keydown', (event) => {
+    if (drag?.active) {
+      return;
+    }
+
     const row = event.target instanceof HTMLElement ? event.target.closest('.step') : null;
     if (!(row instanceof HTMLElement) || row.parentElement !== list) {
       return;
@@ -460,7 +462,9 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
       pointerId: event.pointerId,
       startY: event.clientY,
       startIds: stepIdsFromList(list),
+      grabOffsetY: event.clientY - row.getBoundingClientRect().top,
       active: false,
+      placeholder: null,
     };
   });
 
@@ -476,14 +480,13 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
 
       drag.active = true;
       capturePointer(drag.row, event.pointerId);
-      drag.row.classList.add('is-dragging');
+      drag.placeholder = liftStep(list, drag.row);
     }
 
-    const rows = stepRows(list);
-    const from = rows.indexOf(drag.row);
-    const rects = rows.map((item) => item.getBoundingClientRect());
-    const destination = insertionIndex(event.clientY, rects, from);
-    placeStep(drag.row, destination);
+    followPointer(list, drag.row, drag.grabOffsetY, event.clientY);
+    if (drag.placeholder) {
+      previewStepGap(list, drag.row, drag.placeholder, event.clientY);
+    }
   });
 
   const finishPointer = (event: PointerEvent, cancel: boolean): void => {
@@ -493,18 +496,19 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
 
     const state = drag;
     drag = null;
-    state.row.classList.remove('is-dragging');
     releasePointer(state.row, state.pointerId);
 
+    if (!state.active || !state.placeholder) {
+      return;
+    }
+
     if (cancel) {
+      dropStep(list, state.row, state.placeholder);
       restoreStepOrder(list, state.startIds);
       return;
     }
 
-    if (!state.active) {
-      return;
-    }
-
+    dropStep(list, state.row, state.placeholder);
     if (stepIdsFromList(list).join() === state.startIds.join()) {
       return;
     }
@@ -515,6 +519,116 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
 
   list.addEventListener('pointerup', (event) => finishPointer(event, false));
   list.addEventListener('pointercancel', (event) => finishPointer(event, true));
+}
+
+function liftStep(list: HTMLElement, row: HTMLElement): HTMLElement {
+  const rect = row.getBoundingClientRect();
+  const placeholder = list.ownerDocument.createElement('div');
+  placeholder.className = 'step-placeholder';
+  placeholder.setAttribute('aria-hidden', 'true');
+  placeholder.style.height = `${rect.height}px`;
+  list.insertBefore(placeholder, row.nextSibling);
+
+  row.classList.add('is-dragging');
+  row.style.position = 'absolute';
+  row.style.left = '0';
+  row.style.right = '0';
+  row.style.margin = '0';
+  row.style.width = 'auto';
+  return placeholder;
+}
+
+function followPointer(list: HTMLElement, row: HTMLElement, grabOffsetY: number, pointerY: number): void {
+  const listTop = list.getBoundingClientRect().top;
+  row.style.top = `${pointerY - grabOffsetY - listTop + list.scrollTop}px`;
+}
+
+function previewStepGap(
+  list: HTMLElement,
+  row: HTMLElement,
+  placeholder: HTMLElement,
+  pointerY: number,
+): void {
+  const others = stepRows(list).filter((item) => item !== row);
+  const destination = gapIndex(
+    pointerY,
+    others.map((item) => item.getBoundingClientRect()),
+  );
+  if (destination === placeholderGapIndex(list, placeholder, row)) {
+    return;
+  }
+
+  flipOthers(others, () => {
+    if (destination >= others.length) {
+      list.append(placeholder);
+      return;
+    }
+
+    list.insertBefore(placeholder, others[destination]!);
+  });
+  refreshPreviewPositions(list, row, placeholder);
+}
+
+function dropStep(list: HTMLElement, row: HTMLElement, placeholder: HTMLElement): void {
+  list.insertBefore(row, placeholder);
+  placeholder.remove();
+  row.classList.remove('is-dragging');
+  row.style.position = '';
+  row.style.left = '';
+  row.style.right = '';
+  row.style.margin = '';
+  row.style.width = '';
+  row.style.top = '';
+  for (const item of stepRows(list)) {
+    item.style.transition = '';
+    item.style.transform = '';
+  }
+  refreshStepPositions(list);
+}
+
+function placeholderGapIndex(list: HTMLElement, placeholder: HTMLElement, dragged: HTMLElement): number {
+  const others = stepRows(list).filter((item) => item !== dragged);
+  const children = [...list.children];
+  const placeholderIndex = children.indexOf(placeholder);
+  for (let index = 0; index < others.length; index += 1) {
+    if (children.indexOf(others[index]!) > placeholderIndex) {
+      return index;
+    }
+  }
+
+  return others.length;
+}
+
+function refreshPreviewPositions(list: HTMLElement, dragged: HTMLElement, placeholder: HTMLElement): void {
+  const slots = [...list.children].filter((child) => child !== dragged);
+  const total = slots.length;
+  slots.forEach((slot, index) => {
+    if (slot === placeholder) {
+      applyStepPosition(dragged, index, total);
+      return;
+    }
+
+    if (slot instanceof HTMLElement) {
+      applyStepPosition(slot, index, total);
+    }
+  });
+}
+
+function flipOthers(others: HTMLElement[], mutate: () => void): void {
+  const first = others.map((item) => item.getBoundingClientRect().top);
+  mutate();
+  others.forEach((item, index) => {
+    const dy = first[index]! - item.getBoundingClientRect().top;
+    if (dy === 0) {
+      return;
+    }
+
+    item.style.transition = 'none';
+    item.style.transform = `translateY(${dy}px)`;
+    item.getBoundingClientRect();
+    item.style.transition = `transform ${FLIP_MS}ms ease`;
+    item.style.transform = '';
+  });
 }
 
 function commitStepMove(row: HTMLElement, destinationIndex: number, live: HTMLElement): void {
@@ -569,11 +683,6 @@ function refreshStepPositions(list: HTMLElement): void {
 function applyStepPosition(row: HTMLElement, index: number, total: number): void {
   row.setAttribute('aria-posinset', String(index + 1));
   row.setAttribute('aria-setsize', String(total));
-  const position = row.querySelector('.step-position');
-  if (position) {
-    position.textContent = String(index + 1);
-  }
-
   const text = row.querySelector('.choice-text')?.textContent?.trim() ?? '';
   row.setAttribute('aria-label', `${index + 1}, ${text}`);
 }
@@ -586,7 +695,9 @@ function announceStepMove(live: HTMLElement, row: HTMLElement, list: HTMLElement
 }
 
 function stepRows(list: HTMLElement): HTMLElement[] {
-  return [...list.children].flatMap((child) => (child instanceof HTMLElement ? [child] : []));
+  return [...list.children].flatMap((child) =>
+    child instanceof HTMLElement && child.classList.contains('step') ? [child] : [],
+  );
 }
 
 function stepIdsFromList(list: HTMLElement): string[] {
