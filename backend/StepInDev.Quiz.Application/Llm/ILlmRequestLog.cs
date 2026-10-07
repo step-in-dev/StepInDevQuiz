@@ -12,9 +12,8 @@ public interface ILlmRequestLog
         int turn,
         bool jsonObject,
         bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages);
-
-    void RecordToolCall(string name, string argumentsJson, TimeSpan elapsed, int resultChars);
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null);
 }
 
 public sealed class NullLlmRequestLog : ILlmRequestLog
@@ -31,11 +30,8 @@ public sealed class NullLlmRequestLog : ILlmRequestLog
         int turn,
         bool jsonObject,
         bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages)
-    {
-    }
-
-    public void RecordToolCall(string name, string argumentsJson, TimeSpan elapsed, int resultChars)
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null)
     {
     }
 }

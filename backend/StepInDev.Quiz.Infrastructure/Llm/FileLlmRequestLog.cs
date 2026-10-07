@@ -7,6 +7,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
 {
     private readonly object _gate = new();
     private readonly string _path;
+    private string _header = string.Empty;
 
     public FileLlmRequestLog(string path)
     {
@@ -26,7 +27,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             ? "(none)"
             : string.Join(", ", toolNames);
 
-        var text = $"""
+        var header = $"""
             LLM request log
             The API key is not written to this file.
 
@@ -39,13 +40,8 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
 
         lock (_gate)
         {
-            var directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            File.WriteAllText(_path, text);
+            _header = header;
+            WriteUnlocked(header);
         }
     }
 
@@ -53,43 +49,46 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         int turn,
         bool jsonObject,
         bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages)
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
-        var builder = new StringBuilder();
-        builder.AppendLine();
-        builder.Append("======== Turn ").Append(turn).AppendLine(" ========");
-        builder.AppendLine(jsonObject ? "json_object: yes" : "json_object: no");
-        builder.AppendLine(toolsEnabled ? "tools: yes" : "tools: no");
-
-        foreach (var message in messages)
-        {
-            builder.AppendLine();
-            builder.Append("--- ").Append(message.Role).AppendLine(" ---");
-            builder.AppendLine(message.Body);
-        }
-
         lock (_gate)
         {
-            File.AppendAllText(_path, builder.ToString());
+            var builder = new StringBuilder();
+            builder.Append(_header);
+            builder.AppendLine();
+            builder.Append("======== Turn ").Append(turn).AppendLine(" ========");
+            builder.AppendLine(jsonObject ? "json_object: yes" : "json_object: no");
+            builder.AppendLine(toolsEnabled ? "tools: yes" : "tools: no");
+
+            foreach (var message in messages)
+            {
+                builder.AppendLine();
+                builder.Append("--- ").Append(message.Role).AppendLine(" ---");
+                builder.AppendLine(message.Body);
+            }
+
+            if (response is not null)
+            {
+                builder.AppendLine();
+                builder.AppendLine("--- assistant ---");
+                builder.AppendLine(response);
+            }
+
+            WriteUnlocked(builder.ToString());
         }
     }
 
-    public void RecordToolCall(string name, string argumentsJson, TimeSpan elapsed, int resultChars)
+    private void WriteUnlocked(string text)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-
-        var builder = new StringBuilder();
-        builder.AppendLine();
-        builder.Append("======== Tool ").Append(name).AppendLine(" ========");
-        builder.Append("elapsed_ms: ").Append((long)elapsed.TotalMilliseconds).AppendLine();
-        builder.Append("arguments: ").AppendLine(argumentsJson ?? "{}");
-        builder.Append("result_chars: ").Append(resultChars).AppendLine();
-
-        lock (_gate)
+        var directory = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(directory))
         {
-            File.AppendAllText(_path, builder.ToString());
+            Directory.CreateDirectory(directory);
         }
+
+        File.WriteAllText(_path, text);
     }
 }

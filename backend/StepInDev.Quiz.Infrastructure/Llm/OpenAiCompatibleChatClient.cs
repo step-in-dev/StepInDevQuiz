@@ -1,6 +1,5 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
-using System.Diagnostics;
 using System.Net;
 using OpenAI;
 using OpenAI.Chat;
@@ -158,7 +157,6 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 foreach (var toolCall in completion.ToolCalls)
                 {
                     var arguments = toolCall.FunctionArguments?.ToString() ?? "{}";
-                    var stopwatch = Stopwatch.StartNew();
                     string result;
                     try
                     {
@@ -173,18 +171,11 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                         result = $"Tool error: {ex.Message}";
                     }
 
-                    stopwatch.Stop();
-
                     if (string.IsNullOrWhiteSpace(result))
                     {
                         result = "(empty)";
                     }
 
-                    _requestLog.RecordToolCall(
-                        toolCall.FunctionName,
-                        arguments,
-                        stopwatch.Elapsed,
-                        result.Length);
                     messages.Add(new ToolChatMessage(toolCall.Id, result));
                 }
 
@@ -272,11 +263,12 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         CancellationToken cancellationToken)
     {
         _turn++;
+        var logMessages = messages.Select(ToLogMessage).ToArray();
         _requestLog.RecordTurn(
             _turn,
             jsonObject,
             tools is not null,
-            [.. messages.Select(ToLogMessage)]);
+            logMessages);
 
         var options = CreateOptions(includeProviderExtras, jsonObject, tools);
         var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
@@ -284,6 +276,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         {
             throw new QuizGenerationException("The model response was cut off before the quiz JSON was complete.");
         }
+
+        _requestLog.RecordTurn(
+            _turn,
+            jsonObject,
+            tools is not null,
+            logMessages,
+            ToResponseBody(completion));
 
         return completion;
     }
@@ -375,6 +374,23 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
 
         return new LlmRequestLogMessage(role, body);
+    }
+
+    private static string ToResponseBody(ChatCompletion completion)
+    {
+        var body = ExtractText(completion);
+        if (completion.ToolCalls is not { Count: > 0 })
+        {
+            return body;
+        }
+
+        var calls = string.Join(
+            Environment.NewLine,
+            completion.ToolCalls.Select(call =>
+                $"tool_call {call.FunctionName} {call.FunctionArguments}"));
+        return string.IsNullOrWhiteSpace(body)
+            ? calls
+            : body + Environment.NewLine + calls;
     }
 
     private static bool HasToolCalls(ChatCompletion completion)

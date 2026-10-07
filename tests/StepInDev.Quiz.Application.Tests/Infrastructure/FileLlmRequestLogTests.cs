@@ -25,7 +25,8 @@ public sealed class FileLlmRequestLogTests
                 [
                     new LlmRequestLogMessage("system", "You generate school quizzes."),
                     new LlmRequestLogMessage("user", "Grade: Year 7")
-                ]);
+                ],
+                """{"title":"Fractions"}""");
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: deepseek-flash"));
@@ -36,6 +37,8 @@ public sealed class FileLlmRequestLogTests
             Assert.That(text, Does.Contain("You generate school quizzes."));
             Assert.That(text, Does.Contain("--- user ---"));
             Assert.That(text, Does.Contain("Grade: Year 7"));
+            Assert.That(text, Does.Contain("--- assistant ---"));
+            Assert.That(text, Does.Contain("""{"title":"Fractions"}"""));
             Assert.That(text, Does.Not.Contain("sk-"));
             Assert.That(text, Does.Contain("The API key is not written"));
         }
@@ -50,7 +53,7 @@ public sealed class FileLlmRequestLogTests
     }
 
     [Test]
-    public void RecordToolCall_AppendsElapsedTimeAfterTurn()
+    public void RecordTurn_KeepsOnlyTheLatestTurnAndResponse()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         var log = new FileLlmRequestLog(path);
@@ -68,20 +71,25 @@ public sealed class FileLlmRequestLogTests
                 [
                     new LlmRequestLogMessage("system", "You generate school quizzes."),
                     new LlmRequestLogMessage("user", "Grade: Year 7")
-                ]);
-            log.RecordToolCall(
-                "grep",
-                """{"pattern":"fraction","path":"notes.md"}""",
-                TimeSpan.FromMilliseconds(142),
-                812);
+                ],
+                "tool_call grep {\"pattern\":\"fraction\"}");
+            log.RecordTurn(
+                2,
+                jsonObject: true,
+                toolsEnabled: false,
+                [
+                    new LlmRequestLogMessage("user", "Return the quiz as a json object only.")
+                ],
+                """{"title":"Fractions"}""");
 
             var text = File.ReadAllText(path);
-            Assert.That(text, Does.Contain("Turn 1"));
-            Assert.That(text, Does.Contain("======== Tool grep ========"));
-            Assert.That(text, Does.Contain("elapsed_ms: 142"));
-            Assert.That(text, Does.Contain("""arguments: {"pattern":"fraction","path":"notes.md"}"""));
-            Assert.That(text, Does.Contain("result_chars: 812"));
-            Assert.That(text.IndexOf("Turn 1", StringComparison.Ordinal), Is.LessThan(text.IndexOf("Tool grep", StringComparison.Ordinal)));
+            Assert.That(text, Does.Contain("Turn 2"));
+            Assert.That(text, Does.Contain("Return the quiz as a json object only."));
+            Assert.That(text, Does.Contain("--- assistant ---"));
+            Assert.That(text, Does.Contain("""{"title":"Fractions"}"""));
+            Assert.That(text, Does.Not.Contain("Turn 1"));
+            Assert.That(text, Does.Not.Contain("Grade: Year 7"));
+            Assert.That(text, Does.Not.Contain("tool_call grep"));
         }
         finally
         {
@@ -102,16 +110,14 @@ public sealed class FileLlmRequestLogTests
         try
         {
             log.BeginSession("old-model", "https://example.com", []);
-            log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "stale")]);
-            log.RecordToolCall("grep", """{"pattern":"stale-pattern"}""", TimeSpan.FromMilliseconds(12), 40);
+            log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "stale")], "stale-response");
             log.BeginSession("new-model", "https://api.deepseek.com", []);
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: new-model"));
             Assert.That(text, Does.Not.Contain("old-model"));
             Assert.That(text, Does.Not.Contain("stale"));
-            Assert.That(text, Does.Not.Contain("Tool grep"));
-            Assert.That(text, Does.Not.Contain("stale-pattern"));
+            Assert.That(text, Does.Not.Contain("stale-response"));
         }
         finally
         {
