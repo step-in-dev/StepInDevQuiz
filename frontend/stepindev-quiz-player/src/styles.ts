@@ -122,31 +122,49 @@ fieldset {
   border: 1px solid #d5dee6;
   border-radius: 0.65rem;
   background: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
 
-.step-actions {
+.step:hover {
+  background: #f4f8fb;
+  border-color: #bcd0e0;
+}
+
+.step.is-dragging {
+  cursor: grabbing;
+  background: #e8f1fa;
+  border-color: #185fa5;
+  box-shadow: 0 8px 22px rgba(18, 32, 43, 0.16);
+}
+
+.step pre,
+.step code {
+  touch-action: auto;
+  user-select: text;
+}
+
+.step-rail {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.4rem;
   flex: 0 0 auto;
+  align-self: center;
+  color: #4a5d6a;
 }
 
-.step-up,
-.step-down {
-  background: #fff;
-  color: #185fa5;
-  border: 1.5px solid #185fa5;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.85rem;
-  font-weight: 600;
+.step-grip {
+  font-size: 1.05rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
 }
 
-.step-up:disabled,
-.step-down:disabled {
-  color: #7a8b97;
-  border-color: #c5d0d9;
-  background: #f7f9fb;
-  opacity: 1;
+.step-position {
+  min-width: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .choices pre,
@@ -263,7 +281,8 @@ fieldset.incorrect {
 }
 
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+.step:focus-visible {
   outline: 2px solid #185fa5;
   outline-offset: 2px;
 }

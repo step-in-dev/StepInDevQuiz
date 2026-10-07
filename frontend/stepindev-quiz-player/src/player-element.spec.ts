@@ -349,13 +349,16 @@ describe('stepindev-player', () => {
     await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
 
     expect(stepIds(player)).toEqual(['a', 'b', 'c']);
-    expect((player.shadowRoot?.querySelector('.step-up') as HTMLButtonElement).disabled).toBe(true);
+    expect(stepPositions(player)).toEqual(['1', '2', '3']);
+    expect(player.shadowRoot?.querySelector('.step-grip')?.textContent).toBe('⠿');
+    expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
+    expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
     expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
       'q-order': { type: 'order', value: ['a', 'b', 'c'] },
     });
   });
 
-  it('moves an order step down and submits that permutation', async () => {
+  it('moves an order step down with the keyboard and submits that permutation', async () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     const player = document.createElement(PLAYER_TAG);
@@ -385,14 +388,42 @@ describe('stepindev-player', () => {
 
     try {
       document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('.step-down') instanceof HTMLButtonElement);
-      (player.shadowRoot?.querySelector('.step-down') as HTMLButtonElement).click();
+      await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+      const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(stepIds(player)).toEqual(['b', 'a', 'c']);
+      expect(stepPositions(player)).toEqual(['1', '2', '3']);
+      expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+        'Select the sky, position 2 of 3',
+      );
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(() => (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored'));
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('reorders an order step by dragging across row midpoints', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+
+    const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+    stubStackedRects(player);
+    dispatchPointer(first, 'pointerdown', 20);
+    dispatchPointer(first, 'pointermove', 25);
+    dispatchPointer(first, 'pointermove', 80);
+    dispatchPointer(first, 'pointerup', 80);
+
+    expect(stepIds(player)).toEqual(['b', 'a', 'c']);
+    expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
+      'q-order': { type: 'order', value: ['b', 'a', 'c'] },
+    });
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Select the sky, position 2 of 3',
+    );
   });
 
   it('restores a saved order permutation', async () => {
@@ -580,6 +611,56 @@ const orderDocumentJson = {
 function stepIds(player: HTMLElement): string[] {
   return [...(player.shadowRoot?.querySelectorAll('[data-step-id]') ?? [])].map(
     (row) => (row as HTMLElement).dataset.stepId ?? '',
+  );
+}
+
+function stepPositions(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('.step-position') ?? [])].map(
+    (node) => node.textContent ?? '',
+  );
+}
+
+function stubStackedRects(player: HTMLElement): void {
+  const list = player.shadowRoot?.querySelector('.steps');
+  if (!(list instanceof HTMLElement)) {
+    throw new Error('Expected an order list.');
+  }
+
+  const height = 40;
+  const gap = 10;
+  for (const row of list.querySelectorAll('.step')) {
+    Object.defineProperty(row, 'getBoundingClientRect', {
+      configurable: true,
+      value() {
+        const index = [...list.children].indexOf(row);
+        const top = index * (height + gap);
+        return {
+          x: 0,
+          y: top,
+          top,
+          bottom: top + height,
+          left: 0,
+          right: 100,
+          width: 100,
+          height,
+          toJSON() {
+            return {};
+          },
+        };
+      },
+    });
+  }
+}
+
+function dispatchPointer(target: EventTarget, type: string, clientY: number): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId: 1,
+      button: 0,
+      clientY,
+    }),
   );
 }
 

@@ -1,5 +1,6 @@
 import { splitCodeFences, type PromptSegment } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
+import { insertionIndex } from './insertion-index';
 import { identityPresentation, isPermutation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
 
@@ -329,13 +330,25 @@ function createSteps(
   question: Question,
   answers: AnswerMap,
 ): HTMLDivElement {
+  const host = ownerDocument.createElement('div');
   const list = ownerDocument.createElement('div');
   list.className = 'steps';
-  for (const [index, choice] of orderedSteps(question, answers).entries()) {
-    list.append(createStep(ownerDocument, choice, index, question.choices.length));
+  list.setAttribute('role', 'list');
+  list.setAttribute('aria-label', 'Put the steps in order');
+
+  const live = ownerDocument.createElement('div');
+  live.className = 'visually-hidden';
+  live.setAttribute('aria-live', 'polite');
+  live.setAttribute('aria-atomic', 'true');
+
+  const steps = orderedSteps(question, answers);
+  for (const [index, choice] of steps.entries()) {
+    list.append(createStep(ownerDocument, choice, index, steps.length));
   }
 
-  return list;
+  bindStepReorder(list, live);
+  host.append(list, live);
+  return host;
 }
 
 function orderedSteps(question: Question, answers: AnswerMap): Choice[] {
@@ -361,64 +374,244 @@ function createStep(
   const row = ownerDocument.createElement('div');
   row.className = 'step';
   row.dataset.stepId = choice.id;
+  row.setAttribute('role', 'listitem');
+  row.tabIndex = 0;
 
-  const actions = ownerDocument.createElement('div');
-  actions.className = 'step-actions';
+  const rail = ownerDocument.createElement('div');
+  rail.className = 'step-rail';
 
-  const up = ownerDocument.createElement('button');
-  up.type = 'button';
-  up.className = 'step-up';
-  up.textContent = 'Up';
-  up.setAttribute('aria-label', 'Move up');
-  up.disabled = index === 0;
-  up.addEventListener('click', () => moveStep(row, -1));
+  const grip = ownerDocument.createElement('span');
+  grip.className = 'step-grip';
+  grip.setAttribute('aria-hidden', 'true');
+  grip.textContent = '⠿';
 
-  const down = ownerDocument.createElement('button');
-  down.type = 'button';
-  down.className = 'step-down';
-  down.textContent = 'Down';
-  down.setAttribute('aria-label', 'Move down');
-  down.disabled = index === total - 1;
-  down.addEventListener('click', () => moveStep(row, 1));
+  const position = ownerDocument.createElement('span');
+  position.className = 'step-position';
+  position.setAttribute('aria-hidden', 'true');
+  position.textContent = String(index + 1);
 
-  actions.append(up, down);
-  row.append(actions);
+  rail.append(grip, position);
+  row.append(rail);
   appendChoiceText(ownerDocument, row, choice.text);
+  applyStepPosition(row, index, total);
   return row;
 }
 
-function moveStep(row: HTMLElement, delta: number): void {
+const DRAG_THRESHOLD_PX = 4;
+
+interface StepDrag {
+  row: HTMLElement;
+  pointerId: number;
+  startY: number;
+  startIds: string[];
+  active: boolean;
+}
+
+function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
+  let drag: StepDrag | null = null;
+
+  list.addEventListener('keydown', (event) => {
+    const row = event.target instanceof HTMLElement ? event.target.closest('.step') : null;
+    if (!(row instanceof HTMLElement) || row.parentElement !== list) {
+      return;
+    }
+
+    const rows = stepRows(list);
+    const index = rows.indexOf(row);
+    if (index < 0) {
+      return;
+    }
+
+    let destination = index;
+    if (event.key === 'ArrowUp') {
+      destination = index - 1;
+    } else if (event.key === 'ArrowDown') {
+      destination = index + 1;
+    } else if (event.key === 'Home') {
+      destination = 0;
+    } else if (event.key === 'End') {
+      destination = rows.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    commitStepMove(row, destination, live);
+    row.focus();
+  });
+
+  list.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('pre, code')) {
+      return;
+    }
+
+    const row = target.closest('.step');
+    if (!(row instanceof HTMLElement) || row.parentElement !== list) {
+      return;
+    }
+
+    drag = {
+      row,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startIds: stepIdsFromList(list),
+      active: false,
+    };
+  });
+
+  list.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) {
+      return;
+    }
+
+    if (!drag.active) {
+      if (Math.abs(event.clientY - drag.startY) < DRAG_THRESHOLD_PX) {
+        return;
+      }
+
+      drag.active = true;
+      capturePointer(drag.row, event.pointerId);
+      drag.row.classList.add('is-dragging');
+    }
+
+    const rows = stepRows(list);
+    const from = rows.indexOf(drag.row);
+    const rects = rows.map((item) => item.getBoundingClientRect());
+    const destination = insertionIndex(event.clientY, rects, from);
+    placeStep(drag.row, destination);
+  });
+
+  const finishPointer = (event: PointerEvent, cancel: boolean): void => {
+    if (!drag || event.pointerId !== drag.pointerId) {
+      return;
+    }
+
+    const state = drag;
+    drag = null;
+    state.row.classList.remove('is-dragging');
+    releasePointer(state.row, state.pointerId);
+
+    if (cancel) {
+      restoreStepOrder(list, state.startIds);
+      return;
+    }
+
+    if (!state.active) {
+      return;
+    }
+
+    if (stepIdsFromList(list).join() === state.startIds.join()) {
+      return;
+    }
+
+    list.dispatchEvent(new Event('change', { bubbles: true }));
+    announceStepMove(live, state.row, list);
+  };
+
+  list.addEventListener('pointerup', (event) => finishPointer(event, false));
+  list.addEventListener('pointercancel', (event) => finishPointer(event, true));
+}
+
+function commitStepMove(row: HTMLElement, destinationIndex: number, live: HTMLElement): void {
+  if (!placeStep(row, destinationIndex)) {
+    return;
+  }
+
   const list = row.parentElement;
   if (!(list instanceof HTMLElement)) {
     return;
   }
 
-  const rows = [...list.children];
-  const index = rows.indexOf(row);
-  const target = index + delta;
-  if (index < 0 || target < 0 || target >= rows.length) {
-    return;
-  }
-
-  const reference = delta < 0 ? rows[target]! : rows[target]!.nextSibling;
-  list.insertBefore(row, reference);
-  refreshStepButtons(list);
   list.dispatchEvent(new Event('change', { bubbles: true }));
+  announceStepMove(live, row, list);
 }
 
-function refreshStepButtons(list: HTMLElement): void {
-  const rows = [...list.children];
-  rows.forEach((child, index) => {
-    const up = child.querySelector('.step-up');
-    const down = child.querySelector('.step-down');
-    if (up instanceof HTMLButtonElement) {
-      up.disabled = index === 0;
-    }
+function placeStep(row: HTMLElement, destinationIndex: number): boolean {
+  const list = row.parentElement;
+  if (!(list instanceof HTMLElement)) {
+    return false;
+  }
 
-    if (down instanceof HTMLButtonElement) {
-      down.disabled = index === rows.length - 1;
+  const rows = stepRows(list);
+  const index = rows.indexOf(row);
+  if (index < 0 || destinationIndex < 0 || destinationIndex >= rows.length || destinationIndex === index) {
+    return false;
+  }
+
+  const reference = destinationIndex > index ? rows[destinationIndex]!.nextSibling : rows[destinationIndex]!;
+  list.insertBefore(row, reference);
+  refreshStepPositions(list);
+  return true;
+}
+
+function restoreStepOrder(list: HTMLElement, ids: string[]): void {
+  const byId = new Map(stepRows(list).map((row) => [row.dataset.stepId ?? '', row]));
+  for (const id of ids) {
+    const row = byId.get(id);
+    if (row) {
+      list.append(row);
     }
+  }
+
+  refreshStepPositions(list);
+}
+
+function refreshStepPositions(list: HTMLElement): void {
+  const rows = stepRows(list);
+  rows.forEach((row, index) => applyStepPosition(row, index, rows.length));
+}
+
+function applyStepPosition(row: HTMLElement, index: number, total: number): void {
+  row.setAttribute('aria-posinset', String(index + 1));
+  row.setAttribute('aria-setsize', String(total));
+  const position = row.querySelector('.step-position');
+  if (position) {
+    position.textContent = String(index + 1);
+  }
+
+  const text = row.querySelector('.choice-text')?.textContent?.trim() ?? '';
+  row.setAttribute('aria-label', `${index + 1}, ${text}`);
+}
+
+function announceStepMove(live: HTMLElement, row: HTMLElement, list: HTMLElement): void {
+  const rows = stepRows(list);
+  const index = rows.indexOf(row);
+  const text = row.querySelector('.choice-text')?.textContent?.trim() ?? '';
+  live.textContent = `${text}, position ${index + 1} of ${rows.length}`;
+}
+
+function stepRows(list: HTMLElement): HTMLElement[] {
+  return [...list.children].flatMap((child) => (child instanceof HTMLElement ? [child] : []));
+}
+
+function stepIdsFromList(list: HTMLElement): string[] {
+  return stepRows(list).flatMap((row) => {
+    const id = row.dataset.stepId;
+    return id ? [id] : [];
   });
+}
+
+function capturePointer(element: HTMLElement, pointerId: number): void {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch {
+    return;
+  }
+}
+
+function releasePointer(element: HTMLElement, pointerId: number): void {
+  try {
+    if (element.hasPointerCapture(pointerId)) {
+      element.releasePointerCapture(pointerId);
+    }
+  } catch {
+    return;
+  }
 }
 
 function fieldName(question: { id: string; type: string }): string {
