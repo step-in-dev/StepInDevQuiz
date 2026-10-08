@@ -488,27 +488,28 @@ describe('stepindev-player', () => {
   it('does not seed a matching answer', async () => {
     seedOrder(matching);
     const player = mountEmbedded(matching);
-    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
 
-    const selects = matchingSelects(player);
-    expect(selects).toHaveLength(3);
-    expect(selects.map((select) => select.value)).toEqual(['', '', '']);
+    expect(matchingSlotIds(player)).toEqual(['', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['a', 'b', 'c']);
     expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
     expect(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)).toBeNull();
   });
 
-  it('hides a used matching meaning from the other lists', async () => {
+  it('moves a pool meaning onto the first term with the keyboard', async () => {
     seedOrder(matching);
     const player = mountEmbedded(matching);
-    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
 
-    const selects = matchingSelects(player);
-    selects[0]!.value = 'a';
-    selects[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+    const card = matchingMeaning(player, 'a');
+    card.focus();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 
-    expect(optionValues(selects[0]!)).toContain('a');
-    expect(optionValues(selects[1]!)).not.toContain('a');
-    expect(optionValues(selects[2]!)).not.toContain('a');
+    expect(matchingSlotIds(player)).toEqual(['a', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c']);
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'plants make food from light, matched to photosynthesis',
+    );
     expect(
       JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
     ).toEqual({
@@ -524,10 +525,40 @@ describe('stepindev-player', () => {
     );
 
     const player = mountEmbedded(matching);
-    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
-    expect(matchingSelects(player).map((select) => select.value)).toEqual(['a', '', 'c']);
-    expect(optionValues(matchingSelects(player)[1]!)).not.toContain('a');
-    expect(optionValues(matchingSelects(player)[1]!)).not.toContain('c');
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+    expect(matchingSlotIds(player)).toEqual(['a', '', 'c']);
+    expect(matchingPoolIds(player)).toEqual(['b']);
+  });
+
+  it('drops a pool meaning onto the first term', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 180, 20);
+    dispatchPointer(card, 'pointermove', 170, 20);
+    expect(card.classList.contains('is-dragging')).toBe(true);
+    expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeInstanceOf(HTMLElement);
+    dispatchPointer(card, 'pointermove', 20, 150);
+    expect(player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target')).toBe(
+      true,
+    );
+    dispatchPointer(card, 'pointerup', 20, 150);
+
+    expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeNull();
+    expect(card.classList.contains('is-dragging')).toBe(false);
+    expect(matchingSlotIds(player)).toEqual(['a', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c']);
+    expect(
+      JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
+    ).toEqual({
+      'q-match': { type: 'matching', value: ['a', '', ''] },
+    });
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'plants make food from light, matched to photosynthesis',
+    );
   });
 
   it('submits matching meaning ids in term order', async () => {
@@ -559,14 +590,11 @@ describe('stepindev-player', () => {
 
     try {
       document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
-      const selects = matchingSelects(player);
-      selects[0]!.value = 'a';
-      selects[0]!.dispatchEvent(new Event('change', { bubbles: true }));
-      selects[1]!.value = 'b';
-      selects[1]!.dispatchEvent(new Event('change', { bubbles: true }));
-      selects[2]!.value = 'c';
-      selects[2]!.dispatchEvent(new Event('change', { bubbles: true }));
+      await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+      assignMatchingFromPool(player, 'c', 3);
+      assignMatchingFromPool(player, 'b', 2);
+      assignMatchingFromPool(player, 'a', 1);
+      expect(matchingSlotIds(player)).toEqual(['a', 'b', 'c']);
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(() =>
         (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored 1 of 1'),
@@ -788,14 +816,33 @@ async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void
   throw new Error('Timed out waiting for player to render.');
 }
 
-function matchingSelects(player: HTMLElement): HTMLSelectElement[] {
-  return [...(player.shadowRoot?.querySelectorAll('select') ?? [])].filter(
-    (element): element is HTMLSelectElement => element instanceof HTMLSelectElement,
+function matchingSlotIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('.match-slot') ?? [])].map(
+    (slot) => slot.querySelector<HTMLElement>('[data-choice-id]')?.dataset.choiceId ?? '',
   );
 }
 
-function optionValues(select: HTMLSelectElement): string[] {
-  return [...select.options].map((option) => option.value).filter((value) => value.length > 0);
+function matchingPoolIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('.match-pool [data-choice-id]') ?? [])].map(
+    (card) => (card as HTMLElement).dataset.choiceId ?? '',
+  );
+}
+
+function matchingMeaning(player: HTMLElement, id: string): HTMLElement {
+  const card = player.shadowRoot?.querySelector(`[data-choice-id="${id}"]`);
+  if (!(card instanceof HTMLElement)) {
+    throw new Error(`Expected meaning ${id}.`);
+  }
+
+  return card;
+}
+
+function assignMatchingFromPool(player: HTMLElement, id: string, downs: number): void {
+  const card = matchingMeaning(player, id);
+  card.focus();
+  for (let step = 0; step < downs; step += 1) {
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  }
 }
 
 const matchingDocumentJson = matchingJson;
@@ -868,13 +915,51 @@ function stubStackedRects(player: HTMLElement): void {
   }
 }
 
-function dispatchPointer(target: EventTarget, type: string, clientY: number): void {
+function stubMatchingRects(player: HTMLElement): void {
+  const list = player.shadowRoot?.querySelector('.matches');
+  const pool = player.shadowRoot?.querySelector('.match-pool');
+  if (!(list instanceof HTMLElement) || !(pool instanceof HTMLElement)) {
+    throw new Error('Expected a matching board.');
+  }
+
+  const box = (left: number, top: number, width: number, height: number) => ({
+    x: left,
+    y: top,
+    top,
+    bottom: top + height,
+    left,
+    right: left + width,
+    width,
+    height,
+    toJSON() {
+      return {};
+    },
+  });
+
+  Object.defineProperty(list, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => box(0, 0, 220, 220),
+  });
+  Object.defineProperty(pool, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => box(0, 160, 220, 60),
+  });
+  [...list.querySelectorAll('.match-slot')].forEach((slot, index) => {
+    Object.defineProperty(slot, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => box(120, index * 50, 100, 40),
+    });
+  });
+}
+
+function dispatchPointer(target: EventTarget, type: string, clientY: number, clientX = 0): void {
   target.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
       composed: true,
       pointerId: 1,
       button: 0,
+      clientX,
       clientY,
     }),
   );
