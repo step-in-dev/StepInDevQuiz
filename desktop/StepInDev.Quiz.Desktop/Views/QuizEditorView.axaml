@@ -94,12 +94,12 @@
                                                               VerticalAlignment="Center" />
                                                 </Panel>
                                                 <Grid Grid.Column="1"
-                                                      ColumnDefinitions="*,Auto"
+                                                      ColumnDefinitions="*,3*"
                                                       ColumnSpacing="8">
                                                     <TextBox Text="{Binding Text}"
-                                                             PlaceholderText="{Binding TextPlaceholder}" />
+                                                             PlaceholderText="{Binding TextPlaceholder}"
+                                                             Grid.ColumnSpan="{Binding Question.TextColumnSpan}" />
                                                     <TextBox Grid.Column="1"
-                                                             MinWidth="160"
                                                              Text="{Binding Match}"
                                                              PlaceholderText="Meaning"
                                                              IsVisible="{Binding Question.IsMatching}" />

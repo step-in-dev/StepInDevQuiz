@@ -63,6 +63,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsMultipleChoice))]
     [NotifyPropertyChangedFor(nameof(IsOrder))]
     [NotifyPropertyChangedFor(nameof(IsMatching))]
+    [NotifyPropertyChangedFor(nameof(TextColumnSpan))]
     [NotifyPropertyChangedFor(nameof(IsOpenText))]
     [NotifyPropertyChangedFor(nameof(IsChoiceQuestion))]
     [NotifyPropertyChangedFor(nameof(HasChoices))]
@@ -88,6 +89,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public bool IsOrder => Type == QuestionType.Order;
 
     public bool IsMatching => Type == QuestionType.Matching;
+
+    public int TextColumnSpan => IsMatching ? 1 : 2;
 
     public bool IsOpenText => Type == QuestionType.OpenText;
 
