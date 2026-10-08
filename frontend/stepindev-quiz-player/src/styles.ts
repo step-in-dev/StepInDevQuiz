@@ -119,7 +119,7 @@ fieldset {
 
 .matches {
   position: relative;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .steps {
@@ -281,8 +281,8 @@ button:disabled {
 .match {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem;
-  padding: 0.7rem 0.8rem;
+  gap: 0.25rem;
+  padding: 0.45rem 0.7rem;
   border: 1px solid #d5dee6;
   border-radius: 0.65rem;
   background: #f7fafc;
@@ -295,9 +295,9 @@ button:disabled {
 .match-slot,
 .match-pool {
   box-sizing: border-box;
-  min-height: 2.75rem;
+  min-height: 2.35rem;
   border: 1.5px dashed #bcd0e0;
-  border-radius: 0.65rem;
+  border-radius: 0.55rem;
   background: #eef3f7;
 }
 
@@ -315,8 +315,8 @@ button:disabled {
 .match-pool {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.5rem;
+  gap: 0.4rem;
+  padding: 0.4rem;
 }
 
 .match-slot.is-drop-target,
@@ -329,9 +329,9 @@ button:disabled {
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  padding: 0.7rem 0.8rem;
+  padding: 0.45rem 0.7rem;
   border: 1px solid #d5dee6;
-  border-radius: 0.65rem;
+  border-radius: 0.55rem;
   background: #fff;
   cursor: grab;
   touch-action: none;
