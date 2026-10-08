@@ -75,9 +75,14 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Five and 5 are the same value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Use a definition only on the Define slot"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("five different forms"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
         Assert.That(client.LastSystemPrompt, Does.Contain("not a whole sequence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("array order is the correct order"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Match each term to its meaning"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("\"type\": \"matching\""));
+        Assert.That(client.LastSystemPrompt, Does.Contain("text is the term"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("match is the meaning"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
         Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not already have"));
@@ -124,12 +129,13 @@ public sealed class QuizGenerationServiceTests
             4. Next step, single-choice
             5. Apply, single-choice
             6. Disagree, single-choice
-            7. Define, single-choice
+            7. Matching, matching
             8. Choose the one that works, multiple-choice
             """));
         Assert.That(client.LastUserPrompt, Does.Contain("6. Disagree, single-choice"));
         Assert.That(client.LastUserPrompt.Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt.Split("Define", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt.Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("Fill the gap"));
         Assert.That(client.LastUserPrompt, Does.Not.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan"));
@@ -222,8 +228,8 @@ public sealed class QuizGenerationServiceTests
             Request("Fractions", 1, QuizGenerationQuestionTypes.SingleChoice),
             Settings);
 
-        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text, order"));
-        Assert.That(allClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", \"open-text\", and \"order\" questions"));
+        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text, order, matching"));
+        Assert.That(allClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", \"open-text\", \"order\", and \"matching\" questions"));
         Assert.That(allClient.LastSystemPrompt, Does.Contain("do not use only one of them"));
         Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice"));
         Assert.That(singleClient.LastSystemPrompt, Does.Contain("Use only \"single-choice\" questions"));
@@ -440,20 +446,237 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
-    public void Generate_RejectsUnsupportedQuestionType()
+    public async Task Generate_WithoutMatchingType_OmitsMatchingForm()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            Request(
+                "Equivalent fractions",
+                8,
+                QuizGenerationQuestionTypes.SingleChoice
+                    | QuizGenerationQuestionTypes.MultipleChoice
+                    | QuizGenerationQuestionTypes.OpenText
+                    | QuizGenerationQuestionTypes.Order),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Matching, matching"));
+        Assert.That(client.LastUserPrompt, Does.Contain("""
+            6. Disagree, single-choice
+            7. Choose the one that works, multiple-choice
+            8. Define, single-choice
+            """));
+    }
+
+    [Test]
+    public async Task Generate_AllTypesTwelveQuestions_KeepsOnceFormsOnce()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(Request("Equivalent fractions", 12), Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("""
+            1. Predict, open-text
+            2. Order, order
+            3. Diagnose, single-choice
+            4. Next step, single-choice
+            5. Apply, single-choice
+            6. Disagree, single-choice
+            7. Matching, matching
+            8. Choose the one that works, multiple-choice
+            9. Define, single-choice
+            10. Fill the gap, open-text
+            11. What changed, single-choice
+            12. Predict, open-text
+            """));
+        Assert.That(client.LastUserPrompt.Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt.Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt.Split("Define, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Generate_MapsMatchingPairsAndIgnoresIsCorrect()
+    {
+        const string json = """
+            {
+              "title": "Terms",
+              "questions": [
+                {
+                  "prompt": "Match each term to its meaning.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "photosynthesis", "match": "plants make food from light", "isCorrect": true },
+                    { "text": "respiration", "match": "cells release energy" },
+                    { "text": "transpiration", "match": "water leaves the plant", "isCorrect": true }
+                  ]
+                }
+              ]
+            }
+            """;
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(json))
+            .Generate(Request("Plants", 1, QuizGenerationQuestionTypes.Matching), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.Empty);
+        Assert.That(
+            generated.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["photosynthesis", "respiration", "transpiration"]));
+        Assert.That(
+            generated.Questions[0].Choices.Select(choice => choice.Match),
+            Is.EqualTo((string[])["plants make food from light", "cells release energy", "water leaves the plant"]));
+        Assert.That(generated.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+    }
+
+    [Test]
+    public void Generate_RejectsMatchingWithTooFewPairs()
     {
         const string json = """
             {
               "title": "Bad",
               "questions": [
-                { "prompt": "Match these", "type": "matching", "choices": [] }
+                {
+                  "prompt": "Match these.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "A", "match": "one" },
+                    { "text": "B", "match": "two" }
+                  ]
+                }
               ]
             }
             """;
         var service = new QuizGenerationService(new FakeLlmChatClient(json));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            service.Generate(Request("Match", 1), Settings));
+            service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
+        Assert.That(ex!.Message, Does.Contain("between 3 and 5 pairs"));
+    }
+
+    [Test]
+    public void Generate_RejectsMatchingWithTooManyPairs()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Match these.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "A", "match": "one" },
+                    { "text": "B", "match": "two" },
+                    { "text": "C", "match": "three" },
+                    { "text": "D", "match": "four" },
+                    { "text": "E", "match": "five" },
+                    { "text": "F", "match": "six" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
+        Assert.That(ex!.Message, Does.Contain("between 3 and 5 pairs"));
+    }
+
+    [Test]
+    public void Generate_RejectsMatchingWithMissingMatch()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Match these.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "A", "match": "one" },
+                    { "text": "B" },
+                    { "text": "C", "match": "three" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
+        Assert.That(ex!.Message, Does.Contain("missing a match"));
+    }
+
+    [Test]
+    public void Generate_RejectsMatchingWithDuplicateTerms()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Match these.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "layer", "match": "one stack of pixels" },
+                    { "text": "Layer", "match": "a sheet in the file" },
+                    { "text": "selection", "match": "the part tools affect" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
+        Assert.That(ex!.Message, Does.Contain("duplicate terms"));
+    }
+
+    [Test]
+    public void Generate_RejectsMatchingWithDuplicateMeanings()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Match these.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "layer", "match": "one stack of pixels" },
+                    { "text": "background", "match": "One stack of pixels" },
+                    { "text": "selection", "match": "the part tools affect" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
+        Assert.That(ex!.Message, Does.Contain("duplicate meanings"));
+    }
+
+    [Test]
+    public void Generate_RejectsUnsupportedQuestionType()
+    {
+        const string json = """
+            {
+              "title": "Bad",
+              "questions": [
+                { "prompt": "Is this true?", "type": "true-false", "choices": [] }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Logic", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("unsupported type"));
     }
 

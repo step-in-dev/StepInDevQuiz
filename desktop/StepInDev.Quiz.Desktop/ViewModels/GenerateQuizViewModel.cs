@@ -46,7 +46,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     {
         get
         {
-            var labels = new List<string>(4);
+            var labels = new List<string>(5);
             if (IncludeSingleChoice)
             {
                 labels.Add("Single choice");
@@ -67,10 +67,15 @@ public partial class GenerateQuizViewModel : ViewModelBase
                 labels.Add("Put in order");
             }
 
+            if (IncludeMatching)
+            {
+                labels.Add("Matching");
+            }
+
             return labels.Count switch
             {
                 0 => "None",
-                4 => "All types",
+                5 => "All types",
                 _ => string.Join(", ", labels)
             };
         }
@@ -102,6 +107,11 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     [NotifyPropertyChangedFor(nameof(SelectedTypesSummary))]
     public partial bool IncludeOrder { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [NotifyPropertyChangedFor(nameof(SelectedTypesSummary))]
+    public partial bool IncludeMatching { get; set; } = true;
 
     [ObservableProperty]
     public partial decimal QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
@@ -221,6 +231,11 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (IncludeOrder)
         {
             types |= QuizGenerationQuestionTypes.Order;
+        }
+
+        if (IncludeMatching)
+        {
+            types |= QuizGenerationQuestionTypes.Matching;
         }
 
         return types;

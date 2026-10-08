@@ -51,6 +51,8 @@
                                           IsChecked="{Binding IncludeMultipleChoice}" />
                                 <CheckBox Content="Put in order"
                                           IsChecked="{Binding IncludeOrder}" />
+                                <CheckBox Content="Matching"
+                                          IsChecked="{Binding IncludeMatching}" />
                                 <CheckBox Content="Short answer"
                                           IsChecked="{Binding IncludeOpenText}" />
                             </StackPanel>
