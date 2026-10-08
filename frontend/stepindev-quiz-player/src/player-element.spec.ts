@@ -39,15 +39,14 @@ describe('stepindev-player', () => {
   it('keeps line breaks in the prompt', async () => {
     const multiline = {
       ...sample,
-      questions: [
-        { ...firstSampleQuestion, prompt: 'Read this:\n2 + 2' },
-        secondSampleQuestion,
-      ],
+      questions: [{ ...firstSampleQuestion, prompt: 'Read this:\n2 + 2' }, secondSampleQuestion],
     };
     seedOrder(multiline);
     const player = mountEmbedded(multiline);
 
-    await waitFor(() => player.shadowRoot?.querySelector('.prompt') instanceof HTMLParagraphElement);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt') instanceof HTMLParagraphElement,
+    );
 
     expect(player.shadowRoot?.querySelector('.prompt')?.textContent).toBe('Read this:\n2 + 2');
     expect(player.shadowRoot?.querySelector('style')?.textContent).toContain('pre-wrap');
@@ -76,10 +75,9 @@ describe('stepindev-player', () => {
     expect(code?.childNodes).toHaveLength(1);
     expect(code?.childNodes[0]).toBeInstanceOf(Text);
     expect(prompt?.querySelector('b, em, span, print')).toBeNull();
-    expect([...prompt?.querySelectorAll('p') ?? []].map((paragraph) => paragraph.textContent)).toEqual([
-      'Read this:',
-      'What is printed?',
-    ]);
+    expect(
+      [...(prompt?.querySelectorAll('p') ?? [])].map((paragraph) => paragraph.textContent),
+    ).toEqual(['Read this:', 'What is printed?']);
   });
 
   it('wraps choice text so inline code stays in one aligned block', async () => {
@@ -102,9 +100,13 @@ describe('stepindev-player', () => {
     seedOrder(withInlineChoice);
     const player = mountEmbedded(withInlineChoice);
 
-    await waitFor(() => player.shadowRoot?.querySelector('.choice-text code.inline') instanceof HTMLElement);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.choice-text code.inline') instanceof HTMLElement,
+    );
 
-    const label = player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`)?.closest('label');
+    const label = player.shadowRoot
+      ?.querySelector(`input[value="${firstSampleChoice.id}"]`)
+      ?.closest('label');
     expect(label?.children).toHaveLength(2);
     const wrapper = label?.children[1];
     expect(wrapper).toBeInstanceOf(HTMLSpanElement);
@@ -126,7 +128,9 @@ describe('stepindev-player', () => {
     seedOrder(inline);
     const player = mountEmbedded(inline);
 
-    await waitFor(() => player.shadowRoot?.querySelector('.prompt code.inline') instanceof HTMLElement);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt code.inline') instanceof HTMLElement,
+    );
 
     const prompt = player.shadowRoot?.querySelector('.prompt');
     expect(prompt).toBeInstanceOf(HTMLParagraphElement);
@@ -154,7 +158,9 @@ describe('stepindev-player', () => {
     await waitFor(
       () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 2 of 2',
     );
-    expect(player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)).not.toBeNull();
+    expect(
+      player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`),
+    ).not.toBeNull();
     expect((player.shadowRoot?.querySelector('.next') as HTMLButtonElement).disabled).toBe(true);
 
     (player.shadowRoot?.querySelector('.previous') as HTMLButtonElement).click();
@@ -162,8 +168,11 @@ describe('stepindev-player', () => {
       () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 1 of 2',
     );
     expect(
-      (player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`) as HTMLInputElement)
-        .checked,
+      (
+        player.shadowRoot?.querySelector(
+          `input[value="${firstSampleChoice.id}"]`,
+        ) as HTMLInputElement
+      ).checked,
     ).toBe(true);
   });
 
@@ -191,9 +200,13 @@ describe('stepindev-player', () => {
     );
 
     const player = mountEmbedded(mixed);
-    await waitFor(() => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
 
-    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('');
+    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+      '',
+    );
   });
 
   it('restores a typed open-text answer', async () => {
@@ -204,9 +217,13 @@ describe('stepindev-player', () => {
     );
 
     const player = mountEmbedded(mixed);
-    await waitFor(() => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
 
-    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe('Paris');
+    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+      'Paris',
+    );
   });
 
   it('loads from src when hosted on HTTP', async () => {
@@ -248,10 +265,7 @@ describe('stepindev-player', () => {
 
     try {
       document.body.innerHTML = `<${tag} src="${src}"></${tag}>`;
-      customElements.define(
-        tag,
-        class extends StepindevPlayerElement {},
-      );
+      customElements.define(tag, class extends StepindevPlayerElement {});
 
       const player = document.body.querySelector(tag);
       expect(player).toBeInstanceOf(HTMLElement);
@@ -353,7 +367,9 @@ describe('stepindev-player', () => {
     expect(player.shadowRoot?.querySelector('.step-position')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
-    expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
+    expect(
+      JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!),
+    ).toEqual({
       'q-order': { type: 'order', value: ['a', 'b', 'c'] },
     });
   });
@@ -397,13 +413,15 @@ describe('stepindev-player', () => {
         'Select the sky, position 2 of 3',
       );
       player.shadowRoot?.querySelector('form')?.requestSubmit();
-      await waitFor(() => (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored'));
+      await waitFor(() =>
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored'),
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }
   });
 
-  it('reorders an order step by dragging across row midpoints', async () => {
+  it('reorders an order step before the drag reaches the next row midpoint', async () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     const player = mountEmbedded(quiz);
@@ -416,16 +434,22 @@ describe('stepindev-player', () => {
     expect(first.classList.contains('is-dragging')).toBe(true);
     expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeInstanceOf(HTMLElement);
     expect(first.style.position).toBe('absolute');
-    dispatchPointer(first, 'pointermove', 80);
+    dispatchPointer(first, 'pointermove', 55);
     expect(first.getAttribute('aria-posinset')).toBe('2');
-    expect(player.shadowRoot?.querySelector('[data-step-id="b"]')?.getAttribute('aria-posinset')).toBe('1');
+    expect(
+      player.shadowRoot?.querySelector('[data-step-id="b"]')?.getAttribute('aria-posinset'),
+    ).toBe('1');
+    dispatchPointer(first, 'pointermove', 48);
+    expect(first.getAttribute('aria-posinset')).toBe('2');
     dispatchPointer(first, 'pointerup', 80);
 
     expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeNull();
     expect(first.classList.contains('is-dragging')).toBe(false);
     expect(first.style.position).toBe('');
     expect(stepIds(player)).toEqual(['b', 'a', 'c']);
-    expect(JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!)).toEqual({
+    expect(
+      JSON.parse(localStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!),
+    ).toEqual({
       'q-order': { type: 'order', value: ['b', 'a', 'c'] },
     });
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
@@ -510,18 +534,20 @@ describe('stepindev-player', () => {
 
       player.shadowRoot?.querySelector('form')?.requestSubmit();
 
-      await waitFor(() => player.shadowRoot?.querySelector('.status')?.textContent === 'You scored 1 of 2.');
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'You scored 1 of 2.',
+      );
       expect(
-        player.shadowRoot?.querySelector(`[data-question-id="${firstSampleQuestion.id}"]`)?.classList.contains(
-          'correct',
-        ),
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${firstSampleQuestion.id}"]`)
+          ?.classList.contains('correct'),
       ).toBe(true);
 
       (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
       expect(
-        player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)?.classList.contains(
-          'incorrect',
-        ),
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)
+          ?.classList.contains('incorrect'),
       ).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;

@@ -1,6 +1,6 @@
 import { splitCodeFences, type PromptSegment } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
-import { gapIndex } from './insertion-index';
+import { resolveGap, type GapHold } from './insertion-index';
 import { identityPresentation, isPermutation, presentQuestions, type Presentation } from './order';
 import { playerStyles } from './styles';
 
@@ -401,12 +401,15 @@ interface StepDrag {
   startY: number;
   startIds: string[];
   grabOffsetY: number;
+  height: number;
   active: boolean;
   placeholder: HTMLElement | null;
+  gapHold: GapHold | null;
 }
 
 function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
   let drag: StepDrag | null = null;
+  const doc = list.ownerDocument;
 
   list.addEventListener('keydown', (event) => {
     if (drag?.active) {
@@ -457,18 +460,21 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
       return;
     }
 
+    const rect = row.getBoundingClientRect();
     drag = {
       row,
       pointerId: event.pointerId,
       startY: event.clientY,
       startIds: stepIdsFromList(list),
-      grabOffsetY: event.clientY - row.getBoundingClientRect().top,
+      grabOffsetY: event.clientY - rect.top,
+      height: rect.height,
       active: false,
       placeholder: null,
+      gapHold: null,
     };
   });
 
-  list.addEventListener('pointermove', (event) => {
+  const onPointerMove = (event: PointerEvent): void => {
     if (!drag || event.pointerId !== drag.pointerId) {
       return;
     }
@@ -481,13 +487,16 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
       drag.active = true;
       capturePointer(drag.row, event.pointerId);
       drag.placeholder = liftStep(list, drag.row);
+      doc.addEventListener('pointermove', onPointerMove);
+      doc.addEventListener('pointerup', onPointerUp);
+      doc.addEventListener('pointercancel', onPointerCancel);
     }
 
     followPointer(list, drag.row, drag.grabOffsetY, event.clientY);
     if (drag.placeholder) {
-      previewStepGap(list, drag.row, drag.placeholder, event.clientY);
+      previewStepGap(list, drag, event.clientY);
     }
-  });
+  };
 
   const finishPointer = (event: PointerEvent, cancel: boolean): void => {
     if (!drag || event.pointerId !== drag.pointerId) {
@@ -496,6 +505,9 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
 
     const state = drag;
     drag = null;
+    doc.removeEventListener('pointermove', onPointerMove);
+    doc.removeEventListener('pointerup', onPointerUp);
+    doc.removeEventListener('pointercancel', onPointerCancel);
     releasePointer(state.row, state.pointerId);
 
     if (!state.active || !state.placeholder) {
@@ -517,8 +529,12 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
     announceStepMove(live, state.row, list);
   };
 
-  list.addEventListener('pointerup', (event) => finishPointer(event, false));
-  list.addEventListener('pointercancel', (event) => finishPointer(event, true));
+  const onPointerUp = (event: PointerEvent): void => finishPointer(event, false);
+  const onPointerCancel = (event: PointerEvent): void => finishPointer(event, true);
+
+  list.addEventListener('pointermove', onPointerMove);
+  list.addEventListener('pointerup', onPointerUp);
+  list.addEventListener('pointercancel', onPointerCancel);
 }
 
 function liftStep(list: HTMLElement, row: HTMLElement): HTMLElement {
@@ -538,35 +554,62 @@ function liftStep(list: HTMLElement, row: HTMLElement): HTMLElement {
   return placeholder;
 }
 
-function followPointer(list: HTMLElement, row: HTMLElement, grabOffsetY: number, pointerY: number): void {
+function layoutRect(element: HTMLElement): { top: number; bottom: number } {
+  // Viewport coordinates, same space as the pointer. offsetTop is not: inside the
+  // shadow tree it can be measured from a different origin, so the gap never meets the card.
+  const rect = element.getBoundingClientRect();
+  const dy = translateY(element);
+  return { top: rect.top - dy, bottom: rect.bottom - dy };
+}
+
+function translateY(element: HTMLElement): number {
+  const value = getComputedStyle(element).transform;
+  if (!value || value === 'none') {
+    return 0;
+  }
+
+  if (typeof DOMMatrix === 'undefined') {
+    return 0;
+  }
+
+  return new DOMMatrix(value).m42;
+}
+
+function followPointer(
+  list: HTMLElement,
+  row: HTMLElement,
+  grabOffsetY: number,
+  pointerY: number,
+): void {
   const listTop = list.getBoundingClientRect().top;
   row.style.top = `${pointerY - grabOffsetY - listTop + list.scrollTop}px`;
 }
 
-function previewStepGap(
-  list: HTMLElement,
-  row: HTMLElement,
-  placeholder: HTMLElement,
-  pointerY: number,
-): void {
-  const others = stepRows(list).filter((item) => item !== row);
-  const destination = gapIndex(
-    pointerY,
-    others.map((item) => item.getBoundingClientRect()),
-  );
-  if (destination === placeholderGapIndex(list, placeholder, row)) {
+function previewStepGap(list: HTMLElement, drag: StepDrag, pointerY: number): void {
+  const placeholder = drag.placeholder;
+  if (!placeholder) {
+    return;
+  }
+
+  const others = stepRows(list).filter((item) => item !== drag.row);
+  const rects = others.map((item) => layoutRect(item));
+  const currentGap = placeholderGapIndex(list, placeholder, drag.row);
+  const probeY = pointerY - drag.grabOffsetY + drag.height / 2;
+  const hold = resolveGap(probeY, rects, currentGap, drag.gapHold);
+  drag.gapHold = hold;
+  if (hold.gap === currentGap) {
     return;
   }
 
   flipOthers(others, () => {
-    if (destination >= others.length) {
+    if (hold.gap >= others.length) {
       list.append(placeholder);
       return;
     }
 
-    list.insertBefore(placeholder, others[destination]!);
+    list.insertBefore(placeholder, others[hold.gap]!);
   });
-  refreshPreviewPositions(list, row, placeholder);
+  refreshPreviewPositions(list, drag.row, placeholder);
 }
 
 function dropStep(list: HTMLElement, row: HTMLElement, placeholder: HTMLElement): void {
@@ -586,7 +629,11 @@ function dropStep(list: HTMLElement, row: HTMLElement, placeholder: HTMLElement)
   refreshStepPositions(list);
 }
 
-function placeholderGapIndex(list: HTMLElement, placeholder: HTMLElement, dragged: HTMLElement): number {
+function placeholderGapIndex(
+  list: HTMLElement,
+  placeholder: HTMLElement,
+  dragged: HTMLElement,
+): number {
   const others = stepRows(list).filter((item) => item !== dragged);
   const children = [...list.children];
   const placeholderIndex = children.indexOf(placeholder);
@@ -599,7 +646,11 @@ function placeholderGapIndex(list: HTMLElement, placeholder: HTMLElement, dragge
   return others.length;
 }
 
-function refreshPreviewPositions(list: HTMLElement, dragged: HTMLElement, placeholder: HTMLElement): void {
+function refreshPreviewPositions(
+  list: HTMLElement,
+  dragged: HTMLElement,
+  placeholder: HTMLElement,
+): void {
   const slots = [...list.children].filter((child) => child !== dragged);
   const total = slots.length;
   slots.forEach((slot, index) => {
@@ -653,11 +704,17 @@ function placeStep(row: HTMLElement, destinationIndex: number): boolean {
 
   const rows = stepRows(list);
   const index = rows.indexOf(row);
-  if (index < 0 || destinationIndex < 0 || destinationIndex >= rows.length || destinationIndex === index) {
+  if (
+    index < 0 ||
+    destinationIndex < 0 ||
+    destinationIndex >= rows.length ||
+    destinationIndex === index
+  ) {
     return false;
   }
 
-  const reference = destinationIndex > index ? rows[destinationIndex]!.nextSibling : rows[destinationIndex]!;
+  const reference =
+    destinationIndex > index ? rows[destinationIndex]!.nextSibling : rows[destinationIndex]!;
   list.insertBefore(row, reference);
   refreshStepPositions(list);
   return true;
@@ -737,7 +794,11 @@ function isChoiceSelected(stored: AnswerValue | undefined, choiceId: string): bo
   return stored === choiceId;
 }
 
-function mergeVisibleAnswer(form: HTMLFormElement, question: Question, answers: AnswerMap): AnswerMap {
+function mergeVisibleAnswer(
+  form: HTMLFormElement,
+  question: Question,
+  answers: AnswerMap,
+): AnswerMap {
   const next: AnswerMap = { ...answers };
   const value = readVisibleAnswer(form, question);
   if (value === undefined) {
@@ -765,7 +826,9 @@ function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerVal
 
   const data = new FormData(form);
   if (question.type === 'multiple-choice') {
-    const values = data.getAll(fieldName(question)).filter((value): value is string => typeof value === 'string');
+    const values = data
+      .getAll(fieldName(question))
+      .filter((value): value is string => typeof value === 'string');
     return values.length > 0 ? values : undefined;
   }
 
