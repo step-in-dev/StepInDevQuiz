@@ -119,6 +119,7 @@ fieldset {
 
 .matches {
   position: relative;
+  gap: 0.75rem;
 }
 
 .steps {
@@ -279,9 +280,12 @@ button:disabled {
 
 .match {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0.65rem;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid #d5dee6;
+  border-radius: 0.65rem;
+  background: #f7fafc;
 }
 
 .match-term {
@@ -299,6 +303,7 @@ button:disabled {
 
 .match-slot {
   padding: 0.15rem;
+  margin-left: 0.75rem;
 }
 
 .match-slot:has(.match-meaning) {
@@ -309,7 +314,7 @@ button:disabled {
 
 .match-pool {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.5rem;
   padding: 0.5rem;
 }
@@ -333,13 +338,10 @@ button:disabled {
   user-select: none;
 }
 
-.match-slot .match-meaning {
+.match-slot .match-meaning,
+.match-pool .match-meaning {
   width: 100%;
   box-sizing: border-box;
-}
-
-.match-pool .match-meaning {
-  flex: 1 1 8rem;
 }
 
 .match-meaning:hover {
