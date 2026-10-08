@@ -75,6 +75,77 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
+    public async Task GetStudentDocument_MatchingOmitsMatchKeyAndShufflesMeanings()
+    {
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var id = await SeedQuiz(
+            "Biology",
+            "Match each term to its meaning.",
+            QuestionType.Matching,
+            string.Empty,
+            [
+                new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+            ],
+            questionId);
+
+        var response = await _client.GetAsync($"/api/quizzes/{id}");
+        var body = await response.Content.ReadAsStringAsync();
+        var document = JsonSerializer.Deserialize<StudentTestDocument>(body, JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(body, Does.Not.Contain("isCorrect"));
+        Assert.That(body, Does.Not.Contain("\"match\""));
+        Assert.That(document, Is.Not.Null);
+        Assert.That(document!.Questions[0].Type, Is.EqualTo(QuizTakingService.MatchingType));
+        Assert.That(document.Questions[0].Terms, Is.EqualTo(new[]
+        {
+            "photosynthesis",
+            "respiration",
+            "transpiration"
+        }));
+        var served = document.Questions[0].Choices.Select(choice => choice.Id).ToList();
+        var stored = new[] { firstId.ToString(), secondId.ToString(), thirdId.ToString() };
+        Assert.That(served, Is.EquivalentTo(stored));
+        Assert.That(served, Is.Not.EqualTo(stored));
+    }
+
+    [Test]
+    public async Task Submit_MatchingReturnsScore()
+    {
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var id = await SeedQuiz(
+            "Biology",
+            "Match each term to its meaning.",
+            QuestionType.Matching,
+            string.Empty,
+            [
+                new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+            ],
+            questionId);
+
+        var response = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{id}/submit",
+            new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId, thirdId], null)]),
+            JsonOptions);
+        var grade = await response.Content.ReadFromJsonAsync<QuizGrade>(JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(grade, Is.Not.Null);
+        Assert.That(grade!.Correct, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].IsCorrect, Is.True);
+    }
+
+    [Test]
     public async Task GetStudentDocument_UnknownId_ReturnsNotFound()
     {
         var response = await _client.GetAsync($"/api/quizzes/{Guid.NewGuid()}");

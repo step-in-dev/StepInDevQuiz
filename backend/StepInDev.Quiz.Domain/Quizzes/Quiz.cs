@@ -97,10 +97,12 @@ public sealed class Quiz
                     throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
                 }
 
+                EnsureEmptyMatches(question);
                 break;
             case QuestionType.MultipleChoice:
                 EnsureEmptyAcceptedAnswer(question);
                 CountCorrectChoices(question, choiceIds);
+                EnsureEmptyMatches(question);
                 break;
             case QuestionType.OpenText:
                 if (question.Choices.Count > 0)
@@ -121,6 +123,26 @@ public sealed class Quiz
                     throw new InvalidQuizException($"Question '{question.Id}' has a correct choice.");
                 }
 
+                EnsureEmptyMatches(question);
+                break;
+            case QuestionType.Matching:
+                EnsureEmptyAcceptedAnswer(question);
+                if (question.Choices.Count < 3)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' must include at least 3 pairs.");
+                }
+
+                if (question.Choices.Count > 5)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' must include at most 5 pairs.");
+                }
+
+                if (CountCorrectChoices(question, choiceIds) > 0)
+                {
+                    throw new InvalidQuizException($"Question '{question.Id}' has a correct choice.");
+                }
+
+                EnsureMatches(question);
                 break;
             default:
                 throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
@@ -157,5 +179,27 @@ public sealed class Quiz
         }
 
         return correctCount;
+    }
+
+    private static void EnsureEmptyMatches(Question question)
+    {
+        foreach (var choice in question.Choices)
+        {
+            if (choice.Match.Length > 0)
+            {
+                throw new InvalidQuizException($"Question '{question.Id}' has a match.");
+            }
+        }
+    }
+
+    private static void EnsureMatches(Question question)
+    {
+        foreach (var choice in question.Choices)
+        {
+            if (choice.Match.Length == 0)
+            {
+                throw new InvalidQuizException($"Question '{question.Id}' pair is missing a match.");
+            }
+        }
     }
 }

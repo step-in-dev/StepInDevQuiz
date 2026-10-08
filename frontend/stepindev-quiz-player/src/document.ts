@@ -1,6 +1,6 @@
 export const TEST_DOCUMENT_FORMAT_VERSION = 1;
 
-export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order';
+export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
 
 export interface Choice {
   id: string;
@@ -12,6 +12,7 @@ export interface Question {
   prompt: string;
   type: QuestionType;
   choices: Choice[];
+  terms: string[];
 }
 
 /**
@@ -83,11 +84,25 @@ function parseQuestion(value: unknown, index: number): Question {
       throw new Error(`Question ${index} must not include choices.`);
     }
 
+    ensureNoTerms(value, index);
     return {
       id: value.id,
       prompt: value.prompt,
       type: 'open-text',
       choices: [],
+      terms: [],
+    };
+  }
+
+  if (value.type === 'matching') {
+    const choices = parseChoices(value.choices, index, 3, 5, 'pairs');
+    const terms = parseTerms(value.terms, index, choices.length);
+    return {
+      id: value.id,
+      prompt: value.prompt,
+      type: 'matching',
+      choices,
+      terms,
     };
   }
 
@@ -95,21 +110,57 @@ function parseQuestion(value: unknown, index: number): Question {
     throw new Error(`Question ${index} has unsupported type: ${String(value.type)}.`);
   }
 
+  ensureNoTerms(value, index);
   const minimumChoices = value.type === 'order' ? 3 : 2;
-  if (!Array.isArray(value.choices) || value.choices.length < minimumChoices) {
-    throw new Error(
-      value.type === 'order'
-        ? `Question ${index} must include at least three choices.`
-        : `Question ${index} must include at least two choices.`,
-    );
-  }
+  const choices = parseChoices(value.choices, index, minimumChoices, undefined, 'choices');
 
   return {
     id: value.id,
     prompt: value.prompt,
     type: value.type,
-    choices: value.choices.map((choice, choiceIndex) => parseChoice(choice, index, choiceIndex)),
+    choices,
+    terms: [],
   };
+}
+
+function parseChoices(
+  value: unknown,
+  questionIndex: number,
+  minimum: number,
+  maximum: number | undefined,
+  noun: string,
+): Choice[] {
+  if (!Array.isArray(value) || value.length < minimum) {
+    throw new Error(
+      `Question ${questionIndex} must include at least ${minimum === 3 ? 'three' : 'two'} ${noun}.`,
+    );
+  }
+
+  if (maximum !== undefined && value.length > maximum) {
+    throw new Error(`Question ${questionIndex} must include at most five ${noun}.`);
+  }
+
+  return value.map((choice, choiceIndex) => parseChoice(choice, questionIndex, choiceIndex));
+}
+
+function parseTerms(value: unknown, questionIndex: number, expectedLength: number): string[] {
+  if (!Array.isArray(value) || value.length !== expectedLength) {
+    throw new Error(`Question ${questionIndex} must include one term for each pair.`);
+  }
+
+  return value.map((term, termIndex) => {
+    if (typeof term !== 'string' || term.length === 0) {
+      throw new Error(`Question ${questionIndex} term ${termIndex} is missing text.`);
+    }
+
+    return term;
+  });
+}
+
+function ensureNoTerms(value: Record<string, unknown>, index: number): void {
+  if (Array.isArray(value.terms) && value.terms.length > 0) {
+    throw new Error(`Question ${index} must not include terms.`);
+  }
 }
 
 function parseChoice(value: unknown, questionIndex: number, choiceIndex: number): Choice {

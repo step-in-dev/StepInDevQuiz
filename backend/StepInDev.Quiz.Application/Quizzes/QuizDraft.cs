@@ -21,4 +21,5 @@ public sealed record QuestionDraft(
 public sealed record ChoiceDraft(
     Guid Id,
     string Text,
-    bool IsCorrect);
+    bool IsCorrect,
+    string Match = "");

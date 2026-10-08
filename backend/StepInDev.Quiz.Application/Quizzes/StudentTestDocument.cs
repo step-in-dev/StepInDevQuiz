@@ -11,7 +11,8 @@ public sealed record StudentQuestion(
     string Id,
     string Prompt,
     string Type,
-    IReadOnlyList<StudentChoice> Choices);
+    IReadOnlyList<StudentChoice> Choices,
+    IReadOnlyList<string> Terms);
 
 public sealed record StudentChoice(string Id, string Text);
 

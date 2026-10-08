@@ -31,6 +31,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.Property<bool>("IsCorrect")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Match")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 

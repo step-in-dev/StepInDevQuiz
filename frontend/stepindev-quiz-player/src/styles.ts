@@ -108,7 +108,8 @@ fieldset {
 }
 
 .choices,
-.steps {
+.steps,
+.matches {
   display: grid;
   gap: 0.5rem;
   margin-top: 0.85rem;
@@ -267,16 +268,31 @@ button:disabled {
   opacity: 1;
 }
 
+.match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.match-term {
+  font-weight: 600;
+}
+
+select,
 input[type="text"] {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 0.85rem;
   min-height: 2.75rem;
   padding: 0.7rem 0.8rem;
   font: inherit;
   border: 1px solid #d5dee6;
   border-radius: 0.65rem;
   background: #fff;
+}
+
+input[type="text"] {
+  margin-top: 0.85rem;
 }
 
 fieldset.correct {
@@ -289,12 +305,14 @@ fieldset.incorrect {
 
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 .step:focus-visible {
   outline: 2px solid #185fa5;
   outline-offset: 2px;
 }
 
-input[type="text"]:focus-visible {
+input[type="text"]:focus-visible,
+select:focus-visible {
   border-color: #185fa5;
 }
 

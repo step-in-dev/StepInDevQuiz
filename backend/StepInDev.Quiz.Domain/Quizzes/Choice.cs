@@ -10,11 +10,13 @@ public sealed class Choice
 
     public string Text { get; private set; } = string.Empty;
 
+    public string Match { get; private set; } = string.Empty;
+
     public bool IsCorrect { get; private set; }
 
     public int Order { get; private set; }
 
-    public static Choice Create(Guid id, string text, bool isCorrect)
+    public static Choice Create(Guid id, string text, bool isCorrect, string match = "")
     {
         if (id == Guid.Empty)
         {
@@ -25,6 +27,7 @@ public sealed class Choice
         {
             Id = id,
             Text = text ?? string.Empty,
+            Match = match ?? string.Empty,
             IsCorrect = isCorrect
         };
     }
@@ -32,6 +35,7 @@ public sealed class Choice
     internal void ReplaceWith(Choice incoming, int order)
     {
         Text = incoming.Text;
+        Match = incoming.Match;
         IsCorrect = incoming.IsCorrect;
         Order = order;
     }

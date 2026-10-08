@@ -170,6 +170,10 @@ function restoreAnswer(question: Question, stored: unknown): AnswerValue | undef
     return selected;
   }
 
+  if (question.type === 'matching') {
+    return restoreMatchingAnswer(question, entry.value);
+  }
+
   const choiceIds = new Set(question.choices.map((choice) => choice.id));
   const selected = Array.isArray(entry.value) ? entry.value : [entry.value];
   const valid = selected.filter((id) => typeof id === 'string' && choiceIds.has(id));
@@ -178,6 +182,36 @@ function restoreAnswer(question: Question, stored: unknown): AnswerValue | undef
   }
 
   return question.type === 'multiple-choice' ? valid : valid[0]!;
+}
+
+function restoreMatchingAnswer(question: Question, value: AnswerValue): AnswerValue | undefined {
+  if (!Array.isArray(value) || value.length !== question.terms.length) {
+    return undefined;
+  }
+
+  const choiceIds = new Set(question.choices.map((choice) => choice.id));
+  const seen = new Set<string>();
+  for (const id of value) {
+    if (typeof id !== 'string') {
+      return undefined;
+    }
+
+    if (id.length === 0) {
+      continue;
+    }
+
+    if (!choiceIds.has(id) || seen.has(id)) {
+      return undefined;
+    }
+
+    seen.add(id);
+  }
+
+  if (seen.size === 0) {
+    return undefined;
+  }
+
+  return value;
 }
 
 function normalizeStoredEntry(

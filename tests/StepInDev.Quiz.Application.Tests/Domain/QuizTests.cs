@@ -340,4 +340,152 @@ public sealed class QuizTests
         Assert.That(quiz.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
         Assert.That(quiz.Questions[0].Choices, Is.Empty);
     }
+
+    [Test]
+    public void ReplaceContent_AllowsMatchingPairs()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = MatchingQuestion(
+            "Match each term to its meaning.",
+            ("photosynthesis", "plants make food from light"),
+            ("respiration", "cells release energy"),
+            ("transpiration", "water leaves the plant"));
+
+        quiz.ReplaceContent("Biology", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(3));
+        Assert.That(quiz.Questions[0].Choices[0].Text, Is.EqualTo("photosynthesis"));
+        Assert.That(quiz.Questions[0].Choices[0].Match, Is.EqualTo("plants make food from light"));
+        Assert.That(quiz.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+        Assert.That(quiz.Questions[0].AcceptedAnswer, Is.Empty);
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsMatchingWithFewerThanThreePairs()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = MatchingQuestion(
+            "Match each term to its meaning.",
+            ("photosynthesis", "plants make food from light"),
+            ("respiration", "cells release energy"));
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("at least 3 pairs"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsMatchingWithMoreThanFivePairs()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = MatchingQuestion(
+            "Match each term to its meaning.",
+            ("one", "1"),
+            ("two", "2"),
+            ("three", "3"),
+            ("four", "4"),
+            ("five", "5"),
+            ("six", "6"));
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("at most 5 pairs"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsCorrectChoiceOnMatching()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Match each term to its meaning.",
+            QuestionType.Matching,
+            string.Empty,
+            [
+                Choice.Create(Guid.NewGuid(), "photosynthesis", true, "plants make food from light"),
+                Choice.Create(Guid.NewGuid(), "respiration", false, "cells release energy"),
+                Choice.Create(Guid.NewGuid(), "transpiration", false, "water leaves the plant")
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has a correct choice"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsAcceptedAnswerOnMatching()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Match each term to its meaning.",
+            QuestionType.Matching,
+            "photosynthesis",
+            [
+                Choice.Create(Guid.NewGuid(), "photosynthesis", false, "plants make food from light"),
+                Choice.Create(Guid.NewGuid(), "respiration", false, "cells release energy"),
+                Choice.Create(Guid.NewGuid(), "transpiration", false, "water leaves the plant")
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsEmptyMatchOnMatching()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Match each term to its meaning.",
+            QuestionType.Matching,
+            string.Empty,
+            [
+                Choice.Create(Guid.NewGuid(), "photosynthesis", false, "plants make food from light"),
+                Choice.Create(Guid.NewGuid(), "respiration", false),
+                Choice.Create(Guid.NewGuid(), "transpiration", false, "water leaves the plant")
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("missing a match"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsMatchOnSingleChoice()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            QuestionType.SingleChoice,
+            string.Empty,
+            [
+                Choice.Create(Guid.NewGuid(), "A", true, "not for choice questions"),
+                Choice.Create(Guid.NewGuid(), "B", false)
+            ]);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("has a match"));
+    }
+
+    private static Question MatchingQuestion(string prompt, params (string Term, string Meaning)[] pairs)
+    {
+        return Question.Create(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.Matching,
+            string.Empty,
+            pairs.Select(pair => Choice.Create(Guid.NewGuid(), pair.Term, false, pair.Meaning)).ToList());
+    }
 }

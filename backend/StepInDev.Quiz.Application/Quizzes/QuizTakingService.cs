@@ -12,6 +12,7 @@ public sealed class QuizTakingService : IQuizTakingService
     public const string MultipleChoiceType = "multiple-choice";
     public const string OpenTextType = "open-text";
     public const string OrderType = "order";
+    public const string MatchingType = "matching";
     public const string UntitledTitle = "Untitled";
 
     private readonly IQuizRepository _repository;
@@ -100,17 +101,33 @@ public sealed class QuizTakingService : IQuizTakingService
             question.Id.ToString(),
             question.Prompt,
             ToStudentType(question.Type),
-            ToStudentChoices(question));
+            ToStudentChoices(question),
+            ToStudentTerms(question));
+    }
+
+    private static List<string> ToStudentTerms(Question question)
+    {
+        if (question.Type != QuestionType.Matching)
+        {
+            return [];
+        }
+
+        return question.Choices
+            .OrderBy(choice => choice.Order)
+            .Select(choice => choice.Text)
+            .ToList();
     }
 
     private static List<StudentChoice> ToStudentChoices(Question question)
     {
         var choices = question.Choices
             .OrderBy(choice => choice.Order)
-            .Select(choice => new StudentChoice(choice.Id.ToString(), choice.Text))
+            .Select(choice => new StudentChoice(
+                choice.Id.ToString(),
+                question.Type == QuestionType.Matching ? choice.Match : choice.Text))
             .ToList();
 
-        if (question.Type != QuestionType.Order)
+        if (question.Type is not (QuestionType.Order or QuestionType.Matching))
         {
             return choices;
         }
@@ -142,6 +159,7 @@ public sealed class QuizTakingService : IQuizTakingService
             QuestionType.MultipleChoice => MultipleChoiceType,
             QuestionType.OpenText => OpenTextType,
             QuestionType.Order => OrderType,
+            QuestionType.Matching => MatchingType,
             _ => throw new InvalidQuizException($"Unsupported question type '{type}'.")
         };
     }
@@ -153,7 +171,7 @@ public sealed class QuizTakingService : IQuizTakingService
             QuestionType.SingleChoice => GradeSingleChoice(question, answer),
             QuestionType.MultipleChoice => GradeMultipleChoice(question, answer),
             QuestionType.OpenText => GradeOpenText(question, answer),
-            QuestionType.Order => GradeOrder(question, answer),
+            QuestionType.Order or QuestionType.Matching => GradeOrder(question, answer),
             _ => false
         };
     }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import matchingJson from '../fixtures/matching-document.json';
 import mixedJson from '../fixtures/mixed-document.json';
 import sampleJson from '../fixtures/sample-document.json';
 import { parseTestDocument, type TestDocument } from './document';
@@ -6,12 +7,14 @@ import {
   identityPresentation,
   isValidPresentation,
   orderStorageKey,
+  presentQuestions,
   resolvePresentation,
   shufflePresentation,
 } from './order';
 
 const sample = parseTestDocument(sampleJson);
 const mixed = parseTestDocument(mixedJson);
+const matching = parseTestDocument(matchingJson);
 
 describe('shufflePresentation', () => {
   it('reorders questions and choices with Fisher-Yates', () => {
@@ -35,6 +38,16 @@ describe('shufflePresentation', () => {
 
     expect(presentation.questionIds).toEqual(['q-order']);
     expect(presentation.choiceIdsByQuestion['q-order']).toEqual(['a', 'b', 'c']);
+  });
+
+  it('shuffles matching meanings and leaves terms in document order', () => {
+    const presentation = shufflePresentation(matching, () => 0);
+    const presented = presentQuestions(matching, presentation);
+
+    expect(presentation.questionIds).toEqual(['q-match']);
+    expect(presentation.choiceIdsByQuestion['q-match']).toEqual(['b', 'c', 'a']);
+    expect(presented[0]?.terms).toEqual(['photosynthesis', 'respiration', 'transpiration']);
+    expect(presented[0]?.choices.map((choice) => choice.id)).toEqual(['b', 'c', 'a']);
   });
 });
 
@@ -102,6 +115,16 @@ describe('isValidPresentation', () => {
         choiceIdsByQuestion: { 'q-order': ['b', 'c', 'a'] },
       }),
     ).toBe(false);
+  });
+
+  it('accepts a shuffled matching meaning list', () => {
+    const identity = identityPresentation(matching);
+    expect(
+      isValidPresentation(matching, {
+        ...identity,
+        choiceIdsByQuestion: { 'q-match': ['b', 'c', 'a'] },
+      }),
+    ).toBe(true);
   });
 
   it('rejects duplicate question ids', () => {

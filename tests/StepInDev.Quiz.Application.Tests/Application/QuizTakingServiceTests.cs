@@ -263,6 +263,70 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
+    public async Task GetStudentDocument_ShufflesMatchingMeaningsAwayFromStoredOrder()
+    {
+        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+
+        var document = await taking.GetStudentDocument(id);
+
+        Assert.That(document.Questions, Has.Count.EqualTo(1));
+        Assert.That(document.Questions[0].Id, Is.EqualTo(questionId.ToString()));
+        Assert.That(document.Questions[0].Type, Is.EqualTo(QuizTakingService.MatchingType));
+        Assert.That(document.Questions[0].Terms, Is.EqualTo(new[]
+        {
+            "photosynthesis",
+            "respiration",
+            "transpiration"
+        }));
+        var served = document.Questions[0].Choices.Select(choice => choice.Id).ToList();
+        var stored = new[] { firstId.ToString(), secondId.ToString(), thirdId.ToString() };
+        Assert.That(served, Is.EquivalentTo(stored));
+        Assert.That(served, Is.Not.EqualTo(stored));
+        Assert.That(document.Questions[0].Choices.Select(choice => choice.Text), Is.EquivalentTo(new[]
+        {
+            "plants make food from light",
+            "cells release energy",
+            "water leaves the plant"
+        }));
+        var json = System.Text.Json.JsonSerializer.Serialize(document);
+        Assert.That(json, Does.Not.Contain("IsCorrect"));
+        Assert.That(json, Does.Not.Contain("isCorrect"));
+        Assert.That(json, Does.Not.Contain("\"Match\""));
+        Assert.That(json, Does.Not.Contain("\"match\""));
+    }
+
+    [Test]
+    public async Task Grade_Matching_AcceptsStoredSequence()
+    {
+        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+
+        var grade = await taking.Grade(
+            id,
+            new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId, thirdId], null)]));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].IsCorrect, Is.True);
+    }
+
+    [Test]
+    public async Task Grade_Matching_RejectsWrongPermutationAndMissing()
+    {
+        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+
+        var wrong = await taking.Grade(
+            id,
+            new QuizSubmission([new SubmittedAnswer(questionId, [secondId, firstId, thirdId], null)]));
+        var partial = await taking.Grade(
+            id,
+            new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId], null)]));
+        var missing = await taking.Grade(id, new QuizSubmission([]));
+
+        Assert.That(wrong.Questions[0].IsCorrect, Is.False);
+        Assert.That(partial.Questions[0].IsCorrect, Is.False);
+        Assert.That(missing.Questions[0].IsCorrect, Is.False);
+    }
+
+    [Test]
     public void Grade_MissingId_Throws()
     {
         var taking = new QuizTakingService(new FakeQuizRepository());
@@ -385,6 +449,45 @@ public sealed class QuizTakingServiceTests
                         new ChoiceDraft(firstId, "Select the sky", false),
                         new ChoiceDraft(secondId, "Choose the sky layer", false),
                         new ChoiceDraft(thirdId, "Choose Invert", false)
+                    ])
+            ]));
+
+        return (taking, id, questionId, firstId, secondId, thirdId);
+    }
+
+    private static async Task<(
+        QuizTakingService Taking,
+        Guid QuizId,
+        Guid QuestionId,
+        Guid FirstId,
+        Guid SecondId,
+        Guid ThirdId)> SeedMatchingQuiz()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        var questionId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Biology",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Match each term to its meaning.",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                        new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                        new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
                     ])
             ]));
 

@@ -191,6 +191,11 @@ function createFieldset(
     return fieldset;
   }
 
+  if (question.type === 'matching') {
+    fieldset.append(createMatches(ownerDocument, question, answers));
+    return fieldset;
+  }
+
   const choices = ownerDocument.createElement('div');
   choices.className = 'choices';
   const stored = answers[question.id];
@@ -323,6 +328,84 @@ function hasBlockCode(segments: PromptSegment[]): boolean {
 
 function hasInlineCode(segments: PromptSegment[]): boolean {
   return segments.some((segment) => segment.kind === 'inline');
+}
+
+function createMatches(
+  ownerDocument: globalThis.Document,
+  question: Question,
+  answers: AnswerMap,
+): HTMLDivElement {
+  const list = ownerDocument.createElement('div');
+  list.className = 'matches';
+
+  const stored = answers[question.id];
+  const selected =
+    Array.isArray(stored) && stored.length === question.terms.length
+      ? stored
+      : question.terms.map(() => '');
+
+  const selects: HTMLSelectElement[] = [];
+  for (const [index, term] of question.terms.entries()) {
+    const row = ownerDocument.createElement('label');
+    row.className = 'match';
+
+    const termText = ownerDocument.createElement('span');
+    termText.className = 'match-term';
+    termText.textContent = term;
+
+    const select = ownerDocument.createElement('select');
+    select.name = `${fieldName(question)}:${String(index)}`;
+    select.setAttribute('aria-label', `Meaning for ${term}`);
+    selects.push(select);
+    row.append(termText, select);
+    list.append(row);
+  }
+
+  const syncOptions = (): void => {
+    fillMatchingOptions(
+      selects,
+      question.choices,
+      selects.map((select) => select.value),
+    );
+  };
+
+  fillMatchingOptions(selects, question.choices, selected);
+  for (const select of selects) {
+    select.addEventListener('change', syncOptions);
+  }
+
+  return list;
+}
+
+function fillMatchingOptions(
+  selects: HTMLSelectElement[],
+  choices: Choice[],
+  selected: string[],
+): void {
+  const used = new Set(selected.filter((id) => id.length > 0));
+  for (const [index, select] of selects.entries()) {
+    const current = selected[index] ?? '';
+    const ownerDocument = select.ownerDocument;
+    select.replaceChildren();
+
+    const blank = ownerDocument.createElement('option');
+    blank.value = '';
+    blank.textContent = 'Choose…';
+    select.append(blank);
+
+    for (const choice of choices) {
+      if (choice.id !== current && used.has(choice.id)) {
+        continue;
+      }
+
+      const option = ownerDocument.createElement('option');
+      option.value = choice.id;
+      option.textContent = choice.text;
+      select.append(option);
+    }
+
+    select.value = current;
+  }
 }
 
 function createSteps(
@@ -812,6 +895,22 @@ function mergeVisibleAnswer(
 }
 
 function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerValue | undefined {
+  if (question.type === 'matching') {
+    const fieldset = form.querySelector(`[data-question-id="${cssEscape(question.id)}"]`);
+    if (!(fieldset instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    const values = [...fieldset.querySelectorAll('select')].map((select) =>
+      select instanceof HTMLSelectElement ? select.value : '',
+    );
+    if (values.length === 0 || values.every((id) => id.length === 0)) {
+      return undefined;
+    }
+
+    return values;
+  }
+
   if (question.type === 'order') {
     const fieldset = form.querySelector(`[data-question-id="${cssEscape(question.id)}"]`);
     if (!(fieldset instanceof HTMLElement)) {
@@ -902,7 +1001,9 @@ function toSubmission(document: TestDocument, answers: AnswerMap): { answers: un
         };
       }
 
-      const choiceIds = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+      const rawIds = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+      const choiceIds =
+        question.type === 'matching' ? rawIds.filter((id) => id.length > 0) : rawIds;
       return { questionId: question.id, choiceIds };
     }),
   };

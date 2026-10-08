@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import matchingJson from '../fixtures/matching-document.json';
 import mixedJson from '../fixtures/mixed-document.json';
 import sampleJson from '../fixtures/sample-document.json';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
@@ -8,6 +9,7 @@ import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
 const sample = parseTestDocument(sampleJson);
 const mixed = parseTestDocument(mixedJson);
+const matching = parseTestDocument(matchingJson);
 const firstSampleQuestion = sample.questions[0]!;
 const secondSampleQuestion = sample.questions[1]!;
 const firstSampleChoice = firstSampleQuestion.choices[1]!;
@@ -483,6 +485,102 @@ describe('stepindev-player', () => {
     expect(stepIds(player)).toEqual(['a', 'b', 'c']);
   });
 
+  it('does not seed a matching answer', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+
+    const selects = matchingSelects(player);
+    expect(selects).toHaveLength(3);
+    expect(selects.map((select) => select.value)).toEqual(['', '', '']);
+    expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
+    expect(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)).toBeNull();
+  });
+
+  it('hides a used matching meaning from the other lists', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+
+    const selects = matchingSelects(player);
+    selects[0]!.value = 'a';
+    selects[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(optionValues(selects[0]!)).toContain('a');
+    expect(optionValues(selects[1]!)).not.toContain('a');
+    expect(optionValues(selects[2]!)).not.toContain('a');
+    expect(
+      JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
+    ).toEqual({
+      'q-match': { type: 'matching', value: ['a', '', ''] },
+    });
+  });
+
+  it('restores a partial matching answer', async () => {
+    seedOrder(matching);
+    localStorage.setItem(
+      `stepindev.player.answers:${matching.id}:${matching.version}`,
+      JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', 'c'] } }),
+    );
+
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+    expect(matchingSelects(player).map((select) => select.value)).toEqual(['a', '', 'c']);
+    expect(optionValues(matchingSelects(player)[1]!)).not.toContain('a');
+    expect(optionValues(matchingSelects(player)[1]!)).not.toContain('c');
+  });
+
+  it('submits matching meaning ids in term order', async () => {
+    seedOrder(matching);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/matching');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { answers: Array<{ choiceIds?: string[] }> };
+        expect(body.answers[0]?.choiceIds).toEqual(['a', 'b', 'c']);
+        return new Response(
+          JSON.stringify({
+            correct: 1,
+            total: 1,
+            questions: [{ questionId: 'q-match', isCorrect: true }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(String(input)).toBe('/api/quizzes/matching');
+      return new Response(JSON.stringify(matching), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('select') instanceof HTMLSelectElement);
+      const selects = matchingSelects(player);
+      selects[0]!.value = 'a';
+      selects[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+      selects[1]!.value = 'b';
+      selects[1]!.dispatchEvent(new Event('change', { bubbles: true }));
+      selects[2]!.value = 'c';
+      selects[2]!.dispatchEvent(new Event('change', { bubbles: true }));
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(() =>
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored 1 of 1'),
+      );
+      expect(
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${matching.questions[0]!.id}"]`)
+          ?.classList.contains('correct'),
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('posts answers and shows the score', async () => {
     seedOrder(sample);
     const player = document.createElement(PLAYER_TAG);
@@ -590,6 +688,74 @@ describe('parseTestDocument', () => {
     ).toThrow(/at least three choices/);
   });
 
+  it('accepts matching questions with three to five pairs', () => {
+    expect(matching.questions[0]?.type).toBe('matching');
+    expect(matching.questions[0]?.terms).toEqual([
+      'photosynthesis',
+      'respiration',
+      'transpiration',
+    ]);
+    expect(matching.questions[0]?.choices).toHaveLength(3);
+  });
+
+  it('rejects matching questions with fewer than three pairs', () => {
+    expect(() =>
+      parseTestDocument({
+        ...matchingDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Match each term to its meaning.',
+            type: 'matching',
+            terms: ['one', 'two'],
+            choices: [
+              { id: 'a', text: '1' },
+              { id: 'b', text: '2' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/at least three pairs/);
+  });
+
+  it('rejects matching questions with more than five pairs', () => {
+    expect(() =>
+      parseTestDocument({
+        ...matchingDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Match each term to its meaning.',
+            type: 'matching',
+            terms: ['one', 'two', 'three', 'four', 'five', 'six'],
+            choices: [
+              { id: 'a', text: '1' },
+              { id: 'b', text: '2' },
+              { id: 'c', text: '3' },
+              { id: 'd', text: '4' },
+              { id: 'e', text: '5' },
+              { id: 'f', text: '6' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/at most five pairs/);
+  });
+
+  it('rejects terms on choice questions', () => {
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [
+          {
+            ...firstSampleQuestion,
+            terms: ['not for this type'],
+          },
+        ],
+      }),
+    ).toThrow(/must not include terms/);
+  });
+
   it('rejects choices on open-text questions', () => {
     expect(() =>
       parseTestDocument({
@@ -621,6 +787,18 @@ async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void
 
   throw new Error('Timed out waiting for player to render.');
 }
+
+function matchingSelects(player: HTMLElement): HTMLSelectElement[] {
+  return [...(player.shadowRoot?.querySelectorAll('select') ?? [])].filter(
+    (element): element is HTMLSelectElement => element instanceof HTMLSelectElement,
+  );
+}
+
+function optionValues(select: HTMLSelectElement): string[] {
+  return [...select.options].map((option) => option.value).filter((value) => value.length > 0);
+}
+
+const matchingDocumentJson = matchingJson;
 
 const orderDocumentJson = {
   formatVersion: 1,

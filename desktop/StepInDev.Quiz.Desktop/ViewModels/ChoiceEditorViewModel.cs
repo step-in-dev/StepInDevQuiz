@@ -6,12 +6,18 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class ChoiceEditorViewModel : ViewModelBase
 {
-    private ChoiceEditorViewModel(QuestionEditorViewModel question, Guid id, string text, bool isCorrect)
+    private ChoiceEditorViewModel(
+        QuestionEditorViewModel question,
+        Guid id,
+        string text,
+        bool isCorrect,
+        string match)
     {
         Question = question;
         Id = id;
         Text = text;
         IsCorrect = isCorrect;
+        Match = match;
     }
 
     public QuestionEditorViewModel Question { get; }
@@ -20,30 +26,36 @@ public partial class ChoiceEditorViewModel : ViewModelBase
 
     public string RadioGroupName => Question.IsSingleChoice ? Question.GroupName : Id.ToString("N");
 
+    public string TextPlaceholder => Question.IsMatching ? "Term" : "Choice text";
+
     [ObservableProperty]
     public partial string Text { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Match { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsCorrect { get; set; }
 
     public static ChoiceEditorViewModel CreateNew(QuestionEditorViewModel question)
     {
-        return new ChoiceEditorViewModel(question, Guid.NewGuid(), string.Empty, false);
+        return new ChoiceEditorViewModel(question, Guid.NewGuid(), string.Empty, false, string.Empty);
     }
 
     public static ChoiceEditorViewModel FromDraft(QuestionEditorViewModel question, ChoiceDraft draft)
     {
-        return new ChoiceEditorViewModel(question, draft.Id, draft.Text, draft.IsCorrect);
+        return new ChoiceEditorViewModel(question, draft.Id, draft.Text, draft.IsCorrect, draft.Match);
     }
 
     public ChoiceDraft ToDraft()
     {
-        return new ChoiceDraft(Id, Text ?? string.Empty, IsCorrect);
+        return new ChoiceDraft(Id, Text ?? string.Empty, IsCorrect, Match ?? string.Empty);
     }
 
     internal void NotifyRadioGroupNameChanged()
     {
         OnPropertyChanged(nameof(RadioGroupName));
+        OnPropertyChanged(nameof(TextPlaceholder));
     }
 
     partial void OnIsCorrectChanged(bool value)

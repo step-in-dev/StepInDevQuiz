@@ -196,6 +196,57 @@ public sealed class QuizDraftServiceTests
     }
 
     [Test]
+    public async Task SaveAndGet_RoundTripMatchingPairs()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var questionId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+        var draft = new QuizDraft(
+            id,
+            "Biology",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Match each term to its meaning.",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                        new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                        new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                    ])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Id), Is.EqualTo(new[] { firstId, secondId, thirdId }));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Text), Is.EqualTo(new[]
+        {
+            "photosynthesis",
+            "respiration",
+            "transpiration"
+        }));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Match), Is.EqualTo(new[]
+        {
+            "plants make food from light",
+            "cells release energy",
+            "water leaves the plant"
+        }));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+        Assert.That(loaded.Questions[0].AcceptedAnswer, Is.Empty);
+    }
+
+    [Test]
     public async Task SaveAndGet_RoundTripOpenTextEmptyAcceptedAnswer()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));

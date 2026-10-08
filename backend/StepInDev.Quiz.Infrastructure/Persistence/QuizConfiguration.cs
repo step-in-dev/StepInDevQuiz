@@ -57,6 +57,7 @@ public sealed class ChoiceConfiguration : IEntityTypeConfiguration<Choice>
         builder.ToTable("Choices");
         builder.HasKey(choice => choice.Id);
         builder.Property(choice => choice.Text).IsRequired();
+        builder.Property(choice => choice.Match).IsRequired();
         builder.Property(choice => choice.IsCorrect).IsRequired();
         builder.Property(choice => choice.Order).IsRequired();
         builder.HasIndex("QuestionId", nameof(Choice.Order));

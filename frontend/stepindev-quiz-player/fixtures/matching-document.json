@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "id": "matching-quiz",
+  "version": 1,
+  "title": "Matching",
+  "questions": [
+    {
+      "id": "q-match",
+      "prompt": "Match each term to its meaning.",
+      "type": "matching",
+      "terms": ["photosynthesis", "respiration", "transpiration"],
+      "choices": [
+        { "id": "a", "text": "plants make food from light" },
+        { "id": "b", "text": "cells release energy" },
+        { "id": "c", "text": "water leaves the plant" }
+      ]
+    }
+  ]
+}

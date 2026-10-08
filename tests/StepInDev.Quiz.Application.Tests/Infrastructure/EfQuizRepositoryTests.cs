@@ -171,4 +171,66 @@ public sealed class EfQuizRepositoryTests
             Assert.That(loaded.Questions[0].Choices, Is.Empty);
         }
     }
+
+    [Test]
+    public async Task Save_PersistsMatchingPairsOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid id;
+        var questionId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            id = await service.Create();
+        }
+
+        time.UtcNow = time.UtcNow.AddMinutes(5);
+        var draft = new QuizDraft(
+            id,
+            "Biology",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Match each term to its meaning.",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                        new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                        new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                    ])
+            ]);
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            await service.Save(draft);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new QuizDraftService(new EfQuizRepository(db), time);
+            var loaded = await service.GetById(id);
+            Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+            Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
+            Assert.That(loaded.Questions[0].Choices[0].Text, Is.EqualTo("photosynthesis"));
+            Assert.That(loaded.Questions[0].Choices[0].Match, Is.EqualTo("plants make food from light"));
+            Assert.That(loaded.Questions[0].Choices[1].Match, Is.EqualTo("cells release energy"));
+            Assert.That(loaded.Questions[0].Choices[2].Match, Is.EqualTo("water leaves the plant"));
+        }
+    }
 }
