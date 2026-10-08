@@ -597,17 +597,18 @@ function previewStepGap(list: HTMLElement, drag: StepDrag, pointerY: number): vo
   const probeY = pointerY - drag.grabOffsetY + drag.height / 2;
   const hold = resolveGap(probeY, rects, currentGap, drag.gapHold);
   drag.gapHold = hold;
-  if (hold.gap === currentGap) {
+  const destination = hold?.gap ?? currentGap;
+  if (destination === currentGap) {
     return;
   }
 
   flipOthers(others, () => {
-    if (hold.gap >= others.length) {
+    if (destination >= others.length) {
       list.append(placeholder);
       return;
     }
 
-    list.insertBefore(placeholder, others[hold.gap]!);
+    list.insertBefore(placeholder, others[destination]!);
   });
   refreshPreviewPositions(list, drag.row, placeholder);
 }

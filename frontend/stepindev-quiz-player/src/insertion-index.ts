@@ -3,30 +3,6 @@ export interface RowRect {
   bottom: number;
 }
 
-export function insertionIndex(
-  pointerY: number,
-  rowRects: readonly RowRect[],
-  draggedIndex: number,
-): number {
-  let destination = draggedIndex;
-  for (let index = 0; index < rowRects.length; index += 1) {
-    if (index === draggedIndex) {
-      continue;
-    }
-
-    const rect = rowRects[index]!;
-    const mid = (rect.top + rect.bottom) / 2;
-    if (pointerY < mid) {
-      destination = index > draggedIndex ? index - 1 : index;
-      break;
-    }
-
-    destination = index > draggedIndex ? index : index + 1;
-  }
-
-  return destination;
-}
-
 // How far before a neighbor the dragged card's center may open the gap, as a fraction of that row's height.
 const APPROACH_FRACTION = 0.35;
 
@@ -37,7 +13,7 @@ const REVERSE_HOLD_PX = 12;
 export interface GapHold {
   gap: number;
   centerY: number;
-  direction: -1 | 0 | 1;
+  direction: -1 | 1;
 }
 
 export function gapIndex(
@@ -68,13 +44,12 @@ export function resolveGap(
   otherRects: readonly RowRect[],
   currentGap: number,
   hold: GapHold | null,
-): GapHold {
+): GapHold | null {
   const eager = gapIndex(probeY, otherRects, currentGap);
   if (hold && eager !== hold.gap) {
     const direction = (eager > hold.gap ? 1 : -1) as -1 | 1;
-    const reversed = hold.direction !== 0 && direction !== hold.direction;
     const reversedTravel = hold.direction > 0 ? hold.centerY - probeY : probeY - hold.centerY;
-    if (reversed && reversedTravel < REVERSE_HOLD_PX) {
+    if (direction !== hold.direction && reversedTravel < REVERSE_HOLD_PX) {
       return hold;
     }
   }
@@ -89,7 +64,7 @@ export function resolveGap(
       return { ...hold, centerY: probeY };
     }
 
-    return hold ?? { gap: currentGap, centerY: probeY, direction: 0 };
+    return hold;
   }
 
   return {

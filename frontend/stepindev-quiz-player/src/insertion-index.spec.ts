@@ -1,35 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  gapIndex,
-  insertionIndex,
-  resolveGap,
-  type GapHold,
-  type RowRect,
-} from './insertion-index';
-
-const stacked = [
-  { top: 0, bottom: 40 },
-  { top: 50, bottom: 90 },
-  { top: 100, bottom: 140 },
-];
-
-describe('insertionIndex', () => {
-  it('inserts before a row when the pointer is in its upper half', () => {
-    expect(insertionIndex(10, stacked, 2)).toBe(0);
-    expect(insertionIndex(55, stacked, 0)).toBe(0);
-  });
-
-  it('inserts after a row when the pointer is in its lower half', () => {
-    expect(insertionIndex(30, stacked, 2)).toBe(1);
-    expect(insertionIndex(80, stacked, 0)).toBe(1);
-  });
-
-  it('ignores the dragged row when choosing a drop position', () => {
-    expect(insertionIndex(70, stacked, 1)).toBe(1);
-    expect(insertionIndex(10, stacked, 0)).toBe(0);
-    expect(insertionIndex(130, stacked, 2)).toBe(2);
-  });
-});
+import { gapIndex, resolveGap, type GapHold, type RowRect } from './insertion-index';
 
 describe('gapIndex', () => {
   const rowGap = 10;
@@ -61,15 +31,20 @@ describe('resolveGap', () => {
   const rowGap = 10;
   const rowHeight = 40;
 
+  it('keeps the starting gap until the card reaches a neighbor', () => {
+    const rects = placeRows([rowHeight, rowHeight], rowGap, rowHeight, 0);
+    expect(resolveGap(rowHeight / 2, rects, 0, null)).toBeNull();
+  });
+
   it('keeps the new gap when the neighbor slides under the card', () => {
     const before = placeRows([rowHeight, rowHeight], rowGap, rowHeight, 0);
     const probe = before[0]!.top - 1;
     const moved = resolveGap(probe, before, 0, null);
-    expect(moved.gap).toBe(1);
+    expect(moved?.gap).toBe(1);
 
     const after = placeRows([rowHeight, rowHeight], rowGap, rowHeight, 1);
     expect(gapIndex(probe, after, 1)).toBe(0);
-    expect(resolveGap(probe, after, 1, moved).gap).toBe(1);
+    expect(resolveGap(probe, after, 1, moved)?.gap).toBe(1);
   });
 
   it('allows a real reversal after the card travels back', () => {
@@ -78,7 +53,7 @@ describe('resolveGap', () => {
     const moved = resolveGap(probe, before, 0, null);
     const after = placeRows([rowHeight, rowHeight], rowGap, rowHeight, 1);
     const pulledBack = probe - 12;
-    expect(resolveGap(pulledBack, after, 1, moved).gap).toBe(0);
+    expect(resolveGap(pulledBack, after, 1, moved)?.gap).toBe(0);
   });
 
   it('does not oscillate while the pointer moves in one direction', () => {
@@ -144,13 +119,14 @@ function sweep(
   while (direction > 0 ? probe <= end : probe >= end) {
     const rects = placeRows(rowHeights, rowGap, draggedHeight, gap);
     hold = resolveGap(probe, rects, gap, hold);
+    const next = hold?.gap ?? gap;
     if (direction > 0) {
-      expect(hold.gap).toBeGreaterThanOrEqual(gap);
+      expect(next).toBeGreaterThanOrEqual(gap);
     } else {
-      expect(hold.gap).toBeLessThanOrEqual(gap);
+      expect(next).toBeLessThanOrEqual(gap);
     }
 
-    gap = hold.gap;
+    gap = next;
     probe += direction;
   }
 
