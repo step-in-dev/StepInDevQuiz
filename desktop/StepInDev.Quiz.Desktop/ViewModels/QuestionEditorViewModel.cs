@@ -10,13 +10,29 @@ public sealed record QuestionTypeOption(QuestionType Type, string Label);
 
 public partial class QuestionEditorViewModel : ViewModelBase
 {
-    private QuestionEditorViewModel(QuizEditorViewModel editor, Guid id, string prompt, QuestionType type, string acceptedAnswer)
+    private QuestionEditorViewModel(
+        QuizEditorViewModel editor,
+        Guid id,
+        string prompt,
+        QuestionType type,
+        string acceptedAnswer,
+        IReadOnlyList<ChoiceDraft> choices)
     {
         Editor = editor;
         Id = id;
         GroupName = id.ToString("N");
         Prompt = prompt;
+        if (type != QuestionType.OpenText)
+        {
+            AddChoices(choices);
+        }
+
         Type = type;
+        if (type == QuestionType.OpenText)
+        {
+            AddChoices(choices);
+        }
+
         AcceptedAnswer = acceptedAnswer;
     }
 
@@ -78,7 +94,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public static QuestionEditorViewModel CreateNew(QuizEditorViewModel editor)
     {
-        var question = new QuestionEditorViewModel(editor, Guid.NewGuid(), string.Empty, QuestionType.SingleChoice, string.Empty);
+        var question = new QuestionEditorViewModel(
+            editor,
+            Guid.NewGuid(),
+            string.Empty,
+            QuestionType.SingleChoice,
+            string.Empty,
+            []);
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         return question;
@@ -86,13 +108,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public static QuestionEditorViewModel FromDraft(QuizEditorViewModel editor, QuestionDraft draft)
     {
-        var question = new QuestionEditorViewModel(editor, draft.Id, draft.Prompt, draft.Type, draft.AcceptedAnswer);
-        foreach (var choice in draft.Choices)
-        {
-            question.Choices.Add(ChoiceEditorViewModel.FromDraft(question, choice));
-        }
-
-        return question;
+        return new QuestionEditorViewModel(
+            editor,
+            draft.Id,
+            draft.Prompt,
+            draft.Type,
+            draft.AcceptedAnswer,
+            draft.Choices);
     }
 
     public QuestionDraft ToDraft()
@@ -201,6 +223,14 @@ public partial class QuestionEditorViewModel : ViewModelBase
             {
                 choice.IsCorrect = false;
             }
+        }
+    }
+
+    private void AddChoices(IReadOnlyList<ChoiceDraft> choices)
+    {
+        foreach (var choice in choices)
+        {
+            Choices.Add(ChoiceEditorViewModel.FromDraft(this, choice));
         }
     }
 
