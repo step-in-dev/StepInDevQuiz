@@ -14,6 +14,12 @@ export const playerStyles = `
   padding: 1.5rem 1.1rem 2.25rem;
 }
 
+@media (max-width: 40rem) {
+  .player {
+    padding-inline: 4px;
+  }
+}
+
 h1 {
   font-size: 1.55rem;
   font-weight: 650;
