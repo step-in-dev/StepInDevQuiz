@@ -66,6 +66,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
         Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("order steps"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Wrap the whole fragment"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not leave those fragments unmarked"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("a[i] mod x = 0"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not wrap a whole sentence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
         Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
