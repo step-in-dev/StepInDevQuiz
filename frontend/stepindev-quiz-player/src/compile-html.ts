@@ -18,6 +18,13 @@ export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Q
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
+    <style>
+      html, body {
+        margin: 0;
+        min-height: 100vh;
+        background: #f3f6f9;
+      }
+    </style>
   </head>
   <body>
     <script type="application/json" id="${TEST_DOCUMENT_SCRIPT_ID}">${TEST_DOCUMENT_PLACEHOLDER}</script>

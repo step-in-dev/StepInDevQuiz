@@ -56,17 +56,24 @@ internal static class StudentPages
     public static string Take(Guid id, string playerVersion)
     {
         var version = HtmlEncoder.Default.Encode(playerVersion);
-        return $"""
+        return $$"""
             <!doctype html>
             <html lang="en">
               <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>StepInDev Quiz</title>
+                <style>
+                  html, body {
+                    margin: 0;
+                    min-height: 100vh;
+                    background: #f3f6f9;
+                  }
+                </style>
               </head>
               <body>
-                <stepindev-player src="/api/quizzes/{id}"></stepindev-player>
-                <script src="/player.iife.js?v={version}"></script>
+                <stepindev-player src="/api/quizzes/{{id}}"></stepindev-player>
+                <script src="/player.iife.js?v={{version}}"></script>
               </body>
             </html>
             """;
