@@ -3,21 +3,21 @@
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
         x:Class="StepInDev.Quiz.Desktop.Views.LlmSettingsWindow"
         x:DataType="vm:LlmSettingsViewModel"
-        Title="LLM settings"
+        Title="Настройки модели"
         Width="560"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
     <StackPanel Margin="16" Spacing="8">
-        <TextBlock Text="Provider URL"
+        <TextBlock Text="Адрес провайдера"
                    TextWrapping="Wrap" />
         <TextBox Text="{Binding BaseUrl}"
                  PlaceholderText="https://api.deepseek.com" />
-        <TextBlock Text="API key" />
+        <TextBlock Text="Ключ API" />
         <TextBox Text="{Binding ApiKey}"
                  PasswordChar="•"
-                 PlaceholderText="API key" />
-        <TextBlock Text="Model" />
+                 PlaceholderText="Ключ API" />
+        <TextBlock Text="Модель" />
         <TextBox Text="{Binding Model}"
                  PlaceholderText="deepseek-flash" />
         <TextBlock Text="{Binding Status}"
@@ -26,9 +26,9 @@
                     Spacing="8"
                     HorizontalAlignment="Right"
                     Margin="0,8,0,0">
-            <Button Content="Cancel"
+            <Button Content="Отмена"
                     Command="{Binding CancelCommand}" />
-            <Button Content="Save"
+            <Button Content="Сохранить"
                     Command="{Binding SaveCommand}" />
         </StackPanel>
     </StackPanel>

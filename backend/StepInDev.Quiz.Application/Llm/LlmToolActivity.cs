@@ -6,8 +6,8 @@ public sealed record LlmToolActivity(string Name, string Detail)
 {
     public string DisplayText =>
         string.IsNullOrWhiteSpace(Detail)
-            ? $"Using {Name}"
-            : $"Using {Name} {Detail}";
+            ? $"Вызов {Name}"
+            : $"Вызов {Name} {Detail}";
 
     public static LlmToolActivity FromCall(string name, string argumentsJson)
     {

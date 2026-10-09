@@ -7,7 +7,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="StepInDev Quiz Desktop"
+        Title="StepInDev Quiz"
         Width="960"
         Height="720">
 
@@ -19,7 +19,7 @@
         <StackPanel DockPanel.Dock="Top"
                     Margin="16,12"
                     Spacing="4">
-            <TextBlock Text="StepInDev Quiz Desktop"
+            <TextBlock Text="StepInDev Quiz"
                        FontSize="18" />
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="{Binding HostStatus}"
@@ -27,7 +27,7 @@
                 <TextBox Text="{Binding ListenUrl}"
                          IsReadOnly="True"
                          MinWidth="280"
-                         PlaceholderText="Listen URL" />
+                         PlaceholderText="Адрес" />
             </StackPanel>
         </StackPanel>
 

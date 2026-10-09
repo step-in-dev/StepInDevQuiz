@@ -26,7 +26,7 @@ public partial class ChoiceEditorViewModel : ViewModelBase
 
     public string RadioGroupName => Question.IsSingleChoice ? Question.GroupName : Id.ToString("N");
 
-    public string TextPlaceholder => Question.IsMatching ? "Term" : "Choice text";
+    public string TextPlaceholder => Question.IsMatching ? "Термин" : "Текст варианта";
 
     [ObservableProperty]
     public partial string Text { get; set; } = string.Empty;

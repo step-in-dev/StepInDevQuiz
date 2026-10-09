@@ -41,13 +41,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var configured = settings.Normalized();
         if (!configured.IsConfigured)
         {
-            throw new QuizGenerationException("Set the LLM provider URL, API key, and model in Settings.");
+            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
         }
 
         if (!Uri.TryCreate(configured.BaseUrl, UriKind.Absolute, out var endpoint)
             || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
         {
-            throw new QuizGenerationException("The LLM provider URL is not valid.");
+            throw new QuizGenerationException("Адрес провайдера некорректен.");
         }
 
         var clientOptions = new OpenAIClientOptions
@@ -203,7 +203,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                     cancellationToken));
         }
 
-        throw new QuizGenerationException("The model used too many tool calls before returning the quiz.");
+        throw new QuizGenerationException("Модель сделала слишком много вызовов инструментов и не вернула тест.");
     }
 
     private async Task<ChatCompletion> CompleteTurnWithRetryAsync(
@@ -274,7 +274,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
         if (completion.FinishReason == ChatFinishReason.Length)
         {
-            throw new QuizGenerationException("The model response was cut off before the quiz JSON was complete.");
+            throw new QuizGenerationException("Ответ модели оборвался до полного JSON теста.");
         }
 
         _requestLog.RecordTurn(
@@ -329,7 +329,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var text = ExtractText(completion);
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new QuizGenerationException("The model returned an empty response.");
+            throw new QuizGenerationException("Модель вернула пустой ответ.");
         }
 
         return text;
@@ -426,7 +426,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private static QuizGenerationException ToolsUnsupported(Exception exception)
     {
         return new QuizGenerationException(
-            "This LLM provider does not support tools. Choose a model that supports function calling, or generate without a materials folder.",
+            "Этот провайдер не поддерживает инструменты. Выберите модель с вызовом функций или генерируйте без папки с материалами.",
             exception);
     }
 
@@ -440,17 +440,17 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         if (exception is ClientResultException client)
         {
             var detail = string.IsNullOrWhiteSpace(client.Message)
-                ? "The LLM provider rejected the request."
+                ? "Провайдер отклонил запрос."
                 : client.Message;
             return new QuizGenerationException(detail, client);
         }
 
         if (exception is TimeoutException or TaskCanceledException)
         {
-            return new QuizGenerationException("The LLM provider timed out.", exception);
+            return new QuizGenerationException("Провайдер не ответил вовремя.", exception);
         }
 
-        return new QuizGenerationException("The LLM provider request failed.", exception);
+        return new QuizGenerationException("Запрос к провайдеру не выполнен.", exception);
     }
 
     private static bool ShouldRetryWithoutProviderExtras(ClientResultException exception)

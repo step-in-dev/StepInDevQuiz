@@ -17,7 +17,7 @@ public sealed class QuizHasNoQuestionsException : Exception
     }
 
     public QuizHasNoQuestionsException(Guid quizId)
-        : base($"Quiz '{quizId}' has no questions.")
+        : base($"В тесте «{quizId}» нет вопросов.")
     {
         QuizId = quizId;
     }

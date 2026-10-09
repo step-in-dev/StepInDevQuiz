@@ -6,17 +6,17 @@
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Spacing="8">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Back"
+                <Button Content="Назад"
                         Command="{Binding BackCommand}" />
-                <Button Content="Save"
+                <Button Content="Сохранить"
                         Command="{Binding SaveCommand}" />
                 <TextBlock Text="{Binding Status}"
                            VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Text="Title" />
+            <TextBlock Text="Название" />
             <TextBox Text="{Binding Title}"
-                     PlaceholderText="Quiz title" />
-            <Button Content="Add question"
+                     PlaceholderText="Название теста" />
+            <Button Content="Добавить вопрос"
                     Command="{Binding AddQuestionCommand}"
                     HorizontalAlignment="Left" />
         </StackPanel>
@@ -38,25 +38,25 @@
                                 CornerRadius="4">
                             <StackPanel Spacing="8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="Question"
+                                    <TextBlock Text="Вопрос"
                                                VerticalAlignment="Center"
                                                FontWeight="SemiBold" />
-                                    <Button Content="Up"
+                                    <Button Content="Выше"
                                             Command="{Binding Editor.MoveQuestionUpCommand}"
                                             CommandParameter="{Binding}" />
-                                    <Button Content="Down"
+                                    <Button Content="Ниже"
                                             Command="{Binding Editor.MoveQuestionDownCommand}"
                                             CommandParameter="{Binding}" />
-                                    <Button Content="Remove"
+                                    <Button Content="Удалить"
                                             Command="{Binding Editor.RemoveQuestionCommand}"
                                             CommandParameter="{Binding}" />
                                 </StackPanel>
-                                <TextBlock Text="Prompt" />
+                                <TextBlock Text="Формулировка" />
                                 <TextBox Text="{Binding Prompt}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          MinHeight="48" />
-                                <TextBlock Text="Type" />
+                                <TextBlock Text="Тип" />
                                 <ComboBox ItemsSource="{Binding TypeOptions}"
                                           SelectedItem="{Binding SelectedTypeOption}"
                                           HorizontalAlignment="Left"
@@ -67,11 +67,11 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <TextBlock Text="Choices"
+                                <TextBlock Text="Варианты"
                                            IsVisible="{Binding IsChoiceQuestion}" />
-                                <TextBlock Text="Steps"
+                                <TextBlock Text="Шаги"
                                            IsVisible="{Binding IsOrder}" />
-                                <TextBlock Text="Pairs"
+                                <TextBlock Text="Пары"
                                            IsVisible="{Binding IsMatching}" />
                                 <ItemsControl ItemsSource="{Binding Choices}"
                                               IsVisible="{Binding HasChoices}">
@@ -101,45 +101,45 @@
                                                              Grid.ColumnSpan="{Binding Question.TextColumnSpan}" />
                                                     <TextBox Grid.Column="1"
                                                              Text="{Binding Match}"
-                                                             PlaceholderText="Meaning"
+                                                             PlaceholderText="Значение"
                                                              IsVisible="{Binding Question.IsMatching}" />
                                                 </Grid>
                                                 <Button Grid.Column="2"
-                                                        Content="Up"
+                                                        Content="Выше"
                                                         Command="{Binding Question.MoveChoiceUpCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Grid.Column="3"
-                                                        Content="Down"
+                                                        Content="Ниже"
                                                         Command="{Binding Question.MoveChoiceDownCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Grid.Column="4"
-                                                        Content="Remove"
+                                                        Content="Удалить"
                                                         Command="{Binding Question.RemoveChoiceCommand}"
                                                         CommandParameter="{Binding}" />
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button Content="Add choice"
+                                <Button Content="Добавить вариант"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding IsChoiceQuestion}"
                                         HorizontalAlignment="Left" />
-                                <Button Content="Add step"
+                                <Button Content="Добавить шаг"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding IsOrder}"
                                         HorizontalAlignment="Left" />
-                                <Button Content="Add pair"
+                                <Button Content="Добавить пару"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding CanAddMatchingPair}"
                                         HorizontalAlignment="Left" />
-                                <TextBlock Text="Accepted answer"
+                                <TextBlock Text="Верный ответ"
                                            IsVisible="{Binding IsOpenText}" />
                                 <TextBox Text="{Binding AcceptedAnswer}"
                                          IsVisible="{Binding IsOpenText}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          MinHeight="48"
-                                         PlaceholderText="Accepted answer" />
+                                         PlaceholderText="Верный ответ" />
                             </StackPanel>
                         </Border>
                     </DataTemplate>

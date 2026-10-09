@@ -29,27 +29,27 @@ export interface TestDocument {
 
 export function parseTestDocument(value: unknown): TestDocument {
   if (!isRecord(value)) {
-    throw new Error('Test document must be an object.');
+    throw new Error('Документ теста должен быть объектом.');
   }
 
   if (value.formatVersion !== TEST_DOCUMENT_FORMAT_VERSION) {
-    throw new Error(`Unsupported test document formatVersion: ${String(value.formatVersion)}.`);
+    throw new Error(`Неподдерживаемый formatVersion документа теста: ${String(value.formatVersion)}.`);
   }
 
   if (typeof value.id !== 'string' || value.id.length === 0) {
-    throw new Error('Test document id is required.');
+    throw new Error('Нужен идентификатор документа теста.');
   }
 
   if (typeof value.version !== 'number' || !Number.isInteger(value.version) || value.version < 1) {
-    throw new Error('Test document version must be a positive integer.');
+    throw new Error('Версия документа теста должна быть целым числом больше нуля.');
   }
 
   if (typeof value.title !== 'string' || value.title.length === 0) {
-    throw new Error('Test document title is required.');
+    throw new Error('Нужно название документа теста.');
   }
 
   if (!Array.isArray(value.questions) || value.questions.length === 0) {
-    throw new Error('Test document must include at least one question.');
+    throw new Error('В документе теста должен быть хотя бы один вопрос.');
   }
 
   return {
@@ -68,20 +68,20 @@ export function serializeTestDocument(document: TestDocument): string {
 
 function parseQuestion(value: unknown, index: number): Question {
   if (!isRecord(value)) {
-    throw new Error(`Question ${index} must be an object.`);
+    throw new Error(`Вопрос ${index} должен быть объектом.`);
   }
 
   if (typeof value.id !== 'string' || value.id.length === 0) {
-    throw new Error(`Question ${index} is missing id.`);
+    throw new Error(`У вопроса ${index} нет идентификатора.`);
   }
 
   if (typeof value.prompt !== 'string' || value.prompt.length === 0) {
-    throw new Error(`Question ${index} is missing prompt.`);
+    throw new Error(`У вопроса ${index} нет формулировки.`);
   }
 
   if (value.type === 'open-text') {
     if (Array.isArray(value.choices) && value.choices.length > 0) {
-      throw new Error(`Question ${index} must not include choices.`);
+      throw new Error(`Вопрос ${index} не должен содержать варианты.`);
     }
 
     ensureNoTerms(value, index);
@@ -95,7 +95,7 @@ function parseQuestion(value: unknown, index: number): Question {
   }
 
   if (value.type === 'matching') {
-    const choices = parseChoices(value.choices, index, 3, 5, 'pairs');
+    const choices = parseChoices(value.choices, index, 3, 5, 'пар');
     const terms = parseTerms(value.terms, index, choices.length);
     return {
       id: value.id,
@@ -107,12 +107,12 @@ function parseQuestion(value: unknown, index: number): Question {
   }
 
   if (value.type !== 'single-choice' && value.type !== 'multiple-choice' && value.type !== 'order') {
-    throw new Error(`Question ${index} has unsupported type: ${String(value.type)}.`);
+    throw new Error(`У вопроса ${index} неподдерживаемый тип: ${String(value.type)}.`);
   }
 
   ensureNoTerms(value, index);
   const minimumChoices = value.type === 'order' ? 3 : 2;
-  const choices = parseChoices(value.choices, index, minimumChoices, undefined, 'choices');
+  const choices = parseChoices(value.choices, index, minimumChoices, undefined, 'вариантов');
 
   return {
     id: value.id,
@@ -132,12 +132,12 @@ function parseChoices(
 ): Choice[] {
   if (!Array.isArray(value) || value.length < minimum) {
     throw new Error(
-      `Question ${questionIndex} must include at least ${minimum === 3 ? 'three' : 'two'} ${noun}.`,
+      `Вопрос ${questionIndex} должен содержать не меньше ${minimum === 3 ? 'трёх' : 'двух'} ${noun}.`,
     );
   }
 
   if (maximum !== undefined && value.length > maximum) {
-    throw new Error(`Question ${questionIndex} must include at most five ${noun}.`);
+    throw new Error(`Вопрос ${questionIndex} должен содержать не больше пяти ${noun}.`);
   }
 
   return value.map((choice, choiceIndex) => parseChoice(choice, questionIndex, choiceIndex));
@@ -145,12 +145,12 @@ function parseChoices(
 
 function parseTerms(value: unknown, questionIndex: number, expectedLength: number): string[] {
   if (!Array.isArray(value) || value.length !== expectedLength) {
-    throw new Error(`Question ${questionIndex} must include one term for each pair.`);
+    throw new Error(`У вопроса ${questionIndex} для каждой пары должен быть термин.`);
   }
 
   return value.map((term, termIndex) => {
     if (typeof term !== 'string' || term.length === 0) {
-      throw new Error(`Question ${questionIndex} term ${termIndex} is missing text.`);
+      throw new Error(`У термина ${termIndex} вопроса ${questionIndex} нет текста.`);
     }
 
     return term;
@@ -159,21 +159,21 @@ function parseTerms(value: unknown, questionIndex: number, expectedLength: numbe
 
 function ensureNoTerms(value: Record<string, unknown>, index: number): void {
   if (Array.isArray(value.terms) && value.terms.length > 0) {
-    throw new Error(`Question ${index} must not include terms.`);
+    throw new Error(`Вопрос ${index} не должен содержать термины.`);
   }
 }
 
 function parseChoice(value: unknown, questionIndex: number, choiceIndex: number): Choice {
   if (!isRecord(value)) {
-    throw new Error(`Question ${questionIndex} choice ${choiceIndex} must be an object.`);
+    throw new Error(`Вариант ${choiceIndex} вопроса ${questionIndex} должен быть объектом.`);
   }
 
   if (typeof value.id !== 'string' || value.id.length === 0) {
-    throw new Error(`Question ${questionIndex} choice ${choiceIndex} is missing id.`);
+    throw new Error(`У варианта ${choiceIndex} вопроса ${questionIndex} нет идентификатора.`);
   }
 
   if (typeof value.text !== 'string' || value.text.length === 0) {
-    throw new Error(`Question ${questionIndex} choice ${choiceIndex} is missing text.`);
+    throw new Error(`У варианта ${choiceIndex} вопроса ${questionIndex} нет текста.`);
   }
 
   return { id: value.id, text: value.text };

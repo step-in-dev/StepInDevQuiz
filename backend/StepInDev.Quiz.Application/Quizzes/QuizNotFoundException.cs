@@ -17,7 +17,7 @@ public sealed class QuizNotFoundException : Exception
     }
 
     public QuizNotFoundException(Guid quizId)
-        : base($"Quiz '{quizId}' was not found.")
+        : base($"Тест «{quizId}» не найден.")
     {
         QuizId = quizId;
     }

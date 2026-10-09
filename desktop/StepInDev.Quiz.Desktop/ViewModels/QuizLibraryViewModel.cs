@@ -113,7 +113,7 @@ public partial class QuizLibraryViewModel : ViewModelBase
 
         if (string.IsNullOrWhiteSpace(_shell.ListenUrl))
         {
-            Status = "The local host is not running.";
+            Status = "Локальный сервер не запущен.";
             return;
         }
 

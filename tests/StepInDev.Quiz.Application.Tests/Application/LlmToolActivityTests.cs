@@ -21,9 +21,9 @@ public sealed class LlmToolActivityTests
     {
         Assert.That(
             LlmToolActivity.FromCall("list_files", "{}").DisplayText,
-            Is.EqualTo("Using list_files"));
+            Is.EqualTo("Вызов list_files"));
         Assert.That(
             LlmToolActivity.FromCall("list_files", """{"path":"notes"}""").DisplayText,
-            Is.EqualTo("Using list_files notes"));
+            Is.EqualTo("Вызов list_files notes"));
     }
 }

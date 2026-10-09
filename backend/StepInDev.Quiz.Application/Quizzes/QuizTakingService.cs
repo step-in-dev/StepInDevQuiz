@@ -13,7 +13,7 @@ public sealed class QuizTakingService : IQuizTakingService
     public const string OpenTextType = "open-text";
     public const string OrderType = "order";
     public const string MatchingType = "matching";
-    public const string UntitledTitle = "Untitled";
+    public const string UntitledTitle = "Без названия";
 
     private readonly IQuizRepository _repository;
 
@@ -160,7 +160,7 @@ public sealed class QuizTakingService : IQuizTakingService
             QuestionType.OpenText => OpenTextType,
             QuestionType.Order => OrderType,
             QuestionType.Matching => MatchingType,
-            _ => throw new InvalidQuizException($"Unsupported question type '{type}'.")
+            _ => throw new InvalidQuizException($"Неподдерживаемый тип вопроса «{type}».")
         };
     }
 

@@ -32,10 +32,10 @@ describe('stepindev-player', () => {
 
     const root = player.shadowRoot!;
     expect(root.querySelectorAll('fieldset')).toHaveLength(1);
-    expect(root.querySelector('.progress')?.textContent).toBe('Question 1 of 2');
+    expect(root.querySelector('.progress')?.textContent).toBe('Вопрос 1 из 2');
     expect((root.querySelector('.previous') as HTMLButtonElement | null)?.disabled).toBe(true);
     expect((root.querySelector('.next') as HTMLButtonElement | null)?.disabled).toBe(false);
-    expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Submit');
+    expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Отправить');
   });
 
   it('keeps line breaks in the prompt', async () => {
@@ -158,7 +158,7 @@ describe('stepindev-player', () => {
 
     (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
     await waitFor(
-      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 2 of 2',
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 2 из 2',
     );
     expect(
       player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`),
@@ -167,7 +167,7 @@ describe('stepindev-player', () => {
 
     (player.shadowRoot?.querySelector('.previous') as HTMLButtonElement).click();
     await waitFor(
-      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Question 1 of 2',
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 1 из 2',
     );
     expect(
       (
@@ -353,7 +353,7 @@ describe('stepindev-player', () => {
 
     await waitFor(() =>
       (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes(
-        'This runtime does not send results',
+        'не отправляет результаты',
       ),
     );
   });
@@ -412,11 +412,11 @@ describe('stepindev-player', () => {
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(stepIds(player)).toEqual(['b', 'a', 'c']);
       expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
-        'Select the sky, position 2 of 3',
+        'Select the sky, позиция 2 из 3',
       );
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(() =>
-        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored'),
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('Результат:'),
       );
     } finally {
       globalThis.fetch = originalFetch;
@@ -455,7 +455,7 @@ describe('stepindev-player', () => {
       'q-order': { type: 'order', value: ['b', 'a', 'c'] },
     });
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
-      'Select the sky, position 2 of 3',
+      'Select the sky, позиция 2 из 3',
     );
   });
 
@@ -508,7 +508,7 @@ describe('stepindev-player', () => {
     expect(matchingSlotIds(player)).toEqual(['a', '', '']);
     expect(matchingPoolIds(player)).toEqual(['b', 'c']);
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
-      'plants make food from light, matched to photosynthesis',
+      'plants make food from light, сопоставлено с photosynthesis',
     );
     expect(
       JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
@@ -557,7 +557,7 @@ describe('stepindev-player', () => {
       'q-match': { type: 'matching', value: ['a', '', ''] },
     });
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
-      'plants make food from light, matched to photosynthesis',
+      'plants make food from light, сопоставлено с photosynthesis',
     );
   });
 
@@ -597,7 +597,7 @@ describe('stepindev-player', () => {
       expect(matchingSlotIds(player)).toEqual(['a', 'b', 'c']);
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(() =>
-        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('You scored 1 of 1'),
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('Результат: 1 из 1'),
       );
       expect(
         player.shadowRoot
@@ -661,7 +661,7 @@ describe('stepindev-player', () => {
       player.shadowRoot?.querySelector('form')?.requestSubmit();
 
       await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'You scored 1 of 2.',
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 2.',
       );
       expect(
         player.shadowRoot
@@ -713,7 +713,7 @@ describe('parseTestDocument', () => {
           },
         ],
       }),
-    ).toThrow(/at least three choices/);
+    ).toThrow(/не меньше трёх вариантов/);
   });
 
   it('accepts matching questions with three to five pairs', () => {
@@ -743,7 +743,7 @@ describe('parseTestDocument', () => {
           },
         ],
       }),
-    ).toThrow(/at least three pairs/);
+    ).toThrow(/не меньше трёх пар/);
   });
 
   it('rejects matching questions with more than five pairs', () => {
@@ -767,7 +767,7 @@ describe('parseTestDocument', () => {
           },
         ],
       }),
-    ).toThrow(/at most five pairs/);
+    ).toThrow(/не больше пяти пар/);
   });
 
   it('rejects terms on choice questions', () => {
@@ -781,7 +781,7 @@ describe('parseTestDocument', () => {
           },
         ],
       }),
-    ).toThrow(/must not include terms/);
+    ).toThrow(/не должен содержать термины/);
   });
 
   it('rejects choices on open-text questions', () => {
@@ -800,7 +800,7 @@ describe('parseTestDocument', () => {
           },
         ],
       }),
-    ).toThrow(/must not include choices/);
+    ).toThrow(/не должен содержать варианты/);
   });
 });
 

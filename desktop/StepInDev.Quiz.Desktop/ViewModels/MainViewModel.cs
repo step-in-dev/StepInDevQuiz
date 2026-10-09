@@ -24,7 +24,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    public partial string HostStatus { get; set; } = "Stopped";
+    public partial string HostStatus { get; set; } = "Остановлен";
 
     [ObservableProperty]
     public partial string ListenUrl { get; set; } = string.Empty;
@@ -179,7 +179,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
         {
-            throw new InvalidOperationException("The local host is not running.");
+            throw new InvalidOperationException("Локальный сервер не запущен.");
         }
 
         return _services.CreateScope();
@@ -189,7 +189,7 @@ public partial class MainViewModel : ViewModelBase
     {
         var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Materials folder",
+            Title = "Папка с материалами",
             AllowMultiple = false
         });
 

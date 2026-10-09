@@ -318,7 +318,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("One", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("at least 3 choices"));
+        Assert.That(ex!.Message, Does.Contain("не меньше 3 вариантов"));
     }
 
     [Test]
@@ -344,7 +344,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Capitals", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("duplicate choice text"));
+        Assert.That(ex!.Message, Does.Contain("повторяется текст варианта"));
     }
 
     [Test]
@@ -400,7 +400,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
-        Assert.That(ex!.Message, Does.Contain("between 3 and 5 steps"));
+        Assert.That(ex!.Message, Does.Contain("от 3 до 5 шагов"));
     }
 
     [Test]
@@ -429,7 +429,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
-        Assert.That(ex!.Message, Does.Contain("between 3 and 5 steps"));
+        Assert.That(ex!.Message, Does.Contain("от 3 до 5 шагов"));
     }
 
     [Test]
@@ -556,7 +556,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("between 3 and 5 pairs"));
+        Assert.That(ex!.Message, Does.Contain("от 3 до 5 пар"));
     }
 
     [Test]
@@ -585,7 +585,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("between 3 and 5 pairs"));
+        Assert.That(ex!.Message, Does.Contain("от 3 до 5 пар"));
     }
 
     [Test]
@@ -611,7 +611,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("missing a match"));
+        Assert.That(ex!.Message, Does.Contain("нет значения"));
     }
 
     [Test]
@@ -637,7 +637,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("duplicate terms"));
+        Assert.That(ex!.Message, Does.Contain("повторяются термины"));
     }
 
     [Test]
@@ -663,7 +663,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("duplicate meanings"));
+        Assert.That(ex!.Message, Does.Contain("повторяются значения"));
     }
 
     [Test]
@@ -681,7 +681,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Logic", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("unsupported type"));
+        Assert.That(ex!.Message, Does.Contain("неподдерживаемый тип"));
     }
 
     [Test]
@@ -707,7 +707,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("One", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("exactly one correct choice"));
+        Assert.That(ex!.Message, Does.Contain("ровно один верный вариант"));
     }
 
     [Test]
@@ -725,7 +725,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Science", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("accepted answer"));
+        Assert.That(ex!.Message, Does.Contain("верного ответа"));
     }
 
     [TestCase("Paris")]
@@ -782,7 +782,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
-        Assert.That(ex!.Message, Does.Contain("at least one question"));
+        Assert.That(ex!.Message, Does.Contain("хотя бы один вопрос"));
         Assert.That(client.CallCount, Is.EqualTo(1));
     }
 
@@ -793,7 +793,7 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Anything", 1), Settings));
-        Assert.That(ex!.Message, Does.Contain("empty"));
+        Assert.That(ex!.Message, Does.Contain("пустой"));
     }
 
     [Test]
@@ -819,7 +819,7 @@ public sealed class QuizGenerationServiceTests
                     QuizGenerationDifficulty.OnLevel,
                     QuizGenerationQuestionTypes.None),
                 Settings));
-        Assert.That(ex!.Message, Does.Contain("question type"));
+        Assert.That(ex!.Message, Does.Contain("тип вопросов"));
         Assert.That(client.CallCount, Is.EqualTo(0));
     }
 
@@ -875,7 +875,7 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastUserPrompt, Does.Contain("Names, terms, and notation in the questions come from those lines"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
             Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
-            Assert.That(reported[0].DisplayText, Is.EqualTo("Using list_files"));
+            Assert.That(reported[0].DisplayText, Is.EqualTo("Вызов list_files"));
         }
         finally
         {
@@ -894,7 +894,7 @@ public sealed class QuizGenerationServiceTests
                 Request("Fractions", 1, materialsFolderPath: missing),
                 Settings));
 
-        Assert.That(ex!.Message, Does.Contain("materials folder"));
+        Assert.That(ex!.Message, Does.Contain("Папка с материалами"));
         Assert.That(client.CallCount, Is.EqualTo(0));
     }
 
@@ -981,7 +981,7 @@ public sealed class QuizGenerationServiceTests
                     Settings));
 
             Assert.That(ex!.Message, Does.Contain("AGENTS.md"));
-            Assert.That(ex.Message, Does.Contain("16 KB"));
+            Assert.That(ex.Message, Does.Contain("16 КБ"));
             Assert.That(client.CallCount, Is.EqualTo(0));
         }
         finally

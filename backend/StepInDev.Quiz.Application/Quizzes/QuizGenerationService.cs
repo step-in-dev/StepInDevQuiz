@@ -56,19 +56,19 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var prompt = request.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
         {
-            throw new QuizGenerationException("Enter a prompt describing the quiz to create.");
+            throw new QuizGenerationException("Опишите тест, который нужно создать.");
         }
 
         var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
         if (questionTypes == QuizGenerationQuestionTypes.None)
         {
-            throw new QuizGenerationException("Select at least one question type.");
+            throw new QuizGenerationException("Выберите хотя бы один тип вопросов.");
         }
 
         var configured = settings.Normalized();
         if (!configured.IsConfigured)
         {
-            throw new QuizGenerationException("Set the LLM provider URL, API key, and model in Settings.");
+            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
         }
 
         var questionCount = ClampQuestionCount(request.QuestionCount);
@@ -94,7 +94,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         if (string.IsNullOrWhiteSpace(content))
         {
-            throw new QuizGenerationException("The model returned an empty response.");
+            throw new QuizGenerationException("Модель вернула пустой ответ.");
         }
 
         return Parse(content, questionCount);
@@ -120,7 +120,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         if (!Directory.Exists(path))
         {
-            throw new QuizGenerationException("The materials folder was not found or is not a folder.");
+            throw new QuizGenerationException("Папка с материалами не найдена.");
         }
 
         return new MaterialFolderTools(path);
@@ -133,11 +133,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
         try
         {
             document = JsonSerializer.Deserialize<GeneratedQuizDocument>(json, JsonOptions)
-                ?? throw new QuizGenerationException("The model did not return a quiz object.");
+                ?? throw new QuizGenerationException("Модель не вернула объект теста.");
         }
         catch (JsonException ex)
         {
-            throw new QuizGenerationException("The model did not return valid JSON.", ex);
+            throw new QuizGenerationException("Модель вернула некорректный JSON.", ex);
         }
 
         return ToGeneratedQuiz(document, ClampQuestionCount(questionCount));
@@ -524,12 +524,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var title = document.Title?.Trim() ?? string.Empty;
         if (title.Length == 0)
         {
-            throw new QuizGenerationException("The generated quiz is missing a title.");
+            throw new QuizGenerationException("У сгенерированного теста нет названия.");
         }
 
         if (document.Questions is null || document.Questions.Count == 0)
         {
-            throw new QuizGenerationException("The generated quiz must include at least one question.");
+            throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
         var take = Math.Min(document.Questions.Count, questionCount);
@@ -545,7 +545,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         if (questions.Count == 0)
         {
-            throw new QuizGenerationException("The generated quiz must include at least one question.");
+            throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
         return new GeneratedQuiz(title, questions);
@@ -556,7 +556,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var prompt = question.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
         {
-            throw new QuizGenerationException($"Question {index + 1} is missing a prompt.");
+            throw new QuizGenerationException($"У вопроса {index + 1} нет формулировки.");
         }
 
         var type = ParseQuestionType(question.Type, index);
@@ -577,12 +577,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             case QuestionType.OpenText:
                 if (choices.Count > 0)
                 {
-                    throw new QuizGenerationException($"Question {index + 1} is an open question and must not include choices.");
+                    throw new QuizGenerationException($"Вопрос {index + 1} — открытый и не должен содержать варианты.");
                 }
 
                 if (acceptedAnswer.Length == 0)
                 {
-                    throw new QuizGenerationException($"Question {index + 1} is missing an accepted answer.");
+                    throw new QuizGenerationException($"У вопроса {index + 1} нет верного ответа.");
                 }
 
                 if (!TryNormalizeOpenTextAnswer(acceptedAnswer, out var normalized))
@@ -608,7 +608,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     string.Empty,
                     ToMatchingPairDrafts(choices, index));
             default:
-                throw new QuizGenerationException($"Question {index + 1} has unsupported type '{question.Type}'.");
+                throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{question.Type}».");
         }
     }
 
@@ -634,7 +634,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             "open-text" or "opentext" or "open-question" => QuestionType.OpenText,
             "order" => QuestionType.Order,
             "matching" => QuestionType.Matching,
-            _ => throw new QuizGenerationException($"Question {index + 1} has unsupported type '{type}'.")
+            _ => throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{type}».")
         };
     }
 
@@ -646,7 +646,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         if (choices.Count < MinGeneratedChoiceCount)
         {
             throw new QuizGenerationException(
-                $"Question {index + 1} must include at least {MinGeneratedChoiceCount} choices.");
+                $"Вопрос {index + 1} должен содержать не меньше {MinGeneratedChoiceCount} вариантов.");
         }
 
         var drafts = new List<ChoiceDraft>(choices.Count);
@@ -657,12 +657,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
-                throw new QuizGenerationException($"Question {index + 1} choice {choiceIndex + 1} is missing text.");
+                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
             }
 
             if (!seen.Add(text))
             {
-                throw new QuizGenerationException($"Question {index + 1} has duplicate choice text.");
+                throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
             }
 
             if (choices[choiceIndex].IsCorrect)
@@ -675,12 +675,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         if (type == QuestionType.SingleChoice && correctCount != 1)
         {
-            throw new QuizGenerationException($"Question {index + 1} must have exactly one correct choice.");
+            throw new QuizGenerationException($"У вопроса {index + 1} должен быть ровно один верный вариант.");
         }
 
         if (type == QuestionType.MultipleChoice && correctCount < 1)
         {
-            throw new QuizGenerationException($"Question {index + 1} must have at least one correct choice.");
+            throw new QuizGenerationException($"У вопроса {index + 1} должен быть хотя бы один верный вариант.");
         }
 
         return drafts;
@@ -693,7 +693,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedOrderStepCount)
         {
             throw new QuizGenerationException(
-                $"Question {index + 1} must include between {MinGeneratedChoiceCount} and {MaxGeneratedOrderStepCount} steps.");
+                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} шагов.");
         }
 
         var drafts = new List<ChoiceDraft>(choices.Count);
@@ -703,12 +703,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
-                throw new QuizGenerationException($"Question {index + 1} choice {choiceIndex + 1} is missing text.");
+                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
             }
 
             if (!seen.Add(text))
             {
-                throw new QuizGenerationException($"Question {index + 1} has duplicate choice text.");
+                throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
             }
 
             drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, false));
@@ -724,7 +724,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedOrderStepCount)
         {
             throw new QuizGenerationException(
-                $"Question {index + 1} must include between {MinGeneratedChoiceCount} and {MaxGeneratedOrderStepCount} pairs.");
+                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} пар.");
         }
 
         var drafts = new List<ChoiceDraft>(choices.Count);
@@ -735,23 +735,23 @@ public sealed class QuizGenerationService : IQuizGenerationService
             var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
-                throw new QuizGenerationException($"Question {index + 1} choice {choiceIndex + 1} is missing text.");
+                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
             }
 
             var match = choices[choiceIndex].Match?.Trim() ?? string.Empty;
             if (match.Length == 0)
             {
-                throw new QuizGenerationException($"Question {index + 1} pair {choiceIndex + 1} is missing a match.");
+                throw new QuizGenerationException($"У пары {choiceIndex + 1} вопроса {index + 1} нет значения.");
             }
 
             if (!seenTerms.Add(text))
             {
-                throw new QuizGenerationException($"Question {index + 1} has duplicate terms.");
+                throw new QuizGenerationException($"У вопроса {index + 1} повторяются термины.");
             }
 
             if (!seenMeanings.Add(match))
             {
-                throw new QuizGenerationException($"Question {index + 1} has duplicate meanings.");
+                throw new QuizGenerationException($"У вопроса {index + 1} повторяются значения.");
             }
 
             drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, false, match));
@@ -767,7 +767,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             return;
         }
 
-        throw new QuizGenerationException($"Question {index + 1} is a choice question and must not include an accepted answer.");
+        throw new QuizGenerationException($"Вопрос {index + 1} с вариантами не должен содержать верный ответ.");
     }
 
     private sealed class GeneratedQuizDocument

@@ -20,7 +20,7 @@ public sealed class Choice
     {
         if (id == Guid.Empty)
         {
-            throw new InvalidQuizException("Choice id is required.");
+            throw new InvalidQuizException("Нужен идентификатор варианта.");
         }
 
         return new Choice

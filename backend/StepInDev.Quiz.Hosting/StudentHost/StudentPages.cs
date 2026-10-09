@@ -11,7 +11,7 @@ internal static class StudentPages
         var body = new StringBuilder();
         if (quizzes.Count == 0)
         {
-            body.Append("<p>No quizzes yet.</p>");
+            body.Append("<p>Тестов пока нет.</p>");
         }
         else
         {
@@ -32,7 +32,7 @@ internal static class StudentPages
         return
             """
             <!doctype html>
-            <html lang="en">
+            <html lang="ru">
               <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -58,7 +58,7 @@ internal static class StudentPages
         var version = HtmlEncoder.Default.Encode(playerVersion);
         return $$"""
             <!doctype html>
-            <html lang="en">
+            <html lang="ru">
               <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />

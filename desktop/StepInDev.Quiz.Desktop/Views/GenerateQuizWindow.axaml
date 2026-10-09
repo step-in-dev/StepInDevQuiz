@@ -3,7 +3,7 @@
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
         x:Class="StepInDev.Quiz.Desktop.Views.GenerateQuizWindow"
         x:DataType="vm:GenerateQuizViewModel"
-        Title="Generate quiz"
+        Title="Сгенерировать тест"
         Width="640"
         MinHeight="420"
         MaxHeight="860"
@@ -15,15 +15,15 @@
                     Orientation="Horizontal"
                     Spacing="8"
                     HorizontalAlignment="Right">
-            <Button Content="Cancel"
+            <Button Content="Отмена"
                     Command="{Binding CancelCommand}" />
-            <Button Content="Generate"
+            <Button Content="Сгенерировать"
                     Command="{Binding GenerateCommand}" />
         </StackPanel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="8">
-                <TextBlock Text="Difficulty" />
+                <TextBlock Text="Сложность" />
                 <ComboBox ItemsSource="{Binding DifficultyOptions}"
                           SelectedItem="{Binding SelectedDifficultyOption}"
                           HorizontalAlignment="Stretch"
@@ -34,7 +34,7 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <TextBlock Text="Question types" />
+                <TextBlock Text="Типы вопросов" />
                 <DropDownButton Content="{Binding SelectedTypesSummary}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
@@ -45,21 +45,21 @@
                                         MinWidth="220"
                                         x:DataType="vm:GenerateQuizViewModel"
                                         DataContext="{Binding $parent[DropDownButton].DataContext}">
-                                <CheckBox Content="Single choice"
+                                <CheckBox Content="Один вариант"
                                           IsChecked="{Binding IncludeSingleChoice}" />
-                                <CheckBox Content="Multiple choice"
+                                <CheckBox Content="Несколько вариантов"
                                           IsChecked="{Binding IncludeMultipleChoice}" />
-                                <CheckBox Content="Put in order"
+                                <CheckBox Content="По порядку"
                                           IsChecked="{Binding IncludeOrder}" />
-                                <CheckBox Content="Matching"
+                                <CheckBox Content="Соответствие"
                                           IsChecked="{Binding IncludeMatching}" />
-                                <CheckBox Content="Short answer"
+                                <CheckBox Content="Краткий ответ"
                                           IsChecked="{Binding IncludeOpenText}" />
                             </StackPanel>
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
-                <TextBlock Text="Number of questions" />
+                <TextBlock Text="Число вопросов" />
                 <NumericUpDown Value="{Binding QuestionCount}"
                                Minimum="1"
                                Maximum="30"
@@ -68,29 +68,29 @@
                                HorizontalAlignment="Left"
                                MinWidth="100"
                                IsEnabled="{Binding !IsBusy}" />
-                <TextBlock Text="Topic and focus"
+                <TextBlock Text="Тема и акцент"
                            TextWrapping="Wrap" />
                 <TextBox Text="{Binding Prompt}"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
                          MinHeight="120"
                          IsReadOnly="{Binding IsBusy}"
-                         PlaceholderText="Equivalent fractions and simplifying, including word problems" />
-                <TextBlock Text="Materials folder (optional)"
+                         PlaceholderText="Эквивалентные дроби и упрощение, включая текстовые задачи" />
+                <TextBlock Text="Папка с материалами (необязательно)"
                            TextWrapping="Wrap" />
-                <TextBlock Text="Text files the model can search, such as a syllabus or notes. PDFs are skipped."
+                <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
                            TextWrapping="Wrap"
                            Opacity="0.7" />
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                     <TextBox Grid.Column="0"
                              Text="{Binding MaterialsFolderPath}"
                              IsReadOnly="True"
-                             PlaceholderText="None" />
+                             PlaceholderText="Нет" />
                     <Button Grid.Column="1"
-                            Content="Browse"
+                            Content="Обзор"
                             Command="{Binding BrowseMaterialsFolderCommand}" />
                     <Button Grid.Column="2"
-                            Content="Clear"
+                            Content="Очистить"
                             Command="{Binding ClearMaterialsFolderCommand}" />
                 </Grid>
                 <TextBlock Text="{Binding Status}"

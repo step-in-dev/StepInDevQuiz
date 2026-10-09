@@ -63,7 +63,7 @@ export class StepindevPlayerElement extends HTMLElement {
         return;
       }
 
-      const message = error instanceof Error ? error.message : 'Unable to load the test.';
+      const message = error instanceof Error ? error.message : 'Не удалось загрузить тест.';
       renderError(this.#shadow, message);
     }
   }
@@ -86,7 +86,7 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
     element.querySelector('script[type="application/json"]')?.textContent;
 
   if (!json || json.includes(TEST_DOCUMENT_PLACEHOLDER)) {
-    throw new Error('No test document is available.');
+    throw new Error('Тест недоступен.');
   }
 
   return embeddedSessionSource(json);

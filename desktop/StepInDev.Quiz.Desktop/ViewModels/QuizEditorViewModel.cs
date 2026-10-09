@@ -92,7 +92,7 @@ public partial class QuizEditorViewModel : ViewModelBase
                 Questions.Select(question => question.ToDraft()).ToList());
 
             await _shell.UseDraftServiceAsync(service => service.Save(draft));
-            Status = "Saved.";
+            Status = "Сохранено.";
         }
         catch (Exception ex)
         {

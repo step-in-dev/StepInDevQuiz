@@ -23,7 +23,7 @@ export function httpSessionSource(url: string, fetchImpl: typeof fetch = fetch):
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to load test document (${response.status}).`);
+        throw new Error(`Не удалось загрузить тест (${response.status}).`);
       }
 
       return parseTestDocument((await response.json()) as unknown);

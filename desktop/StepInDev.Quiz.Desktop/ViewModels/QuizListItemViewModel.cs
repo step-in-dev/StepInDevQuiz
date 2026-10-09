@@ -8,7 +8,7 @@ public sealed class QuizListItemViewModel : ViewModelBase
     public QuizListItemViewModel(QuizSummary summary)
     {
         Id = summary.Id;
-        DisplayTitle = string.IsNullOrWhiteSpace(summary.Title) ? "Untitled" : summary.Title;
+        DisplayTitle = string.IsNullOrWhiteSpace(summary.Title) ? "Без названия" : summary.Title;
         UpdatedAtText = summary.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
     }
 

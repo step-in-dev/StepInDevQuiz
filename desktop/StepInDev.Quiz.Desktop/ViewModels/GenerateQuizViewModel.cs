@@ -36,10 +36,10 @@ public partial class GenerateQuizViewModel : ViewModelBase
 
     public IReadOnlyList<GenerationDifficultyOption> DifficultyOptions { get; } =
     [
-        new(QuizGenerationDifficulty.Easy, "Easy"),
-        new(QuizGenerationDifficulty.OnLevel, "On-level"),
-        new(QuizGenerationDifficulty.Challenge, "Challenge"),
-        new(QuizGenerationDifficulty.Mixed, "Mixed")
+        new(QuizGenerationDifficulty.Easy, "Лёгкая"),
+        new(QuizGenerationDifficulty.OnLevel, "Средняя"),
+        new(QuizGenerationDifficulty.Challenge, "Повышенная"),
+        new(QuizGenerationDifficulty.Mixed, "Смешанная")
     ];
 
     public string SelectedTypesSummary
@@ -49,33 +49,33 @@ public partial class GenerateQuizViewModel : ViewModelBase
             var labels = new List<string>(5);
             if (IncludeSingleChoice)
             {
-                labels.Add("Single choice");
+                labels.Add("Один вариант");
             }
 
             if (IncludeMultipleChoice)
             {
-                labels.Add("Multiple choice");
+                labels.Add("Несколько вариантов");
             }
 
             if (IncludeOpenText)
             {
-                labels.Add("Short answer");
+                labels.Add("Краткий ответ");
             }
 
             if (IncludeOrder)
             {
-                labels.Add("Put in order");
+                labels.Add("По порядку");
             }
 
             if (IncludeMatching)
             {
-                labels.Add("Matching");
+                labels.Add("Соответствие");
             }
 
             return labels.Count switch
             {
-                0 => "None",
-                5 => "All types",
+                0 => "Нет",
+                5 => "Все типы",
                 _ => string.Join(", ", labels)
             };
         }
@@ -135,7 +135,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     private async Task GenerateAsync()
     {
         IsBusy = true;
-        Status = "Generating quiz…";
+        Status = "Генерация теста…";
         CurrentToolCall = string.Empty;
         var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
         try

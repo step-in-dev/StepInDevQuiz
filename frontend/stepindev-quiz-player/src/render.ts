@@ -67,16 +67,16 @@ export function renderPlayer(
   const previous = root.ownerDocument.createElement('button');
   previous.type = 'button';
   previous.className = 'previous';
-  previous.textContent = 'Previous';
+  previous.textContent = 'Назад';
 
   const next = root.ownerDocument.createElement('button');
   next.type = 'button';
   next.className = 'next';
-  next.textContent = 'Next';
+  next.textContent = 'Далее';
 
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'submit';
-  submit.textContent = 'Submit';
+  submit.textContent = 'Отправить';
 
   const actions = root.ownerDocument.createElement('div');
   actions.className = 'actions';
@@ -93,7 +93,7 @@ export function renderPlayer(
 
   const showQuestion = (): void => {
     const question = questions[currentIndex]!;
-    progress.textContent = `Question ${currentIndex + 1} of ${questions.length}`;
+    progress.textContent = `Вопрос ${currentIndex + 1} из ${questions.length}`;
     progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
     previous.disabled = currentIndex === 0;
     next.disabled = currentIndex === questions.length - 1;
@@ -168,7 +168,7 @@ function createFieldset(
 
   const legend = ownerDocument.createElement('legend');
   legend.className = 'visually-hidden';
-  legend.textContent = `Question ${questionNumber}`;
+  legend.textContent = `Вопрос ${questionNumber}`;
   fieldset.append(legend);
 
   fieldset.append(createPrompt(ownerDocument, question.prompt));
@@ -340,7 +340,7 @@ function createMatches(
   const list = ownerDocument.createElement('div');
   list.className = 'matches';
   list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Match terms to meanings');
+  list.setAttribute('aria-label', 'Сопоставьте термины со значениями');
 
   const stored = answers[question.id];
   const selected =
@@ -362,7 +362,7 @@ function createMatches(
     const slot = ownerDocument.createElement('div');
     slot.className = 'match-slot';
     slot.dataset.termIndex = String(index);
-    slot.setAttribute('aria-label', `Meaning for ${term}`);
+    slot.setAttribute('aria-label', `Значение для ${term}`);
 
     const assignedId = selected[index] ?? '';
     const choice = assignedId.length > 0 ? byId.get(assignedId) : undefined;
@@ -378,7 +378,7 @@ function createMatches(
   const pool = ownerDocument.createElement('div');
   pool.className = 'match-pool';
   pool.setAttribute('role', 'list');
-  pool.setAttribute('aria-label', 'Unused meanings');
+  pool.setAttribute('aria-label', 'Неиспользованные значения');
   for (const choice of question.choices) {
     if (!used.has(choice.id)) {
       pool.append(createMeaning(ownerDocument, choice));
@@ -683,12 +683,12 @@ function announceMatchMove(live: HTMLElement, card: HTMLElement, list: HTMLEleme
   const text = card.querySelector('.choice-text')?.textContent?.trim() ?? '';
   const slot = card.closest('.match-slot');
   if (!(slot instanceof HTMLElement) || !list.contains(slot)) {
-    live.textContent = `${text}, returned to unused meanings`;
+    live.textContent = `${text}, возвращено к неиспользованным значениям`;
     return;
   }
 
   const term = slot.parentElement?.querySelector('.match-term')?.textContent?.trim() ?? '';
-  live.textContent = `${text}, matched to ${term}`;
+  live.textContent = `${text}, сопоставлено с ${term}`;
 }
 
 function matchingSlotIds(list: HTMLElement): string[] {
@@ -725,7 +725,7 @@ function createSteps(
   const list = ownerDocument.createElement('div');
   list.className = 'steps';
   list.setAttribute('role', 'list');
-  list.setAttribute('aria-label', 'Put the steps in order');
+  list.setAttribute('aria-label', 'Расставьте шаги по порядку');
 
   const live = ownerDocument.createElement('div');
   live.className = 'visually-hidden';
@@ -1139,7 +1139,7 @@ function announceStepMove(live: HTMLElement, row: HTMLElement, list: HTMLElement
   const rows = stepRows(list);
   const index = rows.indexOf(row);
   const text = row.querySelector('.choice-text')?.textContent?.trim() ?? '';
-  live.textContent = `${text}, position ${index + 1} of ${rows.length}`;
+  live.textContent = `${text}, позиция ${index + 1} из ${rows.length}`;
 }
 
 function stepRows(list: HTMLElement): HTMLElement[] {
@@ -1265,15 +1265,15 @@ async function handleSubmit(
     status.hidden = false;
     status.classList.remove('error');
     status.textContent =
-      `Recorded ${answered} of ${document.questions.length} answers on this device. ` +
-      'This runtime does not send results to StepInDev Quiz.';
+      `На этом устройстве записано ${answered} из ${document.questions.length} ответов. ` +
+      'Этот режим не отправляет результаты в StepInDev Quiz.';
     return;
   }
 
   submit.disabled = true;
   status.hidden = false;
   status.classList.remove('error');
-  status.textContent = 'Submitting…';
+  status.textContent = 'Отправка…';
 
   try {
     const response = await fetch(submitUrl, {
@@ -1287,15 +1287,15 @@ async function handleSubmit(
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to submit answers (${response.status}).`);
+      throw new Error(`Не удалось отправить ответы (${response.status}).`);
     }
 
     const result = parseGradeResult(await response.json());
-    status.textContent = `You scored ${result.correct} of ${result.total}.`;
+    status.textContent = `Результат: ${result.correct} из ${result.total}.`;
     onGrade(result);
   } catch (error) {
     status.classList.add('error');
-    status.textContent = error instanceof Error ? error.message : 'Could not submit answers.';
+    status.textContent = error instanceof Error ? error.message : 'Не удалось отправить ответы.';
   } finally {
     submit.disabled = false;
   }
@@ -1322,12 +1322,12 @@ function toSubmission(document: TestDocument, answers: AnswerMap): { answers: un
 
 function parseGradeResult(value: unknown): GradeResult {
   if (typeof value !== 'object' || value === null) {
-    throw new Error('Could not read the score.');
+    throw new Error('Не удалось прочитать результат.');
   }
 
   const record = value as Record<string, unknown>;
   if (typeof record.correct !== 'number' || typeof record.total !== 'number') {
-    throw new Error('Could not read the score.');
+    throw new Error('Не удалось прочитать результат.');
   }
 
   const questions = Array.isArray(record.questions)

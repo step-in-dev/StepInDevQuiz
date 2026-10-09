@@ -118,7 +118,7 @@ public static class QuizWebHost
         }
 
         var connectionString = builder.Configuration.GetConnectionString("Quiz")
-            ?? throw new InvalidOperationException("Connection string 'Quiz' is not configured.");
+            ?? throw new InvalidOperationException("Не задана строка подключения «Quiz».");
 
         return builder.Environment.IsDevelopment()
             ? (QuizDatabaseProvider.Sqlite, connectionString)

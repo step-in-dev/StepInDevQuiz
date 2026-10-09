@@ -22,18 +22,18 @@ sealed class Program
 
         WebApplication? host = null;
         var listenUrl = string.Empty;
-        var hostStatus = "Stopped";
+        var hostStatus = "Остановлен";
 
         try
         {
             host = QuizWebHost.Create(args, QuizHostKind.Desktop);
             host.StartAsync().GetAwaiter().GetResult();
             listenUrl = FormatListenUrl(QuizWebHost.GetListenAddresses(host));
-            hostStatus = "Running";
+            hostStatus = "Запущен";
         }
         catch (Exception ex)
         {
-            hostStatus = $"Failed: {ex.Message}";
+            hostStatus = $"Ошибка: {ex.Message}";
         }
 
         try

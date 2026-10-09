@@ -74,12 +74,12 @@ public sealed class Quiz
         {
             if (question.Id == Guid.Empty)
             {
-                throw new InvalidQuizException("Question id is required.");
+                throw new InvalidQuizException("Нужен идентификатор вопроса.");
             }
 
             if (!questionIds.Add(question.Id))
             {
-                throw new InvalidQuizException($"Duplicate question id '{question.Id}'.");
+                throw new InvalidQuizException($"Повторяющийся идентификатор вопроса «{question.Id}».");
             }
 
             EnsureQuestionContent(question, choiceIds);
@@ -94,7 +94,7 @@ public sealed class Quiz
                 EnsureEmptyAcceptedAnswer(question);
                 if (CountCorrectChoices(question, choiceIds) > 1)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' has more than one correct choice.");
+                    throw new InvalidQuizException($"У вопроса «{question.Id}» больше одного верного варианта.");
                 }
 
                 EnsureEmptyMatches(question);
@@ -107,7 +107,7 @@ public sealed class Quiz
             case QuestionType.OpenText:
                 if (question.Choices.Count > 0)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' has choices.");
+                    throw new InvalidQuizException($"У вопроса «{question.Id}» есть варианты.");
                 }
 
                 break;
@@ -115,12 +115,12 @@ public sealed class Quiz
                 EnsureEmptyAcceptedAnswer(question);
                 if (question.Choices.Count < 3)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' must include at least 3 steps.");
+                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не меньше 3 шагов.");
                 }
 
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' has a correct choice.");
+                    throw new InvalidQuizException($"У вопроса «{question.Id}» отмечен верный вариант.");
                 }
 
                 EnsureEmptyMatches(question);
@@ -129,23 +129,23 @@ public sealed class Quiz
                 EnsureEmptyAcceptedAnswer(question);
                 if (question.Choices.Count < 3)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' must include at least 3 pairs.");
+                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не меньше 3 пар.");
                 }
 
                 if (question.Choices.Count > 5)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' must include at most 5 pairs.");
+                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не больше 5 пар.");
                 }
 
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
-                    throw new InvalidQuizException($"Question '{question.Id}' has a correct choice.");
+                    throw new InvalidQuizException($"У вопроса «{question.Id}» отмечен верный вариант.");
                 }
 
                 EnsureMatches(question);
                 break;
             default:
-                throw new InvalidQuizException($"Question '{question.Id}' has unsupported type '{question.Type}'.");
+                throw new InvalidQuizException($"У вопроса «{question.Id}» неподдерживаемый тип «{question.Type}».");
         }
     }
 
@@ -153,7 +153,7 @@ public sealed class Quiz
     {
         if (question.AcceptedAnswer.Length > 0)
         {
-            throw new InvalidQuizException($"Question '{question.Id}' has an accepted answer.");
+            throw new InvalidQuizException($"У вопроса «{question.Id}» указан верный ответ.");
         }
     }
 
@@ -164,12 +164,12 @@ public sealed class Quiz
         {
             if (choice.Id == Guid.Empty)
             {
-                throw new InvalidQuizException("Choice id is required.");
+                throw new InvalidQuizException("Нужен идентификатор варианта.");
             }
 
             if (!choiceIds.Add(choice.Id))
             {
-                throw new InvalidQuizException($"Duplicate choice id '{choice.Id}'.");
+                throw new InvalidQuizException($"Повторяющийся идентификатор варианта «{choice.Id}».");
             }
 
             if (choice.IsCorrect)
@@ -187,7 +187,7 @@ public sealed class Quiz
         {
             if (choice.Match.Length > 0)
             {
-                throw new InvalidQuizException($"Question '{question.Id}' has a match.");
+                throw new InvalidQuizException($"У вопроса «{question.Id}» указано соответствие.");
             }
         }
     }
@@ -198,7 +198,7 @@ public sealed class Quiz
         {
             if (choice.Match.Length == 0)
             {
-                throw new InvalidQuizException($"Question '{question.Id}' pair is missing a match.");
+                throw new InvalidQuizException($"У пары вопроса «{question.Id}» нет значения.");
             }
         }
     }

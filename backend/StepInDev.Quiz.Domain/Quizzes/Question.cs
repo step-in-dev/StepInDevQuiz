@@ -24,7 +24,7 @@ public sealed class Question
     {
         if (id == Guid.Empty)
         {
-            throw new InvalidQuizException("Question id is required.");
+            throw new InvalidQuizException("Нужен идентификатор вопроса.");
         }
 
         ArgumentNullException.ThrowIfNull(choices);

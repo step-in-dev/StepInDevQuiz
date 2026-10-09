@@ -143,7 +143,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
 
         if (!IsInsideRoot(path))
         {
-            throw new QuizGenerationException("AGENTS.md is outside the materials folder.");
+            throw new QuizGenerationException("Файл AGENTS.md находится вне папки с материалами.");
         }
 
         try
@@ -152,14 +152,14 @@ public sealed class MaterialFolderTools : ILlmToolSession
             if (length > MaxAgentsFileBytes)
             {
                 throw new QuizGenerationException(
-                    "AGENTS.md in the materials folder is larger than 16 KB.");
+                    "Файл AGENTS.md в папке с материалами больше 16 КБ.");
             }
 
             var text = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false));
             if (Encoding.UTF8.GetByteCount(text) > MaxAgentsFileBytes)
             {
                 throw new QuizGenerationException(
-                    "AGENTS.md in the materials folder is larger than 16 KB.");
+                    "Файл AGENTS.md в папке с материалами больше 16 КБ.");
             }
 
             var trimmed = text.Trim();
@@ -171,11 +171,11 @@ public sealed class MaterialFolderTools : ILlmToolSession
         }
         catch (IOException ex)
         {
-            throw new QuizGenerationException("AGENTS.md in the materials folder could not be read.", ex);
+            throw new QuizGenerationException("Не удалось прочитать AGENTS.md в папке с материалами.", ex);
         }
         catch (UnauthorizedAccessException ex)
         {
-            throw new QuizGenerationException("AGENTS.md in the materials folder could not be read.", ex);
+            throw new QuizGenerationException("Не удалось прочитать AGENTS.md в папке с материалами.", ex);
         }
     }
 

@@ -91,7 +91,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("more than one correct choice"));
+        Assert.That(ex!.Message, Does.Contain("больше одного верного варианта"));
     }
 
     [Test]
@@ -209,7 +209,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has choices"));
+        Assert.That(ex!.Message, Does.Contain("есть варианты"));
     }
 
     [Test]
@@ -226,7 +226,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+        Assert.That(ex!.Message, Does.Contain("указан верный ответ"));
     }
 
     [Test]
@@ -266,7 +266,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("at least 3 steps"));
+        Assert.That(ex!.Message, Does.Contain("не меньше 3 шагов"));
     }
 
     [Test]
@@ -287,7 +287,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has a correct choice"));
+        Assert.That(ex!.Message, Does.Contain("отмечен верный вариант"));
     }
 
     [Test]
@@ -308,7 +308,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+        Assert.That(ex!.Message, Does.Contain("указан верный ответ"));
     }
 
     [Test]
@@ -374,7 +374,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("at least 3 pairs"));
+        Assert.That(ex!.Message, Does.Contain("не меньше 3 пар"));
     }
 
     [Test]
@@ -393,7 +393,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("at most 5 pairs"));
+        Assert.That(ex!.Message, Does.Contain("не больше 5 пар"));
     }
 
     [Test]
@@ -414,7 +414,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has a correct choice"));
+        Assert.That(ex!.Message, Does.Contain("отмечен верный вариант"));
     }
 
     [Test]
@@ -435,7 +435,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has an accepted answer"));
+        Assert.That(ex!.Message, Does.Contain("указан верный ответ"));
     }
 
     [Test]
@@ -456,7 +456,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("missing a match"));
+        Assert.That(ex!.Message, Does.Contain("нет значения"));
     }
 
     [Test]
@@ -476,7 +476,7 @@ public sealed class QuizTests
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("has a match"));
+        Assert.That(ex!.Message, Does.Contain("указано соответствие"));
     }
 
     private static Question MatchingQuestion(string prompt, params (string Term, string Meaning)[] pairs)

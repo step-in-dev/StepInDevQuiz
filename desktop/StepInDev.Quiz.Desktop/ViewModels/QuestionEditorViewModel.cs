@@ -44,11 +44,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
     [
-        new(QuestionType.SingleChoice, "Single choice"),
-        new(QuestionType.MultipleChoice, "Multiple choice"),
-        new(QuestionType.Order, "Put in order"),
-        new(QuestionType.Matching, "Matching"),
-        new(QuestionType.OpenText, "Open question")
+        new(QuestionType.SingleChoice, "Один вариант"),
+        new(QuestionType.MultipleChoice, "Несколько вариантов"),
+        new(QuestionType.Order, "По порядку"),
+        new(QuestionType.Matching, "Соответствие"),
+        new(QuestionType.OpenText, "Открытый вопрос")
     ];
 
     [ObservableProperty]

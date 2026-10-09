@@ -13,7 +13,7 @@ export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Q
   const script = escapeEmbeddedScript(playerScript);
 
   return `<!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -45,7 +45,7 @@ export function compileOfflineHtml(playerScript: string, document: TestDocument)
 export function injectTestDocument(templateHtml: string, document: TestDocument): string {
   const slot = `id="${TEST_DOCUMENT_SCRIPT_ID}">${TEST_DOCUMENT_PLACEHOLDER}</script>`;
   if (!templateHtml.includes(slot)) {
-    throw new Error('Player template is missing the test document placeholder.');
+    throw new Error('В шаблоне плеера нет места для документа теста.');
   }
 
   // Replace only the JSON slot so a copy of the placeholder inside the IIFE is left alone.
