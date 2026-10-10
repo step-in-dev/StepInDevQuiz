@@ -30,10 +30,12 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     public IReadOnlyList<ViewModelBase> SelectedNodes { get; private set; } = [];
 
+    public bool IsSingleFolderSelected => GetSingleSelectedFolder() is not null;
+
     public void SetSelectedNodes(IReadOnlyList<ViewModelBase> nodes)
     {
         SelectedNodes = nodes ?? [];
-        RenameFolderCommand.NotifyCanExecuteChanged();
+        NotifyFolderSelectionCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         ExportPackageCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
@@ -166,7 +168,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     partial void OnSelectedNodeChanged(ViewModelBase? value)
     {
-        RenameFolderCommand.NotifyCanExecuteChanged();
+        NotifyFolderSelectionCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
 
@@ -502,7 +504,13 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
-    private bool CanRenameFolder() => GetSingleSelectedFolder() is not null;
+    private bool CanRenameFolder() => IsSingleFolderSelected;
+
+    private void NotifyFolderSelectionCommandsChanged()
+    {
+        OnPropertyChanged(nameof(IsSingleFolderSelected));
+        RenameFolderCommand.NotifyCanExecuteChanged();
+    }
 
     private bool CanDeleteSelected()
     {

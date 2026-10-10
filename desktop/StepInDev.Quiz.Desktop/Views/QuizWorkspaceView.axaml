@@ -16,8 +16,6 @@
                     Command="{Binding GenerateQuizCommand}" />
             <Button Content="Новая папка"
                     Command="{Binding NewFolderCommand}" />
-            <Button Content="Переименовать папку"
-                    Command="{Binding RenameFolderCommand}" />
             <Button Content="Экспорт"
                     Command="{Binding ExportPackageCommand}" />
             <Button Content="Импорт"
@@ -51,6 +49,9 @@
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <TreeView.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="Переименовать"
+                                          Command="{Binding RenameFolderCommand}"
+                                          IsVisible="{Binding IsSingleFolderSelected}" />
                                 <MenuItem Header="Удалить"
                                           Command="{Binding DeleteSelectedCommand}" />
                             </ContextMenu>
