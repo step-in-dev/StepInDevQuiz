@@ -24,6 +24,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Questions.Add(QuestionEditorViewModel.FromDraft(this, question));
         }
+
+        RefreshDisplayNumbers();
     }
 
     [ObservableProperty]
@@ -38,6 +40,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void AddQuestion()
     {
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
+        RefreshDisplayNumbers();
     }
 
     [RelayCommand]
@@ -46,6 +49,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         if (question is not null)
         {
             Questions.Remove(question);
+            RefreshDisplayNumbers();
         }
     }
 
@@ -61,6 +65,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         if (index > 0)
         {
             Questions.Move(index, index - 1);
+            RefreshDisplayNumbers();
         }
     }
 
@@ -76,6 +81,15 @@ public partial class QuizEditorViewModel : ViewModelBase
         if (index >= 0 && index < Questions.Count - 1)
         {
             Questions.Move(index, index + 1);
+            RefreshDisplayNumbers();
+        }
+    }
+
+    private void RefreshDisplayNumbers()
+    {
+        foreach (var question in Questions)
+        {
+            question.NotifyDisplayNumberChanged();
         }
     }
 

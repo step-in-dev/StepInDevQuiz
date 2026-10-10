@@ -42,6 +42,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public string GroupName { get; }
 
+    public int DisplayNumber => Editor.Questions.IndexOf(this) + 1;
+
+    internal void NotifyDisplayNumberChanged()
+    {
+        OnPropertyChanged(nameof(DisplayNumber));
+    }
+
     public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
     [
         new(QuestionType.SingleChoice, "Один вариант"),
