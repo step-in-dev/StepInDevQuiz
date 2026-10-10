@@ -79,8 +79,11 @@ public sealed class Quiz
         var questionIds = new HashSet<Guid>();
         var choiceIds = new HashSet<Guid>();
 
-        foreach (var question in questions)
+        for (var index = 0; index < questions.Count; index++)
         {
+            var question = questions[index];
+            var questionNumber = index + 1;
+
             if (question.Id == Guid.Empty)
             {
                 throw new InvalidQuizException("Нужен идентификатор вопроса.");
@@ -91,78 +94,78 @@ public sealed class Quiz
                 throw new InvalidQuizException($"Повторяющийся идентификатор вопроса «{question.Id}».");
             }
 
-            EnsureQuestionContent(question, choiceIds);
+            EnsureQuestionContent(question, questionNumber, choiceIds);
         }
     }
 
-    private static void EnsureQuestionContent(Question question, HashSet<Guid> choiceIds)
+    private static void EnsureQuestionContent(Question question, int questionNumber, HashSet<Guid> choiceIds)
     {
         switch (question.Type)
         {
             case QuestionType.SingleChoice:
-                EnsureEmptyAcceptedAnswer(question);
+                EnsureEmptyAcceptedAnswer(question, questionNumber);
                 if (CountCorrectChoices(question, choiceIds) > 1)
                 {
-                    throw new InvalidQuizException($"У вопроса «{question.Id}» больше одного верного варианта.");
+                    throw new InvalidQuizException($"У вопроса {questionNumber} больше одного верного варианта.");
                 }
 
-                EnsureEmptyMatches(question);
+                EnsureEmptyMatches(question, questionNumber);
                 break;
             case QuestionType.MultipleChoice:
-                EnsureEmptyAcceptedAnswer(question);
+                EnsureEmptyAcceptedAnswer(question, questionNumber);
                 CountCorrectChoices(question, choiceIds);
-                EnsureEmptyMatches(question);
+                EnsureEmptyMatches(question, questionNumber);
                 break;
             case QuestionType.OpenText:
                 if (question.Choices.Count > 0)
                 {
-                    throw new InvalidQuizException($"У вопроса «{question.Id}» есть варианты.");
+                    throw new InvalidQuizException($"У вопроса {questionNumber} есть варианты.");
                 }
 
                 break;
             case QuestionType.Order:
-                EnsureEmptyAcceptedAnswer(question);
+                EnsureEmptyAcceptedAnswer(question, questionNumber);
                 if (question.Choices.Count < 3)
                 {
-                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не меньше 3 шагов.");
+                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не меньше 3 шагов.");
                 }
 
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
-                    throw new InvalidQuizException($"У вопроса «{question.Id}» отмечен верный вариант.");
+                    throw new InvalidQuizException($"У вопроса {questionNumber} отмечен верный вариант.");
                 }
 
-                EnsureEmptyMatches(question);
+                EnsureEmptyMatches(question, questionNumber);
                 break;
             case QuestionType.Matching:
-                EnsureEmptyAcceptedAnswer(question);
+                EnsureEmptyAcceptedAnswer(question, questionNumber);
                 if (question.Choices.Count < 3)
                 {
-                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не меньше 3 пар.");
+                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не меньше 3 пар.");
                 }
 
                 if (question.Choices.Count > 5)
                 {
-                    throw new InvalidQuizException($"Вопрос «{question.Id}» должен содержать не больше 5 пар.");
+                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не больше 5 пар.");
                 }
 
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
-                    throw new InvalidQuizException($"У вопроса «{question.Id}» отмечен верный вариант.");
+                    throw new InvalidQuizException($"У вопроса {questionNumber} отмечен верный вариант.");
                 }
 
-                EnsureMatches(question);
+                EnsureMatches(question, questionNumber);
                 break;
             default:
-                throw new InvalidQuizException($"У вопроса «{question.Id}» неподдерживаемый тип «{question.Type}».");
+                throw new InvalidQuizException($"У вопроса {questionNumber} неподдерживаемый тип «{question.Type}».");
         }
     }
 
-    private static void EnsureEmptyAcceptedAnswer(Question question)
+    private static void EnsureEmptyAcceptedAnswer(Question question, int questionNumber)
     {
         if (question.AcceptedAnswer.Length > 0)
         {
-            throw new InvalidQuizException($"У вопроса «{question.Id}» указан верный ответ.");
+            throw new InvalidQuizException($"У вопроса {questionNumber} указан верный ответ.");
         }
     }
 
@@ -190,24 +193,24 @@ public sealed class Quiz
         return correctCount;
     }
 
-    private static void EnsureEmptyMatches(Question question)
+    private static void EnsureEmptyMatches(Question question, int questionNumber)
     {
         foreach (var choice in question.Choices)
         {
             if (choice.Match.Length > 0)
             {
-                throw new InvalidQuizException($"У вопроса «{question.Id}» указано соответствие.");
+                throw new InvalidQuizException($"У вопроса {questionNumber} указано соответствие.");
             }
         }
     }
 
-    private static void EnsureMatches(Question question)
+    private static void EnsureMatches(Question question, int questionNumber)
     {
         foreach (var choice in question.Choices)
         {
             if (choice.Match.Length == 0)
             {
-                throw new InvalidQuizException($"У пары вопроса «{question.Id}» нет значения.");
+                throw new InvalidQuizException($"У пары вопроса {questionNumber} нет значения.");
             }
         }
     }
