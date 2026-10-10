@@ -32,13 +32,14 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     public bool IsSingleFolderSelected => GetSingleSelectedFolder() is not null;
 
+    public bool IsSingleQuizSelected => GetSingleSelectedQuiz() is not null;
+
     public void SetSelectedNodes(IReadOnlyList<ViewModelBase> nodes)
     {
         SelectedNodes = nodes ?? [];
-        NotifyFolderSelectionCommandsChanged();
+        NotifySelectionDependentCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         ExportPackageCommand.NotifyCanExecuteChanged();
-        TakeInBrowserCommand.NotifyCanExecuteChanged();
     }
 
     public QuizEditorViewModel? SelectedEditor
@@ -168,9 +169,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     partial void OnSelectedNodeChanged(ViewModelBase? value)
     {
-        NotifyFolderSelectionCommandsChanged();
+        NotifySelectionDependentCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
-        TakeInBrowserCommand.NotifyCanExecuteChanged();
 
         if (_suppressSelectionHandler)
         {
@@ -478,10 +478,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanTakeInBrowser))]
     private void TakeInBrowser()
     {
-        var quizId = SelectedNode is QuizNodeViewModel node
-            ? node.Id
-            : SelectedEditor?.Id;
-        if (quizId is null)
+        if (GetSingleSelectedQuiz() is not QuizNodeViewModel quiz)
         {
             return;
         }
@@ -492,7 +489,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        var url = $"{_shell.ListenUrl.TrimEnd('/')}/take/{quizId}";
+        var url = $"{_shell.ListenUrl.TrimEnd('/')}/take/{quiz.Id}";
         try
         {
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
@@ -506,10 +503,12 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private bool CanRenameFolder() => IsSingleFolderSelected;
 
-    private void NotifyFolderSelectionCommandsChanged()
+    private void NotifySelectionDependentCommandsChanged()
     {
         OnPropertyChanged(nameof(IsSingleFolderSelected));
+        OnPropertyChanged(nameof(IsSingleQuizSelected));
         RenameFolderCommand.NotifyCanExecuteChanged();
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanDeleteSelected()
@@ -525,9 +524,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     private bool CanTakeInBrowser() =>
-        (SelectedNode is QuizNodeViewModel || SelectedEditor is not null)
-        && !string.IsNullOrWhiteSpace(_shell.ListenUrl)
-        && SelectedEditor?.IsReady == true;
+        GetSingleSelectedQuiz() is { Id: var quizId }
+        && SelectedEditor?.Id == quizId
+        && SelectedEditor.IsReady
+        && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
 
     private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
     {
@@ -545,6 +545,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     private FolderNodeViewModel? GetSingleSelectedFolder() =>
         EffectiveSelectedNodes.Count == 1 && EffectiveSelectedNodes[0] is FolderNodeViewModel folder
             ? folder
+            : null;
+
+    private QuizNodeViewModel? GetSingleSelectedQuiz() =>
+        EffectiveSelectedNodes.Count == 1 && EffectiveSelectedNodes[0] is QuizNodeViewModel quiz
+            ? quiz
             : null;
 
     private (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> QuizIds) ResolveDeleteSet()

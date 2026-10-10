@@ -18,8 +18,6 @@
                     Command="{Binding NewFolderCommand}" />
             <Button Content="Импорт"
                     Command="{Binding ImportPackageCommand}" />
-            <Button Content="Пройти в браузере"
-                    Command="{Binding TakeInBrowserCommand}" />
             <Button Content="Настройки"
                     Command="{Binding OpenSettingsCommand}" />
             <TextBlock Text="{Binding Status}"
@@ -50,6 +48,9 @@
                                 <MenuItem Header="Переименовать"
                                           Command="{Binding RenameFolderCommand}"
                                           IsVisible="{Binding IsSingleFolderSelected}" />
+                                <MenuItem Header="Открыть в браузере"
+                                          Command="{Binding TakeInBrowserCommand}"
+                                          IsVisible="{Binding IsSingleQuizSelected}" />
                                 <MenuItem Header="Экспорт"
                                           Command="{Binding ExportPackageCommand}" />
                                 <MenuItem Header="Удалить"
