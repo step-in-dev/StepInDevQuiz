@@ -69,17 +69,27 @@
                                 BorderThickness="1"
                                 CornerRadius="4">
                             <StackPanel Spacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock Text="{Binding DisplayNumber, StringFormat=Вопрос {0}}"
                                                VerticalAlignment="Center"
-                                               FontWeight="SemiBold" />
-                                    <Button Content="Выше"
+                                               FontWeight="SemiBold"
+                                               Margin="0,0,4,0" />
+                                    <Button Content="↑"
+                                            ToolTip.Tip="Выше"
+                                            MinWidth="32"
+                                            Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionUpCommand}"
                                             CommandParameter="{Binding}" />
-                                    <Button Content="Ниже"
+                                    <Button Content="↓"
+                                            ToolTip.Tip="Ниже"
+                                            MinWidth="32"
+                                            Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionDownCommand}"
                                             CommandParameter="{Binding}" />
-                                    <Button Content="Удалить"
+                                    <Button Content="✕"
+                                            ToolTip.Tip="Удалить"
+                                            MinWidth="32"
+                                            Padding="6,4"
                                             Command="{Binding Editor.RemoveQuestionCommand}"
                                             CommandParameter="{Binding}" />
                                 </StackPanel>
@@ -116,7 +126,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
                                             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
-                                                  ColumnSpacing="8">
+                                                  ColumnSpacing="4">
                                                 <Panel>
                                                     <RadioButton GroupName="{Binding RadioGroupName}"
                                                                  IsVisible="{Binding Question.IsSingleChoice}"
@@ -138,15 +148,24 @@
                                                              IsVisible="{Binding Question.IsMatching}" />
                                                 </Grid>
                                                 <Button Grid.Column="2"
-                                                        Content="Выше"
+                                                        Content="↑"
+                                                        ToolTip.Tip="Выше"
+                                                        MinWidth="32"
+                                                        Padding="6,4"
                                                         Command="{Binding Question.MoveChoiceUpCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Grid.Column="3"
-                                                        Content="Ниже"
+                                                        Content="↓"
+                                                        ToolTip.Tip="Ниже"
+                                                        MinWidth="32"
+                                                        Padding="6,4"
                                                         Command="{Binding Question.MoveChoiceDownCommand}"
                                                         CommandParameter="{Binding}" />
                                                 <Button Grid.Column="4"
-                                                        Content="Удалить"
+                                                        Content="✕"
+                                                        ToolTip.Tip="Удалить"
+                                                        MinWidth="32"
+                                                        Padding="6,4"
                                                         Command="{Binding Question.RemoveChoiceCommand}"
                                                         CommandParameter="{Binding}" />
                                             </Grid>
