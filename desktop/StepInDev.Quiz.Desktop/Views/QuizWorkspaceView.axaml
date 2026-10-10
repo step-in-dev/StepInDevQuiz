@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
              x:DataType="vm:QuizWorkspaceViewModel">
     <DockPanel Margin="16">
@@ -26,7 +28,15 @@
                        VerticalAlignment="Center" />
         </StackPanel>
 
-        <Grid ColumnDefinitions="280,*" ColumnSpacing="12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                  MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
+                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+
             <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
                     BorderThickness="1"
                     CornerRadius="4"
@@ -61,7 +71,13 @@
                 </TreeView>
             </Border>
 
-            <Panel Grid.Column="1">
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          Width="8"
+                          HorizontalAlignment="Stretch" />
+
+            <Panel Grid.Column="2" Margin="4,0,0,0">
                 <TextBlock Text="Выберите тест слева"
                            IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
                            Opacity="0.7"

@@ -213,6 +213,26 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
+    public async Task<T> UseUiPreferencesStoreAsync<T>(Func<IUiPreferencesStore, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IUiPreferencesStore>();
+        return await action(store);
+    }
+
+    public Task UseUiPreferencesStoreAsync(Func<IUiPreferencesStore, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseUiPreferencesStoreAsync(async store =>
+        {
+            await action(store);
+            return 0;
+        });
+    }
+
     public async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
     {
         var owner = GetOwnerWindow();

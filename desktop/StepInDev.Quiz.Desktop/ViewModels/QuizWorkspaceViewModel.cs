@@ -10,6 +10,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private bool _suppressSelectionHandler;
+    private bool _suppressTreePaneWidthSave;
+    private CancellationTokenSource? _treePaneWidthSaveCts;
     private QuizEditorViewModel? _selectedEditor;
 
     public QuizWorkspaceViewModel(MainViewModel shell)
@@ -53,12 +55,68 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
+
     public async Task LoadAsync()
     {
         try
         {
+            await LoadTreePaneWidthAsync();
             await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id);
             Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    private async Task LoadTreePaneWidthAsync()
+    {
+        var preferences = await _shell.UseUiPreferencesStoreAsync(store => store.Load());
+        _suppressTreePaneWidthSave = true;
+        try
+        {
+            TreePaneWidth = preferences.Normalized().TreePaneWidth;
+        }
+        finally
+        {
+            _suppressTreePaneWidthSave = false;
+        }
+    }
+
+    partial void OnTreePaneWidthChanged(double value)
+    {
+        if (_suppressTreePaneWidthSave)
+        {
+            return;
+        }
+
+        var normalized = new UiPreferences(value).Normalized().TreePaneWidth;
+        if (Math.Abs(normalized - value) > 0.01)
+        {
+            TreePaneWidth = normalized;
+            return;
+        }
+
+        _ = PersistTreePaneWidthAsync(normalized);
+    }
+
+    private async Task PersistTreePaneWidthAsync(double width)
+    {
+        _treePaneWidthSaveCts?.Cancel();
+        _treePaneWidthSaveCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _treePaneWidthSaveCts = cts;
+
+        try
+        {
+            await Task.Delay(300, cts.Token);
+            await _shell.UseUiPreferencesStoreAsync(store => store.Save(new UiPreferences(width)));
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {

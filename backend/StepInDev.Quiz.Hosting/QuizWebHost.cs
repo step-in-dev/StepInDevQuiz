@@ -67,6 +67,7 @@ public static class QuizWebHost
         var settings = new FileAppSettingsStore(Path.Combine(GetQuizDataDirectory(), "settings.json"));
         builder.Services.AddSingleton<ILlmSettingsStore>(settings);
         builder.Services.AddSingleton<IGenerationPreferencesStore>(settings);
+        builder.Services.AddSingleton<IUiPreferencesStore>(settings);
         builder.Services.AddSingleton<ILlmRequestLog>(_ =>
             new FileLlmRequestLog(Path.Combine(GetQuizDataDirectory(), "llm-requests.log")));
         builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();

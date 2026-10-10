@@ -74,26 +74,71 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task SaveAndLoad_RoundTripsTreePaneWidth()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(360));
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(360));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Save_TreePaneWidth_ClampsToAllowedRange()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(10));
+            Assert.That((await ui.Load()).TreePaneWidth, Is.EqualTo(UiPreferences.MinTreePaneWidth));
+
+            await store.Save(new UiPreferences(5000));
+            Assert.That((await ui.Load()).TreePaneWidth, Is.EqualTo(UiPreferences.MaxTreePaneWidth));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task Save_OneSection_LeavesTheOtherIntact()
     {
         var path = SettingsPath();
         var store = new FileAppSettingsStore(path);
         ILlmSettingsStore llm = store;
         IGenerationPreferencesStore generation = store;
+        IUiPreferencesStore ui = store;
 
         try
         {
             await store.Save(new LlmSettings("https://api.deepseek.com", "secret-key", "deepseek-flash"));
             await store.Save(new GenerationPreferences("/lessons/year7"));
+            await store.Save(new UiPreferences(320));
             await store.Save(new LlmSettings("https://openrouter.ai/api/v1", "other-key", "other-model"));
 
             var loadedLlm = await llm.Load();
             var loadedGeneration = await generation.Load();
+            var loadedUi = await ui.Load();
 
             Assert.That(loadedLlm.BaseUrl, Is.EqualTo("https://openrouter.ai/api/v1"));
             Assert.That(loadedLlm.ApiKey, Is.EqualTo("other-key"));
             Assert.That(loadedLlm.Model, Is.EqualTo("other-model"));
             Assert.That(loadedGeneration.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(loadedUi.TreePaneWidth, Is.EqualTo(320));
         }
         finally
         {
@@ -108,12 +153,15 @@ public sealed class FileAppSettingsStoreTests
         var store = new FileAppSettingsStore(path);
         ILlmSettingsStore llm = store;
         IGenerationPreferencesStore generation = store;
+        IUiPreferencesStore ui = store;
 
         var loadedLlm = await llm.Load();
         var loadedGeneration = await generation.Load();
+        var loadedUi = await ui.Load();
 
         Assert.That(loadedLlm, Is.EqualTo(LlmSettings.Empty));
         Assert.That(loadedGeneration, Is.EqualTo(GenerationPreferences.Empty));
+        Assert.That(loadedUi, Is.EqualTo(UiPreferences.Empty));
     }
 
     private static string SettingsPath() =>

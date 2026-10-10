@@ -5,7 +5,7 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Settings;
 
-public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPreferencesStore
+public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPreferencesStore, IUiPreferencesStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -57,6 +57,21 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         }
     }
 
+    Task<UiPreferences> IUiPreferencesStore.Load(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            var stored = ReadDocument().Ui;
+            if (stored is null)
+            {
+                return Task.FromResult(UiPreferences.Empty);
+            }
+
+            return Task.FromResult(new UiPreferences(stored.TreePaneWidth ?? UiPreferences.DefaultTreePaneWidth).Normalized());
+        }
+    }
+
     public Task Save(LlmSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -97,6 +112,25 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         return Task.CompletedTask;
     }
 
+    public Task Save(UiPreferences preferences, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var document = ReadDocument();
+            var normalized = preferences.Normalized();
+            document.Ui = new StoredUiPreferences
+            {
+                TreePaneWidth = normalized.TreePaneWidth
+            };
+            WriteDocument(document);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private StoredAppSettings ReadDocument()
     {
         if (!File.Exists(_path))
@@ -125,6 +159,8 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         public StoredLlmSettings? Llm { get; set; }
 
         public StoredGenerationPreferences? Generation { get; set; }
+
+        public StoredUiPreferences? Ui { get; set; }
     }
 
     private sealed class StoredLlmSettings
@@ -139,5 +175,10 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
     private sealed class StoredGenerationPreferences
     {
         public string? MaterialsFolderPath { get; set; }
+    }
+
+    private sealed class StoredUiPreferences
+    {
+        public double? TreePaneWidth { get; set; }
     }
 }
