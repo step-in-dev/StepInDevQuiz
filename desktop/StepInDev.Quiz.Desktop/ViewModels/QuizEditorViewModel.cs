@@ -16,6 +16,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly DebounceGate _saveGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
+    private int _editVersion;
 
     public QuizEditorViewModel(MainViewModel shell, QuizDraft draft)
     {
@@ -39,6 +40,8 @@ public partial class QuizEditorViewModel : ViewModelBase
     }
 
     public Guid Id => _id;
+
+    public bool IsDirty { get; private set; }
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -76,6 +79,8 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
+        _editVersion++;
+        IsDirty = true;
         RefreshReadiness();
         _ = PersistDebouncedAsync();
     }
@@ -200,6 +205,11 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public async Task SaveQuietAsync()
     {
+        if (!IsDirty)
+        {
+            return;
+        }
+
         try
         {
             await _saveGate.RunAsync(PersistNowAsync);
@@ -212,8 +222,15 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private async Task PersistNowAsync(CancellationToken cancellationToken)
     {
-        await _shell.UseDraftServiceAsync(service => service.Save(ToDraft(), cancellationToken));
+        var editVersion = _editVersion;
+        var draft = ToDraft();
+        await _shell.UseDraftServiceAsync(service => service.Save(draft, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
+        if (editVersion == _editVersion)
+        {
+            IsDirty = false;
+        }
+
         Status = "Сохранено.";
     }
 
