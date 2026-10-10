@@ -23,7 +23,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(DeleteFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportPackageCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
@@ -34,7 +34,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     {
         SelectedNodes = nodes ?? [];
         RenameFolderCommand.NotifyCanExecuteChanged();
-        DeleteFolderCommand.NotifyCanExecuteChanged();
+        DeleteSelectedCommand.NotifyCanExecuteChanged();
         ExportPackageCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
     }
@@ -167,7 +167,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     partial void OnSelectedNodeChanged(ViewModelBase? value)
     {
         RenameFolderCommand.NotifyCanExecuteChanged();
-        DeleteFolderCommand.NotifyCanExecuteChanged();
+        DeleteSelectedCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
 
         if (_suppressSelectionHandler)
@@ -322,27 +322,58 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanDeleteFolder))]
-    private async Task DeleteFolderAsync()
+    [RelayCommand(CanExecute = nameof(CanDeleteSelected))]
+    private async Task DeleteSelectedAsync()
     {
-        if (GetSingleSelectedFolder() is not FolderNodeViewModel folder)
+        var (folderIds, quizIds) = ResolveDeleteSet();
+        if (folderIds.Count == 0 && quizIds.Count == 0)
         {
             return;
         }
 
         try
         {
-            var confirmed = await MainViewModel.ConfirmAsync(
-                "Удалить папку",
-                $"Удалить папку «{folder.Name}»? Тесты останутся в корне.");
+            var confirmed = await MainViewModel.ConfirmAsync("Удалить", BuildDeleteConfirmMessage());
             if (!confirmed)
             {
                 return;
             }
 
-            await EnsureCurrentSavedAsync();
-            await _shell.UseFolderServiceAsync(service => service.Delete(folder.Id));
-            await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id);
+            var openQuizId = SelectedEditor?.Id;
+            var deletingOpenQuiz = openQuizId is Guid openId &&
+                (quizIds.Contains(openId) || IsQuizInDeletedFolder(openId, folderIds));
+
+            if (!deletingOpenQuiz)
+            {
+                await EnsureCurrentSavedAsync();
+            }
+
+            foreach (var quizId in quizIds)
+            {
+                await _shell.UseDraftServiceAsync(service => service.Delete(quizId));
+            }
+
+            foreach (var folderId in folderIds)
+            {
+                await _shell.UseFolderServiceAsync(service => service.Delete(folderId));
+            }
+
+            if (deletingOpenQuiz)
+            {
+                SelectedEditor = null;
+            }
+
+            _suppressSelectionHandler = true;
+            try
+            {
+                SelectedNode = null;
+            }
+            finally
+            {
+                _suppressSelectionHandler = false;
+            }
+
+            await RebuildTreeAsync(selectQuizId: deletingOpenQuiz ? null : SelectedEditor?.Id);
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -473,7 +504,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private bool CanRenameFolder() => GetSingleSelectedFolder() is not null;
 
-    private bool CanDeleteFolder() => GetSingleSelectedFolder() is not null;
+    private bool CanDeleteSelected()
+    {
+        var (folderIds, quizIds) = ResolveDeleteSet();
+        return folderIds.Count > 0 || quizIds.Count > 0;
+    }
 
     private bool CanExportPackage()
     {
@@ -503,6 +538,60 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         EffectiveSelectedNodes.Count == 1 && EffectiveSelectedNodes[0] is FolderNodeViewModel folder
             ? folder
             : null;
+
+    private (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> QuizIds) ResolveDeleteSet()
+    {
+        var folderIds = new HashSet<Guid>();
+        var quizIds = new HashSet<Guid>();
+
+        foreach (var node in EffectiveSelectedNodes)
+        {
+            switch (node)
+            {
+                case FolderNodeViewModel folder:
+                    folderIds.Add(folder.Id);
+                    break;
+                case QuizNodeViewModel quiz:
+                    quizIds.Add(quiz.Id);
+                    break;
+            }
+        }
+
+        quizIds.RemoveWhere(quizId =>
+        {
+            var node = FindQuizNode(quizId);
+            return node?.FolderId is Guid folderId && folderIds.Contains(folderId);
+        });
+
+        return (folderIds.ToList(), quizIds.ToList());
+    }
+
+    private string BuildDeleteConfirmMessage()
+    {
+        var selected = EffectiveSelectedNodes;
+        if (selected.Count == 1 && selected[0] is FolderNodeViewModel folder)
+        {
+            return $"Удалить папку «{folder.Name}» и все тесты в ней?";
+        }
+
+        if (selected.Count == 1 && selected[0] is QuizNodeViewModel quiz)
+        {
+            return $"Удалить тест «{quiz.DisplayTitle}»?";
+        }
+
+        return "Удалить выбранные элементы? Папки и тесты будут удалены безвозвратно.";
+    }
+
+    private bool IsQuizInDeletedFolder(Guid quizId, IReadOnlyList<Guid> folderIds)
+    {
+        if (folderIds.Count == 0)
+        {
+            return false;
+        }
+
+        var node = FindQuizNode(quizId);
+        return node?.FolderId is Guid folderId && folderIds.Contains(folderId);
+    }
 
     private (IReadOnlyList<Guid> QuizIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
     {

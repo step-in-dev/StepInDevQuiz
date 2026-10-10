@@ -13,4 +13,6 @@ public interface IQuizDraftService
     Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);
 
     Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default);
+
+    Task Delete(Guid id, CancellationToken cancellationToken = default);
 }

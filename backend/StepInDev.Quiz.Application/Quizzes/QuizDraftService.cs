@@ -71,6 +71,14 @@ public sealed class QuizDraftService : IQuizDraftService
         await _repository.SaveChanges(cancellationToken);
     }
 
+    public async Task Delete(Guid id, CancellationToken cancellationToken = default)
+    {
+        var quiz = await _repository.GetById(id, cancellationToken)
+            ?? throw new QuizNotFoundException(id);
+
+        await _repository.Remove(quiz, cancellationToken);
+    }
+
     private static QuizDraft ToDraft(Domain.Quizzes.Quiz quiz)
     {
         return new QuizDraft(

@@ -67,11 +67,22 @@ internal sealed class FakeQuizRepository : IQuizRepository
         return Task.FromResult(folders);
     }
 
-    public Task ClearFolderAssignments(Guid folderId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public Task Remove(QuizAggregate quiz, CancellationToken cancellationToken = default)
     {
-        foreach (var quiz in _items.Values.Where(item => item.FolderId == folderId))
+        _items.Remove(quiz.Id);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveQuizzesInFolder(Guid folderId, CancellationToken cancellationToken = default)
+    {
+        var ids = _items.Values
+            .Where(item => item.FolderId == folderId)
+            .Select(item => item.Id)
+            .ToList();
+
+        foreach (var id in ids)
         {
-            quiz.MoveToFolder(null, now);
+            _items.Remove(id);
         }
 
         return Task.CompletedTask;

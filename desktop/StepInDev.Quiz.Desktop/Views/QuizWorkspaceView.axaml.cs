@@ -50,7 +50,14 @@ public partial class QuizWorkspaceView : UserControl
     {
         ClearDragState();
 
-        if (!e.GetCurrentPoint(QuizTree).Properties.IsLeftButtonPressed)
+        var point = e.GetCurrentPoint(QuizTree);
+        if (point.Properties.IsRightButtonPressed)
+        {
+            EnsureContextMenuSelection(e.GetPosition(QuizTree));
+            return;
+        }
+
+        if (!point.Properties.IsLeftButtonPressed)
         {
             return;
         }
@@ -69,6 +76,22 @@ public partial class QuizWorkspaceView : UserControl
         _dragStart = e.GetPosition(QuizTree);
         _dragQuiz = quiz;
         _dragPress = e;
+    }
+
+    private void EnsureContextMenuSelection(Point position)
+    {
+        if (FindNodeAt(position) is not ViewModelBase node)
+        {
+            return;
+        }
+
+        if (QuizTree.SelectedItems.OfType<ViewModelBase>().Contains(node))
+        {
+            return;
+        }
+
+        QuizTree.SelectedItems.Clear();
+        QuizTree.SelectedItem = node;
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)

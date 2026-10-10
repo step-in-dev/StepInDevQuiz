@@ -43,7 +43,7 @@ public sealed class QuizFolderService : IQuizFolderService
         var folder = await _repository.GetFolderById(id, cancellationToken)
             ?? throw new QuizFolderNotFoundException(id);
 
-        await _repository.ClearFolderAssignments(id, _timeProvider.GetUtcNow(), cancellationToken);
+        await _repository.RemoveQuizzesInFolder(id, cancellationToken);
         await _repository.RemoveFolder(folder, cancellationToken);
     }
 

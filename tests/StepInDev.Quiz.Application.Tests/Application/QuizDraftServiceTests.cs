@@ -324,6 +324,30 @@ public sealed class QuizDraftServiceTests
     }
 
     [Test]
+    public async Task Delete_RemovesQuiz()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var service = new QuizDraftService(new FakeQuizRepository(), time);
+        var id = await service.Create();
+
+        await service.Delete(id);
+
+        var library = await service.ListLibrary();
+        Assert.That(library, Is.Empty);
+    }
+
+    [Test]
+    public void Delete_MissingId_Throws()
+    {
+        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var missingId = Guid.NewGuid();
+
+        var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Delete(missingId));
+
+        Assert.That(ex!.QuizId, Is.EqualTo(missingId));
+    }
+
+    [Test]
     public void GetById_MissingId_Throws()
     {
         var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));

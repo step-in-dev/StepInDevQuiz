@@ -22,7 +22,9 @@ public interface IQuizRepository
 
     Task<IReadOnlyList<QuizFolderSummary>> ListFolders(CancellationToken cancellationToken = default);
 
-    Task ClearFolderAssignments(Guid folderId, DateTimeOffset now, CancellationToken cancellationToken = default);
+    Task Remove(QuizAggregate quiz, CancellationToken cancellationToken = default);
+
+    Task RemoveQuizzesInFolder(Guid folderId, CancellationToken cancellationToken = default);
 
     Task RemoveFolder(QuizFolder folder, CancellationToken cancellationToken = default);
 

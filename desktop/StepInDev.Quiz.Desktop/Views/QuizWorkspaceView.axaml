@@ -18,8 +18,6 @@
                     Command="{Binding NewFolderCommand}" />
             <Button Content="Переименовать папку"
                     Command="{Binding RenameFolderCommand}" />
-            <Button Content="Удалить папку"
-                    Command="{Binding DeleteFolderCommand}" />
             <Button Content="Экспорт"
                     Command="{Binding ExportPackageCommand}" />
             <Button Content="Импорт"
@@ -51,6 +49,12 @@
                               SelectedItem="{Binding SelectedNode}"
                               DragDrop.AllowDrop="True"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Удалить"
+                                          Command="{Binding DeleteSelectedCommand}" />
+                            </ContextMenu>
+                        </TreeView.ContextMenu>
                         <TreeView.Styles>
                             <Style Selector="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />

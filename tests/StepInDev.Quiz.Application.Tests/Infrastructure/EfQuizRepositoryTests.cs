@@ -86,7 +86,7 @@ public sealed class EfQuizRepositoryTests
         {
             var drafts = new QuizDraftService(new EfQuizRepository(db), time);
             var library = await drafts.ListLibrary();
-            Assert.That(library[0].FolderId, Is.Null);
+            Assert.That(library, Is.Empty);
             Assert.That(await new QuizFolderService(new EfQuizRepository(db), time).List(), Is.Empty);
         }
     }

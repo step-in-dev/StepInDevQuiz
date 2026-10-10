@@ -57,21 +57,23 @@ public sealed class QuizFolderServiceTests
     }
 
     [Test]
-    public async Task Delete_MovesQuizzesToRoot()
+    public async Task Delete_RemovesQuizzesInFolder()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
         var drafts = new QuizDraftService(repository, time);
         var folderId = await folders.Create("Algebra");
-        var quizId = await drafts.Create(folderId);
+        await drafts.Create(folderId);
+        var rootQuizId = await drafts.Create();
 
         await folders.Delete(folderId);
 
         var library = await drafts.ListLibrary();
         var folderList = await folders.List();
         Assert.That(folderList, Is.Empty);
-        Assert.That(library[0].Id, Is.EqualTo(quizId));
+        Assert.That(library, Has.Count.EqualTo(1));
+        Assert.That(library[0].Id, Is.EqualTo(rootQuizId));
         Assert.That(library[0].FolderId, Is.Null);
     }
 

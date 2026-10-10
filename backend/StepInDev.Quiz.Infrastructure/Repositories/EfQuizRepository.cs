@@ -87,17 +87,19 @@ public sealed class EfQuizRepository : IQuizRepository
             .ToList();
     }
 
-    public async Task ClearFolderAssignments(Guid folderId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task Remove(QuizAggregate quiz, CancellationToken cancellationToken = default)
+    {
+        _db.Quizzes.Remove(quiz);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveQuizzesInFolder(Guid folderId, CancellationToken cancellationToken = default)
     {
         var quizzes = await _db.Quizzes
             .Where(quiz => quiz.FolderId == folderId)
             .ToListAsync(cancellationToken);
 
-        foreach (var quiz in quizzes)
-        {
-            quiz.MoveToFolder(null, now);
-        }
-
+        _db.Quizzes.RemoveRange(quizzes);
         await _db.SaveChangesAsync(cancellationToken);
     }
 
