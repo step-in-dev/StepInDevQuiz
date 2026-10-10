@@ -58,11 +58,17 @@ public partial class ChoiceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(TextPlaceholder));
     }
 
+    partial void OnTextChanged(string value) => Question.Editor.NotifyEdited();
+
+    partial void OnMatchChanged(string value) => Question.Editor.NotifyEdited();
+
     partial void OnIsCorrectChanged(bool value)
     {
         if (value && Question.Type == QuestionType.SingleChoice)
         {
             Question.SelectCorrect(this);
         }
+
+        Question.Editor.NotifyEdited();
     }
 }

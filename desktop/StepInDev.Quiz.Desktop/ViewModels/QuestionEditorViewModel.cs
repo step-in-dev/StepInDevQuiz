@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -10,6 +11,8 @@ public sealed record QuestionTypeOption(QuestionType Type, string Label);
 
 public partial class QuestionEditorViewModel : ViewModelBase
 {
+    private bool _attached;
+
     private QuestionEditorViewModel(
         QuizEditorViewModel editor,
         Guid id,
@@ -34,6 +37,28 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
 
         AcceptedAnswer = acceptedAnswer;
+    }
+
+    internal void Attach()
+    {
+        if (_attached)
+        {
+            return;
+        }
+
+        Choices.CollectionChanged += OnChoicesCollectionChanged;
+        _attached = true;
+    }
+
+    internal void Detach()
+    {
+        if (!_attached)
+        {
+            return;
+        }
+
+        Choices.CollectionChanged -= OnChoicesCollectionChanged;
+        _attached = false;
     }
 
     public QuizEditorViewModel Editor { get; }
@@ -145,6 +170,10 @@ public partial class QuestionEditorViewModel : ViewModelBase
             Choices.Select(choice => choice.ToDraft()).ToList());
     }
 
+    partial void OnPromptChanged(string value) => Editor.NotifyEdited();
+
+    partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
+
     [RelayCommand]
     private void AddChoice()
     {
@@ -155,6 +184,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
         Choices.Add(ChoiceEditorViewModel.CreateNew(this));
         OnPropertyChanged(nameof(CanAddMatchingPair));
+        Editor.NotifyEdited();
     }
 
     [RelayCommand]
@@ -164,6 +194,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         {
             Choices.Remove(choice);
             OnPropertyChanged(nameof(CanAddMatchingPair));
+            Editor.NotifyEdited();
         }
     }
 
@@ -179,6 +210,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (index > 0)
         {
             Choices.Move(index, index - 1);
+            Editor.NotifyEdited();
         }
     }
 
@@ -194,7 +226,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (index >= 0 && index < Choices.Count - 1)
         {
             Choices.Move(index, index + 1);
+            Editor.NotifyEdited();
         }
+    }
+
+    private void OnChoicesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(CanAddMatchingPair));
     }
 
     internal void SelectCorrect(ChoiceEditorViewModel selected)
@@ -219,6 +257,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (value == QuestionType.OpenText)
         {
             Choices.Clear();
+            Editor.NotifyEdited();
             return;
         }
 
@@ -248,6 +287,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         {
             choice.NotifyRadioGroupNameChanged();
         }
+
+        Editor.NotifyEdited();
     }
 
     private void ClearCorrectMarks()

@@ -282,7 +282,7 @@ public sealed class QuizTests
     }
 
     [Test]
-    public void ReplaceContent_RejectsOrderWithFewerThanThreeSteps()
+    public void ReplaceContent_AllowsOrderWithFewerThanThreeSteps()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -293,9 +293,10 @@ public sealed class QuizTests
             string.Empty,
             [Choice.Create(Guid.NewGuid(), "First", false), Choice.Create(Guid.NewGuid(), "Second", false)]);
 
-        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
 
-        Assert.That(ex!.Message, Does.Contain("не меньше 3 шагов"));
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(2));
+        Assert.That(quiz.EvaluateReadiness().Select(issue => issue.Message), Has.Some.Contain("не меньше 3 шагов"));
     }
 
     [Test]
@@ -392,7 +393,7 @@ public sealed class QuizTests
     }
 
     [Test]
-    public void ReplaceContent_RejectsMatchingWithFewerThanThreePairs()
+    public void ReplaceContent_AllowsMatchingWithFewerThanThreePairs()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -401,13 +402,14 @@ public sealed class QuizTests
             ("photosynthesis", "plants make food from light"),
             ("respiration", "cells release energy"));
 
-        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
 
-        Assert.That(ex!.Message, Does.Contain("не меньше 3 пар"));
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(2));
+        Assert.That(quiz.EvaluateReadiness().Select(issue => issue.Message), Has.Some.Contain("не меньше 3 пар"));
     }
 
     [Test]
-    public void ReplaceContent_RejectsMatchingWithMoreThanFivePairs()
+    public void ReplaceContent_AllowsMatchingWithMoreThanFivePairs()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -420,9 +422,10 @@ public sealed class QuizTests
             ("five", "5"),
             ("six", "6"));
 
-        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
 
-        Assert.That(ex!.Message, Does.Contain("не больше 5 пар"));
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(6));
+        Assert.That(quiz.EvaluateReadiness().Select(issue => issue.Message), Has.Some.Contain("не больше 5 пар"));
     }
 
     [Test]
@@ -468,7 +471,7 @@ public sealed class QuizTests
     }
 
     [Test]
-    public void ReplaceContent_RejectsEmptyMatchOnMatching()
+    public void ReplaceContent_AllowsEmptyMatchOnMatching()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -483,9 +486,10 @@ public sealed class QuizTests
                 Choice.Create(Guid.NewGuid(), "transpiration", false, "water leaves the plant")
             ]);
 
-        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
 
-        Assert.That(ex!.Message, Does.Contain("нет значения"));
+        Assert.That(quiz.Questions[0].Choices[1].Match, Is.Empty);
+        Assert.That(quiz.EvaluateReadiness().Select(issue => issue.Message), Has.Some.Contain("нет значения"));
     }
 
     [Test]

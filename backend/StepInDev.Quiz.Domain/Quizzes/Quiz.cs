@@ -44,7 +44,7 @@ public sealed class Quiz
     public void ReplaceContent(string title, IReadOnlyList<Question> questions, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(questions);
-        EnsureValidStructure(questions);
+        EnsureIntegrity(questions);
 
         Title = title ?? string.Empty;
         UpdatedAt = now;
@@ -74,7 +74,11 @@ public sealed class Quiz
         OrderedCollection.Sync(_questions, next);
     }
 
-    private static void EnsureValidStructure(IReadOnlyList<Question> questions)
+    public IReadOnlyList<QuizIssue> EvaluateReadiness() => QuizReadiness.Evaluate(_questions);
+
+    public bool IsReady() => QuizReadiness.IsReady(_questions);
+
+    private static void EnsureIntegrity(IReadOnlyList<Question> questions)
     {
         var questionIds = new HashSet<Guid>();
         var choiceIds = new HashSet<Guid>();
@@ -94,11 +98,11 @@ public sealed class Quiz
                 throw new InvalidQuizException($"Повторяющийся идентификатор вопроса «{question.Id}».");
             }
 
-            EnsureQuestionContent(question, questionNumber, choiceIds);
+            EnsureQuestionIntegrity(question, questionNumber, choiceIds);
         }
     }
 
-    private static void EnsureQuestionContent(Question question, int questionNumber, HashSet<Guid> choiceIds)
+    private static void EnsureQuestionIntegrity(Question question, int questionNumber, HashSet<Guid> choiceIds)
     {
         switch (question.Type)
         {
@@ -125,11 +129,6 @@ public sealed class Quiz
                 break;
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(question, questionNumber);
-                if (question.Choices.Count < 3)
-                {
-                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не меньше 3 шагов.");
-                }
-
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
                     throw new InvalidQuizException($"У вопроса {questionNumber} отмечен верный вариант.");
@@ -139,22 +138,11 @@ public sealed class Quiz
                 break;
             case QuestionType.Matching:
                 EnsureEmptyAcceptedAnswer(question, questionNumber);
-                if (question.Choices.Count < 3)
-                {
-                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не меньше 3 пар.");
-                }
-
-                if (question.Choices.Count > 5)
-                {
-                    throw new InvalidQuizException($"Вопрос {questionNumber} должен содержать не больше 5 пар.");
-                }
-
                 if (CountCorrectChoices(question, choiceIds) > 0)
                 {
                     throw new InvalidQuizException($"У вопроса {questionNumber} отмечен верный вариант.");
                 }
 
-                EnsureMatches(question, questionNumber);
                 break;
             default:
                 throw new InvalidQuizException($"У вопроса {questionNumber} неподдерживаемый тип «{question.Type}».");
@@ -174,16 +162,7 @@ public sealed class Quiz
         var correctCount = 0;
         foreach (var choice in question.Choices)
         {
-            if (choice.Id == Guid.Empty)
-            {
-                throw new InvalidQuizException("Нужен идентификатор варианта.");
-            }
-
-            if (!choiceIds.Add(choice.Id))
-            {
-                throw new InvalidQuizException($"Повторяющийся идентификатор варианта «{choice.Id}».");
-            }
-
+            EnsureChoiceId(choice, choiceIds);
             if (choice.IsCorrect)
             {
                 correctCount++;
@@ -193,6 +172,19 @@ public sealed class Quiz
         return correctCount;
     }
 
+    private static void EnsureChoiceId(Choice choice, HashSet<Guid> choiceIds)
+    {
+        if (choice.Id == Guid.Empty)
+        {
+            throw new InvalidQuizException("Нужен идентификатор варианта.");
+        }
+
+        if (!choiceIds.Add(choice.Id))
+        {
+            throw new InvalidQuizException($"Повторяющийся идентификатор варианта «{choice.Id}».");
+        }
+    }
+
     private static void EnsureEmptyMatches(Question question, int questionNumber)
     {
         foreach (var choice in question.Choices)
@@ -200,17 +192,6 @@ public sealed class Quiz
             if (choice.Match.Length > 0)
             {
                 throw new InvalidQuizException($"У вопроса {questionNumber} указано соответствие.");
-            }
-        }
-    }
-
-    private static void EnsureMatches(Question question, int questionNumber)
-    {
-        foreach (var choice in question.Choices)
-        {
-            if (choice.Match.Length == 0)
-            {
-                throw new InvalidQuizException($"У пары вопроса {questionNumber} нет значения.");
             }
         }
     }

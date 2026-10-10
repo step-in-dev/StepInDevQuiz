@@ -22,15 +22,26 @@ public sealed class QuizTakingService : IQuizTakingService
         _repository = repository;
     }
 
-    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
     {
-        return _repository.ListSummaries(cancellationToken);
+        var summaries = await _repository.ListSummaries(cancellationToken);
+        var ready = new List<QuizSummary>(summaries.Count);
+        foreach (var summary in summaries)
+        {
+            var quiz = await _repository.GetById(summary.Id, cancellationToken);
+            if (quiz is not null && quiz.IsReady())
+            {
+                ready.Add(summary);
+            }
+        }
+
+        return ready;
     }
 
     public async Task<StudentTestDocument> GetStudentDocument(Guid id, CancellationToken cancellationToken = default)
     {
         var quiz = await LoadQuiz(id, cancellationToken);
-        EnsureHasQuestions(quiz);
+        EnsureReady(quiz);
 
         return new StudentTestDocument(
             StudentDocumentFormatVersion,
@@ -45,7 +56,7 @@ public sealed class QuizTakingService : IQuizTakingService
         ArgumentNullException.ThrowIfNull(submission);
 
         var quiz = await LoadQuiz(id, cancellationToken);
-        EnsureHasQuestions(quiz);
+        EnsureReady(quiz);
 
         var answersByQuestionId = new Dictionary<Guid, SubmittedAnswer>();
         foreach (var answer in submission.Answers ?? [])
@@ -82,11 +93,12 @@ public sealed class QuizTakingService : IQuizTakingService
             ?? throw new QuizNotFoundException(id);
     }
 
-    private static void EnsureHasQuestions(QuizAggregate quiz)
+    private static void EnsureReady(QuizAggregate quiz)
     {
-        if (quiz.Questions.Count == 0)
+        var issues = quiz.EvaluateReadiness();
+        if (issues.Count > 0)
         {
-            throw new QuizHasNoQuestionsException(quiz.Id);
+            throw new QuizNotReadyException(quiz.Id, issues);
         }
     }
 

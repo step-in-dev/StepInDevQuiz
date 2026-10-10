@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -10,7 +13,9 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly MainViewModel _shell;
     private readonly Guid _id;
     private readonly DateTimeOffset _createdAt;
+    private readonly DebounceGate _saveGate = new();
     private DateTimeOffset _updatedAt;
+    private bool _suppressEditNotifications;
 
     public QuizEditorViewModel(MainViewModel shell, QuizDraft draft)
     {
@@ -18,7 +23,10 @@ public partial class QuizEditorViewModel : ViewModelBase
         _id = draft.Id;
         _createdAt = draft.CreatedAt;
         _updatedAt = draft.UpdatedAt;
+        _suppressEditNotifications = true;
         Title = draft.Title;
+
+        Questions.CollectionChanged += OnQuestionsCollectionChanged;
 
         foreach (var question in draft.Questions)
         {
@@ -26,6 +34,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         RefreshDisplayNumbers();
+        RefreshReadiness();
+        _suppressEditNotifications = false;
     }
 
     public Guid Id => _id;
@@ -36,19 +46,77 @@ public partial class QuizEditorViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReady))]
+    [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
+    [NotifyPropertyChangedFor(nameof(ReadinessSummary))]
+    public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
+
+    public bool IsReady => ReadinessIssues.Count == 0;
+
+    public bool HasReadinessIssues => ReadinessIssues.Count > 0;
+
+    public string ReadinessSummary =>
+        IsReady ? "Готов к прохождению" : "Не готов к прохождению";
+
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
     public event EventHandler? TitleChanged;
 
+    public event EventHandler? ReadinessChanged;
+
     public event EventHandler? QuestionAdded;
 
-    partial void OnTitleChanged(string value) => TitleChanged?.Invoke(this, EventArgs.Empty);
+    partial void OnTitleChanged(string value)
+    {
+        TitleChanged?.Invoke(this, EventArgs.Empty);
+        NotifyEdited();
+    }
+
+    public void NotifyEdited()
+    {
+        if (_suppressEditNotifications)
+        {
+            return;
+        }
+
+        RefreshReadiness();
+        _ = PersistDebouncedAsync();
+    }
+
+    private void RefreshReadiness()
+    {
+        ReadinessIssues = QuizDraftReadiness.Evaluate(ToDraft());
+        ReadinessChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task PersistDebouncedAsync()
+    {
+        try
+        {
+            Status = "Сохранение…";
+            await _saveGate.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(400, cancellationToken);
+                await PersistNowAsync(cancellationToken);
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
 
     [RelayCommand]
     private void AddQuestion()
     {
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
         RefreshDisplayNumbers();
+        NotifyEdited();
         QuestionAdded?.Invoke(this, EventArgs.Empty);
     }
 
@@ -59,6 +127,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Questions.Remove(question);
             RefreshDisplayNumbers();
+            NotifyEdited();
         }
     }
 
@@ -75,6 +144,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Questions.Move(index, index - 1);
             RefreshDisplayNumbers();
+            NotifyEdited();
         }
     }
 
@@ -91,6 +161,26 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Questions.Move(index, index + 1);
             RefreshDisplayNumbers();
+            NotifyEdited();
+        }
+    }
+
+    private static void OnQuestionsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+        {
+            foreach (QuestionEditorViewModel question in e.OldItems)
+            {
+                question.Detach();
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (QuestionEditorViewModel question in e.NewItems)
+            {
+                question.Attach();
+            }
         }
     }
 
@@ -112,22 +202,40 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Select(question => question.ToDraft()).ToList());
     }
 
-    [RelayCommand]
-    private async Task SaveAsync()
+    public async Task SaveQuietAsync()
     {
         try
         {
-            await SaveQuietAsync();
+            await _saveGate.RunAsync(PersistNowAsync);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException ex)
         {
-            Status = ex.Message;
+            Debug.WriteLine(ex);
         }
     }
 
-    public async Task SaveQuietAsync()
+    private async Task PersistNowAsync(CancellationToken cancellationToken)
     {
-        await _shell.UseDraftServiceAsync(service => service.Save(ToDraft()));
+        await _shell.UseDraftServiceAsync(service => service.Save(ToDraft(), cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
         Status = "Сохранено.";
+    }
+
+    private sealed class DebounceGate
+    {
+        private CancellationTokenSource? _cts;
+
+        public async Task RunAsync(Func<CancellationToken, Task> action)
+        {
+            if (_cts is not null)
+            {
+                await _cts.CancelAsync();
+                _cts.Dispose();
+            }
+
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            await action(cts.Token);
+        }
     }
 }

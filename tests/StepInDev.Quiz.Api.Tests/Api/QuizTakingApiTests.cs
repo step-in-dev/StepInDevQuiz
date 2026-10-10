@@ -163,6 +163,21 @@ public sealed class QuizTakingApiTests
         var response = await _client.GetAsync($"/api/quizzes/{id}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Contain("нет вопросов"));
+        Assert.That(body, Does.Contain("issues"));
+    }
+
+    [Test]
+    public async Task HomePage_OmitsNotReadyQuizzes()
+    {
+        var emptyId = await CreateEmptyQuiz();
+        var seeded = await SeedArithmeticQuiz();
+
+        var home = await _client.GetStringAsync("/");
+
+        Assert.That(home, Does.Contain($"/take/{seeded.QuizId}"));
+        Assert.That(home, Does.Not.Contain($"/take/{emptyId}"));
     }
 
     [Test]

@@ -100,7 +100,7 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
-    public async Task GetStudentDocument_EmptyQuiz_Throws()
+    public async Task GetStudentDocument_EmptyQuiz_ThrowsNotReady()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
@@ -108,9 +108,72 @@ public sealed class QuizTakingServiceTests
         var taking = new QuizTakingService(repository);
         var id = await drafts.Create();
 
-        var ex = Assert.ThrowsAsync<QuizHasNoQuestionsException>(() => taking.GetStudentDocument(id));
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(id));
 
         Assert.That(ex!.QuizId, Is.EqualTo(id));
+        Assert.That(ex.Issues.Select(issue => issue.Message), Has.Some.Contain("нет вопросов"));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncompleteQuestion_ThrowsNotReady()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            id,
+            "Draft",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "A", false),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
+
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(id));
+
+        Assert.That(ex!.Issues.Select(issue => issue.Message), Has.Some.Contain("ровно один верный вариант"));
+    }
+
+    [Test]
+    public async Task List_OmitsNotReadyQuizzes()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var emptyId = await drafts.Create();
+        var readyId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            readyId,
+            "Ready",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "A", true),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
+
+        var list = await taking.List();
+
+        Assert.That(list.Select(item => item.Id), Is.EquivalentTo(new[] { readyId }));
+        Assert.That(list.Select(item => item.Id), Does.Not.Contain(emptyId));
     }
 
     [Test]
@@ -200,7 +263,7 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
-    public async Task Grade_MultipleChoice_EmptySelectionIsCorrectWhenNoChoiceIsMarked()
+    public async Task Grade_MultipleChoiceWithoutCorrectChoice_ThrowsNotReady()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
@@ -225,11 +288,9 @@ public sealed class QuizTakingServiceTests
                     ])
             ]));
 
-        var unanswered = await taking.Grade(id, new QuizSubmission([]));
-        var empty = await taking.Grade(id, new QuizSubmission([new SubmittedAnswer(questionId, [], null)]));
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.Grade(id, new QuizSubmission([])));
 
-        Assert.That(unanswered.Questions[0].IsCorrect, Is.True);
-        Assert.That(empty.Questions[0].IsCorrect, Is.True);
+        Assert.That(ex!.Issues.Select(issue => issue.Message), Has.Some.Contain("не отмечен верный вариант"));
     }
 
     [Test]
@@ -349,7 +410,22 @@ public sealed class QuizTakingServiceTests
         var drafts = new QuizDraftService(repository, time);
         var taking = new QuizTakingService(repository);
         var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(id, "Listed", time.UtcNow, time.UtcNow, []));
+        await drafts.Save(new QuizDraft(
+            id,
+            "Listed",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "A", true),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
 
         var list = await taking.List();
 

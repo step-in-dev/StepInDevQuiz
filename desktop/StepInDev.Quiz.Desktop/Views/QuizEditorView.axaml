@@ -1,15 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
              x:DataType="vm:QuizEditorViewModel">
     <DockPanel Margin="12,0,0,0">
         <StackPanel DockPanel.Dock="Top" Spacing="8">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Сохранить"
-                        Command="{Binding SaveCommand}" />
-                <TextBlock Text="{Binding Status}"
-                           VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Status}"
+                       VerticalAlignment="Center" />
+            <StackPanel Spacing="4">
+                <TextBlock Text="{Binding ReadinessSummary}"
+                           FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding ReadinessIssues}"
+                              IsVisible="{Binding HasReadinessIssues}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="domain:QuizIssue">
+                            <TextBlock Text="{Binding Message}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
             <TextBlock Text="Название" />
             <TextBox Text="{Binding Title}"
@@ -51,7 +62,7 @@
                                             CommandParameter="{Binding}" />
                                 </StackPanel>
                                 <TextBlock Text="Формулировка" />
-                                <TextBox Name="PromptBox"
+                                <TextBox x:Name="PromptBox"
                                          Text="{Binding Prompt}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"

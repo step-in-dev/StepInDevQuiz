@@ -279,6 +279,51 @@ public sealed class QuizDraftServiceTests
     }
 
     [Test]
+    public async Task SaveAndGet_RoundTripIncompleteOrderAndMatchingDrafts()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizDraftService(repository, time);
+        var id = await service.Create();
+        var orderId = Guid.NewGuid();
+        var matchingId = Guid.NewGuid();
+        var draft = new QuizDraft(
+            id,
+            "WIP",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    orderId,
+                    "Order",
+                    QuestionType.Order,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "First", false),
+                        new ChoiceDraft(Guid.NewGuid(), "Second", false)
+                    ]),
+                new QuestionDraft(
+                    matchingId,
+                    "Match",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "term", false, "meaning"),
+                        new ChoiceDraft(Guid.NewGuid(), "other", false, string.Empty)
+                    ])
+            ]);
+
+        await service.Save(draft);
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.Questions, Has.Count.EqualTo(2));
+        Assert.That(loaded.Questions[0].Choices, Has.Count.EqualTo(2));
+        Assert.That(loaded.Questions[1].Choices, Has.Count.EqualTo(2));
+        Assert.That(loaded.Questions[1].Choices[1].Match, Is.Empty);
+        Assert.That(QuizDraftReadiness.IsReady(loaded), Is.False);
+    }
+
+    [Test]
     public void GetById_MissingId_Throws()
     {
         var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));

@@ -52,14 +52,17 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged -= OnEditorTitleChanged;
+                _selectedEditor.ReadinessChanged -= OnEditorReadinessChanged;
             }
 
             _selectedEditor = value;
             OnPropertyChanged();
+            TakeInBrowserCommand.NotifyCanExecuteChanged();
 
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
+                _selectedEditor.ReadinessChanged += OnEditorReadinessChanged;
             }
         }
     }
@@ -210,6 +213,9 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
+
+    private void OnEditorReadinessChanged(object? sender, EventArgs e) =>
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
 
     private void SyncSelectedNodeTitle()
     {
@@ -477,7 +483,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private bool CanTakeInBrowser() =>
         (SelectedNode is QuizNodeViewModel || SelectedEditor is not null)
-        && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
+        && !string.IsNullOrWhiteSpace(_shell.ListenUrl)
+        && SelectedEditor?.IsReady == true;
 
     private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
     {

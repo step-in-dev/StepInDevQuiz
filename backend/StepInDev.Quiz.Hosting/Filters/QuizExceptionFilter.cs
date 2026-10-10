@@ -11,7 +11,16 @@ public sealed class QuizExceptionFilter : IExceptionFilter
         IActionResult? result = context.Exception switch
         {
             QuizNotFoundException ex => new NotFoundObjectResult(new { error = ex.Message }),
-            QuizHasNoQuestionsException ex => new BadRequestObjectResult(new { error = ex.Message }),
+            QuizNotReadyException ex => new BadRequestObjectResult(new
+            {
+                error = ex.Message,
+                issues = ex.Issues.Select(issue => new
+                {
+                    questionId = issue.QuestionId,
+                    questionNumber = issue.QuestionNumber,
+                    message = issue.Message
+                })
+            }),
             _ => null
         };
 
