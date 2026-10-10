@@ -7,5 +7,10 @@ public interface IQuizPackageService
         IReadOnlyList<string> folderNames,
         CancellationToken cancellationToken = default);
 
-    Task<QuizPackageImportResult> Import(Stream packageStream, CancellationToken cancellationToken = default);
+    QuizPackageDocument Read(Stream packageStream);
+
+    Task<QuizPackageImportResult> Import(
+        QuizPackageDocument document,
+        QuizPackageImportSelection selection,
+        CancellationToken cancellationToken = default);
 }

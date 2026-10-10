@@ -90,38 +90,76 @@ public sealed class QuizPackageService : IQuizPackageService
         return ZipDocument(document);
     }
 
-    public async Task<QuizPackageImportResult> Import(Stream packageStream, CancellationToken cancellationToken = default)
+    public QuizPackageDocument Read(Stream packageStream)
     {
         ArgumentNullException.ThrowIfNull(packageStream);
 
         var document = ReadDocument(packageStream);
         ValidateDocument(document);
+        return document;
+    }
+
+    public async Task<QuizPackageImportResult> Import(
+        QuizPackageDocument document,
+        QuizPackageImportSelection selection,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(selection);
+        ArgumentNullException.ThrowIfNull(selection.QuizIndexes);
+        ArgumentNullException.ThrowIfNull(selection.FolderNames);
+
+        ValidateDocument(document);
+
+        var quizzes = document.Quizzes ?? [];
+        var indexes = selection.QuizIndexes.Distinct().OrderBy(index => index).ToList();
+        if (indexes.Count == 0 && selection.FolderNames.Count == 0)
+        {
+            throw new InvalidQuizException("Нечего импортировать.");
+        }
+
+        foreach (var index in indexes)
+        {
+            if (index < 0 || index >= quizzes.Count)
+            {
+                throw new InvalidQuizException($"Индекс теста «{index}» вне диапазона.");
+            }
+        }
+
+        var folderNamesToEnsure = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in selection.FolderNames)
+        {
+            var normalized = NormalizeFolderName(name);
+            if (normalized is not null)
+            {
+                folderNamesToEnsure.Add(normalized);
+            }
+        }
+
+        foreach (var index in indexes)
+        {
+            var folderName = NormalizeFolderName(quizzes[index].FolderName);
+            if (folderName is not null)
+            {
+                folderNamesToEnsure.Add(folderName);
+            }
+        }
 
         var folderIdsByName = new Dictionary<string, Guid>(StringComparer.Ordinal);
-
-        foreach (var folderName in document.Folders
-                     .Select(NormalizeFolderName)
-                     .Where(name => name is not null)
-                     .Cast<string>()
-                     .Distinct(StringComparer.Ordinal))
+        foreach (var folderName in folderNamesToEnsure)
         {
             folderIdsByName[folderName] = await EnsureFolder(folderName, folderIdsByName, cancellationToken);
         }
 
-        var importedQuizIds = new List<Guid>(document.Quizzes.Count);
-        foreach (var entry in document.Quizzes)
+        var importedQuizIds = new List<Guid>(indexes.Count);
+        foreach (var index in indexes)
         {
+            var entry = quizzes[index];
             Guid? folderId = null;
             var folderName = NormalizeFolderName(entry.FolderName);
             if (folderName is not null)
             {
-                if (!folderIdsByName.TryGetValue(folderName, out var resolvedId))
-                {
-                    resolvedId = await EnsureFolder(folderName, folderIdsByName, cancellationToken);
-                    folderIdsByName[folderName] = resolvedId;
-                }
-
-                folderId = resolvedId;
+                folderId = folderIdsByName[folderName];
             }
 
             var quiz = Domain.Quizzes.Quiz.Create(_timeProvider, folderId);

@@ -387,7 +387,15 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             }
 
             await using var stream = File.OpenRead(path);
-            var result = await _shell.UsePackageServiceAsync(service => service.Import(stream));
+            var document = await _shell.UsePackageServiceAsync(service =>
+                Task.FromResult(service.Read(stream)));
+            var selection = await _shell.ShowImportPackageAsync(document);
+            if (selection is null)
+            {
+                return;
+            }
+
+            var result = await _shell.UsePackageServiceAsync(service => service.Import(document, selection));
             var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
             await RebuildTreeAsync(selectQuizId: firstQuizId);
             if (firstQuizId is Guid quizId)

@@ -104,6 +104,31 @@ public partial class MainViewModel : ViewModelBase
         await window.ShowDialog(owner);
     }
 
+    public async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var viewModel = new ImportPackageViewModel(document);
+        var window = new ImportPackageWindow
+        {
+            DataContext = viewModel
+        };
+        QuizPackageImportSelection? selection = null;
+        viewModel.CloseRequested = result =>
+        {
+            selection = result;
+            window.Close();
+        };
+        await window.ShowDialog(owner);
+        return selection;
+    }
+
     public async Task GenerateQuizAndOpenAsync(
         QuizGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null)

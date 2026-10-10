@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.ImportPackageWindow"
+        x:DataType="vm:ImportPackageViewModel"
+        Title="Импорт тестов"
+        Width="480"
+        Height="420"
+        MinWidth="360"
+        MinHeight="280"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right"
+                    Margin="0,12,0,0">
+            <Button Content="Отмена"
+                    Command="{Binding CancelCommand}"
+                    IsCancel="True"
+                    MinWidth="100" />
+            <Button Content="Импортировать"
+                    Command="{Binding ImportCommand}"
+                    IsDefault="True"
+                    MinWidth="120" />
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="Выберите тесты и папки для импорта"
+                   Margin="0,0,0,8"
+                   TextWrapping="Wrap" />
+
+        <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="4">
+            <TreeView ItemsSource="{Binding Roots}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem">
+                        <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.DataTemplates>
+                    <TreeDataTemplate DataType="vm:ImportFolderNodeViewModel"
+                                      ItemsSource="{Binding Quizzes}">
+                        <CheckBox IsChecked="{Binding IsChecked}"
+                                  Content="{Binding Name}" />
+                    </TreeDataTemplate>
+                    <DataTemplate DataType="vm:ImportQuizNodeViewModel">
+                        <CheckBox IsChecked="{Binding IsChecked}"
+                                  Content="{Binding DisplayLabel}" />
+                    </DataTemplate>
+                </TreeView.DataTemplates>
+            </TreeView>
+        </Border>
+    </DockPanel>
+</Window>

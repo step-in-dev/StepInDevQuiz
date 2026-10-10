@@ -28,3 +28,7 @@ public sealed record QuizPackageChoice(
 public sealed record QuizPackageImportResult(
     IReadOnlyList<Guid> QuizIds,
     IReadOnlyList<string> FolderNames);
+
+public sealed record QuizPackageImportSelection(
+    IReadOnlyList<int> QuizIndexes,
+    IReadOnlyList<string> FolderNames);

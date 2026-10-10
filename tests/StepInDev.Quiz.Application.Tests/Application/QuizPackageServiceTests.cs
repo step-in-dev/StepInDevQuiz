@@ -96,7 +96,8 @@ public sealed class QuizPackageServiceTests
         var target = new FakeQuizRepository();
         var targetPackage = new QuizPackageService(target, time);
         await using var stream = new MemoryStream(bytes);
-        var imported = await targetPackage.Import(stream);
+        var document = targetPackage.Read(stream);
+        var imported = await targetPackage.Import(document, SelectAll(document));
 
         Assert.That(imported.QuizIds, Has.Count.EqualTo(3));
         Assert.That(imported.QuizIds, Does.Not.Contain(algebraQuizId));
@@ -133,7 +134,7 @@ public sealed class QuizPackageServiceTests
     }
 
     [Test]
-    public async Task Import_CreatesEmptyFolderFromFoldersList()
+    public async Task Import_CreatesEmptyFolderWhenSelected()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var document = new QuizPackageDocument(
@@ -145,13 +146,106 @@ public sealed class QuizPackageServiceTests
 
         var repository = new FakeQuizRepository();
         var service = new QuizPackageService(repository, time);
-        await using var stream = new MemoryStream(ZipDocument(document));
-        var result = await service.Import(stream);
+        var result = await service.Import(
+            document,
+            new QuizPackageImportSelection([], ["Пустая папка"]));
 
         Assert.That(result.QuizIds, Is.Empty);
         var folders = await repository.ListFolders();
         Assert.That(folders, Has.Count.EqualTo(1));
         Assert.That(folders[0].Name, Is.EqualTo("Пустая папка"));
+    }
+
+    [Test]
+    public async Task Import_SkipsEmptyFolderWhenNotSelected()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            ["Пустая папка"],
+            [
+                new QuizPackageEntry(
+                    null,
+                    "Корень",
+                    [
+                        new QuizPackageQuestion(
+                            "1?",
+                            QuestionType.SingleChoice,
+                            string.Empty,
+                            [
+                                new QuizPackageChoice("1", true),
+                                new QuizPackageChoice("2", false)
+                            ])
+                    ])
+            ]);
+
+        var repository = new FakeQuizRepository();
+        var service = new QuizPackageService(repository, time);
+        var result = await service.Import(document, new QuizPackageImportSelection([0], []));
+
+        Assert.That(result.QuizIds, Has.Count.EqualTo(1));
+        var folders = await repository.ListFolders();
+        Assert.That(folders, Is.Empty);
+    }
+
+    [Test]
+    public async Task Import_SelectiveIndexesSkipUncheckedQuizzes()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            ["Алгебра 7"],
+            [
+                new QuizPackageEntry(
+                    "Алгебра 7",
+                    "Первый",
+                    [
+                        new QuizPackageQuestion(
+                            "1?",
+                            QuestionType.SingleChoice,
+                            string.Empty,
+                            [
+                                new QuizPackageChoice("1", true),
+                                new QuizPackageChoice("2", false)
+                            ])
+                    ]),
+                new QuizPackageEntry(
+                    "Алгебра 7",
+                    "Второй",
+                    [
+                        new QuizPackageQuestion(
+                            "2?",
+                            QuestionType.SingleChoice,
+                            string.Empty,
+                            [
+                                new QuizPackageChoice("2", true),
+                                new QuizPackageChoice("3", false)
+                            ])
+                    ]),
+                new QuizPackageEntry(
+                    null,
+                    "Корень",
+                    [
+                        new QuizPackageQuestion(
+                            "3?",
+                            QuestionType.OpenText,
+                            "ok",
+                            [])
+                    ])
+            ]);
+
+        var repository = new FakeQuizRepository();
+        var service = new QuizPackageService(repository, time);
+        var result = await service.Import(document, new QuizPackageImportSelection([0, 2], []));
+
+        Assert.That(result.QuizIds, Has.Count.EqualTo(2));
+        var library = await repository.ListLibrary();
+        Assert.That(library.Select(item => item.Title), Is.EquivalentTo(new[] { "Первый", "Корень" }));
+        Assert.That(library.Any(item => item.Title == "Второй"), Is.False);
     }
 
     [Test]
@@ -184,8 +278,7 @@ public sealed class QuizPackageServiceTests
             ]);
 
         var service = new QuizPackageService(repository, time);
-        await using var stream = new MemoryStream(ZipDocument(document));
-        var result = await service.Import(stream);
+        var result = await service.Import(document, SelectAll(document));
 
         var listed = await repository.ListFolders();
         Assert.That(listed, Has.Count.EqualTo(1));
@@ -198,7 +291,7 @@ public sealed class QuizPackageServiceTests
     }
 
     [Test]
-    public void Import_RejectsUnknownFormat()
+    public void Read_RejectsUnknownFormat()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var document = new QuizPackageDocument(
@@ -211,12 +304,12 @@ public sealed class QuizPackageServiceTests
         var service = new QuizPackageService(new FakeQuizRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
-        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
         Assert.That(ex!.Message, Does.Contain("формат"));
     }
 
     [Test]
-    public void Import_RejectsUnsupportedVersion()
+    public void Read_RejectsUnsupportedVersion()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var document = new QuizPackageDocument(
@@ -229,12 +322,12 @@ public sealed class QuizPackageServiceTests
         var service = new QuizPackageService(new FakeQuizRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
-        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
         Assert.That(ex!.Message, Does.Contain("верси"));
     }
 
     [Test]
-    public void Import_RejectsEmptyPackage()
+    public void Read_RejectsEmptyPackage()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var document = new QuizPackageDocument(
@@ -247,12 +340,12 @@ public sealed class QuizPackageServiceTests
         var service = new QuizPackageService(new FakeQuizRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
-        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
         Assert.That(ex!.Message, Does.Contain("пуст"));
     }
 
     [Test]
-    public void Import_RejectsMissingPackageJson()
+    public void Read_RejectsMissingPackageJson()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         using var memory = new MemoryStream();
@@ -265,18 +358,52 @@ public sealed class QuizPackageServiceTests
 
         memory.Position = 0;
         var service = new QuizPackageService(new FakeQuizRepository(), time);
-        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(memory));
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(memory));
         Assert.That(ex!.Message, Does.Contain("package.json"));
     }
 
     [Test]
-    public void Import_RejectsNonZip()
+    public void Read_RejectsNonZip()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var service = new QuizPackageService(new FakeQuizRepository(), time);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("not a zip"));
 
-        Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        Assert.Throws<InvalidQuizException>(() => service.Read(stream));
+    }
+
+    [Test]
+    public void Import_RejectsEmptySelection()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            ["Папка"],
+            [new QuizPackageEntry(null, "A", [])]);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>
+            await service.Import(document, new QuizPackageImportSelection([], [])));
+        Assert.That(ex!.Message, Does.Contain("импорт"));
+    }
+
+    [Test]
+    public void Import_RejectsOutOfRangeIndex()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            [new QuizPackageEntry(null, "A", [])]);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>
+            await service.Import(document, new QuizPackageImportSelection([1], [])));
+        Assert.That(ex!.Message, Does.Contain("Индекс"));
     }
 
     [Test]
@@ -287,6 +414,18 @@ public sealed class QuizPackageServiceTests
 
         var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Export([], []));
         Assert.That(ex!.Message, Does.Contain("экспорт"));
+    }
+
+    private static QuizPackageImportSelection SelectAll(QuizPackageDocument document)
+    {
+        var quizzes = document.Quizzes ?? [];
+        var indexes = Enumerable.Range(0, quizzes.Count).ToList();
+        var folders = (document.Folders ?? [])
+            .Select(name => name?.Trim() ?? string.Empty)
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return new QuizPackageImportSelection(indexes, folders);
     }
 
     private static void AssertZipContainsOnlyPackageJson(byte[] bytes)
