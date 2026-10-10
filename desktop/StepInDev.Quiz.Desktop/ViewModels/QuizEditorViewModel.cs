@@ -40,6 +40,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public event EventHandler? TitleChanged;
 
+    public event EventHandler? QuestionAdded;
+
     partial void OnTitleChanged(string value) => TitleChanged?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
@@ -47,6 +49,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
         RefreshDisplayNumbers();
+        QuestionAdded?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

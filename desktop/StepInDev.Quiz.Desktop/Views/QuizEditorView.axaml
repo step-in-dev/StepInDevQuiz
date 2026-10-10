@@ -22,7 +22,8 @@
         <ScrollViewer Margin="0,12,0,0"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding Questions}">
+            <ItemsControl x:Name="QuestionsList"
+                          ItemsSource="{Binding Questions}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Spacing="16" />
@@ -50,7 +51,8 @@
                                             CommandParameter="{Binding}" />
                                 </StackPanel>
                                 <TextBlock Text="Формулировка" />
-                                <TextBox Text="{Binding Prompt}"
+                                <TextBox Name="PromptBox"
+                                         Text="{Binding Prompt}"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          MinHeight="48" />
