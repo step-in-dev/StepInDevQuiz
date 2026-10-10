@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Publish StepInDev.Quiz.Desktop for linux-x64 and win-x64 as self-contained
+# single-file builds (native libraries kept beside the executable), then zip each.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DESKTOP_CSPROJ="$ROOT/desktop/StepInDev.Quiz.Desktop/StepInDev.Quiz.Desktop.csproj"
+PLAYER_DIR="$ROOT/frontend/stepindev-quiz-player"
+PLAYER_JS="$PLAYER_DIR/dist/player.iife.js"
+ARTIFACTS_DIR="$ROOT/artifacts"
+VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)}"
+
+publish_one() {
+  local rid="$1"
+  local folder_name="$2"
+  local out_dir="$ARTIFACTS_DIR/$folder_name"
+  local zip_path="$ARTIFACTS_DIR/StepInDev.Quiz-${VERSION}-${rid}.zip"
+
+  echo "==> Publishing $rid -> $out_dir"
+  rm -rf "$out_dir"
+  mkdir -p "$out_dir"
+
+  dotnet publish "$DESKTOP_CSPROJ" \
+    -r "$rid" \
+    -c Release \
+    --self-contained true \
+    -p:PublishSingleFile=true \
+    -p:IncludeNativeLibrariesForSelfExtract=false \
+    -p:DebugType=None \
+    -p:DebugSymbols=false \
+    -o "$out_dir" \
+    --nologo
+
+  # CopyStudentPlayer runs on Build into OutputPath; publish output needs wwwroot explicitly.
+  mkdir -p "$out_dir/wwwroot"
+  cp -f "$PLAYER_JS" "$out_dir/wwwroot/player.iife.js"
+
+  # Native package PDBs still land in the folder; drop them from the distributable.
+  find "$out_dir" -type f -name '*.pdb' -delete
+
+  if [[ "$rid" == linux-* ]] && command -v strip >/dev/null 2>&1; then
+    echo "    Stripping debug info from native libraries"
+    find "$out_dir" -name '*.so' -exec strip --strip-debug {} +
+  fi
+
+  echo "    Creating $zip_path"
+  rm -f "$zip_path"
+  (
+    cd "$ARTIFACTS_DIR"
+    zip -r "$zip_path" "$folder_name"
+  )
+}
+
+echo "==> Building student player"
+if [[ ! -d "$PLAYER_DIR/node_modules" ]]; then
+  (cd "$PLAYER_DIR" && corepack npm install)
+fi
+(cd "$PLAYER_DIR" && corepack npm run build)
+test -f "$PLAYER_JS" || {
+  echo "Student player build missing: $PLAYER_JS" >&2
+  exit 1
+}
+
+mkdir -p "$ARTIFACTS_DIR"
+
+publish_one linux-x64 linux-x64
+publish_one win-x64 win-x64
+
+echo "==> Done"
+echo "    Folders: $ARTIFACTS_DIR/linux-x64  $ARTIFACTS_DIR/win-x64"
+echo "    Zips:    $ARTIFACTS_DIR/StepInDev.Quiz-${VERSION}-linux-x64.zip"
+echo "             $ARTIFACTS_DIR/StepInDev.Quiz-${VERSION}-win-x64.zip"
