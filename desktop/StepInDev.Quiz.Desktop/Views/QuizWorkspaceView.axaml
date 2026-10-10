@@ -16,8 +16,6 @@
                     Command="{Binding GenerateQuizCommand}" />
             <Button Content="Новая папка"
                     Command="{Binding NewFolderCommand}" />
-            <Button Content="Экспорт"
-                    Command="{Binding ExportPackageCommand}" />
             <Button Content="Импорт"
                     Command="{Binding ImportPackageCommand}" />
             <Button Content="Пройти в браузере"
@@ -52,6 +50,8 @@
                                 <MenuItem Header="Переименовать"
                                           Command="{Binding RenameFolderCommand}"
                                           IsVisible="{Binding IsSingleFolderSelected}" />
+                                <MenuItem Header="Экспорт"
+                                          Command="{Binding ExportPackageCommand}" />
                                 <MenuItem Header="Удалить"
                                           Command="{Binding DeleteSelectedCommand}" />
                             </ContextMenu>
