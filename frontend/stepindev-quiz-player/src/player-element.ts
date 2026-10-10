@@ -4,10 +4,10 @@ import {
   TEST_DOCUMENT_PLACEHOLDER,
   TEST_DOCUMENT_SCRIPT_ID,
 } from './constants';
-import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
-import { type Question, type TestDocument } from './document';
+import type { Question, TestDocument } from './document';
 import { isPermutation, resolvePresentation } from './order';
-import { renderError, renderPlayer, type AnswerMap, type AnswerValue } from './render';
+import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
+import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
 export class StepindevPlayerElement extends HTMLElement {
   static readonly observedAttributes = ['src'];
@@ -54,9 +54,16 @@ export class StepindevPlayerElement extends HTMLElement {
       const presentation = resolvePresentation(document);
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.replace(/\/$/, '')}/submit` : null;
-      renderPlayer(this.#shadow, document, answers, (next) => {
-        writeStoredAnswers(storageKey, document, next);
-      }, submitUrl, presentation);
+      renderPlayer(
+        this.#shadow,
+        document,
+        answers,
+        (next) => {
+          writeStoredAnswers(storageKey, document, next);
+        },
+        submitUrl,
+        presentation,
+      );
       notifyEmbedHeight(this);
     } catch (error) {
       if (bootId !== this.#bootId) {
@@ -163,7 +170,13 @@ function restoreAnswer(question: Question, stored: unknown): AnswerValue | undef
 
   if (question.type === 'order') {
     const selected = Array.isArray(entry.value) ? entry.value : undefined;
-    if (!selected || !isPermutation(question.choices.map((choice) => choice.id), selected)) {
+    if (
+      !selected ||
+      !isPermutation(
+        question.choices.map((choice) => choice.id),
+        selected,
+      )
+    ) {
       return undefined;
     }
 
@@ -214,9 +227,7 @@ function restoreMatchingAnswer(question: Question, value: AnswerValue): AnswerVa
   return value;
 }
 
-function normalizeStoredEntry(
-  stored: unknown,
-): { type?: string; value: AnswerValue } | undefined {
+function normalizeStoredEntry(stored: unknown): { type?: string; value: AnswerValue } | undefined {
   if (typeof stored === 'string') {
     return { value: stored };
   }

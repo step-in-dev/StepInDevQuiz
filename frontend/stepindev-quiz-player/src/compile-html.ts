@@ -1,8 +1,4 @@
-import {
-  PLAYER_TAG,
-  TEST_DOCUMENT_PLACEHOLDER,
-  TEST_DOCUMENT_SCRIPT_ID,
-} from './constants';
+import { PLAYER_TAG, TEST_DOCUMENT_PLACEHOLDER, TEST_DOCUMENT_SCRIPT_ID } from './constants';
 import { serializeTestDocument, type TestDocument } from './document';
 
 /**
@@ -49,7 +45,10 @@ export function injectTestDocument(templateHtml: string, document: TestDocument)
   }
 
   // Replace only the JSON slot so a copy of the placeholder inside the IIFE is left alone.
-  return templateHtml.replace(slot, `id="${TEST_DOCUMENT_SCRIPT_ID}">${serializeTestDocument(document)}</script>`);
+  return templateHtml.replace(
+    slot,
+    `id="${TEST_DOCUMENT_SCRIPT_ID}">${serializeTestDocument(document)}</script>`,
+  );
 }
 
 function escapeEmbeddedScript(playerScript: string): string {

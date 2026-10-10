@@ -33,7 +33,9 @@ export function parseTestDocument(value: unknown): TestDocument {
   }
 
   if (value.formatVersion !== TEST_DOCUMENT_FORMAT_VERSION) {
-    throw new Error(`Неподдерживаемый formatVersion документа теста: ${String(value.formatVersion)}.`);
+    throw new Error(
+      `Неподдерживаемый formatVersion документа теста: ${String(value.formatVersion)}.`,
+    );
   }
 
   if (typeof value.id !== 'string' || value.id.length === 0) {
@@ -106,7 +108,11 @@ function parseQuestion(value: unknown, index: number): Question {
     };
   }
 
-  if (value.type !== 'single-choice' && value.type !== 'multiple-choice' && value.type !== 'order') {
+  if (
+    value.type !== 'single-choice' &&
+    value.type !== 'multiple-choice' &&
+    value.type !== 'order'
+  ) {
     throw new Error(`У вопроса ${index} неподдерживаемый тип: ${String(value.type)}.`);
   }
 

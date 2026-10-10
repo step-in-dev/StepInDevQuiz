@@ -15,7 +15,10 @@ export function identityPresentation(document: TestDocument): Presentation {
   return {
     questionIds: document.questions.map((question) => question.id),
     choiceIdsByQuestion: Object.fromEntries(
-      document.questions.map((question) => [question.id, question.choices.map((choice) => choice.id)]),
+      document.questions.map((question) => [
+        question.id,
+        question.choices.map((choice) => choice.id),
+      ]),
     ),
   };
 }
@@ -35,7 +38,10 @@ export function resolvePresentation(
   return next;
 }
 
-export function shufflePresentation(document: TestDocument, random: RandomFn = Math.random): Presentation {
+export function shufflePresentation(
+  document: TestDocument,
+  random: RandomFn = Math.random,
+): Presentation {
   return {
     questionIds: shuffle(
       document.questions.map((question) => question.id),
@@ -56,10 +62,12 @@ export function shufflePresentation(document: TestDocument, random: RandomFn = M
 }
 
 export function isValidPresentation(document: TestDocument, presentation: Presentation): boolean {
-  if (!isPermutation(
-    document.questions.map((question) => question.id),
-    presentation.questionIds,
-  )) {
+  if (
+    !isPermutation(
+      document.questions.map((question) => question.id),
+      presentation.questionIds,
+    )
+  ) {
     return false;
   }
 
@@ -188,9 +196,11 @@ export function isPermutation(expected: string[], actual: unknown): actual is st
 }
 
 function sameSequence(expected: string[], actual: unknown): actual is string[] {
-  return Array.isArray(actual)
-    && actual.length === expected.length
-    && actual.every((id, index) => id === expected[index]);
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    actual.every((id, index) => id === expected[index])
+  );
 }
 
 function sessionStore(): Storage | null {

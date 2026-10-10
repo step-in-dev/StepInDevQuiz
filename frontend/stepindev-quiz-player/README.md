@@ -46,6 +46,7 @@ cd frontend/stepindev-quiz-player
 corepack npm install
 corepack npm test
 corepack npm run typecheck
+corepack npm run lint
 corepack npm run build
 ```
 

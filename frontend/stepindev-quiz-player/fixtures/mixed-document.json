@@ -8,10 +8,7 @@
       "id": "q-sum",
       "prompt": "What is 2 + 2?",
       "type": "single-choice",
-      "choices": [
-        { "id": "a", "text": "3" },
-        { "id": "b", "text": "4" }
-      ]
+      "choices": [{ "id": "a", "text": "3" }, { "id": "b", "text": "4" }]
     },
     {
       "id": "q-vowels",

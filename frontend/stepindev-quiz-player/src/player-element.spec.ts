@@ -156,25 +156,16 @@ describe('stepindev-player', () => {
     firstChoice.checked = true;
     firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
 
-    (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
-    await waitFor(
-      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 2 из 2',
-    );
-    expect(
-      player.shadowRoot?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`),
-    ).not.toBeNull();
-    expect((player.shadowRoot?.querySelector('.next') as HTMLButtonElement).disabled).toBe(true);
+    const root = player.shadowRoot!;
+    (root.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(() => root.querySelector('.progress')?.textContent === 'Вопрос 2 из 2');
+    expect(root.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)).not.toBeNull();
+    expect((root.querySelector('.next') as HTMLButtonElement).disabled).toBe(true);
 
-    (player.shadowRoot?.querySelector('.previous') as HTMLButtonElement).click();
-    await waitFor(
-      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 1 из 2',
-    );
+    (root.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(() => root.querySelector('.progress')?.textContent === 'Вопрос 1 из 2');
     expect(
-      (
-        player.shadowRoot?.querySelector(
-          `input[value="${firstSampleChoice.id}"]`,
-        ) as HTMLInputElement
-      ).checked,
+      (root.querySelector(`input[value="${firstSampleChoice.id}"]`) as HTMLInputElement).checked,
     ).toBe(true);
   });
 
@@ -206,7 +197,7 @@ describe('stepindev-player', () => {
       () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
     );
 
-    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+    expect((player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
       '',
     );
   });
@@ -223,7 +214,7 @@ describe('stepindev-player', () => {
       () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
     );
 
-    expect((player.shadowRoot?.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+    expect((player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
       'Paris',
     );
   });
@@ -493,7 +484,9 @@ describe('stepindev-player', () => {
     expect(matchingSlotIds(player)).toEqual(['', '', '']);
     expect(matchingPoolIds(player)).toEqual(['a', 'b', 'c']);
     expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
-    expect(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)).toBeNull();
+    expect(
+      localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`),
+    ).toBeNull();
   });
 
   it('moves a pool meaning onto the first term with the keyboard', async () => {
@@ -511,7 +504,9 @@ describe('stepindev-player', () => {
       'plants make food from light, сопоставлено с photosynthesis',
     );
     expect(
-      JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
+      JSON.parse(
+        localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!,
+      ),
     ).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
     });
@@ -542,9 +537,9 @@ describe('stepindev-player', () => {
     expect(card.classList.contains('is-dragging')).toBe(true);
     expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeInstanceOf(HTMLElement);
     dispatchPointer(card, 'pointermove', 20, 150);
-    expect(player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target')).toBe(
-      true,
-    );
+    expect(
+      player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
+    ).toBe(true);
     dispatchPointer(card, 'pointerup', 20, 150);
 
     expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeNull();
@@ -552,7 +547,9 @@ describe('stepindev-player', () => {
     expect(matchingSlotIds(player)).toEqual(['a', '', '']);
     expect(matchingPoolIds(player)).toEqual(['b', 'c']);
     expect(
-      JSON.parse(localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!),
+      JSON.parse(
+        localStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!,
+      ),
     ).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
     });
@@ -597,7 +594,9 @@ describe('stepindev-player', () => {
       expect(matchingSlotIds(player)).toEqual(['a', 'b', 'c']);
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(() =>
-        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('Результат: 1 из 1'),
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes(
+          'Результат: 1 из 1',
+        ),
       );
       expect(
         player.shadowRoot
@@ -669,7 +668,7 @@ describe('stepindev-player', () => {
           ?.classList.contains('correct'),
       ).toBe(true);
 
-      (player.shadowRoot?.querySelector('.next') as HTMLButtonElement).click();
+      (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
       expect(
         player.shadowRoot
           ?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)

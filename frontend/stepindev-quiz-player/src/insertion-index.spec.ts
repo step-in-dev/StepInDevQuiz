@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gapIndex, resolveGap, type GapHold, type RowRect } from './insertion-index';
+import { type GapHold, gapIndex, type RowRect, resolveGap } from './insertion-index';
 
 describe('gapIndex', () => {
   const rowGap = 10;

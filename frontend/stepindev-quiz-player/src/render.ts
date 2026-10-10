@@ -1,7 +1,7 @@
-import { splitCodeFences, type PromptSegment } from './code-fences';
+import { type PromptSegment, splitCodeFences } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
-import { resolveGap, type GapHold } from './insertion-index';
-import { identityPresentation, isPermutation, presentQuestions, type Presentation } from './order';
+import { type GapHold, resolveGap } from './insertion-index';
+import { identityPresentation, isPermutation, type Presentation, presentQuestions } from './order';
 import { playerStyles } from './styles';
 
 export type AnswerValue = string | string[];
@@ -511,7 +511,14 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       doc.addEventListener('pointercancel', onPointerCancel);
     }
 
-    followMatchPointer(list, drag.card, drag.grabOffsetX, drag.grabOffsetY, event.clientX, event.clientY);
+    followMatchPointer(
+      list,
+      drag.card,
+      drag.grabOffsetX,
+      drag.grabOffsetY,
+      event.clientX,
+      event.clientY,
+    );
     setMatchDropTarget(list, hitMatchTarget(list, event.clientX, event.clientY));
   };
 
@@ -1125,7 +1132,9 @@ function restoreStepOrder(list: HTMLElement, ids: string[]): void {
 
 function refreshStepPositions(list: HTMLElement): void {
   const rows = stepRows(list);
-  rows.forEach((row, index) => applyStepPosition(row, index, rows.length));
+  for (const [index, row] of rows.entries()) {
+    applyStepPosition(row, index, rows.length);
+  }
 }
 
 function applyStepPosition(row: HTMLElement, index: number, total: number): void {
@@ -1252,7 +1261,7 @@ function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerVal
 }
 
 async function handleSubmit(
-  form: HTMLFormElement,
+  _form: HTMLFormElement,
   document: TestDocument,
   answers: AnswerMap,
   submit: HTMLButtonElement,
