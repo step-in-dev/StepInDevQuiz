@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish StepInDev.Quiz.Desktop for linux-x64 and win-x64 as self-contained
-# single-file builds (native libraries kept beside the executable), then zip each.
+# ReadyToRun single-file builds (native libraries kept beside the executable), then zip each.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,6 +25,7 @@ publish_one() {
     -c Release \
     --self-contained true \
     -p:PublishSingleFile=true \
+    -p:PublishReadyToRun=true \
     -p:IncludeNativeLibrariesForSelfExtract=false \
     -p:DebugType=None \
     -p:DebugSymbols=false \
