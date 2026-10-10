@@ -57,15 +57,9 @@
                                        FontWeight="SemiBold" />
                         </TreeDataTemplate>
                         <DataTemplate DataType="vm:QuizNodeViewModel">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBlock Text="{Binding DisplayTitle}"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding UpdatedAtText}"
-                                           Opacity="0.7"
-                                           FontSize="11" />
-                            </Grid>
+                            <TextBlock Text="{Binding DisplayTitle}"
+                                       TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis" />
                         </DataTemplate>
                     </TreeView.DataTemplates>
                 </TreeView>
