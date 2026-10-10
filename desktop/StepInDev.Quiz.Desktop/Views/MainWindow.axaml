@@ -18,17 +18,14 @@
     <DockPanel>
         <StackPanel DockPanel.Dock="Top"
                     Margin="16,12"
-                    Spacing="4">
-            <TextBlock Text="StepInDev Quiz"
-                       FontSize="18" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding HostStatus}"
-                           VerticalAlignment="Center" />
-                <TextBox Text="{Binding ListenUrl}"
-                         IsReadOnly="True"
-                         MinWidth="280"
-                         PlaceholderText="Адрес" />
-            </StackPanel>
+                    Orientation="Horizontal"
+                    Spacing="8">
+            <TextBlock Text="{Binding HostStatus}"
+                       VerticalAlignment="Center" />
+            <TextBox Text="{Binding ListenUrl}"
+                     IsReadOnly="True"
+                     MinWidth="280"
+                     PlaceholderText="Адрес" />
         </StackPanel>
 
         <ContentControl Content="{Binding CurrentPage}" />
