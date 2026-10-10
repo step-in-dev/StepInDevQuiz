@@ -309,16 +309,9 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             }
         }
 
-        if (includeProviderExtras)
+        if (includeProviderExtras && jsonObject)
         {
-            if (jsonObject)
-            {
-                options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
-            }
-
-#pragma warning disable SCME0001
-            options.Patch.Set("$.thinking"u8, BinaryData.FromString("""{"type":"disabled"}"""));
-#pragma warning restore SCME0001
+            options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
         }
 
         return options;
@@ -457,8 +450,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     {
         var message = exception.Message ?? string.Empty;
         return message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("thinking", StringComparison.OrdinalIgnoreCase);
+            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool LooksLikeToolsUnsupported(ClientResultException exception)
