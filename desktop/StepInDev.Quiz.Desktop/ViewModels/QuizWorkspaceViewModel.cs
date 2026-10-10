@@ -22,7 +22,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(MoveQuizCommand))]
     [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
 
@@ -97,7 +96,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     {
         RenameFolderCommand.NotifyCanExecuteChanged();
         DeleteFolderCommand.NotifyCanExecuteChanged();
-        MoveQuizCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
 
         if (_suppressSelectionHandler)
@@ -278,28 +276,24 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanMoveQuiz))]
-    private async Task MoveQuizAsync()
+    public async Task MoveQuizByDragAsync(Guid quizId, Guid? folderId)
     {
-        var quizNode = SelectedNode as QuizNodeViewModel
-            ?? (SelectedEditor is not null ? FindQuizNode(SelectedEditor.Id) : null);
-        if (quizNode is null)
+        var quizNode = FindQuizNode(quizId);
+        if (quizNode is null || quizNode.FolderId == folderId)
         {
             return;
         }
 
         try
         {
-            var folders = await _shell.UseFolderServiceAsync(service => service.List());
-            var destination = await _shell.PickFolderDestinationAsync(folders, quizNode.FolderId);
-            if (destination is null)
+            await EnsureCurrentSavedAsync();
+            await _shell.UseDraftServiceAsync(service => service.MoveToFolder(quizId, folderId));
+            await RebuildTreeAsync(selectQuizId: quizId);
+            if (SelectedEditor?.Id != quizId)
             {
-                return;
+                await OpenQuizAsync(quizId);
             }
 
-            await EnsureCurrentSavedAsync();
-            await _shell.UseDraftServiceAsync(service => service.MoveToFolder(quizNode.Id, destination.FolderId));
-            await RebuildTreeAsync(selectQuizId: quizNode.Id);
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -341,9 +335,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private bool CanDeleteFolder() => SelectedNode is FolderNodeViewModel;
 
-    private bool CanMoveQuiz() =>
-        SelectedNode is QuizNodeViewModel || SelectedEditor is not null;
-
     private bool CanTakeInBrowser() =>
         (SelectedNode is QuizNodeViewModel || SelectedEditor is not null)
         && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
@@ -365,8 +356,9 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         var folders = await _shell.UseFolderServiceAsync(service => service.List());
         var quizzes = await _shell.UseDraftServiceAsync(service => service.ListLibrary());
 
+        var titleComparer = StringComparer.CurrentCultureIgnoreCase;
         var folderNodes = folders
-            .OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(folder => folder.Name, titleComparer)
             .Select(folder =>
             {
                 var node = new FolderNodeViewModel(folder.Id, folder.Name)
@@ -377,13 +369,12 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             })
             .ToDictionary(folder => folder.Id);
 
-        foreach (var quiz in quizzes.OrderByDescending(item => item.UpdatedAt))
+        foreach (var quiz in quizzes
+                     .Where(item => item.FolderId is Guid folderId && folderNodes.ContainsKey(folderId))
+                     .OrderBy(item => QuizNodeViewModel.FormatTitle(item.Title), titleComparer)
+                     .ThenBy(item => item.Id))
         {
-            var quizNode = new QuizNodeViewModel(quiz);
-            if (quiz.FolderId is Guid folderId && folderNodes.TryGetValue(folderId, out var folderNode))
-            {
-                folderNode.Quizzes.Add(quizNode);
-            }
+            folderNodes[quiz.FolderId!.Value].Quizzes.Add(new QuizNodeViewModel(quiz));
         }
 
         var roots = new List<ViewModelBase>();
@@ -391,7 +382,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         roots.AddRange(
             quizzes
                 .Where(quiz => quiz.FolderId is null)
-                .OrderByDescending(quiz => quiz.UpdatedAt)
+                .OrderBy(quiz => QuizNodeViewModel.FormatTitle(quiz.Title), titleComparer)
+                .ThenBy(quiz => quiz.Id)
                 .Select(quiz => new QuizNodeViewModel(quiz)));
 
         _suppressSelectionHandler = true;

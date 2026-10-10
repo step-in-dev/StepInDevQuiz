@@ -247,30 +247,6 @@ public partial class MainViewModel : ViewModelBase
         return await window.ShowDialog<bool>(owner);
     }
 
-    public async Task<FolderPickOption?> PickFolderDestinationAsync(
-        IReadOnlyList<QuizFolderSummary> folders,
-        Guid? currentFolderId)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var window = new FolderPickWindow();
-        window.Options.Add(new FolderPickOption(null, "В корень"));
-        foreach (var folder in folders.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
-        {
-            window.Options.Add(new FolderPickOption(folder.Id, folder.Name));
-        }
-
-        window.InitialSelection = window.Options.FirstOrDefault(option => option.FolderId == currentFolderId)
-            ?? window.Options[0];
-
-        var result = await window.ShowDialog<FolderPickOption?>(owner);
-        return window.Accepted ? result : null;
-    }
-
     private IServiceScope CreateScope()
     {
         if (_services is null)

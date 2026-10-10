@@ -18,8 +18,6 @@
                     Command="{Binding RenameFolderCommand}" />
             <Button Content="Удалить папку"
                     Command="{Binding DeleteFolderCommand}" />
-            <Button Content="Переместить…"
-                    Command="{Binding MoveQuizCommand}" />
             <Button Content="Пройти в браузере"
                     Command="{Binding TakeInBrowserCommand}" />
             <Button Content="Настройки"
@@ -33,8 +31,10 @@
                     BorderThickness="1"
                     CornerRadius="4"
                     Padding="4">
-                <TreeView ItemsSource="{Binding TreeRoots}"
-                          SelectedItem="{Binding SelectedNode}">
+                <TreeView x:Name="QuizTree"
+                          ItemsSource="{Binding TreeRoots}"
+                          SelectedItem="{Binding SelectedNode}"
+                          DragDrop.AllowDrop="True">
                     <TreeView.DataTemplates>
                         <TreeDataTemplate DataType="vm:FolderNodeViewModel"
                                           ItemsSource="{Binding Quizzes}">

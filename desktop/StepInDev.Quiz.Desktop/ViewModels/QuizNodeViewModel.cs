@@ -43,7 +43,7 @@ public partial class QuizNodeViewModel : ViewModelBase
         DisplayTitle = FormatTitle(title);
     }
 
-    private static string FormatTitle(string title) =>
+    public static string FormatTitle(string title) =>
         string.IsNullOrWhiteSpace(title) ? "Без названия" : title;
 
     private static string FormatUpdatedAt(DateTimeOffset updatedAt) =>
