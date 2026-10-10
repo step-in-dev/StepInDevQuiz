@@ -25,7 +25,19 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportPackageCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
+
+    public IReadOnlyList<ViewModelBase> SelectedNodes { get; private set; } = [];
+
+    public void SetSelectedNodes(IReadOnlyList<ViewModelBase> nodes)
+    {
+        SelectedNodes = nodes ?? [];
+        RenameFolderCommand.NotifyCanExecuteChanged();
+        DeleteFolderCommand.NotifyCanExecuteChanged();
+        ExportPackageCommand.NotifyCanExecuteChanged();
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
+    }
 
     public QuizEditorViewModel? SelectedEditor
     {
@@ -282,7 +294,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanRenameFolder))]
     private async Task RenameFolderAsync()
     {
-        if (SelectedNode is not FolderNodeViewModel folder)
+        if (GetSingleSelectedFolder() is not FolderNodeViewModel folder)
         {
             return;
         }
@@ -308,7 +320,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanDeleteFolder))]
     private async Task DeleteFolderAsync()
     {
-        if (SelectedNode is not FolderNodeViewModel folder)
+        if (GetSingleSelectedFolder() is not FolderNodeViewModel folder)
         {
             return;
         }
@@ -327,6 +339,63 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             await _shell.UseFolderServiceAsync(service => service.Delete(folder.Id));
             await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id);
             Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExportPackage))]
+    private async Task ExportPackageAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var (quizIds, folderNames) = ResolveExportSet();
+            if (quizIds.Count == 0 && folderNames.Count == 0)
+            {
+                return;
+            }
+
+            var path = await _shell.PickSavePackagePathAsync(SuggestExportFileName());
+            if (path is null)
+            {
+                return;
+            }
+
+            var bytes = await _shell.UsePackageServiceAsync(service => service.Export(quizIds, folderNames));
+            await File.WriteAllBytesAsync(path, bytes);
+            Status = $"Экспортировано: {quizIds.Count}";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportPackageAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var path = await _shell.PickOpenPackagePathAsync();
+            if (path is null)
+            {
+                return;
+            }
+
+            await using var stream = File.OpenRead(path);
+            var result = await _shell.UsePackageServiceAsync(service => service.Import(stream));
+            var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
+            await RebuildTreeAsync(selectQuizId: firstQuizId);
+            if (firstQuizId is Guid quizId)
+            {
+                await OpenQuizAsync(quizId);
+            }
+
+            Status = $"Импортировано: {result.QuizIds.Count}";
         }
         catch (Exception ex)
         {
@@ -389,13 +458,86 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
-    private bool CanRenameFolder() => SelectedNode is FolderNodeViewModel;
+    private bool CanRenameFolder() => GetSingleSelectedFolder() is not null;
 
-    private bool CanDeleteFolder() => SelectedNode is FolderNodeViewModel;
+    private bool CanDeleteFolder() => GetSingleSelectedFolder() is not null;
+
+    private bool CanExportPackage()
+    {
+        var (quizIds, folderNames) = ResolveExportSet();
+        return quizIds.Count > 0 || folderNames.Count > 0;
+    }
 
     private bool CanTakeInBrowser() =>
         (SelectedNode is QuizNodeViewModel || SelectedEditor is not null)
         && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
+
+    private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
+    {
+        get
+        {
+            if (SelectedNodes.Count > 0)
+            {
+                return SelectedNodes;
+            }
+
+            return SelectedNode is null ? [] : [SelectedNode];
+        }
+    }
+
+    private FolderNodeViewModel? GetSingleSelectedFolder() =>
+        EffectiveSelectedNodes.Count == 1 && EffectiveSelectedNodes[0] is FolderNodeViewModel folder
+            ? folder
+            : null;
+
+    private (IReadOnlyList<Guid> QuizIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
+    {
+        var quizIds = new HashSet<Guid>();
+        var folderNames = new List<string>();
+
+        foreach (var node in EffectiveSelectedNodes)
+        {
+            switch (node)
+            {
+                case QuizNodeViewModel quiz:
+                    quizIds.Add(quiz.Id);
+                    break;
+                case FolderNodeViewModel folder:
+                    folderNames.Add(folder.Name);
+                    foreach (var nested in folder.Quizzes)
+                    {
+                        quizIds.Add(nested.Id);
+                    }
+
+                    break;
+            }
+        }
+
+        return (quizIds.ToList(), folderNames.Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    private string SuggestExportFileName()
+    {
+        var selected = EffectiveSelectedNodes;
+        if (selected.Count == 1 && selected[0] is QuizNodeViewModel quiz)
+        {
+            return SanitizeFileName(quiz.DisplayTitle) + ".sidquiz";
+        }
+
+        if (selected.Count == 1 && selected[0] is FolderNodeViewModel folder)
+        {
+            return SanitizeFileName(folder.Name) + ".sidquiz";
+        }
+
+        return "quizzes.sidquiz";
+    }
+
+    private static string SanitizeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? "quiz" : cleaned;
+    }
 
     private Guid? ResolveTargetFolderId() =>
         SelectedNode switch

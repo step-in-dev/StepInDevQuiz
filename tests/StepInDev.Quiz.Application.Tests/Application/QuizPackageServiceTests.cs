@@ -1,0 +1,313 @@
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class QuizPackageServiceTests
+{
+    private static readonly string[] AlgebraGeometryFolderNames = ["Алгебра 7", "Геометрия 7"];
+
+    private static readonly JsonSerializerOptions PackageJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
+
+    [Test]
+    public async Task ExportImport_RoundTripsMultiFolderStructureAndRemintsIds()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var source = new FakeQuizRepository();
+        var drafts = new QuizDraftService(source, time);
+        var folders = new QuizFolderService(source, time);
+        var package = new QuizPackageService(source, time);
+
+        var algebraId = await folders.Create("Алгебра 7");
+        var geometryId = await folders.Create("Геометрия 7");
+        var algebraQuizId = await drafts.Create(algebraId);
+        var geometryQuizId = await drafts.Create(geometryId);
+        var rootQuizId = await drafts.Create();
+
+        var algebraQuestionId = Guid.NewGuid();
+        var algebraCorrectId = Guid.NewGuid();
+        var algebraWrongId = Guid.NewGuid();
+        await drafts.Save(new QuizDraft(
+            algebraQuizId,
+            "Сложение",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    algebraQuestionId,
+                    "2 + 2?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(algebraCorrectId, "4", true),
+                        new ChoiceDraft(algebraWrongId, "5", false)
+                    ])
+            ]));
+
+        await drafts.Save(new QuizDraft(
+            geometryQuizId,
+            "Углы",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Прямой угол",
+                    QuestionType.OpenText,
+                    "90",
+                    [])
+            ]));
+
+        await drafts.Save(new QuizDraft(
+            rootQuizId,
+            "Корень",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Шаги",
+                    QuestionType.Order,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "Один", false),
+                        new ChoiceDraft(Guid.NewGuid(), "Два", false),
+                        new ChoiceDraft(Guid.NewGuid(), "Три", false)
+                    ])
+            ]));
+
+        var bytes = await package.Export(
+            [algebraQuizId, geometryQuizId, rootQuizId],
+            ["Алгебра 7", "Геометрия 7"]);
+
+        AssertZipContainsOnlyPackageJson(bytes);
+
+        var target = new FakeQuizRepository();
+        var targetPackage = new QuizPackageService(target, time);
+        await using var stream = new MemoryStream(bytes);
+        var imported = await targetPackage.Import(stream);
+
+        Assert.That(imported.QuizIds, Has.Count.EqualTo(3));
+        Assert.That(imported.QuizIds, Does.Not.Contain(algebraQuizId));
+        Assert.That(imported.QuizIds, Does.Not.Contain(geometryQuizId));
+        Assert.That(imported.QuizIds, Does.Not.Contain(rootQuizId));
+
+        var targetFolders = await target.ListFolders();
+        Assert.That(targetFolders.Select(folder => folder.Name), Is.EquivalentTo(AlgebraGeometryFolderNames));
+
+        var targetDrafts = new QuizDraftService(target, time);
+        var library = await targetDrafts.ListLibrary();
+        Assert.That(library, Has.Count.EqualTo(3));
+
+        var algebraFolder = targetFolders.Single(folder => folder.Name == "Алгебра 7");
+        var geometryFolder = targetFolders.Single(folder => folder.Name == "Геометрия 7");
+        var algebraEntry = library.Single(item => item.Title == "Сложение");
+        var geometryEntry = library.Single(item => item.Title == "Углы");
+        var rootEntry = library.Single(item => item.Title == "Корень");
+
+        Assert.That(algebraEntry.FolderId, Is.EqualTo(algebraFolder.Id));
+        Assert.That(geometryEntry.FolderId, Is.EqualTo(geometryFolder.Id));
+        Assert.That(rootEntry.FolderId, Is.Null);
+
+        var algebraLoaded = await targetDrafts.GetById(algebraEntry.Id);
+        Assert.That(algebraLoaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(algebraLoaded.Questions[0].Id, Is.Not.EqualTo(algebraQuestionId));
+        Assert.That(algebraLoaded.Questions[0].Prompt, Is.EqualTo("2 + 2?"));
+        Assert.That(algebraLoaded.Questions[0].Choices[0].Id, Is.Not.EqualTo(algebraCorrectId));
+        Assert.That(algebraLoaded.Questions[0].Choices[0].Text, Is.EqualTo("4"));
+        Assert.That(algebraLoaded.Questions[0].Choices[0].IsCorrect, Is.True);
+
+        var geometryLoaded = await targetDrafts.GetById(geometryEntry.Id);
+        Assert.That(geometryLoaded.Questions[0].AcceptedAnswer, Is.EqualTo("90"));
+    }
+
+    [Test]
+    public async Task Import_CreatesEmptyFolderFromFoldersList()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            ["Пустая папка"],
+            []);
+
+        var repository = new FakeQuizRepository();
+        var service = new QuizPackageService(repository, time);
+        await using var stream = new MemoryStream(ZipDocument(document));
+        var result = await service.Import(stream);
+
+        Assert.That(result.QuizIds, Is.Empty);
+        var folders = await repository.ListFolders();
+        Assert.That(folders, Has.Count.EqualTo(1));
+        Assert.That(folders[0].Name, Is.EqualTo("Пустая папка"));
+    }
+
+    [Test]
+    public async Task Import_ReusesExistingFolderByName()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var folders = new QuizFolderService(repository, time);
+        var existingId = await folders.Create("Алгебра 7");
+
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            ["Алгебра 7"],
+            [
+                new QuizPackageEntry(
+                    "Алгебра 7",
+                    "Импорт",
+                    [
+                        new QuizPackageQuestion(
+                            "1+1?",
+                            QuestionType.SingleChoice,
+                            string.Empty,
+                            [
+                                new QuizPackageChoice("2", true),
+                                new QuizPackageChoice("3", false)
+                            ])
+                    ])
+            ]);
+
+        var service = new QuizPackageService(repository, time);
+        await using var stream = new MemoryStream(ZipDocument(document));
+        var result = await service.Import(stream);
+
+        var listed = await repository.ListFolders();
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Id, Is.EqualTo(existingId));
+
+        var library = await repository.ListLibrary();
+        Assert.That(library, Has.Count.EqualTo(1));
+        Assert.That(library[0].FolderId, Is.EqualTo(existingId));
+        Assert.That(result.QuizIds, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Import_RejectsUnknownFormat()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            "other.format",
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            [new QuizPackageEntry(null, "A", [])]);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        using var stream = new MemoryStream(ZipDocument(document));
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        Assert.That(ex!.Message, Does.Contain("формат"));
+    }
+
+    [Test]
+    public void Import_RejectsUnsupportedVersion()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            99,
+            time.UtcNow,
+            [],
+            [new QuizPackageEntry(null, "A", [])]);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        using var stream = new MemoryStream(ZipDocument(document));
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        Assert.That(ex!.Message, Does.Contain("верси"));
+    }
+
+    [Test]
+    public void Import_RejectsEmptyPackage()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            []);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        using var stream = new MemoryStream(ZipDocument(document));
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+        Assert.That(ex!.Message, Does.Contain("пуст"));
+    }
+
+    [Test]
+    public void Import_RejectsMissingPackageJson()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = archive.CreateEntry("readme.txt");
+            using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+            writer.Write("nope");
+        }
+
+        memory.Position = 0;
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(memory));
+        Assert.That(ex!.Message, Does.Contain("package.json"));
+    }
+
+    [Test]
+    public void Import_RejectsNonZip()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes("not a zip"));
+
+        Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Import(stream));
+    }
+
+    [Test]
+    public async Task Export_RejectsEmptySelection()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var service = new QuizPackageService(new FakeQuizRepository(), time);
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Export([], []));
+        Assert.That(ex!.Message, Does.Contain("экспорт"));
+    }
+
+    private static void AssertZipContainsOnlyPackageJson(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        Assert.That(archive.Entries, Has.Count.EqualTo(1));
+        Assert.That(archive.Entries[0].FullName, Is.EqualTo(QuizPackageService.PackageEntryName));
+    }
+
+    private static byte[] ZipDocument(QuizPackageDocument document)
+    {
+        var json = JsonSerializer.Serialize(document, PackageJsonOptions);
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = archive.CreateEntry(QuizPackageService.PackageEntryName);
+            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            writer.Write(json);
+        }
+
+        return memory.ToArray();
+    }
+}

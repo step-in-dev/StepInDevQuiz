@@ -74,6 +74,7 @@ public static class QuizWebHost
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
         builder.Services.AddScoped<IQuizFolderService, QuizFolderService>();
+        builder.Services.AddScoped<IQuizPackageService, QuizPackageService>();
         builder.Services.AddScoped<IQuizTakingService, QuizTakingService>();
         builder.Services.AddScoped<IQuizGenerationService, QuizGenerationService>();
     }

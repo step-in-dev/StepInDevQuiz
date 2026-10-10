@@ -20,6 +20,10 @@
                     Command="{Binding RenameFolderCommand}" />
             <Button Content="Удалить папку"
                     Command="{Binding DeleteFolderCommand}" />
+            <Button Content="Экспорт"
+                    Command="{Binding ExportPackageCommand}" />
+            <Button Content="Импорт"
+                    Command="{Binding ImportPackageCommand}" />
             <Button Content="Пройти в браузере"
                     Command="{Binding TakeInBrowserCommand}" />
             <Button Content="Настройки"

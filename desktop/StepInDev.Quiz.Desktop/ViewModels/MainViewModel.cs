@@ -173,6 +173,64 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
+    public async Task<T> UsePackageServiceAsync<T>(Func<IQuizPackageService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizPackageService>();
+        return await action(service);
+    }
+
+    public async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт тестов",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "sidquiz",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Пакет StepInDev Quiz")
+                {
+                    Patterns = ["*.sidquiz"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public async Task<string?> PickOpenPackagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Импорт тестов",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Пакет StepInDev Quiz")
+                {
+                    Patterns = ["*.sidquiz"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
     public async Task<T> UseLlmSettingsStoreAsync<T>(Func<ILlmSettingsStore, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
