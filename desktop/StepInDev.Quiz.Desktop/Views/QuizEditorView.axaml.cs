@@ -32,19 +32,6 @@ public partial class QuizEditorView : UserControl
 
     private void OnQuestionAdded(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Post(ScrollToNewQuestion, DispatcherPriority.Loaded);
-    }
-
-    private void ScrollToNewQuestion()
-    {
-        if (DataContext is not QuizEditorViewModel editor || editor.Questions.Count == 0)
-        {
-            return;
-        }
-
-        var question = editor.Questions[^1];
-        QuestionsList.ScrollIntoView(question);
-        QuestionsList.SelectedItem = question;
         Dispatcher.UIThread.Post(FocusNewPrompt, DispatcherPriority.Loaded);
     }
 
