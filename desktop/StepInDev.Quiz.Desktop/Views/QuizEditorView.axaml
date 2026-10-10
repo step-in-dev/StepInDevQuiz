@@ -9,8 +9,14 @@
             <TextBlock Text="{Binding Status}"
                        VerticalAlignment="Center" />
             <StackPanel Spacing="4">
-                <TextBlock Text="{Binding ReadinessSummary}"
-                           FontWeight="SemiBold" />
+                <TextBlock Text="Готов к прохождению"
+                           FontWeight="SemiBold"
+                           Foreground="#2E7D32"
+                           IsVisible="{Binding IsReady}" />
+                <TextBlock Text="Не готов к прохождению"
+                           FontWeight="SemiBold"
+                           Foreground="#C62828"
+                           IsVisible="{Binding HasReadinessIssues}" />
                 <ItemsControl ItemsSource="{Binding ReadinessIssues}"
                               IsVisible="{Binding HasReadinessIssues}">
                     <ItemsControl.ItemTemplate>

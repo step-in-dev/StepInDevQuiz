@@ -49,15 +49,11 @@ public partial class QuizEditorViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
-    [NotifyPropertyChangedFor(nameof(ReadinessSummary))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
-
-    public string ReadinessSummary =>
-        IsReady ? "Готов к прохождению" : "Не готов к прохождению";
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
