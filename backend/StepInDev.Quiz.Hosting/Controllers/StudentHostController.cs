@@ -6,6 +6,8 @@ using StepInDev.Quiz.Hosting.StudentHost;
 
 namespace StepInDev.Quiz.Hosting.Controllers;
 
+#pragma warning disable S6960 // Tiny HTML host with two related GET pages.
+[Route("/")]
 public sealed class StudentHostController : ControllerBase
 {
     private readonly IQuizTakingService _taking;
@@ -17,14 +19,14 @@ public sealed class StudentHostController : ControllerBase
         _environment = environment;
     }
 
-    [HttpGet("/")]
+    [HttpGet("")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var quizzes = await _taking.List(cancellationToken);
         return Content(StudentPages.Index(quizzes), "text/html; charset=utf-8");
     }
 
-    [HttpGet("/take/{id:guid}")]
+    [HttpGet("take/{id:guid}")]
     public IActionResult Take(Guid id)
     {
         return Content(StudentPages.Take(id, PlayerScriptVersion()), "text/html; charset=utf-8");
@@ -38,3 +40,4 @@ public sealed class StudentHostController : ControllerBase
             : "0";
     }
 }
+#pragma warning restore S6960

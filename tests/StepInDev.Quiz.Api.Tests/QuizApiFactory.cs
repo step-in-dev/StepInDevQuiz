@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -30,8 +31,9 @@ public sealed class QuizApiFactory : WebApplicationFactory<Program>
                 File.Delete(path);
             }
         }
-        catch (IOException)
+        catch (IOException ex)
         {
+            Debug.WriteLine(ex);
         }
     }
 }

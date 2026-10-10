@@ -29,10 +29,10 @@ public partial class ChoiceEditorViewModel : ViewModelBase
     public string TextPlaceholder => Question.IsMatching ? "Термин" : "Текст варианта";
 
     [ObservableProperty]
-    public partial string Text { get; set; } = string.Empty;
+    public partial string Text { get; set; }
 
     [ObservableProperty]
-    public partial string Match { get; set; } = string.Empty;
+    public partial string Match { get; set; }
 
     [ObservableProperty]
     public partial bool IsCorrect { get; set; }

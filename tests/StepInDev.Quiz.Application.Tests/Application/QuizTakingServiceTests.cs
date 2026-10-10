@@ -8,6 +8,20 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 [TestFixture]
 public sealed class QuizTakingServiceTests
 {
+    private static readonly string[] MatchingTerms =
+    [
+        "photosynthesis",
+        "respiration",
+        "transpiration"
+    ];
+
+    private static readonly string[] MatchingMeanings =
+    [
+        "plants make food from light",
+        "cells release energy",
+        "water leaves the plant"
+    ];
+
     [Test]
     public async Task GetStudentDocument_StripsAnswerKeysAndMapsTypes()
     {
@@ -271,22 +285,12 @@ public sealed class QuizTakingServiceTests
         Assert.That(document.Questions, Has.Count.EqualTo(1));
         Assert.That(document.Questions[0].Id, Is.EqualTo(questionId.ToString()));
         Assert.That(document.Questions[0].Type, Is.EqualTo(QuizTakingService.MatchingType));
-        Assert.That(document.Questions[0].Terms, Is.EqualTo(new[]
-        {
-            "photosynthesis",
-            "respiration",
-            "transpiration"
-        }));
+        Assert.That(document.Questions[0].Terms, Is.EqualTo(MatchingTerms));
         var served = document.Questions[0].Choices.Select(choice => choice.Id).ToList();
         var stored = new[] { firstId.ToString(), secondId.ToString(), thirdId.ToString() };
         Assert.That(served, Is.EquivalentTo(stored));
         Assert.That(served, Is.Not.EqualTo(stored));
-        Assert.That(document.Questions[0].Choices.Select(choice => choice.Text), Is.EquivalentTo(new[]
-        {
-            "plants make food from light",
-            "cells release energy",
-            "water leaves the plant"
-        }));
+        Assert.That(document.Questions[0].Choices.Select(choice => choice.Text), Is.EquivalentTo(MatchingMeanings));
         var json = System.Text.Json.JsonSerializer.Serialize(document);
         Assert.That(json, Does.Not.Contain("IsCorrect"));
         Assert.That(json, Does.Not.Contain("isCorrect"));

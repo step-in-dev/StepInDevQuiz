@@ -102,7 +102,7 @@ public partial class QuizWorkspaceView : UserControl
         _dragPress = null;
     }
 
-    private void OnTreeDragOver(object? sender, DragEventArgs e)
+    private static void OnTreeDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = TryGetDraggedQuizId(e.DataTransfer, out _)
             ? DragDropEffects.Move
@@ -151,7 +151,7 @@ public partial class QuizWorkspaceView : UserControl
 
     private static bool TryGetDraggedQuizId(IDataTransfer? data, out Guid quizId)
     {
-        quizId = default;
+        quizId = Guid.Empty;
         if (data is null || !data.Contains(QuizIdFormat))
         {
             return false;

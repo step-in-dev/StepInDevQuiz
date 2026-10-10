@@ -32,7 +32,9 @@ public static class QuizWebHost
 
         if (kind == QuizHostKind.Desktop)
         {
+#pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
             builder.WebHost.UseUrls($"http://0.0.0.0:{DesktopListenPort}");
+#pragma warning restore S5332
         }
 
         AddQuizServices(builder, kind);

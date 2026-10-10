@@ -59,7 +59,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     ];
 
     [ObservableProperty]
-    public partial string Prompt { get; set; } = string.Empty;
+    public partial string Prompt { get; set; }
 
     [ObservableProperty]
     public partial string AcceptedAnswer { get; set; }

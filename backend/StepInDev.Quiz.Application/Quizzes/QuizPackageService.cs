@@ -261,10 +261,6 @@ public sealed class QuizPackageService : IQuizPackageService
             var document = JsonSerializer.Deserialize<QuizPackageDocument>(json, JsonOptions);
             return document ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
         }
-        catch (InvalidQuizException)
-        {
-            throw;
-        }
         catch (InvalidDataException ex)
         {
             throw new InvalidQuizException("Файл не является пакетом тестов.", ex);

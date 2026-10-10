@@ -13,6 +13,8 @@ public sealed class QuizPackageServiceTests
 {
     private static readonly string[] AlgebraGeometryFolderNames = ["Алгебра 7", "Геометрия 7"];
 
+    private static readonly string[] FirstAndRootTitles = ["Первый", "Корень"];
+
     private static readonly JsonSerializerOptions PackageJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -244,7 +246,7 @@ public sealed class QuizPackageServiceTests
 
         Assert.That(result.QuizIds, Has.Count.EqualTo(2));
         var library = await repository.ListLibrary();
-        Assert.That(library.Select(item => item.Title), Is.EquivalentTo(new[] { "Первый", "Корень" }));
+        Assert.That(library.Select(item => item.Title), Is.EquivalentTo(FirstAndRootTitles));
         Assert.That(library.Any(item => item.Title == "Второй"), Is.False);
     }
 

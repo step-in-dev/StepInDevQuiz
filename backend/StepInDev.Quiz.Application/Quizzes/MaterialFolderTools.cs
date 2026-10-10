@@ -165,10 +165,6 @@ public sealed class MaterialFolderTools : ILlmToolSession
             var trimmed = text.Trim();
             return trimmed.Length == 0 ? null : trimmed;
         }
-        catch (QuizGenerationException)
-        {
-            throw;
-        }
         catch (IOException ex)
         {
             throw new QuizGenerationException("Не удалось прочитать AGENTS.md в папке с материалами.", ex);
@@ -804,7 +800,11 @@ public sealed class MaterialFolderTools : ILlmToolSession
     private static bool GlobIsMatch(string value, string glob)
     {
         var pattern = "^" + Regex.Escape(glob).Replace("\\*", ".*", StringComparison.Ordinal).Replace("\\?", ".", StringComparison.Ordinal) + "$";
-        return Regex.IsMatch(value, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return Regex.IsMatch(
+            value,
+            pattern,
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+            TimeSpan.FromMilliseconds(250));
     }
 
     private static bool TryParseArguments(string argumentsJson, out JsonElement args, out string error)

@@ -16,6 +16,13 @@ public sealed class QuizTakingApiTests
         PropertyNameCaseInsensitive = true
     };
 
+    private static readonly string[] MatchingTerms =
+    [
+        "photosynthesis",
+        "respiration",
+        "transpiration"
+    ];
+
     private QuizApiFactory _factory = null!;
     private HttpClient _client = null!;
 
@@ -102,12 +109,7 @@ public sealed class QuizTakingApiTests
         Assert.That(body, Does.Not.Contain("\"match\""));
         Assert.That(document, Is.Not.Null);
         Assert.That(document!.Questions[0].Type, Is.EqualTo(QuizTakingService.MatchingType));
-        Assert.That(document.Questions[0].Terms, Is.EqualTo(new[]
-        {
-            "photosynthesis",
-            "respiration",
-            "transpiration"
-        }));
+        Assert.That(document.Questions[0].Terms, Is.EqualTo(MatchingTerms));
         var served = document.Questions[0].Choices.Select(choice => choice.Id).ToList();
         var stored = new[] { firstId.ToString(), secondId.ToString(), thirdId.ToString() };
         Assert.That(served, Is.EquivalentTo(stored));

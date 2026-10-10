@@ -267,15 +267,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationQuestionTypes[] preferredTypes,
         QuizGenerationQuestionTypes selectedTypes)
     {
-        foreach (var type in preferredTypes)
-        {
-            if (selectedTypes.HasFlag(type))
-            {
-                return JsonName(type);
-            }
-        }
-
-        return null;
+        return preferredTypes
+            .Where(candidate => selectedTypes.HasFlag(candidate))
+            .Select(JsonName)
+            .FirstOrDefault();
     }
 
     internal static string BuildSystemPrompt(

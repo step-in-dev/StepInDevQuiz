@@ -8,6 +8,20 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 [TestFixture]
 public sealed class QuizDraftServiceTests
 {
+    private static readonly string[] MatchingTerms =
+    [
+        "photosynthesis",
+        "respiration",
+        "transpiration"
+    ];
+
+    private static readonly string[] MatchingMeanings =
+    [
+        "plants make food from light",
+        "cells release energy",
+        "water leaves the plant"
+    ];
+
     [Test]
     public async Task Create_ThenList_ReturnsTheNewDraft()
     {
@@ -229,18 +243,8 @@ public sealed class QuizDraftServiceTests
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
         Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
         Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Id), Is.EqualTo(new[] { firstId, secondId, thirdId }));
-        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Text), Is.EqualTo(new[]
-        {
-            "photosynthesis",
-            "respiration",
-            "transpiration"
-        }));
-        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Match), Is.EqualTo(new[]
-        {
-            "plants make food from light",
-            "cells release energy",
-            "water leaves the plant"
-        }));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Text), Is.EqualTo(MatchingTerms));
+        Assert.That(loaded.Questions[0].Choices.Select(choice => choice.Match), Is.EqualTo(MatchingMeanings));
         Assert.That(loaded.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
         Assert.That(loaded.Questions[0].AcceptedAnswer, Is.Empty);
     }

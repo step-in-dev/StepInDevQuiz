@@ -31,7 +31,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     public Guid Id => _id;
 
     [ObservableProperty]
-    public partial string Title { get; set; } = string.Empty;
+    public partial string Title { get; set; }
 
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;

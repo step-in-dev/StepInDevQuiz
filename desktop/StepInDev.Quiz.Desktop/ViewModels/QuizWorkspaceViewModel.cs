@@ -11,7 +11,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     private readonly MainViewModel _shell;
     private bool _suppressSelectionHandler;
     private bool _suppressTreePaneWidthSave;
-    private CancellationTokenSource? _treePaneWidthSaveCts;
+    private readonly DebounceGate _treePaneWidthSave = new();
     private QuizEditorViewModel? _selectedEditor;
 
     public QuizWorkspaceViewModel(MainViewModel shell)
@@ -117,18 +117,17 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private async Task PersistTreePaneWidthAsync(double width)
     {
-        _treePaneWidthSaveCts?.Cancel();
-        _treePaneWidthSaveCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _treePaneWidthSaveCts = cts;
-
         try
         {
-            await Task.Delay(300, cts.Token);
-            await _shell.UseUiPreferencesStoreAsync(store => store.Save(new UiPreferences(width)));
+            await _treePaneWidthSave.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(300, cancellationToken);
+                await _shell.UseUiPreferencesStoreAsync(store => store.Save(new UiPreferences(width)));
+            });
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            Debug.WriteLine(ex);
         }
         catch (Exception ex)
         {
@@ -275,7 +274,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     {
         try
         {
-            var name = await _shell.PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
+            var name = await MainViewModel.PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
             if (name is null)
             {
                 return;
@@ -301,7 +300,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var name = await _shell.PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
+            var name = await MainViewModel.PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
             if (name is null)
             {
                 return;
@@ -327,7 +326,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await _shell.ConfirmAsync(
+            var confirmed = await MainViewModel.ConfirmAsync(
                 "Удалить папку",
                 $"Удалить папку «{folder.Name}»? Тесты останутся в корне.");
             if (!confirmed)
@@ -358,7 +357,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
                 return;
             }
 
-            var path = await _shell.PickSavePackagePathAsync(SuggestExportFileName());
+            var path = await MainViewModel.PickSavePackagePathAsync(SuggestExportFileName());
             if (path is null)
             {
                 return;
@@ -380,7 +379,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         try
         {
             await EnsureCurrentSavedAsync();
-            var path = await _shell.PickOpenPackagePathAsync();
+            var path = await MainViewModel.PickOpenPackagePathAsync();
             if (path is null)
             {
                 return;
@@ -389,7 +388,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             await using var stream = File.OpenRead(path);
             var document = await _shell.UsePackageServiceAsync(service =>
                 Task.FromResult(service.Read(stream)));
-            var selection = await _shell.ShowImportPackageAsync(document);
+            var selection = await MainViewModel.ShowImportPackageAsync(document);
             if (selection is null)
             {
                 return;
@@ -666,5 +665,23 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    private sealed class DebounceGate
+    {
+        private CancellationTokenSource? _cts;
+
+        public async Task RunAsync(Func<CancellationToken, Task> action)
+        {
+            if (_cts is not null)
+            {
+                await _cts.CancelAsync();
+                _cts.Dispose();
+            }
+
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            await action(cts.Token);
+        }
     }
 }

@@ -11,6 +11,10 @@ sealed class Program
 {
     private const string MutexName = "StepInDev.Quiz.Desktop";
 
+    private Program()
+    {
+    }
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -104,7 +108,9 @@ sealed class Program
             }
         }
 
+#pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
         return $"http://{GetLanIPv4()}:{port}";
+#pragma warning restore S5332
     }
 
     private static string GetLanIPv4()
@@ -121,12 +127,12 @@ sealed class Program
                 continue;
             }
 
-            foreach (var address in networkInterface.GetIPProperties().UnicastAddresses)
+            foreach (var address in networkInterface.GetIPProperties().UnicastAddresses.Select(item => item.Address))
             {
-                if (address.Address.AddressFamily == AddressFamily.InterNetwork
-                    && !IPAddress.IsLoopback(address.Address))
+                if (address.AddressFamily == AddressFamily.InterNetwork
+                    && !IPAddress.IsLoopback(address))
                 {
-                    return address.Address.ToString();
+                    return address.ToString();
                 }
             }
         }

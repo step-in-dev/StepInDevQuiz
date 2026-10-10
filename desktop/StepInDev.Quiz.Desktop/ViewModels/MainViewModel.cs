@@ -104,7 +104,7 @@ public partial class MainViewModel : ViewModelBase
         await window.ShowDialog(owner);
     }
 
-    public async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
+    public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -207,7 +207,7 @@ public partial class MainViewModel : ViewModelBase
         return await action(service);
     }
 
-    public async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
+    public static async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -232,7 +232,7 @@ public partial class MainViewModel : ViewModelBase
         return file?.TryGetLocalPath();
     }
 
-    public async Task<string?> PickOpenPackagePathAsync()
+    public static async Task<string?> PickOpenPackagePathAsync()
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -316,7 +316,7 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
-    public async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
+    public static async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -334,7 +334,7 @@ public partial class MainViewModel : ViewModelBase
         return await window.ShowDialog<string?>(owner);
     }
 
-    public async Task<bool> ConfirmAsync(string title, string message)
+    public static async Task<bool> ConfirmAsync(string title, string message)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
