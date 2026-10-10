@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -11,9 +12,14 @@ public partial class QuizWorkspaceView : UserControl
     private static readonly DataFormat<string> QuizIdFormat =
         DataFormat.CreateStringApplicationFormat("x-stepindev-quiz-id");
 
+    private static readonly Vector TooltipOffset = new(16, 12);
+
     private Point? _dragStart;
     private QuizNodeViewModel? _dragQuiz;
     private PointerPressedEventArgs? _dragPress;
+    private string? _activeDragTitle;
+    private Guid? _activeDragFolderId;
+    private Size _dragTooltipSize;
 
     public QuizWorkspaceView()
     {
@@ -88,9 +94,21 @@ public partial class QuizWorkspaceView : UserControl
         var press = _dragPress;
         ClearDragState();
 
+        _activeDragTitle = quiz.DisplayTitle;
+        _activeDragFolderId = quiz.FolderId;
+        UpdateDragTooltip(quiz.DisplayTitle, string.Empty, forceMeasure: true);
+        PositionDragTooltip(e.GetPosition(DragOverlayHost));
+
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(QuizIdFormat, quiz.Id.ToString("N")));
-        await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
+        try
+        {
+            await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
+        }
+        finally
+        {
+            EndActiveDrag();
+        }
     }
 
     private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e) => ClearDragState();
@@ -102,17 +120,33 @@ public partial class QuizWorkspaceView : UserControl
         _dragPress = null;
     }
 
-    private static void OnTreeDragOver(object? sender, DragEventArgs e)
+    private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = TryGetDraggedQuizId(e.DataTransfer, out _)
-            ? DragDropEffects.Move
-            : DragDropEffects.None;
+        if (!TryGetDraggedQuizId(e.DataTransfer, out _) || _activeDragTitle is null)
+        {
+            e.DragEffects = DragDropEffects.None;
+            e.Handled = true;
+            HideDragTooltip();
+            return;
+        }
+
+        var target = ResolveDropTarget(e.GetPosition(QuizTree));
+        var allowed = target.FolderId != _activeDragFolderId;
+        var subtitle = allowed
+            ? target.DestinationLabel
+            : "Уже в этой папке";
+
+        UpdateDragTooltip(_activeDragTitle, subtitle);
+        PositionDragTooltip(e.GetPosition(DragOverlayHost));
+
+        e.DragEffects = allowed ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
     private async void OnTreeDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
+
         if (!TryGetDraggedQuizId(e.DataTransfer, out var quizId))
         {
             return;
@@ -123,17 +157,44 @@ public partial class QuizWorkspaceView : UserControl
             return;
         }
 
-        var targetFolderId = ResolveDropFolderId(e.GetPosition(QuizTree));
-        await workspace.MoveQuizByDragAsync(quizId, targetFolderId);
+        var target = ResolveDropTarget(e.GetPosition(QuizTree));
+        await workspace.MoveQuizByDragAsync(quizId, target.FolderId);
     }
 
-    private Guid? ResolveDropFolderId(Point position) =>
-        FindNodeAt(position) switch
+    private DropTarget ResolveDropTarget(Point position)
+    {
+        return FindNodeAt(position) switch
         {
-            FolderNodeViewModel folder => folder.Id,
-            QuizNodeViewModel quiz => quiz.FolderId,
-            _ => null
+            FolderNodeViewModel folder => new DropTarget(
+                folder.Id,
+                $"Переместить в «{folder.Name}»"),
+            QuizNodeViewModel quiz => new DropTarget(
+                quiz.FolderId,
+                FormatFolderDestination(quiz.FolderId)),
+            _ => new DropTarget(null, "Переместить в корень")
         };
+    }
+
+    private string FormatFolderDestination(Guid? folderId)
+    {
+        if (folderId is null)
+        {
+            return "Переместить в корень";
+        }
+
+        if (DataContext is QuizWorkspaceViewModel workspace)
+        {
+            foreach (var node in workspace.TreeRoots)
+            {
+                if (node is FolderNodeViewModel folder && folder.Id == folderId)
+                {
+                    return $"Переместить в «{folder.Name}»";
+                }
+            }
+        }
+
+        return "Переместить в папку";
+    }
 
     private ViewModelBase? FindNodeAt(Point position)
     {
@@ -149,6 +210,70 @@ public partial class QuizWorkspaceView : UserControl
         return null;
     }
 
+    private void UpdateDragTooltip(string title, string subtitle, bool forceMeasure = false)
+    {
+        var textChanged = DragTooltipTitle.Text != title || DragTooltipSubtitle.Text != subtitle;
+        if (textChanged)
+        {
+            DragTooltipTitle.Text = title;
+            DragTooltipSubtitle.Text = subtitle;
+        }
+
+        if (!DragTooltip.IsVisible)
+        {
+            DragTooltip.IsVisible = true;
+            forceMeasure = true;
+        }
+
+        if (forceMeasure || textChanged)
+        {
+            DragTooltip.Measure(Size.Infinity);
+            _dragTooltipSize = DragTooltip.DesiredSize;
+        }
+    }
+
+    private void HideDragTooltip()
+    {
+        DragTooltip.IsVisible = false;
+        _dragTooltipSize = default;
+    }
+
+    private void EndActiveDrag()
+    {
+        _activeDragTitle = null;
+        _activeDragFolderId = null;
+        HideDragTooltip();
+    }
+
+    private void PositionDragTooltip(Point pointerInHost)
+    {
+        var transform = (TranslateTransform)DragTooltip.RenderTransform!;
+        var x = pointerInHost.X + TooltipOffset.X;
+        var y = pointerInHost.Y + TooltipOffset.Y;
+
+        var size = _dragTooltipSize;
+        if (size == default && DragTooltip.Bounds is { Width: > 0, Height: > 0 } bounds)
+        {
+            size = bounds.Size;
+        }
+
+        var hostWidth = DragOverlayHost.Bounds.Width;
+        var hostHeight = DragOverlayHost.Bounds.Height;
+
+        if (hostWidth > 0 && size.Width > 0)
+        {
+            x = Math.Clamp(x, 0, Math.Max(0, hostWidth - size.Width));
+        }
+
+        if (hostHeight > 0 && size.Height > 0)
+        {
+            y = Math.Clamp(y, 0, Math.Max(0, hostHeight - size.Height));
+        }
+
+        transform.X = x;
+        transform.Y = y;
+    }
+
     private static bool TryGetDraggedQuizId(IDataTransfer? data, out Guid quizId)
     {
         quizId = Guid.Empty;
@@ -160,4 +285,6 @@ public partial class QuizWorkspaceView : UserControl
         var raw = data.TryGetValue(QuizIdFormat);
         return Guid.TryParseExact(raw, "N", out quizId) || Guid.TryParse(raw, out quizId);
     }
+
+    private readonly record struct DropTarget(Guid? FolderId, string DestinationLabel);
 }

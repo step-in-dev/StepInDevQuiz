@@ -32,59 +32,87 @@
                        VerticalAlignment="Center" />
         </StackPanel>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
-                                  MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
-                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="*" MinWidth="240" />
-            </Grid.ColumnDefinitions>
+        <Panel x:Name="DragOverlayHost">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                      MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
+                                      MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" MinWidth="240" />
+                </Grid.ColumnDefinitions>
 
-            <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Padding="4">
-                <TreeView x:Name="QuizTree"
-                          ItemsSource="{Binding TreeRoots}"
-                          SelectedItem="{Binding SelectedNode}"
-                          DragDrop.AllowDrop="True"
-                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <TreeView.Styles>
-                        <Style Selector="TreeViewItem">
-                            <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
-                        </Style>
-                    </TreeView.Styles>
-                    <TreeView.DataTemplates>
-                        <TreeDataTemplate DataType="vm:FolderNodeViewModel"
-                                          ItemsSource="{Binding Quizzes}">
-                            <TextBlock Text="{Binding Name}"
-                                       FontWeight="SemiBold" />
-                        </TreeDataTemplate>
-                        <DataTemplate DataType="vm:QuizNodeViewModel">
-                            <TextBlock Text="{Binding DisplayTitle}"
-                                       TextWrapping="NoWrap"
-                                       TextTrimming="CharacterEllipsis" />
-                        </DataTemplate>
-                    </TreeView.DataTemplates>
-                </TreeView>
+                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="4">
+                    <TreeView x:Name="QuizTree"
+                              ItemsSource="{Binding TreeRoots}"
+                              SelectedItem="{Binding SelectedNode}"
+                              DragDrop.AllowDrop="True"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <TreeView.Styles>
+                            <Style Selector="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+                            </Style>
+                        </TreeView.Styles>
+                        <TreeView.DataTemplates>
+                            <TreeDataTemplate DataType="vm:FolderNodeViewModel"
+                                              ItemsSource="{Binding Quizzes}">
+                                <TextBlock Text="{Binding Name}"
+                                           FontWeight="SemiBold" />
+                            </TreeDataTemplate>
+                            <DataTemplate DataType="vm:QuizNodeViewModel">
+                                <TextBlock Text="{Binding DisplayTitle}"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </TreeView.DataTemplates>
+                    </TreeView>
+                </Border>
+
+                <GridSplitter Grid.Column="1"
+                              ResizeDirection="Columns"
+                              ResizeBehavior="PreviousAndNext"
+                              Width="8"
+                              HorizontalAlignment="Stretch" />
+
+                <Panel Grid.Column="2" Margin="4,0,0,0">
+                    <TextBlock Text="Выберите тест слева"
+                               IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
+                               Opacity="0.7"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center" />
+                    <ContentControl Content="{Binding SelectedEditor}"
+                                    IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Panel>
+            </Grid>
+
+            <Border x:Name="DragTooltip"
+                    IsVisible="False"
+                    IsHitTestVisible="False"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Background="#E6222222"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    BoxShadow="0 2 8 0 #40000000"
+                    MaxWidth="280">
+                <Border.RenderTransform>
+                    <TranslateTransform />
+                </Border.RenderTransform>
+                <StackPanel Spacing="2">
+                    <TextBlock x:Name="DragTooltipTitle"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="DragTooltipSubtitle"
+                               Opacity="0.75"
+                               Foreground="White"
+                               TextWrapping="Wrap" />
+                </StackPanel>
             </Border>
-
-            <GridSplitter Grid.Column="1"
-                          ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext"
-                          Width="8"
-                          HorizontalAlignment="Stretch" />
-
-            <Panel Grid.Column="2" Margin="4,0,0,0">
-                <TextBlock Text="Выберите тест слева"
-                           IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
-                           Opacity="0.7"
-                           VerticalAlignment="Center"
-                           HorizontalAlignment="Center" />
-                <ContentControl Content="{Binding SelectedEditor}"
-                                IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            </Panel>
-        </Grid>
+        </Panel>
     </DockPanel>
 </UserControl>
