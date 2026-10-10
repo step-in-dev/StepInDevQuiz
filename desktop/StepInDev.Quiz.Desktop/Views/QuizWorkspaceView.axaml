@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
+             x:DataType="vm:QuizWorkspaceViewModel">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,0,0,12">
+            <Button Content="Создать"
+                    Command="{Binding NewQuizCommand}" />
+            <Button Content="Сгенерировать"
+                    Command="{Binding GenerateQuizCommand}" />
+            <Button Content="Новая папка"
+                    Command="{Binding NewFolderCommand}" />
+            <Button Content="Переименовать папку"
+                    Command="{Binding RenameFolderCommand}" />
+            <Button Content="Удалить папку"
+                    Command="{Binding DeleteFolderCommand}" />
+            <Button Content="Переместить…"
+                    Command="{Binding MoveQuizCommand}" />
+            <Button Content="Пройти в браузере"
+                    Command="{Binding TakeInBrowserCommand}" />
+            <Button Content="Настройки"
+                    Command="{Binding OpenSettingsCommand}" />
+            <TextBlock Text="{Binding Status}"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="280,*" ColumnSpacing="12">
+            <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="4">
+                <TreeView ItemsSource="{Binding TreeRoots}"
+                          SelectedItem="{Binding SelectedNode}">
+                    <TreeView.DataTemplates>
+                        <TreeDataTemplate DataType="vm:FolderNodeViewModel"
+                                          ItemsSource="{Binding Quizzes}">
+                            <TextBlock Text="{Binding Name}"
+                                       FontWeight="SemiBold" />
+                        </TreeDataTemplate>
+                        <DataTemplate DataType="vm:QuizNodeViewModel">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="{Binding DisplayTitle}"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding UpdatedAtText}"
+                                           Opacity="0.7"
+                                           FontSize="11" />
+                            </Grid>
+                        </DataTemplate>
+                    </TreeView.DataTemplates>
+                </TreeView>
+            </Border>
+
+            <Panel Grid.Column="1">
+                <TextBlock Text="Выберите тест слева"
+                           IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
+                           Opacity="0.7"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center" />
+                <ContentControl Content="{Binding SelectedEditor}"
+                                IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+        </Grid>
+    </DockPanel>
+</UserControl>

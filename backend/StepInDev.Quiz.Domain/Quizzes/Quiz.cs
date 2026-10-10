@@ -12,13 +12,15 @@ public sealed class Quiz
 
     public string Title { get; private set; } = string.Empty;
 
+    public Guid? FolderId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public IReadOnlyList<Question> Questions => _questions;
 
-    public static Quiz Create(TimeProvider timeProvider)
+    public static Quiz Create(TimeProvider timeProvider, Guid? folderId = null)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -27,9 +29,16 @@ public sealed class Quiz
         {
             Id = Guid.NewGuid(),
             Title = string.Empty,
+            FolderId = folderId,
             CreatedAt = now,
             UpdatedAt = now
         };
+    }
+
+    public void MoveToFolder(Guid? folderId, DateTimeOffset now)
+    {
+        FolderId = folderId;
+        UpdatedAt = now;
     }
 
     public void ReplaceContent(string title, IReadOnlyList<Question> questions, DateTimeOffset now)

@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+        x:Class="StepInDev.Quiz.Desktop.Views.ConfirmWindow"
+        x:DataType="views:ConfirmWindow"
+        Width="420"
+        Height="160"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+    <DockPanel Margin="16" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,16,0,0">
+            <Button Content="Да"
+                    IsDefault="True"
+                    Click="OnYesClick"
+                    MinWidth="80" />
+            <Button Content="Нет"
+                    IsCancel="True"
+                    Click="OnNoClick"
+                    MinWidth="80" />
+        </StackPanel>
+        <TextBlock Text="{Binding Message}"
+                   TextWrapping="Wrap" />
+    </DockPanel>
+</Window>

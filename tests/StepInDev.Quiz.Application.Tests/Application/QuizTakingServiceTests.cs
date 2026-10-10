@@ -1,8 +1,7 @@
-using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Domain.Quizzes;
-using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -492,36 +491,5 @@ public sealed class QuizTakingServiceTests
             ]));
 
         return (taking, id, questionId, firstId, secondId, thirdId);
-    }
-
-    private sealed class FakeQuizRepository : IQuizRepository
-    {
-        private readonly Dictionary<Guid, QuizAggregate> _items = [];
-
-        public Task Add(QuizAggregate quiz, CancellationToken cancellationToken = default)
-        {
-            _items[quiz.Id] = quiz;
-            return Task.CompletedTask;
-        }
-
-        public Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default)
-        {
-            _items.TryGetValue(id, out var quiz);
-            return Task.FromResult(quiz);
-        }
-
-        public Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
-        {
-            IReadOnlyList<QuizSummary> summaries = _items.Values
-                .OrderByDescending(quiz => quiz.UpdatedAt)
-                .Select(quiz => new QuizSummary(quiz.Id, quiz.Title, quiz.UpdatedAt))
-                .ToList();
-            return Task.FromResult(summaries);
-        }
-
-        public Task SaveChanges(CancellationToken cancellationToken = default)
-        {
-            return Task.CompletedTask;
-        }
     }
 }

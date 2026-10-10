@@ -28,6 +28,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         RefreshDisplayNumbers();
     }
 
+    public Guid Id => _id;
+
     [ObservableProperty]
     public partial string Title { get; set; } = string.Empty;
 
@@ -35,6 +37,10 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial string Status { get; set; } = string.Empty;
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
+
+    public event EventHandler? TitleChanged;
+
+    partial void OnTitleChanged(string value) => TitleChanged?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void AddQuestion()
@@ -93,20 +99,22 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
+    public QuizDraft ToDraft()
+    {
+        return new QuizDraft(
+            _id,
+            Title ?? string.Empty,
+            _createdAt,
+            _updatedAt,
+            Questions.Select(question => question.ToDraft()).ToList());
+    }
+
     [RelayCommand]
     private async Task SaveAsync()
     {
         try
         {
-            var draft = new QuizDraft(
-                _id,
-                Title ?? string.Empty,
-                _createdAt,
-                _updatedAt,
-                Questions.Select(question => question.ToDraft()).ToList());
-
-            await _shell.UseDraftServiceAsync(service => service.Save(draft));
-            Status = "Сохранено.";
+            await SaveQuietAsync();
         }
         catch (Exception ex)
         {
@@ -114,9 +122,9 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task BackAsync()
+    public async Task SaveQuietAsync()
     {
-        await _shell.ShowLibraryAsync();
+        await _shell.UseDraftServiceAsync(service => service.Save(ToDraft()));
+        Status = "Сохранено.";
     }
 }

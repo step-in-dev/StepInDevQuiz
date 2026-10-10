@@ -87,6 +87,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -96,7 +99,33 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FolderId");
+
                     b.ToTable("Quizzes", (string)null);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.QuizFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("QuizFolders", (string)null);
                 });
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Choice", b =>
@@ -115,6 +144,14 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .HasForeignKey("QuizId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Quiz", b =>
+                {
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.QuizFolder", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Question", b =>

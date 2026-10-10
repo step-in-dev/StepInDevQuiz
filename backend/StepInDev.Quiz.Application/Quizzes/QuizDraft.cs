@@ -4,6 +4,10 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record QuizSummary(Guid Id, string Title, DateTimeOffset UpdatedAt);
 
+public sealed record QuizLibraryEntry(Guid Id, string Title, DateTimeOffset UpdatedAt, Guid? FolderId);
+
+public sealed record QuizFolderSummary(Guid Id, string Name, DateTimeOffset UpdatedAt);
+
 public sealed record QuizDraft(
     Guid Id,
     string Title,

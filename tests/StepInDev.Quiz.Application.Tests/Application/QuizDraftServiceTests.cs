@@ -1,8 +1,7 @@
-using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Domain.Quizzes;
-using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -314,34 +313,52 @@ public sealed class QuizDraftServiceTests
         Assert.That(list.Select(item => item.Id), Is.EqualTo(new[] { newerId, olderId }));
     }
 
-    private sealed class FakeQuizRepository : IQuizRepository
+    [Test]
+    public async Task Create_WithFolder_AssignsFolderId()
     {
-        private readonly Dictionary<Guid, QuizAggregate> _items = [];
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var folders = new QuizFolderService(repository, time);
+        var drafts = new QuizDraftService(repository, time);
+        var folderId = await folders.Create("Algebra");
 
-        public Task Add(QuizAggregate quiz, CancellationToken cancellationToken = default)
-        {
-            _items[quiz.Id] = quiz;
-            return Task.CompletedTask;
-        }
+        var quizId = await drafts.Create(folderId);
+        var library = await drafts.ListLibrary();
 
-        public Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default)
-        {
-            _items.TryGetValue(id, out var quiz);
-            return Task.FromResult(quiz);
-        }
+        Assert.That(library, Has.Count.EqualTo(1));
+        Assert.That(library[0].Id, Is.EqualTo(quizId));
+        Assert.That(library[0].FolderId, Is.EqualTo(folderId));
+    }
 
-        public Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
-        {
-            IReadOnlyList<QuizSummary> summaries = _items.Values
-                .OrderByDescending(quiz => quiz.UpdatedAt)
-                .Select(quiz => new QuizSummary(quiz.Id, quiz.Title, quiz.UpdatedAt))
-                .ToList();
-            return Task.FromResult(summaries);
-        }
+    [Test]
+    public async Task MoveToFolder_UpdatesLibraryEntry()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var folders = new QuizFolderService(repository, time);
+        var drafts = new QuizDraftService(repository, time);
+        var folderId = await folders.Create("Geometry");
+        var quizId = await drafts.Create();
 
-        public Task SaveChanges(CancellationToken cancellationToken = default)
-        {
-            return Task.CompletedTask;
-        }
+        time.UtcNow = time.UtcNow.AddMinutes(5);
+        await drafts.MoveToFolder(quizId, folderId);
+
+        var library = await drafts.ListLibrary();
+        Assert.That(library[0].FolderId, Is.EqualTo(folderId));
+
+        await drafts.MoveToFolder(quizId, null);
+        library = await drafts.ListLibrary();
+        Assert.That(library[0].FolderId, Is.Null);
+    }
+
+    [Test]
+    public void Create_MissingFolder_Throws()
+    {
+        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var missingId = Guid.NewGuid();
+
+        var ex = Assert.ThrowsAsync<QuizFolderNotFoundException>(() => service.Create(missingId));
+
+        Assert.That(ex!.FolderId, Is.EqualTo(missingId));
     }
 }

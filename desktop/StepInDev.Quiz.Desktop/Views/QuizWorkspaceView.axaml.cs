@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace StepInDev.Quiz.Desktop.Views;
 
-public partial class QuizLibraryView : UserControl
+public partial class QuizWorkspaceView : UserControl
 {
-    public QuizLibraryView()
+    public QuizWorkspaceView()
     {
         InitializeComponent();
     }

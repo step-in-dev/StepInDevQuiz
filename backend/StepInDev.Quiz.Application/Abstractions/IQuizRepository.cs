@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Abstractions;
@@ -10,6 +11,20 @@ public interface IQuizRepository
     Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);
+
+    Task AddFolder(QuizFolder folder, CancellationToken cancellationToken = default);
+
+    Task<QuizFolder?> GetFolderById(Guid id, CancellationToken cancellationToken = default);
+
+    Task<QuizFolder?> FindFolderByName(string name, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<QuizFolderSummary>> ListFolders(CancellationToken cancellationToken = default);
+
+    Task ClearFolderAssignments(Guid folderId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    Task RemoveFolder(QuizFolder folder, CancellationToken cancellationToken = default);
 
     Task SaveChanges(CancellationToken cancellationToken = default);
 }

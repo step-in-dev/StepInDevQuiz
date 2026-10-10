@@ -39,19 +39,32 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        await ShowLibraryAsync();
+        await ShowWorkspaceAsync();
     }
 
-    public async Task ShowLibraryAsync()
+    public async Task ShowWorkspaceAsync()
     {
-        var library = new QuizLibraryViewModel(this);
-        CurrentPage = library;
-        await library.LoadAsync();
+        if (CurrentPage is QuizWorkspaceViewModel existing)
+        {
+            await existing.LoadAsync();
+            return;
+        }
+
+        var workspace = new QuizWorkspaceViewModel(this);
+        CurrentPage = workspace;
+        await workspace.LoadAsync();
     }
 
-    public void OpenEditor(QuizDraft draft)
+    public async Task SelectQuizInWorkspaceAsync(Guid quizId)
     {
-        CurrentPage = new QuizEditorViewModel(this, draft);
+        if (CurrentPage is not QuizWorkspaceViewModel workspace)
+        {
+            workspace = new QuizWorkspaceViewModel(this);
+            CurrentPage = workspace;
+            await workspace.LoadAsync();
+        }
+
+        await workspace.SelectQuizAsync(quizId);
     }
 
     public async Task ShowLlmSettingsAsync()
@@ -97,6 +110,11 @@ public partial class MainViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (CurrentPage is QuizWorkspaceViewModel workspace)
+        {
+            await workspace.EnsureCurrentSavedAsync();
+        }
+
         using var scope = CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
@@ -112,7 +130,7 @@ public partial class MainViewModel : ViewModelBase
             Questions = generated.Questions
         });
 
-        OpenEditor(await drafts.GetById(id));
+        await SelectQuizInWorkspaceAsync(id);
     }
 
     public async Task<T> UseDraftServiceAsync<T>(Func<IQuizDraftService, Task<T>> action)
@@ -129,6 +147,26 @@ public partial class MainViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(action);
 
         return UseDraftServiceAsync(async service =>
+        {
+            await action(service);
+            return 0;
+        });
+    }
+
+    public async Task<T> UseFolderServiceAsync<T>(Func<IQuizFolderService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizFolderService>();
+        return await action(service);
+    }
+
+    public Task UseFolderServiceAsync(Func<IQuizFolderService, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseFolderServiceAsync(async service =>
         {
             await action(service);
             return 0;
@@ -173,6 +211,64 @@ public partial class MainViewModel : ViewModelBase
             await action(store);
             return 0;
         });
+    }
+
+    public async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var window = new TextPromptWindow
+        {
+            Title = title,
+            Message = message,
+            Text = initialText,
+            Placeholder = placeholder
+        };
+        return await window.ShowDialog<string?>(owner);
+    }
+
+    public async Task<bool> ConfirmAsync(string title, string message)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return false;
+        }
+
+        var window = new ConfirmWindow
+        {
+            Title = title,
+            Message = message
+        };
+        return await window.ShowDialog<bool>(owner);
+    }
+
+    public async Task<FolderPickOption?> PickFolderDestinationAsync(
+        IReadOnlyList<QuizFolderSummary> folders,
+        Guid? currentFolderId)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var window = new FolderPickWindow();
+        window.Options.Add(new FolderPickOption(null, "В корень"));
+        foreach (var folder in folders.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            window.Options.Add(new FolderPickOption(folder.Id, folder.Name));
+        }
+
+        window.InitialSelection = window.Options.FirstOrDefault(option => option.FolderId == currentFolderId)
+            ?? window.Options[0];
+
+        var result = await window.ShowDialog<FolderPickOption?>(owner);
+        return window.Accepted ? result : null;
     }
 
     private IServiceScope CreateScope()

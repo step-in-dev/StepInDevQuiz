@@ -4,6 +4,19 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Persistence;
 
+public sealed class QuizFolderConfiguration : IEntityTypeConfiguration<QuizFolder>
+{
+    public void Configure(EntityTypeBuilder<QuizFolder> builder)
+    {
+        builder.ToTable("QuizFolders");
+        builder.HasKey(folder => folder.Id);
+        builder.Property(folder => folder.Name).IsRequired();
+        builder.Property(folder => folder.CreatedAt).IsRequired();
+        builder.Property(folder => folder.UpdatedAt).IsRequired();
+        builder.HasIndex(folder => folder.Name).IsUnique();
+    }
+}
+
 public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.Quiz>
 {
     public void Configure(EntityTypeBuilder<Domain.Quizzes.Quiz> builder)
@@ -11,8 +24,15 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
         builder.ToTable("Quizzes");
         builder.HasKey(quiz => quiz.Id);
         builder.Property(quiz => quiz.Title).IsRequired();
+        builder.Property(quiz => quiz.FolderId);
         builder.Property(quiz => quiz.CreatedAt).IsRequired();
         builder.Property(quiz => quiz.UpdatedAt).IsRequired();
+        builder.HasIndex(quiz => quiz.FolderId);
+
+        builder.HasOne<QuizFolder>()
+            .WithMany()
+            .HasForeignKey(quiz => quiz.FolderId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(quiz => quiz.Questions)
             .WithOne()

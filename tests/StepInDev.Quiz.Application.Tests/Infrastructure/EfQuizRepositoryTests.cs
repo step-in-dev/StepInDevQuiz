@@ -42,6 +42,56 @@ public sealed class EfQuizRepositoryTests
     }
 
     [Test]
+    public async Task FoldersAndLibrary_RoundTripOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid folderId;
+        Guid quizId;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var repository = new EfQuizRepository(db);
+            var folders = new QuizFolderService(repository, time);
+            var drafts = new QuizDraftService(repository, time);
+            folderId = await folders.Create("Algebra");
+            quizId = await drafts.Create(folderId);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var repository = new EfQuizRepository(db);
+            var folders = new QuizFolderService(repository, time);
+            var drafts = new QuizDraftService(repository, time);
+            var library = await drafts.ListLibrary();
+            var folderList = await folders.List();
+
+            Assert.That(folderList, Has.Count.EqualTo(1));
+            Assert.That(folderList[0].Name, Is.EqualTo("Algebra"));
+            Assert.That(library, Has.Count.EqualTo(1));
+            Assert.That(library[0].Id, Is.EqualTo(quizId));
+            Assert.That(library[0].FolderId, Is.EqualTo(folderId));
+
+            await folders.Delete(folderId);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var drafts = new QuizDraftService(new EfQuizRepository(db), time);
+            var library = await drafts.ListLibrary();
+            Assert.That(library[0].FolderId, Is.Null);
+            Assert.That(await new QuizFolderService(new EfQuizRepository(db), time).List(), Is.Empty);
+        }
+    }
+
+    [Test]
     public async Task Save_PersistsAndUpdatesQuestionsOnSqlite()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

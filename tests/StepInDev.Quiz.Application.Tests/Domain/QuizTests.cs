@@ -15,9 +15,38 @@ public sealed class QuizTests
 
         Assert.That(quiz.Id, Is.Not.EqualTo(Guid.Empty));
         Assert.That(quiz.Title, Is.Empty);
+        Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void Create_WithFolder_SetsFolderId()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var folderId = Guid.NewGuid();
+
+        var quiz = QuizAggregate.Create(time, folderId);
+
+        Assert.That(quiz.FolderId, Is.EqualTo(folderId));
+    }
+
+    [Test]
+    public void MoveToFolder_UpdatesFolderAndTimestamp()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var folderId = Guid.NewGuid();
+        var later = time.UtcNow.AddMinutes(5);
+
+        quiz.MoveToFolder(folderId, later);
+
+        Assert.That(quiz.FolderId, Is.EqualTo(folderId));
+        Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
+
+        quiz.MoveToFolder(null, later.AddMinutes(1));
+        Assert.That(quiz.FolderId, Is.Null);
     }
 
     [Test]

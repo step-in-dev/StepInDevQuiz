@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+        x:Class="StepInDev.Quiz.Desktop.Views.FolderPickWindow"
+        x:DataType="views:FolderPickWindow"
+        Title="Переместить тест"
+        Width="420"
+        Height="360"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+    <DockPanel Margin="16" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,16,0,0">
+            <Button Content="ОК"
+                    IsDefault="True"
+                    Click="OnOkClick"
+                    MinWidth="80" />
+            <Button Content="Отмена"
+                    IsCancel="True"
+                    Click="OnCancelClick"
+                    MinWidth="80" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+            <TextBlock Text="Куда переместить?"
+                       TextWrapping="Wrap" />
+            <ListBox x:Name="OptionsList"
+                     ItemsSource="{Binding Options}"
+                     DoubleTapped="OnDoubleTapped">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="views:FolderPickOption">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+    </DockPanel>
+</Window>

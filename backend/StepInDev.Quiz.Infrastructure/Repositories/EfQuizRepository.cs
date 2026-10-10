@@ -47,6 +47,66 @@ public sealed class EfQuizRepository : IQuizRepository
             .ToList();
     }
 
+    public async Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
+    {
+        var quizzes = await _db.Quizzes
+            .AsNoTracking()
+            .Select(quiz => new QuizLibraryEntry(quiz.Id, quiz.Title, quiz.UpdatedAt, quiz.FolderId))
+            .ToListAsync(cancellationToken);
+
+        return quizzes
+            .OrderByDescending(quiz => quiz.UpdatedAt)
+            .ToList();
+    }
+
+    public async Task AddFolder(QuizFolder folder, CancellationToken cancellationToken = default)
+    {
+        _db.QuizFolders.Add(folder);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<QuizFolder?> GetFolderById(Guid id, CancellationToken cancellationToken = default)
+    {
+        return _db.QuizFolders.FirstOrDefaultAsync(folder => folder.Id == id, cancellationToken);
+    }
+
+    public Task<QuizFolder?> FindFolderByName(string name, CancellationToken cancellationToken = default)
+    {
+        return _db.QuizFolders.FirstOrDefaultAsync(folder => folder.Name == name, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<QuizFolderSummary>> ListFolders(CancellationToken cancellationToken = default)
+    {
+        var folders = await _db.QuizFolders
+            .AsNoTracking()
+            .Select(folder => new QuizFolderSummary(folder.Id, folder.Name, folder.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        return folders
+            .OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    public async Task ClearFolderAssignments(Guid folderId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var quizzes = await _db.Quizzes
+            .Where(quiz => quiz.FolderId == folderId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var quiz in quizzes)
+        {
+            quiz.MoveToFolder(null, now);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveFolder(QuizFolder folder, CancellationToken cancellationToken = default)
+    {
+        _db.QuizFolders.Remove(folder);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task SaveChanges(CancellationToken cancellationToken = default)
     {
         MarkNewChildrenAsAdded();

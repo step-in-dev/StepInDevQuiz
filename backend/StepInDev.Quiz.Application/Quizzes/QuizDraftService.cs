@@ -14,9 +14,15 @@ public sealed class QuizDraftService : IQuizDraftService
         _timeProvider = timeProvider;
     }
 
-    public async Task<Guid> Create(CancellationToken cancellationToken = default)
+    public async Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
     {
-        var quiz = Domain.Quizzes.Quiz.Create(_timeProvider);
+        if (folderId is Guid id)
+        {
+            _ = await _repository.GetFolderById(id, cancellationToken)
+                ?? throw new QuizFolderNotFoundException(id);
+        }
+
+        var quiz = Domain.Quizzes.Quiz.Create(_timeProvider, folderId);
         await _repository.Add(quiz, cancellationToken);
         return quiz.Id;
     }
@@ -43,6 +49,26 @@ public sealed class QuizDraftService : IQuizDraftService
     public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
     {
         return _repository.ListSummaries(cancellationToken);
+    }
+
+    public Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
+    {
+        return _repository.ListLibrary(cancellationToken);
+    }
+
+    public async Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default)
+    {
+        if (folderId is Guid id)
+        {
+            _ = await _repository.GetFolderById(id, cancellationToken)
+                ?? throw new QuizFolderNotFoundException(id);
+        }
+
+        var quiz = await _repository.GetById(quizId, cancellationToken)
+            ?? throw new QuizNotFoundException(quizId);
+
+        quiz.MoveToFolder(folderId, _timeProvider.GetUtcNow());
+        await _repository.SaveChanges(cancellationToken);
     }
 
     private static QuizDraft ToDraft(Domain.Quizzes.Quiz quiz)

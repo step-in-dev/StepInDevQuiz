@@ -12,6 +12,8 @@ public class QuizDbContext : DbContext
 
     public DbSet<Domain.Quizzes.Quiz> Quizzes => Set<Domain.Quizzes.Quiz>();
 
+    public DbSet<QuizFolder> QuizFolders => Set<QuizFolder>();
+
     public DbSet<Question> Questions => Set<Question>();
 
     public DbSet<Choice> Choices => Set<Choice>();

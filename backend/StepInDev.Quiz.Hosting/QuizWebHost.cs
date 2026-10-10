@@ -72,6 +72,7 @@ public static class QuizWebHost
         builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
         builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
+        builder.Services.AddScoped<IQuizFolderService, QuizFolderService>();
         builder.Services.AddScoped<IQuizTakingService, QuizTakingService>();
         builder.Services.AddScoped<IQuizGenerationService, QuizGenerationService>();
     }
