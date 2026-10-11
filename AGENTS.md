@@ -1,5 +1,11 @@
 # Agent guidelines
 
+## Desktop icons
+
+Avalonia UI icons use Fluent UI System Icons (regular). Search for the next icon at
+https://github.com/microsoft/fluentui-system-icons/blob/main/icons_regular.md
+and paste the SVG path into a `StreamGeometry` resource (shared in `App.axaml`, or local to a view).
+
 ## Verify before finishing
 
 After implementing or changing code, leave the tree build-clean and warning-clean so we do not accumulate tech debt.
