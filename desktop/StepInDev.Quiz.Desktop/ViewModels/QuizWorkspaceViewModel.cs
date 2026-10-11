@@ -13,10 +13,28 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     private bool _suppressTreePaneWidthSave;
     private readonly DebounceGate _treePaneWidthSave = new();
     private QuizEditorViewModel? _selectedEditor;
+    private QuestionDraft? _copiedQuestion;
 
     public QuizWorkspaceViewModel(MainViewModel shell)
     {
         _shell = shell;
+    }
+
+    public bool HasCopiedQuestion => _copiedQuestion is not null;
+
+    public string CopiedQuestionPreview { get; private set; } = string.Empty;
+
+    public QuestionDraft? CopiedQuestion => _copiedQuestion;
+
+    public void SetCopiedQuestion(QuestionDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        _copiedQuestion = draft;
+        CopiedQuestionPreview = QuestionDraftClipboard.FormatPreview(draft);
+        OnPropertyChanged(nameof(HasCopiedQuestion));
+        OnPropertyChanged(nameof(CopiedQuestionPreview));
+        SelectedEditor?.NotifyPasteAvailabilityChanged();
     }
 
     public ObservableCollection<ViewModelBase> TreeRoots { get; } = [];
@@ -66,6 +84,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             {
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
                 _selectedEditor.ReadinessChanged += OnEditorReadinessChanged;
+                _selectedEditor.NotifyPasteAvailabilityChanged();
             }
         }
     }
@@ -211,7 +230,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     private async Task OpenQuizAsync(Guid quizId)
     {
         var draft = await _shell.UseDraftServiceAsync(service => service.GetById(quizId));
-        SelectedEditor = new QuizEditorViewModel(_shell, draft);
+        SelectedEditor = new QuizEditorViewModel(_shell, this, draft);
         Status = string.Empty;
     }
 

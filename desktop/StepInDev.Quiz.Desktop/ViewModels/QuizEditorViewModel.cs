@@ -11,6 +11,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class QuizEditorViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
+    private readonly QuizWorkspaceViewModel _workspace;
     private readonly Guid _id;
     private readonly DateTimeOffset _createdAt;
     private readonly DebounceGate _saveGate = new();
@@ -18,9 +19,10 @@ public partial class QuizEditorViewModel : ViewModelBase
     private bool _suppressEditNotifications;
     private int _editVersion;
 
-    public QuizEditorViewModel(MainViewModel shell, QuizDraft draft)
+    public QuizEditorViewModel(MainViewModel shell, QuizWorkspaceViewModel workspace, QuizDraft draft)
     {
         _shell = shell;
+        _workspace = workspace;
         _id = draft.Id;
         _createdAt = draft.CreatedAt;
         _updatedAt = draft.UpdatedAt;
@@ -42,6 +44,11 @@ public partial class QuizEditorViewModel : ViewModelBase
     public Guid Id => _id;
 
     public bool IsDirty { get; private set; }
+
+    public string PasteTooltip =>
+        _workspace.HasCopiedQuestion
+            ? $"Вставить: {_workspace.CopiedQuestionPreview}"
+            : "Вставить";
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -116,6 +123,47 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void AddQuestion()
     {
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
+        RefreshDisplayNumbers();
+        NotifyEdited();
+        QuestionAdded?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void CopyQuestion(QuestionEditorViewModel? question)
+    {
+        if (question is null)
+        {
+            return;
+        }
+
+        _workspace.SetCopiedQuestion(question.ToDraft());
+        Status = $"Скопирован вопрос {question.DisplayNumber}";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanPasteQuestion))]
+    private void PasteQuestion()
+    {
+        if (_workspace.CopiedQuestion is not QuestionDraft copied)
+        {
+            return;
+        }
+
+        AppendClonedQuestion(copied);
+        Status = "Вопрос вставлен";
+    }
+
+    private bool CanPasteQuestion() => _workspace.HasCopiedQuestion;
+
+    internal void NotifyPasteAvailabilityChanged()
+    {
+        PasteQuestionCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(PasteTooltip));
+    }
+
+    private void AppendClonedQuestion(QuestionDraft source)
+    {
+        var cloned = QuestionDraftClipboard.CloneWithNewIds(source);
+        Questions.Add(QuestionEditorViewModel.FromDraft(this, cloned));
         RefreshDisplayNumbers();
         NotifyEdited();
         QuestionAdded?.Invoke(this, EventArgs.Empty);
