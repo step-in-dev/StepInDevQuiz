@@ -1,5 +1,4 @@
 ﻿using Avalonia;
-using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Desktop.Hosting;
 
 namespace StepInDev.Quiz.Desktop;
@@ -26,12 +25,11 @@ sealed class Program
             return;
         }
 
-        ServiceProvider? services = null;
         DesktopWebServer? webServer = null;
 
         try
         {
-            services = DesktopComposition.BuildServiceProvider();
+            // Show the UI first; DI + SQLite migrate run after MainWindow is visible.
             webServer = new DesktopWebServer(args);
 
             BuildAvaloniaApp()
@@ -39,7 +37,6 @@ sealed class Program
                 {
                     if (builder.Instance is App app)
                     {
-                        app.Services = services;
                         app.WebServer = webServer;
                     }
                 })
@@ -52,7 +49,10 @@ sealed class Program
                 webServer.StopAsync().GetAwaiter().GetResult();
             }
 
-            services?.Dispose();
+            if (Avalonia.Application.Current is App { RootServices: { } services })
+            {
+                services.Dispose();
+            }
         }
     }
 

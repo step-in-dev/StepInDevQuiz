@@ -18,21 +18,21 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
-    private readonly IServiceProvider? _services;
+    private IServiceProvider? _services;
     private readonly DesktopWebServer? _webServer;
     private readonly DebounceGate _portSave = new();
     private bool _suppressPortSave;
 
     public MainViewModel()
-        : this(null, null)
+        : this(null)
     {
     }
 
-    public MainViewModel(IServiceProvider? services, DesktopWebServer? webServer)
+    public MainViewModel(DesktopWebServer? webServer)
     {
-        _services = services;
         _webServer = webServer;
         Port = UiPreferences.DefaultPort;
+        IsInitializing = webServer is not null;
         RebuildUrls();
     }
 
@@ -47,6 +47,17 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
+    [NotifyPropertyChangedFor(nameof(IsPortEnabled))]
+    [NotifyPropertyChangedFor(nameof(ShowInitializationError))]
+    public partial bool IsInitializing { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowInitializationError))]
+    public partial string? InitializationError { get; set; }
 
     [ObservableProperty]
     public partial string HostStatus { get; set; } = "Остановлен";
@@ -65,17 +76,34 @@ public partial class MainViewModel : ViewModelBase
 
     public ObservableCollection<string> Urls { get; } = [];
 
-    public bool IsPortEnabled => !IsServerRunning && !IsBusy;
+    public bool IsPortEnabled => !IsServerRunning && !IsBusy && !IsInitializing;
 
-    public async Task InitializeAsync()
+    public bool ShowInitializationError =>
+        !IsInitializing && !string.IsNullOrWhiteSpace(InitializationError);
+
+    public async Task BootstrapAsync(Action<ServiceProvider> onServicesBuilt)
     {
-        if (_services is null)
-        {
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(onServicesBuilt);
 
-        await LoadPortAsync();
-        await ShowWorkspaceAsync();
+        IsInitializing = true;
+        InitializationError = null;
+        try
+        {
+            var services = await Task.Run(DesktopComposition.BuildServiceProvider).ConfigureAwait(true);
+            onServicesBuilt(services);
+            _services = services;
+            await LoadPortAsync().ConfigureAwait(true);
+            await ShowWorkspaceAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            InitializationError = ex.Message;
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            IsInitializing = false;
+        }
     }
 
     public static async Task OpenUriAsync(string url)
@@ -523,10 +551,10 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedUrlChanged(string? value) => NotifyHostDependentCommandsChanged();
 
     private bool CanStartServer() =>
-        _webServer is not null && !IsServerRunning && !IsBusy && Port is not null;
+        _webServer is not null && !IsServerRunning && !IsBusy && !IsInitializing && Port is not null;
 
     private bool CanStopServer() =>
-        _webServer is not null && IsServerRunning && !IsBusy;
+        _webServer is not null && IsServerRunning && !IsBusy && !IsInitializing;
 
     private bool CanUseSelectedUrl() =>
         IsServerRunning && !string.IsNullOrWhiteSpace(SelectedUrl);
