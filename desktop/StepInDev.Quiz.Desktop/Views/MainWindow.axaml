@@ -38,7 +38,7 @@
                                    Increment="1"
                                    ParsingNumberStyle="Integer"
                                    IsEnabled="{Binding IsPortEnabled}"
-                                   Width="120" />
+                                   Width="140" />
                     <Button Content="Запустить"
                             Command="{Binding StartServerCommand}"
                             IsVisible="{Binding !IsServerRunning}" />
