@@ -9,6 +9,7 @@
         MinWidth="360"
         MinHeight="280"
         WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
         CanResize="True">
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Bottom"
