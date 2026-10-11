@@ -4,6 +4,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 internal static class QuestionDraftClipboard
 {
+    /// <summary>Max prompt characters shown in clipboard preview before truncation.</summary>
+    internal const int PreviewMaxLength = 40;
+
     public static QuestionDraft CloneWithNewIds(QuestionDraft source)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -32,12 +35,11 @@ internal static class QuestionDraftClipboard
             return "без формулировки";
         }
 
-        const int maxLength = 40;
-        if (prompt.Length <= maxLength)
+        if (prompt.Length <= PreviewMaxLength)
         {
             return $"«{prompt}»";
         }
 
-        return $"«{prompt[..(maxLength - 1)]}…»";
+        return $"«{prompt[..(PreviewMaxLength - 1)]}…»";
     }
 }

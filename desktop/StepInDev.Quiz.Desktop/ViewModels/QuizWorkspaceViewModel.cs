@@ -90,6 +90,17 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         ExportPackageCommand.NotifyCanExecuteChanged();
     }
 
+    /// <summary>
+    /// Test seam (pair with <see cref="MainViewModel.AttachServicesForTests"/>):
+    /// attach an editor as <see cref="SelectedEditor"/> so clipboard paste CanExecute updates
+    /// without opening a quiz via the workspace tree.
+    /// </summary>
+    internal void AttachEditorForTests(QuizEditorViewModel editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        SelectedEditor = editor;
+    }
+
     public QuizEditorViewModel? SelectedEditor
     {
         get => _selectedEditor;

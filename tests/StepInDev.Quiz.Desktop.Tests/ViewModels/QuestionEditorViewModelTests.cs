@@ -1,0 +1,124 @@
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class QuestionEditorViewModelTests
+{
+    [Test]
+    public void CreateNew_StartsAsSingleChoiceWithTwoChoices()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+
+        var question = QuestionEditorViewModel.CreateNew(host.Editor);
+
+        Assert.That(question.Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(question.Choices, Has.Count.EqualTo(2));
+        Assert.That(question.IsChoiceQuestion, Is.True);
+    }
+
+    [Test]
+    public void Type_OpenText_ClearsChoices()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+
+        question.Type = QuestionType.OpenText;
+
+        Assert.That(question.Choices, Is.Empty);
+        Assert.That(question.IsOpenText, Is.True);
+        Assert.That(question.HasChoices, Is.False);
+    }
+
+    [Test]
+    public void Type_Order_EnsuresAtLeastThreeSteps()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        Assert.That(question.Choices, Has.Count.EqualTo(2));
+
+        question.Type = QuestionType.Order;
+
+        Assert.That(question.Choices, Has.Count.GreaterThanOrEqualTo(3));
+        Assert.That(question.IsOrder, Is.True);
+        Assert.That(question.Choices.All(c => !c.IsCorrect), Is.True);
+    }
+
+    [Test]
+    public void Type_Matching_ClampsPairCountAndCanAdd()
+    {
+        var choices = Enumerable.Range(0, 6)
+            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
+            .ToList();
+        var draft = new QuizDraft(
+            Guid.NewGuid(),
+            "Matching",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Match",
+                    QuestionType.MultipleChoice,
+                    string.Empty,
+                    choices)
+            ]);
+
+        using var host = new EditorTestHost(draft);
+        var question = host.Editor.Questions[0];
+
+        question.Type = QuestionType.Matching;
+
+        Assert.That(question.Choices, Has.Count.EqualTo(5));
+        Assert.That(question.CanAddMatchingPair, Is.False);
+        question.AddChoiceCommand.Execute(null);
+        Assert.That(question.Choices, Has.Count.EqualTo(5));
+
+        question.RemoveChoiceCommand.Execute(question.Choices[^1]);
+        Assert.That(question.CanAddMatchingPair, Is.True);
+        question.AddChoiceCommand.Execute(null);
+        Assert.That(question.Choices, Has.Count.EqualTo(5));
+    }
+
+    [Test]
+    public void Type_Matching_FromFewerChoices_PadsToThree()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+
+        question.Type = QuestionType.Matching;
+
+        Assert.That(question.Choices, Has.Count.EqualTo(3));
+        Assert.That(question.CanAddMatchingPair, Is.True);
+        Assert.That(question.TextColumnSpan, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Type_SingleChoice_CollapsesMultipleCorrectMarks()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.Type = QuestionType.MultipleChoice;
+        question.Choices[0].IsCorrect = true;
+        question.Choices[1].IsCorrect = true;
+        Assert.That(question.Choices.Count(c => c.IsCorrect), Is.EqualTo(2));
+
+        question.Type = QuestionType.SingleChoice;
+
+        Assert.That(question.Choices.Count(c => c.IsCorrect), Is.EqualTo(1));
+        Assert.That(question.IsSingleChoice, Is.True);
+    }
+
+    [Test]
+    public void PromptChange_MarksEditorDirty()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        host.Editor.Questions[0].Prompt = "Updated prompt";
+
+        Assert.That(host.Editor.IsDirty, Is.True);
+    }
+}

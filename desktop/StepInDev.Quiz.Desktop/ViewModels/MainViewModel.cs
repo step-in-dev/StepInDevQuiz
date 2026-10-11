@@ -673,6 +673,16 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Test seam (pair with <see cref="QuizWorkspaceViewModel.AttachEditorForTests"/>):
+    /// attach a DI container so draft/folder/UI preference helpers work without BootstrapAsync.
+    /// </summary>
+    internal void AttachServicesForTests(IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
+    }
+
     private IServiceScope CreateScope()
     {
         if (_services is null)

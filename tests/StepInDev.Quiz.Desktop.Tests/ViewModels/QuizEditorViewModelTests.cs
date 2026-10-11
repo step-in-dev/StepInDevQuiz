@@ -1,0 +1,157 @@
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class QuizEditorViewModelTests
+{
+    [Test]
+    public void Constructor_LoadsDraft_WithoutDirtyFlag()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.Title, Is.EqualTo("Ready quiz"));
+        Assert.That(
+            host.Editor.IsReady,
+            Is.EqualTo(QuizDraftReadiness.IsReady(host.Editor.ToDraft())));
+    }
+
+    [Test]
+    public void Constructor_EmptyQuiz_ReportsNotReady()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+
+        Assert.That(host.Editor.IsReady, Is.False);
+        Assert.That(host.Editor.HasReadinessIssues, Is.True);
+        Assert.That(host.Editor.ReadinessIssues, Is.Not.Empty);
+    }
+
+    [Test]
+    public void TitleChange_MarksDirty_AndRefreshesReadiness()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("Old"));
+
+        host.Editor.Title = "New title";
+
+        Assert.That(host.Editor.IsDirty, Is.True);
+        Assert.That(host.Editor.ToDraft().Title, Is.EqualTo("New title"));
+    }
+
+    [Test]
+    public void AddQuestion_AppendsAndNumbersQuestions()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var added = 0;
+        host.Editor.QuestionAdded += (_, _) => added++;
+
+        host.Editor.AddQuestionCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
+        Assert.That(host.Editor.Questions[0].DisplayNumber, Is.EqualTo(1));
+        Assert.That(added, Is.EqualTo(1));
+        Assert.That(host.Editor.IsDirty, Is.True);
+    }
+
+    [Test]
+    public void MoveAndRemoveQuestion_UpdatesOrderAndDisplayNumbers()
+    {
+        var q1 = QuizDraftFixtures.SingleChoiceQuestion("First");
+        var q2 = QuizDraftFixtures.SingleChoiceQuestion("Second");
+        var draft = new QuizDraft(
+            Guid.NewGuid(),
+            "Two questions",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [q1, q2]);
+
+        using var host = new EditorTestHost(draft);
+        var first = host.Editor.Questions[0];
+        var second = host.Editor.Questions[1];
+
+        host.Editor.MoveQuestionDownCommand.Execute(first);
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Second"));
+        Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("First"));
+        Assert.That(second.DisplayNumber, Is.EqualTo(1));
+        Assert.That(first.DisplayNumber, Is.EqualTo(2));
+
+        host.Editor.MoveQuestionUpCommand.Execute(first);
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("First"));
+        Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("Second"));
+
+        host.Editor.RemoveQuestionCommand.Execute(second);
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
+        Assert.That(host.Editor.Questions[0].DisplayNumber, Is.EqualTo(1));
+        Assert.That(host.Editor.ToDraft().Questions[0].Prompt, Is.EqualTo("First"));
+    }
+
+    [Test]
+    public void CopyAndPasteQuestion_ClonesWithNewIds()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var source = host.Editor.Questions[0];
+
+        Assert.That(host.Editor.PasteQuestionCommand.CanExecute(null), Is.False);
+
+        host.Editor.CopyQuestionCommand.Execute(source);
+        Assert.That(host.Workspace.HasCopiedQuestion, Is.True);
+        Assert.That(host.Editor.PasteQuestionCommand.CanExecute(null), Is.True);
+
+        host.Editor.PasteQuestionCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+        var pasted = host.Editor.Questions[1];
+        Assert.That(pasted.Id, Is.Not.EqualTo(source.Id));
+        Assert.That(pasted.Prompt, Is.EqualTo(source.Prompt));
+        Assert.That(
+            pasted.Choices.Select(c => c.Id),
+            Is.Not.EquivalentTo(source.Choices.Select(c => c.Id)));
+    }
+
+    [Test]
+    public void UndoRedo_AfterFlush_RestoresTitle()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+
+        host.Editor.Title = "Changed";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        Assert.That(host.Editor.UndoCommand.CanExecute(null), Is.True);
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(host.Editor.Title, Is.EqualTo("Original"));
+
+        Assert.That(host.Editor.RedoCommand.CanExecute(null), Is.True);
+        host.Editor.RedoCommand.Execute(null);
+        Assert.That(host.Editor.Title, Is.EqualTo("Changed"));
+    }
+
+    [Test]
+    public async Task SaveQuietAsync_PersistsAndClearsDirty()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        host.Editor.Title = "Saved title";
+
+        Assert.That(host.Editor.IsDirty, Is.True);
+
+        await host.Editor.SaveQuietAsync();
+
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Drafts.SaveCallCount, Is.GreaterThanOrEqualTo(1));
+        Assert.That(host.Drafts.LastSaved!.Title, Is.EqualTo("Saved title"));
+        Assert.That(host.Workspace.Status, Is.EqualTo("Сохранено."));
+    }
+
+    [Test]
+    public async Task SaveQuietAsync_WhenClean_DoesNotSave()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var savesBefore = host.Drafts.SaveCallCount;
+
+        await host.Editor.SaveQuietAsync();
+
+        Assert.That(host.Drafts.SaveCallCount, Is.EqualTo(savesBefore));
+    }
+}

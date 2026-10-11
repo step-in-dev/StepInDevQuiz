@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StepInDev.Quiz.Hosting", "b
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StepInDev.Quiz.Infrastructure.PostgreSql", "backend\StepInDev.Quiz.Infrastructure.PostgreSql\StepInDev.Quiz.Infrastructure.PostgreSql.csproj", "{4446E009-618F-42A1-8272-155EDB11AEFA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StepInDev.Quiz.Desktop.Tests", "tests\StepInDev.Quiz.Desktop.Tests\StepInDev.Quiz.Desktop.Tests.csproj", "{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -145,6 +147,18 @@ Global
 		{4446E009-618F-42A1-8272-155EDB11AEFA}.Release|x64.Build.0 = Release|Any CPU
 		{4446E009-618F-42A1-8272-155EDB11AEFA}.Release|x86.ActiveCfg = Release|Any CPU
 		{4446E009-618F-42A1-8272-155EDB11AEFA}.Release|x86.Build.0 = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|x64.Build.0 = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Debug|x86.Build.0 = Debug|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|Any CPU.Build.0 = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|x64.ActiveCfg = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|x64.Build.0 = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|x86.ActiveCfg = Release|Any CPU
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -159,5 +173,6 @@ Global
 		{F034279F-AF44-4490-88B7-ECC0E75484A4} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{EEA78BA9-E491-42C5-A392-654814645C74} = {1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}
 		{4446E009-618F-42A1-8272-155EDB11AEFA} = {1AE8ACA6-933B-BF2A-3671-3E2EAC007D16}
+		{38C29EA1-6B41-4EFD-96EA-B1BA08D9A591} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

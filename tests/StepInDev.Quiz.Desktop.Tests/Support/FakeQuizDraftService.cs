@@ -1,0 +1,61 @@
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.Tests.Support;
+
+internal sealed class FakeQuizDraftService : IQuizDraftService
+{
+    private readonly Dictionary<Guid, QuizDraft> _drafts = [];
+
+    public IReadOnlyDictionary<Guid, QuizDraft> Drafts => _drafts;
+
+    public int SaveCallCount { get; private set; }
+
+    public QuizDraft? LastSaved { get; private set; }
+
+    public void Seed(QuizDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        _drafts[draft.Id] = draft;
+    }
+
+    public Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
+    {
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        _drafts[id] = new QuizDraft(id, "Новый квиз", now, now, []);
+        return Task.FromResult(id);
+    }
+
+    public Task Save(QuizDraft draft, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        cancellationToken.ThrowIfCancellationRequested();
+        SaveCallCount++;
+        LastSaved = draft;
+        _drafts[draft.Id] = draft;
+        return Task.CompletedTask;
+    }
+
+    public Task<QuizDraft> GetById(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_drafts.TryGetValue(id, out var draft))
+        {
+            throw new KeyNotFoundException($"Quiz {id} was not found.");
+        }
+
+        return Task.FromResult(draft);
+    }
+
+    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    public Task Delete(Guid id, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+}
