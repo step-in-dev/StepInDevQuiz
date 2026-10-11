@@ -27,9 +27,11 @@
                         Margin="16,12"
                         Spacing="10">
                 <Button Content="Запустить веб-сервер"
+                        Classes="primary"
                         Command="{Binding StartServerCommand}"
                         IsVisible="{Binding !IsServerRunning}" />
                 <Button Content="Остановить веб-сервер"
+                        Classes="primary"
                         Command="{Binding StopServerCommand}"
                         IsVisible="{Binding IsServerRunning}" />
                 <TextBlock Text="Порт"

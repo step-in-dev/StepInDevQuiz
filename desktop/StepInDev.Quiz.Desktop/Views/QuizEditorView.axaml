@@ -176,9 +176,7 @@
                                         <TextBlock Text="Вопрос"
                                                    VerticalAlignment="Center"
                                                    FontWeight="SemiBold" />
-                                        <Border Classes="typeBadge"
-                                                Classes.open="{Binding IsOpenText}"
-                                                Classes.order="{Binding IsOrder}">
+                                        <Border Classes="typeBadge">
                                             <TextBlock Text="{Binding SelectedTypeOption.Label}" />
                                         </Border>
                                     </StackPanel>
