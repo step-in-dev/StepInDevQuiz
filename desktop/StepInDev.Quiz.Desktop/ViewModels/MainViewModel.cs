@@ -154,13 +154,9 @@ public partial class MainViewModel : ViewModelBase
         await workspace.SelectQuizAsync(quizId);
     }
 
-    public async Task ShowLlmSettingsAsync()
+    public async Task ShowLlmSettingsAsync(Window owner)
     {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(owner);
 
         var viewModel = new LlmSettingsViewModel(this);
         var window = new LlmSettingsWindow
@@ -187,6 +183,7 @@ public partial class MainViewModel : ViewModelBase
         };
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
+        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
     }

@@ -21,6 +21,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
 
     public Func<Task<string?>>? PickFolderAsync { get; set; }
 
+    public Func<Task>? ShowSettingsAsync { get; set; }
+
     public async Task LoadAsync()
     {
         try
@@ -123,6 +125,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     [NotifyCanExecuteChangedFor(nameof(BrowseMaterialsFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(ClearMaterialsFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenSettingsCommand))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -205,10 +208,30 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanOpenSettings))]
+    private async Task OpenSettingsAsync()
+    {
+        if (ShowSettingsAsync is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await ShowSettingsAsync();
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
     private bool CanGenerate() =>
         !IsBusy
         && !string.IsNullOrWhiteSpace(Prompt)
         && SelectedQuestionTypes() != QuizGenerationQuestionTypes.None;
+
+    private bool CanOpenSettings() => !IsBusy;
 
     private QuizGenerationQuestionTypes SelectedQuestionTypes()
     {

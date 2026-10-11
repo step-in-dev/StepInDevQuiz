@@ -265,20 +265,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task OpenSettingsAsync()
-    {
-        try
-        {
-            await _shell.ShowLlmSettingsAsync();
-            Status = string.Empty;
-        }
-        catch (Exception ex)
-        {
-            Status = ex.Message;
-        }
-    }
-
-    [RelayCommand]
     private async Task NewFolderAsync()
     {
         try

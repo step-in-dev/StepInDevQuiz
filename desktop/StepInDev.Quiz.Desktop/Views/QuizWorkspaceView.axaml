@@ -18,8 +18,6 @@
                     Command="{Binding NewFolderCommand}" />
             <Button Content="Импорт"
                     Command="{Binding ImportPackageCommand}" />
-            <Button Content="Настройки"
-                    Command="{Binding OpenSettingsCommand}" />
             <TextBlock Text="{Binding Status}"
                        VerticalAlignment="Center" />
         </StackPanel>
