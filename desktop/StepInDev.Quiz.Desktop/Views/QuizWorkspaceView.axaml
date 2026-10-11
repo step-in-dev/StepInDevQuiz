@@ -146,6 +146,7 @@
                     CornerRadius="6"
                     Padding="10,8"
                     BoxShadow="0 2 8 0 #40000000"
+                    MinWidth="200"
                     MaxWidth="280">
                 <Border.RenderTransform>
                     <TranslateTransform />

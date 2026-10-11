@@ -251,6 +251,7 @@ public partial class QuizWorkspaceView : UserControl
         if (forceMeasure || textChanged)
         {
             DragTooltip.Measure(Size.Infinity);
+            DragTooltip.Arrange(new Rect(DragTooltip.DesiredSize));
             _dragTooltipSize = DragTooltip.DesiredSize;
         }
     }
