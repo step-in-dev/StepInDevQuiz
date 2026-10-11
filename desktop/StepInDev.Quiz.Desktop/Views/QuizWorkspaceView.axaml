@@ -66,7 +66,7 @@
                         <TreeView.Styles>
                             <Style Selector="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
-                                <Setter Property="BorderThickness" Value="4,0,0,0" />
+                                <Setter Property="BorderThickness" Value="0" />
                                 <Setter Property="BorderBrush" Value="Transparent" />
                                 <Setter Property="CornerRadius" Value="4" />
                                 <Setter Property="Padding" Value="4,4" />
@@ -78,15 +78,15 @@
                             </Style>
                             <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
                                 <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
                             </Style>
                             <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
                                 <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
                             </Style>
                             <Style Selector="TreeViewItem:pressed:selected /template/ Border#PART_LayoutRoot:pointerover">
                                 <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
                             </Style>
                         </TreeView.Styles>
                         <TreeView.DataTemplates>

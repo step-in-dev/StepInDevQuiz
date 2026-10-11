@@ -172,9 +172,6 @@
                                         <TextBlock Text="Вопрос"
                                                    VerticalAlignment="Center"
                                                    FontWeight="SemiBold" />
-                                        <Border Classes="typeBadge">
-                                            <TextBlock Text="{Binding SelectedTypeOption.Label}" />
-                                        </Border>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1"
                                                 Orientation="Horizontal"
