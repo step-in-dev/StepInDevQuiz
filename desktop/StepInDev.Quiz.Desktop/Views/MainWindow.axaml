@@ -23,53 +23,50 @@
     <Panel>
         <DockPanel IsEnabled="{Binding !IsInitializing}">
             <StackPanel DockPanel.Dock="Top"
+                        Orientation="Horizontal"
                         Margin="16,12"
                         Spacing="10">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="10">
-                    <TextBlock Text="{Binding HostStatus}"
-                               VerticalAlignment="Center"
-                               MinWidth="100" />
-                    <TextBlock Text="Порт"
-                               VerticalAlignment="Center" />
-                    <NumericUpDown Value="{Binding Port}"
-                                   Minimum="1"
-                                   Maximum="65535"
-                                   Increment="1"
-                                   ParsingNumberStyle="Integer"
-                                   IsEnabled="{Binding IsPortEnabled}"
-                                   Width="140" />
-                    <Button Content="Запустить"
-                            Command="{Binding StartServerCommand}"
-                            IsVisible="{Binding !IsServerRunning}" />
-                    <Button Content="Остановить"
-                            Command="{Binding StopServerCommand}"
-                            IsVisible="{Binding IsServerRunning}" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8"
-                            IsVisible="{Binding IsServerRunning}">
-                    <TextBlock Text="Адрес"
-                               VerticalAlignment="Center" />
-                    <ComboBox ItemsSource="{Binding Urls}"
-                              SelectedItem="{Binding SelectedUrl}"
-                              MinWidth="320" />
-                    <Button Command="{Binding CopyUrlCommand}"
-                            Background="Transparent"
-                            ToolTip.Tip="Копировать адрес">
-                        <PathIcon Data="{StaticResource CopyIcon}"
-                                  Width="20"
-                                  Height="20" />
-                    </Button>
-                    <Button Command="{Binding OpenUrlCommand}"
-                            Background="Transparent"
-                            ToolTip.Tip="Открыть в браузере">
-                        <PathIcon Data="{StaticResource OpenInBrowserIcon}"
-                                  Width="20"
-                                  Height="20" />
-                    </Button>
-                </StackPanel>
+                <TextBlock Text="{Binding HostStatus}"
+                           VerticalAlignment="Center"
+                           MinWidth="100" />
+                <TextBlock Text="Порт"
+                           VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding Port}"
+                               Minimum="1"
+                               Maximum="65535"
+                               Increment="1"
+                               ParsingNumberStyle="Integer"
+                               IsEnabled="{Binding IsPortEnabled}"
+                               Width="140" />
+                <Button Content="Запустить"
+                        Command="{Binding StartServerCommand}"
+                        IsVisible="{Binding !IsServerRunning}" />
+                <Button Content="Остановить"
+                        Command="{Binding StopServerCommand}"
+                        IsVisible="{Binding IsServerRunning}" />
+                <TextBlock Text="Адрес"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding IsServerRunning}" />
+                <ComboBox ItemsSource="{Binding Urls}"
+                          SelectedItem="{Binding SelectedUrl}"
+                          MinWidth="320"
+                          IsVisible="{Binding IsServerRunning}" />
+                <Button Command="{Binding CopyUrlCommand}"
+                        Background="Transparent"
+                        ToolTip.Tip="Копировать адрес"
+                        IsVisible="{Binding IsServerRunning}">
+                    <PathIcon Data="{StaticResource CopyIcon}"
+                              Width="20"
+                              Height="20" />
+                </Button>
+                <Button Command="{Binding OpenUrlCommand}"
+                        Background="Transparent"
+                        ToolTip.Tip="Открыть в браузере"
+                        IsVisible="{Binding IsServerRunning}">
+                    <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                              Width="20"
+                              Height="20" />
+                </Button>
             </StackPanel>
 
             <ContentControl Content="{Binding CurrentPage}" />
