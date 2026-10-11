@@ -15,7 +15,12 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        using var mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
+        var mutexOptions = new NamedWaitHandleOptions
+        {
+            CurrentUserOnly = true,
+            CurrentSessionOnly = false,
+        };
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, mutexOptions, out var createdNew);
         if (!createdNew)
         {
             return;
