@@ -24,20 +24,41 @@
                                    FontWeight="SemiBold"
                                    Foreground="#2E7D32"
                                    IsVisible="{Binding IsReady}" />
-                        <TextBlock Text="Не готов к прохождению"
-                                   FontWeight="SemiBold"
-                                   Foreground="#C62828"
-                                   IsVisible="{Binding HasReadinessIssues}" />
-                        <ItemsControl ItemsSource="{Binding ReadinessIssues}"
-                                      IsVisible="{Binding HasReadinessIssues}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="domain:QuizIssue">
-                                    <TextBlock Text="{Binding Message}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,0,0,2" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <Button IsVisible="{Binding HasReadinessIssues}"
+                                Cursor="Help"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="0"
+                                HorizontalAlignment="Left"
+                                HorizontalContentAlignment="Left">
+                            <TextBlock Text="Не готов к прохождению"
+                                       FontWeight="SemiBold"
+                                       Foreground="#C62828">
+                                <TextBlock.TextDecorations>
+                                    <TextDecorationCollection>
+                                        <TextDecoration Location="Underline"
+                                                       Stroke="#C62828"
+                                                       StrokeDashArray="2,2" />
+                                    </TextDecorationCollection>
+                                </TextBlock.TextDecorations>
+                            </TextBlock>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <ScrollViewer MaxHeight="240"
+                                                  MaxWidth="420">
+                                        <ItemsControl ItemsSource="{Binding ReadinessIssues}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="domain:QuizIssue">
+                                                    <TextBlock Text="{Binding Message}"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,0,0,6" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
