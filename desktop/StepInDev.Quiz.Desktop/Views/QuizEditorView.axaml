@@ -4,7 +4,8 @@
              xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
              x:DataType="vm:QuizEditorViewModel"
-             Focusable="True">
+             Focusable="True"
+             Background="Transparent">
     <UserControl.KeyBindings>
         <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
         <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
@@ -12,10 +13,12 @@
     </UserControl.KeyBindings>
     <DockPanel Margin="12,0,0,0">
         <Border DockPanel.Dock="Top"
-                Background="#F3F5F7"
-                CornerRadius="4"
-                Padding="12,8">
-            <StackPanel Spacing="6">
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,12">
+            <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto"
                       ColumnSpacing="12">
                     <StackPanel Spacing="2"
@@ -145,54 +148,82 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:QuestionEditorViewModel">
-                        <Border Padding="12"
+                        <Border Padding="16"
                                 Margin="0,0,0,16"
-                                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Background="{StaticResource AppCardBrush}"
+                                BorderBrush="{StaticResource AppBorderBrush}"
                                 BorderThickness="1"
-                                CornerRadius="4">
+                                CornerRadius="8">
                             <StackPanel Spacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Text="{Binding DisplayNumber, StringFormat=Вопрос {0}}"
-                                               VerticalAlignment="Center"
-                                               FontWeight="SemiBold"
-                                               Margin="0,0,4,0" />
-                                    <Button ToolTip.Tip="Выше"
-                                            MinWidth="32"
-                                            Padding="6,4"
-                                            Command="{Binding Editor.MoveQuestionUpCommand}"
-                                            CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource ArrowUpIcon}"
-                                                  Width="16"
-                                                  Height="16" />
-                                    </Button>
-                                    <Button ToolTip.Tip="Ниже"
-                                            MinWidth="32"
-                                            Padding="6,4"
-                                            Command="{Binding Editor.MoveQuestionDownCommand}"
-                                            CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource ArrowDownIcon}"
-                                                  Width="16"
-                                                  Height="16" />
-                                    </Button>
-                                    <Button ToolTip.Tip="Копировать"
-                                            MinWidth="32"
-                                            Padding="6,4"
-                                            Command="{Binding Editor.CopyQuestionCommand}"
-                                            CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource CopyIcon}"
-                                                  Width="16"
-                                                  Height="16" />
-                                    </Button>
-                                    <Button ToolTip.Tip="Удалить"
-                                            MinWidth="32"
-                                            Padding="6,4"
-                                            Command="{Binding Editor.RemoveQuestionCommand}"
-                                            CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource DismissIcon}"
-                                                  Width="16"
-                                                  Height="16" />
-                                    </Button>
-                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto"
+                                      ColumnSpacing="8">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="8"
+                                                VerticalAlignment="Center">
+                                        <Panel Width="24"
+                                               Height="24"
+                                               VerticalAlignment="Center">
+                                            <Ellipse Width="24"
+                                                     Height="24"
+                                                     Fill="{StaticResource AppPrimaryBrush}" />
+                                            <TextBlock Text="{Binding DisplayNumber}"
+                                                       Foreground="White"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Panel>
+                                        <TextBlock Text="Вопрос"
+                                                   VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" />
+                                        <Border Classes="typeBadge"
+                                                Classes.open="{Binding IsOpenText}"
+                                                Classes.order="{Binding IsOrder}">
+                                            <TextBlock Text="{Binding SelectedTypeOption.Label}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                Spacing="4"
+                                                VerticalAlignment="Center">
+                                        <Button ToolTip.Tip="Выше"
+                                                MinWidth="32"
+                                                Padding="6,4"
+                                                Command="{Binding Editor.MoveQuestionUpCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource ArrowUpIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                        <Button ToolTip.Tip="Ниже"
+                                                MinWidth="32"
+                                                Padding="6,4"
+                                                Command="{Binding Editor.MoveQuestionDownCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource ArrowDownIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                        <Button ToolTip.Tip="Копировать"
+                                                MinWidth="32"
+                                                Padding="6,4"
+                                                Command="{Binding Editor.CopyQuestionCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource CopyIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                        <Button ToolTip.Tip="Удалить"
+                                                MinWidth="32"
+                                                Padding="6,4"
+                                                Command="{Binding Editor.RemoveQuestionCommand}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Data="{StaticResource DismissIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
                                 <TextBlock Text="Формулировка" />
                                 <TextBox x:Name="PromptBox"
                                          Text="{Binding Prompt}"
@@ -285,14 +316,17 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <Button Content="Добавить вариант"
+                                        Classes="primary"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding IsChoiceQuestion}"
                                         HorizontalAlignment="Left" />
                                 <Button Content="Добавить шаг"
+                                        Classes="primary"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding IsOrder}"
                                         HorizontalAlignment="Left" />
                                 <Button Content="Добавить пару"
+                                        Classes="primary"
                                         Command="{Binding AddChoiceCommand}"
                                         IsVisible="{Binding CanAddMatchingPair}"
                                         HorizontalAlignment="Left" />

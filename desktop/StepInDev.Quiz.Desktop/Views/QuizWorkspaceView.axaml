@@ -5,18 +5,23 @@
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
              x:DataType="vm:QuizWorkspaceViewModel">
-    <DockPanel Margin="16">
+    <DockPanel Margin="16"
+               Background="{StaticResource AppCanvasBrush}">
         <StackPanel DockPanel.Dock="Top"
                     Orientation="Horizontal"
                     Spacing="8"
                     Margin="0,0,0,12">
             <Button Content="Создать"
+                    Classes="primary"
                     Command="{Binding NewQuizCommand}" />
             <Button Content="Сгенерировать"
+                    Classes="primary"
                     Command="{Binding GenerateQuizCommand}" />
             <Button Content="Новая папка"
+                    Classes="primary"
                     Command="{Binding NewFolderCommand}" />
             <Button Content="Импорт"
+                    Classes="primary"
                     Command="{Binding ImportPackageCommand}" />
             <TextBlock Text="{Binding Status}"
                        VerticalAlignment="Center" />
@@ -32,13 +37,16 @@
                     <ColumnDefinition Width="*" MinWidth="240" />
                 </Grid.ColumnDefinitions>
 
-                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                <Border Background="{StaticResource AppCardBrush}"
+                        BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="4"
+                        CornerRadius="8"
                         Padding="4">
                     <TreeView x:Name="QuizTree"
                               ItemsSource="{Binding TreeRoots}"
                               SelectedItem="{Binding SelectedNode}"
+                              Background="Transparent"
+                              BorderThickness="0"
                               DragDrop.AllowDrop="True"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <TreeView.ContextMenu>
@@ -58,18 +66,55 @@
                         <TreeView.Styles>
                             <Style Selector="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+                                <Setter Property="BorderThickness" Value="4,0,0,0" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="CornerRadius" Value="4" />
+                                <Setter Property="Padding" Value="4,4" />
+                                <Setter Property="Margin" Value="0,1" />
+                            </Style>
+                            <Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+                                <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                            </Style>
+                            <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+                                <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                            </Style>
+                            <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+                                <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                            </Style>
+                            <Style Selector="TreeViewItem:pressed:selected /template/ Border#PART_LayoutRoot:pointerover">
+                                <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
                             </Style>
                         </TreeView.Styles>
                         <TreeView.DataTemplates>
                             <TreeDataTemplate DataType="vm:FolderNodeViewModel"
                                               ItemsSource="{Binding Quizzes}">
-                                <TextBlock Text="{Binding Name}"
-                                           FontWeight="SemiBold" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="8">
+                                    <PathIcon Data="{StaticResource FolderIcon}"
+                                              Width="16"
+                                              Height="16"
+                                              Foreground="#3D4F5F" />
+                                    <TextBlock Text="{Binding Name}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
                             </TreeDataTemplate>
                             <DataTemplate DataType="vm:QuizNodeViewModel">
-                                <TextBlock Text="{Binding DisplayTitle}"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis" />
+                                <StackPanel Orientation="Horizontal"
+                                            Spacing="8">
+                                    <PathIcon Data="{StaticResource DocumentIcon}"
+                                              Width="16"
+                                              Height="16"
+                                              Foreground="#3D4F5F" />
+                                    <TextBlock Text="{Binding DisplayTitle}"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
                             </DataTemplate>
                         </TreeView.DataTemplates>
                     </TreeView>
