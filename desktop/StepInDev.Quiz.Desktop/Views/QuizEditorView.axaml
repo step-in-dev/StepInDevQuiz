@@ -41,13 +41,25 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1"
                                 Orientation="Horizontal"
-                                Spacing="8"
+                                Spacing="4"
                                 VerticalAlignment="Center">
-                        <Button Content="Добавить вопрос"
-                                Command="{Binding AddQuestionCommand}" />
-                        <Button Content="Вставить"
-                                Command="{Binding PasteQuestionCommand}"
-                                ToolTip.Tip="{Binding PasteTooltip}" />
+                        <Button ToolTip.Tip="Добавить вопрос"
+                                MinWidth="32"
+                                Padding="6,4"
+                                Command="{Binding AddQuestionCommand}">
+                            <PathIcon Data="{StaticResource AddIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button ToolTip.Tip="{Binding PasteTooltip}"
+                                ToolTip.ShowOnDisabled="True"
+                                MinWidth="32"
+                                Padding="6,4"
+                                Command="{Binding PasteQuestionCommand}">
+                            <PathIcon Data="{StaticResource ClipboardPasteIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
                         <Button ToolTip.Tip="Отменить"
                                 ToolTip.ShowOnDisabled="True"
                                 MinWidth="32"

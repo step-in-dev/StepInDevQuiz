@@ -52,7 +52,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     public string PasteTooltip =>
         _workspace.HasCopiedQuestion
             ? $"Вставить: {_workspace.CopiedQuestionPreview}"
-            : "Вставить";
+            : "Вставить вопрос";
 
     [ObservableProperty]
     public partial string Title { get; set; }
