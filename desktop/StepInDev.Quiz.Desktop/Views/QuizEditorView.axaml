@@ -312,9 +312,6 @@
                                            IsVisible="{Binding IsOpenText}" />
                                 <TextBox Text="{Binding AcceptedAnswer}"
                                          IsVisible="{Binding IsOpenText}"
-                                         AcceptsReturn="True"
-                                         TextWrapping="Wrap"
-                                         MinHeight="48"
                                          PlaceholderText="Верный ответ" />
                             </StackPanel>
                         </Border>
