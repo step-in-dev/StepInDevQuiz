@@ -8,7 +8,7 @@ DESKTOP_CSPROJ="$ROOT/desktop/StepInDev.Quiz.Desktop/StepInDev.Quiz.Desktop.cspr
 PLAYER_DIR="$ROOT/frontend/stepindev-quiz-player"
 PLAYER_JS="$PLAYER_DIR/dist/player.iife.js"
 ARTIFACTS_DIR="$ROOT/artifacts"
-VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo dev)}"
+VERSION="${VERSION:-$(dotnet msbuild "$DESKTOP_CSPROJ" -getProperty:Version -nologo | tr -d '\r')}"
 
 publish_one() {
   local rid="$1"

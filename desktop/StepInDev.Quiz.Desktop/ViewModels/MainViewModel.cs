@@ -85,9 +85,12 @@ public partial class MainViewModel : ViewModelBase
 
     public bool HasHostError => !string.IsNullOrWhiteSpace(HostError);
 
+    private static readonly string AppVersion =
+        typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
     public string WindowTitle => IsServerRunning
-        ? "StepInDev Quiz — Веб-сервер запущен"
-        : "StepInDev Quiz — Веб-сервер остановлен";
+        ? $"StepInDev Quiz {AppVersion} — Веб-сервер запущен"
+        : $"StepInDev Quiz {AppVersion} — Веб-сервер остановлен";
 
     public async Task BootstrapAsync(Action<ServiceProvider> onServicesBuilt)
     {
