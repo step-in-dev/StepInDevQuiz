@@ -82,7 +82,7 @@
                                             Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionUpCommand}"
                                             CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource ChevronUpIcon}"
+                                        <PathIcon Data="{StaticResource ArrowUpIcon}"
                                                   Width="16"
                                                   Height="16" />
                                     </Button>
@@ -91,7 +91,7 @@
                                             Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionDownCommand}"
                                             CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                        <PathIcon Data="{StaticResource ArrowDownIcon}"
                                                   Width="16"
                                                   Height="16" />
                                     </Button>
@@ -175,7 +175,7 @@
                                                         VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceUpCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <PathIcon Data="{StaticResource ChevronUpIcon}"
+                                                    <PathIcon Data="{StaticResource ArrowUpIcon}"
                                                               Width="16"
                                                               Height="16" />
                                                 </Button>
@@ -186,7 +186,7 @@
                                                         VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceDownCommand}"
                                                         CommandParameter="{Binding}">
-                                                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                    <PathIcon Data="{StaticResource ArrowDownIcon}"
                                                               Width="16"
                                                               Height="16" />
                                                 </Button>
