@@ -7,7 +7,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizGenerationService : IQuizGenerationService
 {
-    public const int DefaultQuestionCount = 8;
+    public const int DefaultQuestionCount = 10;
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = 3;
