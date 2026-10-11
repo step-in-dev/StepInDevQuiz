@@ -78,6 +78,31 @@
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Opacity" Value="0.5" />
         </Style>
+        <Style Selector="Button.icon">
+            <Setter Property="Background" Value="{StaticResource AppCanvasBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+        <Style Selector="Button.icon /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppCanvasBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        </Style>
+        <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        </Style>
+        <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        </Style>
+        <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppCanvasBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
         <Style Selector="Border.typeBadge">
             <Setter Property="Background" Value="{StaticResource AppBadgeBrush}" />
             <Setter Property="CornerRadius" Value="4" />

@@ -68,8 +68,7 @@
                                 Spacing="4"
                                 VerticalAlignment="Center">
                         <Button ToolTip.Tip="Добавить вопрос"
-                                MinWidth="32"
-                                Padding="6,4"
+                                Classes="icon"
                                 Command="{Binding AddQuestionCommand}">
                             <PathIcon Data="{StaticResource AddIcon}"
                                       Width="16"
@@ -77,8 +76,7 @@
                         </Button>
                         <Button ToolTip.Tip="{Binding PasteTooltip}"
                                 ToolTip.ShowOnDisabled="True"
-                                MinWidth="32"
-                                Padding="6,4"
+                                Classes="icon"
                                 Command="{Binding PasteQuestionCommand}">
                             <PathIcon Data="{StaticResource ClipboardPasteIcon}"
                                       Width="16"
@@ -86,8 +84,7 @@
                         </Button>
                         <Button ToolTip.Tip="Отменить"
                                 ToolTip.ShowOnDisabled="True"
-                                MinWidth="32"
-                                Padding="6,4"
+                                Classes="icon"
                                 Command="{Binding UndoCommand}">
                             <PathIcon Data="{StaticResource ArrowUndoIcon}"
                                       Width="16"
@@ -95,8 +92,7 @@
                         </Button>
                         <Button ToolTip.Tip="Повторить"
                                 ToolTip.ShowOnDisabled="True"
-                                MinWidth="32"
-                                Padding="6,4"
+                                Classes="icon"
                                 Command="{Binding RedoCommand}">
                             <PathIcon Data="{StaticResource ArrowRedoIcon}"
                                       Width="16"
@@ -185,8 +181,7 @@
                                                 Spacing="4"
                                                 VerticalAlignment="Center">
                                         <Button ToolTip.Tip="Выше"
-                                                MinWidth="32"
-                                                Padding="6,4"
+                                                Classes="icon"
                                                 Command="{Binding Editor.MoveQuestionUpCommand}"
                                                 CommandParameter="{Binding}">
                                             <PathIcon Data="{StaticResource ArrowUpIcon}"
@@ -194,8 +189,7 @@
                                                       Height="16" />
                                         </Button>
                                         <Button ToolTip.Tip="Ниже"
-                                                MinWidth="32"
-                                                Padding="6,4"
+                                                Classes="icon"
                                                 Command="{Binding Editor.MoveQuestionDownCommand}"
                                                 CommandParameter="{Binding}">
                                             <PathIcon Data="{StaticResource ArrowDownIcon}"
@@ -203,8 +197,7 @@
                                                       Height="16" />
                                         </Button>
                                         <Button ToolTip.Tip="Копировать"
-                                                MinWidth="32"
-                                                Padding="6,4"
+                                                Classes="icon"
                                                 Command="{Binding Editor.CopyQuestionCommand}"
                                                 CommandParameter="{Binding}">
                                             <PathIcon Data="{StaticResource CopyIcon}"
@@ -212,8 +205,7 @@
                                                       Height="16" />
                                         </Button>
                                         <Button ToolTip.Tip="Удалить"
-                                                MinWidth="32"
-                                                Padding="6,4"
+                                                Classes="icon"
                                                 Command="{Binding Editor.RemoveQuestionCommand}"
                                                 CommandParameter="{Binding}">
                                             <PathIcon Data="{StaticResource DismissIcon}"
@@ -278,8 +270,7 @@
                                                 </Grid>
                                                 <Button Grid.Column="2"
                                                         ToolTip.Tip="Выше"
-                                                        MinWidth="32"
-                                                        Padding="6,4"
+                                                        Classes="icon"
                                                         VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceUpCommand}"
                                                         CommandParameter="{Binding}">
@@ -289,8 +280,7 @@
                                                 </Button>
                                                 <Button Grid.Column="3"
                                                         ToolTip.Tip="Ниже"
-                                                        MinWidth="32"
-                                                        Padding="6,4"
+                                                        Classes="icon"
                                                         VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceDownCommand}"
                                                         CommandParameter="{Binding}">
@@ -300,8 +290,7 @@
                                                 </Button>
                                                 <Button Grid.Column="4"
                                                         ToolTip.Tip="Удалить"
-                                                        MinWidth="32"
-                                                        Padding="6,4"
+                                                        Classes="icon"
                                                         VerticalAlignment="Center"
                                                         Command="{Binding Question.RemoveChoiceCommand}"
                                                         CommandParameter="{Binding}">
