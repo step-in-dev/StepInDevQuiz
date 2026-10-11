@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace StepInDev.Quiz.Application.Llm;
@@ -22,13 +23,37 @@ public sealed record LlmToolActivity(string Name, string Detail)
             return string.Empty;
         }
 
-        var field = name switch
+        return name switch
         {
-            "grep" => "pattern",
-            _ => "path"
+            "grep" => ReadString(args, "pattern"),
+            "read_file" => SummarizeReadFile(args),
+            _ => ReadString(args, "path")
         };
+    }
 
-        return ReadString(args, field);
+    private static string SummarizeReadFile(JsonElement args)
+    {
+        var path = ReadString(args, "path");
+        var offset = ReadOptionalInt(args, "offset");
+        var limit = ReadOptionalInt(args, "limit");
+
+        var parts = new List<string>(3);
+        if (!string.IsNullOrEmpty(path))
+        {
+            parts.Add(path);
+        }
+
+        if (offset is int offsetValue)
+        {
+            parts.Add($"смещение {offsetValue}");
+        }
+
+        if (limit is int limitValue)
+        {
+            parts.Add($"{limitValue.ToString(CultureInfo.InvariantCulture)} строк");
+        }
+
+        return string.Join(", ", parts);
     }
 
     private static bool TryParseObject(string argumentsJson, out JsonElement args)
@@ -64,6 +89,25 @@ public sealed record LlmToolActivity(string Name, string Detail)
             JsonValueKind.String => value.GetString()?.Trim() ?? string.Empty,
             JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
             _ => value.ToString()
+        };
+    }
+
+    private static int? ReadOptionalInt(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.Number when value.TryGetInt32(out var number) => number,
+            JsonValueKind.String when int.TryParse(
+                value.GetString(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var parsed) => parsed,
+            _ => null
         };
     }
 }
