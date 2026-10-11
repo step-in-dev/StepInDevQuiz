@@ -9,6 +9,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class QuizWorkspaceViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
+    private readonly Dictionary<Guid, QuizEditHistory> _editHistories = [];
     private bool _suppressSelectionHandler;
     private bool _suppressTreePaneWidthSave;
     private readonly DebounceGate _treePaneWidthSave = new();
@@ -18,6 +19,35 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     public QuizWorkspaceViewModel(MainViewModel shell)
     {
         _shell = shell;
+    }
+
+    public QuizEditHistory GetOrCreateEditHistory(QuizDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        if (_editHistories.TryGetValue(draft.Id, out var existing))
+        {
+            if (!QuizEditHistory.SameContent(existing.Tip, draft))
+            {
+                existing.ResetTo(draft);
+            }
+
+            return existing;
+        }
+
+        var history = new QuizEditHistory(draft);
+        _editHistories[draft.Id] = history;
+        return history;
+    }
+
+    public void DiscardEditHistory(Guid quizId) => _editHistories.Remove(quizId);
+
+    public void DiscardEditHistories(IEnumerable<Guid> quizIds)
+    {
+        foreach (var quizId in quizIds)
+        {
+            _editHistories.Remove(quizId);
+        }
     }
 
     public bool HasCopiedQuestion => _copiedQuestion is not null;
@@ -356,6 +386,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
                 await EnsureCurrentSavedAsync();
             }
 
+            var historyQuizIds = CollectDeletedQuizIds(folderIds, quizIds);
             foreach (var quizId in quizIds)
             {
                 await _shell.UseDraftServiceAsync(service => service.Delete(quizId));
@@ -365,6 +396,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             {
                 await _shell.UseFolderServiceAsync(service => service.Delete(folderId));
             }
+
+            DiscardEditHistories(historyQuizIds);
 
             if (deletingOpenQuiz)
             {
@@ -589,6 +622,28 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         return (folderIds.ToList(), quizIds.ToList());
     }
 
+    private List<Guid> CollectDeletedQuizIds(
+        IReadOnlyList<Guid> folderIds,
+        IReadOnlyList<Guid> quizIds)
+    {
+        var ids = new HashSet<Guid>(quizIds);
+        foreach (var folderId in folderIds)
+        {
+            var folder = FindFolderNode(folderId);
+            if (folder is null)
+            {
+                continue;
+            }
+
+            foreach (var quiz in folder.Quizzes)
+            {
+                ids.Add(quiz.Id);
+            }
+        }
+
+        return ids.ToList();
+    }
+
     private string BuildDeleteConfirmMessage()
     {
         var selected = EffectiveSelectedNodes;
@@ -794,6 +849,9 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             _suppressSelectionHandler = false;
         }
     }
+
+    private FolderNodeViewModel? FindFolderNode(Guid folderId) =>
+        TreeRoots.OfType<FolderNodeViewModel>().FirstOrDefault(folder => folder.Id == folderId);
 
     private QuizNodeViewModel? FindQuizNode(Guid quizId)
     {

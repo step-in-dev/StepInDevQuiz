@@ -3,7 +3,13 @@
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
-             x:DataType="vm:QuizEditorViewModel">
+             x:DataType="vm:QuizEditorViewModel"
+             Focusable="True">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+        <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+    </UserControl.KeyBindings>
     <DockPanel Margin="12,0,0,0">
         <Border DockPanel.Dock="Top"
                 Background="#F3F5F7"
@@ -42,6 +48,22 @@
                         <Button Content="Вставить"
                                 Command="{Binding PasteQuestionCommand}"
                                 ToolTip.Tip="{Binding PasteTooltip}" />
+                        <Button ToolTip.Tip="Отменить"
+                                MinWidth="32"
+                                Padding="6,4"
+                                Command="{Binding UndoCommand}">
+                            <PathIcon Data="{StaticResource ArrowUndoIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button ToolTip.Tip="Повторить"
+                                MinWidth="32"
+                                Padding="6,4"
+                                Command="{Binding RedoCommand}">
+                            <PathIcon Data="{StaticResource ArrowRedoIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
                     </StackPanel>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*"

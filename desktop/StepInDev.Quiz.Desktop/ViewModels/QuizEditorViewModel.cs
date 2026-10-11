@@ -12,9 +12,11 @@ public partial class QuizEditorViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly QuizWorkspaceViewModel _workspace;
+    private readonly QuizEditHistory _history;
     private readonly Guid _id;
     private readonly DateTimeOffset _createdAt;
     private readonly DebounceGate _saveGate = new();
+    private readonly DebounceGate _historyGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
     private int _editVersion;
@@ -38,7 +40,9 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         RefreshDisplayNumbers();
         RefreshReadiness();
+        _history = _workspace.GetOrCreateEditHistory(ToDraft());
         _suppressEditNotifications = false;
+        RefreshHistoryCommands();
     }
 
     public Guid Id => _id;
@@ -86,7 +90,14 @@ public partial class QuizEditorViewModel : ViewModelBase
         _editVersion++;
         IsDirty = true;
         RefreshReadiness();
+        RefreshHistoryCommands();
         _ = PersistDebouncedAsync();
+        _ = CheckpointHistoryDebouncedAsync();
+    }
+
+    public void FlushPendingHistoryCheckpoint()
+    {
+        CommitHistoryCheckpoint();
     }
 
     private void RefreshReadiness()
@@ -114,6 +125,107 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             _workspace.Status = ex.Message;
         }
+    }
+
+    private async Task CheckpointHistoryDebouncedAsync()
+    {
+        try
+        {
+            await _historyGate.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(400, cancellationToken);
+                CommitHistoryCheckpoint();
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private void CommitHistoryCheckpoint()
+    {
+        if (_history.TryPushCheckpoint(ToDraft()))
+        {
+            RefreshHistoryCommands();
+        }
+    }
+
+    private void RefreshHistoryCommands()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo()
+    {
+        CommitHistoryCheckpoint();
+        var current = ToDraft();
+        var previous = _history.TryUndo(current);
+        if (previous is null)
+        {
+            RefreshHistoryCommands();
+            return;
+        }
+
+        ApplyDraft(previous);
+        RefreshHistoryCommands();
+    }
+
+    private bool CanUndo() =>
+        _history.CanUndo || !QuizEditHistory.SameContent(ToDraft(), _history.Tip);
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo()
+    {
+        if (!QuizEditHistory.SameContent(ToDraft(), _history.Tip))
+        {
+            // Pending edits branch the history; committing them clears redo.
+            CommitHistoryCheckpoint();
+            RefreshHistoryCommands();
+            return;
+        }
+
+        var current = ToDraft();
+        var next = _history.TryRedo(current);
+        if (next is null)
+        {
+            RefreshHistoryCommands();
+            return;
+        }
+
+        ApplyDraft(next);
+        RefreshHistoryCommands();
+    }
+
+    private bool CanRedo() =>
+        _history.CanRedo && QuizEditHistory.SameContent(ToDraft(), _history.Tip);
+
+    private void ApplyDraft(QuizDraft draft)
+    {
+        _suppressEditNotifications = true;
+        try
+        {
+            Title = draft.Title;
+            _updatedAt = draft.UpdatedAt;
+            Questions.Clear();
+            foreach (var question in draft.Questions)
+            {
+                Questions.Add(QuestionEditorViewModel.FromDraft(this, question));
+            }
+
+            RefreshDisplayNumbers();
+            RefreshReadiness();
+        }
+        finally
+        {
+            _suppressEditNotifications = false;
+        }
+
+        _editVersion++;
+        IsDirty = true;
+        _ = PersistDebouncedAsync();
     }
 
     [RelayCommand]
@@ -250,6 +362,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public async Task SaveQuietAsync()
     {
+        FlushPendingHistoryCheckpoint();
+
         if (!IsDirty)
         {
             return;
