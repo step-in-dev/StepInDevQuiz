@@ -77,18 +77,24 @@
                                                VerticalAlignment="Center"
                                                FontWeight="SemiBold"
                                                Margin="0,0,4,0" />
-                                    <Button Content="↑"
-                                            ToolTip.Tip="Выше"
+                                    <Button ToolTip.Tip="Выше"
                                             MinWidth="32"
                                             Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionUpCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="↓"
-                                            ToolTip.Tip="Ниже"
+                                            CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource ChevronUpIcon}"
+                                                  Width="16"
+                                                  Height="16" />
+                                    </Button>
+                                    <Button ToolTip.Tip="Ниже"
                                             MinWidth="32"
                                             Padding="6,4"
                                             Command="{Binding Editor.MoveQuestionDownCommand}"
-                                            CommandParameter="{Binding}" />
+                                            CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                  Width="16"
+                                                  Height="16" />
+                                    </Button>
                                     <Button ToolTip.Tip="Копировать"
                                             MinWidth="32"
                                             Padding="6,4"
@@ -96,15 +102,17 @@
                                             CommandParameter="{Binding}">
                                         <PathIcon Data="{StaticResource CopyIcon}"
                                                   Width="16"
-                                                  Height="16"
-                                                  Opacity="0.55" />
+                                                  Height="16" />
                                     </Button>
-                                    <Button Content="✕"
-                                            ToolTip.Tip="Удалить"
+                                    <Button ToolTip.Tip="Удалить"
                                             MinWidth="32"
                                             Padding="6,4"
                                             Command="{Binding Editor.RemoveQuestionCommand}"
-                                            CommandParameter="{Binding}" />
+                                            CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource DismissIcon}"
+                                                  Width="16"
+                                                  Height="16" />
+                                    </Button>
                                 </StackPanel>
                                 <TextBlock Text="Формулировка" />
                                 <TextBox x:Name="PromptBox"
@@ -161,26 +169,38 @@
                                                              IsVisible="{Binding Question.IsMatching}" />
                                                 </Grid>
                                                 <Button Grid.Column="2"
-                                                        Content="↑"
                                                         ToolTip.Tip="Выше"
                                                         MinWidth="32"
                                                         Padding="6,4"
+                                                        VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceUpCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                        CommandParameter="{Binding}">
+                                                    <PathIcon Data="{StaticResource ChevronUpIcon}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                </Button>
                                                 <Button Grid.Column="3"
-                                                        Content="↓"
                                                         ToolTip.Tip="Ниже"
                                                         MinWidth="32"
                                                         Padding="6,4"
+                                                        VerticalAlignment="Center"
                                                         Command="{Binding Question.MoveChoiceDownCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                        CommandParameter="{Binding}">
+                                                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                </Button>
                                                 <Button Grid.Column="4"
-                                                        Content="✕"
                                                         ToolTip.Tip="Удалить"
                                                         MinWidth="32"
                                                         Padding="6,4"
+                                                        VerticalAlignment="Center"
                                                         Command="{Binding Question.RemoveChoiceCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                        CommandParameter="{Binding}">
+                                                    <PathIcon Data="{StaticResource DismissIcon}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
