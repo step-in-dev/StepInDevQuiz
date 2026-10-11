@@ -665,13 +665,44 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         return string.IsNullOrWhiteSpace(cleaned) ? "quiz" : cleaned;
     }
 
-    private Guid? ResolveTargetFolderId() =>
-        SelectedNode switch
+    public Guid? GetTargetFolderId() => ResolveTargetFolderId();
+
+    private Guid? ResolveTargetFolderId()
+    {
+        var selected = EffectiveSelectedNodes;
+        if (selected.Count == 0)
+        {
+            return null;
+        }
+
+        var selectedSet = selected.ToHashSet();
+        var lowest = EnumerateTreeNodesInDisplayOrder()
+            .LastOrDefault(selectedSet.Contains)
+            ?? selected[^1];
+
+        return lowest switch
         {
             FolderNodeViewModel folder => folder.Id,
             QuizNodeViewModel quiz => quiz.FolderId,
             _ => null
         };
+    }
+
+    private IEnumerable<ViewModelBase> EnumerateTreeNodesInDisplayOrder()
+    {
+        foreach (var root in TreeRoots)
+        {
+            yield return root;
+
+            if (root is FolderNodeViewModel folder)
+            {
+                foreach (var quiz in folder.Quizzes)
+                {
+                    yield return quiz;
+                }
+            }
+        }
+    }
 
     private async Task RebuildTreeAsync(Guid? selectQuizId = null, Guid? selectFolderId = null)
     {

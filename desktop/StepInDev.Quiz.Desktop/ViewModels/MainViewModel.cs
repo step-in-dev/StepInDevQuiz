@@ -220,9 +220,11 @@ public partial class MainViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        Guid? folderId = null;
         if (CurrentPage is QuizWorkspaceViewModel workspace)
         {
             await workspace.EnsureCurrentSavedAsync();
+            folderId = workspace.GetTargetFolderId();
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -235,7 +237,7 @@ public partial class MainViewModel : ViewModelBase
         var settings = await settingsStore.Load(cancellationToken);
         var generated = await generation.Generate(request, settings, toolProgress, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var id = await drafts.Create(cancellationToken: cancellationToken);
+        var id = await drafts.Create(folderId, cancellationToken);
         var existing = await drafts.GetById(id, cancellationToken);
         await drafts.Save(existing with
         {
