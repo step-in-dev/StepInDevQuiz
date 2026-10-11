@@ -10,6 +10,7 @@ public sealed record GenerationDifficultyOption(QuizGenerationDifficulty Value, 
 public partial class GenerateQuizViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
+    private CancellationTokenSource? _generateCts;
 
     public GenerateQuizViewModel(MainViewModel shell)
     {
@@ -27,7 +28,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
     {
         try
         {
-            var preferences = await _shell.UseGenerationPreferencesStoreAsync(store => store.Load());
+            var preferences = await _shell.UseGenerationPreferencesStoreAsync(
+                store => store.Load(CancellationToken.None));
             MaterialsFolderPath = preferences.MaterialsFolderPath;
         }
         catch (Exception ex)
@@ -140,6 +142,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
         IsBusy = true;
         Status = "Генерация теста…";
         CurrentToolCall = string.Empty;
+        using var cts = new CancellationTokenSource();
+        _generateCts = cts;
         var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
         try
         {
@@ -150,7 +154,12 @@ public partial class GenerateQuizViewModel : ViewModelBase
                     SelectedDifficultyOption.Value,
                     SelectedQuestionTypes(),
                     string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),
-                toolProgress);
+                toolProgress,
+                cts.Token);
+            CloseRequested?.Invoke();
+        }
+        catch (OperationCanceledException)
+        {
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
@@ -159,6 +168,11 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         finally
         {
+            if (ReferenceEquals(_generateCts, cts))
+            {
+                _generateCts = null;
+            }
+
             IsBusy = false;
         }
     }
@@ -191,7 +205,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         try
         {
             await _shell.UseGenerationPreferencesStoreAsync(store =>
-                store.Save(new GenerationPreferences(MaterialsFolderPath)));
+                store.Save(new GenerationPreferences(MaterialsFolderPath), CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -205,7 +219,12 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (!IsBusy)
         {
             CloseRequested?.Invoke();
+            return;
         }
+
+        Status = "Отмена…";
+        CurrentToolCall = string.Empty;
+        _generateCts?.Cancel();
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSettings))]

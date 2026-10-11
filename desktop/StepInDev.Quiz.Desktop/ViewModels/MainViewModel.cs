@@ -215,7 +215,8 @@ public partial class MainViewModel : ViewModelBase
 
     public async Task GenerateQuizAndOpenAsync(
         QuizGenerationRequest request,
-        IProgress<LlmToolActivity>? toolProgress = null)
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -224,20 +225,23 @@ public partial class MainViewModel : ViewModelBase
             await workspace.EnsureCurrentSavedAsync();
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         using var scope = CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
         var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
 
-        var settings = await settingsStore.Load();
-        var generated = await generation.Generate(request, settings, toolProgress);
-        var id = await drafts.Create();
-        var existing = await drafts.GetById(id);
+        var settings = await settingsStore.Load(cancellationToken);
+        var generated = await generation.Generate(request, settings, toolProgress, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = await drafts.Create(cancellationToken: cancellationToken);
+        var existing = await drafts.GetById(id, cancellationToken);
         await drafts.Save(existing with
         {
             Title = generated.Title,
             Questions = generated.Questions
-        });
+        }, cancellationToken);
 
         await SelectQuizInWorkspaceAsync(id);
     }
