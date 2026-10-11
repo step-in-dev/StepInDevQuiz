@@ -151,29 +151,34 @@
                                 BorderThickness="1"
                                 CornerRadius="8">
                             <StackPanel Spacing="8">
-                                <Grid ColumnDefinitions="*,Auto"
+                                <Grid ColumnDefinitions="Auto,*,Auto"
                                       ColumnSpacing="8">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="8"
-                                                VerticalAlignment="Center">
-                                        <Panel Width="24"
-                                               Height="24"
-                                               VerticalAlignment="Center">
-                                            <Ellipse Width="24"
-                                                     Height="24"
-                                                     Fill="{StaticResource AppPrimaryBrush}" />
-                                            <TextBlock Text="{Binding DisplayNumber}"
-                                                       Foreground="White"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Panel>
-                                        <TextBlock Text="Вопрос"
-                                                   VerticalAlignment="Center"
-                                                   FontWeight="SemiBold" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1"
+                                    <Panel Width="24"
+                                           Height="24"
+                                           VerticalAlignment="Center">
+                                        <Ellipse Width="24"
+                                                 Height="24"
+                                                 Fill="{StaticResource AppPrimaryBrush}" />
+                                        <TextBlock Text="{Binding DisplayNumber}"
+                                                   Foreground="White"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Panel>
+                                    <ComboBox Grid.Column="1"
+                                              ItemsSource="{Binding TypeOptions}"
+                                              SelectedItem="{Binding SelectedTypeOption}"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              MinWidth="180">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:QuestionTypeOption">
+                                                <TextBlock Text="{Binding Label}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <StackPanel Grid.Column="2"
                                                 Orientation="Horizontal"
                                                 Spacing="4"
                                                 VerticalAlignment="Center">
@@ -211,23 +216,12 @@
                                         </Button>
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Text="Формулировка" />
                                 <TextBox x:Name="PromptBox"
                                          Text="{Binding Prompt}"
+                                         PlaceholderText="Текст вопроса"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          MinHeight="48" />
-                                <TextBlock Text="Тип" />
-                                <ComboBox ItemsSource="{Binding TypeOptions}"
-                                          SelectedItem="{Binding SelectedTypeOption}"
-                                          HorizontalAlignment="Left"
-                                          MinWidth="180">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:QuestionTypeOption">
-                                            <TextBlock Text="{Binding Label}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
                                 <TextBlock Text="Варианты"
                                            IsVisible="{Binding IsChoiceQuestion}" />
                                 <TextBlock Text="Шаги"
