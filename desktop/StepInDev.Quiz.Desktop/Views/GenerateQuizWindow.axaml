@@ -111,7 +111,14 @@
                 </Grid>
                 <TextBlock Text="{Binding Status}"
                            Margin="0,8,0,0"
-                           TextWrapping="Wrap" />
+                           TextWrapping="Wrap"
+                           Classes.error="{Binding IsStatusError}">
+                    <TextBlock.Styles>
+                        <Style Selector="TextBlock.error">
+                            <Setter Property="Foreground" Value="#C42B1C" />
+                        </Style>
+                    </TextBlock.Styles>
+                </TextBlock>
                 <TextBlock Text="{Binding CurrentToolCall}"
                            TextWrapping="Wrap"
                            Opacity="0.7" />

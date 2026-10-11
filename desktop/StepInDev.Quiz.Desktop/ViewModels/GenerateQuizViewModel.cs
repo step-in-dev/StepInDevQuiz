@@ -34,7 +34,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            SetStatus(ex.Message, isError: true);
         }
     }
 
@@ -134,13 +134,16 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial string Status { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial bool IsStatusError { get; set; }
+
+    [ObservableProperty]
     public partial string CurrentToolCall { get; set; } = string.Empty;
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateAsync()
     {
         IsBusy = true;
-        Status = "Генерация теста…";
+        SetStatus("Генерация теста…");
         CurrentToolCall = string.Empty;
         using var cts = new CancellationTokenSource();
         _generateCts = cts;
@@ -164,7 +167,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            SetStatus(ex.Message, isError: true);
         }
         finally
         {
@@ -209,7 +212,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            SetStatus(ex.Message, isError: true);
         }
     }
 
@@ -222,7 +225,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
             return;
         }
 
-        Status = "Отмена…";
+        SetStatus("Отмена…");
         CurrentToolCall = string.Empty;
         _generateCts?.Cancel();
     }
@@ -241,8 +244,14 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            SetStatus(ex.Message, isError: true);
         }
+    }
+
+    private void SetStatus(string message, bool isError = false)
+    {
+        Status = message;
+        IsStatusError = isError;
     }
 
     private bool CanGenerate() =>
