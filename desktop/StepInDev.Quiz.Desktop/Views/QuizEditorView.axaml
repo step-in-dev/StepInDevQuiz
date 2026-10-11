@@ -99,7 +99,8 @@
                                             CommandParameter="{Binding}">
                                         <PathIcon Data="{StaticResource CopyIcon}"
                                                   Width="16"
-                                                  Height="16" />
+                                                  Height="16"
+                                                  Opacity="0.55" />
                                     </Button>
                                     <Button Content="✕"
                                             ToolTip.Tip="Удалить"
