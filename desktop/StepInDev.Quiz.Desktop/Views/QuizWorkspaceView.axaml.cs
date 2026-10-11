@@ -19,6 +19,7 @@ public partial class QuizWorkspaceView : UserControl
     private PointerPressedEventArgs? _dragPress;
     private string? _activeDragTitle;
     private Guid? _activeDragFolderId;
+    private DropTarget? _lastDropTarget;
     private Size _dragTooltipSize;
 
     public QuizWorkspaceView()
@@ -29,8 +30,10 @@ public partial class QuizWorkspaceView : UserControl
         QuizTree.AddHandler(InputElement.PointerPressedEvent, OnTreePointerPressed, handledEventsToo: true);
         QuizTree.AddHandler(InputElement.PointerMovedEvent, OnTreePointerMoved, handledEventsToo: true);
         QuizTree.AddHandler(InputElement.PointerReleasedEvent, OnTreePointerReleased, handledEventsToo: true);
-        QuizTree.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
-        QuizTree.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+        // Gaps between items hit this host, not a TreeViewItem; handle enter too (target changes).
+        QuizTreeDropHost.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
+        QuizTreeDropHost.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
+        QuizTreeDropHost.AddHandler(DragDrop.DropEvent, OnTreeDrop);
     }
 
     private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -186,7 +189,7 @@ public partial class QuizWorkspaceView : UserControl
 
     private DropTarget ResolveDropTarget(Point position)
     {
-        return FindNodeAt(position) switch
+        DropTarget? resolved = FindNodeAt(position) switch
         {
             FolderNodeViewModel folder => new DropTarget(
                 folder.Id,
@@ -194,8 +197,16 @@ public partial class QuizWorkspaceView : UserControl
             QuizNodeViewModel quiz => new DropTarget(
                 quiz.FolderId,
                 FormatFolderDestination(quiz.FolderId)),
-            _ => new DropTarget(null, "Переместить в корень")
+            _ => null
         };
+
+        if (resolved is { } target)
+        {
+            _lastDropTarget = target;
+            return target;
+        }
+
+        return _lastDropTarget ?? new DropTarget(null, "Переместить в корень");
     }
 
     private string FormatFolderDestination(Guid? folderId)
@@ -266,6 +277,7 @@ public partial class QuizWorkspaceView : UserControl
     {
         _activeDragTitle = null;
         _activeDragFolderId = null;
+        _lastDropTarget = null;
         HideDragTooltip();
     }
 

@@ -37,17 +37,18 @@
                     <ColumnDefinition Width="*" MinWidth="240" />
                 </Grid.ColumnDefinitions>
 
-                <Border Background="{StaticResource AppCardBrush}"
+                <Border x:Name="QuizTreeDropHost"
+                        Background="{StaticResource AppCardBrush}"
                         BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="8"
-                        Padding="4">
+                        Padding="4"
+                        DragDrop.AllowDrop="True">
                     <TreeView x:Name="QuizTree"
                               ItemsSource="{Binding TreeRoots}"
                               SelectedItem="{Binding SelectedNode}"
                               Background="Transparent"
                               BorderThickness="0"
-                              DragDrop.AllowDrop="True"
                               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <TreeView.ContextMenu>
                             <ContextMenu>
