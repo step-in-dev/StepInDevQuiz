@@ -7,7 +7,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="StepInDev Quiz"
+        Title="{Binding WindowTitle}"
         Width="1100"
         Height="720">
 
@@ -26,9 +26,12 @@
                         Orientation="Horizontal"
                         Margin="16,12"
                         Spacing="10">
-                <TextBlock Text="{Binding HostStatus}"
-                           VerticalAlignment="Center"
-                           MinWidth="100" />
+                <Button Content="Запустить веб-сервер"
+                        Command="{Binding StartServerCommand}"
+                        IsVisible="{Binding !IsServerRunning}" />
+                <Button Content="Остановить веб-сервер"
+                        Command="{Binding StopServerCommand}"
+                        IsVisible="{Binding IsServerRunning}" />
                 <TextBlock Text="Порт"
                            VerticalAlignment="Center" />
                 <NumericUpDown Value="{Binding Port}"
@@ -38,12 +41,6 @@
                                ParsingNumberStyle="Integer"
                                IsEnabled="{Binding IsPortEnabled}"
                                Width="140" />
-                <Button Content="Запустить"
-                        Command="{Binding StartServerCommand}"
-                        IsVisible="{Binding !IsServerRunning}" />
-                <Button Content="Остановить"
-                        Command="{Binding StopServerCommand}"
-                        IsVisible="{Binding IsServerRunning}" />
                 <TextBlock Text="Адрес"
                            VerticalAlignment="Center"
                            IsVisible="{Binding IsServerRunning}" />
@@ -52,21 +49,30 @@
                           MinWidth="320"
                           IsVisible="{Binding IsServerRunning}" />
                 <Button Command="{Binding CopyUrlCommand}"
-                        Background="Transparent"
+                        MinWidth="32"
+                        Padding="6,4"
                         ToolTip.Tip="Копировать адрес"
                         IsVisible="{Binding IsServerRunning}">
                     <PathIcon Data="{StaticResource CopyIcon}"
-                              Width="20"
-                              Height="20" />
+                              Width="16"
+                              Height="16" />
                 </Button>
                 <Button Command="{Binding OpenUrlCommand}"
-                        Background="Transparent"
+                        MinWidth="32"
+                        Padding="6,4"
                         ToolTip.Tip="Открыть в браузере"
                         IsVisible="{Binding IsServerRunning}">
                     <PathIcon Data="{StaticResource OpenInBrowserIcon}"
-                              Width="20"
-                              Height="20" />
+                              Width="16"
+                              Height="16" />
                 </Button>
+                <TextBlock Text="{Binding HostError}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="360"
+                           Foreground="#C42B1C"
+                           ToolTip.Tip="{Binding HostError}"
+                           IsVisible="{Binding HasHostError}" />
             </StackPanel>
 
             <ContentControl Content="{Binding CurrentPage}" />

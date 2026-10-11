@@ -41,6 +41,7 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
     public partial bool IsServerRunning { get; set; }
 
     [ObservableProperty]
@@ -60,7 +61,8 @@ public partial class MainViewModel : ViewModelBase
     public partial string? InitializationError { get; set; }
 
     [ObservableProperty]
-    public partial string HostStatus { get; set; } = "Остановлен";
+    [NotifyPropertyChangedFor(nameof(HasHostError))]
+    public partial string? HostError { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
@@ -80,6 +82,12 @@ public partial class MainViewModel : ViewModelBase
 
     public bool ShowInitializationError =>
         !IsInitializing && !string.IsNullOrWhiteSpace(InitializationError);
+
+    public bool HasHostError => !string.IsNullOrWhiteSpace(HostError);
+
+    public string WindowTitle => IsServerRunning
+        ? "StepInDev Quiz — Веб-сервер запущен"
+        : "StepInDev Quiz — Веб-сервер остановлен";
 
     public async Task BootstrapAsync(Action<ServiceProvider> onServicesBuilt)
     {
@@ -447,17 +455,17 @@ public partial class MainViewModel : ViewModelBase
             Port = port;
             RebuildUrls();
             IsServerRunning = true;
-            HostStatus = "Запущен";
+            HostError = null;
         }
         catch (OperationCanceledException)
         {
             IsServerRunning = false;
-            HostStatus = "Остановлен";
+            HostError = null;
         }
         catch (Exception ex)
         {
             IsServerRunning = false;
-            HostStatus = $"Ошибка: {ex.Message}";
+            HostError = ex.Message;
         }
         finally
         {
@@ -481,11 +489,11 @@ public partial class MainViewModel : ViewModelBase
         {
             await _webServer.StopAsync();
             IsServerRunning = false;
-            HostStatus = "Остановлен";
+            HostError = null;
         }
         catch (Exception ex)
         {
-            HostStatus = $"Ошибка: {ex.Message}";
+            HostError = ex.Message;
         }
         finally
         {
@@ -527,7 +535,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostStatus = $"Ошибка: {ex.Message}";
+            HostError = ex.Message;
         }
     }
 
@@ -591,7 +599,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostStatus = $"Ошибка: {ex.Message}";
+            HostError = ex.Message;
         }
     }
 
@@ -607,7 +615,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostStatus = $"Ошибка: {ex.Message}";
+            HostError = ex.Message;
         }
     }
 
