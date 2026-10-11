@@ -3,27 +3,20 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using StepInDev.Quiz.Application.Abstractions;
-using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting.Filters;
-using StepInDev.Quiz.Infrastructure.Llm;
 using StepInDev.Quiz.Infrastructure.Persistence;
-using StepInDev.Quiz.Infrastructure.Repositories;
-using StepInDev.Quiz.Infrastructure.Settings;
 
 namespace StepInDev.Quiz.Hosting;
 
 public static class QuizWebHost
 {
-    public const int DesktopListenPort = 5080;
-
     public static WebApplication Create(
         string[] args,
         QuizHostKind kind,
         Action<WebApplicationBuilder>? configureBuilder = null,
-        Action<WebApplication>? configureApp = null)
+        Action<WebApplication>? configureApp = null,
+        int? listenPort = null)
     {
         var builder = kind == QuizHostKind.Desktop
             ? WebApplication.CreateBuilder(new WebApplicationOptions
@@ -35,8 +28,11 @@ public static class QuizWebHost
 
         if (kind == QuizHostKind.Desktop)
         {
+            var port = listenPort is >= UiPreferences.MinPort and <= UiPreferences.MaxPort
+                ? listenPort.Value
+                : UiPreferences.DefaultPort;
 #pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
-            builder.WebHost.UseUrls($"http://0.0.0.0:{DesktopListenPort}");
+            builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 #pragma warning restore S5332
         }
 
@@ -68,24 +64,12 @@ public static class QuizWebHost
 
         if (kind == QuizHostKind.Desktop)
         {
-            var directory = GetQuizDataDirectory();
-            builder.Services.AddSqliteQuizDbContext($"Data Source={Path.Combine(directory, "quiz.db")}");
+            builder.Services.AddDesktopQuizCoreServices();
         }
-
-        builder.Services.AddSingleton(TimeProvider.System);
-        var settings = new FileAppSettingsStore(Path.Combine(GetQuizDataDirectory(), "settings.json"));
-        builder.Services.AddSingleton<ILlmSettingsStore>(settings);
-        builder.Services.AddSingleton<IGenerationPreferencesStore>(settings);
-        builder.Services.AddSingleton<IUiPreferencesStore>(settings);
-        builder.Services.AddSingleton<ILlmRequestLog>(_ =>
-            new FileLlmRequestLog(Path.Combine(GetQuizDataDirectory(), "llm-requests.log")));
-        builder.Services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
-        builder.Services.AddScoped<IQuizRepository, EfQuizRepository>();
-        builder.Services.AddScoped<IQuizDraftService, QuizDraftService>();
-        builder.Services.AddScoped<IQuizFolderService, QuizFolderService>();
-        builder.Services.AddScoped<IQuizPackageService, QuizPackageService>();
-        builder.Services.AddScoped<IQuizTakingService, QuizTakingService>();
-        builder.Services.AddScoped<IQuizGenerationService, QuizGenerationService>();
+        else
+        {
+            builder.Services.AddQuizCoreServices();
+        }
     }
 
     private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)
@@ -112,15 +96,5 @@ public static class QuizWebHost
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
-    }
-
-    private static string GetQuizDataDirectory()
-    {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "StepInDev",
-            "Quiz");
-        Directory.CreateDirectory(directory);
-        return directory;
     }
 }

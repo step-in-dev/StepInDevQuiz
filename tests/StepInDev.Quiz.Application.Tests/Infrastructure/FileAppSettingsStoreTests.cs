@@ -82,10 +82,83 @@ public sealed class FileAppSettingsStoreTests
 
         try
         {
-            await store.Save(new UiPreferences(360));
+            await store.Save(new UiPreferences(360, UiPreferences.DefaultPort));
             var loaded = await ui.Load();
 
             Assert.That(loaded.TreePaneWidth, Is.EqualTo(360));
+            Assert.That(loaded.Port, Is.EqualTo(UiPreferences.DefaultPort));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsPort()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(280, 12345));
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(280));
+            Assert.That(loaded.Port, Is.EqualTo(12345));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Update_PreservesOtherUiFieldsAcrossStoresOnSamePath()
+    {
+        var path = SettingsPath();
+        var storeA = new FileAppSettingsStore(path);
+        var storeB = new FileAppSettingsStore(path);
+
+        try
+        {
+            await storeA.Save(new UiPreferences(280, 12345));
+            await storeA.Update(current => current with { TreePaneWidth = 360 });
+            await storeB.Update(current => current with { Port = 22222 });
+
+            var loaded = await ((IUiPreferencesStore)storeA).Load();
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(360));
+            Assert.That(loaded.Port, Is.EqualTo(22222));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingPort_FallsBackToDefault()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "ui": {
+                "treePaneWidth": 300
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(300));
+            Assert.That(loaded.Port, Is.EqualTo(UiPreferences.DefaultPort));
         }
         finally
         {

@@ -1,0 +1,41 @@
+using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Infrastructure.Llm;
+using StepInDev.Quiz.Infrastructure.Persistence;
+using StepInDev.Quiz.Infrastructure.Repositories;
+using StepInDev.Quiz.Infrastructure.Settings;
+
+namespace StepInDev.Quiz.Hosting;
+
+public static class QuizServiceCollectionExtensions
+{
+    public static IServiceCollection AddQuizCoreServices(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddSingleton(TimeProvider.System);
+        var settings = new FileAppSettingsStore(QuizPaths.GetSettingsPath());
+        services.AddSingleton<ILlmSettingsStore>(settings);
+        services.AddSingleton<IGenerationPreferencesStore>(settings);
+        services.AddSingleton<IUiPreferencesStore>(settings);
+        services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
+        services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
+        services.AddScoped<IQuizRepository, EfQuizRepository>();
+        services.AddScoped<IQuizDraftService, QuizDraftService>();
+        services.AddScoped<IQuizFolderService, QuizFolderService>();
+        services.AddScoped<IQuizPackageService, QuizPackageService>();
+        services.AddScoped<IQuizTakingService, QuizTakingService>();
+        services.AddScoped<IQuizGenerationService, QuizGenerationService>();
+        return services;
+    }
+
+    public static IServiceCollection AddDesktopQuizCoreServices(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddSqliteQuizDbContext(QuizPaths.GetDesktopSqliteConnectionString());
+        return services.AddQuizCoreServices();
+    }
+}

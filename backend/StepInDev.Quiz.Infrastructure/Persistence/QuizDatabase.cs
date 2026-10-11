@@ -11,6 +11,7 @@ public static class QuizDatabase
         if (db.Database.IsSqlite())
         {
             db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+            db.Database.ExecuteSqlRaw("PRAGMA busy_timeout=5000;");
         }
     }
 }

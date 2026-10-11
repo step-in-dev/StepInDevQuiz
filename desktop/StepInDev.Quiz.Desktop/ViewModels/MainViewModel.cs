@@ -1,36 +1,71 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Hosting;
+using StepInDev.Quiz.Desktop.Network;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Hosting;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
     private readonly IServiceProvider? _services;
+    private readonly DesktopWebServer? _webServer;
+    private readonly DebounceGate _portSave = new();
+    private bool _suppressPortSave;
 
     public MainViewModel()
-        : this(null)
+        : this(null, null)
     {
     }
 
-    public MainViewModel(IServiceProvider? services)
+    public MainViewModel(IServiceProvider? services, DesktopWebServer? webServer)
     {
         _services = services;
+        _webServer = webServer;
+        Port = UiPreferences.DefaultPort;
+        RebuildUrls();
     }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
+    public partial bool IsServerRunning { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
+    public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     public partial string HostStatus { get; set; } = "Остановлен";
 
     [ObservableProperty]
-    public partial string ListenUrl { get; set; } = string.Empty;
+    [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
+    public partial decimal? Port { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
+    public partial string? SelectedUrl { get; set; }
 
     [ObservableProperty]
     public partial ViewModelBase? CurrentPage { get; set; }
+
+    public ObservableCollection<string> Urls { get; } = [];
+
+    public bool IsPortEnabled => !IsServerRunning && !IsBusy;
 
     public async Task InitializeAsync()
     {
@@ -39,7 +74,23 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        await LoadPortAsync();
         await ShowWorkspaceAsync();
+    }
+
+    public static async Task OpenUriAsync(string url)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            throw new InvalidOperationException("Некорректный адрес.");
+        }
+
+        var owner = GetOwnerWindow();
+        var launcher = TopLevel.GetTopLevel(owner)?.Launcher
+            ?? throw new InvalidOperationException("Не удалось открыть браузер.");
+        await launcher.LaunchUriAsync(uri);
     }
 
     public async Task ShowWorkspaceAsync()
@@ -350,11 +401,241 @@ public partial class MainViewModel : ViewModelBase
         return await window.ShowDialog<bool>(owner);
     }
 
+    [RelayCommand(CanExecute = nameof(CanStartServer))]
+    private async Task StartServerAsync()
+    {
+        if (_webServer is null)
+        {
+            return;
+        }
+
+        var port = NormalizePort(Port);
+        IsBusy = true;
+        OnPropertyChanged(nameof(IsPortEnabled));
+        try
+        {
+            await PersistPortNowAsync(port);
+            await _webServer.StartAsync(port);
+            Port = port;
+            RebuildUrls();
+            IsServerRunning = true;
+            HostStatus = "Запущен";
+        }
+        catch (OperationCanceledException)
+        {
+            IsServerRunning = false;
+            HostStatus = "Остановлен";
+        }
+        catch (Exception ex)
+        {
+            IsServerRunning = false;
+            HostStatus = $"Ошибка: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(IsPortEnabled));
+            NotifyHostDependentCommandsChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStopServer))]
+    private async Task StopServerAsync()
+    {
+        if (_webServer is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        OnPropertyChanged(nameof(IsPortEnabled));
+        try
+        {
+            await _webServer.StopAsync();
+            IsServerRunning = false;
+            HostStatus = "Остановлен";
+        }
+        catch (Exception ex)
+        {
+            HostStatus = $"Ошибка: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(IsPortEnabled));
+            NotifyHostDependentCommandsChanged();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
+    private async Task CopyUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedUrl))
+        {
+            return;
+        }
+
+        var owner = GetOwnerWindow();
+        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(SelectedUrl);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
+    private async Task OpenUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            await OpenUriAsync(SelectedUrl);
+        }
+        catch (Exception ex)
+        {
+            HostStatus = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    partial void OnPortChanged(decimal? value)
+    {
+        RebuildUrls();
+        if (_suppressPortSave || _services is null)
+        {
+            return;
+        }
+
+        _ = PersistPortDebouncedAsync(NormalizePort(value));
+    }
+
+    partial void OnIsServerRunningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsPortEnabled));
+        NotifyHostDependentCommandsChanged();
+    }
+
+    partial void OnSelectedUrlChanged(string? value) => NotifyHostDependentCommandsChanged();
+
+    private bool CanStartServer() =>
+        _webServer is not null && !IsServerRunning && !IsBusy && Port is not null;
+
+    private bool CanStopServer() =>
+        _webServer is not null && IsServerRunning && !IsBusy;
+
+    private bool CanUseSelectedUrl() =>
+        IsServerRunning && !string.IsNullOrWhiteSpace(SelectedUrl);
+
+    private async Task LoadPortAsync()
+    {
+        var preferences = await UseUiPreferencesStoreAsync(store => store.Load());
+        _suppressPortSave = true;
+        try
+        {
+            Port = preferences.Normalized().Port;
+        }
+        finally
+        {
+            _suppressPortSave = false;
+        }
+
+        RebuildUrls();
+    }
+
+    private async Task PersistPortDebouncedAsync(int port)
+    {
+        try
+        {
+            await _portSave.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(300, cancellationToken);
+                await PersistPortCoreAsync(port, cancellationToken);
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            HostStatus = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    private async Task PersistPortNowAsync(int port)
+    {
+        try
+        {
+            await _portSave.RunAsync(cancellationToken => PersistPortCoreAsync(port, cancellationToken));
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            HostStatus = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    private Task<UiPreferences> PersistPortCoreAsync(int port, CancellationToken cancellationToken) =>
+        UseUiPreferencesStoreAsync(store =>
+            store.Update(current => current with { Port = port }, cancellationToken));
+
+    private void RebuildUrls()
+    {
+        var port = NormalizePort(Port);
+        var previous = SelectedUrl;
+        var urls = HostListenUrls.Build(
+            AvailableIps.GetIps(),
+            MdnsHostName.TryGetLocalUrlHost(out var mdns) ? mdns : null,
+            port);
+
+        Urls.Clear();
+        foreach (var url in urls)
+        {
+            Urls.Add(url);
+        }
+
+        if (previous is not null && urls.Contains(previous, StringComparer.Ordinal))
+        {
+            SelectedUrl = previous;
+        }
+        else
+        {
+            SelectedUrl = urls.Count > 0 ? urls[0] : null;
+        }
+    }
+
+    private static int NormalizePort(decimal? port)
+    {
+        if (port is null)
+        {
+            return UiPreferences.DefaultPort;
+        }
+
+        var value = (int)port.Value;
+        return new UiPreferences(UiPreferences.DefaultTreePaneWidth, value).Normalized().Port;
+    }
+
+    private void NotifyHostDependentCommandsChanged()
+    {
+        if (CurrentPage is QuizWorkspaceViewModel workspace)
+        {
+            workspace.NotifyHostDependentCommandsChanged();
+        }
+    }
+
     private IServiceScope CreateScope()
     {
         if (_services is null)
         {
-            throw new InvalidOperationException("Локальный сервер не запущен.");
+            throw new InvalidOperationException("Приложение не инициализировано.");
         }
 
         return _services.CreateScope();
@@ -376,5 +657,23 @@ public partial class MainViewModel : ViewModelBase
         return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
             ? desktop.MainWindow
             : null;
+    }
+
+    private sealed class DebounceGate
+    {
+        private CancellationTokenSource? _cts;
+
+        public async Task RunAsync(Func<CancellationToken, Task> action)
+        {
+            if (_cts is not null)
+            {
+                await _cts.CancelAsync();
+                _cts.Dispose();
+            }
+
+            var cts = new CancellationTokenSource();
+            _cts = cts;
+            await action(cts.Token);
+        }
     }
 }

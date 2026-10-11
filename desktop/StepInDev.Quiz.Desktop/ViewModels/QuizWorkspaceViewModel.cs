@@ -128,7 +128,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             await _treePaneWidthSave.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(300, cancellationToken);
-                await _shell.UseUiPreferencesStoreAsync(store => store.Save(new UiPreferences(width)));
+                await _shell.UseUiPreferencesStoreAsync(store =>
+                    store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
             });
         }
         catch (OperationCanceledException ex)
@@ -475,24 +476,27 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
+    public void NotifyHostDependentCommandsChanged() =>
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
+
     [RelayCommand(CanExecute = nameof(CanTakeInBrowser))]
-    private void TakeInBrowser()
+    private async Task TakeInBrowserAsync()
     {
         if (GetSingleSelectedQuiz() is not QuizNodeViewModel quiz)
         {
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_shell.ListenUrl))
+        if (!_shell.IsServerRunning || string.IsNullOrWhiteSpace(_shell.SelectedUrl))
         {
             Status = "Локальный сервер не запущен.";
             return;
         }
 
-        var url = $"{_shell.ListenUrl.TrimEnd('/')}/take/{quiz.Id}";
+        var url = $"{_shell.SelectedUrl.TrimEnd('/')}/take/{quiz.Id}";
         try
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            await MainViewModel.OpenUriAsync(url);
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -527,7 +531,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         GetSingleSelectedQuiz() is { Id: var quizId }
         && SelectedEditor?.Id == quizId
         && SelectedEditor.IsReady
-        && !string.IsNullOrWhiteSpace(_shell.ListenUrl);
+        && _shell.IsServerRunning
+        && !string.IsNullOrWhiteSpace(_shell.SelectedUrl);
 
     private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
     {

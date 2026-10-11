@@ -11,6 +11,11 @@
         Width="1100"
         Height="720">
 
+    <Window.Resources>
+        <StreamGeometry x:Key="CopyIcon">M5.50280381,4.62704038 L5.5,6.75 L5.5,17.2542087 C5.5,19.0491342 6.95507456,20.5042087 8.75,20.5042087 L17.3662868,20.5044622 C17.057338,21.3782241 16.2239751,22.0042087 15.2444057,22.0042087 L8.75,22.0042087 C6.12664744,22.0042087 4,19.8775613 4,17.2542087 L4,6.75 C4,5.76928848 4.62744523,4.93512464 5.50280381,4.62704038 Z M17.75,2 C18.9926407,2 20,3.00735931 20,4.25 L20,17.25 C20,18.4926407 18.9926407,19.5 17.75,19.5 L8.75,19.5 C7.50735931,19.5 6.5,18.4926407 6.5,17.25 L6.5,4.25 C6.5,3.00735931 7.50735931,2 8.75,2 L17.75,2 Z M17.75,3.5 L8.75,3.5 C8.33578644,3.5 8,3.83578644 8,4.25 L8,17.25 C8,17.6642136 8.33578644,18 8.75,18 L17.75,18 C18.1642136,18 18.5,17.6642136 18.5,17.25 L18.5,4.25 C18.5,3.83578644 18.1642136,3.5 17.75,3.5 Z</StreamGeometry>
+        <StreamGeometry x:Key="OpenInBrowserIcon">M17.5,12 C20.5375661,12 23,14.4624339 23,17.5 C23,20.5375661 20.5375661,23 17.5,23 C14.4624339,23 12,20.5375661 12,17.5 C12,14.4624339 14.4624339,12 17.5,12 Z M17.5112209,14.0001234 L17.427,14.005 L17.3718609,14.0166108 L17.3718609,14.0166108 L17.2886043,14.0467435 L17.2886043,14.0467435 L17.2153398,14.0888427 L17.2153398,14.0888427 L17.1588667,14.1344405 L14.6464466,16.6464466 L14.5885912,16.7156945 C14.4704696,16.8862041 14.4704696,17.1137959 14.5885912,17.2843055 L14.6464466,17.3535534 L14.7156945,17.4114088 C14.8862041,17.5295304 15.1137959,17.5295304 15.2843055,17.4114088 L15.3535534,17.3535534 L16.999,15.708 L17,21 L17.0080557,21.0898756 C17.0450996,21.2939687 17.2060313,21.4549004 17.4101244,21.4919443 L17.5,21.5 L17.5898756,21.4919443 C17.7939687,21.4549004 17.9549004,21.2939687 17.9919443,21.0898756 L18,21 L17.999,15.706 L19.6464466,17.3535534 L19.7156945,17.4114088 C19.9105626,17.5464049 20.179987,17.5271197 20.3535534,17.3535534 C20.5271197,17.179987 20.5464049,16.9105626 20.4114088,16.7156945 L20.3535534,16.6464466 L17.806,14.104 L17.7584513,14.0718913 L17.6910366,14.0377922 L17.6281458,14.0166083 L17.5739178,14.0054619 C17.5529058,14.0023382 17.531733,14.0005544 17.5112209,14.0001234 Z M6.25,3 L17.75,3 C19.4830315,3 20.8992459,4.35645477 20.9948552,6.06557609 L21,6.25 L21.0012092,12.0225923 C20.5377831,11.7257502 20.0341997,11.4861106 19.5004209,11.3136354 L19.5,8 L4.5,8 L4.5,17.75 C4.5,18.6681734 5.20711027,19.4211923 6.10647279,19.4941988 L6.25,19.5 L11.3136354,19.5004209 C11.4861106,20.0341997 11.7257502,20.5377831 12.0225923,21.0012092 L6.25,21 C4.51696854,21 3.10075407,19.6435452 3.00514479,17.9344239 L3,17.75 L3,6.25 C3,4.51696854 4.35645477,3.10075407 6.06557609,3.00514479 L6.25,3 Z</StreamGeometry>
+    </Window.Resources>
+
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
@@ -18,14 +23,52 @@
     <DockPanel>
         <StackPanel DockPanel.Dock="Top"
                     Margin="16,12"
-                    Orientation="Horizontal"
-                    Spacing="8">
-            <TextBlock Text="{Binding HostStatus}"
-                       VerticalAlignment="Center" />
-            <TextBox Text="{Binding ListenUrl}"
-                     IsReadOnly="True"
-                     MinWidth="280"
-                     PlaceholderText="Адрес" />
+                    Spacing="10">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="10">
+                <TextBlock Text="{Binding HostStatus}"
+                           VerticalAlignment="Center"
+                           MinWidth="100" />
+                <TextBlock Text="Порт"
+                           VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding Port}"
+                               Minimum="1"
+                               Maximum="65535"
+                               Increment="1"
+                               ParsingNumberStyle="Integer"
+                               IsEnabled="{Binding IsPortEnabled}"
+                               Width="120" />
+                <Button Content="Запустить"
+                        Command="{Binding StartServerCommand}"
+                        IsVisible="{Binding !IsServerRunning}" />
+                <Button Content="Остановить"
+                        Command="{Binding StopServerCommand}"
+                        IsVisible="{Binding IsServerRunning}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        IsVisible="{Binding IsServerRunning}">
+                <TextBlock Text="Адрес"
+                           VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Urls}"
+                          SelectedItem="{Binding SelectedUrl}"
+                          MinWidth="320" />
+                <Button Command="{Binding CopyUrlCommand}"
+                        Background="Transparent"
+                        ToolTip.Tip="Копировать адрес">
+                    <PathIcon Data="{StaticResource CopyIcon}"
+                              Width="20"
+                              Height="20" />
+                </Button>
+                <Button Command="{Binding OpenUrlCommand}"
+                        Background="Transparent"
+                        ToolTip.Tip="Открыть в браузере">
+                    <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                              Width="20"
+                              Height="20" />
+                </Button>
+            </StackPanel>
         </StackPanel>
 
         <ContentControl Content="{Binding CurrentPage}" />

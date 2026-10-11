@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Llm;
@@ -14,13 +15,16 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    private readonly object _gate = new();
+    private static readonly ConcurrentDictionary<string, object> PathGates = new(StringComparer.Ordinal);
+
+    private readonly object _gate;
     private readonly string _path;
 
     public FileAppSettingsStore(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        _path = path;
+        _path = Path.GetFullPath(path);
+        _gate = PathGates.GetOrAdd(_path, static _ => new object());
     }
 
     Task<LlmSettings> ILlmSettingsStore.Load(CancellationToken cancellationToken)
@@ -62,13 +66,7 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            var stored = ReadDocument().Ui;
-            if (stored is null)
-            {
-                return Task.FromResult(UiPreferences.Empty);
-            }
-
-            return Task.FromResult(new UiPreferences(stored.TreePaneWidth ?? UiPreferences.DefaultTreePaneWidth).Normalized());
+            return Task.FromResult(ReadUiPreferences());
         }
     }
 
@@ -119,16 +117,49 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
 
         lock (_gate)
         {
-            var document = ReadDocument();
-            var normalized = preferences.Normalized();
-            document.Ui = new StoredUiPreferences
-            {
-                TreePaneWidth = normalized.TreePaneWidth
-            };
-            WriteDocument(document);
+            WriteUiPreferences(preferences.Normalized());
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<UiPreferences> Update(
+        Func<UiPreferences, UiPreferences> update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var updated = update(ReadUiPreferences()).Normalized();
+            WriteUiPreferences(updated);
+            return Task.FromResult(updated);
+        }
+    }
+
+    private UiPreferences ReadUiPreferences()
+    {
+        var stored = ReadDocument().Ui;
+        if (stored is null)
+        {
+            return UiPreferences.Empty;
+        }
+
+        return new UiPreferences(
+            stored.TreePaneWidth ?? UiPreferences.DefaultTreePaneWidth,
+            stored.Port ?? UiPreferences.DefaultPort).Normalized();
+    }
+
+    private void WriteUiPreferences(UiPreferences preferences)
+    {
+        var document = ReadDocument();
+        document.Ui = new StoredUiPreferences
+        {
+            TreePaneWidth = preferences.TreePaneWidth,
+            Port = preferences.Port
+        };
+        WriteDocument(document);
     }
 
     private StoredAppSettings ReadDocument()
@@ -180,5 +211,7 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
     private sealed class StoredUiPreferences
     {
         public double? TreePaneWidth { get; set; }
+
+        public int? Port { get; set; }
     }
 }

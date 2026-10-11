@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 
@@ -10,9 +11,7 @@ public partial class App : Avalonia.Application
 {
     public IServiceProvider? Services { get; set; }
 
-    public string ListenUrl { get; set; } = string.Empty;
-
-    public string HostStatus { get; set; } = string.Empty;
+    public DesktopWebServer? WebServer { get; set; }
 
     public override void Initialize()
     {
@@ -23,11 +22,7 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var mainViewModel = new MainViewModel(Services)
-            {
-                HostStatus = HostStatus,
-                ListenUrl = ListenUrl
-            };
+            var mainViewModel = new MainViewModel(Services, WebServer);
             desktop.MainWindow = new MainWindow
             {
                 DataContext = mainViewModel
