@@ -54,9 +54,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial string Title { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = string.Empty;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
@@ -102,7 +99,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         try
         {
-            Status = "Сохранение…";
+            _workspace.Status = "Сохранение…";
             await _saveGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(400, cancellationToken);
@@ -115,7 +112,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            _workspace.Status = ex.Message;
         }
     }
 
@@ -137,7 +134,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         _workspace.SetCopiedQuestion(question.ToDraft());
-        Status = $"Скопирован вопрос {question.DisplayNumber}";
+        _workspace.Status = $"Скопирован вопрос {question.DisplayNumber}";
     }
 
     [RelayCommand(CanExecute = nameof(CanPasteQuestion))]
@@ -149,7 +146,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         AppendClonedQuestion(copied);
-        Status = "Вопрос вставлен";
+        _workspace.Status = "Вопрос вставлен";
     }
 
     private bool CanPasteQuestion() => _workspace.HasCopiedQuestion;
@@ -279,7 +276,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             IsDirty = false;
         }
 
-        Status = "Сохранено.";
+        _workspace.Status = "Сохранено.";
     }
 
     private sealed class DebounceGate
