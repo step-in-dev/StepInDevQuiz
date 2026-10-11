@@ -32,6 +32,7 @@
                 <Button Content="Отмена"
                         Command="{Binding CancelCommand}" />
                 <Button Content="Сгенерировать"
+                        Classes="primary"
                         Command="{Binding GenerateCommand}" />
             </StackPanel>
         </DockPanel>

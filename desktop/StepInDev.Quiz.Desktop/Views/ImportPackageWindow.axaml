@@ -22,6 +22,7 @@
                     IsCancel="True"
                     MinWidth="100" />
             <Button Content="Импортировать"
+                    Classes="primary"
                     Command="{Binding ImportCommand}"
                     IsDefault="True"
                     MinWidth="120" />

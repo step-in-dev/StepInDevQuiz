@@ -15,6 +15,7 @@
                     Spacing="8"
                     Margin="0,16,0,0">
             <Button Content="ОК"
+                    Classes="primary"
                     IsDefault="True"
                     Click="OnOkClick"
                     MinWidth="80" />

@@ -30,6 +30,7 @@
             <Button Content="Отмена"
                     Command="{Binding CancelCommand}" />
             <Button Content="Сохранить"
+                    Classes="primary"
                     Command="{Binding SaveCommand}" />
         </StackPanel>
     </StackPanel>
