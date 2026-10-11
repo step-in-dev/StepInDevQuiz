@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using StepInDev.Quiz.Application.Abstractions;
@@ -20,7 +19,11 @@ public static class QuizWebHost
 {
     public const int DesktopListenPort = 5080;
 
-    public static WebApplication Create(string[] args, QuizHostKind kind)
+    public static WebApplication Create(
+        string[] args,
+        QuizHostKind kind,
+        Action<WebApplicationBuilder>? configureBuilder = null,
+        Action<WebApplication>? configureApp = null)
     {
         var builder = kind == QuizHostKind.Desktop
             ? WebApplication.CreateBuilder(new WebApplicationOptions
@@ -38,9 +41,11 @@ public static class QuizWebHost
         }
 
         AddQuizServices(builder, kind);
+        configureBuilder?.Invoke(builder);
 
         var app = builder.Build();
         ConfigurePipeline(app, kind);
+        configureApp?.Invoke(app);
         MigrateDatabase(app);
         return app;
     }
@@ -61,10 +66,12 @@ public static class QuizWebHost
         builder.Services.AddControllers(options => options.Filters.Add<QuizExceptionFilter>())
             .AddApplicationPart(typeof(QuizWebHost).Assembly);
 
-        builder.Services.AddOpenApi();
+        if (kind == QuizHostKind.Desktop)
+        {
+            var directory = GetQuizDataDirectory();
+            builder.Services.AddSqliteQuizDbContext($"Data Source={Path.Combine(directory, "quiz.db")}");
+        }
 
-        var (provider, connectionString) = ResolveDatabase(builder, kind);
-        builder.Services.AddQuizDbContext(provider, connectionString);
         builder.Services.AddSingleton(TimeProvider.System);
         var settings = new FileAppSettingsStore(Path.Combine(GetQuizDataDirectory(), "settings.json"));
         builder.Services.AddSingleton<ILlmSettingsStore>(settings);
@@ -88,11 +95,6 @@ public static class QuizWebHost
             app.UseHttpsRedirection();
         }
 
-        if (app.Environment.IsDevelopment())
-        {
-            app.MapOpenApi();
-        }
-
         var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
         if (Directory.Exists(wwwroot))
         {
@@ -110,24 +112,6 @@ public static class QuizWebHost
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
-    }
-
-    private static (QuizDatabaseProvider Provider, string ConnectionString) ResolveDatabase(
-        WebApplicationBuilder builder,
-        QuizHostKind kind)
-    {
-        if (kind == QuizHostKind.Desktop)
-        {
-            var directory = GetQuizDataDirectory();
-            return (QuizDatabaseProvider.Sqlite, $"Data Source={Path.Combine(directory, "quiz.db")}");
-        }
-
-        var connectionString = builder.Configuration.GetConnectionString("Quiz")
-            ?? throw new InvalidOperationException("Не задана строка подключения «Quiz».");
-
-        return builder.Environment.IsDevelopment()
-            ? (QuizDatabaseProvider.Sqlite, connectionString)
-            : (QuizDatabaseProvider.Postgres, connectionString);
     }
 
     private static string GetQuizDataDirectory()
