@@ -43,6 +43,8 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
+        QuestionsList.ScrollIntoView(index);
+
         var container = QuestionsList.ContainerFromIndex(index);
         if (container is null)
         {
