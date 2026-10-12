@@ -23,10 +23,12 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
     {
         builder.ToTable("Quizzes");
         builder.HasKey(quiz => quiz.Id);
+        builder.Property(quiz => quiz.Code).IsRequired();
         builder.Property(quiz => quiz.Title).IsRequired();
         builder.Property(quiz => quiz.FolderId);
         builder.Property(quiz => quiz.CreatedAt).IsRequired();
         builder.Property(quiz => quiz.UpdatedAt).IsRequired();
+        builder.HasIndex(quiz => quiz.Code).IsUnique();
         builder.HasIndex(quiz => quiz.FolderId);
 
         builder.HasOne<QuizFolder>()

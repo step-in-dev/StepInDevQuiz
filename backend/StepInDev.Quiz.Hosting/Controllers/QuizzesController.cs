@@ -14,24 +14,18 @@ public sealed class QuizzesController : ControllerBase
         _taking = taking;
     }
 
-    [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<QuizSummary>>> List(CancellationToken cancellationToken)
+    [HttpGet("{code}")]
+    public async Task<ActionResult<StudentTestDocument>> Get(string code, CancellationToken cancellationToken)
     {
-        return Ok(await _taking.List(cancellationToken));
+        return Ok(await _taking.GetStudentDocument(code, cancellationToken));
     }
 
-    [HttpGet("{id:guid}")]
-    public async Task<ActionResult<StudentTestDocument>> Get(Guid id, CancellationToken cancellationToken)
-    {
-        return Ok(await _taking.GetStudentDocument(id, cancellationToken));
-    }
-
-    [HttpPost("{id:guid}/submit")]
+    [HttpPost("{code}/submit")]
     public async Task<ActionResult<QuizGrade>> Submit(
-        Guid id,
+        string code,
         QuizSubmission submission,
         CancellationToken cancellationToken)
     {
-        return Ok(await _taking.Grade(id, submission, cancellationToken));
+        return Ok(await _taking.Grade(code, submission, cancellationToken));
     }
 }

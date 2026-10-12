@@ -10,6 +10,8 @@ public sealed class Quiz
 
     public Guid Id { get; private set; }
 
+    public string Code { get; private set; } = string.Empty;
+
     public string Title { get; private set; } = string.Empty;
 
     public Guid? FolderId { get; private set; }
@@ -28,11 +30,18 @@ public sealed class Quiz
         return new Quiz
         {
             Id = Guid.NewGuid(),
+            Code = QuizCode.Generate(),
             Title = string.Empty,
             FolderId = folderId,
             CreatedAt = now,
             UpdatedAt = now
         };
+    }
+
+    public void RegenerateCode(DateTimeOffset now)
+    {
+        Code = QuizCode.Generate();
+        UpdatedAt = now;
     }
 
     public void MoveToFolder(Guid? folderId, DateTimeOffset now)

@@ -11,6 +11,7 @@ public sealed record QuizFolderSummary(Guid Id, string Name, DateTimeOffset Upda
 public sealed record QuizDraft(
     Guid Id,
     string Title,
+    string Code,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<QuestionDraft> Questions);

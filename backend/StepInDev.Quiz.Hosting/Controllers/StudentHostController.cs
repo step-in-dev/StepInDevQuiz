@@ -2,11 +2,12 @@ using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Hosting.StudentHost;
 
 namespace StepInDev.Quiz.Hosting.Controllers;
 
-#pragma warning disable S6960 // Tiny HTML host with two related GET pages.
+#pragma warning disable S6960 // Tiny HTML host with related student entry pages.
 [Route("/")]
 public sealed class StudentHostController : ControllerBase
 {
@@ -20,16 +21,38 @@ public sealed class StudentHostController : ControllerBase
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public IActionResult Index()
     {
-        var quizzes = await _taking.List(cancellationToken);
-        return Content(StudentPages.Index(quizzes), "text/html; charset=utf-8");
+        return Content(StudentPages.Index(), "text/html; charset=utf-8");
     }
 
-    [HttpGet("take/{id:guid}")]
-    public IActionResult Take(Guid id)
+    [HttpPost("join")]
+    public async Task<IActionResult> Join([FromForm] string? code, CancellationToken cancellationToken)
     {
-        return Content(StudentPages.Take(id, PlayerScriptVersion()), "text/html; charset=utf-8");
+        var normalized = QuizCode.TryNormalize(code);
+        if (normalized is null)
+        {
+            return Content(StudentPages.Index("Введите код из 6 символов."), "text/html; charset=utf-8");
+        }
+
+        if (!await _taking.ExistsByCode(normalized, cancellationToken))
+        {
+            return Content(StudentPages.Index("Тест с таким кодом не найден."), "text/html; charset=utf-8");
+        }
+
+        return Redirect($"/take/{normalized}");
+    }
+
+    [HttpGet("take/{code}")]
+    public IActionResult Take(string code)
+    {
+        var normalized = QuizCode.TryNormalize(code);
+        if (normalized is null)
+        {
+            return Content(StudentPages.Index("Введите код из 6 символов."), "text/html; charset=utf-8");
+        }
+
+        return Content(StudentPages.Take(normalized, PlayerScriptVersion()), "text/html; charset=utf-8");
     }
 
     private string PlayerScriptVersion()

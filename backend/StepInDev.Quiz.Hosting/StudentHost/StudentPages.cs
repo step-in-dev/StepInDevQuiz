@@ -1,36 +1,19 @@
-using System.Text;
 using System.Text.Encodings.Web;
-using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Hosting.StudentHost;
 
 internal static class StudentPages
 {
-    public static string Index(IReadOnlyList<QuizSummary> quizzes)
+    public static string Index(string? error = null)
     {
-        var body = new StringBuilder();
-        if (quizzes.Count == 0)
-        {
-            body.Append("<p>Тестов пока нет.</p>");
-        }
-        else
-        {
-            body.Append("<ul>");
-            foreach (var quiz in quizzes)
-            {
-                var title = string.IsNullOrWhiteSpace(quiz.Title) ? QuizTakingService.UntitledTitle : quiz.Title;
-                body.Append("<li><a href=\"/take/")
-                    .Append(quiz.Id)
-                    .Append("\">")
-                    .Append(HtmlEncoder.Default.Encode(title))
-                    .Append("</a></li>");
-            }
-
-            body.Append("</ul>");
-        }
+        var errorHtml = string.IsNullOrWhiteSpace(error)
+            ? string.Empty
+            : $"""
+              <p class="error">{HtmlEncoder.Default.Encode(error)}</p>
+              """;
 
         return
-            """
+            $$"""
             <!doctype html>
             <html lang="ru">
               <head>
@@ -38,23 +21,50 @@ internal static class StudentPages
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>StepInDev Quiz</title>
                 <style>
-                  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 1.5rem auto; padding: 0 1rem; color: #12202b; }
+                  body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 1.5rem auto; padding: 0 1rem; color: #12202b; }
                   h1 { font-size: 1.5rem; }
-                  a { color: #185fa5; }
+                  label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+                  input[type="text"] {
+                    width: 100%;
+                    box-sizing: border-box;
+                    font-size: 1.25rem;
+                    letter-spacing: 0.12em;
+                    text-transform: uppercase;
+                    padding: 0.6rem 0.75rem;
+                    border: 1px solid #9aabba;
+                    border-radius: 8px;
+                  }
+                  button {
+                    margin-top: 0.75rem;
+                    padding: 0.55rem 1rem;
+                    font-size: 1rem;
+                    border: 0;
+                    border-radius: 8px;
+                    background: #185fa5;
+                    color: #fff;
+                    cursor: pointer;
+                  }
+                  .error { color: #c62828; }
+                  .hint { color: #5a6b7a; font-size: 0.95rem; }
                 </style>
               </head>
               <body>
                 <h1>StepInDev Quiz</h1>
-            """
-            + body
-            + """
+                <p class="hint">Введите код теста, который дал учитель.</p>
+                {{errorHtml}}
+                <form method="post" action="/join">
+                  <label for="code">Код теста</label>
+                  <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="6" />
+                  <button type="submit">Открыть</button>
+                </form>
               </body>
             </html>
             """;
     }
 
-    public static string Take(Guid id, string playerVersion)
+    public static string Take(string code, string playerVersion)
     {
+        var safeCode = HtmlEncoder.Default.Encode(code);
         var version = HtmlEncoder.Default.Encode(playerVersion);
         return $$"""
             <!doctype html>
@@ -72,7 +82,7 @@ internal static class StudentPages
                 </style>
               </head>
               <body>
-                <stepindev-player src="/api/quizzes/{{id}}"></stepindev-player>
+                <stepindev-player src="/api/quizzes/{{safeCode}}"></stepindev-player>
                 <script src="/player.iife.js?v={{version}}"></script>
               </body>
             </html>

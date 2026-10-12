@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -30,6 +33,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         _updatedAt = draft.UpdatedAt;
         _suppressEditNotifications = true;
         Title = draft.Title;
+        Code = draft.Code;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
 
@@ -58,8 +62,13 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial string Title { get; set; }
 
     [ObservableProperty]
+    public partial string Code { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
+    [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyQuizUrlCommand))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
@@ -350,11 +359,121 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
+    public void NotifyHostDependentCommandsChanged()
+    {
+        TakeInBrowserCommand.NotifyCanExecuteChanged();
+        CopyQuizUrlCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private async Task CopyCodeAsync()
+    {
+        var clipboard = GetClipboard();
+        if (clipboard is null || string.IsNullOrWhiteSpace(Code))
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(Code);
+        _workspace.Status = "Код скопирован.";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShareQuizLink))]
+    private async Task CopyQuizUrlAsync()
+    {
+        if (!TryBuildTakeUrl(out var url))
+        {
+            return;
+        }
+
+        var clipboard = GetClipboard();
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(url);
+        _workspace.Status = "Адрес скопирован.";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanShareQuizLink))]
+    private async Task TakeInBrowserAsync()
+    {
+        if (!TryBuildTakeUrl(out var url))
+        {
+            return;
+        }
+
+        try
+        {
+            await MainViewModel.OpenUriAsync(url);
+            _workspace.Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _workspace.Status = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task RegenerateCodeAsync()
+    {
+        try
+        {
+            await SaveQuietAsync();
+            var code = await _shell.UseDraftServiceAsync(service => service.RegenerateCode(_id));
+            Code = code;
+            _workspace.Status = "Код обновлён.";
+        }
+        catch (Exception ex)
+        {
+            _workspace.Status = ex.Message;
+        }
+    }
+
+    private bool CanShareQuizLink() =>
+        IsReady
+        && _shell.IsServerRunning
+        && !string.IsNullOrWhiteSpace(_shell.SelectedUrl)
+        && !string.IsNullOrWhiteSpace(Code);
+
+    private bool TryBuildTakeUrl(out string url)
+    {
+        url = string.Empty;
+        if (!_shell.IsServerRunning || string.IsNullOrWhiteSpace(_shell.SelectedUrl))
+        {
+            _workspace.Status = "Локальный сервер не запущен.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(Code))
+        {
+            return false;
+        }
+
+        url = $"{_shell.SelectedUrl.TrimEnd('/')}/take/{Code}";
+        return true;
+    }
+
+    private static IClipboard? GetClipboard()
+    {
+        var owner = GetOwnerWindow();
+        return TopLevel.GetTopLevel(owner)?.Clipboard;
+    }
+
+    private static Window? GetOwnerWindow()
+    {
+        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow
+            : null;
+    }
+
     public QuizDraft ToDraft()
     {
         return new QuizDraft(
             _id,
             Title ?? string.Empty,
+            Code ?? string.Empty,
             _createdAt,
             _updatedAt,
             Questions.Select(question => question.ToDraft()).ToList());

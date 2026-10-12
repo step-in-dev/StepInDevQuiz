@@ -31,11 +31,13 @@ public sealed class QuizDraftServiceTests
 
         var id = await service.Create();
         var list = await service.List();
+        var draft = await service.GetById(id);
 
         Assert.That(list, Has.Count.EqualTo(1));
         Assert.That(list[0].Id, Is.EqualTo(id));
         Assert.That(list[0].Title, Is.Empty);
         Assert.That(list[0].UpdatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(QuizCode.IsValid(draft.Code), Is.True);
     }
 
     [Test]
@@ -47,7 +49,7 @@ public sealed class QuizDraftServiceTests
         var id = await service.Create();
         time.UtcNow = time.UtcNow.AddMinutes(10);
 
-        await service.Save(new QuizDraft(id, string.Empty, time.UtcNow, time.UtcNow, []));
+        await service.Save(new QuizDraft(id, string.Empty, "AAAA2B", time.UtcNow, time.UtcNow, []));
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Title, Is.Empty);
@@ -68,6 +70,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Arithmetic",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -112,6 +115,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Languages",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -149,6 +153,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Geography",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -183,6 +188,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Layers",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -222,6 +228,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Biology",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -259,6 +266,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "Writing",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -290,6 +298,7 @@ public sealed class QuizDraftServiceTests
         var draft = new QuizDraft(
             id,
             "WIP",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -363,7 +372,7 @@ public sealed class QuizDraftServiceTests
     {
         var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
-        var draft = new QuizDraft(missingId, "Gone", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []);
+        var draft = new QuizDraft(missingId, "Gone", "AAAA2B", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []);
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Save(draft));
 

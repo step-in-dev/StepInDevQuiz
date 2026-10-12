@@ -64,6 +64,7 @@ public sealed class QuizEditorViewModelTests
         var draft = new QuizDraft(
             Guid.NewGuid(),
             "Two questions",
+            "AAAA2B",
             QuizDraftFixtures.CreatedAt,
             QuizDraftFixtures.CreatedAt,
             [q1, q2]);

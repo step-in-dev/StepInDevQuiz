@@ -43,6 +43,7 @@ public sealed class QuizPackageServiceTests
         await drafts.Save(new QuizDraft(
             algebraQuizId,
             "Сложение",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -60,6 +61,7 @@ public sealed class QuizPackageServiceTests
         await drafts.Save(new QuizDraft(
             geometryQuizId,
             "Углы",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -74,6 +76,7 @@ public sealed class QuizPackageServiceTests
         await drafts.Save(new QuizDraft(
             rootQuizId,
             "Корень",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [

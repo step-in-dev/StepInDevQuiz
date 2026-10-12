@@ -14,10 +14,26 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
 
         Assert.That(quiz.Id, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(QuizCode.IsValid(quiz.Code), Is.True);
         Assert.That(quiz.Title, Is.Empty);
         Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void RegenerateCode_AssignsNewValidCode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var original = quiz.Code;
+        time.UtcNow = time.UtcNow.AddMinutes(1);
+
+        quiz.RegenerateCode(time.UtcNow);
+
+        Assert.That(quiz.Code, Is.Not.EqualTo(original));
+        Assert.That(QuizCode.IsValid(quiz.Code), Is.True);
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
     }
 

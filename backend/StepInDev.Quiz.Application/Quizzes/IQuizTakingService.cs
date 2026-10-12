@@ -2,9 +2,9 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public interface IQuizTakingService
 {
-    Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default);
+    Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default);
 
-    Task<StudentTestDocument> GetStudentDocument(Guid id, CancellationToken cancellationToken = default);
+    Task<StudentTestDocument> GetStudentDocument(string code, CancellationToken cancellationToken = default);
 
-    Task<QuizGrade> Grade(Guid id, QuizSubmission submission, CancellationToken cancellationToken = default);
+    Task<QuizGrade> Grade(string code, QuizSubmission submission, CancellationToken cancellationToken = default);
 }

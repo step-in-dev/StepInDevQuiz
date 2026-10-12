@@ -25,10 +25,10 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task GetStudentDocument_StripsAnswerKeysAndMapsTypes()
     {
-        var (service, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId) =
+        var (service, code, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId) =
             await SeedMixedQuiz();
 
-        var document = await service.GetStudentDocument(id);
+        var document = await service.GetStudentDocument(code);
 
         Assert.That(document.FormatVersion, Is.EqualTo(QuizTakingService.StudentDocumentFormatVersion));
         Assert.That(document.Id, Is.EqualTo(id.ToString()));
@@ -72,6 +72,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "  ",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -82,21 +83,21 @@ public sealed class QuizTakingServiceTests
                     "A",
                     [])
             ]));
+        var code = (await drafts.GetById(id)).Code;
 
-        var document = await taking.GetStudentDocument(id);
+        var document = await taking.GetStudentDocument(code);
 
         Assert.That(document.Title, Is.EqualTo(QuizTakingService.UntitledTitle));
     }
 
     [Test]
-    public void GetStudentDocument_MissingId_Throws()
+    public void GetStudentDocument_MissingCode_Throws()
     {
         var taking = new QuizTakingService(new FakeQuizRepository());
-        var missingId = Guid.NewGuid();
 
-        var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => taking.GetStudentDocument(missingId));
+        var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => taking.GetStudentDocument("ZZZZZZ"));
 
-        Assert.That(ex!.QuizId, Is.EqualTo(missingId));
+        Assert.That(ex!.Code, Is.EqualTo("ZZZZZZ"));
     }
 
     [Test]
@@ -107,8 +108,9 @@ public sealed class QuizTakingServiceTests
         var drafts = new QuizDraftService(repository, time);
         var taking = new QuizTakingService(repository);
         var id = await drafts.Create();
+        var code = (await drafts.GetById(id)).Code;
 
-        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(id));
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(code));
 
         Assert.That(ex!.QuizId, Is.EqualTo(id));
         Assert.That(ex.Issues.Select(issue => issue.Message), Has.Some.Contain("нет вопросов"));
@@ -125,6 +127,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "Draft",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -138,50 +141,35 @@ public sealed class QuizTakingServiceTests
                         new ChoiceDraft(Guid.NewGuid(), "B", false)
                     ])
             ]));
+        var code = (await drafts.GetById(id)).Code;
 
-        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(id));
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(code));
 
         Assert.That(ex!.Issues.Select(issue => issue.Message), Has.Some.Contain("ровно один верный вариант"));
     }
 
     [Test]
-    public async Task List_OmitsNotReadyQuizzes()
+    public async Task ExistsByCode_FindsCreatedQuiz_AndRejectsUnknown()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
         var taking = new QuizTakingService(repository);
-        var emptyId = await drafts.Create();
-        var readyId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
-            readyId,
-            "Ready",
-            time.UtcNow,
-            time.UtcNow,
-            [
-                new QuestionDraft(
-                    Guid.NewGuid(),
-                    "Pick one",
-                    QuestionType.SingleChoice,
-                    string.Empty,
-                    [
-                        new ChoiceDraft(Guid.NewGuid(), "A", true),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
-                    ])
-            ]));
+        var id = await drafts.Create();
+        var draft = await drafts.GetById(id);
 
-        var list = await taking.List();
-
-        Assert.That(list.Select(item => item.Id), Is.EquivalentTo(new[] { readyId }));
-        Assert.That(list.Select(item => item.Id), Does.Not.Contain(emptyId));
+        Assert.That(await taking.ExistsByCode(draft.Code), Is.True);
+        Assert.That(await taking.ExistsByCode(draft.Code.ToLowerInvariant()), Is.True);
+        Assert.That(await taking.ExistsByCode("ZZZZZZ"), Is.False);
+        Assert.That(await taking.ExistsByCode("bad"), Is.False);
     }
 
     [Test]
     public async Task GetStudentDocument_ShufflesOrderStepsAwayFromStoredOrder()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
 
-        var document = await taking.GetStudentDocument(id);
+        var document = await taking.GetStudentDocument(code);
 
         Assert.That(document.Questions, Has.Count.EqualTo(1));
         Assert.That(document.Questions[0].Id, Is.EqualTo(questionId.ToString()));
@@ -198,11 +186,11 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_ScoresAllThreeTypes()
     {
-        var (service, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, _) =
+        var (service, code, _, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, _) =
             await SeedMixedQuiz();
 
         var grade = await service.Grade(
-            id,
+            code,
             new QuizSubmission(
             [
                 new SubmittedAnswer(singleId, [correctId], null),
@@ -219,11 +207,11 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_WrongAndMissingAnswers_CountAsIncorrect()
     {
-        var (service, id, singleId, multiId, openId, _, firstCorrectId, _, wrongId) =
+        var (service, code, _, singleId, multiId, openId, _, firstCorrectId, _, wrongId) =
             await SeedMixedQuiz();
 
         var grade = await service.Grade(
-            id,
+            code,
             new QuizSubmission(
             [
                 new SubmittedAnswer(singleId, [wrongId], null),
@@ -250,13 +238,15 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "Geography",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
                 new QuestionDraft(questionId, "Capital of France?", QuestionType.OpenText, " Paris", [])
             ]));
+        var code = (await drafts.GetById(id)).Code;
 
-        var grade = await taking.Grade(id, new QuizSubmission([new SubmittedAnswer(questionId, null, "PARIS")]));
+        var grade = await taking.Grade(code, new QuizSubmission([new SubmittedAnswer(questionId, null, "PARIS")]));
 
         Assert.That(grade.Correct, Is.EqualTo(1));
         Assert.That(grade.Questions[0].IsCorrect, Is.True);
@@ -274,6 +264,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "None",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -287,8 +278,9 @@ public sealed class QuizTakingServiceTests
                         new ChoiceDraft(Guid.NewGuid(), "B", false)
                     ])
             ]));
+        var code = (await drafts.GetById(id)).Code;
 
-        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.Grade(id, new QuizSubmission([])));
+        var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.Grade(code, new QuizSubmission([])));
 
         Assert.That(ex!.Issues.Select(issue => issue.Message), Has.Some.Contain("не отмечен верный вариант"));
     }
@@ -296,9 +288,9 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_UnansweredSingleChoiceAndOpenText_AreIncorrect()
     {
-        var (service, id, _, _, _, _, _, _, _) = await SeedMixedQuiz();
+        var (service, code, _, _, _, _, _, _, _, _) = await SeedMixedQuiz();
 
-        var grade = await service.Grade(id, new QuizSubmission([]));
+        var grade = await service.Grade(code, new QuizSubmission([]));
 
         Assert.That(grade.Correct, Is.EqualTo(0));
         Assert.That(grade.Total, Is.EqualTo(3));
@@ -308,10 +300,10 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_Order_AcceptsStoredSequence()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
 
         var grade = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId, thirdId], null)]));
 
         Assert.That(grade.Correct, Is.EqualTo(1));
@@ -321,15 +313,15 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_Order_RejectsWrongPermutationAndMissing()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedOrderQuiz();
 
         var wrong = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [secondId, firstId, thirdId], null)]));
         var partial = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId], null)]));
-        var missing = await taking.Grade(id, new QuizSubmission([]));
+        var missing = await taking.Grade(code, new QuizSubmission([]));
 
         Assert.That(wrong.Questions[0].IsCorrect, Is.False);
         Assert.That(partial.Questions[0].IsCorrect, Is.False);
@@ -339,9 +331,9 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task GetStudentDocument_ShufflesMatchingMeaningsAwayFromStoredOrder()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
 
-        var document = await taking.GetStudentDocument(id);
+        var document = await taking.GetStudentDocument(code);
 
         Assert.That(document.Questions, Has.Count.EqualTo(1));
         Assert.That(document.Questions[0].Id, Is.EqualTo(questionId.ToString()));
@@ -362,10 +354,10 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_Matching_AcceptsStoredSequence()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
 
         var grade = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId, thirdId], null)]));
 
         Assert.That(grade.Correct, Is.EqualTo(1));
@@ -375,15 +367,15 @@ public sealed class QuizTakingServiceTests
     [Test]
     public async Task Grade_Matching_RejectsWrongPermutationAndMissing()
     {
-        var (taking, id, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
+        var (taking, code, _, questionId, firstId, secondId, thirdId) = await SeedMatchingQuiz();
 
         var wrong = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [secondId, firstId, thirdId], null)]));
         var partial = await taking.Grade(
-            id,
+            code,
             new QuizSubmission([new SubmittedAnswer(questionId, [firstId, secondId], null)]));
-        var missing = await taking.Grade(id, new QuizSubmission([]));
+        var missing = await taking.Grade(code, new QuizSubmission([]));
 
         Assert.That(wrong.Questions[0].IsCorrect, Is.False);
         Assert.That(partial.Questions[0].IsCorrect, Is.False);
@@ -391,51 +383,36 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
-    public void Grade_MissingId_Throws()
+    public void Grade_MissingCode_Throws()
     {
         var taking = new QuizTakingService(new FakeQuizRepository());
-        var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(
-            () => taking.Grade(missingId, new QuizSubmission([])));
+            () => taking.Grade("ZZZZZZ", new QuizSubmission([])));
 
-        Assert.That(ex!.QuizId, Is.EqualTo(missingId));
+        Assert.That(ex!.Code, Is.EqualTo("ZZZZZZ"));
     }
 
     [Test]
-    public async Task List_ReturnsSummaries()
+    public async Task RegenerateCode_ChangesLookupKey()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
         var taking = new QuizTakingService(repository);
         var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(
-            id,
-            "Listed",
-            time.UtcNow,
-            time.UtcNow,
-            [
-                new QuestionDraft(
-                    Guid.NewGuid(),
-                    "Pick one",
-                    QuestionType.SingleChoice,
-                    string.Empty,
-                    [
-                        new ChoiceDraft(Guid.NewGuid(), "A", true),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
-                    ])
-            ]));
+        var before = await drafts.GetById(id);
 
-        var list = await taking.List();
+        var regenerated = await drafts.RegenerateCode(id);
 
-        Assert.That(list, Has.Count.EqualTo(1));
-        Assert.That(list[0].Id, Is.EqualTo(id));
-        Assert.That(list[0].Title, Is.EqualTo("Listed"));
+        Assert.That(regenerated, Is.Not.EqualTo(before.Code));
+        Assert.That(await taking.ExistsByCode(before.Code), Is.False);
+        Assert.That(await taking.ExistsByCode(regenerated), Is.True);
     }
 
     private static async Task<(
         QuizTakingService Service,
+        string Code,
         Guid QuizId,
         Guid SingleId,
         Guid MultiId,
@@ -462,6 +439,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "Classroom check",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -492,11 +470,13 @@ public sealed class QuizTakingServiceTests
                     [])
             ]));
 
-        return (taking, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId);
+        var draft = await drafts.GetById(id);
+        return (taking, draft.Code, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId);
     }
 
     private static async Task<(
         QuizTakingService Taking,
+        string Code,
         Guid QuizId,
         Guid QuestionId,
         Guid FirstId,
@@ -516,6 +496,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "Layers",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -531,11 +512,13 @@ public sealed class QuizTakingServiceTests
                     ])
             ]));
 
-        return (taking, id, questionId, firstId, secondId, thirdId);
+        var draft = await drafts.GetById(id);
+        return (taking, draft.Code, id, questionId, firstId, secondId, thirdId);
     }
 
     private static async Task<(
         QuizTakingService Taking,
+        string Code,
         Guid QuizId,
         Guid QuestionId,
         Guid FirstId,
@@ -555,6 +538,7 @@ public sealed class QuizTakingServiceTests
         await drafts.Save(new QuizDraft(
             id,
             "Biology",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -570,6 +554,7 @@ public sealed class QuizTakingServiceTests
                     ])
             ]));
 
-        return (taking, id, questionId, firstId, secondId, thirdId);
+        var draft = await drafts.GetById(id);
+        return (taking, draft.Code, id, questionId, firstId, secondId, thirdId);
     }
 }

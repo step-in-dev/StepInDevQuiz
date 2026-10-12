@@ -118,6 +118,7 @@ public sealed class EfQuizRepositoryTests
         var draft = new QuizDraft(
             id,
             "Arithmetic",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -193,6 +194,7 @@ public sealed class EfQuizRepositoryTests
         var draft = new QuizDraft(
             id,
             "Geography",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
@@ -250,6 +252,7 @@ public sealed class EfQuizRepositoryTests
         var draft = new QuizDraft(
             id,
             "Biology",
+            "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [

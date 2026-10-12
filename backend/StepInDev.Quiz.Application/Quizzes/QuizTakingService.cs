@@ -22,25 +22,21 @@ public sealed class QuizTakingService : IQuizTakingService
         _repository = repository;
     }
 
-    public async Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
+    public async Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default)
     {
-        var summaries = await _repository.ListSummaries(cancellationToken);
-        var ready = new List<QuizSummary>(summaries.Count);
-        foreach (var summary in summaries)
+        var normalized = QuizCode.TryNormalize(code);
+        if (normalized is null)
         {
-            var quiz = await _repository.GetById(summary.Id, cancellationToken);
-            if (quiz is not null && quiz.IsReady())
-            {
-                ready.Add(summary);
-            }
+            return false;
         }
 
-        return ready;
+        var quiz = await _repository.GetByCode(normalized, cancellationToken);
+        return quiz is not null;
     }
 
-    public async Task<StudentTestDocument> GetStudentDocument(Guid id, CancellationToken cancellationToken = default)
+    public async Task<StudentTestDocument> GetStudentDocument(string code, CancellationToken cancellationToken = default)
     {
-        var quiz = await LoadQuiz(id, cancellationToken);
+        var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
         return new StudentTestDocument(
@@ -51,11 +47,11 @@ public sealed class QuizTakingService : IQuizTakingService
             quiz.Questions.OrderBy(question => question.Order).Select(ToStudentQuestion).ToList());
     }
 
-    public async Task<QuizGrade> Grade(Guid id, QuizSubmission submission, CancellationToken cancellationToken = default)
+    public async Task<QuizGrade> Grade(string code, QuizSubmission submission, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(submission);
 
-        var quiz = await LoadQuiz(id, cancellationToken);
+        var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
         var answersByQuestionId = new Dictionary<Guid, SubmittedAnswer>();
@@ -87,10 +83,13 @@ public sealed class QuizTakingService : IQuizTakingService
         return new QuizGrade(correct, questions.Count, grades);
     }
 
-    private async Task<QuizAggregate> LoadQuiz(Guid id, CancellationToken cancellationToken)
+    private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
-        return await _repository.GetById(id, cancellationToken)
-            ?? throw new QuizNotFoundException(id);
+        var normalized = QuizCode.TryNormalize(code)
+            ?? throw QuizNotFoundException.ForCode(code);
+
+        return await _repository.GetByCode(normalized, cancellationToken)
+            ?? throw QuizNotFoundException.ForCode(normalized);
     }
 
     private static void EnsureReady(QuizAggregate quiz)

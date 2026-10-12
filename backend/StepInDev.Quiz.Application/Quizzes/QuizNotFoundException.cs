@@ -22,5 +22,18 @@ public sealed class QuizNotFoundException : Exception
         QuizId = quizId;
     }
 
+    private QuizNotFoundException(string code, string message)
+        : base(message)
+    {
+        Code = code;
+    }
+
+    public static QuizNotFoundException ForCode(string code)
+    {
+        return new QuizNotFoundException(code, $"Тест с кодом «{code}» не найден.");
+    }
+
     public Guid QuizId { get; }
+
+    public string? Code { get; }
 }

@@ -79,11 +79,31 @@ public sealed class QuizDraftService : IQuizDraftService
         await _repository.Remove(quiz, cancellationToken);
     }
 
+    public async Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
+    {
+        var quiz = await _repository.GetById(id, cancellationToken)
+            ?? throw new QuizNotFoundException(id);
+
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            quiz.RegenerateCode(_timeProvider.GetUtcNow());
+            var existing = await _repository.GetByCode(quiz.Code, cancellationToken);
+            if (existing is null || existing.Id == quiz.Id)
+            {
+                await _repository.SaveChanges(cancellationToken);
+                return quiz.Code;
+            }
+        }
+
+        throw new InvalidOperationException("Не удалось подобрать уникальный код теста.");
+    }
+
     private static QuizDraft ToDraft(Domain.Quizzes.Quiz quiz)
     {
         return new QuizDraft(
             quiz.Id,
             quiz.Title,
+            quiz.Code,
             quiz.CreatedAt,
             quiz.UpdatedAt,
             quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList());

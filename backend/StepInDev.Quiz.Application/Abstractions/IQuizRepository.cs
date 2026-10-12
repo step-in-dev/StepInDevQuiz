@@ -10,6 +10,8 @@ public interface IQuizRepository
 
     Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default);
 
+    Task<QuizAggregate?> GetByCode(string code, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);

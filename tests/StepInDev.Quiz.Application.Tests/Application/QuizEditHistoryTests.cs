@@ -147,6 +147,6 @@ public sealed class QuizEditHistoryTests
     private static QuizDraft Draft(string title, DateTimeOffset? updatedAt = null)
     {
         var stamp = updatedAt ?? CreatedAt;
-        return new QuizDraft(QuizId, title, CreatedAt, stamp, []);
+        return new QuizDraft(QuizId, title, "AAAA2B", CreatedAt, stamp, []);
     }
 }

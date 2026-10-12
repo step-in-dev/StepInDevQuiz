@@ -35,6 +35,17 @@ public sealed class EfQuizRepository : IQuizRepository
         return quiz;
     }
 
+    public async Task<QuizAggregate?> GetByCode(string code, CancellationToken cancellationToken = default)
+    {
+        var quiz = await _db.Quizzes
+            .Include(item => item.Questions)
+            .ThenInclude(question => question.Choices)
+            .FirstOrDefaultAsync(item => item.Code == code, cancellationToken);
+
+        RememberLoadedChildren(quiz);
+        return quiz;
+    }
+
     public async Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
     {
         var quizzes = await _db.Quizzes

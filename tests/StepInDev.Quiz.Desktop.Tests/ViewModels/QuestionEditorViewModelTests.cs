@@ -56,6 +56,7 @@ public sealed class QuestionEditorViewModelTests
         var draft = new QuizDraft(
             Guid.NewGuid(),
             "Matching",
+            "AAAA2B",
             QuizDraftFixtures.CreatedAt,
             QuizDraftFixtures.CreatedAt,
             [

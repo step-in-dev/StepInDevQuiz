@@ -22,7 +22,7 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
     {
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        _drafts[id] = new QuizDraft(id, "Новый квиз", now, now, []);
+        _drafts[id] = new QuizDraft(id, "Новый квиз", "AAAA2B", now, now, []);
         return Task.FromResult(id);
     }
 
@@ -58,4 +58,17 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
 
     public Task Delete(Guid id, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
+
+    public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_drafts.TryGetValue(id, out var draft))
+        {
+            throw new KeyNotFoundException($"Quiz {id} was not found.");
+        }
+
+        var code = StepInDev.Quiz.Domain.Quizzes.QuizCode.Generate();
+        _drafts[id] = draft with { Code = code };
+        return Task.FromResult(code);
+    }
 }

@@ -45,7 +45,7 @@ public sealed class QuizTakingApiTests
     {
         var seeded = await SeedArithmeticQuiz();
 
-        var response = await _client.GetAsync($"/api/quizzes/{seeded.QuizId}");
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -71,7 +71,7 @@ public sealed class QuizTakingApiTests
             new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)
         ]);
 
-        var response = await _client.PostAsJsonAsync($"/api/quizzes/{seeded.QuizId}/submit", payload, JsonOptions);
+        var response = await _client.PostAsJsonAsync($"/api/quizzes/{seeded.Code}/submit", payload, JsonOptions);
         var grade = await response.Content.ReadFromJsonAsync<QuizGrade>(JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -148,7 +148,15 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
-    public async Task GetStudentDocument_UnknownId_ReturnsNotFound()
+    public async Task GetStudentDocument_UnknownCode_ReturnsNotFound()
+    {
+        var response = await _client.GetAsync("/api/quizzes/ZZZZZZ");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_GuidShapedPath_ReturnsNotFound()
     {
         var response = await _client.GetAsync($"/api/quizzes/{Guid.NewGuid()}");
 
@@ -158,9 +166,9 @@ public sealed class QuizTakingApiTests
     [Test]
     public async Task GetStudentDocument_EmptyQuiz_ReturnsBadRequest()
     {
-        var id = await CreateEmptyQuiz();
+        var code = await CreateEmptyQuizCode();
 
-        var response = await _client.GetAsync($"/api/quizzes/{id}");
+        var response = await _client.GetAsync($"/api/quizzes/{code}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         var body = await response.Content.ReadAsStringAsync();
@@ -169,41 +177,59 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
-    public async Task HomePage_OmitsNotReadyQuizzes()
+    public async Task HomePage_ShowsJoinForm()
     {
-        var emptyId = await CreateEmptyQuiz();
-        var seeded = await SeedArithmeticQuiz();
-
         var home = await _client.GetStringAsync("/");
 
-        Assert.That(home, Does.Contain($"/take/{seeded.QuizId}"));
-        Assert.That(home, Does.Not.Contain($"/take/{emptyId}"));
+        Assert.That(home, Does.Contain("action=\"/join\""));
+        Assert.That(home, Does.Contain("name=\"code\""));
+        Assert.That(home, Does.Not.Contain("/take/"));
     }
 
     [Test]
-    public async Task HomePage_ListsQuizAndTakePageHostsPlayer()
+    public async Task Join_ValidCode_RedirectsToTake()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", seeded.Code)]));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(response.Headers.Location?.ToString(), Is.EqualTo($"/take/{seeded.Code}"));
+    }
+
+    [Test]
+    public async Task Join_UnknownCode_ShowsError()
+    {
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", "ZZZZZZ")]));
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(body, Does.Contain("class=\"error\""));
+        Assert.That(body, Does.Contain("action=\"/join\""));
+    }
+
+    [Test]
+    public async Task TakePage_HostsPlayerForCode()
     {
         var seeded = await SeedArithmeticQuiz();
 
-        var home = await _client.GetStringAsync("/");
-        Assert.That(home, Does.Contain($"/take/{seeded.QuizId}"));
-        Assert.That(home, Does.Contain("Arithmetic"));
-
-        var take = await _client.GetStringAsync($"/take/{seeded.QuizId}");
-        Assert.That(take, Does.Contain($"src=\"/api/quizzes/{seeded.QuizId}\""));
+        var take = await _client.GetStringAsync($"/take/{seeded.Code}");
+        Assert.That(take, Does.Contain($"src=\"/api/quizzes/{seeded.Code}\""));
         Assert.That(take, Does.Contain("stepindev-player"));
         Assert.That(take, Does.Contain("/player.iife.js"));
-    }
-
-    [Test]
-    public async Task HomePage_EscapesQuizTitle()
-    {
-        await SeedQuiz("<script>alert(1)</script>", "Prompt", QuestionType.OpenText, "A", []);
-
-        var home = await _client.GetStringAsync("/");
-
-        Assert.That(home, Does.Contain("&lt;script&gt;alert(1)&lt;/script&gt;"));
-        Assert.That(home, Does.Not.Contain("<script>alert(1)</script>"));
     }
 
     private async Task<SeededQuiz> SeedArithmeticQuiz()
@@ -211,7 +237,7 @@ public sealed class QuizTakingApiTests
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
         var otherId = Guid.NewGuid();
-        var id = await SeedQuiz(
+        var code = await SeedQuiz(
             "Arithmetic",
             "What is 2 + 2?",
             QuestionType.SingleChoice,
@@ -222,17 +248,10 @@ public sealed class QuizTakingApiTests
             ],
             questionId);
 
-        return new SeededQuiz(id, questionId, correctId);
+        return new SeededQuiz(code, questionId, correctId);
     }
 
-    private async Task<Guid> CreateEmptyQuiz()
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
-        return await drafts.Create();
-    }
-
-    private async Task<Guid> SeedQuiz(
+    private async Task<string> SeedQuiz(
         string title,
         string prompt,
         QuestionType type,
@@ -244,14 +263,24 @@ public sealed class QuizTakingApiTests
         var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
         var id = await drafts.Create();
         var now = DateTimeOffset.UtcNow;
+        var existing = await drafts.GetById(id);
         await drafts.Save(new QuizDraft(
             id,
             title,
+            existing.Code,
             now,
             now,
             [new QuestionDraft(questionId ?? Guid.NewGuid(), prompt, type, acceptedAnswer, choices)]));
-        return id;
+        return existing.Code;
     }
 
-    private sealed record SeededQuiz(Guid QuizId, Guid QuestionId, Guid CorrectId);
+    private async Task<string> CreateEmptyQuizCode()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+        var id = await drafts.Create();
+        return (await drafts.GetById(id)).Code;
+    }
+
+    private sealed record SeededQuiz(string Code, Guid QuestionId, Guid CorrectId);
 }

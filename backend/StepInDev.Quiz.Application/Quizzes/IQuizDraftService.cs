@@ -15,4 +15,6 @@ public interface IQuizDraftService
     Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default);
 
     Task Delete(Guid id, CancellationToken cancellationToken = default);
+
+    Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default);
 }

@@ -22,6 +22,12 @@ internal sealed class FakeQuizRepository : IQuizRepository
         return Task.FromResult(quiz);
     }
 
+    public Task<QuizAggregate?> GetByCode(string code, CancellationToken cancellationToken = default)
+    {
+        var quiz = _items.Values.FirstOrDefault(item => item.Code == code);
+        return Task.FromResult(quiz);
+    }
+
     public Task<IReadOnlyList<QuizSummary>> ListSummaries(CancellationToken cancellationToken = default)
     {
         IReadOnlyList<QuizSummary> summaries = _items.Values

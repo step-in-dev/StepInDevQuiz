@@ -10,7 +10,7 @@ internal static class QuizDraftFixtures
     public static QuizDraft EmptyQuiz(string title = "Untitled")
     {
         var id = Guid.NewGuid();
-        return new QuizDraft(id, title, CreatedAt, CreatedAt, []);
+        return new QuizDraft(id, title, "AAAA2B", CreatedAt, CreatedAt, []);
     }
 
     public static QuizDraft SingleChoiceQuiz(
@@ -28,6 +28,7 @@ internal static class QuizDraftFixtures
         return new QuizDraft(
             Guid.NewGuid(),
             title,
+            "AAAA2B",
             CreatedAt,
             CreatedAt,
             [new QuestionDraft(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
