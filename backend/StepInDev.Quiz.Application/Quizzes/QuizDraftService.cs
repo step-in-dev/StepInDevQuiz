@@ -87,8 +87,7 @@ public sealed class QuizDraftService : IQuizDraftService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             quiz.RegenerateCode(_timeProvider.GetUtcNow());
-            var existing = await _repository.GetByCode(quiz.Code, cancellationToken);
-            if (existing is null || existing.Id == quiz.Id)
+            if (!await _repository.IsCodeTaken(quiz.Code, quiz.Id, cancellationToken))
             {
                 await _repository.SaveChanges(cancellationToken);
                 return quiz.Code;

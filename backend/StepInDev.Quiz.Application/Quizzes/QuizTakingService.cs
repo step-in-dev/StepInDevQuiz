@@ -30,8 +30,7 @@ public sealed class QuizTakingService : IQuizTakingService
             return false;
         }
 
-        var quiz = await _repository.GetByCode(normalized, cancellationToken);
-        return quiz is not null;
+        return await _repository.IsCodeTaken(normalized, exceptQuizId: null, cancellationToken);
     }
 
     public async Task<StudentTestDocument> GetStudentDocument(string code, CancellationToken cancellationToken = default)

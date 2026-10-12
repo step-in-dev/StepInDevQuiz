@@ -286,4 +286,49 @@ public sealed class EfQuizRepositoryTests
             Assert.That(loaded.Questions[0].Choices[2].Match, Is.EqualTo("water leaves the plant"));
         }
     }
+
+    [Test]
+    public async Task RegenerateCode_DoesNotReinsertExistingQuestions()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var drafts = new QuizDraftService(new EfQuizRepository(db), time);
+        var id = await drafts.Create();
+        var questionId = Guid.NewGuid();
+        var before = await drafts.GetById(id);
+        await drafts.Save(new QuizDraft(
+            id,
+            "Ready",
+            before.Code,
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "A", true),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
+
+        var regenerated = await drafts.RegenerateCode(id);
+        var loaded = await drafts.GetById(id);
+
+        Assert.That(regenerated, Is.Not.EqualTo(before.Code));
+        Assert.That(loaded.Code, Is.EqualTo(regenerated));
+        Assert.That(loaded.Questions, Has.Count.EqualTo(1));
+        Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
+    }
 }
