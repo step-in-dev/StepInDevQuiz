@@ -74,13 +74,6 @@ export function isValidPresentation(document: TestDocument, presentation: Presen
   for (const question of document.questions) {
     const storedChoices = presentation.choiceIdsByQuestion[question.id] ?? [];
     const expectedChoices = question.choices.map((choice) => choice.id);
-    if (question.type === 'order') {
-      if (!sameSequence(expectedChoices, storedChoices)) {
-        return false;
-      }
-      continue;
-    }
-
     if (!isPermutation(expectedChoices, storedChoices)) {
       return false;
     }
@@ -193,14 +186,6 @@ export function isPermutation(expected: string[], actual: unknown): actual is st
   }
 
   return seen.size === expectedSet.size;
-}
-
-function sameSequence(expected: string[], actual: unknown): actual is string[] {
-  return (
-    Array.isArray(actual) &&
-    actual.length === expected.length &&
-    actual.every((id, index) => id === expected[index])
-  );
 }
 
 function sessionStore(): Storage | null {

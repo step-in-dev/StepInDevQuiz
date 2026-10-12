@@ -100,6 +100,30 @@ describe('resolvePresentation', () => {
     expect(presentation.questionIds).toEqual(['q-vowels', 'q-capital', 'q-sum']);
     expect(presentation.choiceIdsByQuestion['q-vowels']).toEqual(['b', 'c', 'a']);
   });
+
+  it('reuses a stored order-step sequence when the document choices were reshuffled', () => {
+    const stored = {
+      questionIds: ['q-order'],
+      choiceIdsByQuestion: { 'q-order': ['c', 'a', 'b'] },
+    };
+    sessionStorage.setItem(orderStorageKey(orderDocument), JSON.stringify(stored));
+
+    const reshuffledDocument = withQuestions(orderDocument, [
+      {
+        ...orderDocument.questions[0]!,
+        choices: [
+          orderDocument.questions[0]!.choices[1]!,
+          orderDocument.questions[0]!.choices[2]!,
+          orderDocument.questions[0]!.choices[0]!,
+        ],
+      },
+    ]);
+
+    const presentation = resolvePresentation(reshuffledDocument, sessionStorage, () => {
+      throw new Error('must not shuffle again');
+    });
+    expect(presentation).toEqual(stored);
+  });
 });
 
 describe('isValidPresentation', () => {
@@ -107,14 +131,14 @@ describe('isValidPresentation', () => {
     expect(isValidPresentation(mixed, identityPresentation(mixed))).toBe(true);
   });
 
-  it('rejects a shuffled order-question step list', () => {
+  it('accepts a shuffled order-question step list', () => {
     const identity = identityPresentation(orderDocument);
     expect(
       isValidPresentation(orderDocument, {
         ...identity,
         choiceIdsByQuestion: { 'q-order': ['b', 'c', 'a'] },
       }),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('accepts a shuffled matching meaning list', () => {
