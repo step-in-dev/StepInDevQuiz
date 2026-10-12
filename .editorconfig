@@ -24,5 +24,9 @@ dotnet_separate_import_directive_groups = false:suggestion
 # Roslynator defaults this to Hidden, so nested ?: never failed the build.
 dotnet_diagnostic.RCS1238.severity = warning
 
+# Exhaustive QuestionType switches omit a discard so CS8509 fires for new named
+# members; CS8524 only complains about unnamed cast values and is noise here.
+dotnet_diagnostic.CS8524.severity = none
+
 [**/Migrations/*.cs]
 dotnet_diagnostic.CA1861.severity = none

@@ -175,6 +175,19 @@ public sealed class QuizTakingServiceTests
         Assert.That(second.ContentRevision, Is.EqualTo(first.ContentRevision));
     }
 
+    [TestCaseSource(nameof(AllQuestionTypes))]
+    public async Task GetStudentDocument_ContentRevision_SupportsEveryQuestionType(QuestionType type)
+    {
+        var (taking, code) = await SeedSingleQuestionQuiz(type);
+
+        var document = await taking.GetStudentDocument(code);
+
+        Assert.That(document.Questions, Has.Count.EqualTo(1));
+        Assert.That(document.ContentRevision, Does.Match("^[0-9a-f]{64}$"));
+    }
+
+    private static QuestionType[] AllQuestionTypes() => Enum.GetValues<QuestionType>();
+
     [Test]
     public async Task GetStudentDocument_ContentRevision_ChangesWhenPromptChanges()
     {
@@ -594,6 +607,79 @@ public sealed class QuizTakingServiceTests
 
         var draft = await drafts.GetById(id);
         return (taking, draft.Code, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId);
+    }
+
+    private static async Task<(QuizTakingService Taking, string Code)> SeedSingleQuestionQuiz(QuestionType type)
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        var questionId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+
+        var question = type switch
+        {
+            QuestionType.SingleChoice => new QuestionDraft(
+                questionId,
+                "What is 2 + 2?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    new ChoiceDraft(firstId, "4", true),
+                    new ChoiceDraft(secondId, "5", false)
+                ]),
+            QuestionType.MultipleChoice => new QuestionDraft(
+                questionId,
+                "Which are vowels?",
+                QuestionType.MultipleChoice,
+                string.Empty,
+                [
+                    new ChoiceDraft(firstId, "A", true),
+                    new ChoiceDraft(secondId, "E", true),
+                    new ChoiceDraft(thirdId, "B", false)
+                ]),
+            QuestionType.OpenText => new QuestionDraft(
+                questionId,
+                "Capital of France?",
+                QuestionType.OpenText,
+                "Paris",
+                []),
+            QuestionType.Order => new QuestionDraft(
+                questionId,
+                "Put the steps in order.",
+                QuestionType.Order,
+                string.Empty,
+                [
+                    new ChoiceDraft(firstId, "Select the sky", false),
+                    new ChoiceDraft(secondId, "Choose the sky layer", false),
+                    new ChoiceDraft(thirdId, "Choose Invert", false)
+                ]),
+            QuestionType.Matching => new QuestionDraft(
+                questionId,
+                "Match each term to its meaning.",
+                QuestionType.Matching,
+                string.Empty,
+                [
+                    new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
+                    new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
+                    new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                ])
+        };
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Coverage",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [question]));
+
+        var draft = await drafts.GetById(id);
+        return (taking, draft.Code);
     }
 
     private static async Task<(

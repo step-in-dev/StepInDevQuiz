@@ -36,11 +36,12 @@ public sealed class QuizTakingService : IQuizTakingService
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
+        var canonical = StudentContent.BuildCanonicalQuestions(quiz);
         return new StudentTestDocument(
             quiz.Id.ToString(),
-            StudentContentRevision.Compute(quiz),
+            StudentContentRevision.Compute(canonical),
             StudentTitle(quiz.Title),
-            quiz.Questions.OrderBy(question => question.Order).Select(ToStudentQuestion).ToList());
+            StudentContent.ForDelivery(canonical, quiz));
     }
 
     public async Task<QuizGrade> Grade(string code, QuizSubmission submission, CancellationToken cancellationToken = default)
@@ -100,75 +101,6 @@ public sealed class QuizTakingService : IQuizTakingService
     private static string StudentTitle(string title)
     {
         return string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
-    }
-
-    private static StudentQuestion ToStudentQuestion(Question question)
-    {
-        return new StudentQuestion(
-            question.Id.ToString(),
-            question.Prompt,
-            ToStudentType(question.Type),
-            ToStudentChoices(question),
-            ToStudentTerms(question));
-    }
-
-    private static List<string> ToStudentTerms(Question question)
-    {
-        if (question.Type != QuestionType.Matching)
-        {
-            return [];
-        }
-
-        return question.Choices
-            .OrderBy(choice => choice.Order)
-            .Select(choice => choice.Text)
-            .ToList();
-    }
-
-    private static List<StudentChoice> ToStudentChoices(Question question)
-    {
-        var choices = question.Choices
-            .OrderBy(choice => choice.Order)
-            .Select(choice => new StudentChoice(
-                choice.Id.ToString(),
-                question.Type == QuestionType.Matching ? choice.Match : choice.Text))
-            .ToList();
-
-        if (question.Type is not (QuestionType.Order or QuestionType.Matching))
-        {
-            return choices;
-        }
-
-        Shuffle(choices);
-        if (choices.Select(choice => choice.Id).SequenceEqual(
-                question.Choices.OrderBy(choice => choice.Order).Select(choice => choice.Id.ToString())))
-        {
-            (choices[0], choices[1]) = (choices[1], choices[0]);
-        }
-
-        return choices;
-    }
-
-    private static void Shuffle(List<StudentChoice> choices)
-    {
-        for (var index = choices.Count - 1; index > 0; index--)
-        {
-            var swapIndex = Random.Shared.Next(index + 1);
-            (choices[index], choices[swapIndex]) = (choices[swapIndex], choices[index]);
-        }
-    }
-
-    private static string ToStudentType(QuestionType type)
-    {
-        return type switch
-        {
-            QuestionType.SingleChoice => SingleChoiceType,
-            QuestionType.MultipleChoice => MultipleChoiceType,
-            QuestionType.OpenText => OpenTextType,
-            QuestionType.Order => OrderType,
-            QuestionType.Matching => MatchingType,
-            _ => throw new InvalidQuizException($"Неподдерживаемый тип вопроса «{type}».")
-        };
     }
 
     private static bool GradeQuestion(Question question, SubmittedAnswer? answer)
