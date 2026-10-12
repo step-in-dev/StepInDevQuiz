@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
@@ -65,6 +66,10 @@ public partial class MainViewModel : ViewModelBase
     public partial string? HostError { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfigureFirewallCommand))]
+    public partial bool IsConfiguringFirewall { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]
     public partial decimal? Port { get; set; }
 
@@ -84,6 +89,8 @@ public partial class MainViewModel : ViewModelBase
         !IsInitializing && !string.IsNullOrWhiteSpace(InitializationError);
 
     public bool HasHostError => !string.IsNullOrWhiteSpace(HostError);
+
+    public bool IsWindowsFirewallAvailable { get; } = OperatingSystem.IsWindows();
 
     private static readonly string AppVersion =
         typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -443,6 +450,62 @@ public partial class MainViewModel : ViewModelBase
         return await window.ShowDialog<bool>(owner);
     }
 
+    public static async Task ShowMessageAsync(string title, string message)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        var window = new MessageWindow
+        {
+            Title = title,
+            Message = message
+        };
+        await window.ShowDialog(owner);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanConfigureFirewall))]
+    private async Task ConfigureFirewallAsync()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        await ConfigureWindowsFirewallAsync();
+    }
+
+    [SupportedOSPlatform("windows")]
+    private async Task ConfigureWindowsFirewallAsync()
+    {
+        IsConfiguringFirewall = true;
+        try
+        {
+            var exePath = Environment.ProcessPath ?? string.Empty;
+            var elevatedRunner = new WindowsElevatedProcessRunner();
+            var result = await Task.Run(() => WindowsFirewall.Configure(exePath, elevatedRunner));
+
+            var message = result switch
+            {
+                FirewallConfigResult.Success =>
+                    "Теперь StepInDev Quiz сможет принимать подключения с других устройств в локальной сети, в том числе в сетях, которые Windows считает общедоступными.",
+                FirewallConfigResult.Cancelled =>
+                    "Чтобы изменить брандмауэр, нужны права администратора.",
+                FirewallConfigResult.ExeNotFound =>
+                    $"Исполняемый файл не найден:\n{exePath}",
+                _ => "Не удалось обновить правила брандмауэра."
+            };
+
+            await ShowMessageAsync("Брандмауэр Windows", message);
+        }
+        finally
+        {
+            IsConfiguringFirewall = false;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanStartServer))]
     private async Task StartServerAsync()
     {
@@ -572,6 +635,9 @@ public partial class MainViewModel : ViewModelBase
 
     private bool CanUseSelectedUrl() =>
         IsServerRunning && !string.IsNullOrWhiteSpace(SelectedUrl);
+
+    private bool CanConfigureFirewall() =>
+        IsWindowsFirewallAvailable && !IsConfiguringFirewall;
 
     private async Task LoadPortAsync()
     {

@@ -22,6 +22,14 @@
 
     <Panel Background="{StaticResource AppCanvasBrush}">
         <DockPanel IsEnabled="{Binding !IsInitializing}">
+            <Menu DockPanel.Dock="Top"
+                  IsVisible="{Binding IsWindowsFirewallAvailable}">
+                <MenuItem Header="Настройки">
+                    <MenuItem Header="Настроить брандмауэр Windows"
+                              Command="{Binding ConfigureFirewallCommand}" />
+                </MenuItem>
+            </Menu>
+
             <StackPanel DockPanel.Dock="Top"
                         Orientation="Horizontal"
                         Margin="16,12"
