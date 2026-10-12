@@ -251,12 +251,17 @@ fieldset {
 label {
   display: flex;
   gap: 0.65rem;
-  align-items: flex-start;
+  align-items: center;
   cursor: pointer;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
+}
+
+label > input {
+  flex-shrink: 0;
+  margin: 0;
 }
 
 label:hover {
