@@ -101,7 +101,12 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
 
 function readStoredAnswers(key: string, document: TestDocument): AnswerMap {
   try {
-    const raw = localStorage.getItem(key);
+    const storage = sessionStore();
+    if (!storage) {
+      return {};
+    }
+
+    const raw = storage.getItem(key);
     if (!raw) {
       return {};
     }
@@ -127,6 +132,11 @@ function readStoredAnswers(key: string, document: TestDocument): AnswerMap {
 
 function writeStoredAnswers(key: string, document: TestDocument, answers: AnswerMap): void {
   try {
+    const storage = sessionStore();
+    if (!storage) {
+      return;
+    }
+
     const payload: Record<string, { type: string; value: AnswerValue }> = {};
     for (const question of document.questions) {
       const value = answers[question.id];
@@ -137,9 +147,17 @@ function writeStoredAnswers(key: string, document: TestDocument, answers: Answer
       payload[question.id] = { type: question.type, value };
     }
 
-    localStorage.setItem(key, JSON.stringify(payload));
+    storage.setItem(key, JSON.stringify(payload));
   } catch {
     // file:// storage can be unavailable; taking the test still works in memory.
+  }
+}
+
+function sessionStore(): Storage | null {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
   }
 }
 
