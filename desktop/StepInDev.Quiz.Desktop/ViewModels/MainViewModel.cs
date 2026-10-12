@@ -540,7 +540,6 @@ public partial class MainViewModel : ViewModelBase
         {
             IsBusy = false;
             OnPropertyChanged(nameof(IsPortEnabled));
-            NotifyHostDependentCommandsChanged();
         }
     }
 
@@ -568,7 +567,6 @@ public partial class MainViewModel : ViewModelBase
         {
             IsBusy = false;
             OnPropertyChanged(nameof(IsPortEnabled));
-            NotifyHostDependentCommandsChanged();
         }
     }
 
@@ -619,13 +617,7 @@ public partial class MainViewModel : ViewModelBase
         _ = PersistPortDebouncedAsync(NormalizePort(value));
     }
 
-    partial void OnIsServerRunningChanged(bool value)
-    {
-        OnPropertyChanged(nameof(IsPortEnabled));
-        NotifyHostDependentCommandsChanged();
-    }
-
-    partial void OnSelectedUrlChanged(string? value) => NotifyHostDependentCommandsChanged();
+    partial void OnIsServerRunningChanged(bool value) => OnPropertyChanged(nameof(IsPortEnabled));
 
     private bool CanStartServer() =>
         _webServer is not null && !IsServerRunning && !IsBusy && !IsInitializing && Port is not null;
@@ -729,14 +721,6 @@ public partial class MainViewModel : ViewModelBase
 
         var value = (int)port.Value;
         return new UiPreferences(UiPreferences.DefaultTreePaneWidth, value).Normalized().Port;
-    }
-
-    private void NotifyHostDependentCommandsChanged()
-    {
-        if (CurrentPage is QuizWorkspaceViewModel workspace)
-        {
-            workspace.NotifyHostDependentCommandsChanged();
-        }
     }
 
     /// <summary>

@@ -68,8 +68,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
-    [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CopyQuizUrlCommand))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
@@ -79,8 +77,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
     public event EventHandler? TitleChanged;
-
-    public event EventHandler? ReadinessChanged;
 
     public event EventHandler? QuestionAdded;
 
@@ -113,7 +109,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void RefreshReadiness()
     {
         ReadinessIssues = QuizDraftReadiness.Evaluate(ToDraft());
-        ReadinessChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task PersistDebouncedAsync()
@@ -360,12 +355,6 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
-    public void NotifyHostDependentCommandsChanged()
-    {
-        TakeInBrowserCommand.NotifyCanExecuteChanged();
-        CopyQuizUrlCommand.NotifyCanExecuteChanged();
-    }
-
     [RelayCommand]
     private async Task CopyCodeAsync()
     {
@@ -379,7 +368,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         _workspace.Status = "Код скопирован.";
     }
 
-    [RelayCommand(CanExecute = nameof(CanShareQuizLink))]
+    [RelayCommand]
     private async Task CopyQuizUrlAsync()
     {
         if (!TryBuildTakeUrl(out var url))
@@ -397,7 +386,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         _workspace.Status = "Адрес скопирован.";
     }
 
-    [RelayCommand(CanExecute = nameof(CanShareQuizLink))]
+    [RelayCommand]
     private async Task TakeInBrowserAsync()
     {
         if (!TryBuildTakeUrl(out var url))
@@ -419,6 +408,14 @@ public partial class QuizEditorViewModel : ViewModelBase
     [RelayCommand]
     private async Task RegenerateCodeAsync()
     {
+        var confirmed = await MainViewModel.ConfirmAsync(
+            "Сменить код",
+            "Адрес теста изменится. Старая ссылка перестанет работать. Продолжить?");
+        if (!confirmed)
+        {
+            return;
+        }
+
         try
         {
             await SaveQuietAsync();
@@ -432,18 +429,12 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
-    private bool CanShareQuizLink() =>
-        IsReady
-        && _shell.IsServerRunning
-        && !string.IsNullOrWhiteSpace(_shell.SelectedUrl)
-        && !string.IsNullOrWhiteSpace(Code);
-
     private bool TryBuildTakeUrl(out string url)
     {
         url = string.Empty;
-        if (!_shell.IsServerRunning || string.IsNullOrWhiteSpace(_shell.SelectedUrl))
+        if (string.IsNullOrWhiteSpace(_shell.SelectedUrl))
         {
-            _workspace.Status = "Локальный сервер не запущен.";
+            _workspace.Status = "Нет адреса для теста.";
             return false;
         }
 

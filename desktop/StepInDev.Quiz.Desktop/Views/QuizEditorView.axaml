@@ -117,7 +117,6 @@
                                       Height="16" />
                         </Button>
                         <Button ToolTip.Tip="Копировать адрес"
-                                ToolTip.ShowOnDisabled="True"
                                 Classes="icon"
                                 Command="{Binding CopyQuizUrlCommand}">
                             <PathIcon Data="{StaticResource LinkIcon}"
@@ -125,7 +124,6 @@
                                       Height="16" />
                         </Button>
                         <Button ToolTip.Tip="Открыть в браузере"
-                                ToolTip.ShowOnDisabled="True"
                                 Classes="icon"
                                 Command="{Binding TakeInBrowserCommand}">
                             <PathIcon Data="{StaticResource OpenInBrowserIcon}"

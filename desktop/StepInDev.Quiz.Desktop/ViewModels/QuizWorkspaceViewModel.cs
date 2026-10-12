@@ -113,7 +113,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged -= OnEditorTitleChanged;
-                _selectedEditor.ReadinessChanged -= OnEditorReadinessChanged;
             }
 
             _selectedEditor = value;
@@ -122,7 +121,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
-                _selectedEditor.ReadinessChanged += OnEditorReadinessChanged;
                 _selectedEditor.NotifyPasteAvailabilityChanged();
             }
         }
@@ -274,11 +272,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
-
-    private void OnEditorReadinessChanged(object? sender, EventArgs e)
-    {
-        SelectedEditor?.NotifyHostDependentCommandsChanged();
-    }
 
     private void SyncSelectedNodeTitle()
     {
@@ -523,11 +516,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         {
             Status = ex.Message;
         }
-    }
-
-    public void NotifyHostDependentCommandsChanged()
-    {
-        SelectedEditor?.NotifyHostDependentCommandsChanged();
     }
 
     private bool CanRenameFolder() => IsSingleFolderSelected;
