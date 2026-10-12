@@ -36,8 +36,9 @@ internal static class StudentPages
                     margin: 0;
                     min-height: 100vh;
                     display: grid;
-                    place-items: center;
-                    padding: 1.25rem;
+                    justify-items: center;
+                    align-content: start;
+                    padding: clamp(2.5rem, 12vh, 6rem) 1.25rem 1.25rem;
                     color: var(--ink);
                     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
                     background-color: #c5d8cf;
