@@ -26,7 +26,7 @@ describe('offline HTML compile', () => {
   });
 
   it('fills the page with the player background color', () => {
-    expect(html).toMatch(/html,\s*body\s*\{[^}]*background:\s*#f3f6f9/);
+    expect(html).toMatch(/html,\s*body\s*\{[^}]*background:\s*#f7f4ee/);
   });
 
   it('mounts the custom element and embeds JSON', () => {

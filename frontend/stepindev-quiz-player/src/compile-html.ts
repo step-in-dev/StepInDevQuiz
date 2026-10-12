@@ -17,8 +17,14 @@ export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Q
     <style>
       html, body {
         margin: 0;
+        min-height: 100%;
+        background: #f7f4ee;
+      }
+      html {
+        height: 100%;
+      }
+      body {
         min-height: 100vh;
-        background: #f3f6f9;
       }
     </style>
   </head>
