@@ -29,15 +29,20 @@ public sealed class StudentHostController : ControllerBase
     [HttpPost("join")]
     public async Task<IActionResult> Join([FromForm] string? code, CancellationToken cancellationToken)
     {
-        var normalized = QuizCode.TryNormalize(code);
+        var entered = code?.Trim() ?? string.Empty;
+        var normalized = QuizCode.TryNormalize(entered);
         if (normalized is null)
         {
-            return Content(StudentPages.Index("Введите код из 6 символов."), "text/html; charset=utf-8");
+            return Content(
+                StudentPages.Index("Введите код из 6 символов.", entered),
+                "text/html; charset=utf-8");
         }
 
         if (!await _taking.ExistsByCode(normalized, cancellationToken))
         {
-            return Content(StudentPages.Index("Тест с таким кодом не найден."), "text/html; charset=utf-8");
+            return Content(
+                StudentPages.Index("Тест с таким кодом не найден.", normalized),
+                "text/html; charset=utf-8");
         }
 
         return Redirect($"/take/{normalized}");
@@ -49,7 +54,9 @@ public sealed class StudentHostController : ControllerBase
         var normalized = QuizCode.TryNormalize(code);
         if (normalized is null)
         {
-            return Content(StudentPages.Index("Введите код из 6 символов."), "text/html; charset=utf-8");
+            return Content(
+                StudentPages.Index("Введите код из 6 символов.", code?.Trim()),
+                "text/html; charset=utf-8");
         }
 
         return Content(StudentPages.Take(normalized, PlayerScriptVersion()), "text/html; charset=utf-8");

@@ -4,13 +4,16 @@ namespace StepInDev.Quiz.Hosting.StudentHost;
 
 internal static class StudentPages
 {
-    public static string Index(string? error = null)
+    public static string Index(string? error = null, string? code = null)
     {
         var errorHtml = string.IsNullOrWhiteSpace(error)
             ? string.Empty
             : $"""
               <p class="error">{HtmlEncoder.Default.Encode(error)}</p>
               """;
+        var codeValue = string.IsNullOrEmpty(code)
+            ? string.Empty
+            : HtmlEncoder.Default.Encode(code);
 
         return
             $$"""
@@ -126,7 +129,7 @@ internal static class StudentPages
                   {{errorHtml}}
                   <form method="post" action="/join">
                     <label for="code">Код теста</label>
-                    <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="6" />
+                    <input id="code" name="code" type="text" value="{{codeValue}}" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="6" autofocus />
                     <button type="submit">Открыть</button>
                   </form>
                 </main>

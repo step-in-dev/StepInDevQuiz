@@ -183,6 +183,7 @@ public sealed class QuizTakingApiTests
 
         Assert.That(home, Does.Contain("action=\"/join\""));
         Assert.That(home, Does.Contain("name=\"code\""));
+        Assert.That(home, Does.Contain("autofocus"));
         Assert.That(home, Does.Not.Contain("/take/"));
     }
 
@@ -219,6 +220,27 @@ public sealed class QuizTakingApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(body, Does.Contain("class=\"error\""));
         Assert.That(body, Does.Contain("action=\"/join\""));
+        Assert.That(body, Does.Contain("value=\"ZZZZZZ\""));
+        Assert.That(body, Does.Contain("autofocus"));
+    }
+
+    [Test]
+    public async Task Join_InvalidCode_KeepsEnteredValue()
+    {
+        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", "ab")]));
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(body, Does.Contain("class=\"error\""));
+        Assert.That(body, Does.Contain("value=\"ab\""));
+        Assert.That(body, Does.Contain("autofocus"));
     }
 
     [Test]
