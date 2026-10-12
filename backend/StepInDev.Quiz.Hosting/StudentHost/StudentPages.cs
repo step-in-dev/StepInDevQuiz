@@ -54,7 +54,7 @@ internal static class StudentPages
                   .card {
                     width: min(28rem, 100%);
                     padding: 2rem 1.75rem 1.75rem;
-                    border-radius: 20px;
+                    border-radius: 0.45rem;
                     background: var(--card);
                     box-shadow:
                       0 1px 2px rgba(18, 40, 60, 0.04),
@@ -93,7 +93,7 @@ internal static class StudentPages
                     text-transform: uppercase;
                     padding: 0.7rem 0.85rem;
                     border: 1px solid var(--line);
-                    border-radius: 10px;
+                    border-radius: 0.35rem;
                     background: #fff;
                     color: var(--ink);
                     outline: none;
@@ -104,12 +104,14 @@ internal static class StudentPages
                     box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.18);
                   }
                   button {
-                    margin-top: 0.9rem;
+                    display: block;
+                    width: fit-content;
+                    margin: 0.9rem 0 0 auto;
                     padding: 0.65rem 1.2rem;
                     font-size: 1rem;
                     font-weight: 600;
                     border: 0;
-                    border-radius: 10px;
+                    border-radius: 0.35rem;
                     background: var(--accent);
                     color: #fff;
                     cursor: pointer;
