@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Desktop;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -427,7 +428,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            _workspace.Status = ex.Message;
+            _workspace.Status = ExceptionText.Format(ex);
         }
     }
 

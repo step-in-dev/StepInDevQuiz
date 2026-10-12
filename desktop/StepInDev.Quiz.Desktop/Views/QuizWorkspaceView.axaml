@@ -24,6 +24,9 @@
                     Classes="primary"
                     Command="{Binding ImportPackageCommand}" />
             <TextBlock Text="{Binding Status}"
+                       ToolTip.Tip="{Binding Status}"
+                       TextTrimming="CharacterEllipsis"
+                       MaxWidth="520"
                        VerticalAlignment="Center" />
         </StackPanel>
 
