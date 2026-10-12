@@ -58,6 +58,9 @@
                                 <MenuItem Header="Открыть в браузере"
                                           Command="{Binding TakeInBrowserCommand}"
                                           IsVisible="{Binding IsSingleQuizSelected}" />
+                                <MenuItem Header="Копировать адрес"
+                                          Command="{Binding CopyQuizUrlCommand}"
+                                          IsVisible="{Binding IsSingleQuizSelected}" />
                                 <MenuItem Header="Экспорт"
                                           Command="{Binding ExportPackageCommand}" />
                                 <MenuItem Header="Удалить"

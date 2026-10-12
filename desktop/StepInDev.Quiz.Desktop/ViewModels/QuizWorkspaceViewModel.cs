@@ -1,5 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -73,6 +76,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyQuizUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportPackageCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
 
@@ -120,6 +124,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             _selectedEditor = value;
             OnPropertyChanged();
             TakeInBrowserCommand.NotifyCanExecuteChanged();
+            CopyQuizUrlCommand.NotifyCanExecuteChanged();
 
             if (_selectedEditor is not null)
             {
@@ -277,8 +282,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
 
-    private void OnEditorReadinessChanged(object? sender, EventArgs e) =>
+    private void OnEditorReadinessChanged(object? sender, EventArgs e)
+    {
         TakeInBrowserCommand.NotifyCanExecuteChanged();
+        CopyQuizUrlCommand.NotifyCanExecuteChanged();
+    }
 
     private void SyncSelectedNodeTitle()
     {
@@ -525,8 +533,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
-    public void NotifyHostDependentCommandsChanged() =>
+    public void NotifyHostDependentCommandsChanged()
+    {
         TakeInBrowserCommand.NotifyCanExecuteChanged();
+        CopyQuizUrlCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanTakeInBrowser))]
     private async Task TakeInBrowserAsync()
@@ -554,6 +565,32 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanTakeInBrowser))]
+    private async Task CopyQuizUrlAsync()
+    {
+        if (GetSingleSelectedQuiz() is not QuizNodeViewModel quiz)
+        {
+            return;
+        }
+
+        if (!_shell.IsServerRunning || string.IsNullOrWhiteSpace(_shell.SelectedUrl))
+        {
+            Status = "Локальный сервер не запущен.";
+            return;
+        }
+
+        var url = $"{_shell.SelectedUrl.TrimEnd('/')}/take/{quiz.Id}";
+        var owner = GetOwnerWindow();
+        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(url);
+        Status = string.Empty;
+    }
+
     private bool CanRenameFolder() => IsSingleFolderSelected;
 
     private void NotifySelectionDependentCommandsChanged()
@@ -562,6 +599,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsSingleQuizSelected));
         RenameFolderCommand.NotifyCanExecuteChanged();
         TakeInBrowserCommand.NotifyCanExecuteChanged();
+        CopyQuizUrlCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanDeleteSelected()
@@ -884,6 +922,13 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
 
         return null;
+    }
+
+    private static Window? GetOwnerWindow()
+    {
+        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow
+            : null;
     }
 
     private sealed class DebounceGate
