@@ -6,7 +6,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizTakingService : IQuizTakingService
 {
-    public const int StudentDocumentVersion = 1;
     public const string SingleChoiceType = "single-choice";
     public const string MultipleChoiceType = "multiple-choice";
     public const string OpenTextType = "open-text";
@@ -39,7 +38,7 @@ public sealed class QuizTakingService : IQuizTakingService
 
         return new StudentTestDocument(
             quiz.Id.ToString(),
-            StudentDocumentVersion,
+            StudentContentRevision.Compute(quiz),
             StudentTitle(quiz.Title),
             quiz.Questions.OrderBy(question => question.Order).Select(ToStudentQuestion).ToList());
     }

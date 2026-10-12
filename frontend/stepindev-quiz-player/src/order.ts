@@ -7,8 +7,8 @@ export interface Presentation {
   choiceIdsByQuestion: Record<string, string[]>;
 }
 
-export function orderStorageKey(document: Pick<TestDocument, 'id' | 'version'>): string {
-  return `stepindev.player.order:${document.id}:${document.version}`;
+export function orderStorageKey(document: Pick<TestDocument, 'id' | 'contentRevision'>): string {
+  return `stepindev.player.order:${document.id}:${document.contentRevision}`;
 }
 
 export function identityPresentation(document: TestDocument): Presentation {

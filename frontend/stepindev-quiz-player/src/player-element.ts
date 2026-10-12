@@ -49,7 +49,7 @@ export class StepindevPlayerElement extends HTMLElement {
         return;
       }
 
-      const storageKey = `stepindev.player.answers:${document.id}:${document.version}`;
+      const storageKey = `stepindev.player.answers:${document.id}:${document.contentRevision}`;
       const answers = readStoredAnswers(storageKey, document);
       const presentation = resolvePresentation(document);
       const src = this.getAttribute('src');

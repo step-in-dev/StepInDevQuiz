@@ -31,7 +31,7 @@ public sealed class QuizTakingServiceTests
         var document = await service.GetStudentDocument(code);
 
         Assert.That(document.Id, Is.EqualTo(id.ToString()));
-        Assert.That(document.Version, Is.EqualTo(QuizTakingService.StudentDocumentVersion));
+        Assert.That(document.ContentRevision, Does.Match("^[0-9a-f]{64}$"));
         Assert.That(document.Title, Is.EqualTo("Classroom check"));
         Assert.That(document.Questions, Has.Count.EqualTo(3));
 
@@ -161,6 +161,129 @@ public sealed class QuizTakingServiceTests
         Assert.That(await taking.ExistsByCode(draft.Code.ToLowerInvariant()), Is.True);
         Assert.That(await taking.ExistsByCode("ZZZZZZ"), Is.False);
         Assert.That(await taking.ExistsByCode("bad"), Is.False);
+    }
+
+    [Test]
+    public async Task GetStudentDocument_ContentRevision_StableAcrossShuffledFetches()
+    {
+        var (taking, code, _, _, _, _, _) = await SeedOrderQuiz();
+
+        var first = await taking.GetStudentDocument(code);
+        var second = await taking.GetStudentDocument(code);
+
+        Assert.That(first.ContentRevision, Does.Match("^[0-9a-f]{64}$"));
+        Assert.That(second.ContentRevision, Is.EqualTo(first.ContentRevision));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_ContentRevision_ChangesWhenPromptChanges()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        var questionId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "What is 2 + 2?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "4", true),
+                        new ChoiceDraft(wrongId, "5", false)
+                    ])
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+        var before = await taking.GetStudentDocument(code);
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            code,
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "What is 2 + 3?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "4", true),
+                        new ChoiceDraft(wrongId, "5", false)
+                    ])
+            ]));
+        var after = await taking.GetStudentDocument(code);
+
+        Assert.That(after.ContentRevision, Is.Not.EqualTo(before.ContentRevision));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_ContentRevision_IgnoresAnswerKeyOnlyChanges()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        var singleId = Guid.NewGuid();
+        var openId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    singleId,
+                    "What is 2 + 2?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "4", true),
+                        new ChoiceDraft(wrongId, "5", false)
+                    ]),
+                new QuestionDraft(openId, "Capital of France?", QuestionType.OpenText, "Paris", [])
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+        var before = await taking.GetStudentDocument(code);
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            code,
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    singleId,
+                    "What is 2 + 2?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "4", false),
+                        new ChoiceDraft(wrongId, "5", true)
+                    ]),
+                new QuestionDraft(openId, "Capital of France?", QuestionType.OpenText, "Lyon", [])
+            ]));
+        var after = await taking.GetStudentDocument(code);
+
+        Assert.That(after.ContentRevision, Is.EqualTo(before.ContentRevision));
     }
 
     [Test]

@@ -2,7 +2,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record StudentTestDocument(
     string Id,
-    int Version,
+    string ContentRevision,
     string Title,
     IReadOnlyList<StudentQuestion> Questions);
 

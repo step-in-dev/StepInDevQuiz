@@ -188,7 +188,7 @@ describe('stepindev-player', () => {
   it('does not restore a leftover choice id into an open-text question', async () => {
     seedOpenTextFirst();
     sessionStorage.setItem(
-      `stepindev.player.answers:${mixed.id}:${mixed.version}`,
+      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
       JSON.stringify({ [openTextQuestion.id]: 'df078ab3-0219-4f0f-af6a-d981e2e9912d' }),
     );
 
@@ -205,7 +205,7 @@ describe('stepindev-player', () => {
   it('restores a typed open-text answer', async () => {
     seedOpenTextFirst();
     sessionStorage.setItem(
-      `stepindev.player.answers:${mixed.id}:${mixed.version}`,
+      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
       JSON.stringify({ [openTextQuestion.id]: { type: 'open-text', value: 'Paris' } }),
     );
 
@@ -361,7 +361,9 @@ describe('stepindev-player', () => {
     expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
     expect(
-      JSON.parse(sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!),
+      JSON.parse(
+        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
+      ),
     ).toEqual({
       'q-order': { type: 'order', value: ['a', 'b', 'c'] },
     });
@@ -441,7 +443,9 @@ describe('stepindev-player', () => {
     expect(first.style.position).toBe('');
     expect(stepIds(player)).toEqual(['b', 'a', 'c']);
     expect(
-      JSON.parse(sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.version}`)!),
+      JSON.parse(
+        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
+      ),
     ).toEqual({
       'q-order': { type: 'order', value: ['b', 'a', 'c'] },
     });
@@ -454,7 +458,7 @@ describe('stepindev-player', () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     sessionStorage.setItem(
-      `stepindev.player.answers:${quiz.id}:${quiz.version}`,
+      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
       JSON.stringify({ 'q-order': { type: 'order', value: ['c', 'a', 'b'] } }),
     );
 
@@ -467,7 +471,7 @@ describe('stepindev-player', () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     sessionStorage.setItem(
-      `stepindev.player.answers:${quiz.id}:${quiz.version}`,
+      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
       JSON.stringify({ 'q-order': { type: 'order', value: ['a', 'b'] } }),
     );
 
@@ -485,7 +489,7 @@ describe('stepindev-player', () => {
     expect(matchingPoolIds(player)).toEqual(['a', 'b', 'c']);
     expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
     expect(
-      sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`),
+      sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.contentRevision}`),
     ).toBeNull();
   });
 
@@ -505,7 +509,9 @@ describe('stepindev-player', () => {
     );
     expect(
       JSON.parse(
-        sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!,
+        sessionStorage.getItem(
+          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+        )!,
       ),
     ).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
@@ -515,7 +521,7 @@ describe('stepindev-player', () => {
   it('restores a partial matching answer', async () => {
     seedOrder(matching);
     sessionStorage.setItem(
-      `stepindev.player.answers:${matching.id}:${matching.version}`,
+      `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
       JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', 'c'] } }),
     );
 
@@ -548,7 +554,9 @@ describe('stepindev-player', () => {
     expect(matchingPoolIds(player)).toEqual(['b', 'c']);
     expect(
       JSON.parse(
-        sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.version}`)!,
+        sessionStorage.getItem(
+          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+        )!,
       ),
     ).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
@@ -848,7 +856,7 @@ const matchingDocumentJson = matchingJson;
 
 const orderDocumentJson = {
   id: 'order-quiz',
-  version: 1,
+  contentRevision: 'test-revision',
   title: 'Order',
   questions: [
     {
