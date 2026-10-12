@@ -21,42 +21,114 @@ internal static class StudentPages
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>StepInDev Quiz</title>
                 <style>
-                  body { font-family: system-ui, sans-serif; max-width: 28rem; margin: 1.5rem auto; padding: 0 1rem; color: #12202b; }
-                  h1 { font-size: 1.5rem; }
-                  label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+                  :root {
+                    --ink: #12202b;
+                    --muted: #5a6b7a;
+                    --line: #c5d0da;
+                    --accent: #2b6cb0;
+                    --accent-hover: #245a96;
+                    --error: #c62828;
+                    --card: #ffffff;
+                  }
+                  * { box-sizing: border-box; }
+                  html, body { height: 100%; }
+                  body {
+                    margin: 0;
+                    min-height: 100vh;
+                    display: grid;
+                    place-items: center;
+                    padding: 1.25rem;
+                    color: var(--ink);
+                    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+                    background-color: #c5d8cf;
+                    background-image:
+                      radial-gradient(rgba(255, 255, 255, 0.55) 1.1px, transparent 1.1px),
+                      linear-gradient(135deg, #c8dcc8 0%, #b7d4e8 55%, #a9cce3 100%);
+                    background-size: 18px 18px, auto;
+                    background-position: 0 0, 0 0;
+                  }
+                  .card {
+                    width: min(28rem, 100%);
+                    padding: 2rem 1.75rem 1.75rem;
+                    border-radius: 20px;
+                    background: var(--card);
+                    box-shadow:
+                      0 1px 2px rgba(18, 40, 60, 0.04),
+                      0 18px 50px rgba(18, 40, 60, 0.14);
+                  }
+                  h1 {
+                    margin: 0 0 0.5rem;
+                    font-size: 1.65rem;
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                    text-align: center;
+                  }
+                  .hint {
+                    margin: 0 0 1.35rem;
+                    color: var(--muted);
+                    font-size: 0.98rem;
+                    line-height: 1.45;
+                    text-align: center;
+                  }
+                  .error {
+                    margin: -0.5rem 0 1rem;
+                    color: var(--error);
+                    font-size: 0.95rem;
+                    text-align: center;
+                  }
+                  label {
+                    display: block;
+                    margin-bottom: 0.4rem;
+                    font-weight: 600;
+                    font-size: 0.95rem;
+                  }
                   input[type="text"] {
                     width: 100%;
-                    box-sizing: border-box;
                     font-size: 1.25rem;
                     letter-spacing: 0.12em;
                     text-transform: uppercase;
-                    padding: 0.6rem 0.75rem;
-                    border: 1px solid #9aabba;
-                    border-radius: 8px;
+                    padding: 0.7rem 0.85rem;
+                    border: 1px solid var(--line);
+                    border-radius: 10px;
+                    background: #fff;
+                    color: var(--ink);
+                    outline: none;
+                    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                  }
+                  input[type="text"]:focus {
+                    border-color: var(--accent);
+                    box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.18);
                   }
                   button {
-                    margin-top: 0.75rem;
-                    padding: 0.55rem 1rem;
+                    margin-top: 0.9rem;
+                    padding: 0.65rem 1.2rem;
                     font-size: 1rem;
+                    font-weight: 600;
                     border: 0;
-                    border-radius: 8px;
-                    background: #185fa5;
+                    border-radius: 10px;
+                    background: var(--accent);
                     color: #fff;
                     cursor: pointer;
+                    transition: background-color 0.15s ease;
                   }
-                  .error { color: #c62828; }
-                  .hint { color: #5a6b7a; font-size: 0.95rem; }
+                  button:hover { background: var(--accent-hover); }
+                  button:focus-visible {
+                    outline: 3px solid rgba(43, 108, 176, 0.35);
+                    outline-offset: 2px;
+                  }
                 </style>
               </head>
               <body>
-                <h1>StepInDev Quiz</h1>
-                <p class="hint">Введите код теста, который дал учитель.</p>
-                {{errorHtml}}
-                <form method="post" action="/join">
-                  <label for="code">Код теста</label>
-                  <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="6" />
-                  <button type="submit">Открыть</button>
-                </form>
+                <main class="card">
+                  <h1>StepInDev Quiz</h1>
+                  <p class="hint">Введите код теста, который дал учитель.</p>
+                  {{errorHtml}}
+                  <form method="post" action="/join">
+                    <label for="code">Код теста</label>
+                    <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="6" />
+                    <button type="submit">Открыть</button>
+                  </form>
+                </main>
               </body>
             </html>
             """;
