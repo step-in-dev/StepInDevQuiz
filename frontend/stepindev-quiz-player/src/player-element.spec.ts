@@ -454,6 +454,38 @@ describe('stepindev-player', () => {
     );
   });
 
+  it('starts an order drag from inline code inside a step', async () => {
+    const quiz = parseTestDocument({
+      ...orderDocumentJson,
+      questions: [
+        {
+          ...orderDocumentJson.questions[0]!,
+          choices: [
+            { id: 'a', text: 'Read the number: `num = int(input())`' },
+            { id: 'b', text: 'Print the digit: `print(d)`' },
+            { id: 'c', text: 'Discard the last digit: `num = num // 10`' },
+          ],
+        },
+      ],
+    });
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step code') instanceof HTMLElement);
+
+    const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+    const code = first.querySelector('code');
+    if (!(code instanceof HTMLElement)) {
+      throw new Error('Expected inline code in the first step.');
+    }
+
+    stubStackedRects(player);
+    dispatchPointer(code, 'pointerdown', 20);
+    dispatchPointer(code, 'pointermove', 25);
+    expect(first.classList.contains('is-dragging')).toBe(true);
+    dispatchPointer(code, 'pointerup', 25);
+    expect(first.classList.contains('is-dragging')).toBe(false);
+  });
+
   it('restores a saved order permutation', async () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);

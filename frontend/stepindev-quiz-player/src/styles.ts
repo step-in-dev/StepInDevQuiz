@@ -167,12 +167,6 @@ fieldset {
   pointer-events: none;
 }
 
-.step pre,
-.step code {
-  touch-action: auto;
-  user-select: text;
-}
-
 .step-rail {
   display: flex;
   align-items: center;
@@ -370,12 +364,6 @@ button:disabled {
   border-radius: 0.65rem;
   background: #eef3f7;
   pointer-events: none;
-}
-
-.match-meaning pre,
-.match-meaning code {
-  touch-action: auto;
-  user-select: text;
 }
 
 select,

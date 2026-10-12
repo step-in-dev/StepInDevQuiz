@@ -468,7 +468,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
     }
 
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('pre, code')) {
+    if (!(target instanceof Element)) {
       return;
     }
 
@@ -848,7 +848,7 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
     }
 
     const target = event.target;
-    if (!(target instanceof Element) || target.closest('pre, code')) {
+    if (!(target instanceof Element)) {
       return;
     }
 
