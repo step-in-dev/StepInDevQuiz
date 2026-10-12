@@ -65,7 +65,7 @@ Teacher export (later, in Application) injects a published version into `player.
 ```text
 src/
   constants.ts       tag name, placeholder, embed message type
-  document.ts        published-test JSON (formatVersion 1)
+  document.ts        published-test JSON
   session-source.ts  embedded JSON vs HTTP
   player-element.ts  <stepindev-player>
   render.ts          DOM for the take-test UI

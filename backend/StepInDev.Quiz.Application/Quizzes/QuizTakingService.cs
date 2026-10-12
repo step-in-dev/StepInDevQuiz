@@ -6,7 +6,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizTakingService : IQuizTakingService
 {
-    public const int StudentDocumentFormatVersion = 1;
     public const int StudentDocumentVersion = 1;
     public const string SingleChoiceType = "single-choice";
     public const string MultipleChoiceType = "multiple-choice";
@@ -39,7 +38,6 @@ public sealed class QuizTakingService : IQuizTakingService
         EnsureReady(quiz);
 
         return new StudentTestDocument(
-            StudentDocumentFormatVersion,
             quiz.Id.ToString(),
             StudentDocumentVersion,
             StudentTitle(quiz.Title),

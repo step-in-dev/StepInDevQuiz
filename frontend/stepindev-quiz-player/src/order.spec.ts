@@ -167,7 +167,6 @@ function withQuestions(document: TestDocument, questions: TestDocument['question
 }
 
 const orderDocument = parseTestDocument({
-  formatVersion: 1,
   id: 'order-quiz',
   version: 1,
   title: 'Order',

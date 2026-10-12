@@ -1,5 +1,3 @@
-export const TEST_DOCUMENT_FORMAT_VERSION = 1;
-
 export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
 
 export interface Choice {
@@ -20,7 +18,6 @@ export interface Question {
  * It is not an interchange file the app reads back.
  */
 export interface TestDocument {
-  formatVersion: typeof TEST_DOCUMENT_FORMAT_VERSION;
   id: string;
   version: number;
   title: string;
@@ -30,12 +27,6 @@ export interface TestDocument {
 export function parseTestDocument(value: unknown): TestDocument {
   if (!isRecord(value)) {
     throw new Error('Документ теста должен быть объектом.');
-  }
-
-  if (value.formatVersion !== TEST_DOCUMENT_FORMAT_VERSION) {
-    throw new Error(
-      `Неподдерживаемый formatVersion документа теста: ${String(value.formatVersion)}.`,
-    );
   }
 
   if (typeof value.id !== 'string' || value.id.length === 0) {
@@ -55,7 +46,6 @@ export function parseTestDocument(value: unknown): TestDocument {
   }
 
   return {
-    formatVersion: TEST_DOCUMENT_FORMAT_VERSION,
     id: value.id,
     version: value.version,
     title: value.title,

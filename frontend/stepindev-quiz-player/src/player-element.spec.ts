@@ -847,7 +847,6 @@ function assignMatchingFromPool(player: HTMLElement, id: string, downs: number):
 const matchingDocumentJson = matchingJson;
 
 const orderDocumentJson = {
-  formatVersion: 1,
   id: 'order-quiz',
   version: 1,
   title: 'Order',

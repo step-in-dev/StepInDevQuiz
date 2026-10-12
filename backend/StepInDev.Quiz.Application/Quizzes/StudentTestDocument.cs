@@ -1,7 +1,6 @@
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record StudentTestDocument(
-    int FormatVersion,
     string Id,
     int Version,
     string Title,

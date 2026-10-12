@@ -11,10 +11,6 @@ describe('test document', () => {
     const parsed = parseTestDocument(JSON.parse(serializeTestDocument(sample)));
     expect(parsed).toEqual(sample);
   });
-
-  it('rejects an unknown format version', () => {
-    expect(() => parseTestDocument({ ...sample, formatVersion: 2 })).toThrow(/formatVersion/);
-  });
 });
 
 describe('offline HTML compile', () => {

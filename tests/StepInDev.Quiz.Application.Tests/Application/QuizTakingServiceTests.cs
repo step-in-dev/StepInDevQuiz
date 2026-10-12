@@ -30,7 +30,6 @@ public sealed class QuizTakingServiceTests
 
         var document = await service.GetStudentDocument(code);
 
-        Assert.That(document.FormatVersion, Is.EqualTo(QuizTakingService.StudentDocumentFormatVersion));
         Assert.That(document.Id, Is.EqualTo(id.ToString()));
         Assert.That(document.Version, Is.EqualTo(QuizTakingService.StudentDocumentVersion));
         Assert.That(document.Title, Is.EqualTo("Classroom check"));
