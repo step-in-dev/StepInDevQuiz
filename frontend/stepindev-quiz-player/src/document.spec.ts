@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import { parseTestDocument } from './document';
+import {
+  firstSampleQuestion,
+  matching,
+  matchingDocumentJson,
+  mixed,
+  openTextQuestion,
+  orderDocumentJson,
+  sample,
+} from './test/player-harness';
+
+describe('parseTestDocument', () => {
+  it('accepts multiple-choice and open-text questions', () => {
+    expect(mixed.questions.map((question) => question.type)).toEqual([
+      'single-choice',
+      'multiple-choice',
+      'open-text',
+    ]);
+    expect(openTextQuestion.choices).toEqual([]);
+  });
+
+  it('accepts order questions with at least three steps', () => {
+    const document = parseTestDocument(orderDocumentJson);
+    expect(document.questions[0]?.type).toBe('order');
+    expect(document.questions[0]?.choices).toHaveLength(3);
+  });
+
+  it('rejects order questions with fewer than three steps', () => {
+    expect(() =>
+      parseTestDocument({
+        ...orderDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Put the steps in order.',
+            type: 'order',
+            choices: [
+              { id: 'a', text: 'First' },
+              { id: 'b', text: 'Second' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/не меньше трёх вариантов/);
+  });
+
+  it('accepts matching questions with three to five pairs', () => {
+    expect(matching.questions[0]?.type).toBe('matching');
+    expect(matching.questions[0]?.terms).toEqual([
+      'photosynthesis',
+      'respiration',
+      'transpiration',
+    ]);
+    expect(matching.questions[0]?.choices).toHaveLength(3);
+  });
+
+  it('rejects matching questions with fewer than three pairs', () => {
+    expect(() =>
+      parseTestDocument({
+        ...matchingDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Match each term to its meaning.',
+            type: 'matching',
+            terms: ['one', 'two'],
+            choices: [
+              { id: 'a', text: '1' },
+              { id: 'b', text: '2' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/не меньше трёх пар/);
+  });
+
+  it('rejects matching questions with more than five pairs', () => {
+    expect(() =>
+      parseTestDocument({
+        ...matchingDocumentJson,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Match each term to its meaning.',
+            type: 'matching',
+            terms: ['one', 'two', 'three', 'four', 'five', 'six'],
+            choices: [
+              { id: 'a', text: '1' },
+              { id: 'b', text: '2' },
+              { id: 'c', text: '3' },
+              { id: 'd', text: '4' },
+              { id: 'e', text: '5' },
+              { id: 'f', text: '6' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/не больше пяти пар/);
+  });
+
+  it('rejects terms on choice questions', () => {
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [
+          {
+            ...firstSampleQuestion,
+            terms: ['not for this type'],
+          },
+        ],
+      }),
+    ).toThrow(/не должен содержать термины/);
+  });
+
+  it('rejects choices on open-text questions', () => {
+    expect(() =>
+      parseTestDocument({
+        ...mixed,
+        questions: [
+          {
+            id: 'q',
+            prompt: 'Name?',
+            type: 'open-text',
+            choices: [
+              { id: 'a', text: 'A' },
+              { id: 'b', text: 'B' },
+            ],
+          },
+        ],
+      }),
+    ).toThrow(/не должен содержать варианты/);
+  });
+});

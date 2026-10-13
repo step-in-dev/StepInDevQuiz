@@ -1,0 +1,214 @@
+import matchingJson from '../../fixtures/matching-document.json';
+import mixedJson from '../../fixtures/mixed-document.json';
+import sampleJson from '../../fixtures/sample-document.json';
+import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
+import { parseTestDocument, type TestDocument } from '../document';
+import { identityPresentation, orderStorageKey } from '../order';
+
+export const sample = parseTestDocument(sampleJson);
+export const mixed = parseTestDocument(mixedJson);
+export const matching = parseTestDocument(matchingJson);
+export const firstSampleQuestion = sample.questions[0]!;
+export const secondSampleQuestion = sample.questions[1]!;
+export const firstSampleChoice = firstSampleQuestion.choices[1]!;
+export const openTextQuestion = mixed.questions[2]!;
+
+export const matchingDocumentJson = matchingJson;
+
+export const orderDocumentJson = {
+  id: 'order-quiz',
+  contentRevision: 'test-revision',
+  title: 'Order',
+  questions: [
+    {
+      id: 'q-order',
+      prompt: 'Put the steps in order.',
+      type: 'order',
+      choices: [
+        { id: 'a', text: 'Select the sky' },
+        { id: 'b', text: 'Choose the sky layer' },
+        { id: 'c', text: 'Choose Invert' },
+      ],
+    },
+  ],
+};
+
+export function clearPlayerDom(): void {
+  document.body.innerHTML = '';
+  localStorage.clear();
+  sessionStorage.clear();
+}
+
+export async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (predicate()) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+
+  throw new Error('Timed out waiting for player to render.');
+}
+
+export function matchingSlotIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('.match-slot') ?? [])].map(
+    (slot) => slot.querySelector<HTMLElement>('[data-choice-id]')?.dataset.choiceId ?? '',
+  );
+}
+
+export function matchingPoolIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('.match-pool [data-choice-id]') ?? [])].map(
+    (card) => (card as HTMLElement).dataset.choiceId ?? '',
+  );
+}
+
+export function matchingMeaning(player: HTMLElement, id: string): HTMLElement {
+  const card = player.shadowRoot?.querySelector(`[data-choice-id="${id}"]`);
+  if (!(card instanceof HTMLElement)) {
+    throw new Error(`Expected meaning ${id}.`);
+  }
+
+  return card;
+}
+
+export function assignMatchingFromPool(player: HTMLElement, id: string, downs: number): void {
+  const card = matchingMeaning(player, id);
+  card.focus();
+  for (let step = 0; step < downs; step += 1) {
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  }
+}
+
+export function stepIds(player: HTMLElement): string[] {
+  return [...(player.shadowRoot?.querySelectorAll('[data-step-id]') ?? [])].map(
+    (row) => (row as HTMLElement).dataset.stepId ?? '',
+  );
+}
+
+export function stubStackedRects(player: HTMLElement): void {
+  const list = player.shadowRoot?.querySelector('.steps');
+  if (!(list instanceof HTMLElement)) {
+    throw new Error('Expected an order list.');
+  }
+
+  const height = 40;
+  const gap = 10;
+  const stackedRect = (index: number) => {
+    const top = index * (height + gap);
+    return {
+      x: 0,
+      y: top,
+      top,
+      bottom: top + height,
+      left: 0,
+      right: 100,
+      width: 100,
+      height,
+      toJSON() {
+        return {};
+      },
+    };
+  };
+
+  Object.defineProperty(list, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => stackedRect(0),
+  });
+
+  for (const row of list.querySelectorAll('.step')) {
+    Object.defineProperty(row, 'getBoundingClientRect', {
+      configurable: true,
+      value() {
+        const dragged = list.querySelector('.step.is-dragging');
+        const inFlow = [...list.children].filter((child) => child !== dragged);
+        const index = inFlow.indexOf(this as HTMLElement);
+        return stackedRect(index < 0 ? 0 : index);
+      },
+    });
+  }
+}
+
+export function stubMatchingRects(player: HTMLElement): void {
+  const list = player.shadowRoot?.querySelector('.matches');
+  const pool = player.shadowRoot?.querySelector('.match-pool');
+  if (!(list instanceof HTMLElement) || !(pool instanceof HTMLElement)) {
+    throw new Error('Expected a matching board.');
+  }
+
+  const box = (left: number, top: number, width: number, height: number) => ({
+    x: left,
+    y: top,
+    top,
+    bottom: top + height,
+    left,
+    right: left + width,
+    width,
+    height,
+    toJSON() {
+      return {};
+    },
+  });
+
+  Object.defineProperty(list, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => box(0, 0, 220, 220),
+  });
+  Object.defineProperty(pool, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => box(0, 160, 220, 60),
+  });
+  [...list.querySelectorAll('.match-slot')].forEach((slot, index) => {
+    Object.defineProperty(slot, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => box(120, index * 50, 100, 40),
+    });
+  });
+}
+
+export function dispatchPointer(
+  target: EventTarget,
+  type: string,
+  clientY: number,
+  clientX = 0,
+): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId: 1,
+      button: 0,
+      clientX,
+      clientY,
+    }),
+  );
+}
+
+export function seedOrder(document: TestDocument): void {
+  sessionStorage.setItem(orderStorageKey(document), JSON.stringify(identityPresentation(document)));
+}
+
+export function seedOpenTextFirst(): void {
+  const identity = identityPresentation(mixed);
+  sessionStorage.setItem(
+    orderStorageKey(mixed),
+    JSON.stringify({
+      questionIds: [
+        openTextQuestion.id,
+        ...identity.questionIds.filter((id) => id !== openTextQuestion.id),
+      ],
+      choiceIdsByQuestion: identity.choiceIdsByQuestion,
+    }),
+  );
+}
+
+export function mountEmbedded(document: TestDocument): HTMLElement {
+  const payload = window.document.createElement('script');
+  payload.type = 'application/json';
+  payload.id = TEST_DOCUMENT_SCRIPT_ID;
+  payload.textContent = JSON.stringify(document);
+
+  const player = window.document.createElement(PLAYER_TAG);
+  window.document.body.append(payload, player);
+  return player;
+}

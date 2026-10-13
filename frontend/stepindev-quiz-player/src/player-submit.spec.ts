@@ -1,0 +1,208 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
+import { definePlayerElement } from './player-element';
+import {
+  clearPlayerDom,
+  firstSampleChoice,
+  firstSampleQuestion,
+  mixed,
+  openTextQuestion,
+  sample,
+  secondSampleQuestion,
+  seedOpenTextFirst,
+  seedOrder,
+  waitFor,
+} from './test/player-harness';
+
+definePlayerElement();
+
+describe('stepindev-player submit', () => {
+  afterEach(clearPlayerDom);
+
+  it('keeps submit local when the document is embedded', async () => {
+    const payload = document.createElement('script');
+    payload.type = 'application/json';
+    payload.id = TEST_DOCUMENT_SCRIPT_ID;
+    payload.textContent = JSON.stringify(sample);
+
+    const player = document.createElement(PLAYER_TAG);
+    document.body.append(payload, player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+    player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+    await waitFor(() =>
+      (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes(
+        'не отправляет результаты',
+      ),
+    );
+  });
+
+  it('posts answers and shows the score', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/quizzes/sample/submit');
+        const body = JSON.parse(String(init.body)) as {
+          answers: Array<{ questionId: string; choiceIds?: string[] }>;
+        };
+        expect(body.answers.map((answer) => answer.questionId)).toEqual([
+          firstSampleQuestion.id,
+          secondSampleQuestion.id,
+        ]);
+        expect(body.answers[0]?.choiceIds).toEqual([firstSampleChoice.id]);
+        return new Response(
+          JSON.stringify({
+            correct: 1,
+            total: 2,
+            questions: [
+              { questionId: firstSampleQuestion.id, isCorrect: true },
+              { questionId: secondSampleQuestion.id, isCorrect: false },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe('/api/quizzes/sample');
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const firstChoice = player.shadowRoot?.querySelector(
+        `input[value="${firstSampleChoice.id}"]`,
+      );
+      expect(firstChoice).toBeInstanceOf(HTMLInputElement);
+      (firstChoice as HTMLInputElement).checked = true;
+      firstChoice?.dispatchEvent(new Event('change', { bubbles: true }));
+
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 2.',
+      );
+      expect(
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${firstSampleQuestion.id}"]`)
+          ?.classList.contains('correct'),
+      ).toBe(true);
+
+      (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+      expect(
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)
+          ?.classList.contains('incorrect'),
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('posts open-text answers as text fields', async () => {
+    seedOpenTextFirst();
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/mixed');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/quizzes/mixed/submit');
+        const body = JSON.parse(String(init.body)) as {
+          answers: Array<{ questionId: string; text?: string; choiceIds?: string[] }>;
+        };
+        const openText = body.answers.find((answer) => answer.questionId === openTextQuestion.id);
+        expect(openText).toEqual({ questionId: openTextQuestion.id, text: 'Paris' });
+        expect(openText).not.toHaveProperty('choiceIds');
+        expect(
+          body.answers
+            .filter((answer) => answer.questionId !== openTextQuestion.id)
+            .every((answer) => Array.isArray(answer.choiceIds)),
+        ).toBe(true);
+        return new Response(
+          JSON.stringify({
+            correct: 1,
+            total: 3,
+            questions: mixed.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: question.id === openTextQuestion.id,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe('/api/quizzes/mixed');
+      return new Response(JSON.stringify(mixed), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+      );
+
+      const input = player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement;
+      input.value = 'Paris';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 3.',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('shows a submit error and re-enables the button', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        return new Response('boom', { status: 500 });
+      }
+
+      expect(String(input)).toBe('/api/quizzes/sample');
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+      await waitFor(
+        () =>
+          player.shadowRoot?.querySelector('.status.error')?.textContent ===
+          'Не удалось отправить ответы (500).',
+      );
+      expect(submit.disabled).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

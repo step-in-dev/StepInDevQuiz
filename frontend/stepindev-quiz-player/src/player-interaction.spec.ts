@@ -1,0 +1,325 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { PLAYER_TAG } from './constants';
+import { parseTestDocument } from './document';
+import { definePlayerElement } from './player-element';
+import {
+  assignMatchingFromPool,
+  clearPlayerDom,
+  dispatchPointer,
+  matching,
+  matchingMeaning,
+  matchingPoolIds,
+  matchingSlotIds,
+  mountEmbedded,
+  orderDocumentJson,
+  seedOrder,
+  stepIds,
+  stubMatchingRects,
+  stubStackedRects,
+  waitFor,
+} from './test/player-harness';
+
+definePlayerElement();
+
+describe('stepindev-player interaction', () => {
+  afterEach(clearPlayerDom);
+
+  it('seeds an order question with the displayed step order', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+
+    expect(stepIds(player)).toEqual(['a', 'b', 'c']);
+    expect(player.shadowRoot?.querySelector('.step-grip')?.textContent).toBe('⠿');
+    expect(player.shadowRoot?.querySelector('.step-position')).toBeNull();
+    expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
+    expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
+    expect(
+      JSON.parse(
+        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
+      ),
+    ).toEqual({
+      'q-order': { type: 'order', value: ['a', 'b', 'c'] },
+    });
+  });
+
+  it('moves an order step down with the keyboard and submits that permutation', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/order');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { answers: Array<{ choiceIds?: string[] }> };
+        expect(body.answers[0]?.choiceIds).toEqual(['b', 'a', 'c']);
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 1,
+            questions: [{ questionId: 'q-order', isCorrect: false }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(String(input)).toBe('/api/quizzes/order');
+      return new Response(JSON.stringify(quiz), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+      const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(stepIds(player)).toEqual(['b', 'a', 'c']);
+      expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+        'Select the sky, позиция 2 из 3',
+      );
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(() =>
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('Результат:'),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('reorders an order step before the drag reaches the next row midpoint', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+
+    const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+    stubStackedRects(player);
+    dispatchPointer(first, 'pointerdown', 20);
+    dispatchPointer(first, 'pointermove', 25);
+    expect(first.classList.contains('is-dragging')).toBe(true);
+    expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeInstanceOf(HTMLElement);
+    expect(first.style.position).toBe('absolute');
+    dispatchPointer(first, 'pointermove', 55);
+    expect(first.getAttribute('aria-posinset')).toBe('2');
+    expect(
+      player.shadowRoot?.querySelector('[data-step-id="b"]')?.getAttribute('aria-posinset'),
+    ).toBe('1');
+    dispatchPointer(first, 'pointermove', 48);
+    expect(first.getAttribute('aria-posinset')).toBe('2');
+    dispatchPointer(first, 'pointerup', 80);
+
+    expect(player.shadowRoot?.querySelector('.step-placeholder')).toBeNull();
+    expect(first.classList.contains('is-dragging')).toBe(false);
+    expect(first.style.position).toBe('');
+    expect(stepIds(player)).toEqual(['b', 'a', 'c']);
+    expect(
+      JSON.parse(
+        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
+      ),
+    ).toEqual({
+      'q-order': { type: 'order', value: ['b', 'a', 'c'] },
+    });
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Select the sky, позиция 2 из 3',
+    );
+  });
+
+  it('starts an order drag from inline code inside a step', async () => {
+    const quiz = parseTestDocument({
+      ...orderDocumentJson,
+      questions: [
+        {
+          ...orderDocumentJson.questions[0]!,
+          choices: [
+            { id: 'a', text: 'Read the number: `num = int(input())`' },
+            { id: 'b', text: 'Print the digit: `print(d)`' },
+            { id: 'c', text: 'Discard the last digit: `num = num // 10`' },
+          ],
+        },
+      ],
+    });
+    seedOrder(quiz);
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step code') instanceof HTMLElement);
+
+    const first = player.shadowRoot?.querySelector('.step') as HTMLElement;
+    const code = first.querySelector('code');
+    if (!(code instanceof HTMLElement)) {
+      throw new Error('Expected inline code in the first step.');
+    }
+
+    stubStackedRects(player);
+    dispatchPointer(code, 'pointerdown', 20);
+    dispatchPointer(code, 'pointermove', 25);
+    expect(first.classList.contains('is-dragging')).toBe(true);
+    dispatchPointer(code, 'pointerup', 25);
+    expect(first.classList.contains('is-dragging')).toBe(false);
+  });
+
+  it('restores a saved order permutation', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    sessionStorage.setItem(
+      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
+      JSON.stringify({ 'q-order': { type: 'order', value: ['c', 'a', 'b'] } }),
+    );
+
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+    expect(stepIds(player)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('does not restore a partial order answer', async () => {
+    const quiz = parseTestDocument(orderDocumentJson);
+    seedOrder(quiz);
+    sessionStorage.setItem(
+      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
+      JSON.stringify({ 'q-order': { type: 'order', value: ['a', 'b'] } }),
+    );
+
+    const player = mountEmbedded(quiz);
+    await waitFor(() => player.shadowRoot?.querySelector('.step') instanceof HTMLElement);
+    expect(stepIds(player)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('does not seed a matching answer', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    expect(matchingSlotIds(player)).toEqual(['', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['a', 'b', 'c']);
+    expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
+    expect(
+      sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.contentRevision}`),
+    ).toBeNull();
+  });
+
+  it('moves a pool meaning onto the first term with the keyboard', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    card.focus();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+
+    expect(matchingSlotIds(player)).toEqual(['a', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c']);
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'plants make food from light, сопоставлено с photosynthesis',
+    );
+    expect(
+      JSON.parse(
+        sessionStorage.getItem(
+          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+        )!,
+      ),
+    ).toEqual({
+      'q-match': { type: 'matching', value: ['a', '', ''] },
+    });
+  });
+
+  it('restores a partial matching answer', async () => {
+    seedOrder(matching);
+    sessionStorage.setItem(
+      `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+      JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', 'c'] } }),
+    );
+
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+    expect(matchingSlotIds(player)).toEqual(['a', '', 'c']);
+    expect(matchingPoolIds(player)).toEqual(['b']);
+  });
+
+  it('drops a pool meaning onto the first term', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 180, 20);
+    dispatchPointer(card, 'pointermove', 170, 20);
+    expect(card.classList.contains('is-dragging')).toBe(true);
+    expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeInstanceOf(HTMLElement);
+    dispatchPointer(card, 'pointermove', 20, 150);
+    expect(
+      player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
+    ).toBe(true);
+    dispatchPointer(card, 'pointerup', 20, 150);
+
+    expect(player.shadowRoot?.querySelector('.match-placeholder')).toBeNull();
+    expect(card.classList.contains('is-dragging')).toBe(false);
+    expect(matchingSlotIds(player)).toEqual(['a', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c']);
+    expect(
+      JSON.parse(
+        sessionStorage.getItem(
+          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+        )!,
+      ),
+    ).toEqual({
+      'q-match': { type: 'matching', value: ['a', '', ''] },
+    });
+    expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'plants make food from light, сопоставлено с photosynthesis',
+    );
+  });
+
+  it('submits matching meaning ids in term order', async () => {
+    seedOrder(matching);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/matching');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { answers: Array<{ choiceIds?: string[] }> };
+        expect(body.answers[0]?.choiceIds).toEqual(['a', 'b', 'c']);
+        return new Response(
+          JSON.stringify({
+            correct: 1,
+            total: 1,
+            questions: [{ questionId: 'q-match', isCorrect: true }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(String(input)).toBe('/api/quizzes/matching');
+      return new Response(JSON.stringify(matching), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+      assignMatchingFromPool(player, 'c', 3);
+      assignMatchingFromPool(player, 'b', 2);
+      assignMatchingFromPool(player, 'a', 1);
+      expect(matchingSlotIds(player)).toEqual(['a', 'b', 'c']);
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(() =>
+        (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes(
+          'Результат: 1 из 1',
+        ),
+      );
+      expect(
+        player.shadowRoot
+          ?.querySelector(`[data-question-id="${matching.questions[0]!.id}"]`)
+          ?.classList.contains('correct'),
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

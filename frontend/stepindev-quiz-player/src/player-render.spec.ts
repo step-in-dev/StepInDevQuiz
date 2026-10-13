@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { definePlayerElement } from './player-element';
+import {
+  clearPlayerDom,
+  firstSampleChoice,
+  firstSampleQuestion,
+  mixed,
+  mountEmbedded,
+  openTextQuestion,
+  sample,
+  secondSampleQuestion,
+  seedOpenTextFirst,
+  seedOrder,
+  waitFor,
+} from './test/player-harness';
+
+definePlayerElement();
+
+describe('stepindev-player render', () => {
+  afterEach(clearPlayerDom);
+
+  it('renders an embedded document one question at a time', async () => {
+    seedOrder(sample);
+    const player = mountEmbedded(sample);
+
+    await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+
+    const root = player.shadowRoot!;
+    expect(root.querySelectorAll('fieldset')).toHaveLength(1);
+    expect(root.querySelector('.progress')?.textContent).toBe('Вопрос 1 из 2');
+    expect((root.querySelector('.previous') as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect((root.querySelector('.next') as HTMLButtonElement | null)?.disabled).toBe(false);
+    expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Отправить');
+  });
+
+  it('keeps line breaks in the prompt', async () => {
+    const multiline = {
+      ...sample,
+      questions: [{ ...firstSampleQuestion, prompt: 'Read this:\n2 + 2' }, secondSampleQuestion],
+    };
+    seedOrder(multiline);
+    const player = mountEmbedded(multiline);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt') instanceof HTMLParagraphElement,
+    );
+
+    expect(player.shadowRoot?.querySelector('.prompt')?.textContent).toBe('Read this:\n2 + 2');
+    expect(player.shadowRoot?.querySelector('style')?.textContent).toContain('pre-wrap');
+  });
+
+  it('renders a fenced program in a pre tag', async () => {
+    const fenced = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: 'Read this:\n```\nprint(2 < 3)\n```\nWhat is printed?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(fenced);
+    const player = mountEmbedded(fenced);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt pre') instanceof HTMLPreElement);
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    expect(prompt).toBeInstanceOf(HTMLDivElement);
+    const code = prompt?.querySelector('code');
+    expect(code?.textContent).toBe('print(2 < 3)');
+    expect(code?.childNodes).toHaveLength(1);
+    expect(code?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.querySelector('b, em, span, print')).toBeNull();
+    expect(
+      [...(prompt?.querySelectorAll('p') ?? [])].map((paragraph) => paragraph.textContent),
+    ).toEqual(['Read this:', 'What is printed?']);
+  });
+
+  it('wraps choice text so inline code stays in one aligned block', async () => {
+    const withInlineChoice = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          choices: [
+            { ...firstSampleQuestion.choices[0]!, text: 'plain option' },
+            {
+              ...firstSampleChoice,
+              text: 'Внутри `draw` будет создаваться новая локальная переменная, и круг не сдвинется',
+            },
+          ],
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withInlineChoice);
+    const player = mountEmbedded(withInlineChoice);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.choice-text code.inline') instanceof HTMLElement,
+    );
+
+    const label = player.shadowRoot
+      ?.querySelector(`input[value="${firstSampleChoice.id}"]`)
+      ?.closest('label');
+    expect(label?.children).toHaveLength(2);
+    const wrapper = label?.children[1];
+    expect(wrapper).toBeInstanceOf(HTMLSpanElement);
+    expect(wrapper?.className).toBe('choice-text');
+    expect(wrapper?.querySelector('code.inline')?.textContent).toBe('draw');
+    expect(wrapper?.textContent).toBe(
+      'Внутри draw будет создаваться новая локальная переменная, и круг не сдвинется',
+    );
+  });
+
+  it('renders inline code in the prompt paragraph', async () => {
+    const inline = {
+      ...sample,
+      questions: [
+        { ...firstSampleQuestion, prompt: 'Run `print(2 < 3)` now.' },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(inline);
+    const player = mountEmbedded(inline);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt code.inline') instanceof HTMLElement,
+    );
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    expect(prompt).toBeInstanceOf(HTMLParagraphElement);
+    const code = prompt?.querySelector('code.inline');
+    expect(code?.textContent).toBe('print(2 < 3)');
+    expect(code?.childNodes).toHaveLength(1);
+    expect(code?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.childNodes[0]).toBeInstanceOf(Text);
+    expect(prompt?.childNodes[0]?.textContent).toBe('Run ');
+    expect(prompt?.childNodes[2]?.textContent).toBe(' now.');
+  });
+
+  it('moves between questions and keeps an earlier answer', async () => {
+    seedOrder(sample);
+    const player = mountEmbedded(sample);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+    const firstChoice = player.shadowRoot?.querySelector(
+      `input[value="${firstSampleChoice.id}"]`,
+    ) as HTMLInputElement;
+    firstChoice.checked = true;
+    firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const root = player.shadowRoot!;
+    (root.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(() => root.querySelector('.progress')?.textContent === 'Вопрос 2 из 2');
+    expect(root.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)).not.toBeNull();
+    expect((root.querySelector('.next') as HTMLButtonElement).disabled).toBe(true);
+
+    (root.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(() => root.querySelector('.progress')?.textContent === 'Вопрос 1 из 2');
+    expect(
+      (root.querySelector(`input[value="${firstSampleChoice.id}"]`) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it('renders radios, checkboxes, and a text field', async () => {
+    seedOrder(mixed);
+    const player = mountEmbedded(mixed);
+
+    await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === mixed.title);
+
+    const root = player.shadowRoot!;
+    expect(root.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+
+    (root.querySelector('.next') as HTMLButtonElement).click();
+    expect(root.querySelectorAll('input[type="checkbox"]')).toHaveLength(3);
+
+    (root.querySelector('.next') as HTMLButtonElement).click();
+    expect(root.querySelectorAll('input[type="text"]')).toHaveLength(1);
+  });
+
+  it('does not restore a leftover choice id into an open-text question', async () => {
+    seedOpenTextFirst();
+    sessionStorage.setItem(
+      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
+      JSON.stringify({ [openTextQuestion.id]: 'df078ab3-0219-4f0f-af6a-d981e2e9912d' }),
+    );
+
+    const player = mountEmbedded(mixed);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
+
+    expect((player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  it('restores a typed open-text answer', async () => {
+    seedOpenTextFirst();
+    sessionStorage.setItem(
+      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
+      JSON.stringify({ [openTextQuestion.id]: { type: 'open-text', value: 'Paris' } }),
+    );
+
+    const player = mountEmbedded(mixed);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
+
+    expect((player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).value).toBe(
+      'Paris',
+    );
+  });
+});
