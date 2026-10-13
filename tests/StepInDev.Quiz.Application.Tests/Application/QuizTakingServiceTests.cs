@@ -189,7 +189,7 @@ public sealed class QuizTakingServiceTests
     private static QuestionType[] AllQuestionTypes() => Enum.GetValues<QuestionType>();
 
     [Test]
-    public async Task GetStudentDocument_ContentRevision_ChangesWhenPromptChanges()
+    public async Task GetStudentDocument_ContentRevision_StableWhenWordingChanges()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
@@ -229,12 +229,68 @@ public sealed class QuizTakingServiceTests
             [
                 new QuestionDraft(
                     questionId,
-                    "What is 2 + 3?",
+                    "What is two plus two?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "four", true),
+                        new ChoiceDraft(wrongId, "five", false)
+                    ])
+            ]));
+        var after = await taking.GetStudentDocument(code);
+
+        Assert.That(after.ContentRevision, Is.EqualTo(before.ContentRevision));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_ContentRevision_ChangesWhenStructureChanges()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = new QuizTakingService(repository);
+        var id = await drafts.Create();
+        var questionId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+        var extraId = Guid.NewGuid();
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "What is 2 + 2?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
                         new ChoiceDraft(correctId, "4", true),
                         new ChoiceDraft(wrongId, "5", false)
+                    ])
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+        var before = await taking.GetStudentDocument(code);
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Classroom check",
+            code,
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "What is 2 + 2?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "4", true),
+                        new ChoiceDraft(wrongId, "5", false),
+                        new ChoiceDraft(extraId, "6", false)
                     ])
             ]));
         var after = await taking.GetStudentDocument(code);

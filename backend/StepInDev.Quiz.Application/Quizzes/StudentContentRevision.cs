@@ -22,8 +22,20 @@ public static class StudentContentRevision
     {
         ArgumentNullException.ThrowIfNull(canonicalQuestions);
 
-        var json = JsonSerializer.Serialize(canonicalQuestions, JsonOptions);
+        var structure = canonicalQuestions
+            .Select(question => new StudentQuestionStructure(
+                question.Id,
+                question.Type,
+                question.Choices.Select(choice => choice.Id).ToList()))
+            .ToList();
+
+        var json = JsonSerializer.Serialize(structure, JsonOptions);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(json));
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
+
+    private sealed record StudentQuestionStructure(
+        string Id,
+        string Type,
+        IReadOnlyList<string> ChoiceIds);
 }
