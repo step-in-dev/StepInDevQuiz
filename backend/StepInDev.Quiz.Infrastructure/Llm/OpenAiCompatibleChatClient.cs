@@ -294,7 +294,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     {
         var options = new ChatCompletionOptions
         {
-            MaxOutputTokenCount = 8192,
+            MaxOutputTokenCount = 16384,
             Temperature = 0.2f
         };
 
