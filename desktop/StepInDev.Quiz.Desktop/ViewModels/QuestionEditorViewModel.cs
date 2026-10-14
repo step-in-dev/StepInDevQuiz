@@ -12,6 +12,7 @@ public sealed record QuestionTypeOption(QuestionType Type, string Label);
 public partial class QuestionEditorViewModel : ViewModelBase
 {
     private bool _attached;
+    private bool _isConstructing;
 
     private QuestionEditorViewModel(
         QuizEditorViewModel editor,
@@ -21,22 +22,20 @@ public partial class QuestionEditorViewModel : ViewModelBase
         string acceptedAnswer,
         IReadOnlyList<ChoiceDraft> choices)
     {
+        _isConstructing = true;
         Editor = editor;
         Id = id;
         GroupName = id.ToString("N");
         Prompt = prompt;
-        if (type != QuestionType.OpenText)
-        {
-            AddChoices(choices);
-        }
-
         Type = type;
-        if (type == QuestionType.OpenText)
-        {
-            AddChoices(choices);
-        }
-
+        AddChoices(choices);
         AcceptedAnswer = acceptedAnswer;
+        _isConstructing = false;
+
+        foreach (var choice in Choices)
+        {
+            choice.NotifyRadioGroupNameChanged();
+        }
     }
 
     internal void Attach()
@@ -254,6 +253,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnTypeChanged(QuestionType value)
     {
+        if (_isConstructing)
+        {
+            return;
+        }
+
         if (value == QuestionType.OpenText)
         {
             Choices.Clear();

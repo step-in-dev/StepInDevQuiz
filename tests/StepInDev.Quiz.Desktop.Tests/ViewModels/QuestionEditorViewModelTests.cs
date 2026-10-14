@@ -21,6 +21,36 @@ public sealed class QuestionEditorViewModelTests
     }
 
     [Test]
+    public void FromDraft_MultipleChoice_KeepsAllCorrectAnswers()
+    {
+        var draft = new QuizDraft(
+            Guid.NewGuid(),
+            "Multi",
+            "AAAA2B",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Which print True?",
+                    QuestionType.MultipleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(Guid.NewGuid(), "abc == abc", true),
+                        new ChoiceDraft(Guid.NewGuid(), "lo in Hello", true),
+                        new ChoiceDraft(Guid.NewGuid(), "xyz in Hello", false),
+                        new ChoiceDraft(Guid.NewGuid(), "abc > xyz", false)
+                    ])
+            ]);
+
+        using var host = new EditorTestHost(draft);
+        var question = host.Editor.Questions[0];
+
+        Assert.That(question.Type, Is.EqualTo(QuestionType.MultipleChoice));
+        Assert.That(question.Choices.Select(choice => choice.IsCorrect), Is.EqualTo([true, true, false, false]));
+    }
+
+    [Test]
     public void Type_OpenText_ClearsChoices()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
