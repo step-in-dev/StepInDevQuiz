@@ -21,7 +21,7 @@
             <Menu DockPanel.Dock="Top"
                   IsVisible="{Binding IsWindowsFirewallAvailable}">
                 <MenuItem Header="Настройки">
-                    <MenuItem Header="Настроить брандмауэр Windows"
+                    <MenuItem Header="Настроить брандмауэр Windows…"
                               Command="{Binding ConfigureFirewallCommand}" />
                 </MenuItem>
             </Menu>
