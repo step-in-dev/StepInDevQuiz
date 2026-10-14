@@ -116,6 +116,29 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task SaveAndLoad_RoundTripsStartWebServerOnLaunch()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(280, 12345, StartWebServerOnLaunch: false));
+            var loadedOff = await ui.Load();
+            Assert.That(loadedOff.StartWebServerOnLaunch, Is.False);
+
+            await store.Save(new UiPreferences(280, 12345, StartWebServerOnLaunch: true));
+            var loadedOn = await ui.Load();
+            Assert.That(loadedOn.StartWebServerOnLaunch, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task Update_PreservesOtherUiFieldsAcrossStoresOnSamePath()
     {
         var path = SettingsPath();
@@ -124,13 +147,14 @@ public sealed class FileAppSettingsStoreTests
 
         try
         {
-            await storeA.Save(new UiPreferences(280, 12345));
+            await storeA.Save(new UiPreferences(280, 12345, StartWebServerOnLaunch: false));
             await storeA.Update(current => current with { TreePaneWidth = 360 });
             await storeB.Update(current => current with { Port = 22222 });
 
             var loaded = await ((IUiPreferencesStore)storeA).Load();
             Assert.That(loaded.TreePaneWidth, Is.EqualTo(360));
             Assert.That(loaded.Port, Is.EqualTo(22222));
+            Assert.That(loaded.StartWebServerOnLaunch, Is.False);
         }
         finally
         {
@@ -159,6 +183,36 @@ public sealed class FileAppSettingsStoreTests
 
             Assert.That(loaded.TreePaneWidth, Is.EqualTo(300));
             Assert.That(loaded.Port, Is.EqualTo(UiPreferences.DefaultPort));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingStartWebServerOnLaunch_FallsBackToDefault()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "ui": {
+                "treePaneWidth": 300,
+                "port": 12345
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(300));
+            Assert.That(loaded.Port, Is.EqualTo(12345));
+            Assert.That(loaded.StartWebServerOnLaunch, Is.EqualTo(UiPreferences.DefaultStartWebServerOnLaunch));
         }
         finally
         {

@@ -18,11 +18,15 @@
 
     <Panel Background="{StaticResource AppCanvasBrush}">
         <DockPanel IsEnabled="{Binding !IsInitializing}">
-            <Menu DockPanel.Dock="Top"
-                  IsVisible="{Binding IsWindowsFirewallAvailable}">
+            <Menu DockPanel.Dock="Top">
                 <MenuItem Header="Настройки">
+                    <MenuItem Header="Запускать веб-сервер при старте приложения"
+                              ToggleType="CheckBox"
+                              IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
+                              Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
                     <MenuItem Header="Настроить брандмауэр Windows…"
-                              Command="{Binding ConfigureFirewallCommand}" />
+                              Command="{Binding ConfigureFirewallCommand}"
+                              IsVisible="{Binding IsWindowsFirewallAvailable}" />
                 </MenuItem>
             </Menu>
 

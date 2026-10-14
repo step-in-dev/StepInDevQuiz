@@ -1,6 +1,9 @@
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record UiPreferences(double TreePaneWidth, int Port = 38471)
+public sealed record UiPreferences(
+    double TreePaneWidth,
+    int Port = 38471,
+    bool StartWebServerOnLaunch = true)
 {
     public const double DefaultTreePaneWidth = 280;
 
@@ -14,7 +17,12 @@ public sealed record UiPreferences(double TreePaneWidth, int Port = 38471)
 
     public const int MaxPort = 65535;
 
-    public static UiPreferences Empty { get; } = new(DefaultTreePaneWidth, DefaultPort);
+    public const bool DefaultStartWebServerOnLaunch = true;
+
+    public static UiPreferences Empty { get; } = new(
+        DefaultTreePaneWidth,
+        DefaultPort,
+        DefaultStartWebServerOnLaunch);
 
     public UiPreferences Normalized()
     {
@@ -28,6 +36,7 @@ public sealed record UiPreferences(double TreePaneWidth, int Port = 38471)
 
         return new UiPreferences(
             Math.Clamp(width, MinTreePaneWidth, MaxTreePaneWidth),
-            port);
+            port,
+            StartWebServerOnLaunch);
     }
 }

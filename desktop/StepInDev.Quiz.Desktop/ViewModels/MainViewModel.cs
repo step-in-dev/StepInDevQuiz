@@ -23,6 +23,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly DesktopWebServer? _webServer;
     private readonly DebounceGate _portSave = new();
     private bool _suppressPortSave;
+    private bool _suppressStartWebServerOnLaunchSave;
 
     public MainViewModel()
         : this(null)
@@ -33,6 +34,7 @@ public partial class MainViewModel : ViewModelBase
     {
         _webServer = webServer;
         Port = UiPreferences.DefaultPort;
+        StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
         RebuildUrls();
     }
@@ -74,6 +76,9 @@ public partial class MainViewModel : ViewModelBase
     public partial decimal? Port { get; set; }
 
     [ObservableProperty]
+    public partial bool StartWebServerOnLaunch { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
     public partial string? SelectedUrl { get; set; }
@@ -110,8 +115,12 @@ public partial class MainViewModel : ViewModelBase
             var services = await Task.Run(DesktopComposition.BuildServiceProvider).ConfigureAwait(true);
             onServicesBuilt(services);
             _services = services;
-            await LoadPortAsync().ConfigureAwait(true);
+            await LoadUiPreferencesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
+            if (StartWebServerOnLaunch)
+            {
+                await StartServerAsync().ConfigureAwait(true);
+            }
         }
         catch (Exception ex)
         {
@@ -651,6 +660,22 @@ public partial class MainViewModel : ViewModelBase
         _ = PersistPortDebouncedAsync(NormalizePort(value));
     }
 
+    [RelayCommand]
+    private void ToggleStartWebServerOnLaunch()
+    {
+        StartWebServerOnLaunch = !StartWebServerOnLaunch;
+    }
+
+    partial void OnStartWebServerOnLaunchChanged(bool value)
+    {
+        if (_suppressStartWebServerOnLaunchSave || _services is null)
+        {
+            return;
+        }
+
+        _ = PersistStartWebServerOnLaunchAsync(value);
+    }
+
     partial void OnIsServerRunningChanged(bool value) => OnPropertyChanged(nameof(IsPortEnabled));
 
     private bool CanStartServer() =>
@@ -665,20 +690,37 @@ public partial class MainViewModel : ViewModelBase
     private bool CanConfigureFirewall() =>
         IsWindowsFirewallAvailable && !IsConfiguringFirewall;
 
-    private async Task LoadPortAsync()
+    private async Task LoadUiPreferencesAsync()
     {
         var preferences = await UseUiPreferencesStoreAsync(store => store.Load());
+        var normalized = preferences.Normalized();
         _suppressPortSave = true;
+        _suppressStartWebServerOnLaunchSave = true;
         try
         {
-            Port = preferences.Normalized().Port;
+            Port = normalized.Port;
+            StartWebServerOnLaunch = normalized.StartWebServerOnLaunch;
         }
         finally
         {
             _suppressPortSave = false;
+            _suppressStartWebServerOnLaunchSave = false;
         }
 
         RebuildUrls();
+    }
+
+    private async Task PersistStartWebServerOnLaunchAsync(bool startWebServerOnLaunch)
+    {
+        try
+        {
+            await UseUiPreferencesStoreAsync(store =>
+                store.Update(current => current with { StartWebServerOnLaunch = startWebServerOnLaunch }));
+        }
+        catch (Exception ex)
+        {
+            HostError = ex.Message;
+        }
     }
 
     private async Task PersistPortDebouncedAsync(int port)

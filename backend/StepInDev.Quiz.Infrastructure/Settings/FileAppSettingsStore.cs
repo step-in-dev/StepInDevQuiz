@@ -148,7 +148,8 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
 
         return new UiPreferences(
             stored.TreePaneWidth ?? UiPreferences.DefaultTreePaneWidth,
-            stored.Port ?? UiPreferences.DefaultPort).Normalized();
+            stored.Port ?? UiPreferences.DefaultPort,
+            stored.StartWebServerOnLaunch ?? UiPreferences.DefaultStartWebServerOnLaunch).Normalized();
     }
 
     private void WriteUiPreferences(UiPreferences preferences)
@@ -157,7 +158,8 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         document.Ui = new StoredUiPreferences
         {
             TreePaneWidth = preferences.TreePaneWidth,
-            Port = preferences.Port
+            Port = preferences.Port,
+            StartWebServerOnLaunch = preferences.StartWebServerOnLaunch
         };
         WriteDocument(document);
     }
@@ -213,5 +215,7 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         public double? TreePaneWidth { get; set; }
 
         public int? Port { get; set; }
+
+        public bool? StartWebServerOnLaunch { get; set; }
     }
 }

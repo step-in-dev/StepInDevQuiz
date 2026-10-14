@@ -13,6 +13,24 @@ public sealed class UiPreferencesTests
     }
 
     [Test]
+    public void Empty_UsesDefaultStartWebServerOnLaunch()
+    {
+        Assert.That(UiPreferences.Empty.StartWebServerOnLaunch, Is.True);
+        Assert.That(UiPreferences.DefaultStartWebServerOnLaunch, Is.True);
+    }
+
+    [Test]
+    public void Normalized_KeepsStartWebServerOnLaunch()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            UiPreferences.DefaultPort,
+            StartWebServerOnLaunch: false).Normalized();
+
+        Assert.That(normalized.StartWebServerOnLaunch, Is.False);
+    }
+
+    [Test]
     public void Normalized_KeepsValidPort()
     {
         var normalized = new UiPreferences(UiPreferences.DefaultTreePaneWidth, 12345).Normalized();
