@@ -1,0 +1,199 @@
+using StepInDev.Quiz.Domain.Quizzes;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed class QuizDocxDocumentBuilder
+{
+    private readonly Random _random;
+
+    public QuizDocxDocumentBuilder(Random? random = null)
+    {
+        _random = random ?? Random.Shared;
+    }
+
+    public QuizDocxDocument Build(QuizAggregate quiz)
+    {
+        ArgumentNullException.ThrowIfNull(quiz);
+
+        var questions = quiz.Questions.OrderBy(question => question.Order).ToList();
+        var blocks = new List<QuizDocxQuestionBlock>(questions.Count);
+        var answers = new List<QuizDocxAnswer>(questions.Count);
+
+        for (var index = 0; index < questions.Count; index++)
+        {
+            var number = index + 1;
+            var (block, answer) = BuildQuestion(number, questions[index]);
+            blocks.Add(block);
+            answers.Add(answer);
+        }
+
+        var title = string.IsNullOrWhiteSpace(quiz.Title) ? "Тест" : quiz.Title.Trim();
+        return new QuizDocxDocument(title, blocks, answers);
+    }
+
+    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildQuestion(int number, Question question)
+    {
+        return question.Type switch
+        {
+            QuestionType.SingleChoice => BuildChoiceQuestion(number, question, multi: false),
+            QuestionType.MultipleChoice => BuildChoiceQuestion(number, question, multi: true),
+            QuestionType.OpenText => BuildOpenText(number, question),
+            QuestionType.Order => BuildOrder(number, question),
+            QuestionType.Matching => BuildMatching(number, question),
+            _ => throw new InvalidOperationException($"Unsupported question type «{question.Type}».")
+        };
+    }
+
+    private static (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildChoiceQuestion(
+        int number,
+        Question question,
+        bool multi)
+    {
+        var choices = question.Choices.OrderBy(choice => choice.Order).ToList();
+        var lines = new List<string>();
+        var correctLetters = new List<string>();
+
+        for (var index = 0; index < choices.Count; index++)
+        {
+            var choice = choices[index];
+            lines.AddRange(QuizDocxPlainText.PrefixedLines(
+                QuizDocxLetters.Label(index),
+                QuizDocxPlainText.Normalize(choice.Text)));
+            if (choice.IsCorrect)
+            {
+                correctLetters.Add(QuizDocxLetters.Letter(index).ToString());
+            }
+        }
+
+        string answerText;
+        if (multi)
+        {
+            answerText = string.Join(", ", correctLetters);
+        }
+        else if (correctLetters.Count > 0)
+        {
+            answerText = correctLetters[0];
+        }
+        else
+        {
+            answerText = string.Empty;
+        }
+
+        return (
+            new QuizDocxQuestionBlock(
+                number,
+                PromptLines(question.Prompt),
+                QuizDocxBodyKind.Options,
+                lines,
+                [],
+                []),
+            new QuizDocxAnswer(number, answerText));
+    }
+
+    private static (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOpenText(int number, Question question)
+    {
+        return (
+            new QuizDocxQuestionBlock(
+                number,
+                PromptLines(question.Prompt),
+                QuizDocxBodyKind.OpenBlank,
+                [],
+                [],
+                []),
+            new QuizDocxAnswer(number, QuizDocxPlainText.Normalize(question.AcceptedAnswer)));
+    }
+
+    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOrder(int number, Question question)
+    {
+        var ordered = question.Choices.OrderBy(choice => choice.Order).ToList();
+        var display = ordered.Select(choice => choice.Id).ToList();
+        ShuffleDistinct(display);
+
+        var byId = ordered.ToDictionary(choice => choice.Id);
+        var lines = new List<string>();
+        var letterById = new Dictionary<Guid, char>(display.Count);
+        for (var index = 0; index < display.Count; index++)
+        {
+            var id = display[index];
+            letterById[id] = QuizDocxLetters.Letter(index);
+            lines.AddRange(QuizDocxPlainText.PrefixedLines(
+                QuizDocxLetters.Label(index),
+                QuizDocxPlainText.Normalize(byId[id].Text)));
+        }
+
+        var answer = string.Join(", ", ordered.Select(choice => letterById[choice.Id].ToString()));
+        return (
+            new QuizDocxQuestionBlock(
+                number,
+                PromptLines(question.Prompt),
+                QuizDocxBodyKind.Options,
+                lines,
+                [],
+                []),
+            new QuizDocxAnswer(number, answer));
+    }
+
+    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildMatching(int number, Question question)
+    {
+        var pairs = question.Choices.OrderBy(choice => choice.Order).ToList();
+        var terms = new List<string>(pairs.Count);
+        for (var index = 0; index < pairs.Count; index++)
+        {
+            terms.Add(QuizDocxPlainText.PrefixedText(
+                $"{index + 1}.",
+                QuizDocxPlainText.Normalize(pairs[index].Text)));
+        }
+
+        var meaningIds = pairs.Select(choice => choice.Id).ToList();
+        ShuffleDistinct(meaningIds);
+
+        var byId = pairs.ToDictionary(choice => choice.Id);
+        var meanings = new List<string>(meaningIds.Count);
+        var letterById = new Dictionary<Guid, char>(meaningIds.Count);
+        for (var index = 0; index < meaningIds.Count; index++)
+        {
+            var id = meaningIds[index];
+            letterById[id] = QuizDocxLetters.Letter(index);
+            meanings.Add(QuizDocxPlainText.PrefixedText(
+                QuizDocxLetters.Label(index),
+                QuizDocxPlainText.Normalize(byId[id].Match)));
+        }
+
+        var answerParts = pairs.Select((pair, index) => $"{index + 1} — {letterById[pair.Id]}");
+        var answer = string.Join(", ", answerParts);
+
+        return (
+            new QuizDocxQuestionBlock(
+                number,
+                PromptLines(question.Prompt),
+                QuizDocxBodyKind.MatchingColumns,
+                [],
+                terms,
+                meanings),
+            new QuizDocxAnswer(number, answer));
+    }
+
+    private static IReadOnlyList<string> PromptLines(string prompt) =>
+        QuizDocxPlainText.ToLines(QuizDocxPlainText.Normalize(prompt));
+
+    private void ShuffleDistinct(List<Guid> ids)
+    {
+        if (ids.Count < 2)
+        {
+            return;
+        }
+
+        var original = ids.ToList();
+        for (var index = ids.Count - 1; index > 0; index--)
+        {
+            var swapIndex = _random.Next(index + 1);
+            (ids[index], ids[swapIndex]) = (ids[swapIndex], ids[index]);
+        }
+
+        if (ids.SequenceEqual(original))
+        {
+            (ids[0], ids[1]) = (ids[1], ids[0]);
+        }
+    }
+}

@@ -73,6 +73,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportPackageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ExportDocxCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
 
     public IReadOnlyList<ViewModelBase> SelectedNodes { get; private set; } = [];
@@ -87,6 +88,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         NotifySelectionDependentCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         ExportPackageCommand.NotifyCanExecuteChanged();
+        ExportDocxCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -455,6 +457,34 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanExportDocx))]
+    private async Task ExportDocxAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var quiz = GetSingleSelectedQuiz();
+            if (quiz is null)
+            {
+                return;
+            }
+
+            var path = await MainViewModel.PickSaveDocxPathAsync(SuggestDocxFileName(quiz));
+            if (path is null)
+            {
+                return;
+            }
+
+            var bytes = await _shell.UseDocxExportServiceAsync(service => service.Export(quiz.Id));
+            await File.WriteAllBytesAsync(path, bytes);
+            Status = $"Экспортировано в Word: {quiz.DisplayTitle}";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
+    }
+
     [RelayCommand]
     private async Task ImportPackageAsync()
     {
@@ -525,6 +555,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsSingleFolderSelected));
         OnPropertyChanged(nameof(IsSingleQuizSelected));
         RenameFolderCommand.NotifyCanExecuteChanged();
+        ExportDocxCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanDeleteSelected()
@@ -538,6 +569,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         var (quizIds, folderNames) = ResolveExportSet();
         return quizIds.Count > 0 || folderNames.Count > 0;
     }
+
+    private bool CanExportDocx() => GetSingleSelectedQuiz() is not null;
 
     private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
     {
@@ -679,6 +712,9 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         return "quizzes.sidquiz";
     }
+
+    private static string SuggestDocxFileName(QuizNodeViewModel quiz) =>
+        SanitizeFileName(quiz.DisplayTitle) + ".docx";
 
     private static string SanitizeFileName(string name)
     {

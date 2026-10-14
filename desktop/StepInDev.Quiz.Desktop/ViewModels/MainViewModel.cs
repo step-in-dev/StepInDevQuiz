@@ -307,6 +307,15 @@ public partial class MainViewModel : ViewModelBase
         return await action(service);
     }
 
+    public async Task<T> UseDocxExportServiceAsync<T>(Func<IQuizDocxExportService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizDocxExportService>();
+        return await action(service);
+    }
+
     public static async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
     {
         var owner = GetOwnerWindow();
@@ -325,6 +334,31 @@ public partial class MainViewModel : ViewModelBase
                 new FilePickerFileType("Пакет StepInDev Quiz")
                 {
                     Patterns = ["*.sidquiz"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public static async Task<string?> PickSaveDocxPathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт в Word",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "docx",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Документ Word")
+                {
+                    Patterns = ["*.docx"]
                 }
             ]
         });

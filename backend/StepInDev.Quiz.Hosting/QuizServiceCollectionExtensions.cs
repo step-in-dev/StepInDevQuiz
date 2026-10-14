@@ -26,6 +26,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IQuizDraftService, QuizDraftService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
+        services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();
         services.AddScoped<IQuizTakingService, QuizTakingService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();
         return services;
