@@ -51,7 +51,7 @@ public sealed class QuizDocxDocumentBuilder
         bool multi)
     {
         var choices = question.Choices.OrderBy(choice => choice.Order).ToList();
-        var lines = new List<string>();
+        var lines = new List<QuizDocxLine>();
         var correctLetters = new List<string>();
 
         for (var index = 0; index < choices.Count; index++)
@@ -59,7 +59,7 @@ public sealed class QuizDocxDocumentBuilder
             var choice = choices[index];
             lines.AddRange(QuizDocxPlainText.PrefixedLines(
                 QuizDocxLetters.Label(index),
-                QuizDocxPlainText.Normalize(choice.Text)));
+                choice.Text));
             if (choice.IsCorrect)
             {
                 correctLetters.Add(QuizDocxLetters.Letter(index).ToString());
@@ -88,7 +88,7 @@ public sealed class QuizDocxDocumentBuilder
                 lines,
                 [],
                 []),
-            new QuizDocxAnswer(number, answerText));
+            new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answerText)));
     }
 
     private static (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOpenText(int number, Question question)
@@ -101,7 +101,7 @@ public sealed class QuizDocxDocumentBuilder
                 [],
                 [],
                 []),
-            new QuizDocxAnswer(number, QuizDocxPlainText.Normalize(question.AcceptedAnswer)));
+            new QuizDocxAnswer(number, QuizDocxPlainText.AnswerSegments(question.AcceptedAnswer)));
     }
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOrder(int number, Question question)
@@ -111,7 +111,7 @@ public sealed class QuizDocxDocumentBuilder
         ShuffleDistinct(display);
 
         var byId = ordered.ToDictionary(choice => choice.Id);
-        var lines = new List<string>();
+        var lines = new List<QuizDocxLine>();
         var letterById = new Dictionary<Guid, char>(display.Count);
         for (var index = 0; index < display.Count; index++)
         {
@@ -119,7 +119,7 @@ public sealed class QuizDocxDocumentBuilder
             letterById[id] = QuizDocxLetters.Letter(index);
             lines.AddRange(QuizDocxPlainText.PrefixedLines(
                 QuizDocxLetters.Label(index),
-                QuizDocxPlainText.Normalize(byId[id].Text)));
+                byId[id].Text));
         }
 
         var answer = string.Join(", ", ordered.Select(choice => letterById[choice.Id].ToString()));
@@ -131,33 +131,33 @@ public sealed class QuizDocxDocumentBuilder
                 lines,
                 [],
                 []),
-            new QuizDocxAnswer(number, answer));
+            new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answer)));
     }
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildMatching(int number, Question question)
     {
         var pairs = question.Choices.OrderBy(choice => choice.Order).ToList();
-        var terms = new List<string>(pairs.Count);
+        var terms = new List<QuizDocxLine>(pairs.Count);
         for (var index = 0; index < pairs.Count; index++)
         {
-            terms.Add(QuizDocxPlainText.PrefixedText(
+            terms.Add(QuizDocxPlainText.PrefixedLine(
                 $"{index + 1}.",
-                QuizDocxPlainText.Normalize(pairs[index].Text)));
+                pairs[index].Text));
         }
 
         var meaningIds = pairs.Select(choice => choice.Id).ToList();
         ShuffleDistinct(meaningIds);
 
         var byId = pairs.ToDictionary(choice => choice.Id);
-        var meanings = new List<string>(meaningIds.Count);
+        var meanings = new List<QuizDocxLine>(meaningIds.Count);
         var letterById = new Dictionary<Guid, char>(meaningIds.Count);
         for (var index = 0; index < meaningIds.Count; index++)
         {
             var id = meaningIds[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            meanings.Add(QuizDocxPlainText.PrefixedText(
+            meanings.Add(QuizDocxPlainText.PrefixedLine(
                 QuizDocxLetters.Label(index),
-                QuizDocxPlainText.Normalize(byId[id].Match)));
+                byId[id].Match));
         }
 
         var answerParts = pairs.Select((pair, index) => $"{index + 1} — {letterById[pair.Id]}");
@@ -171,11 +171,11 @@ public sealed class QuizDocxDocumentBuilder
                 [],
                 terms,
                 meanings),
-            new QuizDocxAnswer(number, answer));
+            new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answer)));
     }
 
-    private static IReadOnlyList<string> PromptLines(string prompt) =>
-        QuizDocxPlainText.ToLines(QuizDocxPlainText.Normalize(prompt));
+    private static IReadOnlyList<QuizDocxLine> PromptLines(string prompt) =>
+        QuizDocxPlainText.Parse(prompt);
 
     private void ShuffleDistinct(List<Guid> ids)
     {

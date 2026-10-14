@@ -7,13 +7,24 @@ public sealed record QuizDocxDocument(
 
 public sealed record QuizDocxQuestionBlock(
     int Number,
-    IReadOnlyList<string> PromptLines,
+    IReadOnlyList<QuizDocxLine> PromptLines,
     QuizDocxBodyKind BodyKind,
-    IReadOnlyList<string> OptionLines,
-    IReadOnlyList<string> MatchingTerms,
-    IReadOnlyList<string> MatchingMeanings);
+    IReadOnlyList<QuizDocxLine> OptionLines,
+    IReadOnlyList<QuizDocxLine> MatchingTerms,
+    IReadOnlyList<QuizDocxLine> MatchingMeanings);
 
-public sealed record QuizDocxAnswer(int Number, string Text);
+public sealed record QuizDocxAnswer(int Number, IReadOnlyList<QuizDocxSegment> Segments);
+
+public sealed record QuizDocxLine(IReadOnlyList<QuizDocxSegment> Segments);
+
+public sealed record QuizDocxSegment(QuizDocxSegmentKind Kind, string Text);
+
+public enum QuizDocxSegmentKind
+{
+    Text = 0,
+    InlineCode = 1,
+    CodeLine = 2
+}
 
 public enum QuizDocxBodyKind
 {

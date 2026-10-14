@@ -5,13 +5,6 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 [TestFixture]
 public sealed class QuizDocxPlainTextTests
 {
-    private static readonly string[] FenceBodyLines =
-    [
-        "What does this print?",
-        "a = 2",
-        "print(a + 2)"
-    ];
-
     private static readonly string[] MixedProseLines =
     [
         "Look at this:",
@@ -20,44 +13,60 @@ public sealed class QuizDocxPlainTextTests
         "What is y?"
     ];
 
+    private static readonly string[] BrokenFenceLines = ["broken  fence"];
     private static readonly string[] PrefixedMultiline = ["А. first", "second"];
 
     [Test]
-    public void Normalize_StripsFenceAndKeepsBodyNewlines()
+    public void Parse_Fence_EmitsCodeLinesWithoutMarkers()
     {
-        var input = "What does this print?\n```\na = 2\nprint(a + 2)\n```";
+        var lines = QuizDocxPlainText.Parse("What does this print?\n```\na = 2\nprint(a + 2)\n```");
 
-        var normalized = QuizDocxPlainText.Normalize(input);
-        var lines = QuizDocxPlainText.ToLines(normalized);
-
-        Assert.That(normalized, Does.Not.Contain("```"));
-        Assert.That(lines, Is.EqualTo(FenceBodyLines));
+        Assert.That(lines, Has.Count.EqualTo(3));
+        Assert.That(lines[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "What does this print?")
+        }));
+        Assert.That(lines[1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "a = 2")
+        }));
+        Assert.That(lines[2].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(a + 2)")
+        }));
     }
 
     [Test]
-    public void Normalize_KeepsInlineBackticks()
+    public void Parse_InlineBackticks_BecomeInlineCodeWithoutMarkers()
     {
-        Assert.That(
-            QuizDocxPlainText.Normalize("Use `print(x)` here"),
-            Is.EqualTo("Use `print(x)` here"));
+        var lines = QuizDocxPlainText.Parse("Use `print(x)` here");
+
+        Assert.That(lines, Has.Count.EqualTo(1));
+        Assert.That(lines[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "Use "),
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "print(x)"),
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, " here")
+        }));
     }
 
     [Test]
-    public void Normalize_MixedProseFenceAndTrailingSentence()
+    public void Parse_MixedProseFenceAndTrailingSentence()
     {
-        var input = "Look at this:\n```python\nx = 1\ny = 2\n```\nWhat is y?";
+        var lines = QuizDocxPlainText.Parse("Look at this:\n```python\nx = 1\ny = 2\n```\nWhat is y?");
 
-        var lines = QuizDocxPlainText.ToLines(QuizDocxPlainText.Normalize(input));
-
-        Assert.That(lines, Is.EqualTo(MixedProseLines));
+        Assert.That(FlattenLines(lines), Is.EqualTo(MixedProseLines));
+        Assert.That(lines[1].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(lines[2].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(lines[3].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.Text));
     }
 
     [Test]
-    public void Normalize_RemovesUnmatchedFenceMarkers()
+    public void Parse_RemovesUnmatchedFenceMarkersFromText()
     {
-        Assert.That(
-            QuizDocxPlainText.Normalize("broken ``` fence"),
-            Is.EqualTo("broken  fence"));
+        var lines = QuizDocxPlainText.Parse("broken ``` fence");
+
+        Assert.That(FlattenLines(lines), Is.EqualTo(BrokenFenceLines));
     }
 
     [Test]
@@ -65,6 +74,22 @@ public sealed class QuizDocxPlainTextTests
     {
         var lines = QuizDocxPlainText.PrefixedLines("А.", "first\nsecond");
 
-        Assert.That(lines, Is.EqualTo(PrefixedMultiline));
+        Assert.That(FlattenLines(lines), Is.EqualTo(PrefixedMultiline));
     }
+
+    [Test]
+    public void PrefixedLines_KeepsInlineCodeAfterPrefix()
+    {
+        var lines = QuizDocxPlainText.PrefixedLines("А.", "`4`");
+
+        Assert.That(lines, Has.Count.EqualTo(1));
+        Assert.That(lines[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "А. "),
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "4")
+        }));
+    }
+
+    private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
+        lines.Select(QuizDocxPlainText.Flatten).ToArray();
 }

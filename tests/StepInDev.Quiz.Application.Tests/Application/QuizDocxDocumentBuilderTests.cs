@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using DocumentFormat.OpenXml.Packaging;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -18,12 +19,6 @@ public sealed class QuizDocxDocumentBuilderTests
     private static readonly string[] OrderCanonical = ["Первый", "Второй", "Третий"];
     private static readonly string[] MatchingTerms = ["1. термин1", "2. термин2", "3. термин3"];
     private static readonly string[] MatchingCanonicalMeanings = ["значение1", "значение2", "значение3"];
-    private static readonly string[] FencedPromptLines =
-    [
-        "What does this print? Write the number only.",
-        "a = 2",
-        "print(a + 2)"
-    ];
 
     [Test]
     public void Build_SingleAndMultipleChoice_UsesStoredOrderAndCorrectLetters()
@@ -54,10 +49,10 @@ public sealed class QuizDocxDocumentBuilderTests
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
 
         Assert.That(document.Title, Is.EqualTo("Алгебра"));
-        Assert.That(document.Questions[0].OptionLines, Is.EqualTo(SingleChoiceLines));
-        Assert.That(document.Answers[0].Text, Is.EqualTo("Б"));
-        Assert.That(document.Questions[1].OptionLines, Is.EqualTo(MultipleChoiceLines));
-        Assert.That(document.Answers[1].Text, Is.EqualTo("А, В"));
+        Assert.That(FlattenLines(document.Questions[0].OptionLines), Is.EqualTo(SingleChoiceLines));
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("Б"));
+        Assert.That(FlattenLines(document.Questions[1].OptionLines), Is.EqualTo(MultipleChoiceLines));
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[1].Segments), Is.EqualTo("А, В"));
     }
 
     [Test]
@@ -76,7 +71,7 @@ public sealed class QuizDocxDocumentBuilderTests
 
         Assert.That(document.Questions[0].BodyKind, Is.EqualTo(QuizDocxBodyKind.OpenBlank));
         Assert.That(document.Questions[0].OptionLines, Is.Empty);
-        Assert.That(document.Answers[0].Text, Is.EqualTo("Париж"));
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("Париж"));
     }
 
     [Test]
@@ -104,18 +99,18 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(quiz.Questions[0].Choices.Select(choice => choice.Id), Is.EqualTo(originalOrder));
         Assert.That(document.Questions[0].BodyKind, Is.EqualTo(QuizDocxBodyKind.Options));
         Assert.That(document.Questions[0].OptionLines, Has.Count.EqualTo(3));
-        Assert.That(document.Questions[0].OptionLines.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
 
-        var displayTexts = document.Questions[0].OptionLines
-            .Select(line => line[3..])
-            .ToList();
+        var flatOptions = FlattenLines(document.Questions[0].OptionLines);
+        Assert.That(flatOptions.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
+
+        var displayTexts = flatOptions.Select(line => line[3..]).ToList();
         Assert.That(displayTexts, Is.Not.EqualTo(OrderCanonical));
 
-        var letterByText = document.Questions[0].OptionLines.ToDictionary(
+        var letterByText = flatOptions.ToDictionary(
             line => line[3..],
             line => line[0].ToString());
         var expectedAnswer = string.Join(", ", OrderCanonical.Select(text => letterByText[text]));
-        Assert.That(document.Answers[0].Text, Is.EqualTo(expectedAnswer));
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo(expectedAnswer));
     }
 
     [Test]
@@ -144,20 +139,22 @@ public sealed class QuizDocxDocumentBuilderTests
             quiz.Questions[0].Choices.Select(choice => (choice.Text, choice.Match)),
             Is.EqualTo(originalMatches));
         Assert.That(document.Questions[0].BodyKind, Is.EqualTo(QuizDocxBodyKind.MatchingColumns));
-        Assert.That(document.Questions[0].MatchingTerms, Is.EqualTo(MatchingTerms));
-        Assert.That(document.Questions[0].MatchingMeanings, Has.Count.EqualTo(3));
-        Assert.That(document.Questions[0].MatchingMeanings.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
+        Assert.That(FlattenLines(document.Questions[0].MatchingTerms), Is.EqualTo(MatchingTerms));
 
-        var meaningTexts = document.Questions[0].MatchingMeanings.Select(line => line[3..]).ToList();
+        var flatMeanings = FlattenLines(document.Questions[0].MatchingMeanings);
+        Assert.That(flatMeanings.Length, Is.EqualTo(3));
+        Assert.That(flatMeanings.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
+
+        var meaningTexts = flatMeanings.Select(line => line[3..]).ToList();
         Assert.That(meaningTexts, Is.Not.EqualTo(MatchingCanonicalMeanings));
 
-        var letterByMeaning = document.Questions[0].MatchingMeanings.ToDictionary(
+        var letterByMeaning = flatMeanings.ToDictionary(
             line => line[3..],
             line => line[0].ToString());
         var expected = string.Join(
             ", ",
             MatchingCanonicalMeanings.Select((meaning, index) => $"{index + 1} — {letterByMeaning[meaning]}"));
-        Assert.That(document.Answers[0].Text, Is.EqualTo(expected));
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo(expected));
     }
 
     [Test]
@@ -169,7 +166,7 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
-    public void Build_PromptWithFenceAndBackticks_ProducesPlainLinesWithoutMarkers()
+    public void Build_PromptWithFenceAndBackticks_ProducesRichSegmentsWithoutMarkers()
     {
         var originalPrompt = "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```";
         var quiz = CreateQuiz(
@@ -188,9 +185,23 @@ public sealed class QuizDocxDocumentBuilderTests
 
         Assert.That(quiz.Questions[0].Prompt, Is.EqualTo(originalPrompt));
         Assert.That(quiz.Questions[0].Choices[0].Text, Is.EqualTo("`4`"));
-        Assert.That(document.Questions[0].PromptLines, Is.EqualTo(FencedPromptLines));
-        Assert.That(document.Questions[0].OptionLines[0], Is.EqualTo("А. `4`"));
-        Assert.That(string.Join('\n', document.Questions[0].PromptLines), Does.Not.Contain("```"));
+
+        var prompt = document.Questions[0].PromptLines;
+        Assert.That(prompt, Has.Count.EqualTo(3));
+        Assert.That(prompt[0].Segments[0], Is.EqualTo(
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "What does this print? Write the number only.")));
+        Assert.That(prompt[1].Segments[0], Is.EqualTo(
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "a = 2")));
+        Assert.That(prompt[2].Segments[0], Is.EqualTo(
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(a + 2)")));
+
+        Assert.That(document.Questions[0].OptionLines[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "А. "),
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "4")
+        }));
+        Assert.That(string.Join('\n', FlattenLines(prompt)), Does.Not.Contain("```"));
+        Assert.That(QuizDocxPlainText.Flatten(document.Questions[0].OptionLines[0]), Does.Not.Contain('`'));
     }
 
     [Test]
@@ -220,6 +231,41 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_CodeMarkup_UsesConsolasAndDropsMarkers()
+    {
+        var quiz = CreateQuiz(
+            "Код",
+            Question.Create(
+                Guid.NewGuid(),
+                "Look at `print(x)`:\n```\na = 2\nprint(a + 2)\n```",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "`4`", true),
+                    Choice.Create(Guid.NewGuid(), "5", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var main = word.MainDocumentPart
+            ?? throw new InvalidOperationException("DOCX is missing the main document part.");
+        var wordDocument = main.Document
+            ?? throw new InvalidOperationException("DOCX is missing the document body.");
+        var xml = wordDocument.OuterXml;
+
+        Assert.That(xml, Does.Contain("Consolas"));
+        Assert.That(xml, Does.Contain("print(x)"));
+        Assert.That(xml, Does.Contain("a = 2"));
+        Assert.That(xml, Does.Contain("print(a + 2)"));
+        Assert.That(xml, Does.Not.Contain("`print(x)`"));
+        Assert.That(xml, Does.Not.Contain("```"));
+        Assert.That(xml, Does.Not.Contain("`4`"));
+    }
+
+    [Test]
     public void Export_MissingQuiz_Throws()
     {
         var service = new QuizDocxExportService(new FakeQuizRepository());
@@ -233,4 +279,7 @@ public sealed class QuizDocxDocumentBuilderTests
         quiz.ReplaceContent(title, questions, Now);
         return quiz;
     }
+
+    private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
+        lines.Select(QuizDocxPlainText.Flatten).ToArray();
 }
