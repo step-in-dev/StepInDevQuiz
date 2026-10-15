@@ -17,7 +17,6 @@ export const matchingDocumentJson = matchingJson;
 
 export const orderDocumentJson = {
   id: 'order-quiz',
-  contentRevision: 'test-revision',
   title: 'Order',
   questions: [
     {

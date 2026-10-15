@@ -19,7 +19,6 @@ export interface Question {
  */
 export interface TestDocument {
   id: string;
-  contentRevision: string;
   title: string;
   questions: Question[];
 }
@@ -33,10 +32,6 @@ export function parseTestDocument(value: unknown): TestDocument {
     throw new Error('Нужен идентификатор документа теста.');
   }
 
-  if (typeof value.contentRevision !== 'string' || value.contentRevision.length === 0) {
-    throw new Error('Нужна ревизия содержимого документа теста.');
-  }
-
   if (typeof value.title !== 'string' || value.title.length === 0) {
     throw new Error('Нужно название документа теста.');
   }
@@ -47,7 +42,6 @@ export function parseTestDocument(value: unknown): TestDocument {
 
   return {
     id: value.id,
-    contentRevision: value.contentRevision,
     title: value.title,
     questions: value.questions.map((question, index) => parseQuestion(question, index)),
   };

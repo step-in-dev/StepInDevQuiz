@@ -39,7 +39,6 @@ public sealed class QuizTakingService : IQuizTakingService
         var canonical = StudentContent.BuildCanonicalQuestions(quiz);
         return new StudentTestDocument(
             quiz.Id.ToString(),
-            StudentContentRevision.Compute(canonical),
             StudentTitle(quiz.Title),
             StudentContent.ForDelivery(canonical, quiz));
     }

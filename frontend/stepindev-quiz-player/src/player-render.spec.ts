@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { answersStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 import {
   clearPlayerDom,
@@ -183,7 +184,7 @@ describe('stepindev-player render', () => {
   it('does not restore a leftover choice id into an open-text question', async () => {
     seedOpenTextFirst();
     sessionStorage.setItem(
-      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
+      answersStorageKey(mixed),
       JSON.stringify({ [openTextQuestion.id]: 'df078ab3-0219-4f0f-af6a-d981e2e9912d' }),
     );
 
@@ -200,7 +201,7 @@ describe('stepindev-player render', () => {
   it('restores a typed open-text answer', async () => {
     seedOpenTextFirst();
     sessionStorage.setItem(
-      `stepindev.player.answers:${mixed.id}:${mixed.contentRevision}`,
+      answersStorageKey(mixed),
       JSON.stringify({ [openTextQuestion.id]: { type: 'open-text', value: 'Paris' } }),
     );
 

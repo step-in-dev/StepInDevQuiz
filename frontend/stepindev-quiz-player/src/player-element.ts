@@ -5,7 +5,7 @@ import {
   TEST_DOCUMENT_SCRIPT_ID,
 } from './constants';
 import type { Question, TestDocument } from './document';
-import { isPermutation, resolvePresentation } from './order';
+import { answersStorageKey, isPermutation, resolvePresentation } from './order';
 import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
@@ -49,7 +49,7 @@ export class StepindevPlayerElement extends HTMLElement {
         return;
       }
 
-      const storageKey = `stepindev.player.answers:${document.id}:${document.contentRevision}`;
+      const storageKey = answersStorageKey(document);
       const answers = readStoredAnswers(storageKey, document);
       const presentation = resolvePresentation(document);
       const src = this.getAttribute('src');

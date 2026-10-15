@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLAYER_TAG } from './constants';
 import { parseTestDocument } from './document';
+import { answersStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 import {
   assignMatchingFromPool,
@@ -35,11 +36,7 @@ describe('stepindev-player interaction', () => {
     expect(player.shadowRoot?.querySelector('.step-position')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-up')).toBeNull();
     expect(player.shadowRoot?.querySelector('.step-down')).toBeNull();
-    expect(
-      JSON.parse(
-        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
-      ),
-    ).toEqual({
+    expect(JSON.parse(sessionStorage.getItem(answersStorageKey(quiz))!)).toEqual({
       'q-order': { type: 'order', value: ['a', 'b', 'c'] },
     });
   });
@@ -117,11 +114,7 @@ describe('stepindev-player interaction', () => {
     expect(first.classList.contains('is-dragging')).toBe(false);
     expect(first.style.position).toBe('');
     expect(stepIds(player)).toEqual(['b', 'a', 'c']);
-    expect(
-      JSON.parse(
-        sessionStorage.getItem(`stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`)!,
-      ),
-    ).toEqual({
+    expect(JSON.parse(sessionStorage.getItem(answersStorageKey(quiz))!)).toEqual({
       'q-order': { type: 'order', value: ['b', 'a', 'c'] },
     });
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
@@ -165,7 +158,7 @@ describe('stepindev-player interaction', () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     sessionStorage.setItem(
-      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
+      answersStorageKey(quiz),
       JSON.stringify({ 'q-order': { type: 'order', value: ['c', 'a', 'b'] } }),
     );
 
@@ -178,7 +171,7 @@ describe('stepindev-player interaction', () => {
     const quiz = parseTestDocument(orderDocumentJson);
     seedOrder(quiz);
     sessionStorage.setItem(
-      `stepindev.player.answers:${quiz.id}:${quiz.contentRevision}`,
+      answersStorageKey(quiz),
       JSON.stringify({ 'q-order': { type: 'order', value: ['a', 'b'] } }),
     );
 
@@ -195,9 +188,7 @@ describe('stepindev-player interaction', () => {
     expect(matchingSlotIds(player)).toEqual(['', '', '']);
     expect(matchingPoolIds(player)).toEqual(['a', 'b', 'c']);
     expect(player.shadowRoot?.querySelector('.match-term')?.textContent).toBe('photosynthesis');
-    expect(
-      sessionStorage.getItem(`stepindev.player.answers:${matching.id}:${matching.contentRevision}`),
-    ).toBeNull();
+    expect(sessionStorage.getItem(answersStorageKey(matching))).toBeNull();
   });
 
   it('moves a pool meaning onto the first term with the keyboard', async () => {
@@ -214,13 +205,7 @@ describe('stepindev-player interaction', () => {
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
       'plants make food from light, сопоставлено с photosynthesis',
     );
-    expect(
-      JSON.parse(
-        sessionStorage.getItem(
-          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
-        )!,
-      ),
-    ).toEqual({
+    expect(JSON.parse(sessionStorage.getItem(answersStorageKey(matching))!)).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
     });
   });
@@ -228,7 +213,7 @@ describe('stepindev-player interaction', () => {
   it('restores a partial matching answer', async () => {
     seedOrder(matching);
     sessionStorage.setItem(
-      `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
+      answersStorageKey(matching),
       JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', 'c'] } }),
     );
 
@@ -259,13 +244,7 @@ describe('stepindev-player interaction', () => {
     expect(card.classList.contains('is-dragging')).toBe(false);
     expect(matchingSlotIds(player)).toEqual(['a', '', '']);
     expect(matchingPoolIds(player)).toEqual(['b', 'c']);
-    expect(
-      JSON.parse(
-        sessionStorage.getItem(
-          `stepindev.player.answers:${matching.id}:${matching.contentRevision}`,
-        )!,
-      ),
-    ).toEqual({
+    expect(JSON.parse(sessionStorage.getItem(answersStorageKey(matching))!)).toEqual({
       'q-match': { type: 'matching', value: ['a', '', ''] },
     });
     expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
