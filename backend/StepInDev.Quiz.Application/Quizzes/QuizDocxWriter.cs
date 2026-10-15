@@ -6,7 +6,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public static class QuizDocxWriter
 {
-    private const string CodeFont = "Consolas";
+    private const string CodeFont = "Courier New";
 
     public static byte[] Write(QuizDocxDocument document)
     {

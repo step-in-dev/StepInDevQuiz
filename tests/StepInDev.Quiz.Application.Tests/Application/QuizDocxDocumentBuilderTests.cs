@@ -231,7 +231,7 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
-    public void Write_CodeMarkup_UsesConsolasAndDropsMarkers()
+    public void Write_CodeMarkup_UsesCourierNewAndDropsMarkers()
     {
         var quiz = CreateQuiz(
             "Код",
@@ -256,7 +256,7 @@ public sealed class QuizDocxDocumentBuilderTests
             ?? throw new InvalidOperationException("DOCX is missing the document body.");
         var xml = wordDocument.OuterXml;
 
-        Assert.That(xml, Does.Contain("Consolas"));
+        Assert.That(xml, Does.Contain("Courier New"));
         Assert.That(xml, Does.Contain("print(x)"));
         Assert.That(xml, Does.Contain("a = 2"));
         Assert.That(xml, Does.Contain("print(a + 2)"));
