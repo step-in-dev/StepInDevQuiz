@@ -19,7 +19,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     public QuizWorkspaceViewModel(MainViewModel shell)
     {
         _shell = shell;
+        AttemptsPanel = new QuizAttemptsPanelViewModel(shell, () => SelectedEditor);
     }
+
+    public QuizAttemptsPanelViewModel AttemptsPanel { get; }
 
     public QuizEditHistory GetOrCreateEditHistory(QuizDraft draft)
     {

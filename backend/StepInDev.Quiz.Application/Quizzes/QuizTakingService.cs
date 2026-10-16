@@ -14,10 +14,12 @@ public sealed class QuizTakingService : IQuizTakingService
     public const string UntitledTitle = "Без названия";
 
     private readonly IQuizRepository _repository;
+    private readonly QuizAttemptService _attempts;
 
-    public QuizTakingService(IQuizRepository repository)
+    public QuizTakingService(IQuizRepository repository, QuizAttemptService attempts)
     {
         _repository = repository;
+        _attempts = attempts;
     }
 
     public async Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default)
@@ -31,10 +33,24 @@ public sealed class QuizTakingService : IQuizTakingService
         return await _repository.IsCodeTaken(normalized, exceptQuizId: null, cancellationToken);
     }
 
-    public async Task<StudentTestDocument> GetStudentDocument(string code, CancellationToken cancellationToken = default)
+    public async Task<StudentTestDocument> GetStudentDocument(
+        string code,
+        Guid? attemptId = null,
+        CancellationToken cancellationToken = default)
     {
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
+
+        var settings = await _attempts.ResolveSettings(quiz, cancellationToken);
+        if (settings.CollectStudentInfo)
+        {
+            if (attemptId is null || attemptId == Guid.Empty)
+            {
+                throw new QuizAttemptInvalidException("Нужна попытка с ФИО.");
+            }
+
+            await _attempts.EnsureOpenAttempt(quiz, attemptId.Value, cancellationToken);
+        }
 
         var canonical = StudentContent.BuildCanonicalQuestions(quiz);
         return new StudentTestDocument(
@@ -43,13 +59,67 @@ public sealed class QuizTakingService : IQuizTakingService
             StudentContent.ForDelivery(canonical, quiz));
     }
 
-    public async Task<QuizGrade> Grade(string code, QuizSubmission submission, CancellationToken cancellationToken = default)
+    public async Task<QuizGrade> Grade(
+        string code,
+        QuizSubmission submission,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(submission);
 
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
+        var settings = await _attempts.ResolveSettings(quiz, cancellationToken);
+        if (settings.CollectStudentInfo)
+        {
+            if (submission.AttemptId is null || submission.AttemptId == Guid.Empty)
+            {
+                throw new QuizAttemptInvalidException("Нужна попытка с ФИО.");
+            }
+
+            await _attempts.EnsureOpenAttempt(quiz, submission.AttemptId.Value, cancellationToken);
+        }
+
+        var grade = GradeQuiz(quiz, submission);
+
+        if (settings.CollectStudentInfo)
+        {
+            await _attempts.CompleteAttempt(
+                quiz,
+                submission.AttemptId!.Value,
+                submission,
+                grade,
+                cancellationToken);
+        }
+
+        return grade;
+    }
+
+    private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
+    {
+        var normalized = QuizCode.TryNormalize(code)
+            ?? throw QuizNotFoundException.ForCode(code);
+
+        return await _repository.GetByCode(normalized, cancellationToken)
+            ?? throw QuizNotFoundException.ForCode(normalized);
+    }
+
+    private static void EnsureReady(QuizAggregate quiz)
+    {
+        var issues = quiz.EvaluateReadiness();
+        if (issues.Count > 0)
+        {
+            throw new QuizNotReadyException(quiz.Id, issues);
+        }
+    }
+
+    private static string StudentTitle(string title)
+    {
+        return string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
+    }
+
+    private static QuizGrade GradeQuiz(QuizAggregate quiz, QuizSubmission submission)
+    {
         var answersByQuestionId = new Dictionary<Guid, SubmittedAnswer>();
         foreach (var answer in submission.Answers ?? [])
         {
@@ -77,29 +147,6 @@ public sealed class QuizTakingService : IQuizTakingService
         }
 
         return new QuizGrade(correct, questions.Count, grades);
-    }
-
-    private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
-    {
-        var normalized = QuizCode.TryNormalize(code)
-            ?? throw QuizNotFoundException.ForCode(code);
-
-        return await _repository.GetByCode(normalized, cancellationToken)
-            ?? throw QuizNotFoundException.ForCode(normalized);
-    }
-
-    private static void EnsureReady(QuizAggregate quiz)
-    {
-        var issues = quiz.EvaluateReadiness();
-        if (issues.Count > 0)
-        {
-            throw new QuizNotReadyException(quiz.Id, issues);
-        }
-    }
-
-    private static string StudentTitle(string title)
-    {
-        return string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
     }
 
     private static bool GradeQuestion(Question question, SubmittedAnswer? answer)

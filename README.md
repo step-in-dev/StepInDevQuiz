@@ -26,7 +26,7 @@ Teacher editors are separate implementations (Avalonia on desktop, Angular on th
 - Classroom testing sessions
 - Online assignments with expiration settings
 - Automatic answer recovery after disconnections
-- Attempt collection and results
+- Attempt collection and results (classroom local collection; online assignments later)
 - Optional synchronization between local and cloud storage
 - One-way export of a published version to a self-contained HTML player (`file://`, hosted page, or iframe)
 
@@ -156,7 +156,9 @@ Desktop (classroom host):
 dotnet run --project desktop/StepInDev.Quiz.Desktop
 ```
 
-The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers in memory and returns a score (nothing is stored yet). From the library, **Take in browser** opens the selected quiz.
+The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers and returns a score. From the library, **Take in browser** opens the selected quiz.
+
+**Collect names and results (optional):** In **Настройки**, turn on **Собирать ФИО и результаты** (or override per quiz in the editor). When on, students enter their full name before the test; the attempt appears in the results panel under the editor when they open the quiz, and the score plus answers are stored in the local SQLite database on submit. When off, grading stays in memory only (nothing stored). A compiled offline HTML player still does not send or store results.
 
 **Generate a quiz with an LLM:** In the library, open **Settings** and enter an OpenAI-compatible provider URL, API key, and DeepSeek V4.1 Flash model id. Then use **Generate**, describe the quiz, and review the result in the editor before students take it. Optionally pick a folder of text files (syllabus, notes). The model can search those files when writing questions. PDFs and other binaries are skipped. A root `AGENTS.md` sets generation rules and is not used as question source. The last folder is remembered the next time you open the app.
 
@@ -166,7 +168,7 @@ The window shows the listen URL. Students open that URL to pick a quiz, answer e
 | OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-v4.1-flash` |
 | DeepSeek API | `https://api.deepseek.com` | `deepseek-flash` |
 
-Settings are stored only on this machine (`%LocalAppData%/StepInDev/Quiz/llm-settings.json`), not in the quiz database. The remembered materials folder is stored beside it in `generation-preferences.json`.
+App settings (UI, taking preferences, LLM, materials folder) are stored only on this machine in `%LocalAppData%/StepInDev/Quiz/settings.json`, not in the quiz database.
 
 Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`:
 

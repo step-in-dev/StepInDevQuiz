@@ -14,7 +14,9 @@ public sealed record QuizDraft(
     string Code,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<QuestionDraft> Questions);
+    IReadOnlyList<QuestionDraft> Questions,
+    bool OverrideTakingSettings = false,
+    bool CollectStudentInfo = false);
 
 public sealed record QuestionDraft(
     Guid Id,

@@ -14,13 +14,22 @@ export function embeddedSessionSource(jsonText: string): SessionSource {
 }
 
 /** Classroom and online: the host page points at a session document URL. */
-export function httpSessionSource(url: string, fetchImpl: typeof fetch = fetch): SessionSource {
+export function httpSessionSource(
+  url: string,
+  attemptId: string | null = null,
+  fetchImpl: typeof fetch = fetch,
+): SessionSource {
   return {
     async load() {
-      const response = await fetchImpl(url, {
+      const documentUrl = withAttemptId(url, attemptId);
+      const response = await fetchImpl(documentUrl, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
+
+      if (response.status === 409) {
+        throw new Error('Вы уже отправили ответы по этой попытке.');
+      }
 
       if (!response.ok) {
         throw new Error(`Не удалось загрузить тест (${response.status}).`);
@@ -29,4 +38,13 @@ export function httpSessionSource(url: string, fetchImpl: typeof fetch = fetch):
       return parseTestDocument((await response.json()) as unknown);
     },
   };
+}
+
+function withAttemptId(url: string, attemptId: string | null): string {
+  if (!attemptId) {
+    return url;
+  }
+
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}attemptId=${encodeURIComponent(attemptId)}`;
 }

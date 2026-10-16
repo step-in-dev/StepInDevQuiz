@@ -34,7 +34,9 @@ public sealed class QuizDraftService : IQuizDraftService
         var quiz = await _repository.GetById(draft.Id, cancellationToken)
             ?? throw new QuizNotFoundException(draft.Id);
 
-        quiz.ReplaceContent(draft.Title, ToQuestions(draft.Questions), _timeProvider.GetUtcNow());
+        var now = _timeProvider.GetUtcNow();
+        quiz.ReplaceContent(draft.Title, ToQuestions(draft.Questions), now);
+        quiz.SetTakingSettings(draft.OverrideTakingSettings, draft.CollectStudentInfo, now);
         await _repository.SaveChanges(cancellationToken);
     }
 
@@ -105,7 +107,9 @@ public sealed class QuizDraftService : IQuizDraftService
             quiz.Code,
             quiz.CreatedAt,
             quiz.UpdatedAt,
-            quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList());
+            quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList(),
+            quiz.OverrideTakingSettings,
+            quiz.CollectStudentInfo);
     }
 
     private static QuestionDraft ToQuestionDraft(Question question)

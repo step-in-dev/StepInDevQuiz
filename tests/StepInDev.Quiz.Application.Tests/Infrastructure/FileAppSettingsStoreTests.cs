@@ -281,14 +281,37 @@ public sealed class FileAppSettingsStoreTests
         ILlmSettingsStore llm = store;
         IGenerationPreferencesStore generation = store;
         IUiPreferencesStore ui = store;
+        ITakingPreferencesStore taking = store;
 
         var loadedLlm = await llm.Load();
         var loadedGeneration = await generation.Load();
         var loadedUi = await ui.Load();
+        var loadedTaking = await taking.Load();
 
         Assert.That(loadedLlm, Is.EqualTo(LlmSettings.Empty));
         Assert.That(loadedGeneration, Is.EqualTo(GenerationPreferences.Empty));
         Assert.That(loadedUi, Is.EqualTo(UiPreferences.Empty));
+        Assert.That(loadedTaking, Is.EqualTo(TakingPreferences.Empty));
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsCollectStudentInfo()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        ITakingPreferencesStore taking = store;
+
+        try
+        {
+            await store.Save(new TakingPreferences(CollectStudentInfo: true));
+            var loaded = await taking.Load();
+
+            Assert.That(loaded.CollectStudentInfo, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
     }
 
     private static string SettingsPath() =>

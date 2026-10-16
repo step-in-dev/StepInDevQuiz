@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -244,14 +245,97 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
-    public async Task TakePage_HostsPlayerForCode()
+    public async Task TakePage_HostsPlayerBootstrapForCode()
     {
         var seeded = await SeedArithmeticQuiz();
 
         var take = await _client.GetStringAsync($"/take/{seeded.Code}");
-        Assert.That(take, Does.Contain($"src=\"/api/quizzes/{seeded.Code}\""));
+        Assert.That(take, Does.Contain($"/api/quizzes/"));
         Assert.That(take, Does.Contain("stepindev-player"));
         Assert.That(take, Does.Contain("/player.iife.js"));
+        Assert.That(take, Does.Contain("collectStudentInfo"));
+    }
+
+    [Test]
+    public async Task TakingSettings_RespectsQuizOverrideOff()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/taking");
+        var body = await response.Content.ReadFromJsonAsync<TakingSettingsResponse>(JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.CollectStudentInfo, Is.False);
+    }
+
+    [Test]
+    public async Task CreateAttempt_WhenCollectionOff_ReturnsBadRequest()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+
+        var response = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Ann"),
+            JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
+    public async Task AttemptFlow_WithCollectionEnabled_PersistsSubmission()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: true);
+
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Иван Иванов"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+
+        Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(created, Is.Not.Null);
+
+        var documentResponse = await _client.GetAsync(
+            $"/api/quizzes/{seeded.Code}?attemptId={created!.AttemptId}");
+        Assert.That(documentResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var submit = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/submit",
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                created.AttemptId),
+            JsonOptions);
+        var grade = await submit.Content.ReadFromJsonAsync<QuizGrade>(JsonOptions);
+
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(grade!.Correct, Is.EqualTo(1));
+
+        var second = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/submit",
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)],
+                created.AttemptId),
+            JsonOptions);
+        Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+    }
+
+    private async Task SetTakingOverride(string code, bool collectStudentInfo)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+        var quiz = await repository.GetByCode(code);
+        Assert.That(quiz, Is.Not.Null);
+        var draft = await drafts.GetById(quiz!.Id);
+        await drafts.Save(draft with
+        {
+            OverrideTakingSettings = true,
+            CollectStudentInfo = collectStudentInfo
+        });
     }
 
     private async Task<SeededQuiz> SeedArithmeticQuiz()

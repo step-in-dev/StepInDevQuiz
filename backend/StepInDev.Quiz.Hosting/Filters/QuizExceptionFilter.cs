@@ -11,6 +11,8 @@ public sealed class QuizExceptionFilter : IExceptionFilter
         IActionResult? result = context.Exception switch
         {
             QuizNotFoundException ex => new NotFoundObjectResult(new { error = ex.Message }),
+            QuizAttemptConflictException ex => new ConflictObjectResult(new { error = ex.Message }),
+            QuizAttemptInvalidException ex => new BadRequestObjectResult(new { error = ex.Message }),
             QuizNotReadyException ex => new BadRequestObjectResult(new
             {
                 error = ex.Message,

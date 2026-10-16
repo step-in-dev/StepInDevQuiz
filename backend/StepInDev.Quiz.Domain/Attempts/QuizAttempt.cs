@@ -1,0 +1,75 @@
+namespace StepInDev.Quiz.Domain.Attempts;
+
+public sealed class QuizAttempt
+{
+    private QuizAttempt()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid QuizId { get; private set; }
+
+    public string FullName { get; private set; } = string.Empty;
+
+    public QuizAttemptStatus Status { get; private set; }
+
+    public DateTimeOffset OpenedAt { get; private set; }
+
+    public DateTimeOffset? SubmittedAt { get; private set; }
+
+    public int? Correct { get; private set; }
+
+    public int? Total { get; private set; }
+
+    public string? AnswersJson { get; private set; }
+
+    public string? GradeJson { get; private set; }
+
+    public string? QuizSnapshotJson { get; private set; }
+
+    public static QuizAttempt Open(Guid quizId, string fullName, DateTimeOffset openedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+
+        return new QuizAttempt
+        {
+            Id = Guid.NewGuid(),
+            QuizId = quizId,
+            FullName = fullName.Trim(),
+            Status = QuizAttemptStatus.Opened,
+            OpenedAt = openedAt
+        };
+    }
+
+    public void Submit(
+        int correct,
+        int total,
+        string answersJson,
+        string gradeJson,
+        string quizSnapshotJson,
+        DateTimeOffset submittedAt)
+    {
+        if (Status != QuizAttemptStatus.Opened)
+        {
+            throw new InvalidOperationException("Попытка уже отправлена.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(answersJson);
+        ArgumentException.ThrowIfNullOrWhiteSpace(gradeJson);
+        ArgumentException.ThrowIfNullOrWhiteSpace(quizSnapshotJson);
+
+        if (correct < 0 || total < 0 || correct > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(correct));
+        }
+
+        Status = QuizAttemptStatus.Submitted;
+        SubmittedAt = submittedAt;
+        Correct = correct;
+        Total = total;
+        AnswersJson = answersJson;
+        GradeJson = gradeJson;
+        QuizSnapshotJson = quizSnapshotJson;
+    }
+}

@@ -170,6 +170,103 @@ describe('stepindev-player submit', () => {
     }
   });
 
+  it('includes attemptId in the submit payload and disables submit after success', async () => {
+    seedOrder(sample);
+    const attemptId = '11111111-1111-1111-1111-111111111111';
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/quizzes/sample/submit');
+        const body = JSON.parse(String(init.body)) as {
+          attemptId?: string;
+          answers: unknown[];
+        };
+        expect(body.attemptId).toBe(attemptId);
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      expect(submit.disabled).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('keeps submit disabled after HTTP 409 already submitted', async () => {
+    seedOrder(sample);
+    const attemptId = '22222222-2222-2222-2222-222222222222';
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: 'already' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      expect(String(input)).toBe(
+        `/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`,
+      );
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+
+      await waitFor(
+        () =>
+          player.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке.',
+      );
+      expect(submit.disabled).toBe(true);
+      expect(player.shadowRoot?.querySelector('.status.error')).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('shows a submit error and re-enables the button', async () => {
     seedOrder(sample);
     const player = document.createElement(PLAYER_TAG);

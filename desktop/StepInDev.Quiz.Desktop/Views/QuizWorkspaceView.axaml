@@ -130,15 +130,25 @@
                               Width="8"
                               HorizontalAlignment="Stretch" />
 
-                <Panel Grid.Column="2" Margin="4,0,0,0">
-                    <TextBlock Text="Выберите тест слева"
-                               IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
-                               Opacity="0.7"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center" />
-                    <ContentControl Content="{Binding SelectedEditor}"
+                <Grid Grid.Column="2" Margin="4,0,0,0" RowDefinitions="*,8,220">
+                    <Panel>
+                        <TextBlock Text="Выберите тест слева"
+                                   IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
+                                   Opacity="0.7"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center" />
+                        <ContentControl Content="{Binding SelectedEditor}"
+                                        IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+                    <GridSplitter Grid.Row="1"
+                                  ResizeDirection="Rows"
+                                  ResizeBehavior="PreviousAndNext"
+                                  Height="8"
+                                  HorizontalAlignment="Stretch" />
+                    <ContentControl Grid.Row="2"
+                                    Content="{Binding AttemptsPanel}"
                                     IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </Panel>
+                </Grid>
             </Grid>
 
             <Border x:Name="DragTooltip"

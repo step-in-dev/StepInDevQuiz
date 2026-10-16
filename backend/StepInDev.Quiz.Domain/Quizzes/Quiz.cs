@@ -20,6 +20,10 @@ public sealed class Quiz
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    public bool OverrideTakingSettings { get; private set; }
+
+    public bool CollectStudentInfo { get; private set; }
+
     public IReadOnlyList<Question> Questions => _questions;
 
     public static Quiz Create(TimeProvider timeProvider, Guid? folderId = null)
@@ -34,8 +38,17 @@ public sealed class Quiz
             Title = string.Empty,
             FolderId = folderId,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
+            OverrideTakingSettings = false,
+            CollectStudentInfo = false
         };
+    }
+
+    public void SetTakingSettings(bool overrideTakingSettings, bool collectStudentInfo, DateTimeOffset now)
+    {
+        OverrideTakingSettings = overrideTakingSettings;
+        CollectStudentInfo = collectStudentInfo;
+        UpdatedAt = now;
     }
 
     public void RegenerateCode(DateTimeOffset now)

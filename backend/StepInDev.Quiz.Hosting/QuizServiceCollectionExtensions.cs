@@ -20,13 +20,17 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<ILlmSettingsStore>(settings);
         services.AddSingleton<IGenerationPreferencesStore>(settings);
         services.AddSingleton<IUiPreferencesStore>(settings);
+        services.AddSingleton<ITakingPreferencesStore>(settings);
         services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();
+        services.AddScoped<IQuizAttemptRepository, EfQuizAttemptRepository>();
         services.AddScoped<IQuizDraftService, QuizDraftService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
         services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();
+        services.AddScoped<QuizAttemptService>();
+        services.AddScoped<IQuizAttemptService>(sp => sp.GetRequiredService<QuizAttemptService>());
         services.AddScoped<IQuizTakingService, QuizTakingService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();
         return services;

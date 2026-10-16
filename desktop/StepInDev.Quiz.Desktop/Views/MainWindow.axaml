@@ -24,6 +24,10 @@
                               ToggleType="CheckBox"
                               IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
                               Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
+                    <MenuItem Header="Собирать ФИО и результаты"
+                              ToggleType="CheckBox"
+                              IsChecked="{Binding CollectStudentInfo, Mode=OneWay}"
+                              Command="{Binding ToggleCollectStudentInfoCommand}" />
                     <MenuItem Header="Настроить брандмауэр Windows…"
                               Command="{Binding ConfigureFirewallCommand}"
                               IsVisible="{Binding IsWindowsFirewallAvailable}" />

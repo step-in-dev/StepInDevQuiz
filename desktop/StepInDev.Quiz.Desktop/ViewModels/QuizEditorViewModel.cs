@@ -35,6 +35,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         _suppressEditNotifications = true;
         Title = draft.Title;
         Code = draft.Code;
+        OverrideTakingSettings = draft.OverrideTakingSettings;
+        CollectStudentInfo = draft.CollectStudentInfo;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
 
@@ -66,6 +68,14 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial string Code { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
+    public partial bool OverrideTakingSettings { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
+    public partial bool CollectStudentInfo { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
@@ -73,6 +83,9 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
+
+    public bool EffectiveCollectStudentInfo =>
+        OverrideTakingSettings ? CollectStudentInfo : _shell.CollectStudentInfo;
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
@@ -85,6 +98,10 @@ public partial class QuizEditorViewModel : ViewModelBase
         TitleChanged?.Invoke(this, EventArgs.Empty);
         NotifyEdited();
     }
+
+    partial void OnOverrideTakingSettingsChanged(bool value) => NotifyEdited();
+
+    partial void OnCollectStudentInfoChanged(bool value) => NotifyEdited();
 
     public void NotifyEdited()
     {
@@ -214,6 +231,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Title = draft.Title;
             _updatedAt = draft.UpdatedAt;
+            OverrideTakingSettings = draft.OverrideTakingSettings;
+            CollectStudentInfo = draft.CollectStudentInfo;
             Questions.Clear();
             foreach (var question in draft.Questions)
             {
@@ -468,7 +487,9 @@ public partial class QuizEditorViewModel : ViewModelBase
             Code ?? string.Empty,
             _createdAt,
             _updatedAt,
-            Questions.Select(question => question.ToDraft()).ToList());
+            Questions.Select(question => question.ToDraft()).ToList(),
+            OverrideTakingSettings,
+            CollectStudentInfo);
     }
 
     public async Task SaveQuietAsync()

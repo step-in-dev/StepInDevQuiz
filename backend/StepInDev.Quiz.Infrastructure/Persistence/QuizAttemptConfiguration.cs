@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using StepInDev.Quiz.Domain.Attempts;
+
+namespace StepInDev.Quiz.Infrastructure.Persistence;
+
+public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAttempt>
+{
+    public void Configure(EntityTypeBuilder<QuizAttempt> builder)
+    {
+        builder.ToTable("QuizAttempts");
+        builder.HasKey(attempt => attempt.Id);
+        builder.Property(attempt => attempt.QuizId).IsRequired();
+        builder.Property(attempt => attempt.FullName).IsRequired();
+        builder.Property(attempt => attempt.Status).HasConversion<string>().IsRequired();
+        builder.Property(attempt => attempt.OpenedAt).IsRequired();
+        builder.Property(attempt => attempt.SubmittedAt);
+        builder.Property(attempt => attempt.Correct);
+        builder.Property(attempt => attempt.Total);
+        builder.Property(attempt => attempt.AnswersJson);
+        builder.Property(attempt => attempt.GradeJson);
+        builder.Property(attempt => attempt.QuizSnapshotJson);
+        builder.HasIndex(attempt => attempt.QuizId);
+        builder.HasIndex(attempt => new { attempt.QuizId, attempt.OpenedAt });
+
+        builder.HasOne<Domain.Quizzes.Quiz>()
+            .WithMany()
+            .HasForeignKey(attempt => attempt.QuizId)
+            .OnDelete(DeleteBehavior.Cascade)
+            .IsRequired();
+    }
+}

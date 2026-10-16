@@ -14,7 +14,7 @@ public sealed record StudentQuestion(
 
 public sealed record StudentChoice(string Id, string Text);
 
-public sealed record QuizSubmission(IReadOnlyList<SubmittedAnswer> Answers);
+public sealed record QuizSubmission(IReadOnlyList<SubmittedAnswer> Answers, Guid? AttemptId = null);
 
 public sealed record SubmittedAnswer(Guid QuestionId, IReadOnlyList<Guid>? ChoiceIds, string? Text);
 

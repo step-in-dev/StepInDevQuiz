@@ -25,6 +25,9 @@ export function renderPlayer(
   onAnswersChange: (answers: AnswerMap) => void,
   submitUrl: string | null = null,
   presentation: Presentation = identityPresentation(document),
+  attemptId: string | null = null,
+  alreadySubmitted = false,
+  onSubmitted: (() => void) | null = null,
 ): void {
   root.innerHTML = '';
 
@@ -43,6 +46,7 @@ export function renderPlayer(
   let currentIndex = 0;
   let currentAnswers: AnswerMap = { ...answers };
   let grade: GradeResult | null = null;
+  let submitted = alreadySubmitted;
 
   const progressHeader = root.ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
@@ -77,6 +81,7 @@ export function renderPlayer(
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'submit';
   submit.textContent = 'Отправить';
+  submit.disabled = submitted;
 
   const actions = root.ownerDocument.createElement('div');
   actions.className = 'actions';
@@ -84,7 +89,12 @@ export function renderPlayer(
 
   const status = root.ownerDocument.createElement('p');
   status.className = 'status';
-  status.hidden = true;
+  if (submitted) {
+    status.hidden = false;
+    status.textContent = 'Ответы уже отправлены.';
+  } else {
+    status.hidden = true;
+  }
 
   const persist = (): void => {
     currentAnswers = mergeVisibleAnswer(form, questions[currentIndex]!, currentAnswers);
@@ -132,11 +142,32 @@ export function renderPlayer(
   form.addEventListener('change', persist);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (submitted) {
+      return;
+    }
+
     persist();
-    void handleSubmit(form, document, currentAnswers, submit, status, submitUrl, (result) => {
-      grade = result;
-      applyGrade(form, result);
-    });
+    void handleSubmit(
+      form,
+      document,
+      currentAnswers,
+      submit,
+      status,
+      submitUrl,
+      attemptId,
+      (result) => {
+        grade = result;
+        submitted = true;
+        submit.disabled = true;
+        onSubmitted?.();
+        applyGrade(form, result);
+      },
+      () => {
+        submitted = true;
+        submit.disabled = true;
+        onSubmitted?.();
+      },
+    );
   });
 
   showQuestion();
@@ -1267,7 +1298,9 @@ async function handleSubmit(
   submit: HTMLButtonElement,
   status: HTMLParagraphElement,
   submitUrl: string | null,
+  attemptId: string | null,
   onGrade: (result: GradeResult) => void,
+  onAlreadySubmitted: () => void,
 ): Promise<void> {
   if (!submitUrl) {
     const answered = Object.keys(answers).length;
@@ -1292,8 +1325,14 @@ async function handleSubmit(
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(toSubmission(document, answers)),
+      body: JSON.stringify(toSubmission(document, answers, attemptId)),
     });
+
+    if (response.status === 409) {
+      status.textContent = 'Вы уже отправили ответы по этой попытке.';
+      onAlreadySubmitted();
+      return;
+    }
 
     if (!response.ok) {
       throw new Error(`Не удалось отправить ответы (${response.status}).`);
@@ -1305,13 +1344,16 @@ async function handleSubmit(
   } catch (error) {
     status.classList.add('error');
     status.textContent = error instanceof Error ? error.message : 'Не удалось отправить ответы.';
-  } finally {
     submit.disabled = false;
   }
 }
 
-function toSubmission(document: TestDocument, answers: AnswerMap): { answers: unknown[] } {
-  return {
+function toSubmission(
+  document: TestDocument,
+  answers: AnswerMap,
+  attemptId: string | null,
+): { answers: unknown[]; attemptId?: string } {
+  const payload: { answers: unknown[]; attemptId?: string } = {
     answers: document.questions.map((question) => {
       const value = answers[question.id];
       if (question.type === 'open-text') {
@@ -1327,6 +1369,12 @@ function toSubmission(document: TestDocument, answers: AnswerMap): { answers: un
       return { questionId: question.id, choiceIds };
     }),
   };
+
+  if (attemptId) {
+    payload.attemptId = attemptId;
+  }
+
+  return payload;
 }
 
 function parseGradeResult(value: unknown): GradeResult {

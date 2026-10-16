@@ -6,7 +6,11 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Settings;
 
-public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPreferencesStore, IUiPreferencesStore
+public sealed class FileAppSettingsStore :
+    ILlmSettingsStore,
+    IGenerationPreferencesStore,
+    IUiPreferencesStore,
+    ITakingPreferencesStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -70,6 +74,15 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         }
     }
 
+    Task<TakingPreferences> ITakingPreferencesStore.Load(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            return Task.FromResult(ReadTakingPreferences());
+        }
+    }
+
     public Task Save(LlmSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -123,6 +136,19 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         return Task.CompletedTask;
     }
 
+    public Task Save(TakingPreferences preferences, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            WriteTakingPreferences(preferences.Normalized());
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<UiPreferences> Update(
         Func<UiPreferences, UiPreferences> update,
         CancellationToken cancellationToken = default)
@@ -134,6 +160,21 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         {
             var updated = update(ReadUiPreferences()).Normalized();
             WriteUiPreferences(updated);
+            return Task.FromResult(updated);
+        }
+    }
+
+    public Task<TakingPreferences> Update(
+        Func<TakingPreferences, TakingPreferences> update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var updated = update(ReadTakingPreferences()).Normalized();
+            WriteTakingPreferences(updated);
             return Task.FromResult(updated);
         }
     }
@@ -160,6 +201,28 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
             TreePaneWidth = preferences.TreePaneWidth,
             Port = preferences.Port,
             StartWebServerOnLaunch = preferences.StartWebServerOnLaunch
+        };
+        WriteDocument(document);
+    }
+
+    private TakingPreferences ReadTakingPreferences()
+    {
+        var stored = ReadDocument().Taking;
+        if (stored is null)
+        {
+            return TakingPreferences.Empty;
+        }
+
+        return new TakingPreferences(
+            stored.CollectStudentInfo ?? TakingPreferences.DefaultCollectStudentInfo).Normalized();
+    }
+
+    private void WriteTakingPreferences(TakingPreferences preferences)
+    {
+        var document = ReadDocument();
+        document.Taking = new StoredTakingPreferences
+        {
+            CollectStudentInfo = preferences.CollectStudentInfo
         };
         WriteDocument(document);
     }
@@ -194,6 +257,8 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         public StoredGenerationPreferences? Generation { get; set; }
 
         public StoredUiPreferences? Ui { get; set; }
+
+        public StoredTakingPreferences? Taking { get; set; }
     }
 
     private sealed class StoredLlmSettings
@@ -217,5 +282,10 @@ public sealed class FileAppSettingsStore : ILlmSettingsStore, IGenerationPrefere
         public int? Port { get; set; }
 
         public bool? StartWebServerOnLaunch { get; set; }
+    }
+
+    private sealed class StoredTakingPreferences
+    {
+        public bool? CollectStudentInfo { get; set; }
     }
 }

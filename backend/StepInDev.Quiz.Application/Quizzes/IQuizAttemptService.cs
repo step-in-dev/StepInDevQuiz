@@ -1,0 +1,15 @@
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public interface IQuizAttemptService
+{
+    Task<TakingSettingsResponse> GetTakingSettings(string code, CancellationToken cancellationToken = default);
+
+    Task<CreateAttemptResponse> CreateAttempt(
+        string code,
+        CreateAttemptRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default);
+}

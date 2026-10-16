@@ -24,6 +24,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly DebounceGate _portSave = new();
     private bool _suppressPortSave;
     private bool _suppressStartWebServerOnLaunchSave;
+    private bool _suppressCollectStudentInfoSave;
 
     public MainViewModel()
         : this(null)
@@ -79,6 +80,9 @@ public partial class MainViewModel : ViewModelBase
     public partial bool StartWebServerOnLaunch { get; set; }
 
     [ObservableProperty]
+    public partial bool CollectStudentInfo { get; set; }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
     public partial string? SelectedUrl { get; set; }
@@ -116,6 +120,7 @@ public partial class MainViewModel : ViewModelBase
             onServicesBuilt(services);
             _services = services;
             await LoadUiPreferencesAsync().ConfigureAwait(true);
+            await LoadTakingPreferencesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
             {
@@ -459,6 +464,35 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
+    public async Task<T> UseTakingPreferencesStoreAsync<T>(Func<ITakingPreferencesStore, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
+        return await action(store);
+    }
+
+    public Task UseTakingPreferencesStoreAsync(Func<ITakingPreferencesStore, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseTakingPreferencesStoreAsync(async store =>
+        {
+            await action(store);
+            return 0;
+        });
+    }
+
+    public async Task<T> UseAttemptServiceAsync<T>(Func<IQuizAttemptService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizAttemptService>();
+        return await action(service);
+    }
+
     public static async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
     {
         var owner = GetOwnerWindow();
@@ -666,6 +700,12 @@ public partial class MainViewModel : ViewModelBase
         StartWebServerOnLaunch = !StartWebServerOnLaunch;
     }
 
+    [RelayCommand]
+    private void ToggleCollectStudentInfo()
+    {
+        CollectStudentInfo = !CollectStudentInfo;
+    }
+
     partial void OnStartWebServerOnLaunchChanged(bool value)
     {
         if (_suppressStartWebServerOnLaunchSave || _services is null)
@@ -674,6 +714,16 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _ = PersistStartWebServerOnLaunchAsync(value);
+    }
+
+    partial void OnCollectStudentInfoChanged(bool value)
+    {
+        if (_suppressCollectStudentInfoSave || _services is null)
+        {
+            return;
+        }
+
+        _ = PersistCollectStudentInfoAsync(value);
     }
 
     partial void OnIsServerRunningChanged(bool value) => OnPropertyChanged(nameof(IsPortEnabled));
@@ -710,12 +760,39 @@ public partial class MainViewModel : ViewModelBase
         RebuildUrls();
     }
 
+    private async Task LoadTakingPreferencesAsync()
+    {
+        var preferences = await UseTakingPreferencesStoreAsync(store => store.Load());
+        _suppressCollectStudentInfoSave = true;
+        try
+        {
+            CollectStudentInfo = preferences.Normalized().CollectStudentInfo;
+        }
+        finally
+        {
+            _suppressCollectStudentInfoSave = false;
+        }
+    }
+
     private async Task PersistStartWebServerOnLaunchAsync(bool startWebServerOnLaunch)
     {
         try
         {
             await UseUiPreferencesStoreAsync(store =>
                 store.Update(current => current with { StartWebServerOnLaunch = startWebServerOnLaunch }));
+        }
+        catch (Exception ex)
+        {
+            HostError = ex.Message;
+        }
+    }
+
+    private async Task PersistCollectStudentInfoAsync(bool collectStudentInfo)
+    {
+        try
+        {
+            await UseTakingPreferencesStoreAsync(store =>
+                store.Update(current => current with { CollectStudentInfo = collectStudentInfo }));
         }
         catch (Exception ex)
         {

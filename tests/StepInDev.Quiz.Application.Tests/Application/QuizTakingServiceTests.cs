@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -65,7 +66,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         await drafts.Save(new QuizDraft(
             id,
@@ -91,7 +92,7 @@ public sealed class QuizTakingServiceTests
     [Test]
     public void GetStudentDocument_MissingCode_Throws()
     {
-        var taking = new QuizTakingService(new FakeQuizRepository());
+        var taking = CreateTaking(new FakeQuizRepository());
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => taking.GetStudentDocument("ZZZZZZ"));
 
@@ -104,7 +105,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var code = (await drafts.GetById(id)).Code;
 
@@ -120,7 +121,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         await drafts.Save(new QuizDraft(
             id,
@@ -152,7 +153,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var draft = await drafts.GetById(id);
 
@@ -230,7 +231,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var questionId = Guid.NewGuid();
         await drafts.Save(new QuizDraft(
@@ -256,7 +257,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var questionId = Guid.NewGuid();
         await drafts.Save(new QuizDraft(
@@ -383,7 +384,7 @@ public sealed class QuizTakingServiceTests
     [Test]
     public void Grade_MissingCode_Throws()
     {
-        var taking = new QuizTakingService(new FakeQuizRepository());
+        var taking = CreateTaking(new FakeQuizRepository());
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(
             () => taking.Grade("ZZZZZZ", new QuizSubmission([])));
@@ -397,7 +398,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var before = await drafts.GetById(id);
 
@@ -406,6 +407,21 @@ public sealed class QuizTakingServiceTests
         Assert.That(regenerated, Is.Not.EqualTo(before.Code));
         Assert.That(await taking.ExistsByCode(before.Code), Is.False);
         Assert.That(await taking.ExistsByCode(regenerated), Is.True);
+    }
+
+    private static QuizTakingService CreateTaking(
+        IQuizRepository repository,
+        ITakingPreferencesStore? takingPreferences = null,
+        IQuizAttemptRepository? attempts = null,
+        TimeProvider? timeProvider = null)
+    {
+        var time = timeProvider ?? new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var attemptService = new QuizAttemptService(
+            repository,
+            attempts ?? new FakeQuizAttemptRepository(),
+            takingPreferences ?? new FakeTakingPreferencesStore(),
+            time);
+        return new QuizTakingService(repository, attemptService);
     }
 
     private static async Task<(
@@ -423,7 +439,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository, timeProvider: time);
         var id = await drafts.Create();
         var singleId = Guid.NewGuid();
         var multiId = Guid.NewGuid();
@@ -484,7 +500,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
@@ -526,7 +542,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var drafts = new QuizDraftService(repository, time);
-        var taking = new QuizTakingService(repository);
+        var taking = CreateTaking(repository);
         var id = await drafts.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();

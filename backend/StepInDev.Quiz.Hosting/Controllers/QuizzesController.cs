@@ -15,9 +15,12 @@ public sealed class QuizzesController : ControllerBase
     }
 
     [HttpGet("{code}")]
-    public async Task<ActionResult<StudentTestDocument>> Get(string code, CancellationToken cancellationToken)
+    public async Task<ActionResult<StudentTestDocument>> Get(
+        string code,
+        [FromQuery] Guid? attemptId,
+        CancellationToken cancellationToken)
     {
-        return Ok(await _taking.GetStudentDocument(code, cancellationToken));
+        return Ok(await _taking.GetStudentDocument(code, attemptId, cancellationToken));
     }
 
     [HttpPost("{code}/submit")]

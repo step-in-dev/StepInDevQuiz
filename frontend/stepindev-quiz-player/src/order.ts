@@ -15,6 +15,14 @@ export function answersStorageKey(document: Pick<TestDocument, 'id'>): string {
   return `stepindev.player.answers:${document.id}`;
 }
 
+export function attemptStorageKey(document: Pick<TestDocument, 'id'>): string {
+  return `stepindev.player.attempt:${document.id}`;
+}
+
+export function submittedStorageKey(document: Pick<TestDocument, 'id'>): string {
+  return `stepindev.player.submitted:${document.id}`;
+}
+
 export function identityPresentation(document: TestDocument): Presentation {
   return {
     questionIds: document.questions.map((question) => question.id),

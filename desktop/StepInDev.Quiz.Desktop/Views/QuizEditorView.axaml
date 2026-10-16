@@ -147,6 +147,14 @@
                              Text="{Binding Title}"
                              PlaceholderText="Название теста" />
                 </Grid>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="16">
+                    <CheckBox Content="Свои настройки прохождения"
+                              IsChecked="{Binding OverrideTakingSettings}" />
+                    <CheckBox Content="Собирать ФИО и результаты"
+                              IsChecked="{Binding CollectStudentInfo}"
+                              IsEnabled="{Binding OverrideTakingSettings}" />
+                </StackPanel>
             </StackPanel>
         </Border>
 

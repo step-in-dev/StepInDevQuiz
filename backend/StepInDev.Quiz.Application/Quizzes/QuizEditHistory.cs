@@ -82,7 +82,10 @@ public sealed class QuizEditHistory
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
 
-        if (left.Id != right.Id || left.Title != right.Title)
+        if (left.Id != right.Id
+            || left.Title != right.Title
+            || left.OverrideTakingSettings != right.OverrideTakingSettings
+            || left.CollectStudentInfo != right.CollectStudentInfo)
         {
             return false;
         }

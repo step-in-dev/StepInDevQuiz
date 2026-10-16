@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
+             x:DataType="vm:QuizAttemptsPanelViewModel">
+    <Border Background="{StaticResource AppCardBrush}"
+            BorderBrush="{StaticResource AppBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="12">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Top"
+                       Text="Результаты"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+            <TextBlock Text="{Binding EmptyMessage}"
+                       Opacity="0.7"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding !HasAttempts}" />
+            <ScrollViewer IsVisible="{Binding HasAttempts}"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Attempts}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
+                            <Border Padding="0,0,0,10"
+                                    Margin="0,0,0,8"
+                                    BorderBrush="{StaticResource AppBorderBrush}"
+                                    BorderThickness="0,0,0,1">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto"
+                                          ColumnSpacing="12">
+                                        <Button Grid.Column="0"
+                                                Classes="flat"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0"
+                                                Command="{Binding ToggleExpandedCommand}"
+                                                IsEnabled="{Binding HasDetail}">
+                                            <TextBlock Text="{Binding FullName}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding StatusText}"
+                                                   VerticalAlignment="Center"
+                                                   Opacity="0.8" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ScoreText}"
+                                                   VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding SubmittedAtText}"
+                                                   VerticalAlignment="Center"
+                                                   Opacity="0.75"
+                                                   MinWidth="120" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding OpenedAtText, StringFormat=Открыт: {0}}"
+                                               Opacity="0.65"
+                                               FontSize="12" />
+                                    <TextBlock Text="{Binding DetailText}"
+                                               TextWrapping="Wrap"
+                                               FontFamily="Consolas, Cascadia Mono, monospace"
+                                               FontSize="12"
+                                               IsVisible="{Binding IsExpanded}"
+                                               Margin="0,4,0,4" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

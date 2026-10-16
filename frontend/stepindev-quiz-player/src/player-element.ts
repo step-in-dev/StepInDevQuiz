@@ -5,15 +5,22 @@ import {
   TEST_DOCUMENT_SCRIPT_ID,
 } from './constants';
 import type { Question, TestDocument } from './document';
-import { answersStorageKey, isPermutation, resolvePresentation } from './order';
+import {
+  answersStorageKey,
+  attemptStorageKey,
+  isPermutation,
+  resolvePresentation,
+  submittedStorageKey,
+} from './order';
 import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
 export class StepindevPlayerElement extends HTMLElement {
-  static readonly observedAttributes = ['src'];
+  static readonly observedAttributes = ['src', 'attempt-id'];
 
   readonly #shadow: ShadowRoot;
   #syncedSrc: string | null | undefined;
+  #syncedAttemptId: string | null | undefined;
   #bootId = 0;
 
   constructor() {
@@ -22,22 +29,24 @@ export class StepindevPlayerElement extends HTMLElement {
   }
 
   connectedCallback(): void {
-    this.#syncFromSrc();
+    this.#syncFromAttributes();
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
-    if (name === 'src' && oldValue !== newValue && this.isConnected) {
-      this.#syncFromSrc();
+    if ((name === 'src' || name === 'attempt-id') && oldValue !== newValue && this.isConnected) {
+      this.#syncFromAttributes();
     }
   }
 
-  #syncFromSrc(): void {
+  #syncFromAttributes(): void {
     const src = this.getAttribute('src');
-    if (src === this.#syncedSrc) {
+    const attemptId = this.getAttribute('attempt-id');
+    if (src === this.#syncedSrc && attemptId === this.#syncedAttemptId) {
       return;
     }
 
     this.#syncedSrc = src;
+    this.#syncedAttemptId = attemptId;
     void this.#boot();
   }
 
@@ -49,11 +58,13 @@ export class StepindevPlayerElement extends HTMLElement {
         return;
       }
 
+      const attemptId = resolveAttemptId(this, document);
       const storageKey = answersStorageKey(document);
       const answers = readStoredAnswers(storageKey, document);
       const presentation = resolvePresentation(document);
       const src = this.getAttribute('src');
-      const submitUrl = src ? `${src.replace(/\/$/, '')}/submit` : null;
+      const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
+      const alreadySubmitted = readSubmitted(document);
       renderPlayer(
         this.#shadow,
         document,
@@ -63,6 +74,9 @@ export class StepindevPlayerElement extends HTMLElement {
         },
         submitUrl,
         presentation,
+        attemptId,
+        alreadySubmitted,
+        () => writeSubmitted(document),
       );
       notifyEmbedHeight(this);
     } catch (error) {
@@ -85,7 +99,7 @@ export function definePlayerElement(): void {
 function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
   const src = element.getAttribute('src');
   if (src) {
-    return httpSessionSource(src);
+    return httpSessionSource(src, element.getAttribute('attempt-id'));
   }
 
   const json =
@@ -97,6 +111,49 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
   }
 
   return embeddedSessionSource(json);
+}
+
+function resolveAttemptId(element: StepindevPlayerElement, document: TestDocument): string | null {
+  const fromAttribute = element.getAttribute('attempt-id');
+  if (fromAttribute && fromAttribute.length > 0) {
+    writeAttemptId(document, fromAttribute);
+    return fromAttribute;
+  }
+
+  return readAttemptId(document);
+}
+
+function readAttemptId(document: TestDocument): string | null {
+  try {
+    const storage = sessionStore();
+    return storage?.getItem(attemptStorageKey(document)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAttemptId(document: TestDocument, attemptId: string): void {
+  try {
+    sessionStore()?.setItem(attemptStorageKey(document), attemptId);
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
+function readSubmitted(document: TestDocument): boolean {
+  try {
+    return sessionStore()?.getItem(submittedStorageKey(document)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSubmitted(document: TestDocument): void {
+  try {
+    sessionStore()?.setItem(submittedStorageKey(document), '1');
+  } catch {
+    // file:// storage can be unavailable.
+  }
 }
 
 function readStoredAnswers(key: string, document: TestDocument): AnswerMap {

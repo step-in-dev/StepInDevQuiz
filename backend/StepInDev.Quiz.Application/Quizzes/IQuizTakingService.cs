@@ -4,7 +4,13 @@ public interface IQuizTakingService
 {
     Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default);
 
-    Task<StudentTestDocument> GetStudentDocument(string code, CancellationToken cancellationToken = default);
+    Task<StudentTestDocument> GetStudentDocument(
+        string code,
+        Guid? attemptId = null,
+        CancellationToken cancellationToken = default);
 
-    Task<QuizGrade> Grade(string code, QuizSubmission submission, CancellationToken cancellationToken = default);
+    Task<QuizGrade> Grade(
+        string code,
+        QuizSubmission submission,
+        CancellationToken cancellationToken = default);
 }

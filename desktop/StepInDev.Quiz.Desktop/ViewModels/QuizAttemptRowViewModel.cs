@@ -1,0 +1,171 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public partial class QuizAttemptRowViewModel : ViewModelBase
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public QuizAttemptRowViewModel(QuizAttemptSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        Id = summary.Id;
+        FullName = summary.FullName;
+        Status = summary.Status;
+        OpenedAt = summary.OpenedAt;
+        SubmittedAt = summary.SubmittedAt;
+        Correct = summary.Correct;
+        Total = summary.Total;
+        DetailText = BuildDetailText(summary);
+    }
+
+    public Guid Id { get; }
+
+    public string FullName { get; }
+
+    public QuizAttemptStatus Status { get; }
+
+    public DateTimeOffset OpenedAt { get; }
+
+    public DateTimeOffset? SubmittedAt { get; }
+
+    public int? Correct { get; }
+
+    public int? Total { get; }
+
+    public string DetailText { get; }
+
+    public string StatusText =>
+        Status == QuizAttemptStatus.Submitted
+            ? "Отправлено"
+            : "В процессе";
+
+    public string OpenedAtText =>
+        OpenedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+
+    public string SubmittedAtText =>
+        SubmittedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)
+        ?? "—";
+
+    public string ScoreText =>
+        Correct is int correct && Total is int total
+            ? $"{correct} из {total}"
+            : "—";
+
+    public bool HasDetail => DetailText.Length > 0;
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [RelayCommand]
+    private void ToggleExpanded()
+    {
+        if (!HasDetail)
+        {
+            return;
+        }
+
+        IsExpanded = !IsExpanded;
+    }
+
+    private static string BuildDetailText(QuizAttemptSummary summary)
+    {
+        if (summary.Status != QuizAttemptStatus.Submitted
+            || string.IsNullOrWhiteSpace(summary.AnswersJson)
+            || string.IsNullOrWhiteSpace(summary.QuizSnapshotJson)
+            || string.IsNullOrWhiteSpace(summary.GradeJson))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(summary.QuizSnapshotJson, JsonOptions);
+            var submission = JsonSerializer.Deserialize<QuizSubmission>(summary.AnswersJson, JsonOptions);
+            var grade = JsonSerializer.Deserialize<QuizGrade>(summary.GradeJson, JsonOptions);
+            if (snapshot is null || submission is null || grade is null)
+            {
+                return string.Empty;
+            }
+
+            var answersByQuestion = submission.Answers.ToDictionary(answer => answer.QuestionId);
+            var gradesByQuestion = grade.Questions.ToDictionary(item => item.QuestionId);
+            var builder = new StringBuilder();
+            var number = 1;
+            foreach (var question in snapshot.Questions)
+            {
+                answersByQuestion.TryGetValue(question.Id, out var answer);
+                gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
+                var mark = questionGrade?.IsCorrect == true ? "верно" : "неверно";
+                builder.Append(CultureInfo.CurrentCulture, $"{number}. {Truncate(question.Prompt, 80)} — {mark}");
+                builder.AppendLine();
+                builder.Append(CultureInfo.CurrentCulture, $"   Ответ: {FormatAnswer(question, answer)}");
+                builder.AppendLine();
+                number++;
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
+
+    private static string FormatAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)
+    {
+        if (answer is null)
+        {
+            return "—";
+        }
+
+        if (question.Type == QuestionType.OpenText)
+        {
+            return string.IsNullOrWhiteSpace(answer.Text) ? "—" : answer.Text;
+        }
+
+        if (answer.ChoiceIds is null || answer.ChoiceIds.Count == 0)
+        {
+            return "—";
+        }
+
+        var byId = question.Choices.ToDictionary(choice => choice.Id);
+        var parts = new List<string>();
+        foreach (var choiceId in answer.ChoiceIds)
+        {
+            if (byId.TryGetValue(choiceId, out var choice))
+            {
+                parts.Add(string.IsNullOrWhiteSpace(choice.Match)
+                    ? choice.Text
+                    : $"{choice.Text} → {choice.Match}");
+            }
+            else
+            {
+                parts.Add(choiceId.ToString());
+            }
+        }
+
+        return parts.Count == 0 ? "—" : string.Join("; ", parts);
+    }
+
+    private static string Truncate(string value, int maxLength)
+    {
+        var trimmed = value.Replace('\n', ' ').Trim();
+        if (trimmed.Length <= maxLength)
+        {
+            return trimmed;
+        }
+
+        return trimmed[..(maxLength - 1)] + "…";
+    }
+}
