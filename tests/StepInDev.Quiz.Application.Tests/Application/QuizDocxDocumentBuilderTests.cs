@@ -231,7 +231,7 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
-    public void Write_CodeMarkup_UsesCourierNewAndDropsMarkers()
+    public void Write_CodeMarkup_StylesInlineAndBlocksAndDropsMarkers()
     {
         var quiz = CreateQuiz(
             "Код",
@@ -256,7 +256,12 @@ public sealed class QuizDocxDocumentBuilderTests
             ?? throw new InvalidOperationException("DOCX is missing the document body.");
         var xml = wordDocument.OuterXml;
 
+        Assert.That(xml, Does.Contain("Calibri"));
         Assert.That(xml, Does.Contain("Courier New"));
+        Assert.That(xml, Does.Contain("w:fill=\"F4F5F7\""));
+        Assert.That(xml, Does.Contain("w:fill=\"F7F8FA\""));
+        Assert.That(xml, Does.Contain("w:noProof"));
+        Assert.That(xml, Does.Contain("w:val=\"ru-RU\""));
         Assert.That(xml, Does.Contain("print(x)"));
         Assert.That(xml, Does.Contain("a = 2"));
         Assert.That(xml, Does.Contain("print(a + 2)"));

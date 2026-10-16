@@ -6,7 +6,15 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public static class QuizDocxWriter
 {
+    private const string BodyFont = "Calibri";
     private const string CodeFont = "Courier New";
+    private const string BodyFontSize = "24";
+    private const string InlineCodeFontSize = "22";
+    private const string InlineCodeFill = "F4F5F7";
+    private const string InlineCodeBorderColor = "E1E4E8";
+    private const string CodeBlockFill = "F7F8FA";
+    private const string CodeBlockBorderColor = "C8CCD0";
+    private const string DocumentLanguage = "ru-RU";
 
     public static byte[] Write(QuizDocxDocument document)
     {
@@ -172,50 +180,107 @@ public static class QuizDocxWriter
         string? fontSize = null)
     {
         var paragraph = new Paragraph();
+        if (IsCodeBlockParagraph(segments))
+        {
+            paragraph.AppendChild(CreateCodeBlockParagraphProperties());
+        }
+
         if (segments.Count == 0)
         {
-            paragraph.AppendChild(CreateRun(string.Empty, monospace: false, bold, fontSize));
+            paragraph.AppendChild(CreateRun(string.Empty, QuizDocxSegmentKind.Text, bold, fontSize));
             return paragraph;
         }
 
         foreach (var segment in segments)
         {
-            var monospace = segment.Kind is QuizDocxSegmentKind.InlineCode or QuizDocxSegmentKind.CodeLine;
-            paragraph.AppendChild(CreateRun(segment.Text, monospace, bold, fontSize));
+            paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold, fontSize));
         }
 
         return paragraph;
     }
 
-    private static Run CreateRun(string text, bool monospace, bool bold, string? fontSize)
+    private static bool IsCodeBlockParagraph(IReadOnlyList<QuizDocxSegment> segments) =>
+        segments.Count > 0
+        && segments.All(segment => segment.Kind == QuizDocxSegmentKind.CodeLine);
+
+    private static ParagraphProperties CreateCodeBlockParagraphProperties()
+    {
+        var properties = new ParagraphProperties();
+        properties.AppendChild(new Indentation { Left = "288" });
+        properties.AppendChild(new SpacingBetweenLines { Before = "40", After = "40" });
+
+        var borders = new ParagraphBorders();
+        borders.AppendChild(new LeftBorder
+        {
+            Val = BorderValues.Single,
+            Size = 12,
+            Space = 8,
+            Color = CodeBlockBorderColor
+        });
+        properties.AppendChild(borders);
+        properties.AppendChild(new Shading
+        {
+            Val = ShadingPatternValues.Clear,
+            Fill = CodeBlockFill,
+            Color = "auto"
+        });
+        return properties;
+    }
+
+    private static Run CreateRun(
+        string text,
+        QuizDocxSegmentKind kind,
+        bool bold,
+        string? fontSize)
     {
         var run = new Run();
-        if (bold || fontSize is not null || monospace)
+        var runProperties = new RunProperties();
+
+        switch (kind)
         {
-            var runProperties = new RunProperties();
-            if (bold)
-            {
-                runProperties.AppendChild(new Bold());
-            }
-
-            if (fontSize is not null)
-            {
-                runProperties.AppendChild(new FontSize { Val = fontSize });
-                runProperties.AppendChild(new FontSizeComplexScript { Val = fontSize });
-            }
-
-            if (monospace)
-            {
-                runProperties.AppendChild(new RunFonts
+            case QuizDocxSegmentKind.InlineCode:
+                ApplyCodeFont(runProperties);
+                ApplyFontSize(runProperties, InlineCodeFontSize);
+                runProperties.AppendChild(new Shading
                 {
-                    Ascii = CodeFont,
-                    HighAnsi = CodeFont,
-                    ComplexScript = CodeFont
+                    Val = ShadingPatternValues.Clear,
+                    Fill = InlineCodeFill,
+                    Color = "auto"
                 });
-            }
+                runProperties.AppendChild(new Border
+                {
+                    Val = BorderValues.Single,
+                    Size = 4U,
+                    Space = 1U,
+                    Color = InlineCodeBorderColor
+                });
+                runProperties.AppendChild(new NoProof());
+                break;
 
-            run.AppendChild(runProperties);
+            case QuizDocxSegmentKind.CodeLine:
+                ApplyCodeFont(runProperties);
+                ApplyFontSize(runProperties, fontSize ?? BodyFontSize);
+                runProperties.AppendChild(new NoProof());
+                break;
+
+            default:
+                ApplyBodyFont(runProperties);
+                ApplyFontSize(runProperties, fontSize ?? BodyFontSize);
+                runProperties.AppendChild(new Languages
+                {
+                    Val = DocumentLanguage,
+                    EastAsia = DocumentLanguage,
+                    Bidi = DocumentLanguage
+                });
+                break;
         }
+
+        if (bold)
+        {
+            runProperties.AppendChild(new Bold());
+        }
+
+        run.AppendChild(runProperties);
 
         var textElement = new Text(text);
         if (text.Length > 0 && (text[0] == ' ' || text[^1] == ' ' || text.Contains(' ', StringComparison.Ordinal)))
@@ -225,5 +290,33 @@ public static class QuizDocxWriter
 
         run.AppendChild(textElement);
         return run;
+    }
+
+    private static void ApplyBodyFont(RunProperties runProperties)
+    {
+        runProperties.AppendChild(new RunFonts
+        {
+            Ascii = BodyFont,
+            HighAnsi = BodyFont,
+            ComplexScript = BodyFont,
+            EastAsia = BodyFont
+        });
+    }
+
+    private static void ApplyCodeFont(RunProperties runProperties)
+    {
+        runProperties.AppendChild(new RunFonts
+        {
+            Ascii = CodeFont,
+            HighAnsi = CodeFont,
+            ComplexScript = CodeFont,
+            EastAsia = CodeFont
+        });
+    }
+
+    private static void ApplyFontSize(RunProperties runProperties, string fontSize)
+    {
+        runProperties.AppendChild(new FontSize { Val = fontSize });
+        runProperties.AppendChild(new FontSizeComplexScript { Val = fontSize });
     }
 }
