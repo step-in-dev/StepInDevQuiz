@@ -106,6 +106,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         if (quizId != _quizId || trackingEnabled != _trackingEnabled)
         {
+            var quizChanged = quizId != _quizId;
             _quizId = quizId;
             _trackingEnabled = trackingEnabled;
             if (!trackingEnabled)
@@ -115,6 +116,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 EmptyMessage =
                     "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.";
                 return;
+            }
+
+            // Drop previous quiz rows immediately so a failed refresh cannot leave them visible.
+            if (quizChanged)
+            {
+                Attempts.Clear();
+                HasAttempts = false;
             }
 
             EmptyMessage = "Пока нет попыток.";
@@ -129,6 +137,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             var summaries = await _shell.UseAttemptServiceAsync(service =>
                 service.ListByQuizId(activeQuizId, cancellationToken));
+            // Editor may have changed while the list call was in flight.
+            if (_quizId != activeQuizId)
+            {
+                return;
+            }
+
             SyncAttempts(summaries);
         }
         catch (OperationCanceledException)
@@ -137,7 +151,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
         catch
         {
-            // Keep the last successful list if the DB is briefly locked.
+            // Keep the last successful list for this quiz if the DB is briefly locked.
         }
     }
 
