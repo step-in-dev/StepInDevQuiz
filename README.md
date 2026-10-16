@@ -118,6 +118,8 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
 | `StepInDev.Quiz.Api.Tests` | NUnit HTTP/host integration tests |
 
+Package intent: [`frontend/stepindev-quiz-web/README.md`](frontend/stepindev-quiz-web/README.md), [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
+
 ## Prerequisites
 
 - .NET 10 SDK
@@ -150,31 +152,12 @@ corepack npm run build
 
 `npm run build` writes `dist/sample.html`, which can be opened from disk (no server).
 
+Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`.
+
 Desktop (classroom host):
 
 ```bash
 dotnet run --project desktop/StepInDev.Quiz.Desktop
-```
-
-The window shows the listen URL. Students open that URL to pick a quiz, answer every question on one page, and press **Submit**. The host grades answers and returns a score. From the library, **Take in browser** opens the selected quiz.
-
-**Collect names and results (optional):** In **Настройки**, turn on **Собирать ФИО и результаты** (or override per quiz in the editor). When on, students enter their full name before the test; the attempt appears in the results panel under the editor when they open the quiz, and the score plus answers are stored in the local SQLite database on submit. When off, grading stays in memory only (nothing stored). A compiled offline HTML player still does not send or store results.
-
-**Generate a quiz with an LLM:** In the library, open **Settings** and enter an OpenAI-compatible provider URL, API key, and DeepSeek V4.1 Flash model id. Then use **Generate**, describe the quiz, and review the result in the editor before students take it. Optionally pick a folder of text files (syllabus, notes). The model can search those files when writing questions. PDFs and other binaries are skipped. A root `AGENTS.md` sets generation rules and is not used as question source. The last folder is remembered the next time you open the app.
-
-| Provider | Base URL | Model |
-| --- | --- | --- |
-| OpenCode Go | `https://opencode.ai/zen/go/v1` | `deepseek-v4.1-flash` or `deepseek-v4-flash` |
-| OpenRouter | `https://openrouter.ai/api/v1` | `deepseek/deepseek-v4.1-flash` |
-| DeepSeek API | `https://api.deepseek.com` | `deepseek-flash` |
-
-App settings (UI, taking preferences, LLM, materials folder) are stored only on this machine in `%LocalAppData%/StepInDev/Quiz/settings.json`, not in the quiz database.
-
-Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`:
-
-```bash
-cd frontend/stepindev-quiz-player
-corepack npm run build
 ```
 
 API (cloud / local HTTP):

@@ -1,5 +1,16 @@
 # Agent guidelines
 
+## Docs (read before large changes)
+
+| When working on… | Read |
+| --- | --- |
+| Product modes / overall design | [README.md](README.md) |
+| Student player / HTML export | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
+| Online teacher editor | [frontend/stepindev-quiz-web/README.md](frontend/stepindev-quiz-web/README.md) |
+| Icons / build hygiene | this file (below) |
+
+Prefer these over inventing architecture. Details live in code.
+
 ## Desktop icons
 
 Avalonia UI icons use Fluent UI System Icons (regular). Search for the next icon at

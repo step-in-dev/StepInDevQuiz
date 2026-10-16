@@ -4,6 +4,8 @@ Vanilla TypeScript runtime for **taking** a test. It is the only student UI.
 
 Angular (`stepindev-quiz-web`) is the online **teacher editor**. It does not render questions for students.
 
+Product modes and overall design: [root README](../../README.md).
+
 ## Why this package exists
 
 The same program has to run:
@@ -60,15 +62,4 @@ corepack npm run build
 
 Teacher export (later, in Application) injects a published version into `player.template.html`. That is one-way.
 
-## Layout
-
-```text
-src/
-  constants.ts       tag name, placeholder, embed message type
-  document.ts        published-test JSON
-  session-source.ts  embedded JSON vs HTTP
-  player-element.ts  <stepindev-player>
-  render.ts          DOM for the take-test UI
-  compile-html.ts    classic-script HTML envelope
-  main.ts            registers the custom element
-```
+Start reading at `src/main.ts` (registers the custom element) and `src/player-element.ts` (`<stepindev-player>`).
