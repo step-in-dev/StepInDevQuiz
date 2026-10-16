@@ -174,4 +174,47 @@ public sealed class QuizAttemptServiceTests
         var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
         Assert.That(created.AttemptId, Is.Not.EqualTo(Guid.Empty));
     }
+
+    [Test]
+    public async Task Submit_AfterCollectionTurnedOff_StillCompletesOpenAttempt()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: false));
+
+        var grade = await taking.Grade(
+            draft.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+    }
 }

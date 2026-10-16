@@ -92,7 +92,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             if (_quizId != quizId)
             {
-                // Settings not loaded for this quiz yet; retry on the next tick.
+                // Don't keep showing another quiz's rows while settings are unknown.
+                _quizId = quizId;
+                _trackingEnabled = false;
+                Attempts.Clear();
+                HasAttempts = false;
+                EmptyMessage = "Загрузка…";
                 return;
             }
 

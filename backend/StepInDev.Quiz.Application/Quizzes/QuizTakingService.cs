@@ -70,23 +70,28 @@ public sealed class QuizTakingService : IQuizTakingService
         EnsureReady(quiz);
 
         var settings = await _attempts.ResolveSettings(quiz, cancellationToken);
-        if (settings.CollectStudentInfo)
-        {
-            if (submission.AttemptId is null || submission.AttemptId == Guid.Empty)
-            {
-                throw new QuizAttemptInvalidException("Нужна попытка с ФИО.");
-            }
+        var attemptId = submission.AttemptId;
+        var hasAttempt = attemptId is Guid id && id != Guid.Empty;
 
-            await _attempts.EnsureOpenAttempt(quiz, submission.AttemptId.Value, cancellationToken);
+        if (settings.CollectStudentInfo && !hasAttempt)
+        {
+            throw new QuizAttemptInvalidException("Нужна попытка с ФИО.");
+        }
+
+        // Collection may have been turned off after open: still finish a valid open attempt
+        // so it is not left stuck as Opened while a score is returned.
+        if (hasAttempt)
+        {
+            await _attempts.EnsureOpenAttempt(quiz, attemptId!.Value, cancellationToken);
         }
 
         var grade = GradeQuiz(quiz, submission);
 
-        if (settings.CollectStudentInfo)
+        if (hasAttempt)
         {
             await _attempts.CompleteAttempt(
                 quiz,
-                submission.AttemptId!.Value,
+                attemptId!.Value,
                 submission,
                 grade,
                 cancellationToken);
