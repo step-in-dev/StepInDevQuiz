@@ -30,11 +30,14 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         Guid quizId,
         CancellationToken cancellationToken = default)
     {
-        return await _db.QuizAttempts
+        // SQLite cannot ORDER BY DateTimeOffset in SQL; sort after materialization.
+        var attempts = await _db.QuizAttempts
             .AsNoTracking()
             .Where(attempt => attempt.QuizId == quizId)
-            .OrderByDescending(attempt => attempt.OpenedAt)
             .ToListAsync(cancellationToken);
+        return attempts
+            .OrderByDescending(attempt => attempt.OpenedAt)
+            .ToList();
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default)
