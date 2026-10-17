@@ -6,6 +6,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposable
 {
+    internal const string CollectionDisabledEmptyMessage =
+        "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.";
+
     private readonly MainViewModel _shell;
     private readonly Func<QuizEditorViewModel?> _selectedEditor;
     private readonly CancellationTokenSource _lifetime = new();
@@ -54,7 +57,8 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 Interlocked.Increment(ref _syncGeneration);
                 _quizId = quizId;
                 _trackingEnabled = false;
-                ClearAttemptsUnlocked(editor is null ? "Выберите тест." : "Пока нет попыток.");
+                // Keep the current empty text until sync knows tracking; do not claim "no attempts".
+                ClearAttemptsUnlocked(editor is null ? "Выберите тест." : EmptyMessage);
             }
         }
 
@@ -176,18 +180,26 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 return;
             }
 
-            if (quizId != _quizId || trackingEnabled != _trackingEnabled)
+            var quizChanged = quizId != _quizId;
+            var trackingChanged = trackingEnabled != _trackingEnabled;
+            _quizId = quizId;
+            _trackingEnabled = trackingEnabled;
+
+            if (!trackingEnabled)
             {
-                var quizChanged = quizId != _quizId;
-                _quizId = quizId;
-                _trackingEnabled = trackingEnabled;
-                if (!trackingEnabled)
+                if (quizChanged
+                    || trackingChanged
+                    || HasAttempts
+                    || EmptyMessage != CollectionDisabledEmptyMessage)
                 {
-                    ClearAttemptsUnlocked(
-                        "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.");
-                    return;
+                    ClearAttemptsUnlocked(CollectionDisabledEmptyMessage);
                 }
 
+                return;
+            }
+
+            if (quizChanged || trackingChanged)
+            {
                 // Drop previous quiz rows immediately so a failed refresh cannot leave them visible.
                 if (quizChanged)
                 {
@@ -199,12 +211,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 }
             }
 
-            if (_quizId is not Guid id || !_trackingEnabled)
-            {
-                return;
-            }
-
-            activeQuizId = id;
+            activeQuizId = quizId.Value;
         }
 
         try

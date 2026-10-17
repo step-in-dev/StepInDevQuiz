@@ -368,6 +368,94 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task SwitchingEditor_WhenCollectionDisabled_ShowsCollectionOffMessage()
+    {
+        var quizA = QuizDraftFixtures.EmptyQuiz("A");
+        var quizB = QuizDraftFixtures.EmptyQuiz("B");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quizA.Code, false);
+        attempts.SetCollectStudentInfo(quizB.Code, false);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quizA);
+        drafts.Seed(quizB);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quizA));
+            await WaitForAsync(() =>
+                panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quizB));
+            await WaitForAsync(() =>
+                panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            Assert.That(panel.Attempts, Is.Empty);
+            Assert.That(panel.HasAttempts, Is.False);
+            Assert.That(
+                panel.EmptyMessage,
+                Is.EqualTo(QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage));
+            Assert.That(panel.EmptyMessage, Is.Not.EqualTo("Пока нет попыток."));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task DisablingCollectionWhileSelected_ShowsCollectionOffMessageAndClearsAttempts()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            attempts.SetCollectStudentInfo(quiz.Code, false);
+            panel.NotifySelectedEditorChanged();
+
+            await WaitForAsync(() =>
+                panel.Attempts.Count == 0
+                && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            Assert.That(panel.HasAttempts, Is.False);
+            Assert.That(
+                panel.EmptyMessage,
+                Is.EqualTo(QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
     {
         var quizA = QuizDraftFixtures.EmptyQuiz("A");
