@@ -182,31 +182,18 @@
             <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         </Style>
-        <Style Selector="Button.attempt-row">
+        <Style Selector="Border.attempt-row">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
-        <Style Selector="Button.attempt-row /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style Selector="Border.attempt-row.expandable">
+            <Setter Property="Cursor" Value="Hand" />
         </Style>
-        <Style Selector="Button.attempt-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Border.attempt-row.expandable:pointerover">
             <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="Button.attempt-row:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-        <Style Selector="Button.attempt-row:disabled /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Opacity" Value="1" />
         </Style>
     </Application.Styles>
 </Application>

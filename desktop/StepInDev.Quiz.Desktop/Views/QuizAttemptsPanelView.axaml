@@ -60,9 +60,9 @@
                                         Padding="0,0,0,4"
                                         Margin="0,0,0,4">
                                     <StackPanel Spacing="0">
-                                        <Button Classes="attempt-row"
-                                                Command="{Binding ToggleExpandedCommand}"
-                                                IsEnabled="{Binding CanExpand}">
+                                        <Border Classes="attempt-row"
+                                                Classes.expandable="{Binding CanExpand}"
+                                                Tapped="OnAttemptRowTapped">
                                             <Grid ColumnDefinitions="*,110,80,75,140"
                                                   ColumnSpacing="12">
                                                 <Grid ColumnDefinitions="16,*"
@@ -109,7 +109,7 @@
                                                            Opacity="0.75"
                                                            ToolTip.Tip="{Binding TimeTooltipText}" />
                                             </Grid>
-                                        </Button>
+                                        </Border>
                                         <Border Background="{StaticResource AppCanvasBrush}"
                                                 CornerRadius="6"
                                                 Padding="12,8"
