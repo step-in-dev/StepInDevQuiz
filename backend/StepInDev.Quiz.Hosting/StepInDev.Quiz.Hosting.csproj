@@ -15,4 +15,13 @@
     <ProjectReference Include="..\StepInDev.Quiz.Infrastructure\StepInDev.Quiz.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="StudentHost\Templates\index.html">
+      <LogicalName>StepInDev.Quiz.Hosting.StudentHost.Templates.index.html</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="StudentHost\Templates\take.html">
+      <LogicalName>StepInDev.Quiz.Hosting.StudentHost.Templates.take.html</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>
