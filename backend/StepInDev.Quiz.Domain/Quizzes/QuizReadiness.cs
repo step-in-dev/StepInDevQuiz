@@ -46,30 +46,30 @@ public static class QuizReadiness
 
                 break;
             case QuestionType.Order:
-                if (question.Choices.Count < 3)
+                if (question.Choices.Count < QuizLimits.MinOrderSteps)
                 {
                     issues.Add(Issue(
                         question,
                         questionNumber,
-                        $"Вопрос {questionNumber} должен содержать не меньше 3 шагов."));
+                        $"Вопрос {questionNumber} должен содержать не меньше {QuizLimits.MinOrderSteps} шагов."));
                 }
 
                 AddEmptyChoiceTextIssues(question, questionNumber, issues, "шага");
                 break;
             case QuestionType.Matching:
-                if (question.Choices.Count < 3)
+                if (question.Choices.Count < QuizLimits.MinMatchingPairs)
                 {
                     issues.Add(Issue(
                         question,
                         questionNumber,
-                        $"Вопрос {questionNumber} должен содержать не меньше 3 пар."));
+                        $"Вопрос {questionNumber} должен содержать не меньше {QuizLimits.MinMatchingPairs} пар."));
                 }
-                else if (question.Choices.Count > 5)
+                else if (question.Choices.Count > QuizLimits.MaxMatchingPairs)
                 {
                     issues.Add(Issue(
                         question,
                         questionNumber,
-                        $"Вопрос {questionNumber} должен содержать не больше 5 пар."));
+                        $"Вопрос {questionNumber} должен содержать не больше {QuizLimits.MaxMatchingPairs} пар."));
                 }
 
                 foreach (var choice in question.Choices)

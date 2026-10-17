@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Domain.Quizzes;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public static class QuizAttemptLimits
@@ -5,4 +7,10 @@ public static class QuizAttemptLimits
     public const int FullNameMaxLength = 200;
 
     public const int AnswerTextMaxLength = 200;
+
+    public const int MaxQuestionsPerQuiz = QuizLimits.MaxQuestionsPerQuiz;
+
+    public const int MaxChoicesPerQuestion = QuizLimits.MaxChoicesPerQuestion;
+
+    public const int MaxMatchingPairs = QuizLimits.MaxMatchingPairs;
 }

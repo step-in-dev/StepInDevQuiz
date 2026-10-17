@@ -189,6 +189,164 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task Grade_RejectsTooManyAnswers()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var answers = Enumerable
+            .Range(0, QuizAttemptLimits.MaxQuestionsPerQuiz + 1)
+            .Select(_ => new SubmittedAnswer(Guid.NewGuid(), null, "x"))
+            .ToList();
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(draft.Code, new QuizSubmission(answers)));
+    }
+
+    [Test]
+    public async Task Grade_RejectsTooManyChoiceIds()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Choice",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Pick?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "A", true),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var choiceIds = Enumerable
+            .Range(0, QuizAttemptLimits.MaxChoicesPerQuestion + 1)
+            .Select(_ => Guid.NewGuid())
+            .ToList();
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission([new SubmittedAnswer(questionId, choiceIds, null)])));
+    }
+
+    [Test]
+    public async Task Grade_AcceptsAnswerCountAtMaxQuestionsPerQuiz()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var answers = Enumerable
+            .Range(0, QuizAttemptLimits.MaxQuestionsPerQuiz)
+            .Select(i => new SubmittedAnswer(
+                i == 0 ? questionId : Guid.NewGuid(),
+                null,
+                i == 0 ? "Paris" : "x"))
+            .ToList();
+
+        var grade = await taking.Grade(draft.Code, new QuizSubmission(answers));
+        Assert.That(grade.Correct, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Grade_AcceptsChoiceIdsCountAtMaxChoicesPerQuestion()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var correctId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Choice",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    questionId,
+                    "Pick?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(correctId, "A", true),
+                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                    ])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var choiceIds = Enumerable
+            .Range(0, QuizAttemptLimits.MaxChoicesPerQuestion)
+            .Select(i => i == 0 ? correctId : Guid.NewGuid())
+            .ToList();
+
+        // Shape is accepted; grading still fails because single-choice expects exactly one id.
+        var grade = await taking.Grade(
+            draft.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, choiceIds, null)]));
+        Assert.That(grade.Correct, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task Grade_PersistsTrimmedAnswerText()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));

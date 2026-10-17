@@ -292,12 +292,20 @@ public partial class QuizEditorViewModel : ViewModelBase
         _ = PersistDebouncedAsync();
     }
 
-    [RelayCommand]
+    public bool CanAddQuestion => Questions.Count < QuizLimits.MaxQuestionsPerQuiz;
+
+    [RelayCommand(CanExecute = nameof(CanAddQuestion))]
     private void AddQuestion()
     {
+        if (!CanAddQuestion)
+        {
+            return;
+        }
+
         EnsureQuestionsTabSelected();
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
         RefreshDisplayNumbers();
+        NotifyQuestionAddabilityChanged();
         NotifyEdited();
         QuestionAdded?.Invoke(this, EventArgs.Empty);
     }
@@ -327,7 +335,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         _workspace.Status = "Вопрос вставлен";
     }
 
-    private bool CanPasteQuestion() => _workspace.HasCopiedQuestion;
+    private bool CanPasteQuestion() => _workspace.HasCopiedQuestion && CanAddQuestion;
 
     internal void NotifyPasteAvailabilityChanged()
     {
@@ -337,9 +345,15 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void AppendClonedQuestion(QuestionDraft source)
     {
+        if (!CanAddQuestion)
+        {
+            return;
+        }
+
         var cloned = QuestionDraftClipboard.CloneWithNewIds(source);
         Questions.Add(QuestionEditorViewModel.FromDraft(this, cloned));
         RefreshDisplayNumbers();
+        NotifyQuestionAddabilityChanged();
         NotifyEdited();
         QuestionAdded?.Invoke(this, EventArgs.Empty);
     }
@@ -351,8 +365,16 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Questions.Remove(question);
             RefreshDisplayNumbers();
+            NotifyQuestionAddabilityChanged();
             NotifyEdited();
         }
+    }
+
+    private void NotifyQuestionAddabilityChanged()
+    {
+        OnPropertyChanged(nameof(CanAddQuestion));
+        AddQuestionCommand.NotifyCanExecuteChanged();
+        PasteQuestionCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -408,6 +430,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(QuestionsTabHeader));
+        NotifyQuestionAddabilityChanged();
     }
 
     private void RefreshDisplayNumbers()

@@ -80,7 +80,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void Type_Matching_ClampsPairCountAndCanAdd()
     {
-        var choices = Enumerable.Range(0, 6)
+        var choices = Enumerable.Range(0, QuizLimits.MaxMatchingPairs + 1)
             .Select(i => new ChoiceDraft(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
             .ToList();
         var draft = new QuizDraft(
@@ -103,15 +103,15 @@ public sealed class QuestionEditorViewModelTests
 
         question.Type = QuestionType.Matching;
 
-        Assert.That(question.Choices, Has.Count.EqualTo(5));
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxMatchingPairs));
         Assert.That(question.CanAddMatchingPair, Is.False);
         question.AddChoiceCommand.Execute(null);
-        Assert.That(question.Choices, Has.Count.EqualTo(5));
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxMatchingPairs));
 
         question.RemoveChoiceCommand.Execute(question.Choices[^1]);
         Assert.That(question.CanAddMatchingPair, Is.True);
         question.AddChoiceCommand.Execute(null);
-        Assert.That(question.Choices, Has.Count.EqualTo(5));
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxMatchingPairs));
     }
 
     [Test]
@@ -125,6 +125,57 @@ public sealed class QuestionEditorViewModelTests
         Assert.That(question.Choices, Has.Count.EqualTo(3));
         Assert.That(question.CanAddMatchingPair, Is.True);
         Assert.That(question.TextColumnSpan, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Type_MatchingAtCap_ToSingleChoice_ReenablesAddChoice()
+    {
+        var choices = Enumerable.Range(0, QuizLimits.MaxMatchingPairs)
+            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
+            .ToList();
+        var draft = new QuizDraft(
+            Guid.NewGuid(),
+            "Matching",
+            "AAAA2B",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [
+                new QuestionDraft(
+                    Guid.NewGuid(),
+                    "Match",
+                    QuestionType.Matching,
+                    string.Empty,
+                    choices)
+            ]);
+
+        using var host = new EditorTestHost(draft);
+        var question = host.Editor.Questions[0];
+
+        Assert.That(question.CanAddChoice, Is.False);
+        Assert.That(question.AddChoiceCommand.CanExecute(null), Is.False);
+
+        question.Type = QuestionType.SingleChoice;
+
+        Assert.That(question.CanAddChoice, Is.True);
+        Assert.That(question.AddChoiceCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public void AddChoice_StopsAtMaxChoicesPerQuestion()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+
+        while (question.Choices.Count < QuizLimits.MaxChoicesPerQuestion)
+        {
+            Assert.That(question.CanAddChoice, Is.True);
+            question.AddChoiceCommand.Execute(null);
+        }
+
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxChoicesPerQuestion));
+        Assert.That(question.CanAddChoice, Is.False);
+        question.AddChoiceCommand.Execute(null);
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxChoicesPerQuestion));
     }
 
     [Test]

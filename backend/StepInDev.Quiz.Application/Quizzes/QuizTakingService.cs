@@ -69,6 +69,7 @@ public sealed class QuizTakingService : IQuizTakingService
         // Trim texts before limit check / grade / persist so whitespace padding cannot
         // inflate AnswersJson (same idea as FullName: normalize, then store).
         submission = NormalizeAnswerTexts(submission);
+        EnsureSubmissionShape(submission);
 
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
@@ -141,6 +142,23 @@ public sealed class QuizTakingService : IQuizTakingService
         }
 
         return new QuizSubmission(normalized, submission.AttemptId);
+    }
+
+    private static void EnsureSubmissionShape(QuizSubmission submission)
+    {
+        var answers = submission.Answers ?? [];
+        if (answers.Count > QuizAttemptLimits.MaxQuestionsPerQuiz)
+        {
+            throw new QuizAttemptInvalidException(
+                $"Слишком много ответов (не больше {QuizAttemptLimits.MaxQuestionsPerQuiz}).");
+        }
+
+        if (answers.Any(answer =>
+                answer.ChoiceIds is { Count: > QuizAttemptLimits.MaxChoicesPerQuestion }))
+        {
+            throw new QuizAttemptInvalidException(
+                $"Слишком много выбранных вариантов (не больше {QuizAttemptLimits.MaxChoicesPerQuestion}).");
+        }
     }
 
     private static string StudentTitle(string title)

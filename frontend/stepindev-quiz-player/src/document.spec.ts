@@ -45,7 +45,7 @@ describe('parseTestDocument', () => {
     ).toThrow(/не меньше трёх вариантов/);
   });
 
-  it('accepts matching questions with three to five pairs', () => {
+  it('accepts matching questions with three to six pairs', () => {
     expect(matching.questions[0]?.type).toBe('matching');
     expect(matching.questions[0]?.terms).toEqual([
       'photosynthesis',
@@ -53,6 +53,27 @@ describe('parseTestDocument', () => {
       'transpiration',
     ]);
     expect(matching.questions[0]?.choices).toHaveLength(3);
+
+    const sixPair = parseTestDocument({
+      ...matchingDocumentJson,
+      questions: [
+        {
+          id: 'q',
+          prompt: 'Match each term to its meaning.',
+          type: 'matching',
+          terms: ['one', 'two', 'three', 'four', 'five', 'six'],
+          choices: [
+            { id: 'a', text: '1' },
+            { id: 'b', text: '2' },
+            { id: 'c', text: '3' },
+            { id: 'd', text: '4' },
+            { id: 'e', text: '5' },
+            { id: 'f', text: '6' },
+          ],
+        },
+      ],
+    });
+    expect(sixPair.questions[0]?.choices).toHaveLength(6);
   });
 
   it('rejects matching questions with fewer than three pairs', () => {
@@ -75,7 +96,7 @@ describe('parseTestDocument', () => {
     ).toThrow(/не меньше трёх пар/);
   });
 
-  it('rejects matching questions with more than five pairs', () => {
+  it('rejects matching questions with more than six pairs', () => {
     expect(() =>
       parseTestDocument({
         ...matchingDocumentJson,
@@ -84,7 +105,7 @@ describe('parseTestDocument', () => {
             id: 'q',
             prompt: 'Match each term to its meaning.',
             type: 'matching',
-            terms: ['one', 'two', 'three', 'four', 'five', 'six'],
+            terms: ['one', 'two', 'three', 'four', 'five', 'six', 'seven'],
             choices: [
               { id: 'a', text: '1' },
               { id: 'b', text: '2' },
@@ -92,11 +113,12 @@ describe('parseTestDocument', () => {
               { id: 'd', text: '4' },
               { id: 'e', text: '5' },
               { id: 'f', text: '6' },
+              { id: 'g', text: '7' },
             ],
           },
         ],
       }),
-    ).toThrow(/не больше пяти пар/);
+    ).toThrow(/не больше 6 пар/);
   });
 
   it('rejects terms on choice questions', () => {

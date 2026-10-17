@@ -425,7 +425,7 @@ public sealed class QuizTests
     }
 
     [Test]
-    public void ReplaceContent_AllowsMatchingWithMoreThanFivePairs()
+    public void ReplaceContent_AllowsMatchingWithSixPairs_Ready()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -441,7 +441,71 @@ public sealed class QuizTests
         quiz.ReplaceContent("Title", [question], time.UtcNow);
 
         Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(6));
-        Assert.That(quiz.EvaluateReadiness().Select(issue => issue.Message), Has.Some.Contain("не больше 5 пар"));
+        Assert.That(quiz.EvaluateReadiness(), Is.Empty);
+    }
+
+    [Test]
+    public void ReplaceContent_AllowsMatchingWithSevenPairs_NotReady()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = MatchingQuestion(
+            "Match each term to its meaning.",
+            ("one", "1"),
+            ("two", "2"),
+            ("three", "3"),
+            ("four", "4"),
+            ("five", "5"),
+            ("six", "6"),
+            ("seven", "7"));
+
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Choices, Has.Count.EqualTo(7));
+        Assert.That(
+            quiz.EvaluateReadiness().Select(issue => issue.Message),
+            Has.Some.Contain($"не больше {QuizLimits.MaxMatchingPairs} пар"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsTooManyQuestions()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var questions = Enumerable
+            .Range(0, QuizLimits.MaxQuestionsPerQuiz + 1)
+            .Select(_ => Question.Create(
+                Guid.NewGuid(),
+                "Prompt?",
+                QuestionType.OpenText,
+                "x",
+                []))
+            .ToList();
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            quiz.ReplaceContent("Title", questions, time.UtcNow));
+        Assert.That(ex!.Message, Does.Contain($"{QuizLimits.MaxQuestionsPerQuiz}"));
+    }
+
+    [Test]
+    public void ReplaceContent_RejectsTooManyChoices()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var choices = Enumerable
+            .Range(0, QuizLimits.MaxChoicesPerQuestion + 1)
+            .Select(i => Choice.Create(Guid.NewGuid(), $"c{i}", i == 0))
+            .ToList();
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            QuestionType.SingleChoice,
+            string.Empty,
+            choices);
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            quiz.ReplaceContent("Title", [question], time.UtcNow));
+        Assert.That(ex!.Message, Does.Contain($"{QuizLimits.MaxChoicesPerQuestion}"));
     }
 
     [Test]

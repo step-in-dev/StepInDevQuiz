@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { answerTextMaxLength } from './attempt-limits';
 import { answersStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 import {
@@ -215,7 +216,7 @@ describe('stepindev-player render', () => {
     );
   });
 
-  it('caps open-text input length at 200', async () => {
+  it('caps open-text input length at answerTextMaxLength', async () => {
     seedOpenTextFirst();
     const player = mountEmbedded(mixed);
     await waitFor(
@@ -224,6 +225,6 @@ describe('stepindev-player render', () => {
 
     expect(
       (player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).maxLength,
-    ).toBe(200);
+    ).toBe(answerTextMaxLength);
   });
 });

@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
@@ -18,6 +19,24 @@ public sealed class QuizEditorViewModelTests
         Assert.That(
             host.Editor.IsReady,
             Is.EqualTo(QuizDraftReadiness.IsReady(host.Editor.ToDraft())));
+    }
+
+    [Test]
+    public void AddQuestion_StopsAtMaxQuestionsPerQuiz()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+
+        while (host.Editor.Questions.Count < QuizLimits.MaxQuestionsPerQuiz)
+        {
+            Assert.That(host.Editor.CanAddQuestion, Is.True);
+            host.Editor.AddQuestionCommand.Execute(null);
+        }
+
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(QuizLimits.MaxQuestionsPerQuiz));
+        Assert.That(host.Editor.CanAddQuestion, Is.False);
+        Assert.That(host.Editor.AddQuestionCommand.CanExecute(null), Is.False);
+        host.Editor.AddQuestionCommand.Execute(null);
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(QuizLimits.MaxQuestionsPerQuiz));
     }
 
     [Test]

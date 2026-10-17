@@ -10,8 +10,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int DefaultQuestionCount = 10;
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
-    public const int MinGeneratedChoiceCount = 3;
+    public const int MinGeneratedChoiceCount = QuizLimits.MinMatchingPairs;
     public const int MaxGeneratedOrderStepCount = 5;
+    public const int MaxGeneratedMatchingPairCount = QuizLimits.MaxMatchingPairs;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
     public const QuizGenerationQuestionTypes DefaultQuestionTypes = QuizGenerationQuestionTypes.All;
 
@@ -388,7 +389,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Fill the gap: one missing token (number, word, operator, flag, or menu name) that makes the shown result true.
             - What changed: two versions differ by one detail. Ask for the new result, or which detail differs.
             - Disagree: two claims, or two finished attempts at the same goal; which claim matches the text, the program, or the tool, or which attempt fails and which step makes it fail. Use this form at most once. Write both sides in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
-            - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 5 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. Use this form at most once. Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning, or a meaning that restates the term. Good: three to five distinct terms from the lesson, each with a short distinct meaning.
+            - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 6 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. Use this form at most once. Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning, or a meaning that restates the term. Good: three to six distinct terms from the lesson, each with a short distinct meaning.
             - Define: the stem names one term and asks what it means ("What is an environment?", "A wall is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A wall is a ___"), or a new situation that asks which rule or tool fits. Good: "What is an environment?" with four short meanings.
             - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
@@ -412,7 +413,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
             - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
             - order: 3 to 5 choices, each one step, listed in the correct order, no isCorrect, no acceptedAnswer.
-            - matching: 3 to 5 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.{{teacherBlock}}
+            - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.{{teacherBlock}}
             """;
     }
 
@@ -644,6 +645,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать не меньше {MinGeneratedChoiceCount} вариантов.");
         }
 
+        if (choices.Count > QuizLimits.MaxChoicesPerQuestion)
+        {
+            throw new QuizGenerationException(
+                $"Вопрос {index + 1} должен содержать не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
+        }
+
         var drafts = new List<ChoiceDraft>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var correctCount = 0;
@@ -716,10 +723,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
         IReadOnlyList<GeneratedChoiceDocument> choices,
         int index)
     {
-        if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedOrderStepCount)
+        if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedMatchingPairCount)
         {
             throw new QuizGenerationException(
-                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} пар.");
+                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedMatchingPairCount} пар.");
         }
 
         var drafts = new List<ChoiceDraft>(choices.Count);

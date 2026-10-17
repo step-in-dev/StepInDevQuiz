@@ -102,6 +102,12 @@ public sealed class Quiz
 
     private static void EnsureIntegrity(IReadOnlyList<Question> questions)
     {
+        if (questions.Count > QuizLimits.MaxQuestionsPerQuiz)
+        {
+            throw new InvalidQuizException(
+                $"В тесте не больше {QuizLimits.MaxQuestionsPerQuiz} вопросов.");
+        }
+
         var questionIds = new HashSet<Guid>();
         var choiceIds = new HashSet<Guid>();
 
@@ -118,6 +124,12 @@ public sealed class Quiz
             if (!questionIds.Add(question.Id))
             {
                 throw new InvalidQuizException($"Повторяющийся идентификатор вопроса «{question.Id}».");
+            }
+
+            if (question.Choices.Count > QuizLimits.MaxChoicesPerQuestion)
+            {
+                throw new InvalidQuizException(
+                    $"У вопроса {questionNumber} не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
             }
 
             EnsureQuestionIntegrity(question, questionNumber, choiceIds);

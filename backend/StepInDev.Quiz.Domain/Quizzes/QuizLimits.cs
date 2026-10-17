@@ -1,0 +1,14 @@
+namespace StepInDev.Quiz.Domain.Quizzes;
+
+public static class QuizLimits
+{
+    public const int MaxQuestionsPerQuiz = 200;
+
+    public const int MaxChoicesPerQuestion = 32;
+
+    public const int MaxMatchingPairs = 6;
+
+    public const int MinMatchingPairs = 3;
+
+    public const int MinOrderSteps = 3;
+}

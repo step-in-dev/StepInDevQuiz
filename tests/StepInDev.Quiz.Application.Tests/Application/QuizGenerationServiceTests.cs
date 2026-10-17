@@ -322,6 +322,25 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
+    public void Generate_RejectsChoiceQuestionWithTooManyChoices()
+    {
+        var choiceJson = string.Join(
+            ",",
+            Enumerable.Range(0, QuizLimits.MaxChoicesPerQuestion + 1)
+                .Select(i =>
+                    $"{{\"text\":\"C{i}\",\"isCorrect\":{(i == 0 ? "true" : "false")}}}"));
+        var json =
+            "{\"title\":\"Bad\",\"questions\":[{\"prompt\":\"Pick one\",\"type\":\"single-choice\",\"choices\":["
+            + choiceJson
+            + "]}]}";
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("One", 1), Settings));
+        Assert.That(ex!.Message, Does.Contain($"не больше {QuizLimits.MaxChoicesPerQuestion} вариантов"));
+    }
+
+    [Test]
     public void Generate_RejectsDuplicateChoiceText()
     {
         const string json = """
@@ -556,7 +575,10 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("от 3 до 5 пар"));
+        Assert.That(
+            ex!.Message,
+            Does.Contain(
+                $"от {QuizGenerationService.MinGeneratedChoiceCount} до {QuizGenerationService.MaxGeneratedMatchingPairCount} пар"));
     }
 
     [Test]
@@ -575,7 +597,8 @@ public sealed class QuizGenerationServiceTests
                     { "text": "C", "match": "three" },
                     { "text": "D", "match": "four" },
                     { "text": "E", "match": "five" },
-                    { "text": "F", "match": "six" }
+                    { "text": "F", "match": "six" },
+                    { "text": "G", "match": "seven" }
                   ]
                 }
               ]
@@ -585,7 +608,10 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
-        Assert.That(ex!.Message, Does.Contain("от 3 до 5 пар"));
+        Assert.That(
+            ex!.Message,
+            Does.Contain(
+                $"от {QuizGenerationService.MinGeneratedChoiceCount} до {QuizGenerationService.MaxGeneratedMatchingPairCount} пар"));
     }
 
     [Test]

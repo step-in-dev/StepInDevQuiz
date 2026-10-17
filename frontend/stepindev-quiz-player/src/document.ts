@@ -1,3 +1,5 @@
+import { maxMatchingPairs, minMatchingPairs } from './attempt-limits';
+
 export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
 
 export interface Choice {
@@ -81,7 +83,7 @@ function parseQuestion(value: unknown, index: number): Question {
   }
 
   if (value.type === 'matching') {
-    const choices = parseChoices(value.choices, index, 3, 5, 'пар');
+    const choices = parseChoices(value.choices, index, minMatchingPairs, maxMatchingPairs, 'пар');
     const terms = parseTerms(value.terms, index, choices.length);
     return {
       id: value.id,
@@ -127,7 +129,7 @@ function parseChoices(
   }
 
   if (maximum !== undefined && value.length > maximum) {
-    throw new Error(`Вопрос ${questionIndex} должен содержать не больше пяти ${noun}.`);
+    throw new Error(`Вопрос ${questionIndex} должен содержать не больше ${maximum} ${noun}.`);
   }
 
   return value.map((choice, choiceIndex) => parseChoice(choice, questionIndex, choiceIndex));

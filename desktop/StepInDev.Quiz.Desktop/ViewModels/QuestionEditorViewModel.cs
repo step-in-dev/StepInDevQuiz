@@ -99,6 +99,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsChoiceQuestion))]
     [NotifyPropertyChangedFor(nameof(HasChoices))]
     [NotifyPropertyChangedFor(nameof(CanAddMatchingPair))]
+    [NotifyPropertyChangedFor(nameof(CanAddChoice))]
     public partial QuestionType Type { get; set; }
 
     public QuestionTypeOption SelectedTypeOption
@@ -130,7 +131,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public bool HasChoices =>
         Type is QuestionType.SingleChoice or QuestionType.MultipleChoice or QuestionType.Order or QuestionType.Matching;
 
-    public bool CanAddMatchingPair => IsMatching && Choices.Count < 5;
+    public bool CanAddMatchingPair => IsMatching && Choices.Count < QuizLimits.MaxMatchingPairs;
+
+    public bool CanAddChoice =>
+        HasChoices
+        && Choices.Count < (IsMatching ? QuizLimits.MaxMatchingPairs : QuizLimits.MaxChoicesPerQuestion);
 
     public ObservableCollection<ChoiceEditorViewModel> Choices { get; } = [];
 
@@ -173,16 +178,16 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanAddChoice))]
     private void AddChoice()
     {
-        if (Type == QuestionType.Matching && Choices.Count >= 5)
+        if (!CanAddChoice)
         {
             return;
         }
 
         Choices.Add(ChoiceEditorViewModel.CreateNew(this));
-        OnPropertyChanged(nameof(CanAddMatchingPair));
+        NotifyChoiceAddabilityChanged();
         Editor.NotifyEdited();
     }
 
@@ -192,7 +197,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (choice is not null)
         {
             Choices.Remove(choice);
-            OnPropertyChanged(nameof(CanAddMatchingPair));
+            NotifyChoiceAddabilityChanged();
             Editor.NotifyEdited();
         }
     }
@@ -231,7 +236,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     private void OnChoicesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        OnPropertyChanged(nameof(CanAddMatchingPair));
+        NotifyChoiceAddabilityChanged();
     }
 
     internal void SelectCorrect(ChoiceEditorViewModel selected)
@@ -261,6 +266,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (value == QuestionType.OpenText)
         {
             Choices.Clear();
+            NotifyChoiceAddabilityChanged();
             Editor.NotifyEdited();
             return;
         }
@@ -292,6 +298,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
             choice.NotifyRadioGroupNameChanged();
         }
 
+        NotifyChoiceAddabilityChanged();
         Editor.NotifyEdited();
     }
 
@@ -319,17 +326,24 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     private void EnsureMatchingPairCount()
     {
-        while (Choices.Count < 3)
+        while (Choices.Count < QuizLimits.MinMatchingPairs)
         {
             Choices.Add(ChoiceEditorViewModel.CreateNew(this));
         }
 
-        while (Choices.Count > 5)
+        while (Choices.Count > QuizLimits.MaxMatchingPairs)
         {
             Choices.RemoveAt(Choices.Count - 1);
         }
 
+        NotifyChoiceAddabilityChanged();
+    }
+
+    private void NotifyChoiceAddabilityChanged()
+    {
         OnPropertyChanged(nameof(CanAddMatchingPair));
+        OnPropertyChanged(nameof(CanAddChoice));
+        AddChoiceCommand.NotifyCanExecuteChanged();
     }
 
     private void AddChoices(IReadOnlyList<ChoiceDraft> choices)
@@ -342,10 +356,17 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     private void EnsureOrderStepCount()
     {
-        while (Choices.Count < 3)
+        while (Choices.Count < QuizLimits.MinOrderSteps)
         {
             Choices.Add(ChoiceEditorViewModel.CreateNew(this));
         }
+
+        while (Choices.Count > QuizLimits.MaxChoicesPerQuestion)
+        {
+            Choices.RemoveAt(Choices.Count - 1);
+        }
+
+        NotifyChoiceAddabilityChanged();
     }
 
     private void CollapseToSingleCorrectChoice()

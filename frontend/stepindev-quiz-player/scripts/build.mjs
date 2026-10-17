@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -5,6 +6,14 @@ import * as esbuild from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
+
+const sync = spawnSync(process.execPath, [join(root, 'scripts/sync-attempt-limits.mjs')], {
+  cwd: root,
+  stdio: 'inherit',
+});
+if (sync.status !== 0) {
+  process.exit(sync.status ?? 1);
+}
 
 mkdirSync(dist, { recursive: true });
 

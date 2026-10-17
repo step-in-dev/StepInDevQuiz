@@ -1,4 +1,5 @@
 using System.Text.Encodings.Web;
+using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Hosting.StudentHost;
 
@@ -144,6 +145,7 @@ internal static class StudentPages
     {
         var jsCode = JavaScriptStringEncode(code);
         var version = HtmlEncoder.Default.Encode(playerVersion);
+        var fullNameMaxLength = QuizAttemptLimits.FullNameMaxLength;
         return $$"""
             <!doctype html>
             <html lang="ru">
@@ -325,7 +327,7 @@ internal static class StudentPages
                       input.name = "fullName";
                       input.type = "text";
                       input.required = true;
-                      input.maxLength = 200;
+                      input.maxLength = {{fullNameMaxLength}};
                       input.autocomplete = "name";
                       input.autofocus = true;
                       var button = document.createElement("button");

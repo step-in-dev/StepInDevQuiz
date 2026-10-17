@@ -1,3 +1,4 @@
+import { answerTextMaxLength } from './attempt-limits';
 import { type PromptSegment, splitCodeFences } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
 import { type GapHold, resolveGap } from './insertion-index';
@@ -209,7 +210,7 @@ function createFieldset(
     input.type = 'text';
     input.name = fieldName(question);
     input.autocomplete = 'off';
-    input.maxLength = 200;
+    input.maxLength = answerTextMaxLength;
     const stored = answers[question.id];
     if (typeof stored === 'string') {
       input.value = stored;
