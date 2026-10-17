@@ -5,6 +5,7 @@ import {
   defineQuizSessionElement,
   quizCodeFromSrc,
   StepindevQuizSessionElement,
+  sessionSubmittedStorageKey,
 } from './quiz-session-element';
 import { clearPlayerDom, sample, waitFor } from './test/player-harness';
 
@@ -163,6 +164,7 @@ describe('stepindev-quiz-session', () => {
           'Вы уже отправили ответы по этой попытке.',
       );
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBe('1');
       expect(session.querySelector(PLAYER_TAG)).toBeNull();
     } finally {
       globalThis.fetch = originalFetch;
@@ -203,7 +205,7 @@ describe('stepindev-quiz-session', () => {
     }
   });
 
-  it('clears storage and shows the name form for an invalid attempt', async () => {
+  it('shows the name form when an invalid attempt has no stored fullName', async () => {
     sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input) => {
@@ -229,6 +231,96 @@ describe('stepindev-quiz-session', () => {
       );
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
       expect(session.shadowRoot?.querySelector('.error')?.textContent).toBe('Попытка не найдена.');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('silently recreates an attempt with the stored fullName when the old one is missing', async () => {
+    const newAttemptId = '22222222-2222-2222-2222-222222222222';
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов Иван');
+    let createPosts = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes(`attemptId=${encodeURIComponent(attemptId)}`)) {
+        return new Response(JSON.stringify({ error: 'Попытка не найдена.' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        createPosts += 1;
+        const body = JSON.parse(String(init.body)) as { fullName: string };
+        expect(body.fullName).toBe('Иванов Иван');
+        return jsonResponse({ attemptId: newAttemptId, openedAt: '2026-01-01T00:00:00Z' });
+      }
+
+      if (url === src || url.startsWith(`${src}?`)) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      expect(createPosts).toBe(1);
+      expect(player.getAttribute('attempt-id')).toBe(newAttemptId);
+      expect(player.getAttribute('full-name')).toBe('Иванов Иван');
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(newAttemptId);
+      expect(session.shadowRoot?.querySelector('input#fullName')).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('locks the tab when a missing attempt was already submitted in this tab', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов Иван');
+    sessionStorage.setItem(sessionSubmittedStorageKey(code), '1');
+    let createPosts = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        return new Response(JSON.stringify({ error: 'Попытка не найдена.' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        createPosts += 1;
+        return jsonResponse({ attemptId: '33333333-3333-3333-3333-333333333333' });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке.',
+      );
+      expect(createPosts).toBe(0);
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+      expect(session.shadowRoot?.querySelector('input#fullName')).toBeNull();
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
 import { definePlayerElement } from './player-element';
+import { sessionSubmittedStorageKey } from './quiz-session-element';
 import {
   clearPlayerDom,
   firstSampleChoice,
@@ -222,6 +223,7 @@ describe('stepindev-player submit', () => {
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
       expect(submit.disabled).toBe(true);
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -236,7 +238,7 @@ describe('stepindev-player submit', () => {
     player.setAttribute('attempt-id', firstAttempt);
 
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    globalThis.fetch = async (_input, init) => {
       if (init?.method === 'POST') {
         return new Response(
           JSON.stringify({
@@ -271,9 +273,10 @@ describe('stepindev-player submit', () => {
       await waitFor(
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
-      expect(
-        (player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement).disabled,
-      ).toBe(true);
+      const submitAfterFirst = player.shadowRoot?.querySelector(
+        'button[type="submit"]',
+      ) as HTMLButtonElement;
+      expect(submitAfterFirst.disabled).toBe(true);
 
       player.setAttribute('attempt-id', secondAttempt);
       await waitFor(() => {
@@ -326,6 +329,7 @@ describe('stepindev-player submit', () => {
           'Вы уже отправили ответы по этой попытке.',
       );
       expect(submit.disabled).toBe(true);
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
       expect(player.shadowRoot?.querySelector('.status.error')).toBeNull();
     } finally {
       globalThis.fetch = originalFetch;

@@ -86,9 +86,17 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
+      const submittedKey = sessionSubmittedStorageKey(code);
       const existing = storageGet(attemptKey);
       if (existing) {
-        await this.#startWithAttempt(bootId, baseSrc, attemptKey, fullNameKey, existing);
+        await this.#startWithAttempt(
+          bootId,
+          baseSrc,
+          attemptKey,
+          fullNameKey,
+          submittedKey,
+          existing,
+        );
         return;
       }
 
@@ -170,6 +178,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     baseSrc: string,
     attemptKey: string,
     fullNameKey: string,
+    submittedKey: string,
     attemptId: string,
   ): Promise<void> {
     try {
@@ -182,6 +191,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
       }
 
       if (response.status === 409) {
+        storageSet(submittedKey, '1');
         renderGateMessage(this.#shadow, 'Вы уже отправили ответы по этой попытке.', false);
         return;
       }
@@ -207,7 +217,19 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
+      // Attempt gone (e.g. teacher deleted): lock finished tabs; recover open ones.
       storageRemove(attemptKey);
+      if (storageGet(submittedKey) === '1') {
+        renderGateMessage(this.#shadow, 'Вы уже отправили ответы по этой попытке.', false);
+        return;
+      }
+
+      const fullName = storageGet(fullNameKey);
+      if (fullName) {
+        await this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
+        return;
+      }
+
       this.#showNameForm(
         bootId,
         baseSrc,
@@ -257,6 +279,11 @@ export function quizCodeFromSrc(src: string): string | null {
   const slash = trimmed.lastIndexOf('/');
   const code = slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
   return code.length > 0 ? code : null;
+}
+
+/** Per-tab flag so the session gate can lock after submit without loading the document. */
+export function sessionSubmittedStorageKey(code: string): string {
+  return `stepindev.submitted:${code}`;
 }
 
 function storageGet(key: string): string | null {

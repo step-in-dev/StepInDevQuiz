@@ -13,6 +13,7 @@ import {
   resolvePresentation,
   submittedStorageKey,
 } from './order';
+import { quizCodeFromSrc, sessionSubmittedStorageKey } from './quiz-session-element';
 import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
@@ -89,7 +90,7 @@ export class StepindevPlayerElement extends HTMLElement {
         presentation,
         attemptId,
         alreadySubmitted,
-        () => writeSubmitted(document),
+        () => writeSubmitted(document, src),
         fullName,
       );
       notifyEmbedHeight(this);
@@ -195,9 +196,18 @@ function readSubmitted(document: TestDocument): boolean {
   }
 }
 
-function writeSubmitted(document: TestDocument): void {
+function writeSubmitted(document: TestDocument, src: string | null): void {
   try {
-    sessionStore()?.setItem(submittedStorageKey(document), '1');
+    const storage = sessionStore();
+    if (!storage) {
+      return;
+    }
+
+    storage.setItem(submittedStorageKey(document), '1');
+    const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
+    if (code) {
+      storage.setItem(sessionSubmittedStorageKey(code), '1');
+    }
   } catch {
     // file:// storage can be unavailable.
   }
