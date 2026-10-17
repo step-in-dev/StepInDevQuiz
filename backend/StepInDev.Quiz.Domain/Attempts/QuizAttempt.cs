@@ -28,13 +28,17 @@ public sealed class QuizAttempt
 
     public string? QuizSnapshotJson { get; private set; }
 
-    public static QuizAttempt Open(Guid quizId, string fullName, DateTimeOffset openedAt)
+    public static QuizAttempt Open(
+        Guid quizId,
+        string fullName,
+        DateTimeOffset openedAt,
+        Guid? id = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
 
         return new QuizAttempt
         {
-            Id = Guid.NewGuid(),
+            Id = id is Guid existing && existing != Guid.Empty ? existing : Guid.NewGuid(),
             QuizId = quizId,
             FullName = fullName.Trim(),
             Status = QuizAttemptStatus.Opened,

@@ -57,17 +57,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
             throw new QuizAttemptInvalidException("Сбор сведений об ученике для этого теста выключен.");
         }
 
-        var fullName = (request.FullName ?? string.Empty).Trim();
-        if (fullName.Length == 0)
-        {
-            throw new QuizAttemptInvalidException("Укажите ФИО.");
-        }
-
-        if (fullName.Length > QuizAttemptLimits.FullNameMaxLength)
-        {
-            throw new QuizAttemptInvalidException(
-                $"ФИО не длиннее {QuizAttemptLimits.FullNameMaxLength} символов.");
-        }
+        var fullName = NormalizeFullName(request.FullName)
+            ?? throw new QuizAttemptInvalidException("Укажите ФИО.");
 
         var attempt = QuizAttempt.Open(quiz.Id, fullName, _timeProvider.GetUtcNow());
         await _attempts.Add(attempt, cancellationToken);
@@ -105,6 +96,12 @@ public sealed class QuizAttemptService : IQuizAttemptService
             attempt.QuizSnapshotJson);
     }
 
+    public async Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
+        await _attempts.DeleteById(attemptId, cancellationToken);
+
+    public async Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
+        await _attempts.DeleteByQuizId(quizId, cancellationToken);
+
     internal async Task EnsureOpenAttempt(
         QuizAggregate quiz,
         Guid attemptId,
@@ -113,14 +110,49 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
             ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
 
-        if (attempt.QuizId != quiz.Id)
-        {
-            throw new QuizAttemptInvalidException("Попытка относится к другому тесту.");
-        }
+        EnsureAttemptBelongsToQuiz(quiz, attempt);
 
         if (attempt.Status == QuizAttemptStatus.Submitted)
         {
             throw new QuizAttemptConflictException();
+        }
+    }
+
+    /// <summary>
+    /// Like <see cref="EnsureOpenAttempt"/>, but allows a missing attempt when
+    /// <paramref name="fullName"/> can recreate it on submit (or collection is off).
+    /// </summary>
+    internal async Task EnsureOpenOrRecoverableAttempt(
+        QuizAggregate quiz,
+        Guid attemptId,
+        string? fullName,
+        bool collectStudentInfo,
+        CancellationToken cancellationToken)
+    {
+        var attempt = await _attempts.GetById(attemptId, cancellationToken);
+        if (attempt is null)
+        {
+            if (collectStudentInfo && NormalizeFullName(fullName) is null)
+            {
+                throw new QuizAttemptInvalidException("Попытка не найдена.");
+            }
+
+            return;
+        }
+
+        EnsureAttemptBelongsToQuiz(quiz, attempt);
+
+        if (attempt.Status == QuizAttemptStatus.Submitted)
+        {
+            throw new QuizAttemptConflictException();
+        }
+    }
+
+    private static void EnsureAttemptBelongsToQuiz(QuizAggregate quiz, QuizAttempt attempt)
+    {
+        if (attempt.QuizId != quiz.Id)
+        {
+            throw new QuizAttemptInvalidException("Попытка относится к другому тесту.");
         }
     }
 
@@ -129,33 +161,74 @@ public sealed class QuizAttemptService : IQuizAttemptService
         Guid attemptId,
         QuizSubmission submission,
         QuizGrade grade,
+        bool collectStudentInfo,
         CancellationToken cancellationToken)
     {
-        var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
-
-        if (attempt.QuizId != quiz.Id)
-        {
-            throw new QuizAttemptInvalidException("Попытка относится к другому тесту.");
-        }
-
-        if (attempt.Status == QuizAttemptStatus.Submitted)
-        {
-            throw new QuizAttemptConflictException();
-        }
-
         var answersJson = JsonSerializer.Serialize(submission, SnapshotJsonOptions);
         var gradeJson = JsonSerializer.Serialize(grade, SnapshotJsonOptions);
         var snapshotJson = JsonSerializer.Serialize(QuizSnapshotBuilder.FromQuiz(quiz), SnapshotJsonOptions);
+        var submittedAt = _timeProvider.GetUtcNow();
 
-        attempt.Submit(
+        var attempt = await _attempts.GetById(attemptId, cancellationToken);
+        if (attempt is not null)
+        {
+            EnsureAttemptBelongsToQuiz(quiz, attempt);
+
+            if (attempt.Status == QuizAttemptStatus.Submitted)
+            {
+                throw new QuizAttemptConflictException();
+            }
+
+            attempt.Submit(
+                grade.Correct,
+                grade.Total,
+                answersJson,
+                gradeJson,
+                snapshotJson,
+                submittedAt);
+            await _attempts.SaveChanges(cancellationToken);
+            return;
+        }
+
+        // Attempt was deleted while the student was still answering: recreate and submit
+        // with the same id when FullName is available so answers are not lost.
+        var fullName = NormalizeFullName(submission.FullName);
+        if (fullName is null)
+        {
+            if (collectStudentInfo)
+            {
+                throw new QuizAttemptInvalidException("Попытка не найдена.");
+            }
+
+            return;
+        }
+
+        var recreated = QuizAttempt.Open(quiz.Id, fullName, submittedAt, attemptId);
+        recreated.Submit(
             grade.Correct,
             grade.Total,
             answersJson,
             gradeJson,
             snapshotJson,
-            _timeProvider.GetUtcNow());
-        await _attempts.SaveChanges(cancellationToken);
+            submittedAt);
+        await _attempts.Add(recreated, cancellationToken);
+    }
+
+    internal static string? NormalizeFullName(string? fullName)
+    {
+        var trimmed = (fullName ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        if (trimmed.Length > QuizAttemptLimits.FullNameMaxLength)
+        {
+            throw new QuizAttemptInvalidException(
+                $"ФИО не длиннее {QuizAttemptLimits.FullNameMaxLength} символов.");
+        }
+
+        return trimmed;
     }
 
     internal async Task<TakingSettings> ResolveSettings(

@@ -19,6 +19,10 @@ export function attemptStorageKey(document: Pick<TestDocument, 'id'>): string {
   return `stepindev.player.attempt:${document.id}`;
 }
 
+export function fullNameStorageKey(document: Pick<TestDocument, 'id'>): string {
+  return `stepindev.player.fullName:${document.id}`;
+}
+
 export function submittedStorageKey(document: Pick<TestDocument, 'id'>): string {
   return `stepindev.player.submitted:${document.id}`;
 }

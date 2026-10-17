@@ -12,5 +12,9 @@ public interface IQuizAttemptRepository
         Guid quizId,
         CancellationToken cancellationToken = default);
 
+    Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default);
+
+    Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
+
     Task SaveChanges(CancellationToken cancellationToken = default);
 }

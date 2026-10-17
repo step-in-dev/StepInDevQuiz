@@ -29,6 +29,7 @@ export function renderPlayer(
   attemptId: string | null = null,
   alreadySubmitted = false,
   onSubmitted: (() => void) | null = null,
+  fullName: string | null = null,
 ): void {
   root.innerHTML = '';
 
@@ -156,6 +157,7 @@ export function renderPlayer(
       status,
       submitUrl,
       attemptId,
+      fullName,
       (result) => {
         grade = result;
         submitted = true;
@@ -1301,6 +1303,7 @@ async function handleSubmit(
   status: HTMLParagraphElement,
   submitUrl: string | null,
   attemptId: string | null,
+  fullName: string | null,
   onGrade: (result: GradeResult) => void,
   onAlreadySubmitted: () => void,
 ): Promise<void> {
@@ -1327,7 +1330,7 @@ async function handleSubmit(
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(toSubmission(document, answers, attemptId)),
+      body: JSON.stringify(toSubmission(document, answers, attemptId, fullName)),
     });
 
     if (response.status === 409) {
@@ -1354,8 +1357,9 @@ function toSubmission(
   document: TestDocument,
   answers: AnswerMap,
   attemptId: string | null,
-): { answers: unknown[]; attemptId?: string } {
-  const payload: { answers: unknown[]; attemptId?: string } = {
+  fullName: string | null,
+): { answers: unknown[]; attemptId?: string; fullName?: string } {
+  const payload: { answers: unknown[]; attemptId?: string; fullName?: string } = {
     answers: document.questions.map((question) => {
       const value = answers[question.id];
       if (question.type === 'open-text') {
@@ -1374,6 +1378,10 @@ function toSubmission(
 
   if (attemptId) {
     payload.attemptId = attemptId;
+  }
+
+  if (fullName) {
+    payload.fullName = fullName;
   }
 
   return payload;

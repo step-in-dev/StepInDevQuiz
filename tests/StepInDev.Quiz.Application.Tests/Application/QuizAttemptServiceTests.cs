@@ -488,6 +488,206 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task DeleteAttempt_RemovesSingleAttempt()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var first = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var second = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Bob"));
+
+        await attemptService.DeleteAttempt(first.AttemptId);
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Id, Is.EqualTo(second.AttemptId));
+    }
+
+    [Test]
+    public async Task DeleteByQuizId_RemovesAllAttempts()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Bob"));
+
+        await attemptService.DeleteByQuizId(quizId);
+
+        Assert.That(await attemptService.ListByQuizId(quizId), Is.Empty);
+    }
+
+    [Test]
+    public async Task Grade_AfterAttemptDeleted_RecreatesWithFullNameAndSameId()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        await attemptService.DeleteAttempt(created.AttemptId);
+
+        var grade = await taking.Grade(
+            draft.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId,
+                "Ann"));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Id, Is.EqualTo(created.AttemptId));
+        Assert.That(listed[0].FullName, Is.EqualTo("Ann"));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(questionId, null, "Paris")],
+                    created.AttemptId,
+                    "Ann")));
+    }
+
+    [Test]
+    public async Task Grade_ConcurrentRecreateForSameAttemptId_SecondThrowsConflict()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        await attemptService.DeleteAttempt(created.AttemptId);
+
+        // Both submits observe a missing attempt (race before either insert commits).
+        attempts.HideExistingForGet = true;
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, null, "Paris")],
+            created.AttemptId,
+            "Ann");
+
+        var grade = await taking.Grade(draft.Code, submission);
+        Assert.That(grade.Correct, Is.EqualTo(1));
+
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() => taking.Grade(draft.Code, submission));
+    }
+
+    [Test]
+    public async Task Grade_AfterAttemptDeleted_WithoutFullName_ThrowsWhenCollectionOn()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        await attemptService.DeleteAttempt(created.AttemptId);
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(questionId, null, "Paris")],
+                    created.AttemptId)));
+    }
+
+    [Test]
     public async Task Submit_AfterCollectionTurnedOff_StillCompletesOpenAttempt()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));

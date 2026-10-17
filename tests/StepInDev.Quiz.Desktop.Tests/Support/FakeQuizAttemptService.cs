@@ -86,6 +86,32 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return Task.FromResult(detail);
     }
 
+    public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default)
+    {
+        foreach (var pair in _byQuizId)
+        {
+            pair.Value.RemoveAll(summary => summary.Id == attemptId);
+        }
+
+        _detailsById.Remove(attemptId);
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
+    {
+        if (_byQuizId.TryGetValue(quizId, out var items))
+        {
+            foreach (var summary in items)
+            {
+                _detailsById.Remove(summary.Id);
+            }
+
+            items.Clear();
+        }
+
+        return Task.CompletedTask;
+    }
+
     public static QuizAttemptSummary Summary(
         string fullName,
         DateTimeOffset? openedAt = null) =>

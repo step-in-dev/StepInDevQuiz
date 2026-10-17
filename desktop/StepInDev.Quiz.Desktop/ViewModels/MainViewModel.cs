@@ -498,6 +498,17 @@ public partial class MainViewModel : ViewModelBase
         return await action(service);
     }
 
+    public Task UseAttemptServiceAsync(Func<IQuizAttemptService, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseAttemptServiceAsync(async service =>
+        {
+            await action(service);
+            return 0;
+        });
+    }
+
     public static async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
     {
         var owner = GetOwnerWindow();

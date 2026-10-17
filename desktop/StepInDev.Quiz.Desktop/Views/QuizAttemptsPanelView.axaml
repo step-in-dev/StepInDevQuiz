@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
-             x:DataType="vm:QuizAttemptsPanelViewModel">
+             x:DataType="vm:QuizAttemptsPanelViewModel"
+             x:Name="Root">
     <Border Background="{StaticResource AppCardBrush}"
             BorderBrush="{StaticResource AppBorderBrush}"
             BorderThickness="1"
@@ -15,11 +16,18 @@
                        IsVisible="{Binding !HasAttempts}" />
             <DockPanel IsVisible="{Binding HasAttempts}">
                 <Border DockPanel.Dock="Top"
+                        Padding="0,0,0,8"
+                        Margin="0,0,0,4">
+                    <Button Content="Очистить результаты…"
+                            HorizontalAlignment="Right"
+                            Command="{Binding ClearAttemptsCommand}" />
+                </Border>
+                <Border DockPanel.Dock="Top"
                         Padding="8,0,8,8"
                         BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="0,0,0,1"
                         Margin="0,0,0,4">
-                    <Grid ColumnDefinitions="*,110,80,75,140"
+                    <Grid ColumnDefinitions="*,110,80,75,140,Auto"
                           ColumnSpacing="12">
                         <TextBlock Text="ФИО"
                                    FontSize="12"
@@ -48,6 +56,8 @@
                                    FontWeight="SemiBold"
                                    Opacity="0.65"
                                    HorizontalAlignment="Right" />
+                        <Panel Grid.Column="5"
+                               Width="32" />
                     </Grid>
                 </Border>
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled"
@@ -60,56 +70,69 @@
                                         Padding="0,0,0,4"
                                         Margin="0,0,0,4">
                                     <StackPanel Spacing="0">
-                                        <Border Classes="attempt-row"
-                                                Classes.expandable="{Binding CanExpand}"
-                                                Tapped="OnAttemptRowTapped">
-                                            <Grid ColumnDefinitions="*,110,80,75,140"
-                                                  ColumnSpacing="12">
-                                                <Grid ColumnDefinitions="16,*"
-                                                      ColumnSpacing="6">
-                                                    <Panel Width="16"
-                                                           Height="16"
-                                                           VerticalAlignment="Center"
-                                                           IsVisible="{Binding CanExpand}">
-                                                        <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                                  Width="12"
-                                                                  Height="12"
-                                                                  Opacity="0.7"
-                                                                  IsVisible="{Binding !IsExpanded}" />
-                                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                                  Width="12"
-                                                                  Height="12"
-                                                                  Opacity="0.7"
-                                                                  IsVisible="{Binding IsExpanded}" />
-                                                    </Panel>
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="4">
+                                            <Border Classes="attempt-row"
+                                                    Classes.expandable="{Binding CanExpand}"
+                                                    Tapped="OnAttemptRowTapped">
+                                                <Grid ColumnDefinitions="*,110,80,75,140"
+                                                      ColumnSpacing="12">
+                                                    <Grid ColumnDefinitions="16,*"
+                                                          ColumnSpacing="6">
+                                                        <Panel Width="16"
+                                                               Height="16"
+                                                               VerticalAlignment="Center"
+                                                               IsVisible="{Binding CanExpand}">
+                                                            <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                                                      Width="12"
+                                                                      Height="12"
+                                                                      Opacity="0.7"
+                                                                      IsVisible="{Binding !IsExpanded}" />
+                                                            <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                                      Width="12"
+                                                                      Height="12"
+                                                                      Opacity="0.7"
+                                                                      IsVisible="{Binding IsExpanded}" />
+                                                        </Panel>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding FullName}"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center" />
+                                                    </Grid>
                                                     <TextBlock Grid.Column="1"
-                                                               Text="{Binding FullName}"
-                                                               FontWeight="SemiBold"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center" />
+                                                               Text="{Binding StatusText}"
+                                                               VerticalAlignment="Center"
+                                                               Opacity="0.8" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding ScoreText}"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Grid.Column="3"
+                                                               Text="{Binding PercentageText}"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"
+                                                               FontWeight="SemiBold" />
+                                                    <TextBlock Grid.Column="4"
+                                                               Text="{Binding DisplayTimeText}"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"
+                                                               Opacity="0.75"
+                                                               ToolTip.Tip="{Binding TimeTooltipText}" />
                                                 </Grid>
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding StatusText}"
-                                                           VerticalAlignment="Center"
-                                                           Opacity="0.8" />
-                                                <TextBlock Grid.Column="2"
-                                                           Text="{Binding ScoreText}"
-                                                           VerticalAlignment="Center"
-                                                           HorizontalAlignment="Right"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock Grid.Column="3"
-                                                           Text="{Binding PercentageText}"
-                                                           VerticalAlignment="Center"
-                                                           HorizontalAlignment="Right"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock Grid.Column="4"
-                                                           Text="{Binding DisplayTimeText}"
-                                                           VerticalAlignment="Center"
-                                                           HorizontalAlignment="Right"
-                                                           Opacity="0.75"
-                                                           ToolTip.Tip="{Binding TimeTooltipText}" />
-                                            </Grid>
-                                        </Border>
+                                            </Border>
+                                            <Button Grid.Column="1"
+                                                    Classes="icon"
+                                                    ToolTip.Tip="Удалить результат"
+                                                    VerticalAlignment="Center"
+                                                    Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <PathIcon Data="{StaticResource DismissIcon}"
+                                                          Width="16"
+                                                          Height="16" />
+                                            </Button>
+                                        </Grid>
                                         <Border Background="{StaticResource AppCanvasBrush}"
                                                 CornerRadius="6"
                                                 Padding="12,8"

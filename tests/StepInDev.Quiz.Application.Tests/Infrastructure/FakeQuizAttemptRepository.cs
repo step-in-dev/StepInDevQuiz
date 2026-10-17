@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -7,14 +8,29 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
 {
     private readonly Dictionary<Guid, QuizAttempt> _items = [];
 
+    /// <summary>
+    /// When true, <see cref="GetById"/> always returns null so two concurrent recreate
+    /// submits both take the Add path (second Add hits the duplicate-id conflict).
+    /// </summary>
+    public bool HideExistingForGet { get; set; }
+
     public Task Add(QuizAttempt attempt, CancellationToken cancellationToken = default)
     {
-        _items[attempt.Id] = attempt;
+        if (!_items.TryAdd(attempt.Id, attempt))
+        {
+            throw new QuizAttemptConflictException();
+        }
+
         return Task.CompletedTask;
     }
 
     public Task<QuizAttempt?> GetById(Guid id, CancellationToken cancellationToken = default)
     {
+        if (HideExistingForGet)
+        {
+            return Task.FromResult<QuizAttempt?>(null);
+        }
+
         _items.TryGetValue(id, out var attempt);
         return Task.FromResult(attempt);
     }
@@ -36,6 +52,25 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.Total))
             .ToList();
         return Task.FromResult(attempts);
+    }
+
+    public Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_items.Remove(id));
+    }
+
+    public Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
+    {
+        var ids = _items.Values
+            .Where(attempt => attempt.QuizId == quizId)
+            .Select(attempt => attempt.Id)
+            .ToList();
+        foreach (var id in ids)
+        {
+            _items.Remove(id);
+        }
+
+        return Task.FromResult(ids.Count);
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default)

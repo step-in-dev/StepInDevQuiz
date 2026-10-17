@@ -541,6 +541,167 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task DeleteAttemptCommand_WhenConfirmed_RemovesRow()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var alice = FakeQuizAttemptService.Summary("Alice");
+        var bob = FakeQuizAttemptService.Summary("Bob");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, alice, bob);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            var aliceRow = panel.Attempts.Single(row => row.Id == alice.Id);
+            await panel.DeleteAttemptCommand.ExecuteAsync(aliceRow);
+
+            await WaitForAsync(() =>
+                panel.Attempts.Count == 1 && panel.Attempts[0].Id == bob.Id);
+            Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task DeleteAttemptCommand_WhenCancelled_KeepsRow()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var alice = FakeQuizAttemptService.Summary("Alice");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, alice);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            panel.ConfirmAsync = (_, _) => Task.FromResult(false);
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.DeleteAttemptCommand.ExecuteAsync(panel.Attempts[0]);
+
+            Assert.That(panel.Attempts, Has.Count.EqualTo(1));
+            Assert.That(panel.Attempts[0].Id, Is.EqualTo(alice.Id));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ClearAttemptsCommand_WhenConfirmed_RemovesAllRows()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(
+            quiz.Id,
+            FakeQuizAttemptService.Summary("Alice"),
+            FakeQuizAttemptService.Summary("Bob"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+            Assert.That(panel.ClearAttemptsCommand.CanExecute(null), Is.True);
+
+            await panel.ClearAttemptsCommand.ExecuteAsync(null);
+
+            await WaitForAsync(() => panel.Attempts.Count == 0);
+            Assert.That(panel.HasAttempts, Is.False);
+            Assert.That(panel.ClearAttemptsCommand.CanExecute(null), Is.False);
+            Assert.That(panel.TabHeader, Is.EqualTo("Результаты"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ClearAttemptsCommand_WhenCancelled_KeepsRows()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(
+            quiz.Id,
+            FakeQuizAttemptService.Summary("Alice"),
+            FakeQuizAttemptService.Summary("Bob"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            panel.ConfirmAsync = (_, _) => Task.FromResult(false);
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            await panel.ClearAttemptsCommand.ExecuteAsync(null);
+
+            Assert.That(panel.Attempts, Has.Count.EqualTo(2));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
     {
         var quizA = QuizDraftFixtures.EmptyQuiz("A");

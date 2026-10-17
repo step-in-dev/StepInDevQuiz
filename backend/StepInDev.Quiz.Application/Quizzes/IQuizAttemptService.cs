@@ -16,4 +16,8 @@ public interface IQuizAttemptService
     Task<QuizAttemptDetail> GetDetail(
         Guid attemptId,
         CancellationToken cancellationToken = default);
+
+    Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default);
+
+    Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
 }

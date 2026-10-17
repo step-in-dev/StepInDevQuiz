@@ -170,12 +170,14 @@ describe('stepindev-player submit', () => {
     }
   });
 
-  it('includes attemptId in the submit payload and disables submit after success', async () => {
+  it('includes attemptId and fullName in the submit payload and disables submit after success', async () => {
     seedOrder(sample);
     const attemptId = '11111111-1111-1111-1111-111111111111';
+    const fullName = 'Иванов Иван';
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
     player.setAttribute('attempt-id', attemptId);
+    player.setAttribute('full-name', fullName);
 
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
@@ -184,9 +186,11 @@ describe('stepindev-player submit', () => {
         expect(url).toBe('/api/quizzes/sample/submit');
         const body = JSON.parse(String(init.body)) as {
           attemptId?: string;
+          fullName?: string;
           answers: unknown[];
         };
         expect(body.attemptId).toBe(attemptId);
+        expect(body.fullName).toBe(fullName);
         return new Response(
           JSON.stringify({
             correct: 0,
@@ -218,6 +222,69 @@ describe('stepindev-player submit', () => {
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
       expect(submit.disabled).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('clears submitted state for a new attempt-id while keeping stored answers', async () => {
+    seedOrder(sample);
+    const firstAttempt = '11111111-1111-1111-1111-111111111111';
+    const secondAttempt = '22222222-2222-2222-2222-222222222222';
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', firstAttempt);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const firstChoice = player.shadowRoot?.querySelector(
+        `input[value="${firstSampleChoice.id}"]`,
+      ) as HTMLInputElement;
+      firstChoice.checked = true;
+      firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      expect(
+        (player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement).disabled,
+      ).toBe(true);
+
+      player.setAttribute('attempt-id', secondAttempt);
+      await waitFor(() => {
+        const submit = player.shadowRoot?.querySelector(
+          'button[type="submit"]',
+        ) as HTMLButtonElement | null;
+        const choice = player.shadowRoot?.querySelector(
+          `input[value="${firstSampleChoice.id}"]`,
+        ) as HTMLInputElement | null;
+        return submit?.disabled === false && choice?.checked === true;
+      });
     } finally {
       globalThis.fetch = originalFetch;
     }

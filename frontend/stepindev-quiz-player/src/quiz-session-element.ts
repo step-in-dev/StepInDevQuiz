@@ -60,6 +60,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     }
 
     const attemptKey = `stepindev.attempt:${code}`;
+    const fullNameKey = `stepindev.fullName:${code}`;
     renderGateMessage(this.#shadow, 'Загрузка…', false);
 
     try {
@@ -81,17 +82,17 @@ export class StepindevQuizSessionElement extends HTMLElement {
       }
 
       if (!taking?.collectStudentInfo) {
-        this.#mountPlayer(baseSrc, null);
+        this.#mountPlayer(baseSrc, null, null);
         return;
       }
 
       const existing = storageGet(attemptKey);
       if (existing) {
-        await this.#startWithAttempt(bootId, baseSrc, attemptKey, existing);
+        await this.#startWithAttempt(bootId, baseSrc, attemptKey, fullNameKey, existing);
         return;
       }
 
-      this.#showNameForm(bootId, baseSrc, attemptKey, null);
+      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, null);
     } catch {
       if (bootId !== this.#bootId) {
         return;
@@ -105,6 +106,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     bootId: number,
     baseSrc: string,
     attemptKey: string,
+    fullNameKey: string,
     errorText: string | null,
   ): void {
     if (bootId !== this.#bootId) {
@@ -113,7 +115,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
 
     this.#clearLightDom();
     renderNameForm(this.#shadow, errorText, (fullName) => {
-      void this.#createAttempt(bootId, baseSrc, attemptKey, fullName);
+      void this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
     });
   }
 
@@ -121,6 +123,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     bootId: number,
     baseSrc: string,
     attemptKey: string,
+    fullNameKey: string,
     fullName: string,
   ): Promise<void> {
     try {
@@ -140,24 +143,25 @@ export class StepindevQuizSessionElement extends HTMLElement {
 
       if (!response.ok) {
         const message = body.error || `Не удалось начать попытку (${response.status}).`;
-        this.#showNameForm(bootId, baseSrc, attemptKey, message);
+        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, message);
         return;
       }
 
       const attemptId = body.attemptId;
       if (!attemptId) {
-        this.#showNameForm(bootId, baseSrc, attemptKey, 'Не удалось начать попытку.');
+        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, 'Не удалось начать попытку.');
         return;
       }
 
       storageSet(attemptKey, attemptId);
-      this.#mountPlayer(baseSrc, attemptId);
+      storageSet(fullNameKey, fullName);
+      this.#mountPlayer(baseSrc, attemptId, fullName);
     } catch {
       if (bootId !== this.#bootId) {
         return;
       }
 
-      this.#showNameForm(bootId, baseSrc, attemptKey, 'Не удалось начать попытку.');
+      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, 'Не удалось начать попытку.');
     }
   }
 
@@ -165,6 +169,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     bootId: number,
     baseSrc: string,
     attemptKey: string,
+    fullNameKey: string,
     attemptId: string,
   ): Promise<void> {
     try {
@@ -182,7 +187,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
       }
 
       if (response.ok) {
-        this.#mountPlayer(baseSrc, attemptId);
+        this.#mountPlayer(baseSrc, attemptId, storageGet(fullNameKey));
         return;
       }
 
@@ -207,6 +212,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
         bootId,
         baseSrc,
         attemptKey,
+        fullNameKey,
         body.error || 'Не удалось продолжить попытку. Укажите ФИО снова.',
       );
     } catch {
@@ -218,7 +224,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
     }
   }
 
-  #mountPlayer(src: string, attemptId: string | null): void {
+  #mountPlayer(src: string, attemptId: string | null, fullName: string | null): void {
     // Light-DOM children of a shadowed host are only painted through a slot.
     // clearGate keeps :host { display: block } so the session does not collapse to inline.
     clearGate(this.#shadow);
@@ -228,6 +234,9 @@ export class StepindevQuizSessionElement extends HTMLElement {
     player.setAttribute('src', src);
     if (attemptId) {
       player.setAttribute('attempt-id', attemptId);
+    }
+    if (fullName) {
+      player.setAttribute('full-name', fullName);
     }
     this.append(player);
   }

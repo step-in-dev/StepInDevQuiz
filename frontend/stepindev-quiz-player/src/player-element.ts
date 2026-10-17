@@ -8,6 +8,7 @@ import type { Question, TestDocument } from './document';
 import {
   answersStorageKey,
   attemptStorageKey,
+  fullNameStorageKey,
   isPermutation,
   resolvePresentation,
   submittedStorageKey,
@@ -16,11 +17,12 @@ import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './r
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
 export class StepindevPlayerElement extends HTMLElement {
-  static readonly observedAttributes = ['src', 'attempt-id'];
+  static readonly observedAttributes = ['src', 'attempt-id', 'full-name'];
 
   readonly #shadow: ShadowRoot;
   #syncedSrc: string | null | undefined;
   #syncedAttemptId: string | null | undefined;
+  #syncedFullName: string | null | undefined;
   #bootId = 0;
 
   constructor() {
@@ -33,7 +35,11 @@ export class StepindevPlayerElement extends HTMLElement {
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
-    if ((name === 'src' || name === 'attempt-id') && oldValue !== newValue && this.isConnected) {
+    if (
+      (name === 'src' || name === 'attempt-id' || name === 'full-name') &&
+      oldValue !== newValue &&
+      this.isConnected
+    ) {
       this.#syncFromAttributes();
     }
   }
@@ -41,12 +47,18 @@ export class StepindevPlayerElement extends HTMLElement {
   #syncFromAttributes(): void {
     const src = this.getAttribute('src');
     const attemptId = this.getAttribute('attempt-id');
-    if (src === this.#syncedSrc && attemptId === this.#syncedAttemptId) {
+    const fullName = this.getAttribute('full-name');
+    if (
+      src === this.#syncedSrc &&
+      attemptId === this.#syncedAttemptId &&
+      fullName === this.#syncedFullName
+    ) {
       return;
     }
 
     this.#syncedSrc = src;
     this.#syncedAttemptId = attemptId;
+    this.#syncedFullName = fullName;
     void this.#boot();
   }
 
@@ -59,6 +71,7 @@ export class StepindevPlayerElement extends HTMLElement {
       }
 
       const attemptId = resolveAttemptId(this, document);
+      const fullName = resolveFullName(this, document);
       const storageKey = answersStorageKey(document);
       const answers = readStoredAnswers(storageKey, document);
       const presentation = resolvePresentation(document);
@@ -77,6 +90,7 @@ export class StepindevPlayerElement extends HTMLElement {
         attemptId,
         alreadySubmitted,
         () => writeSubmitted(document),
+        fullName,
       );
       notifyEmbedHeight(this);
     } catch (error) {
@@ -116,11 +130,28 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
 function resolveAttemptId(element: StepindevPlayerElement, document: TestDocument): string | null {
   const fromAttribute = element.getAttribute('attempt-id');
   if (fromAttribute && fromAttribute.length > 0) {
+    const previous = readAttemptId(document);
+    if (previous !== null && previous !== fromAttribute) {
+      // New attempt after a delete/retake: clear submitted so Отправить works again,
+      // but keep answers + order so the student does not lose progress.
+      clearSubmitted(document);
+    }
+
     writeAttemptId(document, fromAttribute);
     return fromAttribute;
   }
 
   return readAttemptId(document);
+}
+
+function resolveFullName(element: StepindevPlayerElement, document: TestDocument): string | null {
+  const fromAttribute = element.getAttribute('full-name');
+  if (fromAttribute && fromAttribute.length > 0) {
+    writeFullName(document, fromAttribute);
+    return fromAttribute;
+  }
+
+  return readFullName(document);
 }
 
 function readAttemptId(document: TestDocument): string | null {
@@ -140,6 +171,22 @@ function writeAttemptId(document: TestDocument, attemptId: string): void {
   }
 }
 
+function readFullName(document: TestDocument): string | null {
+  try {
+    return sessionStore()?.getItem(fullNameStorageKey(document)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFullName(document: TestDocument, fullName: string): void {
+  try {
+    sessionStore()?.setItem(fullNameStorageKey(document), fullName);
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
 function readSubmitted(document: TestDocument): boolean {
   try {
     return sessionStore()?.getItem(submittedStorageKey(document)) === '1';
@@ -151,6 +198,14 @@ function readSubmitted(document: TestDocument): boolean {
 function writeSubmitted(document: TestDocument): void {
   try {
     sessionStore()?.setItem(submittedStorageKey(document), '1');
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
+function clearSubmitted(document: TestDocument): void {
+  try {
+    sessionStore()?.removeItem(submittedStorageKey(document));
   } catch {
     // file:// storage can be unavailable.
   }

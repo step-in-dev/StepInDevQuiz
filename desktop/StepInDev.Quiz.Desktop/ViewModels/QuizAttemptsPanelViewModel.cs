@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -25,6 +26,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _ = PollLoopAsync(_lifetime.Token);
     }
 
+    /// <summary>
+    /// Test seam for confirmation dialogs (defaults to <see cref="MainViewModel.ConfirmAsync"/>).
+    /// </summary>
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = MainViewModel.ConfirmAsync;
+
     public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
 
     /// <summary>
@@ -39,6 +45,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     public partial string EmptyMessage { get; set; } = "Выберите тест.";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearAttemptsCommand))]
     public partial bool HasAttempts { get; set; }
 
     /// <summary>
@@ -69,6 +76,92 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// Re-read taking settings and attempts for the current quiz without waiting for the poll tick.
     /// </summary>
     public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
+
+    [RelayCommand]
+    private async Task DeleteAttemptAsync(QuizAttemptRowViewModel? row)
+    {
+        if (row is null || _disposed)
+        {
+            return;
+        }
+
+        var confirmed = await ConfirmAsync(
+            "Удалить результат",
+            $"Удалить результат «{row.FullName}»?");
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _shell.UseAttemptServiceAsync(service =>
+                service.DeleteAttempt(row.Id, _lifetime.Token));
+            await SyncFromEditorAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                if (!_disposed)
+                {
+                    EmptyMessage = FormatLoadError(ex);
+                }
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanClearAttempts))]
+    private async Task ClearAttemptsAsync()
+    {
+        Guid quizId;
+        int count;
+        lock (_gate)
+        {
+            if (_disposed || !_quizId.HasValue || Attempts.Count == 0)
+            {
+                return;
+            }
+
+            quizId = _quizId.Value;
+            count = Attempts.Count;
+        }
+
+        var confirmed = await ConfirmAsync(
+            "Очистить результаты",
+            $"Удалить все результаты по этому тесту ({count})?");
+        if (!confirmed || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _shell.UseAttemptServiceAsync(service =>
+                service.DeleteByQuizId(quizId, _lifetime.Token));
+            await SyncFromEditorAsync(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                if (!_disposed)
+                {
+                    EmptyMessage = FormatLoadError(ex);
+                }
+            }
+        }
+    }
+
+    private bool CanClearAttempts() => HasAttempts;
 
     public void Dispose()
     {

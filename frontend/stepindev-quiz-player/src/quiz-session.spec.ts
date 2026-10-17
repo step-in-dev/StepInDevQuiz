@@ -91,7 +91,9 @@ describe('stepindev-quiz-session', () => {
       await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
       const player = session.querySelector(PLAYER_TAG)!;
       expect(player.getAttribute('attempt-id')).toBe(attemptId);
+      expect(player.getAttribute('full-name')).toBe('Иванов Иван');
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+      expect(sessionStorage.getItem(`stepindev.fullName:${code}`)).toBe('Иванов Иван');
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -99,6 +101,7 @@ describe('stepindev-quiz-session', () => {
 
   it('resumes a stored attempt and mounts the player', async () => {
     sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов Иван');
     const originalFetch = globalThis.fetch;
     let documentGets = 0;
     globalThis.fetch = async (input) => {
@@ -125,6 +128,7 @@ describe('stepindev-quiz-session', () => {
       await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
       const player = session.querySelector(PLAYER_TAG)!;
       expect(player.getAttribute('attempt-id')).toBe(attemptId);
+      expect(player.getAttribute('full-name')).toBe('Иванов Иван');
       // Gate probes, then the player loads again — keep today's duplicate GET.
       await waitFor(() => documentGets >= 2);
     } finally {

@@ -85,9 +85,15 @@ public sealed class QuizTakingService : IQuizTakingService
 
         // Collection may have been turned off after open: still finish a valid open attempt
         // so it is not left stuck as Opened while a score is returned.
+        // Missing attempts are recovered in CompleteAttempt when FullName is present.
         if (hasAttempt)
         {
-            await _attempts.EnsureOpenAttempt(quiz, attemptId!.Value, cancellationToken);
+            await _attempts.EnsureOpenOrRecoverableAttempt(
+                quiz,
+                attemptId!.Value,
+                submission.FullName,
+                settings.CollectStudentInfo,
+                cancellationToken);
         }
 
         var grade = GradeQuiz(quiz, submission);
@@ -99,6 +105,7 @@ public sealed class QuizTakingService : IQuizTakingService
                 attemptId!.Value,
                 submission,
                 grade,
+                settings.CollectStudentInfo,
                 cancellationToken);
         }
 
@@ -141,7 +148,7 @@ public sealed class QuizTakingService : IQuizTakingService
             normalized.Add(new SubmittedAnswer(answer.QuestionId, answer.ChoiceIds, text));
         }
 
-        return new QuizSubmission(normalized, submission.AttemptId);
+        return new QuizSubmission(normalized, submission.AttemptId, submission.FullName);
     }
 
     private static void EnsureSubmissionShape(QuizSubmission submission)
