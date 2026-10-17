@@ -456,6 +456,91 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task RefreshNow_AfterCollectionDisabled_UpdatesWithoutWaitingForPoll()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            attempts.SetCollectStudentInfo(quiz.Code, false);
+            panel.RefreshNow();
+
+            await WaitForAsync(() =>
+                panel.Attempts.Count == 0
+                && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            Assert.That(panel.HasAttempts, Is.False);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task SavingQuizTakingOverrideOff_RefreshesResultsPanel()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+        attempts.Drafts = drafts;
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            var editor = new QuizEditorViewModel(shell, workspace, quiz);
+            workspace.AttachEditorForTests(editor);
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            editor.OverrideTakingSettings = true;
+            editor.CollectStudentInfo = false;
+            await editor.SaveQuietAsync();
+
+            await WaitForAsync(() =>
+                panel.Attempts.Count == 0
+                && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            Assert.That(drafts.LastSaved?.OverrideTakingSettings, Is.True);
+            Assert.That(drafts.LastSaved?.CollectStudentInfo, Is.False);
+            Assert.That(panel.HasAttempts, Is.False);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
     {
         var quizA = QuizDraftFixtures.EmptyQuiz("A");

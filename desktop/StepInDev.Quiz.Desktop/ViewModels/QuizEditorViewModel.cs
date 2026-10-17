@@ -590,6 +590,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         _workspace.Status = "Сохранено.";
+        _workspace.AttemptsPanel.RefreshNow();
     }
 
     private sealed class DebounceGate

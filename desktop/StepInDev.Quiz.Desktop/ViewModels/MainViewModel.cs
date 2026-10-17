@@ -798,6 +798,10 @@ public partial class MainViewModel : ViewModelBase
         {
             await UseTakingPreferencesStoreAsync(store =>
                 store.Update(current => current with { CollectStudentInfo = collectStudentInfo }));
+            if (CurrentPage is QuizWorkspaceViewModel workspace)
+            {
+                workspace.AttemptsPanel.RefreshNow();
+            }
         }
         catch (Exception ex)
         {

@@ -65,6 +65,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _ = SyncFromEditorAsync(_lifetime.Token);
     }
 
+    /// <summary>
+    /// Re-read taking settings and attempts for the current quiz without waiting for the poll tick.
+    /// </summary>
+    public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
+
     public void Dispose()
     {
         if (_disposed)
