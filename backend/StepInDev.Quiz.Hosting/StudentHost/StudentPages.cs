@@ -315,11 +315,11 @@ internal static class StudentPages
                       title.textContent = "StepInDev Quiz";
                       var hint = document.createElement("p");
                       hint.className = "hint";
-                      hint.textContent = "Перед тестом укажите ФИО.";
+                      hint.textContent = "Перед тестом укажите свои данные.";
                       var form = document.createElement("form");
                       var label = document.createElement("label");
                       label.htmlFor = "fullName";
-                      label.textContent = "ФИО";
+                      label.textContent = "Фамилия и имя";
                       var input = document.createElement("input");
                       input.id = "fullName";
                       input.name = "fullName";
