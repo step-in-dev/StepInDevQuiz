@@ -17,6 +17,8 @@ if (sync.status !== 0) {
 
 mkdirSync(dist, { recursive: true });
 
+const cssAsText = { '.css': 'text' };
+
 await esbuild.build({
   absWorkingDir: root,
   entryPoints: ['src/main.ts'],
@@ -27,6 +29,7 @@ await esbuild.build({
   outfile: 'dist/player.iife.js',
   minify: true,
   legalComments: 'none',
+  loader: cssAsText,
 });
 
 await esbuild.build({
@@ -38,6 +41,7 @@ await esbuild.build({
   target: ['es2022'],
   outfile: 'dist/compile-html.mjs',
   legalComments: 'none',
+  loader: cssAsText,
 });
 
 const { compileOfflineHtml, compilePlayerTemplate } = await import(

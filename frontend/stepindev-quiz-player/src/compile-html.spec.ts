@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import sampleJson from '../fixtures/sample-document.json';
 import { compileOfflineHtml, compilePlayerTemplate, injectTestDocument } from './compile-html';
-import { PLAYER_TAG, TEST_DOCUMENT_PLACEHOLDER } from './constants';
+import { PLAYER_TAG, SESSION_TAG, TEST_DOCUMENT_PLACEHOLDER } from './constants';
 import { parseTestDocument, serializeTestDocument, type TestDocument } from './document';
 
 const sample = parseTestDocument(sampleJson);
@@ -34,6 +34,10 @@ describe('offline HTML compile', () => {
     expect(html).toContain('type="application/json"');
     expect(html).toContain(sample.id);
     expect(html).not.toContain(TEST_DOCUMENT_PLACEHOLDER);
+  });
+
+  it('does not mount the classroom session gate tag', () => {
+    expect(html).not.toContain(SESSION_TAG);
   });
 
   it('keeps the placeholder in the reusable template', () => {

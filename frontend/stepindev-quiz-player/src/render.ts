@@ -3,7 +3,7 @@ import { type PromptSegment, splitCodeFences } from './code-fences';
 import type { Choice, Question, TestDocument } from './document';
 import { type GapHold, resolveGap } from './insertion-index';
 import { identityPresentation, isPermutation, type Presentation, presentQuestions } from './order';
-import { playerStyles } from './styles';
+import playerStyles from './player.css';
 
 export type AnswerValue = string | string[];
 export type AnswerMap = Record<string, AnswerValue>;

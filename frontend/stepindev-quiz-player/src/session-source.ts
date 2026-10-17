@@ -40,7 +40,7 @@ export function httpSessionSource(
   };
 }
 
-function withAttemptId(url: string, attemptId: string | null): string {
+export function withAttemptId(url: string, attemptId: string | null): string {
   if (!attemptId) {
     return url;
   }

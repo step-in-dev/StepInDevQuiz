@@ -1,0 +1,108 @@
+import { fullNameMaxLength } from './attempt-limits';
+import gateStyles from './gate.css';
+
+/** Always kept in the session shadow so the host stays a block box after the gate is cleared. */
+const HOST_BASE_STYLE_ATTR = 'data-host-base';
+const HOST_BASE_STYLES = ':host { display: block; }';
+
+export function ensureHostBaseStyles(shadow: ShadowRoot): void {
+  if (shadow.querySelector(`style[${HOST_BASE_STYLE_ATTR}]`)) {
+    return;
+  }
+
+  const style = document.createElement('style');
+  style.setAttribute(HOST_BASE_STYLE_ATTR, '');
+  style.textContent = HOST_BASE_STYLES;
+  shadow.prepend(style);
+}
+
+/** Clears gate UI / player slot, but keeps the permanent host base stylesheet. */
+export function clearGate(shadow: ShadowRoot): void {
+  ensureHostBaseStyles(shadow);
+  for (const node of [...shadow.childNodes]) {
+    if (node instanceof HTMLStyleElement && node.hasAttribute(HOST_BASE_STYLE_ATTR)) {
+      continue;
+    }
+
+    node.remove();
+  }
+}
+
+export function renderGateMessage(shadow: ShadowRoot, text: string, isError: boolean): void {
+  clearGate(shadow);
+  const style = document.createElement('style');
+  style.textContent = gateStyles;
+  shadow.append(style);
+
+  const gate = document.createElement('main');
+  gate.className = 'gate';
+  const card = document.createElement('div');
+  card.className = 'card';
+  const title = document.createElement('h1');
+  title.textContent = 'StepInDev Quiz';
+  const status = document.createElement('p');
+  status.className = isError ? 'error' : 'status';
+  status.textContent = text;
+  card.append(title, status);
+  gate.append(card);
+  shadow.append(gate);
+}
+
+export function renderNameForm(
+  shadow: ShadowRoot,
+  errorText: string | null,
+  onSubmit: (fullName: string) => void,
+): void {
+  clearGate(shadow);
+  const style = document.createElement('style');
+  style.textContent = gateStyles;
+  shadow.append(style);
+
+  const gate = document.createElement('main');
+  gate.className = 'gate';
+  const card = document.createElement('div');
+  card.className = 'card';
+  const title = document.createElement('h1');
+  title.textContent = 'StepInDev Quiz';
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = 'Перед тестом укажите свои данные.';
+  const form = document.createElement('form');
+  const label = document.createElement('label');
+  label.htmlFor = 'fullName';
+  label.textContent = 'Фамилия и имя';
+  const input = document.createElement('input');
+  input.id = 'fullName';
+  input.name = 'fullName';
+  input.type = 'text';
+  input.required = true;
+  input.maxLength = fullNameMaxLength;
+  input.autocomplete = 'name';
+  const button = document.createElement('button');
+  button.type = 'submit';
+  button.textContent = 'Начать';
+  form.append(label, input, button);
+  card.append(title, hint);
+  if (errorText) {
+    const error = document.createElement('p');
+    error.className = 'error';
+    error.textContent = errorText;
+    card.append(error);
+  }
+  card.append(form);
+  gate.append(card);
+  shadow.append(gate);
+  input.focus();
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const fullName = (input.value || '').trim();
+    if (!fullName) {
+      renderNameForm(shadow, 'Укажите ФИО.', onSubmit);
+      return;
+    }
+
+    button.disabled = true;
+    onSubmit(fullName);
+  });
+}

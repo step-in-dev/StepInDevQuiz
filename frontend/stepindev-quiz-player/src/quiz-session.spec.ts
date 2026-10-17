@@ -1,0 +1,401 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { PLAYER_TAG, SESSION_TAG } from './constants';
+import { definePlayerElement } from './player-element';
+import {
+  defineQuizSessionElement,
+  quizCodeFromSrc,
+  StepindevQuizSessionElement,
+} from './quiz-session-element';
+import { clearPlayerDom, sample, waitFor } from './test/player-harness';
+
+definePlayerElement();
+defineQuizSessionElement();
+
+const code = 'ABC123';
+const src = `/api/quizzes/${code}`;
+const attemptId = '11111111-1111-1111-1111-111111111111';
+
+describe('quizCodeFromSrc', () => {
+  it('uses the last path segment', () => {
+    expect(quizCodeFromSrc('/api/quizzes/ABC123')).toBe('ABC123');
+    expect(quizCodeFromSrc('/api/quizzes/ABC123/')).toBe('ABC123');
+  });
+});
+
+describe('stepindev-quiz-session', () => {
+  afterEach(clearPlayerDom);
+
+  it('mounts the player without attempt-id when collection is off', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      if (url === src) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      expect(player.getAttribute('src')).toBe(src);
+      expect(player.getAttribute('attempt-id')).toBeNull();
+      expect(session.shadowRoot?.querySelector('slot')).not.toBeNull();
+      expect(session.shadowRoot?.querySelector('style[data-host-base]')?.textContent).toContain(
+        'display: block',
+      );
+      await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('shows the name form, creates an attempt, then mounts the player', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { fullName: string };
+        expect(body.fullName).toBe('Иванов Иван');
+        return jsonResponse({ attemptId, openedAt: '2026-01-01T00:00:00Z' });
+      }
+
+      if (url === src || url.startsWith(`${src}?`)) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('input#fullName') instanceof HTMLInputElement,
+      );
+
+      const input = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
+      const form = session.shadowRoot!.querySelector('form')!;
+      input.value = 'Иванов Иван';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      expect(player.getAttribute('attempt-id')).toBe(attemptId);
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('resumes a stored attempt and mounts the player', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    const originalFetch = globalThis.fetch;
+    let documentGets = 0;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        documentGets += 1;
+        return jsonResponse(sample);
+      }
+
+      if (url === src) {
+        documentGets += 1;
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      expect(player.getAttribute('attempt-id')).toBe(attemptId);
+      // Gate probes, then the player loads again — keep today's duplicate GET.
+      await waitFor(() => documentGets >= 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('shows the hardcoded already-submitted message on resume 409', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        return new Response(JSON.stringify({ error: 'Попытка уже отправлена.' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке.',
+      );
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('keeps the attempt when resume returns issues', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        return new Response(
+          JSON.stringify({
+            error: 'Тест ещё редактируется.',
+            issues: [{ questionId: 'q1', questionNumber: 1, message: 'empty' }],
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.error')?.textContent === 'Тест ещё редактируется.',
+      );
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('clears storage and shows the name form for an invalid attempt', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        return new Response(JSON.stringify({ error: 'Попытка не найдена.' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('input#fullName') instanceof HTMLInputElement,
+      );
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
+      expect(session.shadowRoot?.querySelector('.error')?.textContent).toBe('Попытка не найдена.');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('shows an error when /taking fails', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response('', { status: 404, headers: { 'Content-Type': 'application/json' } });
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.error')?.textContent === 'Не удалось открыть тест.',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('loads once when upgraded with src already set', async () => {
+    const tag = `stepindev-quiz-session-upgrade-${crypto.randomUUID()}`;
+    let takingCount = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        takingCount += 1;
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      if (url === src) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      document.body.innerHTML = `<${tag} src="${src}"></${tag}>`;
+      customElements.define(tag, class extends StepindevQuizSessionElement {});
+      const session = document.body.querySelector(tag) as HTMLElement;
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      expect(takingCount).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('re-shows the name form when POST /attempts fails', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ error: 'Имя слишком длинное.' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('input#fullName') instanceof HTMLInputElement,
+      );
+
+      const input = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
+      const form = session.shadowRoot!.querySelector('form')!;
+      input.value = 'Иванов Иван';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      await waitFor(
+        () => session.shadowRoot?.querySelector('.error')?.textContent === 'Имя слишком длинное.',
+      );
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('keeps the attempt storage on resume 404', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.includes('attemptId=')) {
+        return new Response(JSON.stringify({ error: 'Тест не найден.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('.error')?.textContent === 'Тест не найден.',
+      );
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('ignores a stale boot when src changes before /taking returns', async () => {
+    const otherSrc = '/api/quizzes/OTHER1';
+    let releaseTaking!: () => void;
+    const takingGate = new Promise<void>((resolve) => {
+      releaseTaking = resolve;
+    });
+    let takingCalls = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        takingCalls += 1;
+        if (url.startsWith(src)) {
+          await takingGate;
+          return jsonResponse({ collectStudentInfo: false });
+        }
+
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      if (url === otherSrc || url === src) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      session.setAttribute('src', otherSrc);
+      releaseTaking();
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      expect(player.getAttribute('src')).toBe(otherSrc);
+      expect(takingCalls).toBeGreaterThanOrEqual(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+function mountSession(sessionSrc: string): HTMLElement {
+  const session = document.createElement(SESSION_TAG);
+  session.setAttribute('src', sessionSrc);
+  document.body.append(session);
+  return session;
+}
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

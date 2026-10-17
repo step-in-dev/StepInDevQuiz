@@ -250,10 +250,9 @@ public sealed class QuizTakingApiTests
         var seeded = await SeedArithmeticQuiz();
 
         var take = await _client.GetStringAsync($"/take/{seeded.Code}");
-        Assert.That(take, Does.Contain($"/api/quizzes/"));
-        Assert.That(take, Does.Contain("stepindev-player"));
+        Assert.That(take, Does.Contain("stepindev-quiz-session"));
+        Assert.That(take, Does.Contain($"""src="/api/quizzes/{seeded.Code}"""));
         Assert.That(take, Does.Contain("/player.iife.js"));
-        Assert.That(take, Does.Contain("collectStudentInfo"));
     }
 
     [Test]

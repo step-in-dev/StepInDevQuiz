@@ -23,7 +23,8 @@ HTML is a **compiled runtime**, not a test format. The app is the source of trut
 | Host | How the player gets the test |
 | --- | --- |
 | Compiled `.html` (USB, disk, or uploaded page) | `<script type="application/json" id="test-document">` in the same file |
-| Classroom / online page | `<stepindev-player src="/api/quizzes/{id}">` plus `player.iife.js`. Submit posts to `{src}/submit`. |
+| Classroom Take page | `<stepindev-quiz-session src="/api/quizzes/{code}">` plus `player.iife.js`. The session element collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
+| Direct online embed | `<stepindev-player src="/api/quizzes/{code}">` plus `player.iife.js`. Submit posts to `{src}/submit`. |
 | Teacher’s own web page | Host the compiled HTML, then iframe that URL |
 
 Embed snippet (after the file is on a real HTTP origin):
@@ -62,4 +63,4 @@ corepack npm run build
 
 Teacher export (later, in Application) injects a published version into `player.template.html`. That is one-way.
 
-Start reading at `src/main.ts` (registers the custom element) and `src/player-element.ts` (`<stepindev-player>`).
+Start reading at `src/main.ts` (registers `<stepindev-player>` then `<stepindev-quiz-session>`) and `src/player-element.ts`.

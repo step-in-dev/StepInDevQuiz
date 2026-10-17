@@ -1,6 +1,12 @@
 /** Public custom-element tag. Hosts (Kestrel, cloud, compiled HTML) all mount this. */
 export const PLAYER_TAG = 'stepindev-player';
 
+/**
+ * Classroom Take host: collects student info / resumes an attempt, then mounts
+ * {@link PLAYER_TAG}. Offline HTML export does not use this tag.
+ */
+export const SESSION_TAG = 'stepindev-quiz-session';
+
 /** Inlined published-test payload in a compiled HTML file. */
 export const TEST_DOCUMENT_SCRIPT_ID = 'test-document';
 

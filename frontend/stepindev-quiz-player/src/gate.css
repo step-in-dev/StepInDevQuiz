@@ -1,0 +1,116 @@
+:host {
+  display: block;
+}
+
+.gate {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: clamp(2.5rem, 12vh, 6rem) 1.25rem 1.25rem;
+  color: #12202b;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-color: #c5d8cf;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.55) 1.1px, transparent 1.1px),
+    linear-gradient(135deg, #c8dcc8 0%, #b7d4e8 55%, #a9cce3 100%);
+  background-size:
+    18px 18px,
+    auto;
+  box-sizing: border-box;
+}
+
+.gate *,
+.gate *::before,
+.gate *::after {
+  box-sizing: border-box;
+}
+
+.gate .card {
+  width: min(28rem, 100%);
+  padding: 2rem 1.75rem 1.75rem;
+  border-radius: 0.45rem;
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgba(18, 40, 60, 0.04),
+    0 18px 50px rgba(18, 40, 60, 0.14);
+}
+
+.gate h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.gate .hint {
+  margin: 0 0 1.35rem;
+  color: #5a6b7a;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.gate .error {
+  margin: 0 0 1rem;
+  color: #c62828;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.gate .status {
+  margin: 0;
+  color: #5a6b7a;
+  font-size: 0.98rem;
+  text-align: center;
+}
+
+.gate label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.gate input[type="text"] {
+  width: 100%;
+  font-size: 1.1rem;
+  letter-spacing: normal;
+  text-transform: none;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #c5d0da;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #12202b;
+  outline: none;
+}
+
+.gate input[type="text"]:focus {
+  border-color: #2b6cb0;
+  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.18);
+}
+
+.gate button {
+  display: block;
+  width: fit-content;
+  margin: 0.9rem 0 0 auto;
+  padding: 0.65rem 1.2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #2b6cb0;
+  color: #fff;
+  cursor: pointer;
+}
+
+.gate button:hover {
+  background: #245a96;
+}
+
+.gate button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
