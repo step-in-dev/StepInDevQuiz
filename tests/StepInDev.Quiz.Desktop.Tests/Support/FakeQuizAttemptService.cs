@@ -6,6 +6,7 @@ namespace StepInDev.Quiz.Desktop.Tests.Support;
 internal sealed class FakeQuizAttemptService : IQuizAttemptService
 {
     private readonly Dictionary<Guid, List<QuizAttemptSummary>> _byQuizId = [];
+    private readonly Dictionary<Guid, QuizAttemptDetail> _detailsById = [];
     private readonly Dictionary<string, bool> _collectByCode = new(StringComparer.Ordinal);
 
     private int _listCallCount;
@@ -22,6 +23,9 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
 
     public void Seed(Guid quizId, params QuizAttemptSummary[] summaries) =>
         _byQuizId[quizId] = summaries.ToList();
+
+    public void SeedDetail(Guid attemptId, QuizAttemptDetail detail) =>
+        _detailsById[attemptId] = detail;
 
     public Task<TakingSettingsResponse> GetTakingSettings(
         string code,
@@ -54,6 +58,18 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return list;
     }
 
+    public Task<QuizAttemptDetail> GetDetail(
+        Guid attemptId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_detailsById.TryGetValue(attemptId, out var detail))
+        {
+            throw new QuizAttemptInvalidException("Попытка не найдена.");
+        }
+
+        return Task.FromResult(detail);
+    }
+
     public static QuizAttemptSummary Summary(
         string fullName,
         DateTimeOffset? openedAt = null) =>
@@ -64,8 +80,5 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
             openedAt ?? QuizDraftFixtures.CreatedAt,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null);
+            Total: null);
 }

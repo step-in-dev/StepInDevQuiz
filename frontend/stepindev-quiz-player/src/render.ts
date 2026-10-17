@@ -209,6 +209,7 @@ function createFieldset(
     input.type = 'text';
     input.name = fieldName(question);
     input.autocomplete = 'off';
+    input.maxLength = 200;
     const stored = answers[question.id];
     if (typeof stored === 'string') {
       input.value = stored;

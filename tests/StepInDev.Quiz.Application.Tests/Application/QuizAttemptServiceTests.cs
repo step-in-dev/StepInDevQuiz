@@ -66,11 +66,165 @@ public sealed class QuizAttemptServiceTests
         Assert.That(listed[0].FullName, Is.EqualTo("Иван Иванов"));
         Assert.That(listed[0].Correct, Is.EqualTo(1));
         Assert.That(listed[0].Total, Is.EqualTo(1));
-        Assert.That(listed[0].AnswersJson, Is.Not.Null.And.Not.Empty);
-        Assert.That(listed[0].GradeJson, Is.Not.Null.And.Not.Empty);
-        Assert.That(listed[0].QuizSnapshotJson, Does.Contain("Arithmetic"));
-        Assert.That(listed[0].QuizSnapshotJson, Does.Contain("isCorrect"));
-        Assert.That(listed[0].QuizSnapshotJson, Does.Contain(questionId.ToString()));
+
+        var detail = await attemptService.GetDetail(listed[0].Id);
+        Assert.That(detail.AnswersJson, Is.Not.Null.And.Not.Empty);
+        Assert.That(detail.GradeJson, Is.Not.Null.And.Not.Empty);
+        Assert.That(detail.QuizSnapshotJson, Does.Contain("Arithmetic"));
+        Assert.That(detail.QuizSnapshotJson, Does.Contain("isCorrect"));
+        Assert.That(detail.QuizSnapshotJson, Does.Contain(questionId.ToString()));
+    }
+
+    [Test]
+    public async Task CreateAttempt_RejectsFullNameOverLimit()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var tooLong = new string('А', QuizAttemptLimits.FullNameMaxLength + 1);
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest(tooLong)));
+
+        var atLimit = new string('А', QuizAttemptLimits.FullNameMaxLength);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest(atLimit));
+        Assert.That(created.AttemptId, Is.Not.EqualTo(Guid.Empty));
+    }
+
+    [Test]
+    public async Task Grade_RejectsAnswerTextOverLimit()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var tooLong = new string('x', QuizAttemptLimits.AnswerTextMaxLength + 1);
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission([new SubmittedAnswer(questionId, null, tooLong)])));
+
+        var atLimit = new string('x', QuizAttemptLimits.AnswerTextMaxLength);
+        var grade = await taking.Grade(
+            draft.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, null, atLimit)]));
+        Assert.That(grade.Correct, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Grade_RejectsWhitespacePaddedAnswerOverRawLimit()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        // Trimmed content fits the limit, but raw length does not — must reject (not persist padding).
+        var padded = new string(' ', 1_000) + new string('x', QuizAttemptLimits.AnswerTextMaxLength);
+        Assert.That(padded.Trim().Length, Is.EqualTo(QuizAttemptLimits.AnswerTextMaxLength));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(questionId, null, padded)],
+                    created.AttemptId)));
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+    }
+
+    [Test]
+    public async Task Grade_PersistsTrimmedAnswerText()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.Grade(
+            draft.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "  Paris  ")],
+                created.AttemptId));
+
+        var detail = await attemptService.GetDetail(created.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Contain("\"text\":\"Paris\""));
+        Assert.That(detail.AnswersJson, Does.Not.Contain("  Paris  "));
     }
 
     [Test]

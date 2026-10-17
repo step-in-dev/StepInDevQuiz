@@ -66,6 +66,10 @@ public sealed class QuizTakingService : IQuizTakingService
     {
         ArgumentNullException.ThrowIfNull(submission);
 
+        // Trim texts before limit check / grade / persist so whitespace padding cannot
+        // inflate AnswersJson (same idea as FullName: normalize, then store).
+        submission = NormalizeAnswerTexts(submission);
+
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
@@ -116,6 +120,27 @@ public sealed class QuizTakingService : IQuizTakingService
         {
             throw new QuizNotReadyException(quiz.Id, issues);
         }
+    }
+
+    private static QuizSubmission NormalizeAnswerTexts(QuizSubmission submission)
+    {
+        var answers = submission.Answers ?? [];
+        var normalized = new List<SubmittedAnswer>(answers.Count);
+        foreach (var answer in answers)
+        {
+            // Reject oversize raw payloads before Trim so a padded megabyte never sits in memory
+            // longer than the request body already required, and cannot pass a trim-only check.
+            if (answer.Text is { Length: > QuizAttemptLimits.AnswerTextMaxLength })
+            {
+                throw new QuizAttemptInvalidException(
+                    $"Ответ не длиннее {QuizAttemptLimits.AnswerTextMaxLength} символов.");
+            }
+
+            var text = answer.Text?.Trim();
+            normalized.Add(new SubmittedAnswer(answer.QuestionId, answer.ChoiceIds, text));
+        }
+
+        return new QuizSubmission(normalized, submission.AttemptId);
     }
 
     private static string StudentTitle(string title)

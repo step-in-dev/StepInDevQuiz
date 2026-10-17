@@ -239,9 +239,7 @@ describe('stepindev-player submit', () => {
         });
       }
 
-      expect(String(input)).toBe(
-        `/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`,
-      );
+      expect(String(input)).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
       return new Response(JSON.stringify(sample), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },

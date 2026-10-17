@@ -16,11 +16,13 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         PropertyNameCaseInsensitive = true
     };
 
-    private readonly string? _answersJson;
-    private readonly string? _gradeJson;
-    private readonly string? _quizSnapshotJson;
+    private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? _loadDetail;
+    private int _detailLoadGeneration;
+    private bool _detailLoaded;
 
-    public QuizAttemptRowViewModel(QuizAttemptSummary summary)
+    public QuizAttemptRowViewModel(
+        QuizAttemptSummary summary,
+        Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? loadDetail = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         Id = summary.Id;
@@ -30,10 +32,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         SubmittedAt = summary.SubmittedAt;
         Correct = summary.Correct;
         Total = summary.Total;
-        _answersJson = summary.AnswersJson;
-        _gradeJson = summary.GradeJson;
-        _quizSnapshotJson = summary.QuizSnapshotJson;
-        DetailText = BuildDetailText(summary);
+        _loadDetail = loadDetail;
+        DetailText = string.Empty;
     }
 
     public Guid Id { get; }
@@ -50,7 +50,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public int? Total { get; }
 
-    public string DetailText { get; }
+    [ObservableProperty]
+    public partial string DetailText { get; set; }
 
     public bool Matches(QuizAttemptSummary summary)
     {
@@ -61,10 +62,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             && OpenedAt == summary.OpenedAt
             && SubmittedAt == summary.SubmittedAt
             && Correct == summary.Correct
-            && Total == summary.Total
-            && string.Equals(_answersJson, summary.AnswersJson, StringComparison.Ordinal)
-            && string.Equals(_gradeJson, summary.GradeJson, StringComparison.Ordinal)
-            && string.Equals(_quizSnapshotJson, summary.QuizSnapshotJson, StringComparison.Ordinal);
+            && Total == summary.Total;
     }
 
     public string StatusText =>
@@ -108,7 +106,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public bool HasDetail => DetailText.Length > 0;
 
-    public bool CanExpand => HasDetail;
+    public bool CanExpand => Status == QuizAttemptStatus.Submitted;
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
@@ -116,7 +114,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleExpanded()
     {
-        if (!HasDetail)
+        if (!CanExpand)
         {
             return;
         }
@@ -124,21 +122,81 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         IsExpanded = !IsExpanded;
     }
 
-    private static string BuildDetailText(QuizAttemptSummary summary)
+    partial void OnIsExpandedChanged(bool value)
     {
-        if (summary.Status != QuizAttemptStatus.Submitted
-            || string.IsNullOrWhiteSpace(summary.AnswersJson)
-            || string.IsNullOrWhiteSpace(summary.QuizSnapshotJson)
-            || string.IsNullOrWhiteSpace(summary.GradeJson))
+        if (value)
+        {
+            _ = EnsureDetailLoadedAsync();
+        }
+    }
+
+    private async Task EnsureDetailLoadedAsync()
+    {
+        if (_detailLoaded || _loadDetail is null || !CanExpand)
+        {
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _detailLoadGeneration);
+        DetailText = "Загрузка…";
+        OnPropertyChanged(nameof(HasDetail));
+
+        try
+        {
+            var detail = await _loadDetail(Id, CancellationToken.None);
+            if (generation != _detailLoadGeneration)
+            {
+                return;
+            }
+
+            var text = BuildDetailText(detail);
+            if (text.Length == 0)
+            {
+                DetailText = "Не удалось загрузить ответы.";
+                _detailLoaded = false;
+            }
+            else
+            {
+                DetailText = text;
+                _detailLoaded = true;
+            }
+
+            OnPropertyChanged(nameof(HasDetail));
+        }
+        catch (OperationCanceledException)
+        {
+            // panel disposed / request cancelled
+        }
+        catch (Exception)
+        {
+            if (generation != _detailLoadGeneration)
+            {
+                return;
+            }
+
+            DetailText = "Не удалось загрузить ответы.";
+            _detailLoaded = false;
+            OnPropertyChanged(nameof(HasDetail));
+        }
+    }
+
+    internal void CancelDetailLoads() =>
+        Interlocked.Increment(ref _detailLoadGeneration);
+
+    private static string BuildDetailText(QuizAttemptDetail detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail.AnswersJson)
+            || string.IsNullOrWhiteSpace(detail.QuizSnapshotJson)
+            || string.IsNullOrWhiteSpace(detail.GradeJson))
         {
             return string.Empty;
         }
 
         try
         {
-            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(summary.QuizSnapshotJson, JsonOptions);
-            var submission = JsonSerializer.Deserialize<QuizSubmission>(summary.AnswersJson, JsonOptions);
-            var grade = JsonSerializer.Deserialize<QuizGrade>(summary.GradeJson, JsonOptions);
+            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(detail.QuizSnapshotJson, JsonOptions);
+            var submission = JsonSerializer.Deserialize<QuizSubmission>(detail.AnswersJson, JsonOptions);
+            var grade = JsonSerializer.Deserialize<QuizGrade>(detail.GradeJson, JsonOptions);
             if (snapshot is null || submission is null || grade is null)
             {
                 return string.Empty;

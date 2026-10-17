@@ -60,10 +60,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             openedAt,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null));
+            Total: null));
 
         var expectedOpened = openedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
         Assert.That(row.DisplayTimeText, Is.EqualTo(expectedOpened));
@@ -82,10 +79,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             openedAt,
             submittedAt,
             Correct: 9,
-            Total: 12,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null));
+            Total: 12));
 
         var expectedOpened = openedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
         var expectedSubmitted = submittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
@@ -243,10 +237,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             aliceOpened,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null);
+            Total: null);
         var bob = new QuizAttemptSummary(
             bobId,
             "Bob",
@@ -254,10 +245,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             bobOpened,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null);
+            Total: null);
 
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
@@ -321,10 +309,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             aliceOpened,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null);
+            Total: null);
 
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
@@ -356,23 +341,25 @@ public sealed class QuizAttemptsPanelViewModelTests
                 Status = QuizAttemptStatus.Submitted,
                 SubmittedAt = aliceOpened.AddMinutes(5),
                 Correct = 1,
-                Total = 1,
-                AnswersJson = answersJson,
-                GradeJson = gradeJson,
-                QuizSnapshotJson = snapshotJson
+                Total = 1
             };
             attempts.Seed(quiz.Id, aliceSubmitted);
+            attempts.SeedDetail(
+                aliceId,
+                new QuizAttemptDetail(aliceId, answersJson, gradeJson, snapshotJson));
             var syncsBefore = panel.AttemptSyncCount;
             panel.NotifySelectedEditorChanged();
             await WaitForAsync(() =>
                 panel.AttemptSyncCount > syncsBefore
                 && panel.Attempts.Count == 1
-                && panel.Attempts[0].HasDetail);
+                && panel.Attempts[0].IsExpanded
+                && panel.Attempts[0].DetailText.Contains("верно", StringComparison.Ordinal));
 
             var updated = panel.Attempts[0];
             Assert.That(updated, Is.Not.SameAs(aliceRow));
-            Assert.That(updated.HasDetail, Is.True);
+            Assert.That(updated.CanExpand, Is.True);
             Assert.That(updated.IsExpanded, Is.True);
+            Assert.That(updated.DetailText, Does.Contain("Paris"));
         }
         finally
         {
@@ -440,10 +427,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             QuizDraftFixtures.CreatedAt,
             SubmittedAt: null,
             Correct: null,
-            Total: null,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null));
+            Total: null));
 
     private static QuizAttemptRowViewModel CreateSubmittedRow(int correct, int total) =>
         new(new QuizAttemptSummary(
@@ -453,10 +437,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             QuizDraftFixtures.CreatedAt,
             QuizDraftFixtures.CreatedAt.AddMinutes(5),
             correct,
-            total,
-            AnswersJson: null,
-            GradeJson: null,
-            QuizSnapshotJson: null));
+            total));
 
     private static (string AnswersJson, string GradeJson, string SnapshotJson) CreateDetailJson(
         Guid questionId)

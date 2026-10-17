@@ -15,7 +15,10 @@ public sealed record QuizAttemptSummary(
     DateTimeOffset OpenedAt,
     DateTimeOffset? SubmittedAt,
     int? Correct,
-    int? Total,
+    int? Total);
+
+public sealed record QuizAttemptDetail(
+    Guid Id,
     string? AnswersJson,
     string? GradeJson,
     string? QuizSnapshotJson);

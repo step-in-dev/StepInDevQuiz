@@ -325,6 +325,7 @@ internal static class StudentPages
                       input.name = "fullName";
                       input.type = "text";
                       input.required = true;
+                      input.maxLength = 200;
                       input.autocomplete = "name";
                       input.autofocus = true;
                       var button = document.createElement("button");

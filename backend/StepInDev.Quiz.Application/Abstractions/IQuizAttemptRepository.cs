@@ -8,7 +8,9 @@ public interface IQuizAttemptRepository
 
     Task<QuizAttempt?> GetById(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<QuizAttempt>> ListByQuizId(Guid quizId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default);
 
     Task SaveChanges(CancellationToken cancellationToken = default);
 }

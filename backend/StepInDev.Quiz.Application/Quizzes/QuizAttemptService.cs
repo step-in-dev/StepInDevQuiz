@@ -63,6 +63,12 @@ public sealed class QuizAttemptService : IQuizAttemptService
             throw new QuizAttemptInvalidException("Укажите ФИО.");
         }
 
+        if (fullName.Length > QuizAttemptLimits.FullNameMaxLength)
+        {
+            throw new QuizAttemptInvalidException(
+                $"ФИО не длиннее {QuizAttemptLimits.FullNameMaxLength} символов.");
+        }
+
         var attempt = QuizAttempt.Open(quiz.Id, fullName, _timeProvider.GetUtcNow());
         await _attempts.Add(attempt, cancellationToken);
         return new CreateAttemptResponse(attempt.Id, attempt.OpenedAt);
@@ -81,11 +87,22 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.OpenedAt,
                 attempt.SubmittedAt,
                 attempt.Correct,
-                attempt.Total,
-                attempt.AnswersJson,
-                attempt.GradeJson,
-                attempt.QuizSnapshotJson))
+                attempt.Total))
             .ToList();
+    }
+
+    public async Task<QuizAttemptDetail> GetDetail(
+        Guid attemptId,
+        CancellationToken cancellationToken = default)
+    {
+        var attempt = await _attempts.GetById(attemptId, cancellationToken)
+            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+
+        return new QuizAttemptDetail(
+            attempt.Id,
+            attempt.AnswersJson,
+            attempt.GradeJson,
+            attempt.QuizSnapshotJson);
     }
 
     internal async Task EnsureOpenAttempt(

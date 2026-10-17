@@ -214,4 +214,16 @@ describe('stepindev-player render', () => {
       'Paris',
     );
   });
+
+  it('caps open-text input length at 200', async () => {
+    seedOpenTextFirst();
+    const player = mountEmbedded(mixed);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
+
+    expect(
+      (player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement).maxLength,
+    ).toBe(200);
+  });
 });

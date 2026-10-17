@@ -19,13 +19,21 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         return Task.FromResult(attempt);
     }
 
-    public Task<IReadOnlyList<QuizAttempt>> ListByQuizId(
+    public Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
         Guid quizId,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<QuizAttempt> attempts = _items.Values
+        IReadOnlyList<QuizAttemptListRow> attempts = _items.Values
             .Where(attempt => attempt.QuizId == quizId)
             .OrderByDescending(attempt => attempt.OpenedAt)
+            .Select(attempt => new QuizAttemptListRow(
+                attempt.Id,
+                attempt.FullName,
+                attempt.Status,
+                attempt.OpenedAt,
+                attempt.SubmittedAt,
+                attempt.Correct,
+                attempt.Total))
             .ToList();
         return Task.FromResult(attempts);
     }

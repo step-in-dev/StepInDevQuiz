@@ -26,16 +26,25 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         return _db.QuizAttempts.FirstOrDefaultAsync(attempt => attempt.Id == id, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<QuizAttempt>> ListByQuizId(
+    public async Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
         Guid quizId,
         CancellationToken cancellationToken = default)
     {
+        // Project without answer/grade/snapshot JSON so the teacher poll stays cheap.
         // SQLite cannot ORDER BY DateTimeOffset in SQL; sort after materialization.
-        var attempts = await _db.QuizAttempts
+        var rows = await _db.QuizAttempts
             .AsNoTracking()
             .Where(attempt => attempt.QuizId == quizId)
+            .Select(attempt => new QuizAttemptListRow(
+                attempt.Id,
+                attempt.FullName,
+                attempt.Status,
+                attempt.OpenedAt,
+                attempt.SubmittedAt,
+                attempt.Correct,
+                attempt.Total))
             .ToListAsync(cancellationToken);
-        return attempts
+        return rows
             .OrderByDescending(attempt => attempt.OpenedAt)
             .ToList();
     }

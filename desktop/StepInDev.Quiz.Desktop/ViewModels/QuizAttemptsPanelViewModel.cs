@@ -70,6 +70,14 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         _disposed = true;
         _lifetime.Cancel();
+        lock (_gate)
+        {
+            foreach (var row in Attempts)
+            {
+                row.CancelDetailLoads();
+            }
+        }
+
         _lifetime.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -232,11 +240,21 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
+        foreach (var row in Attempts)
+        {
+            row.CancelDetailLoads();
+        }
+
         Attempts.Clear();
         HasAttempts = false;
         NotifyTabHeaderChanged();
         EmptyMessage = emptyMessage;
     }
+
+    private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
+        Guid attemptId,
+        CancellationToken _) =>
+        _shell.UseAttemptServiceAsync(service => service.GetDetail(attemptId, _lifetime.Token));
 
     private void SyncAttempts(
         IReadOnlyList<QuizAttemptSummary> summaries,
@@ -274,8 +292,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     continue;
                 }
 
-                var row = new QuizAttemptRowViewModel(summary);
-                if (expanded.Contains(row.Id) && row.HasDetail)
+                if (existingById.TryGetValue(summary.Id, out var replaced))
+                {
+                    replaced.CancelDetailLoads();
+                }
+
+                var row = new QuizAttemptRowViewModel(summary, LoadAttemptDetailAsync);
+                if (expanded.Contains(row.Id) && row.CanExpand)
                 {
                     row.IsExpanded = true;
                 }
@@ -307,7 +330,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
             while (Attempts.Count > next.Count)
             {
+                Attempts[^1].CancelDetailLoads();
                 Attempts.RemoveAt(Attempts.Count - 1);
+            }
+
+            foreach (var row in existingById.Values.Where(row => !next.Contains(row)))
+            {
+                row.CancelDetailLoads();
             }
 
             HasAttempts = Attempts.Count > 0;
