@@ -47,11 +47,23 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
         return Task.FromResult(draft);
     }
 
-    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<QuizSummary> list = _drafts.Values
+            .Select(draft => new QuizSummary(draft.Id, draft.Title, draft.UpdatedAt))
+            .ToList();
+        return Task.FromResult(list);
+    }
 
-    public Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<QuizLibraryEntry> list = _drafts.Values
+            .Select(draft => new QuizLibraryEntry(draft.Id, draft.Title, draft.UpdatedAt, FolderId: null))
+            .ToList();
+        return Task.FromResult(list);
+    }
 
     public Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();

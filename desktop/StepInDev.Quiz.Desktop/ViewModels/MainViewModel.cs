@@ -269,6 +269,11 @@ public partial class MainViewModel : ViewModelBase
             Questions = generated.Questions
         }, cancellationToken);
 
+        if (CurrentPage is QuizWorkspaceViewModel openWorkspace)
+        {
+            openWorkspace.ShowQuestionsTab();
+        }
+
         await SelectQuizInWorkspaceAsync(id);
     }
 

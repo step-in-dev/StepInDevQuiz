@@ -295,6 +295,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         node?.UpdateTitle(SelectedEditor.Title);
     }
 
+    /// <summary>
+    /// Prefer the questions editor after create/generate; tree switches keep the current tab.
+    /// </summary>
+    public void ShowQuestionsTab() => IsResultsTabSelected = false;
+
     [RelayCommand]
     private async Task NewQuizAsync()
     {
@@ -303,6 +308,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             await EnsureCurrentSavedAsync();
             var folderId = ResolveTargetFolderId();
             var id = await _shell.UseDraftServiceAsync(service => service.Create(folderId));
+            ShowQuestionsTab();
             await RebuildTreeAsync(selectQuizId: id);
             await OpenQuizAsync(id);
             Status = string.Empty;

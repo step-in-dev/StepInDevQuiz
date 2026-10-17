@@ -41,4 +41,34 @@ public sealed class QuizWorkspaceViewModelTests
         var expectedBody = new string('x', QuestionDraftClipboard.PreviewMaxLength - 1);
         Assert.That(host.Workspace.CopiedQuestionPreview, Is.EqualTo($"«{expectedBody}…»"));
     }
+
+    [Test]
+    public void SwitchingExistingQuiz_PreservesResultsTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("A"));
+        host.Workspace.IsResultsTabSelected = true;
+
+        var second = new QuizEditorViewModel(
+            host.Shell,
+            host.Workspace,
+            QuizDraftFixtures.EmptyQuiz("B"));
+        host.Workspace.AttachEditorForTests(second);
+
+        Assert.That(host.Workspace.IsResultsTabSelected, Is.True);
+        Assert.That(second.IsResultsTabSelected, Is.True);
+    }
+
+    [Test]
+    public async Task NewQuiz_WhileOnResultsTab_SwitchesToQuestionsTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        host.Workspace.IsResultsTabSelected = true;
+
+        await host.Workspace.NewQuizCommand.ExecuteAsync(null);
+
+        Assert.That(host.Workspace.IsResultsTabSelected, Is.False);
+        Assert.That(host.Workspace.SelectedEditor, Is.Not.Null);
+        Assert.That(host.Workspace.SelectedEditor!.IsQuestionsTabSelected, Is.True);
+        Assert.That(host.Workspace.SelectedEditor.Id, Is.Not.EqualTo(host.Editor.Id));
+    }
 }

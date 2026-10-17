@@ -17,6 +17,7 @@ internal sealed class EditorTestHost : IDisposable
 
         var services = new ServiceCollection();
         services.AddScoped<IQuizDraftService>(_ => Drafts);
+        services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
         _provider = services.BuildServiceProvider();
 
         Shell = new MainViewModel();
