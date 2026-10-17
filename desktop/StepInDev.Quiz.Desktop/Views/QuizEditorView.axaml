@@ -11,7 +11,7 @@
         <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
     </UserControl.KeyBindings>
-    <DockPanel Margin="12,0,0,0">
+    <DockPanel>
         <Border DockPanel.Dock="Top"
                 Background="{StaticResource AppCardBrush}"
                 BorderBrush="{StaticResource AppBorderBrush}"
