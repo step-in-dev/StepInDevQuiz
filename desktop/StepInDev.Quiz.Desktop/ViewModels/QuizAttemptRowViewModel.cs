@@ -62,7 +62,31 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ? $"{correct} из {total}"
             : "—";
 
+    public int? Percentage =>
+        Correct is int correct && Total is int total && total > 0
+            ? (int)Math.Round((double)correct / total * 100, MidpointRounding.AwayFromZero)
+            : null;
+
+    public string PercentageText =>
+        Percentage is int pct ? $"{pct}%" : "—";
+
+    public string DisplayTimeText =>
+        (SubmittedAt ?? OpenedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+
+    public string TimeTooltipText
+    {
+        get
+        {
+            var opened = $"Открыт: {OpenedAtText}";
+            return SubmittedAt is null
+                ? opened
+                : $"{opened}{Environment.NewLine}Отправлен: {SubmittedAtText}";
+        }
+    }
+
     public bool HasDetail => DetailText.Length > 0;
+
+    public bool CanExpand => HasDetail;
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }

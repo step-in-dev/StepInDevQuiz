@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -9,6 +10,89 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 [TestFixture]
 public sealed class QuizAttemptsPanelViewModelTests
 {
+    [TestCase(0, 12, "0 из 12", "0%")]
+    [TestCase(9, 12, "9 из 12", "75%")]
+    [TestCase(1, 3, "1 из 3", "33%")]
+    [TestCase(2, 3, "2 из 3", "67%")]
+    public void ScoreAndPercentage_FormatSubmittedAttempt(
+        int correct,
+        int total,
+        string expectedScore,
+        string expectedPercentage)
+    {
+        var row = CreateSubmittedRow(correct, total);
+
+        Assert.That(row.ScoreText, Is.EqualTo(expectedScore));
+        Assert.That(row.PercentageText, Is.EqualTo(expectedPercentage));
+        Assert.That(row.Percentage, Is.EqualTo(int.Parse(expectedPercentage.TrimEnd('%'), CultureInfo.InvariantCulture)));
+    }
+
+    [Test]
+    public void ScoreAndPercentage_WithoutGrade_ShowEmDash()
+    {
+        var row = CreateRow("Alice");
+
+        Assert.That(row.ScoreText, Is.EqualTo("—"));
+        Assert.That(row.PercentageText, Is.EqualTo("—"));
+        Assert.That(row.Percentage, Is.Null);
+    }
+
+    [Test]
+    public void ScoreAndPercentage_ZeroTotal_ShowScoreButNoPercentage()
+    {
+        var row = CreateSubmittedRow(0, 0);
+
+        Assert.That(row.ScoreText, Is.EqualTo("0 из 0"));
+        Assert.That(row.PercentageText, Is.EqualTo("—"));
+        Assert.That(row.Percentage, Is.Null);
+    }
+
+    [Test]
+    public void DisplayTimeAndTooltip_InProgress_UsesOpenedAt()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 17, 0, 21, 36, TimeSpan.Zero);
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            openedAt,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null));
+
+        var expectedOpened = openedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        Assert.That(row.DisplayTimeText, Is.EqualTo(expectedOpened));
+        Assert.That(row.TimeTooltipText, Is.EqualTo($"Открыт: {expectedOpened}"));
+    }
+
+    [Test]
+    public void DisplayTimeAndTooltip_Submitted_UsesSubmittedAtAndIncludesBoth()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 17, 0, 12, 30, TimeSpan.Zero);
+        var submittedAt = new DateTimeOffset(2026, 10, 17, 0, 18, 8, TimeSpan.Zero);
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            submittedAt,
+            Correct: 9,
+            Total: 12,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null));
+
+        var expectedOpened = openedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        var expectedSubmitted = submittedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        Assert.That(row.DisplayTimeText, Is.EqualTo(expectedSubmitted));
+        Assert.That(
+            row.TimeTooltipText,
+            Is.EqualTo($"Открыт: {expectedOpened}{Environment.NewLine}Отправлен: {expectedSubmitted}"));
+    }
+
     [Test]
     public void TabHeader_ReflectsAttemptCount()
     {
@@ -161,6 +245,19 @@ public sealed class QuizAttemptsPanelViewModelTests
             SubmittedAt: null,
             Correct: null,
             Total: null,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null));
+
+    private static QuizAttemptRowViewModel CreateSubmittedRow(int correct, int total) =>
+        new(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            correct,
+            total,
             AnswersJson: null,
             GradeJson: null,
             QuizSnapshotJson: null));
