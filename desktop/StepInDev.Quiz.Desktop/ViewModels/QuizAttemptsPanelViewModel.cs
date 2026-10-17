@@ -88,7 +88,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
             if (_quizId != quizId)
             {
@@ -97,7 +97,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 _trackingEnabled = false;
                 Attempts.Clear();
                 HasAttempts = false;
-                EmptyMessage = "Загрузка…";
+                EmptyMessage = FormatLoadError(ex);
                 return;
             }
 
@@ -149,9 +149,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
             // Keep the last successful list for this quiz if the DB is briefly locked.
+            if (!HasAttempts)
+            {
+                EmptyMessage = FormatLoadError(ex);
+            }
         }
     }
 
@@ -179,5 +183,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             EmptyMessage = "Пока нет попыток.";
         }
+    }
+
+    private static string FormatLoadError(Exception ex)
+    {
+        var detail = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
+        return $"Не удалось загрузить попытки: {detail}";
     }
 }
