@@ -1,11 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
+const src = join(root, 'src');
 
 const sync = spawnSync(process.execPath, [join(root, 'scripts/sync-attempt-limits.mjs')], {
   cwd: root,
@@ -59,4 +60,9 @@ const sampleDocument = JSON.parse(
 );
 writeFileSync(join(dist, 'sample.html'), compileOfflineHtml(playerScript, sampleDocument));
 
-console.log('Wrote dist/player.iife.js, dist/player.template.html, and dist/sample.html');
+copyFileSync(join(src, 'shell.css'), join(dist, 'shell.css'));
+copyFileSync(join(src, 'page-chrome.css'), join(dist, 'page-chrome.css'));
+
+console.log(
+  'Wrote dist/player.iife.js, dist/player.template.html, dist/sample.html, dist/shell.css, and dist/page-chrome.css',
+);

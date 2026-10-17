@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESKTOP_CSPROJ="$ROOT/desktop/StepInDev.Quiz.Desktop/StepInDev.Quiz.Desktop.csproj"
 PLAYER_DIR="$ROOT/frontend/stepindev-quiz-player"
 PLAYER_JS="$PLAYER_DIR/dist/player.iife.js"
+PLAYER_SHELL_CSS="$PLAYER_DIR/dist/shell.css"
+PLAYER_PAGE_CHROME_CSS="$PLAYER_DIR/dist/page-chrome.css"
 ARTIFACTS_DIR="$ROOT/artifacts"
 VERSION="${VERSION:-$(dotnet msbuild "$DESKTOP_CSPROJ" -getProperty:Version -nologo | tr -d '\r')}"
 
@@ -35,6 +37,8 @@ publish_one() {
   # CopyStudentPlayer runs on Build into OutputPath; publish output needs wwwroot explicitly.
   mkdir -p "$out_dir/wwwroot"
   cp -f "$PLAYER_JS" "$out_dir/wwwroot/player.iife.js"
+  cp -f "$PLAYER_SHELL_CSS" "$out_dir/wwwroot/shell.css"
+  cp -f "$PLAYER_PAGE_CHROME_CSS" "$out_dir/wwwroot/page-chrome.css"
 
   # Native package PDBs still land in the folder; drop them from the distributable.
   find "$out_dir" -type f -name '*.pdb' -delete
@@ -59,6 +63,14 @@ fi
 (cd "$PLAYER_DIR" && corepack npm run build)
 test -f "$PLAYER_JS" || {
   echo "Student player build missing: $PLAYER_JS" >&2
+  exit 1
+}
+test -f "$PLAYER_SHELL_CSS" || {
+  echo "Student player build missing: $PLAYER_SHELL_CSS" >&2
+  exit 1
+}
+test -f "$PLAYER_PAGE_CHROME_CSS" || {
+  echo "Student player build missing: $PLAYER_PAGE_CHROME_CSS" >&2
   exit 1
 }
 

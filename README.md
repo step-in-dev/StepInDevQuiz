@@ -152,7 +152,7 @@ corepack npm run build
 
 `npm run build` writes `dist/sample.html`, which can be opened from disk (no server).
 
-Build the student player before the desktop or API host so `player.iife.js` can be copied into `wwwroot`.
+Build the student player before the desktop or API host so `player.iife.js`, `shell.css`, and `page-chrome.css` can be copied into `wwwroot`.
 
 Desktop (classroom host):
 

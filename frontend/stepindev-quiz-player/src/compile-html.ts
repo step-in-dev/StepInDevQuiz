@@ -1,5 +1,6 @@
 import { PLAYER_TAG, TEST_DOCUMENT_PLACEHOLDER, TEST_DOCUMENT_SCRIPT_ID } from './constants';
 import { serializeTestDocument, type TestDocument } from './document';
+import pageChrome from './page-chrome.css';
 
 /**
  * Player envelope used for USB/file:// and for hosting/iframe on a teacher’s site.
@@ -15,17 +16,7 @@ export function compilePlayerTemplate(playerScript: string, title = 'StepInDev Q
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
     <style>
-      html, body {
-        margin: 0;
-        min-height: 100%;
-        background: #f7f4ee;
-      }
-      html {
-        height: 100%;
-      }
-      body {
-        min-height: 100vh;
-      }
+${pageChrome}
     </style>
   </head>
   <body>

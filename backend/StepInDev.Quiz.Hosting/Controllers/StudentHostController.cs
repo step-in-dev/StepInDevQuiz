@@ -23,7 +23,7 @@ public sealed class StudentHostController : ControllerBase
     [HttpGet("")]
     public IActionResult Index()
     {
-        return Content(StudentPages.Index(), "text/html; charset=utf-8");
+        return Content(StudentPages.Index(PlayerScriptVersion()), "text/html; charset=utf-8");
     }
 
     [HttpPost("join")]
@@ -34,14 +34,14 @@ public sealed class StudentHostController : ControllerBase
         if (normalized is null)
         {
             return Content(
-                StudentPages.Index("Введите код из 6 символов.", entered),
+                StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", entered),
                 "text/html; charset=utf-8");
         }
 
         if (!await _taking.ExistsByCode(normalized, cancellationToken))
         {
             return Content(
-                StudentPages.Index("Тест с таким кодом не найден.", normalized),
+                StudentPages.Index(PlayerScriptVersion(), "Тест с таким кодом не найден.", normalized),
                 "text/html; charset=utf-8");
         }
 
@@ -55,7 +55,7 @@ public sealed class StudentHostController : ControllerBase
         if (normalized is null)
         {
             return Content(
-                StudentPages.Index("Введите код из 6 символов.", code?.Trim()),
+                StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", code?.Trim()),
                 "text/html; charset=utf-8");
         }
 

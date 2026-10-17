@@ -11,7 +11,7 @@ internal static class StudentPages
     private static readonly string IndexTemplate = LoadTemplate(IndexResourceName);
     private static readonly string TakeTemplate = LoadTemplate(TakeResourceName);
 
-    public static string Index(string? error = null, string? code = null)
+    public static string Index(string assetVersion, string? error = null, string? code = null)
     {
         var errorHtml = string.IsNullOrWhiteSpace(error)
             ? string.Empty
@@ -21,8 +21,10 @@ internal static class StudentPages
         var codeValue = string.IsNullOrEmpty(code)
             ? string.Empty
             : HtmlEncoder.Default.Encode(code);
+        var version = HtmlEncoder.Default.Encode(assetVersion);
 
         return IndexTemplate
+            .Replace("{{ASSET_VERSION}}", version, StringComparison.Ordinal)
             .Replace("{{ERROR}}", errorHtml, StringComparison.Ordinal)
             .Replace("{{CODE}}", codeValue, StringComparison.Ordinal);
     }

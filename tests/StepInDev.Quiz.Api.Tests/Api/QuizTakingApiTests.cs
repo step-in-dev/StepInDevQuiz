@@ -185,6 +185,7 @@ public sealed class QuizTakingApiTests
         Assert.That(home, Does.Contain("action=\"/join\""));
         Assert.That(home, Does.Contain("name=\"code\""));
         Assert.That(home, Does.Contain("autofocus"));
+        Assert.That(home, Does.Contain("/shell.css"));
         Assert.That(home, Does.Not.Contain("/take/"));
     }
 
@@ -253,6 +254,7 @@ public sealed class QuizTakingApiTests
         Assert.That(take, Does.Contain("stepindev-quiz-session"));
         Assert.That(take, Does.Contain($"""src="/api/quizzes/{seeded.Code}"""));
         Assert.That(take, Does.Contain("/player.iife.js"));
+        Assert.That(take, Does.Contain("/page-chrome.css"));
     }
 
     [Test]

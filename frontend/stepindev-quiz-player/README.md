@@ -60,6 +60,8 @@ corepack npm run build
 - `dist/player.iife.js` — browser bundle (`format: iife`, no `import`)
 - `dist/player.template.html` — envelope with `__STEPINDEV_TEST_DOCUMENT__`
 - `dist/sample.html` — compiled sample you can open from disk
+- `dist/shell.css` — join page + session gate shell (copied into host `wwwroot`)
+- `dist/page-chrome.css` — cream page chrome for the Take page (offline HTML inlines the same file)
 
 Teacher export (later, in Application) injects a published version into `player.template.html`. That is one-way.
 

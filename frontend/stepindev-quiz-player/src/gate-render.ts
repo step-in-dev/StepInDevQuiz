@@ -1,5 +1,5 @@
 import { fullNameMaxLength } from './attempt-limits';
-import gateStyles from './gate.css';
+import gateStyles from './shell.css';
 
 /** Always kept in the session shadow so the host stays a block box after the gate is cleared. */
 const HOST_BASE_STYLE_ATTR = 'data-host-base';

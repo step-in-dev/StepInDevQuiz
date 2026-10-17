@@ -492,3 +492,5 @@ $RECYCLE.BIN/
 
 # Generated student player copied into hosts
 **/wwwroot/player.iife.js
+**/wwwroot/shell.css
+**/wwwroot/page-chrome.css
