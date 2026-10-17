@@ -155,4 +155,102 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Drafts.SaveCallCount, Is.EqualTo(savesBefore));
     }
+
+    [Test]
+    public void TabSwitchCommands_ToggleSelectedTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.False);
+
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.False);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.True);
+        Assert.That(host.Workspace.IsResultsTabSelected, Is.True);
+
+        host.Editor.SelectQuestionsTabCommand.Execute(null);
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.False);
+    }
+
+    [Test]
+    public void QuestionsTabHeader_UpdatesWithQuestionCount()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+
+        Assert.That(host.Editor.QuestionsTabHeader, Is.EqualTo("Вопросы"));
+
+        host.Editor.AddQuestionCommand.Execute(null);
+        Assert.That(host.Editor.QuestionsTabHeader, Is.EqualTo("Вопросы (1)"));
+
+        host.Editor.AddQuestionCommand.Execute(null);
+        Assert.That(host.Editor.QuestionsTabHeader, Is.EqualTo("Вопросы (2)"));
+
+        host.Editor.RemoveQuestionCommand.Execute(host.Editor.Questions[0]);
+        Assert.That(host.Editor.QuestionsTabHeader, Is.EqualTo("Вопросы (1)"));
+    }
+
+    [Test]
+    public void AddQuestion_WhileOnResultsTab_SwitchesToQuestionsTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.True);
+
+        host.Editor.AddQuestionCommand.Execute(null);
+
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.False);
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void PasteQuestion_WhileOnResultsTab_SwitchesToQuestionsTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        host.Editor.CopyQuestionCommand.Execute(host.Editor.Questions[0]);
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.True);
+
+        host.Editor.PasteQuestionCommand.Execute(null);
+
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.False);
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void ReplacingSelectedEditor_DetachesPreviousFromWorkspaceTabChanges()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var first = host.Editor;
+        var firstForwarded = 0;
+        first.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(QuizEditorViewModel.IsResultsTabSelected)
+                or nameof(QuizEditorViewModel.IsQuestionsTabSelected))
+            {
+                firstForwarded++;
+            }
+        };
+
+        var second = new QuizEditorViewModel(host.Shell, host.Workspace, QuizDraftFixtures.EmptyQuiz("Second"));
+        var secondForwarded = 0;
+        second.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(QuizEditorViewModel.IsResultsTabSelected)
+                or nameof(QuizEditorViewModel.IsQuestionsTabSelected))
+            {
+                secondForwarded++;
+            }
+        };
+        host.Workspace.AttachEditorForTests(second);
+
+        host.Workspace.IsResultsTabSelected = true;
+
+        Assert.That(firstForwarded, Is.EqualTo(0));
+        Assert.That(secondForwarded, Is.GreaterThan(0));
+        Assert.That(second.IsResultsTabSelected, Is.True);
+    }
 }

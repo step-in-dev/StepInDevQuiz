@@ -32,10 +32,11 @@ public partial class QuizEditorView : UserControl
 
     private void OnQuestionAdded(object? sender, EventArgs e)
     {
-        Dispatcher.UIThread.Post(FocusNewPrompt, DispatcherPriority.Loaded);
+        // Loaded priority: questions tab may have just become visible again after add/paste from Results.
+        Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: true), DispatcherPriority.Loaded);
     }
 
-    private void FocusNewPrompt()
+    private void FocusNewPrompt(bool allowRetry)
     {
         var index = QuestionsList.ItemCount - 1;
         if (index < 0)
@@ -48,6 +49,12 @@ public partial class QuizEditorView : UserControl
         var container = QuestionsList.ContainerFromIndex(index);
         if (container is null)
         {
+            // Container may not exist until after the first layout pass when switching tabs.
+            if (allowRetry)
+            {
+                Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: false), DispatcherPriority.Loaded);
+            }
+
             return;
         }
 

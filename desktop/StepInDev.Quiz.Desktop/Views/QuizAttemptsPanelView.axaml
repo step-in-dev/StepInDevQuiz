@@ -8,11 +8,7 @@
             BorderThickness="1"
             CornerRadius="8"
             Padding="12">
-        <DockPanel>
-            <TextBlock DockPanel.Dock="Top"
-                       Text="Результаты"
-                       FontWeight="SemiBold"
-                       Margin="0,0,0,8" />
+        <Panel>
             <TextBlock Text="{Binding EmptyMessage}"
                        Opacity="0.7"
                        TextWrapping="Wrap"
@@ -72,6 +68,6 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-        </DockPanel>
+        </Panel>
     </Border>
 </UserControl>

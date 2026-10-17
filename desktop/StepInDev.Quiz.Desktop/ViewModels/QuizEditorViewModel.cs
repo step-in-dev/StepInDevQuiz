@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -39,6 +40,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         CollectStudentInfo = draft.CollectStudentInfo;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
+        _workspace.PropertyChanged += OnWorkspacePropertyChanged;
 
         foreach (var question in draft.Questions)
         {
@@ -55,6 +57,15 @@ public partial class QuizEditorViewModel : ViewModelBase
     public Guid Id => _id;
 
     public bool IsDirty { get; private set; }
+
+    public QuizAttemptsPanelViewModel AttemptsPanel => _workspace.AttemptsPanel;
+
+    public bool IsQuestionsTabSelected => !_workspace.IsResultsTabSelected;
+
+    public bool IsResultsTabSelected => _workspace.IsResultsTabSelected;
+
+    public string QuestionsTabHeader =>
+        Questions.Count > 0 ? $"Вопросы ({Questions.Count})" : "Вопросы";
 
     public string PasteTooltip =>
         _workspace.HasCopiedQuestion
@@ -102,6 +113,33 @@ public partial class QuizEditorViewModel : ViewModelBase
     partial void OnOverrideTakingSettingsChanged(bool value) => NotifyEdited();
 
     partial void OnCollectStudentInfoChanged(bool value) => NotifyEdited();
+
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(QuizWorkspaceViewModel.IsResultsTabSelected))
+        {
+            OnPropertyChanged(nameof(IsQuestionsTabSelected));
+            OnPropertyChanged(nameof(IsResultsTabSelected));
+        }
+    }
+
+    /// <summary>
+    /// Detach from the long-lived workspace so replaced editors do not accumulate
+    /// <see cref="INotifyPropertyChanged.PropertyChanged"/> handlers.
+    /// </summary>
+    public void Detach()
+    {
+        Questions.CollectionChanged -= OnQuestionsCollectionChanged;
+        _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+    }
+
+    [RelayCommand]
+    private void SelectQuestionsTab() => _workspace.IsResultsTabSelected = false;
+
+    [RelayCommand]
+    private void SelectResultsTab() => _workspace.IsResultsTabSelected = true;
+
+    private void EnsureQuestionsTabSelected() => _workspace.IsResultsTabSelected = false;
 
     public void NotifyEdited()
     {
@@ -255,6 +293,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     [RelayCommand]
     private void AddQuestion()
     {
+        EnsureQuestionsTabSelected();
         Questions.Add(QuestionEditorViewModel.CreateNew(this));
         RefreshDisplayNumbers();
         NotifyEdited();
@@ -281,6 +320,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
+        EnsureQuestionsTabSelected();
         AppendClonedQuestion(copied);
         _workspace.Status = "Вопрос вставлен";
     }
@@ -347,7 +387,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
-    private static void OnQuestionsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnQuestionsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.OldItems is not null)
         {
@@ -364,6 +404,8 @@ public partial class QuizEditorViewModel : ViewModelBase
                 question.Attach();
             }
         }
+
+        OnPropertyChanged(nameof(QuestionsTabHeader));
     }
 
     private void RefreshDisplayNumbers()

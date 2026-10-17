@@ -118,6 +118,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged -= OnEditorTitleChanged;
+                _selectedEditor.Detach();
             }
 
             _selectedEditor = value;
@@ -128,11 +129,16 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
                 _selectedEditor.NotifyPasteAvailabilityChanged();
             }
+
+            AttemptsPanel.NotifySelectedEditorChanged();
         }
     }
 
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsResultsTabSelected { get; set; }
 
     [ObservableProperty]
     public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
