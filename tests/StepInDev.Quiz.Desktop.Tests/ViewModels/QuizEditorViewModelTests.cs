@@ -221,6 +221,25 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void UndoRedo_WhileOnResultsTab_SwitchesToQuestionsTab()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+        host.Editor.Title = "Changed";
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Assert.That(host.Editor.IsResultsTabSelected, Is.True);
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(host.Editor.Title, Is.EqualTo("Original"));
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        host.Editor.RedoCommand.Execute(null);
+        Assert.That(host.Editor.Title, Is.EqualTo("Changed"));
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+    }
+
+    [Test]
     public void ReplacingSelectedEditor_DetachesPreviousFromWorkspaceTabChanges()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());

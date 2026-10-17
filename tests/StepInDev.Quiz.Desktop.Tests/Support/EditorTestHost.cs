@@ -38,5 +38,9 @@ internal sealed class EditorTestHost : IDisposable
 
     public QuizEditorViewModel Editor { get; }
 
-    public void Dispose() => _provider.Dispose();
+    public void Dispose()
+    {
+        Workspace.AttemptsPanel.Dispose();
+        _provider.Dispose();
+    }
 }

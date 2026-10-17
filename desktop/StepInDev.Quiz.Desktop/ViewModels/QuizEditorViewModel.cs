@@ -229,6 +229,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
+        EnsureQuestionsTabSelected();
         ApplyDraft(previous);
         RefreshHistoryCommands();
     }
@@ -255,6 +256,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
+        EnsureQuestionsTabSelected();
         ApplyDraft(next);
         RefreshHistoryCommands();
     }

@@ -47,6 +47,14 @@ public sealed class QuizWorkspaceViewModelTests
     {
         using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("A"));
         host.Workspace.IsResultsTabSelected = true;
+        var tabChanged = 0;
+        host.Workspace.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuizWorkspaceViewModel.IsResultsTabSelected))
+            {
+                tabChanged++;
+            }
+        };
 
         var second = new QuizEditorViewModel(
             host.Shell,
@@ -56,6 +64,7 @@ public sealed class QuizWorkspaceViewModelTests
 
         Assert.That(host.Workspace.IsResultsTabSelected, Is.True);
         Assert.That(second.IsResultsTabSelected, Is.True);
+        Assert.That(tabChanged, Is.EqualTo(0));
     }
 
     [Test]

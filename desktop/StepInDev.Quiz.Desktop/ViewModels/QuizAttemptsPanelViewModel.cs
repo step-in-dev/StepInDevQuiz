@@ -9,6 +9,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private readonly MainViewModel _shell;
     private readonly Func<QuizEditorViewModel?> _selectedEditor;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly object _gate = new();
     private Guid? _quizId;
     private bool _trackingEnabled;
     private int _syncGeneration;
@@ -40,9 +41,16 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     {
         var editor = _selectedEditor();
         var quizId = editor?.Id;
-        if (quizId != _quizId)
+        lock (_gate)
         {
-            ClearAttempts(editor is null ? "Выберите тест." : "Пока нет попыток.");
+            if (quizId != _quizId)
+            {
+                // Invalidate in-flight syncs before mutating shared state.
+                Interlocked.Increment(ref _syncGeneration);
+                _quizId = quizId;
+                _trackingEnabled = false;
+                ClearAttemptsUnlocked(editor is null ? "Выберите тест." : "Пока нет попыток.");
+            }
         }
 
         _ = SyncFromEditorAsync(_lifetime.Token);
@@ -86,20 +94,23 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         var quizId = editor?.Id;
         if (quizId is null || editor is null)
         {
-            if (IsStale(generation))
+            lock (_gate)
             {
-                return;
-            }
+                if (IsStale(generation))
+                {
+                    return;
+                }
 
-            if (_quizId is not null || _trackingEnabled)
-            {
-                _quizId = null;
-                _trackingEnabled = false;
-                ClearAttempts("Выберите тест.");
-            }
-            else
-            {
-                EmptyMessage = "Выберите тест.";
+                if (_quizId is not null || _trackingEnabled)
+                {
+                    _quizId = null;
+                    _trackingEnabled = false;
+                    ClearAttemptsUnlocked("Выберите тест.");
+                }
+                else
+                {
+                    EmptyMessage = "Выберите тест.";
+                }
             }
 
             return;
@@ -124,67 +135,70 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
         catch (Exception ex)
         {
+            lock (_gate)
+            {
+                if (IsStale(generation))
+                {
+                    return;
+                }
+
+                if (_quizId != quizId)
+                {
+                    // Don't keep showing another quiz's rows while settings are unknown.
+                    _quizId = quizId;
+                    _trackingEnabled = false;
+                    ClearAttemptsUnlocked(FormatLoadError(ex));
+                    return;
+                }
+
+                trackingEnabled = _trackingEnabled;
+            }
+        }
+
+        Guid activeQuizId;
+        lock (_gate)
+        {
             if (IsStale(generation))
             {
                 return;
             }
 
-            if (_quizId != quizId)
+            if (quizId != _quizId || trackingEnabled != _trackingEnabled)
             {
-                // Don't keep showing another quiz's rows while settings are unknown.
+                var quizChanged = quizId != _quizId;
                 _quizId = quizId;
-                _trackingEnabled = false;
-                ClearAttempts(FormatLoadError(ex));
+                _trackingEnabled = trackingEnabled;
+                if (!trackingEnabled)
+                {
+                    ClearAttemptsUnlocked(
+                        "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.");
+                    return;
+                }
+
+                // Drop previous quiz rows immediately so a failed refresh cannot leave them visible.
+                if (quizChanged)
+                {
+                    ClearAttemptsUnlocked("Пока нет попыток.");
+                }
+                else
+                {
+                    EmptyMessage = "Пока нет попыток.";
+                }
+            }
+
+            if (_quizId is not Guid id || !_trackingEnabled)
+            {
                 return;
             }
 
-            trackingEnabled = _trackingEnabled;
-        }
-
-        if (IsStale(generation))
-        {
-            return;
-        }
-
-        if (quizId != _quizId || trackingEnabled != _trackingEnabled)
-        {
-            var quizChanged = quizId != _quizId;
-            _quizId = quizId;
-            _trackingEnabled = trackingEnabled;
-            if (!trackingEnabled)
-            {
-                ClearAttempts(
-                    "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.");
-                return;
-            }
-
-            // Drop previous quiz rows immediately so a failed refresh cannot leave them visible.
-            if (quizChanged)
-            {
-                ClearAttempts("Пока нет попыток.");
-            }
-            else
-            {
-                EmptyMessage = "Пока нет попыток.";
-            }
-        }
-
-        if (_quizId is not Guid activeQuizId || !_trackingEnabled)
-        {
-            return;
+            activeQuizId = id;
         }
 
         try
         {
             var summaries = await _shell.UseAttemptServiceAsync(service =>
                 service.ListByQuizId(activeQuizId, cancellationToken));
-            // Editor may have changed while the list call was in flight.
-            if (IsStale(generation) || _quizId != activeQuizId)
-            {
-                return;
-            }
-
-            SyncAttempts(summaries);
+            SyncAttempts(summaries, generation, activeQuizId);
         }
         catch (OperationCanceledException)
         {
@@ -192,15 +206,18 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
         catch (Exception ex)
         {
-            if (IsStale(generation))
+            lock (_gate)
             {
-                return;
-            }
+                if (IsStale(generation))
+                {
+                    return;
+                }
 
-            // Keep the last successful list for this quiz if the DB is briefly locked.
-            if (!HasAttempts)
-            {
-                EmptyMessage = FormatLoadError(ex);
+                // Keep the last successful list for this quiz if the DB is briefly locked.
+                if (!HasAttempts)
+                {
+                    EmptyMessage = FormatLoadError(ex);
+                }
             }
         }
     }
@@ -208,7 +225,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private bool IsStale(int generation) =>
         generation != _syncGeneration || _lifetime.IsCancellationRequested;
 
-    private void ClearAttempts(string emptyMessage)
+    private void ClearAttemptsUnlocked(string emptyMessage)
     {
         Attempts.Clear();
         HasAttempts = false;
@@ -216,30 +233,45 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         EmptyMessage = emptyMessage;
     }
 
-    private void SyncAttempts(IReadOnlyList<QuizAttemptSummary> summaries)
+    private void SyncAttempts(
+        IReadOnlyList<QuizAttemptSummary> summaries,
+        int generation,
+        Guid expectedQuizId)
     {
-        var expanded = Attempts
-            .Where(row => row.IsExpanded)
-            .Select(row => row.Id)
-            .ToHashSet();
+        var rows = summaries
+            .OrderByDescending(item => item.OpenedAt)
+            .Select(summary => new QuizAttemptRowViewModel(summary))
+            .ToList();
 
-        Attempts.Clear();
-        foreach (var summary in summaries.OrderByDescending(item => item.OpenedAt))
+        lock (_gate)
         {
-            var row = new QuizAttemptRowViewModel(summary);
-            if (expanded.Contains(row.Id) && row.HasDetail)
+            if (IsStale(generation) || _quizId != expectedQuizId)
             {
-                row.IsExpanded = true;
+                return;
             }
 
-            Attempts.Add(row);
-        }
+            var expanded = Attempts
+                .Where(row => row.IsExpanded)
+                .Select(row => row.Id)
+                .ToHashSet();
 
-        HasAttempts = Attempts.Count > 0;
-        NotifyTabHeaderChanged();
-        if (!HasAttempts)
-        {
-            EmptyMessage = "Пока нет попыток.";
+            Attempts.Clear();
+            foreach (var row in rows)
+            {
+                if (expanded.Contains(row.Id) && row.HasDetail)
+                {
+                    row.IsExpanded = true;
+                }
+
+                Attempts.Add(row);
+            }
+
+            HasAttempts = Attempts.Count > 0;
+            NotifyTabHeaderChanged();
+            if (!HasAttempts)
+            {
+                EmptyMessage = "Пока нет попыток.";
+            }
         }
     }
 

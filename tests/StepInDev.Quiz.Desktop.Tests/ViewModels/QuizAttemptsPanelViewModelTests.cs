@@ -28,12 +28,21 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public void SwitchingEditor_ClearsStaleAttemptsImmediately()
+    public void SwitchingEditor_ClearsStaleAttemptsAndRaisesTabHeaderChanged()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("A"));
         var panel = host.Workspace.AttemptsPanel;
         panel.Attempts.Add(CreateRow("Alice"));
         Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+
+        var headerChanged = 0;
+        panel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuizAttemptsPanelViewModel.TabHeader))
+            {
+                headerChanged++;
+            }
+        };
 
         var second = new QuizEditorViewModel(
             host.Shell,
@@ -43,6 +52,7 @@ public sealed class QuizAttemptsPanelViewModelTests
 
         Assert.That(panel.Attempts, Is.Empty);
         Assert.That(panel.TabHeader, Is.EqualTo("Результаты"));
+        Assert.That(headerChanged, Is.GreaterThan(0));
     }
 
     [Test]
@@ -68,19 +78,78 @@ public sealed class QuizAttemptsPanelViewModelTests
         var shell = new MainViewModel();
         shell.AttachServicesForTests(provider);
         var workspace = new QuizWorkspaceViewModel(shell);
-        var editorA = new QuizEditorViewModel(shell, workspace, quizA);
-        workspace.AttachEditorForTests(editorA);
+        try
+        {
+            var editorA = new QuizEditorViewModel(shell, workspace, quizA);
+            workspace.AttachEditorForTests(editorA);
 
-        var panel = workspace.AttemptsPanel;
-        await WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Alice");
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Alice");
 
-        var editorB = new QuizEditorViewModel(shell, workspace, quizB);
-        workspace.AttachEditorForTests(editorB);
+            var editorB = new QuizEditorViewModel(shell, workspace, quizB);
+            workspace.AttachEditorForTests(editorB);
 
-        // Fake attempt I/O completes synchronously, so the new quiz can already be loaded
-        // before the next await — the important part is we do not wait for the 2s poll.
-        await WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Bob");
-        Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+            // Fake attempt I/O completes synchronously, so the new quiz can already be loaded
+            // before the next await — the important part is we do not wait for the 2s poll.
+            await WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Bob");
+            Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
+    {
+        var quizA = QuizDraftFixtures.EmptyQuiz("A");
+        var quizB = QuizDraftFixtures.EmptyQuiz("B");
+        var listGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = new FakeQuizAttemptService
+        {
+            ListDelay = listGate.Task
+        };
+        attempts.SetCollectStudentInfo(quizA.Code, true);
+        attempts.SetCollectStudentInfo(quizB.Code, true);
+        attempts.Seed(quizA.Id, FakeQuizAttemptService.Summary("Alice"));
+        attempts.Seed(quizB.Id, FakeQuizAttemptService.Summary("Bob"));
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quizA);
+        drafts.Seed(quizB);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            var editorA = new QuizEditorViewModel(shell, workspace, quizA);
+            workspace.AttachEditorForTests(editorA);
+
+            // Give the blocked list call a moment to start for quiz A.
+            await Task.Delay(50);
+
+            var editorB = new QuizEditorViewModel(shell, workspace, quizB);
+            workspace.AttachEditorForTests(editorB);
+            Assert.That(panel.Attempts, Is.Empty);
+
+            listGate.SetResult();
+
+            await WaitForAsync(() => panel.Attempts.Count == 1 && panel.Attempts[0].FullName == "Bob");
+            Assert.That(panel.Attempts.Select(row => row.FullName), Does.Not.Contain("Alice"));
+            Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
     }
 
     private static QuizAttemptRowViewModel CreateRow(string fullName) =>
