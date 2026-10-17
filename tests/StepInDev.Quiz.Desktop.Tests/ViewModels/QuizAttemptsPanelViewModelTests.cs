@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
@@ -185,6 +187,200 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task UnchangedResync_KeepsSameRowInstanceAndExpandedState()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var summary = FakeQuizAttemptService.Summary("Alice");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, summary);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            var row = panel.Attempts[0];
+            row.IsExpanded = true;
+
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() => panel.AttemptSyncCount > syncsBefore);
+
+            Assert.That(panel.Attempts[0], Is.SameAs(row));
+            Assert.That(panel.Attempts[0].IsExpanded, Is.True);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ChangedAttempt_ReplacesOnlyThatRowInstance()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var bobId = Guid.NewGuid();
+        var aliceOpened = QuizDraftFixtures.CreatedAt;
+        var bobOpened = QuizDraftFixtures.CreatedAt.AddMinutes(1);
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            aliceOpened,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null);
+        var bob = new QuizAttemptSummary(
+            bobId,
+            "Bob",
+            QuizAttemptStatus.Opened,
+            bobOpened,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null);
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, alice, bob);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            var aliceRow = panel.Attempts.Single(row => row.Id == aliceId);
+            var bobRow = panel.Attempts.Single(row => row.Id == bobId);
+
+            var aliceSubmitted = alice with
+            {
+                Status = QuizAttemptStatus.Submitted,
+                SubmittedAt = aliceOpened.AddMinutes(5),
+                Correct = 9,
+                Total = 12
+            };
+            attempts.Seed(quiz.Id, aliceSubmitted, bob);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.Attempts.Any(row => row.Id == aliceId && row.ScoreText == "9 из 12"));
+
+            Assert.That(panel.Attempts.Single(row => row.Id == bobId), Is.SameAs(bobRow));
+            Assert.That(panel.Attempts.Single(row => row.Id == aliceId), Is.Not.SameAs(aliceRow));
+            Assert.That(panel.Attempts.Single(row => row.Id == aliceId).PercentageText, Is.EqualTo("75%"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ChangedAttemptWithDetail_RestoresExpandedState()
+    {
+        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var aliceOpened = QuizDraftFixtures.CreatedAt;
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            aliceOpened,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            AnswersJson: null,
+            GradeJson: null,
+            QuizSnapshotJson: null);
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.Seed(quiz.Id, alice);
+
+        var drafts = new FakeQuizDraftService();
+        drafts.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            var aliceRow = panel.Attempts[0];
+            aliceRow.IsExpanded = true;
+
+            var (answersJson, gradeJson, snapshotJson) = CreateDetailJson(questionId);
+            var aliceSubmitted = alice with
+            {
+                Status = QuizAttemptStatus.Submitted,
+                SubmittedAt = aliceOpened.AddMinutes(5),
+                Correct = 1,
+                Total = 1,
+                AnswersJson = answersJson,
+                GradeJson = gradeJson,
+                QuizSnapshotJson = snapshotJson
+            };
+            attempts.Seed(quiz.Id, aliceSubmitted);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.Attempts.Count == 1
+                && panel.Attempts[0].HasDetail);
+
+            var updated = panel.Attempts[0];
+            Assert.That(updated, Is.Not.SameAs(aliceRow));
+            Assert.That(updated.HasDetail, Is.True);
+            Assert.That(updated.IsExpanded, Is.True);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
     {
         var quizA = QuizDraftFixtures.EmptyQuiz("A");
@@ -261,6 +457,29 @@ public sealed class QuizAttemptsPanelViewModelTests
             AnswersJson: null,
             GradeJson: null,
             QuizSnapshotJson: null));
+
+    private static (string AnswersJson, string GradeJson, string SnapshotJson) CreateDetailJson(
+        Guid questionId)
+    {
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Capital?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        return (
+            JsonSerializer.Serialize(submission),
+            JsonSerializer.Serialize(grade),
+            JsonSerializer.Serialize(snapshot));
+    }
 
     private static async Task WaitForAsync(Func<bool> condition, int timeoutMs = 2000)
     {

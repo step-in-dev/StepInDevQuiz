@@ -24,6 +24,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
 
+    /// <summary>
+    /// Incremented after each successful <see cref="SyncAttempts"/> pass (including no-op reuse).
+    /// </summary>
+    internal int AttemptSyncCount { get; private set; }
+
     public string TabHeader =>
         Attempts.Count > 0 ? $"Результаты ({Attempts.Count})" : "Результаты";
 
@@ -238,9 +243,8 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         int generation,
         Guid expectedQuizId)
     {
-        var rows = summaries
+        var ordered = summaries
             .OrderByDescending(item => item.OpenedAt)
-            .Select(summary => new QuizAttemptRowViewModel(summary))
             .ToList();
 
         lock (_gate)
@@ -250,20 +254,60 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 return;
             }
 
+            // Last-wins if a bad payload somehow repeats an attempt id — avoid throwing inside the poll lock.
+            var existingById = new Dictionary<Guid, QuizAttemptRowViewModel>();
+            foreach (var row in Attempts)
+            {
+                existingById[row.Id] = row;
+            }
             var expanded = Attempts
                 .Where(row => row.IsExpanded)
                 .Select(row => row.Id)
                 .ToHashSet();
 
-            Attempts.Clear();
-            foreach (var row in rows)
+            var next = new List<QuizAttemptRowViewModel>(ordered.Count);
+            foreach (var summary in ordered)
             {
+                if (existingById.TryGetValue(summary.Id, out var existing) && existing.Matches(summary))
+                {
+                    next.Add(existing);
+                    continue;
+                }
+
+                var row = new QuizAttemptRowViewModel(summary);
                 if (expanded.Contains(row.Id) && row.HasDetail)
                 {
                     row.IsExpanded = true;
                 }
 
-                Attempts.Add(row);
+                next.Add(row);
+            }
+
+            AttemptSyncCount++;
+
+            if (Attempts.Count == next.Count
+                && Attempts.Zip(next, ReferenceEquals).All(same => same))
+            {
+                return;
+            }
+
+            var shared = Math.Min(Attempts.Count, next.Count);
+            for (var i = 0; i < shared; i++)
+            {
+                if (!ReferenceEquals(Attempts[i], next[i]))
+                {
+                    Attempts[i] = next[i];
+                }
+            }
+
+            for (var i = shared; i < next.Count; i++)
+            {
+                Attempts.Add(next[i]);
+            }
+
+            while (Attempts.Count > next.Count)
+            {
+                Attempts.RemoveAt(Attempts.Count - 1);
             }
 
             HasAttempts = Attempts.Count > 0;

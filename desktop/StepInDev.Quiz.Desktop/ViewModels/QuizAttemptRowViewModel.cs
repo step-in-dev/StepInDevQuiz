@@ -16,6 +16,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         PropertyNameCaseInsensitive = true
     };
 
+    private readonly string? _answersJson;
+    private readonly string? _gradeJson;
+    private readonly string? _quizSnapshotJson;
+
     public QuizAttemptRowViewModel(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -26,6 +30,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         SubmittedAt = summary.SubmittedAt;
         Correct = summary.Correct;
         Total = summary.Total;
+        _answersJson = summary.AnswersJson;
+        _gradeJson = summary.GradeJson;
+        _quizSnapshotJson = summary.QuizSnapshotJson;
         DetailText = BuildDetailText(summary);
     }
 
@@ -44,6 +51,21 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public int? Total { get; }
 
     public string DetailText { get; }
+
+    public bool Matches(QuizAttemptSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        return Id == summary.Id
+            && FullName == summary.FullName
+            && Status == summary.Status
+            && OpenedAt == summary.OpenedAt
+            && SubmittedAt == summary.SubmittedAt
+            && Correct == summary.Correct
+            && Total == summary.Total
+            && string.Equals(_answersJson, summary.AnswersJson, StringComparison.Ordinal)
+            && string.Equals(_gradeJson, summary.GradeJson, StringComparison.Ordinal)
+            && string.Equals(_quizSnapshotJson, summary.QuizSnapshotJson, StringComparison.Ordinal);
+    }
 
     public string StatusText =>
         Status == QuizAttemptStatus.Submitted

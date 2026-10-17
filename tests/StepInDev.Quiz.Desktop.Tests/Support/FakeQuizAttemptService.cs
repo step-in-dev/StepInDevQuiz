@@ -8,10 +8,14 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     private readonly Dictionary<Guid, List<QuizAttemptSummary>> _byQuizId = [];
     private readonly Dictionary<string, bool> _collectByCode = new(StringComparer.Ordinal);
 
+    private int _listCallCount;
+
     /// <summary>
     /// When set, every <see cref="ListByQuizId"/> awaits this task before returning.
     /// </summary>
     public Task? ListDelay { get; set; }
+
+    public int ListCallCount => Volatile.Read(ref _listCallCount);
 
     public void SetCollectStudentInfo(string code, bool collect) =>
         _collectByCode[code] = collect;
@@ -41,6 +45,8 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         {
             await ListDelay.WaitAsync(cancellationToken);
         }
+
+        Interlocked.Increment(ref _listCallCount);
 
         IReadOnlyList<QuizAttemptSummary> list = _byQuizId.TryGetValue(quizId, out var items)
             ? items
