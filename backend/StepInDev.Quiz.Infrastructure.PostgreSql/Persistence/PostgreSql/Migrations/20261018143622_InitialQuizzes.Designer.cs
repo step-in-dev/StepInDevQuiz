@@ -12,8 +12,8 @@ using StepInDev.Quiz.Infrastructure.Persistence.PostgreSql;
 namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
 {
     [DbContext(typeof(PostgresQuizDbContext))]
-    [Migration("20261018132245_AddQuestionPoints")]
-    partial class AddQuestionPoints
+    [Migration("20261018143622_InitialQuizzes")]
+    partial class InitialQuizzes
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
