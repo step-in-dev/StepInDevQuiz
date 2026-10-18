@@ -83,7 +83,7 @@
                                Increment="1"
                                FormatString="0"
                                HorizontalAlignment="Left"
-                               MinWidth="100"
+                               MinWidth="110"
                                IsEnabled="{Binding !IsBusy}" />
                 <CheckBox Content="Назначать баллы"
                           IsChecked="{Binding AssignPoints}"
