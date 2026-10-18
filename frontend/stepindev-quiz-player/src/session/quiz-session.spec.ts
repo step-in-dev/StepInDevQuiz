@@ -100,6 +100,56 @@ describe('stepindev-quiz-session', () => {
     }
   });
 
+  it('keeps the entered fullName when create-attempt returns not ready', async () => {
+    const notReady =
+      'Тест не готов к прохождению: У вопроса 1 пустая формулировка.';
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            error: notReady,
+            issues: [{ questionId: 'q1', questionNumber: 1, message: 'empty' }],
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('input#fullName') instanceof HTMLInputElement,
+      );
+
+      const input = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
+      const form = session.shadowRoot!.querySelector('form')!;
+      input.value = 'Иванов Иван';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      await waitFor(
+        () => session.shadowRoot?.querySelector('.error')?.textContent === notReady,
+      );
+      const restored = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
+      expect(restored.value).toBe('Иванов Иван');
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
+      expect(sessionStorage.getItem(`stepindev.fullName:${code}`)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('resumes a stored attempt and mounts the player', async () => {
     sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
     sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов Иван');

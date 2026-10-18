@@ -100,7 +100,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
-      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, null);
+      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, null, null);
     } catch {
       if (bootId !== this.#bootId) {
         return;
@@ -116,15 +116,21 @@ export class StepindevQuizSessionElement extends HTMLElement {
     attemptKey: string,
     fullNameKey: string,
     errorText: string | null,
+    initialFullName: string | null,
   ): void {
     if (bootId !== this.#bootId) {
       return;
     }
 
     this.#clearLightDom();
-    renderNameForm(this.#shadow, errorText, (fullName) => {
-      void this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
-    });
+    renderNameForm(
+      this.#shadow,
+      errorText,
+      (fullName) => {
+        void this.#createAttempt(bootId, baseSrc, attemptKey, fullNameKey, fullName);
+      },
+      initialFullName,
+    );
   }
 
   async #createAttempt(
@@ -151,13 +157,20 @@ export class StepindevQuizSessionElement extends HTMLElement {
 
       if (!response.ok) {
         const message = body.error || `Не удалось начать попытку (${response.status}).`;
-        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, message);
+        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, message, fullName);
         return;
       }
 
       const attemptId = body.attemptId;
       if (!attemptId) {
-        this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, 'Не удалось начать попытку.');
+        this.#showNameForm(
+          bootId,
+          baseSrc,
+          attemptKey,
+          fullNameKey,
+          'Не удалось начать попытку.',
+          fullName,
+        );
         return;
       }
 
@@ -169,7 +182,14 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
-      this.#showNameForm(bootId, baseSrc, attemptKey, fullNameKey, 'Не удалось начать попытку.');
+      this.#showNameForm(
+        bootId,
+        baseSrc,
+        attemptKey,
+        fullNameKey,
+        'Не удалось начать попытку.',
+        fullName,
+      );
     }
   }
 
@@ -236,6 +256,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
         attemptKey,
         fullNameKey,
         body.error || 'Не удалось продолжить попытку. Укажите ФИО снова.',
+        null,
       );
     } catch {
       if (bootId !== this.#bootId) {

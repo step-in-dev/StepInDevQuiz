@@ -52,6 +52,7 @@ export function renderNameForm(
   shadow: ShadowRoot,
   errorText: string | null,
   onSubmit: (fullName: string) => void,
+  initialFullName: string | null = null,
 ): void {
   clearGate(shadow);
   const style = document.createElement('style');
@@ -78,6 +79,9 @@ export function renderNameForm(
   input.required = true;
   input.maxLength = fullNameMaxLength;
   input.autocomplete = 'name';
+  if (initialFullName) {
+    input.value = initialFullName;
+  }
   const button = document.createElement('button');
   button.type = 'submit';
   button.textContent = 'Начать';
@@ -98,7 +102,7 @@ export function renderNameForm(
     event.preventDefault();
     const fullName = (input.value || '').trim();
     if (!fullName) {
-      renderNameForm(shadow, 'Укажите ФИО.', onSubmit);
+      renderNameForm(shadow, 'Укажите ФИО.', onSubmit, input.value || null);
       return;
     }
 
