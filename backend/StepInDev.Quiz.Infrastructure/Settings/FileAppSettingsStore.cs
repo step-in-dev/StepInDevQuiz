@@ -61,7 +61,12 @@ public sealed class FileAppSettingsStore :
             }
 
             return Task.FromResult(
-                new GenerationPreferences(stored.MaterialsFolderPath ?? string.Empty).Normalized());
+                new GenerationPreferences(
+                    stored.MaterialsFolderPath ?? string.Empty,
+                    stored.Difficulty ?? QuizGenerationService.DefaultDifficulty,
+                    stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
+                    stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
+                    stored.AssignPoints ?? true).Normalized());
         }
     }
 
@@ -115,7 +120,11 @@ public sealed class FileAppSettingsStore :
             var normalized = preferences.Normalized();
             document.Generation = new StoredGenerationPreferences
             {
-                MaterialsFolderPath = normalized.MaterialsFolderPath
+                MaterialsFolderPath = normalized.MaterialsFolderPath,
+                Difficulty = normalized.Difficulty,
+                QuestionTypes = normalized.QuestionTypes,
+                QuestionCount = normalized.QuestionCount,
+                AssignPoints = normalized.AssignPoints
             };
             WriteDocument(document);
         }
@@ -285,6 +294,14 @@ public sealed class FileAppSettingsStore :
     private sealed class StoredGenerationPreferences
     {
         public string? MaterialsFolderPath { get; set; }
+
+        public QuizGenerationDifficulty? Difficulty { get; set; }
+
+        public QuizGenerationQuestionTypes? QuestionTypes { get; set; }
+
+        public int? QuestionCount { get; set; }
+
+        public bool? AssignPoints { get; set; }
     }
 
     private sealed class StoredUiPreferences

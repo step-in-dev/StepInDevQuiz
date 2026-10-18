@@ -30,7 +30,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             var preferences = await _shell.UseGenerationPreferencesStoreAsync(
                 store => store.Load(CancellationToken.None));
-            MaterialsFolderPath = preferences.MaterialsFolderPath;
+            ApplyPreferences(preferences);
         }
         catch (Exception ex)
         {
@@ -121,6 +121,9 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial decimal QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
 
     [ObservableProperty]
+    public partial bool AssignPoints { get; set; } = true;
+
+    [ObservableProperty]
     public partial string MaterialsFolderPath { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -156,10 +159,14 @@ public partial class GenerateQuizViewModel : ViewModelBase
                     (int)QuestionCount,
                     SelectedDifficultyOption.Value,
                     SelectedQuestionTypes(),
-                    string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim()),
+                    string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim(),
+                    AssignPoints),
                 toolProgress,
                 cts.Token);
-            CloseRequested?.Invoke();
+            if (await RememberPreferencesAsync())
+            {
+                CloseRequested?.Invoke();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -192,7 +199,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(path))
         {
             MaterialsFolderPath = path;
-            await RememberMaterialsFolderAsync();
+            await RememberPreferencesAsync();
         }
     }
 
@@ -200,20 +207,53 @@ public partial class GenerateQuizViewModel : ViewModelBase
     private async Task ClearMaterialsFolderAsync()
     {
         MaterialsFolderPath = string.Empty;
-        await RememberMaterialsFolderAsync();
+        await RememberPreferencesAsync();
     }
 
-    private async Task RememberMaterialsFolderAsync()
+    private async Task<bool> RememberPreferencesAsync()
     {
         try
         {
             await _shell.UseGenerationPreferencesStoreAsync(store =>
-                store.Save(new GenerationPreferences(MaterialsFolderPath), CancellationToken.None));
+                store.Save(CurrentPreferences(), CancellationToken.None));
+            return true;
         }
         catch (Exception ex)
         {
             SetStatus(ex.Message, isError: true);
+            return false;
         }
+    }
+
+    internal GenerationPreferences CurrentPreferences() =>
+        new(
+            MaterialsFolderPath,
+            SelectedDifficultyOption.Value,
+            SelectedQuestionTypes(),
+            (int)QuestionCount,
+            AssignPoints);
+
+    internal void ApplyPreferences(GenerationPreferences preferences)
+    {
+        var normalized = preferences.Normalized();
+        MaterialsFolderPath = normalized.MaterialsFolderPath;
+        SelectedDifficultyOption = DifficultyOptions.FirstOrDefault(option => option.Value == normalized.Difficulty)
+            ?? DifficultyOptions.First(option => option.Value == QuizGenerationService.DefaultDifficulty);
+        QuestionCount = normalized.QuestionCount;
+        AssignPoints = normalized.AssignPoints;
+        ApplyQuestionTypes(normalized.QuestionTypes);
+    }
+
+    private void ApplyQuestionTypes(QuizGenerationQuestionTypes types)
+    {
+        var selected = types == QuizGenerationQuestionTypes.None
+            ? QuizGenerationService.DefaultQuestionTypes
+            : types;
+        IncludeSingleChoice = selected.HasFlag(QuizGenerationQuestionTypes.SingleChoice);
+        IncludeMultipleChoice = selected.HasFlag(QuizGenerationQuestionTypes.MultipleChoice);
+        IncludeOpenText = selected.HasFlag(QuizGenerationQuestionTypes.OpenText);
+        IncludeOrder = selected.HasFlag(QuizGenerationQuestionTypes.Order);
+        IncludeMatching = selected.HasFlag(QuizGenerationQuestionTypes.Matching);
     }
 
     [RelayCommand]

@@ -84,6 +84,9 @@
                                HorizontalAlignment="Left"
                                MinWidth="100"
                                IsEnabled="{Binding !IsBusy}" />
+                <CheckBox Content="Назначать баллы"
+                          IsChecked="{Binding AssignPoints}"
+                          IsEnabled="{Binding !IsBusy}" />
                 <TextBlock Text="Тема и акцент"
                            TextWrapping="Wrap" />
                 <TextBox Text="{Binding Prompt}"

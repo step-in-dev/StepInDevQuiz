@@ -124,6 +124,30 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
+    public async Task Generate_AssignPointsOff_OmitsPointsFromPromptAndUsesDefault()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson());
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(
+            new QuizGenerationRequest(
+                "Year 7 fractions",
+                3,
+                QuizGenerationDifficulty.OnLevel,
+                QuizGenerationQuestionTypes.All,
+                AssignPoints: false),
+            Settings);
+
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field on questions"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: integer from 1 to 5"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\": 2"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: required integer from 1 to 5"));
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+        Assert.That(generated.Questions[2].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
+    [Test]
     public async Task Generate_ClampsMissingAndOutOfRangePointsToDefault()
     {
         var json = """

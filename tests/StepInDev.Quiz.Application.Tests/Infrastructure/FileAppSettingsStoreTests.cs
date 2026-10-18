@@ -45,6 +45,109 @@ public sealed class FileAppSettingsStoreTests
             var loaded = await generation.Load();
 
             Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
+            Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
+            Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+            Assert.That(loaded.AssignPoints, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsGenerationOptions()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IGenerationPreferencesStore generation = store;
+
+        try
+        {
+            await store.Save(new GenerationPreferences(
+                "  /lessons/year7  ",
+                QuizGenerationDifficulty.Challenge,
+                QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
+                7,
+                AssignPoints: false));
+            var loaded = await generation.Load();
+
+            Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+            Assert.That(
+                loaded.QuestionTypes,
+                Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText));
+            Assert.That(loaded.QuestionCount, Is.EqualTo(7));
+            Assert.That(loaded.AssignPoints, Is.False);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MaterialsOnlyJson_UsesGenerationDefaults()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(
+            path,
+            """
+            {
+              "generation": {
+                "materialsFolderPath": "/lessons/year7"
+              }
+            }
+            """);
+        IGenerationPreferencesStore generation = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await generation.Load();
+
+            Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
+            Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
+            Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+            Assert.That(loaded.AssignPoints, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_UndefinedDifficulty_UsesDefaultAndKeepsOtherFields()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(
+            path,
+            """
+            {
+              "generation": {
+                "materialsFolderPath": "/lessons/year7",
+                "difficulty": 99,
+                "questionTypes": 4,
+                "questionCount": 5,
+                "assignPoints": false
+              }
+            }
+            """);
+        IGenerationPreferencesStore generation = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await generation.Load();
+
+            Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
+            Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
+            Assert.That(loaded.QuestionCount, Is.EqualTo(5));
+            Assert.That(loaded.AssignPoints, Is.False);
         }
         finally
         {
@@ -66,6 +169,7 @@ public sealed class FileAppSettingsStoreTests
             var loaded = await generation.Load();
 
             Assert.That(loaded.MaterialsFolderPath, Is.Empty);
+            Assert.That(loaded.AssignPoints, Is.True);
         }
         finally
         {

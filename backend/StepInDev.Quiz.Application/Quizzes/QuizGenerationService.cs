@@ -87,7 +87,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var hasMaterials = tools is not null;
         var content = await _chatClient.CompleteJsonAsync(
-            BuildSystemPrompt(request.Difficulty, questionTypes, questionCount, hasMaterials, teacherInstructions),
+            BuildSystemPrompt(
+                request.Difficulty,
+                questionTypes,
+                questionCount,
+                hasMaterials,
+                teacherInstructions,
+                request.AssignPoints),
             BuildUserPrompt(prompt, request.Difficulty, questionTypes, questionCount, hasMaterials),
             configured,
             tools,
@@ -98,7 +104,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Модель вернула пустой ответ.");
         }
 
-        return Parse(content, questionCount);
+        return Parse(content, questionCount, request.AssignPoints);
     }
 
     public static int ClampQuestionCount(int questionCount)
@@ -127,7 +133,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return new MaterialFolderTools(path);
     }
 
-    internal static GeneratedQuiz Parse(string content, int questionCount)
+    internal static GeneratedQuiz Parse(string content, int questionCount, bool assignPoints = true)
     {
         var json = StripMarkdownFence(content);
         GeneratedQuizDocument document;
@@ -141,7 +147,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Модель вернула некорректный JSON.", ex);
         }
 
-        return ToGeneratedQuiz(document, ClampQuestionCount(questionCount));
+        return ToGeneratedQuiz(document, ClampQuestionCount(questionCount), assignPoints);
     }
 
     internal static string StripMarkdownFence(string content)
@@ -279,7 +285,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false,
-        string? teacherInstructions = null)
+        string? teacherInstructions = null,
+        bool assignPoints = true)
     {
         var intro = hasMaterials
             ? """
@@ -311,6 +318,16 @@ public sealed class QuizGenerationService : IQuizGenerationService
             ----- end AGENTS.md -----
             """;
 
+        var pointsJson2 = assignPoints ? "\n                  \"points\": 2," : string.Empty;
+        var pointsJson3 = assignPoints ? "\n                  \"points\": 3," : string.Empty;
+        var pointsJson1 = assignPoints ? "\n                  \"points\": 1," : string.Empty;
+        var pointsAudience = assignPoints
+            ? "- points: integer from 1 to 5 for each question. Harder items get higher points. Easy items are often 1, on-level 2–3, stretch 4–5. For Mixed difficulty, spread points across the set."
+            : "- Do not include a points field on questions. Every question uses the same default weight.";
+        var pointsRule = assignPoints
+            ? "- points: required integer from 1 to 5 on every question."
+            : "- Do not include a points field on questions.";
+
         return $$"""
             {{intro}}
 
@@ -323,8 +340,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
               "questions": [
                 {
                   "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
-                  "type": "single-choice",
-                  "points": 2,
+                  "type": "single-choice",{{pointsJson2}}
                   "choices": [
                     { "text": "Invert ran on the wrong layer", "isCorrect": true },
                     { "text": "Invert always affects the whole image", "isCorrect": false },
@@ -334,8 +350,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 },
                 {
                   "prompt": "Which of these print 6?",
-                  "type": "multiple-choice",
-                  "points": 3,
+                  "type": "multiple-choice",{{pointsJson3}}
                   "choices": [
                     { "text": "`print(2 * 3)`", "isCorrect": true },
                     { "text": "`print(1 + 5)`", "isCorrect": true },
@@ -345,14 +360,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 },
                 {
                   "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
-                  "type": "open-text",
-                  "points": 1,
+                  "type": "open-text",{{pointsJson1}}
                   "acceptedAnswer": "4"
                 },
                 {
                   "prompt": "Put these steps in order so only the sky is inverted.",
-                  "type": "order",
-                  "points": 2,
+                  "type": "order",{{pointsJson2}}
                   "choices": [
                     { "text": "Select the sky" },
                     { "text": "Choose the sky layer" },
@@ -361,8 +374,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 },
                 {
                   "prompt": "Match each term to its meaning.",
-                  "type": "matching",
-                  "points": 1,
+                  "type": "matching",{{pointsJson1}}
                   "choices": [
                     { "text": "layer", "match": "one stack of pixels in the image" },
                     { "text": "selection", "match": "the part of the image that tools affect" },
@@ -375,7 +387,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Audience:
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
-            - points: integer from 1 to 5 for each question. Harder items get higher points. Easy items are often 1, on-level 2–3, stretch 4–5. For Mixed difficulty, spread points across the set.
+            {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
@@ -415,7 +427,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Rules:
             - title and every prompt must be non-empty.
             - Return exactly {{questionCount}} questions.
-            - points: required integer from 1 to 5 on every question.
+            {{pointsRule}}
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
             - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
@@ -522,7 +534,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
         };
     }
 
-    private static GeneratedQuiz ToGeneratedQuiz(GeneratedQuizDocument document, int questionCount)
+    private static GeneratedQuiz ToGeneratedQuiz(
+        GeneratedQuizDocument document,
+        int questionCount,
+        bool assignPoints)
     {
         var title = document.Title?.Trim() ?? string.Empty;
         if (title.Length == 0)
@@ -539,7 +554,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var questions = new List<QuestionDraft>(take);
         for (var index = 0; index < take; index++)
         {
-            var draft = ToQuestionDraft(document.Questions[index], index);
+            var draft = ToQuestionDraft(document.Questions[index], index, assignPoints);
             if (draft is not null)
             {
                 questions.Add(draft);
@@ -554,7 +569,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return new GeneratedQuiz(title, questions);
     }
 
-    private static QuestionDraft? ToQuestionDraft(GeneratedQuestionDocument question, int index)
+    private static QuestionDraft? ToQuestionDraft(
+        GeneratedQuestionDocument question,
+        int index,
+        bool assignPoints)
     {
         var prompt = question.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
@@ -565,7 +583,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var type = ParseQuestionType(question.Type, index);
         var acceptedAnswer = question.AcceptedAnswer?.Trim() ?? string.Empty;
         var choices = question.Choices ?? [];
-        var points = ClampPoints(question.Points);
+        var points = assignPoints
+            ? ClampPoints(question.Points)
+            : QuizLimits.DefaultQuestionPoints;
 
         switch (type)
         {
