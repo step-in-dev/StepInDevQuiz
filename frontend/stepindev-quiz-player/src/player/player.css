@@ -299,6 +299,10 @@ label:has(input:checked) {
   margin-top: 1.25rem;
 }
 
+.actions > button[type='submit'] {
+  margin-left: auto;
+}
+
 button {
   background: var(--mustard);
   color: var(--ink);
