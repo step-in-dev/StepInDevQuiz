@@ -190,7 +190,12 @@ public sealed class FileAppSettingsStore :
         return new UiPreferences(
             stored.TreePaneWidth ?? UiPreferences.DefaultTreePaneWidth,
             stored.Port ?? UiPreferences.DefaultPort,
-            stored.StartWebServerOnLaunch ?? UiPreferences.DefaultStartWebServerOnLaunch).Normalized();
+            stored.StartWebServerOnLaunch ?? UiPreferences.DefaultStartWebServerOnLaunch,
+            stored.WindowX,
+            stored.WindowY,
+            stored.WindowWidth,
+            stored.WindowHeight,
+            stored.WindowMaximized ?? false).Normalized();
     }
 
     private void WriteUiPreferences(UiPreferences preferences)
@@ -200,7 +205,12 @@ public sealed class FileAppSettingsStore :
         {
             TreePaneWidth = preferences.TreePaneWidth,
             Port = preferences.Port,
-            StartWebServerOnLaunch = preferences.StartWebServerOnLaunch
+            StartWebServerOnLaunch = preferences.StartWebServerOnLaunch,
+            WindowX = preferences.WindowX,
+            WindowY = preferences.WindowY,
+            WindowWidth = preferences.WindowWidth,
+            WindowHeight = preferences.WindowHeight,
+            WindowMaximized = preferences.WindowMaximized
         };
         WriteDocument(document);
     }
@@ -284,6 +294,16 @@ public sealed class FileAppSettingsStore :
         public int? Port { get; set; }
 
         public bool? StartWebServerOnLaunch { get; set; }
+
+        public double? WindowX { get; set; }
+
+        public double? WindowY { get; set; }
+
+        public double? WindowWidth { get; set; }
+
+        public double? WindowHeight { get; set; }
+
+        public bool? WindowMaximized { get; set; }
     }
 
     private sealed class StoredTakingPreferences

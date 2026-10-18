@@ -47,4 +47,77 @@ public sealed class UiPreferencesTests
 
         Assert.That(normalized.Port, Is.EqualTo(UiPreferences.DefaultPort));
     }
+
+    [Test]
+    public void Empty_LeavesWindowGeometryUnset()
+    {
+        Assert.That(UiPreferences.Empty.WindowX, Is.Null);
+        Assert.That(UiPreferences.Empty.WindowY, Is.Null);
+        Assert.That(UiPreferences.Empty.WindowWidth, Is.Null);
+        Assert.That(UiPreferences.Empty.WindowHeight, Is.Null);
+        Assert.That(UiPreferences.Empty.WindowMaximized, Is.False);
+    }
+
+    [Test]
+    public void Normalized_KeepsNullWindowGeometry()
+    {
+        var normalized = UiPreferences.Empty.Normalized();
+
+        Assert.That(normalized.WindowX, Is.Null);
+        Assert.That(normalized.WindowY, Is.Null);
+        Assert.That(normalized.WindowWidth, Is.Null);
+        Assert.That(normalized.WindowHeight, Is.Null);
+    }
+
+    [Test]
+    public void Normalized_ClampsWindowSize()
+    {
+        var tooSmall = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            WindowWidth: 10,
+            WindowHeight: 20).Normalized();
+        var tooLarge = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            WindowWidth: 50000,
+            WindowHeight: 50000).Normalized();
+
+        Assert.That(tooSmall.WindowWidth, Is.EqualTo(UiPreferences.MinWindowWidth));
+        Assert.That(tooSmall.WindowHeight, Is.EqualTo(UiPreferences.MinWindowHeight));
+        Assert.That(tooLarge.WindowWidth, Is.EqualTo(UiPreferences.MaxWindowWidth));
+        Assert.That(tooLarge.WindowHeight, Is.EqualTo(UiPreferences.MaxWindowHeight));
+    }
+
+    [Test]
+    public void Normalized_InvalidWindowSize_ClearsToNull()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            WindowWidth: double.NaN,
+            WindowHeight: double.NegativeInfinity).Normalized();
+
+        Assert.That(normalized.WindowWidth, Is.Null);
+        Assert.That(normalized.WindowHeight, Is.Null);
+    }
+
+    [Test]
+    public void Normalized_KeepsWindowMaximized()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            WindowMaximized: true).Normalized();
+
+        Assert.That(normalized.WindowMaximized, Is.True);
+    }
+
+    [Test]
+    public void Normalized_InvalidCoordinates_ClearToNull()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            WindowX: double.NaN,
+            WindowY: double.PositiveInfinity).Normalized();
+
+        Assert.That(normalized.WindowX, Is.Null);
+        Assert.That(normalized.WindowY, Is.Null);
+    }
 }

@@ -242,6 +242,109 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task SaveAndLoad_RoundTripsWindowGeometry()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                280,
+                12345,
+                StartWebServerOnLaunch: false,
+                WindowX: 120,
+                WindowY: 80,
+                WindowWidth: 1280,
+                WindowHeight: 800,
+                WindowMaximized: true));
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.WindowX, Is.EqualTo(120));
+            Assert.That(loaded.WindowY, Is.EqualTo(80));
+            Assert.That(loaded.WindowWidth, Is.EqualTo(1280));
+            Assert.That(loaded.WindowHeight, Is.EqualTo(800));
+            Assert.That(loaded.WindowMaximized, Is.True);
+            Assert.That(loaded.Port, Is.EqualTo(12345));
+            Assert.That(loaded.StartWebServerOnLaunch, Is.False);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingWindowGeometry_LeavesUnset()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "ui": {
+                "treePaneWidth": 300,
+                "port": 12345
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(300));
+            Assert.That(loaded.WindowX, Is.Null);
+            Assert.That(loaded.WindowY, Is.Null);
+            Assert.That(loaded.WindowWidth, Is.Null);
+            Assert.That(loaded.WindowHeight, Is.Null);
+            Assert.That(loaded.WindowMaximized, Is.False);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Update_WindowGeometry_PreservesOtherUiFields()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(360, 12345, StartWebServerOnLaunch: false));
+            await store.Update(current => current with
+            {
+                WindowX = 40,
+                WindowY = 50,
+                WindowWidth = 900,
+                WindowHeight = 700,
+                WindowMaximized = true
+            });
+
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(360));
+            Assert.That(loaded.Port, Is.EqualTo(12345));
+            Assert.That(loaded.StartWebServerOnLaunch, Is.False);
+            Assert.That(loaded.WindowX, Is.EqualTo(40));
+            Assert.That(loaded.WindowY, Is.EqualTo(50));
+            Assert.That(loaded.WindowWidth, Is.EqualTo(900));
+            Assert.That(loaded.WindowHeight, Is.EqualTo(700));
+            Assert.That(loaded.WindowMaximized, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task Save_OneSection_LeavesTheOtherIntact()
     {
         var path = SettingsPath();
