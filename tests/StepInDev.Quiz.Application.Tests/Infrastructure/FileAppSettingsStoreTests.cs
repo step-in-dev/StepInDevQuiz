@@ -307,6 +307,28 @@ public sealed class FileAppSettingsStoreTests
             var loaded = await taking.Load();
 
             Assert.That(loaded.CollectStudentInfo, Is.True);
+            Assert.That(loaded.TimeLimitMinutes, Is.Null);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsTimeLimitMinutes()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        ITakingPreferencesStore taking = store;
+
+        try
+        {
+            await store.Save(new TakingPreferences(CollectStudentInfo: false, TimeLimitMinutes: 30));
+            var loaded = await taking.Load();
+
+            Assert.That(loaded.CollectStudentInfo, Is.False);
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(30));
         }
         finally
         {

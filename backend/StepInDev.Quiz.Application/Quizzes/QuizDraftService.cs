@@ -36,7 +36,11 @@ public sealed class QuizDraftService : IQuizDraftService
 
         var now = _timeProvider.GetUtcNow();
         quiz.ReplaceContent(draft.Title, ToQuestions(draft.Questions), now);
-        quiz.SetTakingSettings(draft.OverrideTakingSettings, draft.CollectStudentInfo, now);
+        quiz.SetTakingSettings(
+            draft.OverrideTakingSettings,
+            draft.CollectStudentInfo,
+            draft.TimeLimitMinutes,
+            now);
         await _repository.SaveChanges(cancellationToken);
     }
 
@@ -109,7 +113,8 @@ public sealed class QuizDraftService : IQuizDraftService
             quiz.UpdatedAt,
             quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList(),
             quiz.OverrideTakingSettings,
-            quiz.CollectStudentInfo);
+            quiz.CollectStudentInfo,
+            quiz.TimeLimitMinutes);
     }
 
     private static QuestionDraft ToQuestionDraft(Question question)

@@ -24,13 +24,18 @@ export interface RenderPlayerOptions {
   alreadySubmitted?: boolean;
   onSubmitted?: (() => void) | null;
   fullName?: string | null;
+  startedAt?: number | null;
+}
+
+export interface RenderPlayerHandle {
+  dispose: () => void;
 }
 
 export function renderPlayer(
   root: ShadowRoot,
   document: TestDocument,
   options: RenderPlayerOptions,
-): void {
+): RenderPlayerHandle {
   const {
     answers,
     onAnswersChange,
@@ -40,6 +45,7 @@ export function renderPlayer(
     alreadySubmitted = false,
     onSubmitted = null,
     fullName = null,
+    startedAt = null,
   } = options;
 
   root.innerHTML = '';
@@ -59,12 +65,23 @@ export function renderPlayer(
   let currentIndex = 0;
   let currentAnswers: AnswerMap = { ...answers };
   let submitted = alreadySubmitted;
+  let locked = false;
+  let timerId: ReturnType<typeof setInterval> | null = null;
 
   const progressHeader = root.ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
 
+  const progressRow = root.ownerDocument.createElement('div');
+  progressRow.className = 'progress-row';
+
   const progress = root.ownerDocument.createElement('p');
   progress.className = 'progress';
+
+  const timer = root.ownerDocument.createElement('p');
+  timer.className = 'timer';
+  timer.hidden = true;
+
+  progressRow.append(progress, timer);
 
   const progressTrack = root.ownerDocument.createElement('div');
   progressTrack.className = 'progress-track';
@@ -73,7 +90,7 @@ export function renderPlayer(
   const progressFill = root.ownerDocument.createElement('div');
   progressFill.className = 'progress-fill';
   progressTrack.append(progressFill);
-  progressHeader.append(progress, progressTrack);
+  progressHeader.append(progressRow, progressTrack);
   wrapper.append(progressHeader);
 
   const form = root.ownerDocument.createElement('form');
@@ -109,48 +126,46 @@ export function renderPlayer(
   }
 
   const persist = (): void => {
+    // Disabled fieldset controls are omitted from FormData; never merge after lock
+    // or a checked choice / open-text value would be wiped before submit/retry.
+    if (locked) {
+      return;
+    }
+
     currentAnswers = mergeVisibleAnswer(form, questions[currentIndex]!, currentAnswers);
     onAnswersChange(currentAnswers);
+  };
+
+  const applyLock = (): void => {
+    locked = true;
+    questionHost.classList.add('is-locked');
+    const fieldset = questionHost.querySelector('fieldset');
+    if (fieldset instanceof HTMLFieldSetElement) {
+      fieldset.disabled = true;
+    }
+
+    previous.disabled = true;
+    next.disabled = true;
   };
 
   const showQuestion = (): void => {
     const question = questions[currentIndex]!;
     progress.textContent = `Вопрос ${currentIndex + 1} из ${questions.length}`;
     progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
-    previous.disabled = currentIndex === 0;
-    next.disabled = currentIndex === questions.length - 1;
+    previous.disabled = locked || currentIndex === 0;
+    next.disabled = locked || currentIndex === questions.length - 1;
     questionHost.replaceChildren(
       createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
     );
+    if (locked) {
+      applyLock();
+    }
     if (question.type === 'order' && currentAnswers[question.id] === undefined) {
       persist();
     }
   };
 
-  previous.addEventListener('click', () => {
-    persist();
-    if (currentIndex === 0) {
-      return;
-    }
-
-    currentIndex -= 1;
-    showQuestion();
-  });
-  next.addEventListener('click', () => {
-    persist();
-    if (currentIndex >= questions.length - 1) {
-      return;
-    }
-
-    currentIndex += 1;
-    showQuestion();
-  });
-
-  form.append(questionHost, actions, status);
-  form.addEventListener('input', persist);
-  form.addEventListener('change', persist);
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
+  const runSubmit = (): void => {
     if (submitted) {
       return;
     }
@@ -178,11 +193,116 @@ export function renderPlayer(
         onSubmitted?.();
       },
     );
+  };
+
+  const stopTimer = (): void => {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  };
+
+  const expire = (): void => {
+    stopTimer();
+    timer.textContent = '00:00';
+    timer.hidden = false;
+    persist();
+    applyLock();
+    if (!submitted) {
+      runSubmit();
+    }
+  };
+
+  const tick = (): void => {
+    if (startedAt === null || document.timeLimitMinutes === undefined || submitted) {
+      return;
+    }
+
+    const deadlineMs = startedAt + document.timeLimitMinutes * 60_000;
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      expire();
+      return;
+    }
+
+    timer.hidden = false;
+    timer.textContent = formatRemaining(remainingMs);
+  };
+
+  previous.addEventListener('click', () => {
+    if (locked) {
+      return;
+    }
+
+    persist();
+    if (currentIndex === 0) {
+      return;
+    }
+
+    currentIndex -= 1;
+    showQuestion();
+  });
+  next.addEventListener('click', () => {
+    if (locked) {
+      return;
+    }
+
+    persist();
+    if (currentIndex >= questions.length - 1) {
+      return;
+    }
+
+    currentIndex += 1;
+    showQuestion();
+  });
+
+  questionHost.addEventListener(
+    'keydown',
+    (event) => {
+      if (locked) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true,
+  );
+
+  form.append(questionHost, actions, status);
+  form.addEventListener('input', () => {
+    if (!locked) {
+      persist();
+    }
+  });
+  form.addEventListener('change', () => {
+    if (!locked) {
+      persist();
+    }
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (submitted) {
+      return;
+    }
+
+    runSubmit();
   });
 
   showQuestion();
   wrapper.append(form);
   root.append(wrapper);
+
+  if (startedAt !== null && document.timeLimitMinutes !== undefined && !submitted) {
+    tick();
+    if (!submitted && !locked) {
+      timerId = setInterval(tick, 250);
+    }
+  }
+
+  return {
+    dispose: () => {
+      stopTimer();
+    },
+  };
 }
 
 export function renderError(root: ShadowRoot, message: string): void {
@@ -196,6 +316,13 @@ export function renderError(root: ShadowRoot, message: string): void {
   wrapper.className = 'player';
   wrapper.append(status);
   root.append(style, wrapper);
+}
+
+function formatRemaining(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
 function createFieldset(

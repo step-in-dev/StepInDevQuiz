@@ -27,6 +27,51 @@ export function submittedStorageKey(document: Pick<TestDocument, 'id'>): string 
   return `stepindev.player.submitted:${document.id}`;
 }
 
+export function startedAtStorageKey(document: Pick<TestDocument, 'id'>): string {
+  return `stepindev.player.startedAt:${document.id}`;
+}
+
+export function resolveStartedAt(
+  document: TestDocument,
+  alreadySubmitted: boolean,
+  now: number = Date.now(),
+  storage: Storage | null = sessionStore(),
+): number | null {
+  if (document.timeLimitMinutes === undefined || alreadySubmitted) {
+    return null;
+  }
+
+  const key = startedAtStorageKey(document);
+  if (storage) {
+    try {
+      const existing = storage.getItem(key);
+      if (existing) {
+        const parsed = Number(existing);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          return parsed;
+        }
+      }
+
+      storage.setItem(key, String(now));
+    } catch {
+      // file:// storage can be unavailable; keep the attempt in memory.
+    }
+  }
+
+  return now;
+}
+
+export function clearStartedAt(
+  document: Pick<TestDocument, 'id'>,
+  storage: Storage | null = sessionStore(),
+): void {
+  try {
+    storage?.removeItem(startedAtStorageKey(document));
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
 export function identityPresentation(document: TestDocument): Presentation {
   return {
     questionIds: document.questions.map((question) => question.id),

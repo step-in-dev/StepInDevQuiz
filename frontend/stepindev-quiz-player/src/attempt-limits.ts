@@ -3,3 +3,5 @@ export const fullNameMaxLength = 200;
 export const answerTextMaxLength = 200;
 export const minMatchingPairs = 3;
 export const maxMatchingPairs = 6;
+export const minTimeLimitMinutes = 1;
+export const maxTimeLimitMinutes = 60;

@@ -1,4 +1,9 @@
-import { maxMatchingPairs, minMatchingPairs } from './attempt-limits';
+import {
+  maxMatchingPairs,
+  maxTimeLimitMinutes,
+  minMatchingPairs,
+  minTimeLimitMinutes,
+} from './attempt-limits';
 
 export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
 
@@ -23,6 +28,7 @@ export interface TestDocument {
   id: string;
   title: string;
   questions: Question[];
+  timeLimitMinutes?: number;
 }
 
 export function parseTestDocument(value: unknown): TestDocument {
@@ -42,11 +48,34 @@ export function parseTestDocument(value: unknown): TestDocument {
     throw new Error('В документе теста должен быть хотя бы один вопрос.');
   }
 
+  const timeLimitMinutes = parseTimeLimitMinutes(value.timeLimitMinutes);
+
   return {
     id: value.id,
     title: value.title,
     questions: value.questions.map((question, index) => parseQuestion(question, index)),
+    ...(timeLimitMinutes === undefined ? {} : { timeLimitMinutes }),
   };
+}
+
+function parseTimeLimitMinutes(value: unknown): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw new Error(
+      `Ограничение времени — целое число от ${minTimeLimitMinutes} до ${maxTimeLimitMinutes} минут.`,
+    );
+  }
+
+  if (value < minTimeLimitMinutes || value > maxTimeLimitMinutes) {
+    throw new Error(
+      `Ограничение времени — от ${minTimeLimitMinutes} до ${maxTimeLimitMinutes} минут.`,
+    );
+  }
+
+  return value;
 }
 
 export function serializeTestDocument(document: TestDocument): string {

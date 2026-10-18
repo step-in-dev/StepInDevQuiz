@@ -18,8 +18,41 @@ public sealed class QuizTests
         Assert.That(quiz.Title, Is.Empty);
         Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
+        Assert.That(quiz.TimeLimitMinutes, Is.Null);
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void SetTakingSettings_AcceptsNullAndValidTimeLimit()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var later = time.UtcNow.AddMinutes(1);
+
+        quiz.SetTakingSettings(true, true, 15, later);
+
+        Assert.That(quiz.OverrideTakingSettings, Is.True);
+        Assert.That(quiz.CollectStudentInfo, Is.True);
+        Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(15));
+        Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
+
+        quiz.SetTakingSettings(true, false, null, later.AddMinutes(1));
+        Assert.That(quiz.TimeLimitMinutes, Is.Null);
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    [TestCase(61)]
+    public void SetTakingSettings_RejectsOutOfRangeTimeLimit(int minutes)
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            quiz.SetTakingSettings(true, false, minutes, time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("минут"));
     }
 
     [Test]

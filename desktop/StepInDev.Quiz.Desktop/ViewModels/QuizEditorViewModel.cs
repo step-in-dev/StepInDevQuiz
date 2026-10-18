@@ -38,6 +38,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         Code = draft.Code;
         OverrideTakingSettings = draft.OverrideTakingSettings;
         CollectStudentInfo = draft.CollectStudentInfo;
+        HasTimeLimit = draft.TimeLimitMinutes is not null;
+        TimeLimitMinutes = draft.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
@@ -80,11 +82,19 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
+    [NotifyPropertyChangedFor(nameof(IsTimeLimitInputEnabled))]
     public partial bool OverrideTakingSettings { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
     public partial bool CollectStudentInfo { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTimeLimitInputEnabled))]
+    public partial bool HasTimeLimit { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
@@ -97,6 +107,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public bool EffectiveCollectStudentInfo =>
         OverrideTakingSettings ? CollectStudentInfo : _shell.CollectStudentInfo;
+
+    public bool IsTimeLimitInputEnabled => OverrideTakingSettings && HasTimeLimit;
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
@@ -113,6 +125,18 @@ public partial class QuizEditorViewModel : ViewModelBase
     partial void OnOverrideTakingSettingsChanged(bool value) => NotifyEdited();
 
     partial void OnCollectStudentInfoChanged(bool value) => NotifyEdited();
+
+    partial void OnHasTimeLimitChanged(bool value)
+    {
+        if (value && TimeLimitMinutes is null)
+        {
+            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
+        }
+
+        NotifyEdited();
+    }
+
+    partial void OnTimeLimitMinutesChanged(decimal? value) => NotifyEdited();
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -273,6 +297,8 @@ public partial class QuizEditorViewModel : ViewModelBase
             _updatedAt = draft.UpdatedAt;
             OverrideTakingSettings = draft.OverrideTakingSettings;
             CollectStudentInfo = draft.CollectStudentInfo;
+            HasTimeLimit = draft.TimeLimitMinutes is not null;
+            TimeLimitMinutes = draft.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
             Questions.Clear();
             foreach (var question in draft.Questions)
             {
@@ -556,7 +582,29 @@ public partial class QuizEditorViewModel : ViewModelBase
             _updatedAt,
             Questions.Select(question => question.ToDraft()).ToList(),
             OverrideTakingSettings,
-            CollectStudentInfo);
+            CollectStudentInfo,
+            ResolveDraftTimeLimitMinutes());
+    }
+
+    private int? ResolveDraftTimeLimitMinutes()
+    {
+        if (!HasTimeLimit)
+        {
+            return null;
+        }
+
+        if (TimeLimitMinutes is null)
+        {
+            return QuizLimits.DefaultTimeLimitMinutes;
+        }
+
+        var value = (int)TimeLimitMinutes.Value;
+        if (value is < QuizLimits.MinTimeLimitMinutes or > QuizLimits.MaxTimeLimitMinutes)
+        {
+            return QuizLimits.DefaultTimeLimitMinutes;
+        }
+
+        return value;
     }
 
     public async Task SaveQuietAsync()

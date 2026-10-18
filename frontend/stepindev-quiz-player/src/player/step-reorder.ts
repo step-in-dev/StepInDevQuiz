@@ -91,7 +91,7 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
   const doc = list.ownerDocument;
 
   list.addEventListener('keydown', (event) => {
-    if (drag?.active) {
+    if (drag?.active || isQuestionLocked(list)) {
       return;
     }
 
@@ -125,7 +125,7 @@ function bindStepReorder(list: HTMLElement, live: HTMLElement): void {
   });
 
   list.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || isQuestionLocked(list)) {
       return;
     }
 
@@ -444,4 +444,8 @@ function stepIdsFromList(list: HTMLElement): string[] {
     const id = row.dataset.stepId;
     return id ? [id] : [];
   });
+}
+
+function isQuestionLocked(list: HTMLElement): boolean {
+  return list.closest('.question.is-locked') != null;
 }

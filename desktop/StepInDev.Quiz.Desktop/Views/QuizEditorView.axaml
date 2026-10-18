@@ -154,6 +154,19 @@
                     <CheckBox Content="Собирать ФИО и результаты"
                               IsChecked="{Binding CollectStudentInfo}"
                               IsEnabled="{Binding OverrideTakingSettings}" />
+                    <CheckBox Content="Ограничить время"
+                              IsChecked="{Binding HasTimeLimit}"
+                              IsEnabled="{Binding OverrideTakingSettings}" />
+                    <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                                   Minimum="1"
+                                   Maximum="60"
+                                   Increment="1"
+                                   ParsingNumberStyle="Integer"
+                                   Width="100"
+                                   IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                    <TextBlock Text="мин"
+                               VerticalAlignment="Center"
+                               IsEnabled="{Binding IsTimeLimitInputEnabled}" />
                 </StackPanel>
             </StackPanel>
         </Border>

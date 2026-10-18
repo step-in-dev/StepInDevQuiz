@@ -2,7 +2,7 @@ using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record TakingSettings(bool CollectStudentInfo)
+public sealed record TakingSettings(bool CollectStudentInfo, int? TimeLimitMinutes = null)
 {
     public static TakingSettings Resolve(QuizAggregate quiz, TakingPreferences global)
     {
@@ -11,9 +11,10 @@ public sealed record TakingSettings(bool CollectStudentInfo)
 
         if (quiz.OverrideTakingSettings)
         {
-            return new TakingSettings(quiz.CollectStudentInfo);
+            return new TakingSettings(quiz.CollectStudentInfo, quiz.TimeLimitMinutes);
         }
 
-        return new TakingSettings(global.CollectStudentInfo);
+        var normalized = global.Normalized();
+        return new TakingSettings(normalized.CollectStudentInfo, normalized.TimeLimitMinutes);
     }
 }

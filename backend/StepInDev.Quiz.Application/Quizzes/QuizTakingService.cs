@@ -56,7 +56,8 @@ public sealed class QuizTakingService : IQuizTakingService
         return new StudentTestDocument(
             quiz.Id.ToString(),
             StudentTitle(quiz.Title),
-            StudentContent.ForDelivery(canonical, quiz));
+            StudentContent.ForDelivery(canonical, quiz),
+            settings.TimeLimitMinutes);
     }
 
     public async Task<QuizGrade> Grade(

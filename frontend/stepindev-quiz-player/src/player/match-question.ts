@@ -95,7 +95,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
   const doc = list.ownerDocument;
 
   list.addEventListener('keydown', (event) => {
-    if (drag?.active) {
+    if (drag?.active || isQuestionLocked(list)) {
       return;
     }
 
@@ -134,7 +134,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
   });
 
   list.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || isQuestionLocked(list)) {
       return;
     }
 
@@ -392,4 +392,8 @@ function slotMeaning(slot: HTMLElement): HTMLElement | null {
   }
 
   return null;
+}
+
+function isQuestionLocked(list: HTMLElement): boolean {
+  return list.closest('.question.is-locked') != null;
 }

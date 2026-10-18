@@ -153,4 +153,15 @@ describe('parseTestDocument', () => {
       }),
     ).toThrow(/не должен содержать варианты/);
   });
+
+  it('accepts an optional timeLimitMinutes in range', () => {
+    const document = parseTestDocument({ ...sample, timeLimitMinutes: 15 });
+    expect(document.timeLimitMinutes).toBe(15);
+  });
+
+  it('rejects timeLimitMinutes outside 1..60', () => {
+    expect(() => parseTestDocument({ ...sample, timeLimitMinutes: 0 })).toThrow(/минут/);
+    expect(() => parseTestDocument({ ...sample, timeLimitMinutes: 61 })).toThrow(/минут/);
+    expect(() => parseTestDocument({ ...sample, timeLimitMinutes: 1.5 })).toThrow(/минут/);
+  });
 });

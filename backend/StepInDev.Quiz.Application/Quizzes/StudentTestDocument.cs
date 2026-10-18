@@ -3,7 +3,8 @@ namespace StepInDev.Quiz.Application.Quizzes;
 public sealed record StudentTestDocument(
     string Id,
     string Title,
-    IReadOnlyList<StudentQuestion> Questions);
+    IReadOnlyList<StudentQuestion> Questions,
+    int? TimeLimitMinutes = null);
 
 public sealed record StudentQuestion(
     string Id,

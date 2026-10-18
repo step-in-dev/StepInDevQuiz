@@ -43,7 +43,9 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
                 string.Equals(item.Code, code, StringComparison.Ordinal));
             if (draft is not null && draft.OverrideTakingSettings)
             {
-                return Task.FromResult(new TakingSettingsResponse(draft.CollectStudentInfo));
+                return Task.FromResult(new TakingSettingsResponse(
+                    draft.CollectStudentInfo,
+                    draft.TimeLimitMinutes));
             }
         }
 

@@ -214,7 +214,8 @@ public sealed class FileAppSettingsStore :
         }
 
         return new TakingPreferences(
-            stored.CollectStudentInfo ?? TakingPreferences.DefaultCollectStudentInfo).Normalized();
+            stored.CollectStudentInfo ?? TakingPreferences.DefaultCollectStudentInfo,
+            stored.TimeLimitMinutes).Normalized();
     }
 
     private void WriteTakingPreferences(TakingPreferences preferences)
@@ -222,7 +223,8 @@ public sealed class FileAppSettingsStore :
         var document = ReadDocument();
         document.Taking = new StoredTakingPreferences
         {
-            CollectStudentInfo = preferences.CollectStudentInfo
+            CollectStudentInfo = preferences.CollectStudentInfo,
+            TimeLimitMinutes = preferences.TimeLimitMinutes
         };
         WriteDocument(document);
     }
@@ -287,5 +289,7 @@ public sealed class FileAppSettingsStore :
     private sealed class StoredTakingPreferences
     {
         public bool? CollectStudentInfo { get; set; }
+
+        public int? TimeLimitMinutes { get; set; }
     }
 }

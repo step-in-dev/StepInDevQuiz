@@ -144,6 +144,15 @@ public sealed class QuizEditHistoryTests
         Assert.That(QuizEditHistory.SameContent(left, right), Is.True);
     }
 
+    [Test]
+    public void SameContent_DetectsTimeLimitChange()
+    {
+        var left = Draft("A") with { TimeLimitMinutes = 10 };
+        var right = Draft("A") with { TimeLimitMinutes = 20 };
+
+        Assert.That(QuizEditHistory.SameContent(left, right), Is.False);
+    }
+
     private static QuizDraft Draft(string title, DateTimeOffset? updatedAt = null)
     {
         var stamp = updatedAt ?? CreatedAt;

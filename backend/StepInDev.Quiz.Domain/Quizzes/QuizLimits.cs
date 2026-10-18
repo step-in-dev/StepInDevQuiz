@@ -11,4 +11,10 @@ public static class QuizLimits
     public const int MinMatchingPairs = 3;
 
     public const int MinOrderSteps = 3;
+
+    public const int MinTimeLimitMinutes = 1;
+
+    public const int MaxTimeLimitMinutes = 60;
+
+    public const int DefaultTimeLimitMinutes = 15;
 }

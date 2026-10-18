@@ -13,6 +13,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.Network;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Hosting;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -22,9 +23,11 @@ public partial class MainViewModel : ViewModelBase
     private IServiceProvider? _services;
     private readonly DesktopWebServer? _webServer;
     private readonly DebounceGate _portSave = new();
+    private readonly DebounceGate _timeLimitSave = new();
     private bool _suppressPortSave;
     private bool _suppressStartWebServerOnLaunchSave;
     private bool _suppressCollectStudentInfoSave;
+    private bool _suppressTimeLimitSave;
 
     public MainViewModel()
         : this(null)
@@ -81,6 +84,15 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool CollectStudentInfo { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTimeLimitMinutesEnabled))]
+    public partial bool LimitTime { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
+
+    public bool IsTimeLimitMinutesEnabled => LimitTime;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
@@ -722,6 +734,12 @@ public partial class MainViewModel : ViewModelBase
         CollectStudentInfo = !CollectStudentInfo;
     }
 
+    [RelayCommand]
+    private void ToggleLimitTime()
+    {
+        LimitTime = !LimitTime;
+    }
+
     partial void OnStartWebServerOnLaunchChanged(bool value)
     {
         if (_suppressStartWebServerOnLaunchSave || _services is null)
@@ -740,6 +758,39 @@ public partial class MainViewModel : ViewModelBase
         }
 
         _ = PersistCollectStudentInfoAsync(value);
+    }
+
+    partial void OnLimitTimeChanged(bool value)
+    {
+        if (_suppressTimeLimitSave || _services is null)
+        {
+            return;
+        }
+
+        if (value && TimeLimitMinutes is null)
+        {
+            _suppressTimeLimitSave = true;
+            try
+            {
+                TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
+            }
+            finally
+            {
+                _suppressTimeLimitSave = false;
+            }
+        }
+
+        _ = PersistTimeLimitDebouncedAsync();
+    }
+
+    partial void OnTimeLimitMinutesChanged(decimal? value)
+    {
+        if (_suppressTimeLimitSave || _services is null)
+        {
+            return;
+        }
+
+        _ = PersistTimeLimitDebouncedAsync();
     }
 
     partial void OnIsServerRunningChanged(bool value) => OnPropertyChanged(nameof(IsPortEnabled));
@@ -779,14 +830,19 @@ public partial class MainViewModel : ViewModelBase
     private async Task LoadTakingPreferencesAsync()
     {
         var preferences = await UseTakingPreferencesStoreAsync(store => store.Load());
+        var normalized = preferences.Normalized();
         _suppressCollectStudentInfoSave = true;
+        _suppressTimeLimitSave = true;
         try
         {
-            CollectStudentInfo = preferences.Normalized().CollectStudentInfo;
+            CollectStudentInfo = normalized.CollectStudentInfo;
+            LimitTime = normalized.TimeLimitMinutes is not null;
+            TimeLimitMinutes = normalized.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
         }
         finally
         {
             _suppressCollectStudentInfoSave = false;
+            _suppressTimeLimitSave = false;
         }
     }
 
@@ -818,6 +874,49 @@ public partial class MainViewModel : ViewModelBase
         {
             HostError = ex.Message;
         }
+    }
+
+    private async Task PersistTimeLimitDebouncedAsync()
+    {
+        try
+        {
+            await _timeLimitSave.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(300, cancellationToken);
+                await PersistTimeLimitCoreAsync(cancellationToken);
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            HostError = ex.Message;
+        }
+    }
+
+    private Task<TakingPreferences> PersistTimeLimitCoreAsync(CancellationToken cancellationToken)
+    {
+        int? minutes = LimitTime ? NormalizeTimeLimitMinutes(TimeLimitMinutes) : null;
+        return UseTakingPreferencesStoreAsync(store =>
+            store.Update(current => current with { TimeLimitMinutes = minutes }, cancellationToken));
+    }
+
+    private static int NormalizeTimeLimitMinutes(decimal? minutes)
+    {
+        if (minutes is null)
+        {
+            return QuizLimits.DefaultTimeLimitMinutes;
+        }
+
+        var value = (int)minutes.Value;
+        if (value is < QuizLimits.MinTimeLimitMinutes or > QuizLimits.MaxTimeLimitMinutes)
+        {
+            return QuizLimits.DefaultTimeLimitMinutes;
+        }
+
+        return value;
     }
 
     private async Task PersistPortDebouncedAsync(int port)

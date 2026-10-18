@@ -15,12 +15,20 @@ import {
 import {
   answersStorageKey,
   attemptStorageKey,
+  clearStartedAt,
   fullNameStorageKey,
   isPermutation,
   resolvePresentation,
+  resolveStartedAt,
   submittedStorageKey,
 } from './order';
-import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
+import {
+  type AnswerMap,
+  type AnswerValue,
+  type RenderPlayerHandle,
+  renderError,
+  renderPlayer,
+} from './render';
 
 export class StepindevPlayerElement extends HTMLElement {
   static readonly observedAttributes = ['src', 'attempt-id', 'full-name'];
@@ -30,6 +38,7 @@ export class StepindevPlayerElement extends HTMLElement {
   #syncedAttemptId: string | null | undefined;
   #syncedFullName: string | null | undefined;
   #bootId = 0;
+  #renderHandle: RenderPlayerHandle | null = null;
 
   constructor() {
     super();
@@ -40,6 +49,10 @@ export class StepindevPlayerElement extends HTMLElement {
     this.#syncFromAttributes();
   }
 
+  disconnectedCallback(): void {
+    this.#disposeRender();
+  }
+
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
     if (
       (name === 'src' || name === 'attempt-id' || name === 'full-name') &&
@@ -48,6 +61,11 @@ export class StepindevPlayerElement extends HTMLElement {
     ) {
       this.#syncFromAttributes();
     }
+  }
+
+  #disposeRender(): void {
+    this.#renderHandle?.dispose();
+    this.#renderHandle = null;
   }
 
   #syncFromAttributes(): void {
@@ -70,6 +88,7 @@ export class StepindevPlayerElement extends HTMLElement {
 
   async #boot(): Promise<void> {
     const bootId = ++this.#bootId;
+    this.#disposeRender();
     try {
       const document = await resolveSessionSource(this).load();
       if (bootId !== this.#bootId) {
@@ -84,7 +103,8 @@ export class StepindevPlayerElement extends HTMLElement {
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
       const alreadySubmitted = readSubmitted(document);
-      renderPlayer(this.#shadow, document, {
+      const startedAt = resolveStartedAt(document, alreadySubmitted);
+      this.#renderHandle = renderPlayer(this.#shadow, document, {
         answers,
         onAnswersChange: (next) => {
           writeStoredAnswers(storageKey, document, next);
@@ -95,6 +115,7 @@ export class StepindevPlayerElement extends HTMLElement {
         alreadySubmitted,
         onSubmitted: () => writeSubmitted(document, src),
         fullName,
+        startedAt,
       });
       notifyEmbedHeight(this);
     } catch (error) {
@@ -139,6 +160,7 @@ function resolveAttemptId(element: StepindevPlayerElement, document: TestDocumen
       // New attempt after a delete/retake: clear submitted so Отправить works again,
       // but keep answers + order so the student does not lose progress.
       clearSubmitted(document);
+      clearStartedAt(document);
     }
 
     writeAttemptId(document, fromAttribute);

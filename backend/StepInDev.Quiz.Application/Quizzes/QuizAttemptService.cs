@@ -38,7 +38,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
     {
         var quiz = await LoadQuiz(code, cancellationToken);
         var settings = await ResolveSettings(quiz, cancellationToken);
-        return new TakingSettingsResponse(settings.CollectStudentInfo);
+        return new TakingSettingsResponse(settings.CollectStudentInfo, settings.TimeLimitMinutes);
     }
 
     public async Task<CreateAttemptResponse> CreateAttempt(

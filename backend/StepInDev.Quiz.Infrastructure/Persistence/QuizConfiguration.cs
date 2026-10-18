@@ -30,6 +30,7 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
         builder.Property(quiz => quiz.UpdatedAt).IsRequired();
         builder.Property(quiz => quiz.OverrideTakingSettings).IsRequired();
         builder.Property(quiz => quiz.CollectStudentInfo).IsRequired();
+        builder.Property(quiz => quiz.TimeLimitMinutes);
         builder.HasIndex(quiz => quiz.Code).IsUnique();
         builder.HasIndex(quiz => quiz.FolderId);
 

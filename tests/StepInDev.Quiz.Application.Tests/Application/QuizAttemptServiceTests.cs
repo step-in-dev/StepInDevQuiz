@@ -477,11 +477,13 @@ public sealed class QuizAttemptServiceTests
                 new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ],
             OverrideTakingSettings: true,
-            CollectStudentInfo: true));
+            CollectStudentInfo: true,
+            TimeLimitMinutes: 12));
 
         var draft = await drafts.GetById(quizId);
         var settings = await attemptService.GetTakingSettings(draft.Code);
         Assert.That(settings.CollectStudentInfo, Is.True);
+        Assert.That(settings.TimeLimitMinutes, Is.EqualTo(12));
 
         var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
         Assert.That(created.AttemptId, Is.Not.EqualTo(Guid.Empty));

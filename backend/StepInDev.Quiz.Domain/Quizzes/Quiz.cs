@@ -24,6 +24,8 @@ public sealed class Quiz
 
     public bool CollectStudentInfo { get; private set; }
 
+    public int? TimeLimitMinutes { get; private set; }
+
     public IReadOnlyList<Question> Questions => _questions;
 
     public static Quiz Create(TimeProvider timeProvider, Guid? folderId = null)
@@ -40,15 +42,37 @@ public sealed class Quiz
             CreatedAt = now,
             UpdatedAt = now,
             OverrideTakingSettings = false,
-            CollectStudentInfo = false
+            CollectStudentInfo = false,
+            TimeLimitMinutes = null
         };
     }
 
-    public void SetTakingSettings(bool overrideTakingSettings, bool collectStudentInfo, DateTimeOffset now)
+    public void SetTakingSettings(
+        bool overrideTakingSettings,
+        bool collectStudentInfo,
+        int? timeLimitMinutes,
+        DateTimeOffset now)
     {
+        EnsureValidTimeLimit(timeLimitMinutes);
         OverrideTakingSettings = overrideTakingSettings;
         CollectStudentInfo = collectStudentInfo;
+        TimeLimitMinutes = timeLimitMinutes;
         UpdatedAt = now;
+    }
+
+    private static void EnsureValidTimeLimit(int? timeLimitMinutes)
+    {
+        if (timeLimitMinutes is null)
+        {
+            return;
+        }
+
+        var minutes = timeLimitMinutes.Value;
+        if (minutes is < QuizLimits.MinTimeLimitMinutes or > QuizLimits.MaxTimeLimitMinutes)
+        {
+            throw new InvalidQuizException(
+                $"Ограничение времени — от {QuizLimits.MinTimeLimitMinutes} до {QuizLimits.MaxTimeLimitMinutes} минут.");
+        }
     }
 
     public void RegenerateCode(DateTimeOffset now)

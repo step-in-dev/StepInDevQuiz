@@ -56,6 +56,7 @@ public sealed class QuizTakingApiTests
         var document = JsonSerializer.Deserialize<StudentTestDocument>(body, JsonOptions);
         Assert.That(document, Is.Not.Null);
         Assert.That(document!.Title, Is.EqualTo("Arithmetic"));
+        Assert.That(document.TimeLimitMinutes, Is.Null);
         Assert.That(document.Questions, Has.Count.EqualTo(1));
         Assert.That(document.Questions[0].Type, Is.EqualTo(QuizTakingService.SingleChoiceType));
         Assert.That(document.Questions[0].Choices, Has.Count.EqualTo(2));
@@ -269,6 +270,36 @@ public sealed class QuizTakingApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(body, Is.Not.Null);
         Assert.That(body!.CollectStudentInfo, Is.False);
+        Assert.That(body.TimeLimitMinutes, Is.Null);
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncludesQuizTimeLimit()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false, timeLimitMinutes: 25);
+
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
+        var document = await response.Content.ReadFromJsonAsync<StudentTestDocument>(JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(document, Is.Not.Null);
+        Assert.That(document!.TimeLimitMinutes, Is.EqualTo(25));
+    }
+
+    [Test]
+    public async Task TakingSettings_IncludesQuizTimeLimit()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false, timeLimitMinutes: 25);
+
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/taking");
+        var body = await response.Content.ReadFromJsonAsync<TakingSettingsResponse>(JsonOptions);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.CollectStudentInfo, Is.False);
+        Assert.That(body.TimeLimitMinutes, Is.EqualTo(25));
     }
 
     [Test]
@@ -377,7 +408,10 @@ public sealed class QuizTakingApiTests
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
     }
 
-    private async Task SetTakingOverride(string code, bool collectStudentInfo)
+    private async Task SetTakingOverride(
+        string code,
+        bool collectStudentInfo,
+        int? timeLimitMinutes = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
@@ -388,7 +422,8 @@ public sealed class QuizTakingApiTests
         await drafts.Save(draft with
         {
             OverrideTakingSettings = true,
-            CollectStudentInfo = collectStudentInfo
+            CollectStudentInfo = collectStudentInfo,
+            TimeLimitMinutes = timeLimitMinutes
         });
     }
 

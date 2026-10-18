@@ -85,7 +85,8 @@ public sealed class QuizEditHistory
         if (left.Id != right.Id
             || left.Title != right.Title
             || left.OverrideTakingSettings != right.OverrideTakingSettings
-            || left.CollectStudentInfo != right.CollectStudentInfo)
+            || left.CollectStudentInfo != right.CollectStudentInfo
+            || left.TimeLimitMinutes != right.TimeLimitMinutes)
         {
             return false;
         }

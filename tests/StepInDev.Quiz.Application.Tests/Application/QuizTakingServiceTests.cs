@@ -33,6 +33,7 @@ public sealed class QuizTakingServiceTests
 
         Assert.That(document.Id, Is.EqualTo(id.ToString()));
         Assert.That(document.Title, Is.EqualTo("Classroom check"));
+        Assert.That(document.TimeLimitMinutes, Is.Null);
         Assert.That(document.Questions, Has.Count.EqualTo(3));
 
         Assert.That(document.Questions[0].Id, Is.EqualTo(singleId.ToString()));
@@ -58,6 +59,32 @@ public sealed class QuizTakingServiceTests
         Assert.That(json, Does.Not.Contain("AcceptedAnswer"));
         Assert.That(json, Does.Not.Contain("acceptedAnswer"));
         Assert.That(json, Does.Not.Contain("Paris"));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncludesResolvedTimeLimit()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: false, TimeLimitMinutes: 20));
+        var drafts = new QuizDraftService(repository, time);
+        var taking = CreateTaking(repository, takingPrefs, timeProvider: time);
+        var id = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            id,
+            "Timed",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+
+        var document = await taking.GetStudentDocument(code);
+
+        Assert.That(document.TimeLimitMinutes, Is.EqualTo(20));
     }
 
     [Test]

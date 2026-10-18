@@ -149,6 +149,41 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void TimeLimit_MapsToDraftWhenEnabled()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        host.Editor.OverrideTakingSettings = true;
+        host.Editor.HasTimeLimit = true;
+        host.Editor.TimeLimitMinutes = 40;
+
+        Assert.That(host.Editor.IsTimeLimitInputEnabled, Is.True);
+        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.EqualTo(40));
+
+        host.Editor.HasTimeLimit = false;
+        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.Null);
+    }
+
+    [Test]
+    public void UndoRedo_RestoresTimeLimit()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        host.Editor.OverrideTakingSettings = true;
+        host.Editor.HasTimeLimit = true;
+        host.Editor.TimeLimitMinutes = 10;
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.TimeLimitMinutes = 45;
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(host.Editor.HasTimeLimit, Is.True);
+        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(10));
+        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.EqualTo(10));
+    }
+
+    [Test]
     public async Task SaveQuietAsync_PersistsAndClearsDirty()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
