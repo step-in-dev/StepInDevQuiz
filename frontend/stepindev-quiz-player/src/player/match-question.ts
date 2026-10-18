@@ -1,5 +1,5 @@
+import type { Choice, Question } from '../document';
 import type { AnswerMap } from './answers';
-import type { Choice, Question } from './document';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
 import { appendChoiceText } from './prompt-dom';
 

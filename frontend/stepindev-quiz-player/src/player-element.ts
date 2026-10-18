@@ -13,8 +13,8 @@ import {
   resolvePresentation,
   submittedStorageKey,
 } from './order';
+import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './player/render';
 import { quizCodeFromSrc, sessionSubmittedStorageKey } from './quiz-session-element';
-import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
 import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
 
 export class StepindevPlayerElement extends HTMLElement {

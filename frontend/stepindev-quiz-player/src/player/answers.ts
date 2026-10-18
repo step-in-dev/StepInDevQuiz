@@ -1,4 +1,4 @@
-import type { Question, TestDocument } from './document';
+import type { Question, TestDocument } from '../document';
 
 export type AnswerValue = string | string[];
 export type AnswerMap = Record<string, AnswerValue>;

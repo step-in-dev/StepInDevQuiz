@@ -1,3 +1,6 @@
+import { answerTextMaxLength } from '../attempt-limits';
+import type { Question, TestDocument } from '../document';
+import { identityPresentation, type Presentation, presentQuestions } from '../order';
 import {
   type AnswerMap,
   fieldName,
@@ -5,10 +8,7 @@ import {
   isChoiceSelected,
   mergeVisibleAnswer,
 } from './answers';
-import { answerTextMaxLength } from './attempt-limits';
-import type { Question, TestDocument } from './document';
 import { createMatches } from './match-question';
-import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
 import { appendChoiceText, createPrompt } from './prompt-dom';
 import { createSteps } from './step-reorder';

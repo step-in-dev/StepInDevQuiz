@@ -1,7 +1,7 @@
+import type { Choice, Question } from '../document';
+import { isPermutation } from '../order';
 import type { AnswerMap } from './answers';
-import type { Choice, Question } from './document';
 import { type GapHold, resolveGap } from './insertion-index';
-import { isPermutation } from './order';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
 import { appendChoiceText } from './prompt-dom';
 
