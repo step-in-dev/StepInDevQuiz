@@ -166,10 +166,10 @@
                                            Increment="1"
                                            ParsingNumberStyle="Integer"
                                            Width="110"
-                                           IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                                           IsVisible="{Binding IsTimeLimitInputEnabled}" />
                             <TextBlock Text="мин"
                                        VerticalAlignment="Center"
-                                       IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                                       IsVisible="{Binding IsTimeLimitInputEnabled}" />
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
