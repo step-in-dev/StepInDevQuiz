@@ -148,25 +148,30 @@
                              PlaceholderText="Название теста" />
                 </Grid>
                 <StackPanel Orientation="Horizontal"
-                            Spacing="16">
+                            Spacing="8">
                     <CheckBox Content="Свои настройки прохождения"
                               IsChecked="{Binding OverrideTakingSettings}" />
-                    <CheckBox Content="Собирать ФИО и результаты"
-                              IsChecked="{Binding CollectStudentInfo}"
-                              IsEnabled="{Binding OverrideTakingSettings}" />
-                    <CheckBox Content="Ограничить время"
-                              IsChecked="{Binding HasTimeLimit}"
-                              IsEnabled="{Binding OverrideTakingSettings}" />
-                    <NumericUpDown Value="{Binding TimeLimitMinutes}"
-                                   Minimum="1"
-                                   Maximum="60"
-                                   Increment="1"
-                                   ParsingNumberStyle="Integer"
-                                   Width="100"
-                                   IsEnabled="{Binding IsTimeLimitInputEnabled}" />
-                    <TextBlock Text="мин"
-                               VerticalAlignment="Center"
-                               IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8"
+                                IsVisible="{Binding OverrideTakingSettings}">
+                        <CheckBox Content="Собирать ФИО и результаты"
+                                  IsChecked="{Binding CollectStudentInfo}" />
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="4">
+                            <CheckBox Content="Ограничить время"
+                                      IsChecked="{Binding HasTimeLimit}" />
+                            <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                                           Minimum="1"
+                                           Maximum="60"
+                                           Increment="1"
+                                           ParsingNumberStyle="Integer"
+                                           Width="110"
+                                           IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                            <TextBlock Text="мин"
+                                       VerticalAlignment="Center"
+                                       IsEnabled="{Binding IsTimeLimitInputEnabled}" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </Border>
