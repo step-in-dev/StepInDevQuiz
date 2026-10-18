@@ -1346,9 +1346,9 @@ async function handleSubmit(
     const result = parseGradeResult(await response.json());
     status.textContent = `Результат: ${result.correct} из ${result.total}.`;
     onGrade(result);
-  } catch (error) {
+  } catch {
     status.classList.add('error');
-    status.textContent = error instanceof Error ? error.message : 'Не удалось отправить ответы.';
+    status.textContent = 'Не удалось отправить ответы.';
     submit.disabled = false;
   }
 }

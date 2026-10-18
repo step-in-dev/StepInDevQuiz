@@ -364,7 +364,7 @@ describe('stepindev-player submit', () => {
       await waitFor(
         () =>
           player.shadowRoot?.querySelector('.status.error')?.textContent ===
-          'Не удалось отправить ответы (500).',
+          'Не удалось отправить ответы.',
       );
       expect(submit.disabled).toBe(false);
     } finally {
