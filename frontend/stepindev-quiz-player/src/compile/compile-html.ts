@@ -1,5 +1,5 @@
-import { PLAYER_TAG, TEST_DOCUMENT_PLACEHOLDER, TEST_DOCUMENT_SCRIPT_ID } from './constants';
-import { serializeTestDocument, type TestDocument } from './document';
+import { PLAYER_TAG, TEST_DOCUMENT_PLACEHOLDER, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
+import { serializeTestDocument, type TestDocument } from '../document';
 import pageChrome from './page-chrome.css';
 
 /**

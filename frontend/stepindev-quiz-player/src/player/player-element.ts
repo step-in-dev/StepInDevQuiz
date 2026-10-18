@@ -3,8 +3,15 @@ import {
   PLAYER_TAG,
   TEST_DOCUMENT_PLACEHOLDER,
   TEST_DOCUMENT_SCRIPT_ID,
-} from './constants';
-import type { Question, TestDocument } from './document';
+} from '../constants';
+import type { Question, TestDocument } from '../document';
+import {
+  embeddedSessionSource,
+  httpSessionSource,
+  quizCodeFromSrc,
+  type SessionSource,
+  sessionSubmittedStorageKey,
+} from '../session-source';
 import {
   answersStorageKey,
   attemptStorageKey,
@@ -13,9 +20,7 @@ import {
   resolvePresentation,
   submittedStorageKey,
 } from './order';
-import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './player/render';
-import { quizCodeFromSrc, sessionSubmittedStorageKey } from './quiz-session-element';
-import { embeddedSessionSource, httpSessionSource, type SessionSource } from './session-source';
+import { type AnswerMap, type AnswerValue, renderError, renderPlayer } from './render';
 
 export class StepindevPlayerElement extends HTMLElement {
   static readonly observedAttributes = ['src', 'attempt-id', 'full-name'];

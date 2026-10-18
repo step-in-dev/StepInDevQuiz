@@ -1,4 +1,4 @@
-import type { Question, TestDocument } from './document';
+import type { Question, TestDocument } from '../document';
 
 export type RandomFn = () => number;
 

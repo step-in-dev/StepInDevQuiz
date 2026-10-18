@@ -3,7 +3,7 @@ import mixedJson from '../../fixtures/mixed-document.json';
 import sampleJson from '../../fixtures/sample-document.json';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
 import { parseTestDocument, type TestDocument } from '../document';
-import { identityPresentation, orderStorageKey } from '../order';
+import { identityPresentation, orderStorageKey } from '../player/order';
 
 export const sample = parseTestDocument(sampleJson);
 export const mixed = parseTestDocument(mixedJson);

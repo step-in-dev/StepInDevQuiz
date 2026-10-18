@@ -4,8 +4,7 @@ import {
   PLAYER_TAG,
   TEST_DOCUMENT_PLACEHOLDER,
   TEST_DOCUMENT_SCRIPT_ID,
-} from './constants';
-import { definePlayerElement, StepindevPlayerElement } from './player-element';
+} from '../constants';
 import {
   clearPlayerDom,
   mixed,
@@ -13,7 +12,8 @@ import {
   sample,
   seedOrder,
   waitFor,
-} from './test/player-harness';
+} from '../test/player-harness';
+import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
 definePlayerElement();
 

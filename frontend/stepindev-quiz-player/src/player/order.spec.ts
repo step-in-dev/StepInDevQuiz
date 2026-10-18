@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import matchingJson from '../fixtures/matching-document.json';
-import mixedJson from '../fixtures/mixed-document.json';
-import sampleJson from '../fixtures/sample-document.json';
-import { parseTestDocument, type TestDocument } from './document';
+import matchingJson from '../../fixtures/matching-document.json';
+import mixedJson from '../../fixtures/mixed-document.json';
+import sampleJson from '../../fixtures/sample-document.json';
+import { parseTestDocument, type TestDocument } from '../document';
 import {
   identityPresentation,
   isValidPresentation,

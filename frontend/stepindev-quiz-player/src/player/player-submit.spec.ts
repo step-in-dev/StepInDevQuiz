@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from './constants';
-import { definePlayerElement } from './player-element';
-import { sessionSubmittedStorageKey } from './quiz-session-element';
+import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
+import { sessionSubmittedStorageKey } from '../session-source';
 import {
   clearPlayerDom,
   firstSampleChoice,
@@ -13,7 +12,8 @@ import {
   seedOpenTextFirst,
   seedOrder,
   waitFor,
-} from './test/player-harness';
+} from '../test/player-harness';
+import { definePlayerElement } from './player-element';
 
 definePlayerElement();
 

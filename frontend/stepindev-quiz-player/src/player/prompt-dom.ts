@@ -1,4 +1,4 @@
-import { type PromptSegment, splitCodeFences } from '../code-fences';
+import { type PromptSegment, splitCodeFences } from './code-fences';
 
 export function createPrompt(ownerDocument: globalThis.Document, prompt: string): HTMLElement {
   const segments = splitCodeFences(prompt);

@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PLAYER_TAG, SESSION_TAG } from './constants';
-import { definePlayerElement } from './player-element';
+import { PLAYER_TAG, SESSION_TAG } from '../constants';
+import { definePlayerElement } from '../player/player-element';
+import { clearPlayerDom, sample, waitFor } from '../test/player-harness';
 import {
   defineQuizSessionElement,
   quizCodeFromSrc,
   StepindevQuizSessionElement,
   sessionSubmittedStorageKey,
 } from './quiz-session-element';
-import { clearPlayerDom, sample, waitFor } from './test/player-harness';
 
 definePlayerElement();
 defineQuizSessionElement();

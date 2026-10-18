@@ -1,6 +1,6 @@
-import { PLAYER_TAG, SESSION_TAG } from './constants';
+import { PLAYER_TAG, SESSION_TAG } from '../constants';
+import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
 import { clearGate, ensureHostBaseStyles, renderGateMessage, renderNameForm } from './gate-render';
-import { withAttemptId } from './session-source';
 
 type JsonBody = {
   error?: string;
@@ -274,17 +274,7 @@ export function defineQuizSessionElement(): void {
   }
 }
 
-export function quizCodeFromSrc(src: string): string | null {
-  const trimmed = src.replace(/\/$/, '');
-  const slash = trimmed.lastIndexOf('/');
-  const code = slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
-  return code.length > 0 ? code : null;
-}
-
-/** Per-tab flag so the session gate can lock after submit without loading the document. */
-export function sessionSubmittedStorageKey(code: string): string {
-  return `stepindev.submitted:${code}`;
-}
+export { quizCodeFromSrc, sessionSubmittedStorageKey };
 
 function storageGet(key: string): string | null {
   try {

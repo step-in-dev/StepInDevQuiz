@@ -65,4 +65,4 @@ corepack npm run build
 
 Teacher export (later, in Application) injects a published version into `player.template.html`. That is one-way.
 
-Start reading at `src/main.ts` (registers `<stepindev-player>` then `<stepindev-quiz-session>`) and `src/player-element.ts`.
+Start reading at `src/main.ts` (registers `<stepindev-player>` then `<stepindev-quiz-session>`) and `src/player/player-element.ts`.

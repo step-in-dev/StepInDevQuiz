@@ -1,4 +1,4 @@
-import { fullNameMaxLength } from './attempt-limits';
+import { fullNameMaxLength } from '../attempt-limits';
 import gateStyles from './shell.css';
 
 /** Always kept in the session shadow so the host stays a block box after the gate is cleared. */

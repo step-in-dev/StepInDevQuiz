@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { answerTextMaxLength } from './attempt-limits';
-import { answersStorageKey } from './order';
-import { definePlayerElement } from './player-element';
+import { answerTextMaxLength } from '../attempt-limits';
 import {
   clearPlayerDom,
   firstSampleChoice,
@@ -14,7 +12,9 @@ import {
   seedOpenTextFirst,
   seedOrder,
   waitFor,
-} from './test/player-harness';
+} from '../test/player-harness';
+import { answersStorageKey } from './order';
+import { definePlayerElement } from './player-element';
 
 definePlayerElement();
 

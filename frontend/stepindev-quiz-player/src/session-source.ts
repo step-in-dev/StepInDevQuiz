@@ -48,3 +48,15 @@ export function withAttemptId(url: string, attemptId: string | null): string {
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}attemptId=${encodeURIComponent(attemptId)}`;
 }
+
+export function quizCodeFromSrc(src: string): string | null {
+  const trimmed = src.replace(/\/$/, '');
+  const slash = trimmed.lastIndexOf('/');
+  const code = slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+  return code.length > 0 ? code : null;
+}
+
+/** Per-tab flag so the session gate can lock after submit without loading the document. */
+export function sessionSubmittedStorageKey(code: string): string {
+  return `stepindev.submitted:${code}`;
+}

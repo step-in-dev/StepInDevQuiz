@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import sampleJson from '../fixtures/sample-document.json';
+import sampleJson from '../../fixtures/sample-document.json';
+import { PLAYER_TAG, SESSION_TAG, TEST_DOCUMENT_PLACEHOLDER } from '../constants';
+import { parseTestDocument, serializeTestDocument, type TestDocument } from '../document';
 import { compileOfflineHtml, compilePlayerTemplate, injectTestDocument } from './compile-html';
-import { PLAYER_TAG, SESSION_TAG, TEST_DOCUMENT_PLACEHOLDER } from './constants';
-import { parseTestDocument, serializeTestDocument, type TestDocument } from './document';
 
 const sample = parseTestDocument(sampleJson);
 

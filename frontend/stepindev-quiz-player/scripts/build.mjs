@@ -35,7 +35,7 @@ await esbuild.build({
 
 await esbuild.build({
   absWorkingDir: root,
-  entryPoints: ['src/compile-html.ts'],
+  entryPoints: ['src/compile/compile-html.ts'],
   bundle: true,
   format: 'esm',
   platform: 'node',
@@ -60,8 +60,8 @@ const sampleDocument = JSON.parse(
 );
 writeFileSync(join(dist, 'sample.html'), compileOfflineHtml(playerScript, sampleDocument));
 
-copyFileSync(join(src, 'shell.css'), join(dist, 'shell.css'));
-copyFileSync(join(src, 'page-chrome.css'), join(dist, 'page-chrome.css'));
+copyFileSync(join(src, 'session/shell.css'), join(dist, 'shell.css'));
+copyFileSync(join(src, 'compile/page-chrome.css'), join(dist, 'page-chrome.css'));
 
 console.log(
   'Wrote dist/player.iife.js, dist/player.template.html, dist/sample.html, dist/shell.css, and dist/page-chrome.css',

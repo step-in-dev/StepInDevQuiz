@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { PLAYER_TAG } from './constants';
-import { parseTestDocument } from './document';
-import { answersStorageKey } from './order';
-import { definePlayerElement } from './player-element';
+import { PLAYER_TAG } from '../constants';
+import { parseTestDocument } from '../document';
 import {
   assignMatchingFromPool,
   clearPlayerDom,
@@ -18,7 +16,9 @@ import {
   stubMatchingRects,
   stubStackedRects,
   waitFor,
-} from './test/player-harness';
+} from '../test/player-harness';
+import { answersStorageKey } from './order';
+import { definePlayerElement } from './player-element';
 
 definePlayerElement();
 
