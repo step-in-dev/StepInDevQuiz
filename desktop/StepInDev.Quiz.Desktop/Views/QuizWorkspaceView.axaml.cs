@@ -122,6 +122,7 @@ public partial class QuizWorkspaceView : UserControl
 
         _activeDragTitle = quiz.DisplayTitle;
         _activeDragFolderId = quiz.FolderId;
+        RootDropZone.IsVisible = true;
         UpdateDragTooltip(quiz.DisplayTitle, string.Empty, forceMeasure: true);
         PositionDragTooltip(e.GetPosition(DragOverlayHost));
 
@@ -156,7 +157,7 @@ public partial class QuizWorkspaceView : UserControl
             return;
         }
 
-        var target = ResolveDropTarget(e.GetPosition(QuizTree));
+        var target = ResolveDropTarget(e);
         var allowed = target.FolderId != _activeDragFolderId;
         var subtitle = allowed
             ? target.DestinationLabel
@@ -183,13 +184,20 @@ public partial class QuizWorkspaceView : UserControl
             return;
         }
 
-        var target = ResolveDropTarget(e.GetPosition(QuizTree));
+        var target = ResolveDropTarget(e);
         await workspace.MoveQuizByDragAsync(quizId, target.FolderId);
     }
 
-    private DropTarget ResolveDropTarget(Point position)
+    private DropTarget ResolveDropTarget(DragEventArgs e)
     {
-        DropTarget? resolved = FindNodeAt(position) switch
+        if (RootDropZone.IsVisible && IsDragOver(RootDropZone, e))
+        {
+            var root = new DropTarget(null, "Переместить в корень");
+            _lastDropTarget = root;
+            return root;
+        }
+
+        DropTarget? resolved = FindNodeAt(e.GetPosition(QuizTree)) switch
         {
             FolderNodeViewModel folder => new DropTarget(
                 folder.Id,
@@ -207,6 +215,15 @@ public partial class QuizWorkspaceView : UserControl
         }
 
         return _lastDropTarget ?? new DropTarget(null, "Переместить в корень");
+    }
+
+    private static bool IsDragOver(Visual visual, DragEventArgs e)
+    {
+        var point = e.GetPosition(visual);
+        return point.X >= 0
+               && point.Y >= 0
+               && point.X <= visual.Bounds.Width
+               && point.Y <= visual.Bounds.Height;
     }
 
     private string FormatFolderDestination(Guid? folderId)
@@ -278,6 +295,7 @@ public partial class QuizWorkspaceView : UserControl
         _activeDragTitle = null;
         _activeDragFolderId = null;
         _lastDropTarget = null;
+        RootDropZone.IsVisible = false;
         HideDragTooltip();
     }
 
