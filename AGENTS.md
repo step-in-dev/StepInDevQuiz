@@ -11,6 +11,22 @@
 
 Prefer these over inventing architecture. Details live in code.
 
+## Draft integrity vs. quiz readiness
+
+Two separate layers — do not mix them:
+
+- **Draft integrity** (`Quiz.EnsureIntegrity` in `backend/StepInDev.Quiz.Domain/Quizzes/Quiz.cs`) runs when saving a draft: non-empty GUIDs, max questions/choices, and valid field combinations per `QuestionType`. Incomplete drafts are valid to save.
+- **Quiz readiness** (`QuizReadiness` in `backend/StepInDev.Quiz.Domain/Quizzes/QuizReadiness.cs`) decides whether a saved quiz can be taken by students: non-empty prompts, required choice/pair counts, selected correct answers, and so on. Do not put readiness rules into draft save validation.
+
+## Student player and .NET contract sync
+
+- `frontend/stepindev-quiz-player/src/attempt-limits.ts` is generated from `QuizAttemptLimits.cs` / `QuizLimits.cs`. After changing limits in C#, run `corepack npm run sync-limits` (or `corepack npm run build`, which runs it) in `frontend/stepindev-quiz-player`.
+- Rebuild the player (`corepack npm run build`) before running or testing host/desktop static asset serving so `player.iife.js`, `shell.css`, and `page-chrome.css` are up to date.
+
+## User-facing language and copy
+
+UI labels and domain/application validation messages are in Russian. Use consistent typography: «кавычки-ёлочки» and the em-dash —.
+
 ## EF insert conflicts
 
 Map duplicate-key races with catch `DbUpdateException` → existence check → app conflict. Do not sniff SQLite/Postgres error codes in shared Infrastructure.

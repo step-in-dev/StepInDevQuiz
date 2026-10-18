@@ -7,7 +7,7 @@ Cross-platform school knowledge-testing application.
 - Online application: `tests.stepindev.com` (future)
 - Local application: **StepInDev Quiz Desktop**
 
-This repository currently contains the solution structure for local classroom mode. Online mode comes later.
+Classroom mode (desktop teacher editor + in-process student host) is implemented. Online mode (Angular editor + cloud API) comes later; `stepindev-quiz-web` is currently a scaffold.
 
 ## Modes
 
@@ -21,24 +21,24 @@ Teacher editors are separate implementations (Avalonia on desktop, Angular on th
 
 ## Core features
 
-- Visual test editor
-- Published, immutable test versions
-- Classroom testing sessions
-- Online assignments with expiration settings
+- Visual test editor (desktop; five question types: single choice, multiple choice, open text, order, matching)
+- Folder organization for quizzes
+- Classroom testing sessions with attempt collection and results
+- Quiz package import/export and printable `.docx` export
+- Optional LLM-assisted quiz generation
 - Automatic answer recovery after disconnections
-- Attempt collection and results (classroom local collection; online assignments later)
-- Optional synchronization between local and cloud storage
 - One-way export of a published version to a self-contained HTML player (`file://`, hosted page, or iframe)
+- Published immutable versions, online assignments, and local↔cloud sync (later)
 
 ## Technologies
 
 | Layer | Stack |
 | --- | --- |
-| Teacher web | Angular 22, Reactive Forms, CDK, IndexedDB, optional PWA, OpenAPI-generated API client. Vitest for unit tests. |
+| Teacher web | Angular 22 scaffold for the upcoming online editor (Reactive Forms, CDK, IndexedDB, optional PWA, OpenAPI client planned). Vitest for unit tests. |
 | Student player | Vanilla TypeScript, custom element, esbuild classic IIFE. Vitest for unit tests. |
 | Backend | ASP.NET Core Web API (.NET 10), OpenAPI. Shared domain and application logic for local and cloud. |
-| Desktop | Avalonia 12 app with the teacher editor (later) and an in-process Kestrel host for students. |
-| Persistence | EF Core 10. SQLite locally, PostgreSQL when hosted. |
+| Desktop | Avalonia 12 teacher editor and in-process Kestrel host for students. |
+| Persistence | EF Core 10. SQLite locally (`Infrastructure`), PostgreSQL when hosted (`Infrastructure.PostgreSql`). |
 | .NET tests | NUnit 4.6 |
 
 ## Architecture
@@ -88,18 +88,21 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 │   ├── StepInDev.Quiz.Application/
 │   ├── StepInDev.Quiz.Domain/
 │   ├── StepInDev.Quiz.Hosting/
-│   └── StepInDev.Quiz.Infrastructure/
+│   ├── StepInDev.Quiz.Infrastructure/
+│   └── StepInDev.Quiz.Infrastructure.PostgreSql/
 │
 ├── frontend/
-│   ├── stepindev-quiz-web/       Angular teacher editor
+│   ├── stepindev-quiz-web/       Angular teacher editor (scaffold)
 │   └── stepindev-quiz-player/    student player (TypeScript → IIFE)
 │
 ├── desktop/
-│   └── StepInDev.Quiz.Desktop/
+│   ├── StepInDev.Quiz.Desktop/
+│   └── publish.sh
 │
 ├── tests/
 │   ├── StepInDev.Quiz.Application.Tests/
-│   └── StepInDev.Quiz.Api.Tests/
+│   ├── StepInDev.Quiz.Api.Tests/
+│   └── StepInDev.Quiz.Desktop.Tests/
 │
 ├── StepInDev.Quiz.sln
 └── README.md
@@ -109,14 +112,16 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 | --- | --- |
 | `StepInDev.Quiz.Domain` | Entities and domain rules |
 | `StepInDev.Quiz.Application` | Use cases, independent of storage and UI (including HTML export later) |
-| `StepInDev.Quiz.Infrastructure` | EF Core, SQLite / PostgreSQL |
+| `StepInDev.Quiz.Infrastructure` | EF Core shared model and SQLite |
+| `StepInDev.Quiz.Infrastructure.PostgreSql` | PostgreSQL EF Core context and migrations for cloud hosting |
 | `StepInDev.Quiz.Hosting` | Shared Kestrel composition (desktop and cloud) |
 | `StepInDev.Quiz.Api` | Cloud HTTP entry point; serves the player in production |
-| `stepindev-quiz-web` | Online teacher editor |
+| `stepindev-quiz-web` | Online teacher editor (scaffold) |
 | `stepindev-quiz-player` | Student take-test UI; compiled into exported HTML |
 | `StepInDev.Quiz.Desktop` | Classroom teacher app; hosts Kestrel in-process |
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
 | `StepInDev.Quiz.Api.Tests` | NUnit HTTP/host integration tests |
+| `StepInDev.Quiz.Desktop.Tests` | NUnit tests for the Avalonia desktop app and view models |
 
 Package intent: [`frontend/stepindev-quiz-web/README.md`](frontend/stepindev-quiz-web/README.md), [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
 
@@ -135,7 +140,7 @@ dotnet build StepInDev.Quiz.sln
 dotnet test StepInDev.Quiz.sln
 ```
 
-Teacher editor (Angular):
+Teacher editor (Angular scaffold):
 
 ```bash
 cd frontend/stepindev-quiz-web
@@ -158,6 +163,12 @@ Desktop (classroom host):
 
 ```bash
 dotnet run --project desktop/StepInDev.Quiz.Desktop
+```
+
+Publish self-contained desktop archives (`linux-x64` and `win-x64`; builds and bundles the student player):
+
+```bash
+./desktop/publish.sh
 ```
 
 API (cloud / local HTTP):
