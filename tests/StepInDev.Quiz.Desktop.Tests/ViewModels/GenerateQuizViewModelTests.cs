@@ -107,6 +107,162 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
     }
 
+    [Test]
+    public async Task RequestCloseAsync_WhenIdle_SavesPreferencesAndCloses()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.SelectedDifficultyOption = host.ViewModel.DifficultyOptions
+            .First(option => option.Value == QuizGenerationDifficulty.Challenge);
+        host.ViewModel.QuestionCount = 8;
+        host.ViewModel.AssignPoints = false;
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(8));
+        Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+    }
+
+    [Test]
+    public async Task CancelCommand_WhenIdle_SavesPreferencesAndCloses()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.IncludeMultipleChoice = false;
+
+        await host.ViewModel.CancelCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(
+            host.Preferences.Stored.QuestionTypes.HasFlag(QuizGenerationQuestionTypes.MultipleChoice),
+            Is.False);
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhenSaveFails_DoesNotClose()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.Preferences.SaveException = new IOException("disk full");
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhileRemembering_IgnoresSecondClose()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        var saveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Preferences.BeforeSaveAsync = async () =>
+        {
+            saveStarted.TrySetResult();
+            await allowSave.Task;
+        };
+
+        var first = host.ViewModel.RequestCloseAsync();
+        await saveStarted.Task;
+        await host.ViewModel.RequestCloseAsync();
+        allowSave.TrySetResult();
+        await first;
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.GenerateOverride = async (_, _, cancellationToken) =>
+        {
+            generateStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+
+        var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
+        await generateStarted.Task;
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+
+        await generate;
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task Generate_WhenCancelled_AndSaveFails_KeepsDialogOpen()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        host.Preferences.SaveException = new IOException("disk full");
+        var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.GenerateOverride = async (_, _, cancellationToken) =>
+        {
+            generateStarted.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+
+        var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
+        await generateStarted.Task;
+        await host.ViewModel.RequestCloseAsync();
+        await generate;
+
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+    }
+
+    [Test]
+    public async Task Generate_WhenSucceeds_SavesPreferencesAndCloses()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        host.ViewModel.QuestionCount = 6;
+        host.ViewModel.AssignPoints = false;
+        host.ViewModel.GenerateOverride = (_, _, _) => Task.CompletedTask;
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
+        Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+    }
+
     private sealed class GenerateQuizTestHost : IDisposable
     {
         private readonly ServiceProvider _provider;

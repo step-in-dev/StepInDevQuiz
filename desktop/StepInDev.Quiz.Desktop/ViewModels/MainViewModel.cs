@@ -220,8 +220,34 @@ public partial class MainViewModel : ViewModelBase
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
+        window.Closing += (_, e) =>
+        {
+            if (viewModel.AllowClose)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            RequestGenerateQuizClose(viewModel);
+        };
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
+    }
+
+    private static void RequestGenerateQuizClose(GenerateQuizViewModel viewModel)
+    {
+        // Closing must cancel synchronously; finish remember-then-close without an async void handler.
+        viewModel.RequestCloseAsync().ContinueWith(
+            static task =>
+            {
+                if (task.Exception is not null)
+                {
+                    System.Diagnostics.Trace.WriteLine(task.Exception);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
     }
 
     public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)

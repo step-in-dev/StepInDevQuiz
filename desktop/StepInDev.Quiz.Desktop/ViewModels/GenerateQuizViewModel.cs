@@ -11,6 +11,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private CancellationTokenSource? _generateCts;
+    private bool _closeInProgress;
 
     public GenerateQuizViewModel(MainViewModel shell)
     {
@@ -23,6 +24,10 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public Func<Task<string?>>? PickFolderAsync { get; set; }
 
     public Func<Task>? ShowSettingsAsync { get; set; }
+
+    internal bool AllowClose { get; private set; }
+
+    internal Func<QuizGenerationRequest, IProgress<LlmToolActivity>?, CancellationToken, Task>? GenerateOverride { get; set; }
 
     public async Task LoadAsync()
     {
@@ -153,24 +158,27 @@ public partial class GenerateQuizViewModel : ViewModelBase
         var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
         try
         {
-            await _shell.GenerateQuizAndOpenAsync(
-                new QuizGenerationRequest(
-                    Prompt,
-                    (int)QuestionCount,
-                    SelectedDifficultyOption.Value,
-                    SelectedQuestionTypes(),
-                    string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim(),
-                    AssignPoints),
-                toolProgress,
-                cts.Token);
-            if (await RememberPreferencesAsync())
+            var request = new QuizGenerationRequest(
+                Prompt,
+                (int)QuestionCount,
+                SelectedDifficultyOption.Value,
+                SelectedQuestionTypes(),
+                string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim(),
+                AssignPoints);
+            if (GenerateOverride is not null)
             {
-                CloseRequested?.Invoke();
+                await GenerateOverride(request, toolProgress, cts.Token);
             }
+            else
+            {
+                await _shell.GenerateQuizAndOpenAsync(request, toolProgress, cts.Token);
+            }
+
+            await CloseAfterRememberingAsync();
         }
         catch (OperationCanceledException)
         {
-            CloseRequested?.Invoke();
+            await CloseAfterRememberingAsync();
         }
         catch (Exception ex)
         {
@@ -257,17 +265,55 @@ public partial class GenerateQuizViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Cancel()
+    private Task Cancel() => RequestCloseAsync();
+
+    public async Task RequestCloseAsync()
     {
-        if (!IsBusy)
+        if (AllowClose || _closeInProgress)
         {
-            CloseRequested?.Invoke();
             return;
         }
 
-        SetStatus("Отмена…");
-        CurrentToolCall = string.Empty;
-        _generateCts?.Cancel();
+        if (IsBusy)
+        {
+            SetStatus("Отмена…");
+            CurrentToolCall = string.Empty;
+            if (_generateCts is not null)
+            {
+                await _generateCts.CancelAsync();
+            }
+
+            return;
+        }
+
+        await CloseAfterRememberingAsync();
+    }
+
+    private async Task CloseAfterRememberingAsync()
+    {
+        if (AllowClose || _closeInProgress)
+        {
+            return;
+        }
+
+        _closeInProgress = true;
+        try
+        {
+            if (!await RememberPreferencesAsync())
+            {
+                return;
+            }
+
+            AllowClose = true;
+            CloseRequested?.Invoke();
+        }
+        finally
+        {
+            if (!AllowClose)
+            {
+                _closeInProgress = false;
+            }
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSettings))]
