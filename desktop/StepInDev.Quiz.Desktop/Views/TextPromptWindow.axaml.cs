@@ -8,6 +8,7 @@ public partial class TextPromptWindow : Window
     public TextPromptWindow()
     {
         InitializeComponent();
+        InputBox.TextChanged += OnInputTextChanged;
     }
 
     public required string Message { get; init; }
@@ -22,9 +23,15 @@ public partial class TextPromptWindow : Window
     {
         base.OnOpened(e);
         DataContext = this;
+        UpdateOkEnabled();
         InputBox.Focus();
         InputBox.SelectAll();
     }
+
+    private void OnInputTextChanged(object? sender, TextChangedEventArgs e) => UpdateOkEnabled();
+
+    private void UpdateOkEnabled() =>
+        OkButton.IsEnabled = !string.IsNullOrWhiteSpace(InputBox.Text);
 
     private void OnOkClick(object? sender, RoutedEventArgs e)
     {
