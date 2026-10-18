@@ -15,7 +15,8 @@ public sealed record QuizAttemptSummary(
     DateTimeOffset OpenedAt,
     DateTimeOffset? SubmittedAt,
     int? Correct,
-    int? Total);
+    int? Total,
+    int? FocusLossCount = null);
 
 public sealed record QuizAttemptDetail(
     Guid Id,

@@ -29,6 +29,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<int?>("Correct")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("FocusLossCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasColumnType("TEXT");

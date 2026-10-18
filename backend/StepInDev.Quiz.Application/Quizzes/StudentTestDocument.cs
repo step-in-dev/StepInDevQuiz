@@ -18,7 +18,8 @@ public sealed record StudentChoice(string Id, string Text);
 public sealed record QuizSubmission(
     IReadOnlyList<SubmittedAnswer> Answers,
     Guid? AttemptId = null,
-    string? FullName = null);
+    string? FullName = null,
+    int? FocusLossCount = null);
 
 public sealed record SubmittedAnswer(Guid QuestionId, IReadOnlyList<Guid>? ChoiceIds, string? Text);
 

@@ -51,12 +51,14 @@ describe('stepindev-player submit', () => {
         expect(url).toBe('/api/quizzes/sample/submit');
         const body = JSON.parse(String(init.body)) as {
           answers: Array<{ questionId: string; choiceIds?: string[] }>;
+          focusLossCount?: number;
         };
         expect(body.answers.map((answer) => answer.questionId)).toEqual([
           firstSampleQuestion.id,
           secondSampleQuestion.id,
         ]);
         expect(body.answers[0]?.choiceIds).toEqual([firstSampleChoice.id]);
+        expect(body.focusLossCount).toBe(0);
         return new Response(
           JSON.stringify({
             correct: 1,
@@ -185,10 +187,13 @@ describe('stepindev-player submit', () => {
         const body = JSON.parse(String(init.body)) as {
           attemptId?: string;
           fullName?: string;
+          focusLossCount?: number;
           answers: unknown[];
         };
         expect(body.attemptId).toBe(attemptId);
         expect(body.fullName).toBe(fullName);
+        expect(typeof body.focusLossCount).toBe('number');
+        expect(body.focusLossCount).toBeGreaterThanOrEqual(0);
         return new Response(
           JSON.stringify({
             correct: 0,

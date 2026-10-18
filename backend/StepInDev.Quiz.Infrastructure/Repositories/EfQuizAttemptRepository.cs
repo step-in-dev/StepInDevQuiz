@@ -60,7 +60,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                 attempt.OpenedAt,
                 attempt.SubmittedAt,
                 attempt.Correct,
-                attempt.Total))
+                attempt.Total,
+                attempt.FocusLossCount))
             .ToListAsync(cancellationToken);
         return rows
             .OrderByDescending(attempt => attempt.OpenedAt)

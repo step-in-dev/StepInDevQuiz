@@ -34,6 +34,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.Property<int?>("Correct")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("FocusLossCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasColumnType("text");

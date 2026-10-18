@@ -391,6 +391,125 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task Grade_PersistsFocusLossCount()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.Grade(
+            draft.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId,
+                FocusLossCount: 3));
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].FocusLossCount, Is.EqualTo(3));
+
+        var detail = await attemptService.GetDetail(created.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Contain("\"focusLossCount\":3"));
+    }
+
+    [Test]
+    public async Task Grade_RejectsNegativeFocusLossCount()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.Grade(
+                draft.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(questionId, null, "Paris")],
+                    created.AttemptId,
+                    FocusLossCount: -1)));
+    }
+
+    [Test]
+    public async Task Grade_ClampsFocusLossCountToMax()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var drafts = new QuizDraftService(quizzes, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var draft = await drafts.GetById(quizId);
+        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.Grade(
+            draft.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId,
+                FocusLossCount: QuizAttemptLimits.MaxFocusLossCount + 50));
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].FocusLossCount, Is.EqualTo(QuizAttemptLimits.MaxFocusLossCount));
+    }
+
+    [Test]
     public async Task SubmitTwice_ThrowsConflict()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));

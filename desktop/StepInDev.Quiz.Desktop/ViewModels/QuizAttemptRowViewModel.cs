@@ -32,6 +32,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         SubmittedAt = summary.SubmittedAt;
         Correct = summary.Correct;
         Total = summary.Total;
+        FocusLossCount = summary.FocusLossCount;
         _loadDetail = loadDetail;
         DetailText = string.Empty;
     }
@@ -50,6 +51,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public int? Total { get; }
 
+    public int? FocusLossCount { get; }
+
     [ObservableProperty]
     public partial string DetailText { get; set; }
 
@@ -62,7 +65,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             && OpenedAt == summary.OpenedAt
             && SubmittedAt == summary.SubmittedAt
             && Correct == summary.Correct
-            && Total == summary.Total;
+            && Total == summary.Total
+            && FocusLossCount == summary.FocusLossCount;
     }
 
     public string StatusText =>
@@ -89,6 +93,11 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public string PercentageText =>
         Percentage is int pct ? $"{pct}%" : "—";
+
+    public string FocusLossText =>
+        FocusLossCount is int count
+            ? count.ToString(CultureInfo.CurrentCulture)
+            : "—";
 
     public string DisplayTimeText =>
         (SubmittedAt ?? OpenedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);

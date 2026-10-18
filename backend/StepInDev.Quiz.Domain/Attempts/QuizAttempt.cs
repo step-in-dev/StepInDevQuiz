@@ -2,6 +2,8 @@ namespace StepInDev.Quiz.Domain.Attempts;
 
 public sealed class QuizAttempt
 {
+    public const int MaxFocusLossCount = 10_000;
+
     private QuizAttempt()
     {
     }
@@ -21,6 +23,8 @@ public sealed class QuizAttempt
     public int? Correct { get; private set; }
 
     public int? Total { get; private set; }
+
+    public int? FocusLossCount { get; private set; }
 
     public string? AnswersJson { get; private set; }
 
@@ -52,7 +56,8 @@ public sealed class QuizAttempt
         string answersJson,
         string gradeJson,
         string quizSnapshotJson,
-        DateTimeOffset submittedAt)
+        DateTimeOffset submittedAt,
+        int? focusLossCount = null)
     {
         if (Status != QuizAttemptStatus.Opened)
         {
@@ -68,10 +73,18 @@ public sealed class QuizAttempt
             throw new ArgumentOutOfRangeException(nameof(correct));
         }
 
+        if (focusLossCount is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(focusLossCount));
+        }
+
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = submittedAt;
         Correct = correct;
         Total = total;
+        FocusLossCount = focusLossCount is int value
+            ? Math.Min(value, MaxFocusLossCount)
+            : null;
         AnswersJson = answersJson;
         GradeJson = gradeJson;
         QuizSnapshotJson = quizSnapshotJson;

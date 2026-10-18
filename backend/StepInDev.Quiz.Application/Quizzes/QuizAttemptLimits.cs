@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -13,4 +14,6 @@ public static class QuizAttemptLimits
     public const int MaxChoicesPerQuestion = QuizLimits.MaxChoicesPerQuestion;
 
     public const int MaxMatchingPairs = QuizLimits.MaxMatchingPairs;
+
+    public const int MaxFocusLossCount = QuizAttempt.MaxFocusLossCount;
 }

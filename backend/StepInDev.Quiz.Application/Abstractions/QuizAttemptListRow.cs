@@ -9,4 +9,5 @@ public sealed record QuizAttemptListRow(
     DateTimeOffset OpenedAt,
     DateTimeOffset? SubmittedAt,
     int? Correct,
-    int? Total);
+    int? Total,
+    int? FocusLossCount = null);

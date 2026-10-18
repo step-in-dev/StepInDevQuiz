@@ -101,6 +101,7 @@ export async function handleSubmit(
   submitUrl: string | null,
   attemptId: string | null,
   fullName: string | null,
+  focusLossCount: number,
   onGrade: () => void,
   onAlreadySubmitted: () => void,
 ): Promise<void> {
@@ -127,7 +128,7 @@ export async function handleSubmit(
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(toSubmission(document, answers, attemptId, fullName)),
+      body: JSON.stringify(toSubmission(document, answers, attemptId, fullName, focusLossCount)),
     });
 
     if (response.status === 409) {
@@ -150,13 +151,24 @@ export async function handleSubmit(
   }
 }
 
-function toSubmission(
+export function toSubmission(
   document: TestDocument,
   answers: AnswerMap,
   attemptId: string | null,
   fullName: string | null,
-): { answers: unknown[]; attemptId?: string; fullName?: string } {
-  const payload: { answers: unknown[]; attemptId?: string; fullName?: string } = {
+  focusLossCount: number,
+): {
+  answers: unknown[];
+  attemptId?: string;
+  fullName?: string;
+  focusLossCount: number;
+} {
+  const payload: {
+    answers: unknown[];
+    attemptId?: string;
+    fullName?: string;
+    focusLossCount: number;
+  } = {
     answers: document.questions.map((question) => {
       const value = answers[question.id];
       if (question.type === 'open-text') {
@@ -171,6 +183,7 @@ function toSubmission(
         question.type === 'matching' ? rawIds.filter((id) => id.length > 0) : rawIds;
       return { questionId: question.id, choiceIds };
     }),
+    focusLossCount: Math.max(0, Math.floor(focusLossCount)),
   };
 
   if (attemptId) {

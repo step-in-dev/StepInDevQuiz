@@ -7,6 +7,7 @@ import {
   isChoiceSelected,
   mergeVisibleAnswer,
 } from './answers';
+import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
 import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
@@ -67,6 +68,7 @@ export function renderPlayer(
   let submitted = alreadySubmitted;
   let locked = false;
   let timerId: ReturnType<typeof setInterval> | null = null;
+  const focusLoss = submitted ? null : createFocusLossTracker({ attemptId });
 
   const progressHeader = root.ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
@@ -180,8 +182,11 @@ export function renderPlayer(
       submitUrl,
       attemptId,
       fullName,
+      focusLoss?.getCount() ?? 0,
       () => {
         submitted = true;
+        clearFocusLossStorage(attemptId ?? null);
+        focusLoss?.dispose();
         progressHeader.hidden = true;
         questionHost.hidden = true;
         actions.hidden = true;
@@ -189,6 +194,8 @@ export function renderPlayer(
       },
       () => {
         submitted = true;
+        clearFocusLossStorage(attemptId ?? null);
+        focusLoss?.dispose();
         submit.disabled = true;
         onSubmitted?.();
       },
@@ -301,6 +308,7 @@ export function renderPlayer(
   return {
     dispose: () => {
       stopTimer();
+      focusLoss?.dispose();
     },
   };
 }

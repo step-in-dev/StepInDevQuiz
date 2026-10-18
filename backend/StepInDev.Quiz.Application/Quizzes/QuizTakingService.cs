@@ -149,7 +149,26 @@ public sealed class QuizTakingService : IQuizTakingService
             normalized.Add(new SubmittedAnswer(answer.QuestionId, answer.ChoiceIds, text));
         }
 
-        return new QuizSubmission(normalized, submission.AttemptId, submission.FullName);
+        return new QuizSubmission(
+            normalized,
+            submission.AttemptId,
+            submission.FullName,
+            NormalizeFocusLossCount(submission.FocusLossCount));
+    }
+
+    private static int? NormalizeFocusLossCount(int? focusLossCount)
+    {
+        if (focusLossCount is null)
+        {
+            return null;
+        }
+
+        if (focusLossCount < 0)
+        {
+            throw new QuizAttemptInvalidException("Число уходов с страницы не может быть отрицательным.");
+        }
+
+        return Math.Min(focusLossCount.Value, QuizAttemptLimits.MaxFocusLossCount);
     }
 
     private static void EnsureSubmissionShape(QuizSubmission submission)

@@ -78,7 +78,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.OpenedAt,
                 attempt.SubmittedAt,
                 attempt.Correct,
-                attempt.Total))
+                attempt.Total,
+                attempt.FocusLossCount))
             .ToList();
     }
 
@@ -185,7 +186,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 answersJson,
                 gradeJson,
                 snapshotJson,
-                submittedAt);
+                submittedAt,
+                submission.FocusLossCount);
             await _attempts.SaveChanges(cancellationToken);
             return;
         }
@@ -210,7 +212,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
             answersJson,
             gradeJson,
             snapshotJson,
-            submittedAt);
+            submittedAt,
+            submission.FocusLossCount);
         await _attempts.Add(recreated, cancellationToken);
     }
 

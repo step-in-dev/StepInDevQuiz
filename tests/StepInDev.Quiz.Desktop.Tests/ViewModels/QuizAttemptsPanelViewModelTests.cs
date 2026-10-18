@@ -40,6 +40,49 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public void FocusLossText_WithoutCount_ShowsEmDash()
+    {
+        var row = CreateRow("Alice");
+
+        Assert.That(row.FocusLossText, Is.EqualTo("—"));
+        Assert.That(row.FocusLossCount, Is.Null);
+    }
+
+    [Test]
+    public void FocusLossText_WithCount_ShowsNumber()
+    {
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            Correct: 1,
+            Total: 1,
+            FocusLossCount: 4));
+
+        Assert.That(row.FocusLossText, Is.EqualTo("4"));
+        Assert.That(row.FocusLossCount, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void FocusLossText_WithZero_ShowsZeroNotEmDash()
+    {
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            Correct: 1,
+            Total: 1,
+            FocusLossCount: 0));
+
+        Assert.That(row.FocusLossText, Is.EqualTo("0"));
+        Assert.That(row.FocusLossCount, Is.EqualTo(0));
+    }
+
+    [Test]
     public void ScoreAndPercentage_ZeroTotal_ShowScoreButNoPercentage()
     {
         var row = CreateSubmittedRow(0, 0);

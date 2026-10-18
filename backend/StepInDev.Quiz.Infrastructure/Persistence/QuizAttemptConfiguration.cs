@@ -17,6 +17,7 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.Property(attempt => attempt.SubmittedAt);
         builder.Property(attempt => attempt.Correct);
         builder.Property(attempt => attempt.Total);
+        builder.Property(attempt => attempt.FocusLossCount);
         builder.Property(attempt => attempt.AnswersJson);
         builder.Property(attempt => attempt.GradeJson);
         builder.Property(attempt => attempt.QuizSnapshotJson);

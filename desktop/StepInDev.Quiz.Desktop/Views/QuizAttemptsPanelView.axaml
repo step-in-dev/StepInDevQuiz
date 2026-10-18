@@ -27,7 +27,7 @@
                         BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="0,0,0,1"
                         Margin="0,0,0,4">
-                    <Grid ColumnDefinitions="*,110,80,75,140,Auto"
+                    <Grid ColumnDefinitions="*,110,80,75,60,140,Auto"
                           ColumnSpacing="12">
                         <TextBlock Text="ФИО"
                                    FontSize="12"
@@ -51,12 +51,19 @@
                                    Opacity="0.65"
                                    HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="4"
+                                   Text="Уходы"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.65"
+                                   HorizontalAlignment="Right"
+                                   ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
+                        <TextBlock Grid.Column="5"
                                    Text="Время"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Opacity="0.65"
                                    HorizontalAlignment="Right" />
-                        <Panel Grid.Column="5"
+                        <Panel Grid.Column="6"
                                Width="32" />
                     </Grid>
                 </Border>
@@ -75,7 +82,7 @@
                                             <Border Classes="attempt-row"
                                                     Classes.expandable="{Binding CanExpand}"
                                                     Tapped="OnAttemptRowTapped">
-                                                <Grid ColumnDefinitions="*,110,80,75,140"
+                                                <Grid ColumnDefinitions="*,110,80,75,60,140"
                                                       ColumnSpacing="12">
                                                     <Grid ColumnDefinitions="16,*"
                                                           ColumnSpacing="6">
@@ -115,6 +122,12 @@
                                                                HorizontalAlignment="Right"
                                                                FontWeight="SemiBold" />
                                                     <TextBlock Grid.Column="4"
+                                                               Text="{Binding FocusLossText}"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"
+                                                               Opacity="0.8"
+                                                               ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
+                                                    <TextBlock Grid.Column="5"
                                                                Text="{Binding DisplayTimeText}"
                                                                VerticalAlignment="Center"
                                                                HorizontalAlignment="Right"
