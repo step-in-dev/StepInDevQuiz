@@ -208,7 +208,7 @@ describe('stepindev-quiz-session', () => {
       await waitFor(
         () =>
           session.shadowRoot?.querySelector('.status')?.textContent ===
-          'Вы уже отправили ответы по этой попытке.',
+          'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.',
       );
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
       expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBe('1');
@@ -362,7 +362,7 @@ describe('stepindev-quiz-session', () => {
       await waitFor(
         () =>
           session.shadowRoot?.querySelector('.status')?.textContent ===
-          'Вы уже отправили ответы по этой попытке.',
+          'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.',
       );
       expect(createPosts).toBe(0);
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();

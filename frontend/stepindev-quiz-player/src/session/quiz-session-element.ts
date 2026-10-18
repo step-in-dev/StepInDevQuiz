@@ -2,6 +2,10 @@ import { PLAYER_TAG, SESSION_TAG } from '../constants';
 import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
 import { clearGate, ensureHostBaseStyles, renderGateMessage, renderNameForm } from './gate-render';
 
+/** Session gate only — attempt state is per-tab (sessionStorage). */
+const ALREADY_SUBMITTED_GATE_MESSAGE =
+  'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.';
+
 type JsonBody = {
   error?: string;
   issues?: unknown;
@@ -212,7 +216,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
 
       if (response.status === 409) {
         storageSet(submittedKey, '1');
-        renderGateMessage(this.#shadow, 'Вы уже отправили ответы по этой попытке.', false);
+        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
         return;
       }
 
@@ -240,7 +244,7 @@ export class StepindevQuizSessionElement extends HTMLElement {
       // Attempt gone (e.g. teacher deleted): lock finished tabs; recover open ones.
       storageRemove(attemptKey);
       if (storageGet(submittedKey) === '1') {
-        renderGateMessage(this.#shadow, 'Вы уже отправили ответы по этой попытке.', false);
+        renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
         return;
       }
 
