@@ -35,12 +35,9 @@ public static class QuizCode
             return null;
         }
 
-        foreach (var character in normalized)
+        if (normalized.Any(character => !Alphabet.Contains(character)))
         {
-            if (!Alphabet.Contains(character))
-            {
-                return null;
-            }
+            return null;
         }
 
         return normalized;
