@@ -80,4 +80,41 @@ public sealed class QuizWorkspaceViewModelTests
         Assert.That(host.Workspace.SelectedEditor!.IsQuestionsTabSelected, Is.True);
         Assert.That(host.Workspace.SelectedEditor.Id, Is.Not.EqualTo(host.Editor.Id));
     }
+
+    [Test]
+    public async Task NewQuiz_AfterStaleDeletedFolderSelection_CreatesAtRoot()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
+        host.Workspace.SetSelectedNodes([staleFolder]);
+        host.Workspace.SelectedNode = null;
+
+        await host.Workspace.LoadAsync();
+        await host.Workspace.NewQuizCommand.ExecuteAsync(null);
+
+        Assert.That(host.Workspace.Status, Is.EqualTo(string.Empty));
+        Assert.That(host.Workspace.SelectedEditor, Is.Not.Null);
+        Assert.That(host.Workspace.GetTargetFolderId(), Is.Null);
+    }
+
+    [Test]
+    public void ResolveTargetFolderId_IgnoresSelectedNodesNotInTree()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
+        host.Workspace.SetSelectedNodes([staleFolder]);
+
+        Assert.That(host.Workspace.GetTargetFolderId(), Is.Null);
+    }
+
+    [Test]
+    public void ResolveTargetFolderId_UsesFolderStillPresentInTree()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var folder = new FolderNodeViewModel(Guid.NewGuid(), "Папка");
+        host.Workspace.TreeRoots.Add(folder);
+        host.Workspace.SetSelectedNodes([folder]);
+
+        Assert.That(host.Workspace.GetTargetFolderId(), Is.EqualTo(folder.Id));
+    }
 }

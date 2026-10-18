@@ -429,6 +429,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             try
             {
                 SelectedNode = null;
+                SetSelectedNodes([]);
             }
             finally
             {
@@ -750,8 +751,13 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         var selectedSet = selected.ToHashSet();
         var lowest = EnumerateTreeNodesInDisplayOrder()
-            .LastOrDefault(selectedSet.Contains)
-            ?? selected[^1];
+            .LastOrDefault(selectedSet.Contains);
+
+        // Ignore stale selection left over after tree rebuild/delete (nodes no longer in TreeRoots).
+        if (lowest is null)
+        {
+            return null;
+        }
 
         return lowest switch
         {
@@ -825,42 +831,29 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
                 TreeRoots.Add(root);
             }
 
+            // Tree rebuild replaces node instances; keep SelectedNodes in sync so create/generate
+            // cannot target a folder/quiz that no longer exists (e.g. after deleting the only folder).
+            ViewModelBase? target = null;
             if (selectQuizId is Guid quizId)
             {
-                SelectNodeForQuiz(quizId);
+                target = FindQuizNode(quizId);
+                if (target is QuizNodeViewModel quiz && quiz.FolderId is Guid parentFolderId)
+                {
+                    var folder = TreeRoots.OfType<FolderNodeViewModel>()
+                        .FirstOrDefault(item => item.Id == parentFolderId);
+                    if (folder is not null)
+                    {
+                        folder.IsExpanded = true;
+                    }
+                }
             }
             else if (selectFolderId is Guid folderId && folderNodes.TryGetValue(folderId, out var folderNode))
             {
-                SelectedNode = folderNode;
+                target = folderNode;
             }
-        }
-        finally
-        {
-            _suppressSelectionHandler = false;
-        }
-    }
 
-    private void SelectNodeForQuiz(Guid quizId)
-    {
-        var node = FindQuizNode(quizId);
-        if (node is null)
-        {
-            return;
-        }
-
-        if (node.FolderId is Guid folderId)
-        {
-            var folder = TreeRoots.OfType<FolderNodeViewModel>().FirstOrDefault(item => item.Id == folderId);
-            if (folder is not null)
-            {
-                folder.IsExpanded = true;
-            }
-        }
-
-        _suppressSelectionHandler = true;
-        try
-        {
-            SelectedNode = node;
+            SelectedNode = target;
+            SetSelectedNodes(target is null ? [] : [target]);
         }
         finally
         {
