@@ -79,20 +79,18 @@ export class StepindevPlayerElement extends HTMLElement {
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
       const alreadySubmitted = readSubmitted(document);
-      renderPlayer(
-        this.#shadow,
-        document,
+      renderPlayer(this.#shadow, document, {
         answers,
-        (next) => {
+        onAnswersChange: (next) => {
           writeStoredAnswers(storageKey, document, next);
         },
         submitUrl,
         presentation,
         attemptId,
         alreadySubmitted,
-        () => writeSubmitted(document, src),
+        onSubmitted: () => writeSubmitted(document, src),
         fullName,
-      );
+      });
       notifyEmbedHeight(this);
     } catch (error) {
       if (bootId !== this.#bootId) {

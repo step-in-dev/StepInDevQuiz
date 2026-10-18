@@ -1,0 +1,221 @@
+import type { Question, TestDocument } from './document';
+
+export type AnswerValue = string | string[];
+export type AnswerMap = Record<string, AnswerValue>;
+
+export interface QuestionGrade {
+  questionId: string;
+  isCorrect: boolean;
+}
+
+export interface GradeResult {
+  correct: number;
+  total: number;
+  questions: QuestionGrade[];
+}
+
+export function fieldName(question: { id: string; type: string }): string {
+  return `${question.id}::${question.type}`;
+}
+
+export function isChoiceSelected(stored: AnswerValue | undefined, choiceId: string): boolean {
+  if (Array.isArray(stored)) {
+    return stored.includes(choiceId);
+  }
+
+  return stored === choiceId;
+}
+
+export function mergeVisibleAnswer(
+  form: HTMLFormElement,
+  question: Question,
+  answers: AnswerMap,
+): AnswerMap {
+  const next: AnswerMap = { ...answers };
+  const value = readVisibleAnswer(form, question);
+  if (value === undefined) {
+    delete next[question.id];
+  } else {
+    next[question.id] = value;
+  }
+
+  return next;
+}
+
+function readVisibleAnswer(form: HTMLFormElement, question: Question): AnswerValue | undefined {
+  if (question.type === 'matching') {
+    const fieldset = form.querySelector(`[data-question-id="${cssEscape(question.id)}"]`);
+    if (!(fieldset instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    const values = [...fieldset.querySelectorAll('.match-slot')].map((slot) => {
+      const id =
+        slot instanceof HTMLElement
+          ? slot.querySelector<HTMLElement>('[data-choice-id]')?.dataset.choiceId
+          : undefined;
+      return id ?? '';
+    });
+    if (values.length === 0 || values.every((id) => id.length === 0)) {
+      return undefined;
+    }
+
+    return values;
+  }
+
+  if (question.type === 'order') {
+    const fieldset = form.querySelector(`[data-question-id="${cssEscape(question.id)}"]`);
+    if (!(fieldset instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    const ids = [...fieldset.querySelectorAll('[data-step-id]')].flatMap((row) => {
+      const id = row instanceof HTMLElement ? row.dataset.stepId : undefined;
+      return id ? [id] : [];
+    });
+    return ids.length > 0 ? ids : undefined;
+  }
+
+  const data = new FormData(form);
+  if (question.type === 'multiple-choice') {
+    const values = data
+      .getAll(fieldName(question))
+      .filter((value): value is string => typeof value === 'string');
+    return values.length > 0 ? values : undefined;
+  }
+
+  const value = data.get(fieldName(question));
+  if (typeof value === 'string' && value.length > 0) {
+    return value;
+  }
+
+  return undefined;
+}
+
+export async function handleSubmit(
+  _form: HTMLFormElement,
+  document: TestDocument,
+  answers: AnswerMap,
+  submit: HTMLButtonElement,
+  status: HTMLParagraphElement,
+  submitUrl: string | null,
+  attemptId: string | null,
+  fullName: string | null,
+  onGrade: () => void,
+  onAlreadySubmitted: () => void,
+): Promise<void> {
+  if (!submitUrl) {
+    const answered = Object.keys(answers).length;
+    status.hidden = false;
+    status.classList.remove('error');
+    status.textContent =
+      `На этом устройстве записано ${answered} из ${document.questions.length} ответов. ` +
+      'Этот режим не отправляет результаты в StepInDev Quiz.';
+    return;
+  }
+
+  submit.disabled = true;
+  status.hidden = false;
+  status.classList.remove('error');
+  status.textContent = 'Отправка…';
+
+  try {
+    const response = await fetch(submitUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(toSubmission(document, answers, attemptId, fullName)),
+    });
+
+    if (response.status === 409) {
+      status.textContent = 'Вы уже отправили ответы по этой попытке.';
+      onAlreadySubmitted();
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(`Не удалось отправить ответы (${response.status}).`);
+    }
+
+    const result = parseGradeResult(await response.json());
+    status.textContent = `Результат: ${result.correct} из ${result.total}.`;
+    onGrade();
+  } catch {
+    status.classList.add('error');
+    status.textContent = 'Не удалось отправить ответы.';
+    submit.disabled = false;
+  }
+}
+
+function toSubmission(
+  document: TestDocument,
+  answers: AnswerMap,
+  attemptId: string | null,
+  fullName: string | null,
+): { answers: unknown[]; attemptId?: string; fullName?: string } {
+  const payload: { answers: unknown[]; attemptId?: string; fullName?: string } = {
+    answers: document.questions.map((question) => {
+      const value = answers[question.id];
+      if (question.type === 'open-text') {
+        return {
+          questionId: question.id,
+          text: typeof value === 'string' ? value : '',
+        };
+      }
+
+      const rawIds = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+      const choiceIds =
+        question.type === 'matching' ? rawIds.filter((id) => id.length > 0) : rawIds;
+      return { questionId: question.id, choiceIds };
+    }),
+  };
+
+  if (attemptId) {
+    payload.attemptId = attemptId;
+  }
+
+  if (fullName) {
+    payload.fullName = fullName;
+  }
+
+  return payload;
+}
+
+function parseGradeResult(value: unknown): GradeResult {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Не удалось прочитать результат.');
+  }
+
+  const record = value as Record<string, unknown>;
+  if (typeof record.correct !== 'number' || typeof record.total !== 'number') {
+    throw new Error('Не удалось прочитать результат.');
+  }
+
+  const questions = Array.isArray(record.questions)
+    ? record.questions.flatMap((item) => {
+        if (typeof item !== 'object' || item === null) {
+          return [];
+        }
+
+        const grade = item as Record<string, unknown>;
+        if (typeof grade.questionId !== 'string' || typeof grade.isCorrect !== 'boolean') {
+          return [];
+        }
+
+        return [{ questionId: grade.questionId, isCorrect: grade.isCorrect }];
+      })
+    : [];
+
+  return { correct: record.correct, total: record.total, questions };
+}
+
+function cssEscape(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value);
+  }
+
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
