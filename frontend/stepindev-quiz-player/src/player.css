@@ -448,6 +448,9 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.progress-header[hidden],
+.question[hidden],
+.actions[hidden],
 .status[hidden] {
   display: none;
 }
