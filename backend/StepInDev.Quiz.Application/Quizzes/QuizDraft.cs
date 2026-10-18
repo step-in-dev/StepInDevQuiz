@@ -24,7 +24,8 @@ public sealed record QuestionDraft(
     string Prompt,
     QuestionType Type,
     string AcceptedAnswer,
-    IReadOnlyList<ChoiceDraft> Choices);
+    IReadOnlyList<ChoiceDraft> Choices,
+    int Points = QuizLimits.DefaultQuestionPoints);
 
 public sealed record ChoiceDraft(
     Guid Id,

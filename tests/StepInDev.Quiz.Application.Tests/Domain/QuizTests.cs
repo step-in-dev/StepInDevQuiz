@@ -174,6 +174,43 @@ public sealed class QuizTests
         Assert.That(ex!.Message, Does.Contain("больше одного верного варианта"));
     }
 
+    [TestCase(0)]
+    [TestCase(6)]
+    public void ReplaceContent_RejectsPointsOutOfRange(int points)
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            QuestionType.SingleChoice,
+            string.Empty,
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)],
+            points);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
+
+        Assert.That(ex!.Message, Does.Contain("баллы должны быть от 1 до 5"));
+    }
+
+    [Test]
+    public void ReplaceContent_PersistsQuestionPoints()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var question = Question.Create(
+            Guid.NewGuid(),
+            "Pick one",
+            QuestionType.SingleChoice,
+            string.Empty,
+            [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)],
+            4);
+
+        quiz.ReplaceContent("Title", [question], time.UtcNow);
+
+        Assert.That(quiz.Questions[0].Points, Is.EqualTo(4));
+    }
+
     [Test]
     public void ReplaceContent_UpdatesExistingQuestionInPlace()
     {

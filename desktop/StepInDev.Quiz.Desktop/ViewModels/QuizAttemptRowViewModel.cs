@@ -203,7 +203,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
         try
         {
-            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(detail.QuizSnapshotJson, JsonOptions);
+            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(detail.QuizSnapshotJson, JsonOptions)
+                ?.WithNormalizedQuestionPoints();
             var submission = JsonSerializer.Deserialize<QuizSubmission>(detail.AnswersJson, JsonOptions);
             var grade = JsonSerializer.Deserialize<QuizGrade>(detail.GradeJson, JsonOptions);
             if (snapshot is null || submission is null || grade is null)

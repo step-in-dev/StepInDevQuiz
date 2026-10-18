@@ -18,7 +18,8 @@ public sealed record QuizPackageQuestion(
     string Prompt,
     QuestionType Type,
     string AcceptedAnswer,
-    IReadOnlyList<QuizPackageChoice> Choices);
+    IReadOnlyList<QuizPackageChoice> Choices,
+    int Points = QuizLimits.DefaultQuestionPoints);
 
 public sealed record QuizPackageChoice(
     string Text,

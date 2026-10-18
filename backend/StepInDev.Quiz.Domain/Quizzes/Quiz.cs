@@ -156,6 +156,13 @@ public sealed class Quiz
                     $"У вопроса {questionNumber} не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
             }
 
+            if (question.Points < QuizLimits.MinQuestionPoints
+                || question.Points > QuizLimits.MaxQuestionPoints)
+            {
+                throw new InvalidQuizException(
+                    $"У вопроса {questionNumber} баллы должны быть от {QuizLimits.MinQuestionPoints} до {QuizLimits.MaxQuestionPoints}.");
+            }
+
             EnsureQuestionIntegrity(question, questionNumber, choiceIds);
         }
     }

@@ -113,6 +113,7 @@ public sealed class QuizEditHistory
             || left.Prompt != right.Prompt
             || left.Type != right.Type
             || left.AcceptedAnswer != right.AcceptedAnswer
+            || left.Points != right.Points
             || left.Choices.Count != right.Choices.Count)
         {
             return false;

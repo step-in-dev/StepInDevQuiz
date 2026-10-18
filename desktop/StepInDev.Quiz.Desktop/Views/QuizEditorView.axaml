@@ -233,7 +233,7 @@
                                     BorderThickness="1"
                                     CornerRadius="8">
                                 <StackPanel Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*,Auto"
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto"
                                           ColumnSpacing="8">
                                         <Panel Width="24"
                                                Height="24"
@@ -261,6 +261,19 @@
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
                                         <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="Баллы"
+                                                       VerticalAlignment="Center" />
+                                            <NumericUpDown Value="{Binding Points}"
+                                                           Minimum="1"
+                                                           Maximum="5"
+                                                           Increment="1"
+                                                           ParsingNumberStyle="Integer"
+                                                           Width="70" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3"
                                                     Orientation="Horizontal"
                                                     Spacing="4"
                                                     VerticalAlignment="Center">

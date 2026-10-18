@@ -324,6 +324,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 {
                   "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
                   "type": "single-choice",
+                  "points": 2,
                   "choices": [
                     { "text": "Invert ran on the wrong layer", "isCorrect": true },
                     { "text": "Invert always affects the whole image", "isCorrect": false },
@@ -334,6 +335,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 {
                   "prompt": "Which of these print 6?",
                   "type": "multiple-choice",
+                  "points": 3,
                   "choices": [
                     { "text": "`print(2 * 3)`", "isCorrect": true },
                     { "text": "`print(1 + 5)`", "isCorrect": true },
@@ -344,11 +346,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 {
                   "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
                   "type": "open-text",
+                  "points": 1,
                   "acceptedAnswer": "4"
                 },
                 {
                   "prompt": "Put these steps in order so only the sky is inverted.",
                   "type": "order",
+                  "points": 2,
                   "choices": [
                     { "text": "Select the sky" },
                     { "text": "Choose the sky layer" },
@@ -358,6 +362,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 {
                   "prompt": "Match each term to its meaning.",
                   "type": "matching",
+                  "points": 1,
                   "choices": [
                     { "text": "layer", "match": "one stack of pixels in the image" },
                     { "text": "selection", "match": "the part of the image that tools affect" },
@@ -370,6 +375,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Audience:
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
+            - points: integer from 1 to 5 for each question. Harder items get higher points. Easy items are often 1, on-level 2–3, stretch 4–5. For Mixed difficulty, spread points across the set.
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
@@ -409,6 +415,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             Rules:
             - title and every prompt must be non-empty.
             - Return exactly {{questionCount}} questions.
+            - points: required integer from 1 to 5 on every question.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
             - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
@@ -558,6 +565,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var type = ParseQuestionType(question.Type, index);
         var acceptedAnswer = question.AcceptedAnswer?.Trim() ?? string.Empty;
         var choices = question.Choices ?? [];
+        var points = ClampPoints(question.Points);
 
         switch (type)
         {
@@ -569,7 +577,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     prompt,
                     type,
                     string.Empty,
-                    ToChoiceDrafts(choices, type, index));
+                    ToChoiceDrafts(choices, type, index),
+                    points);
             case QuestionType.OpenText:
                 if (choices.Count > 0)
                 {
@@ -586,7 +595,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     return null;
                 }
 
-                return new QuestionDraft(Guid.NewGuid(), prompt, type, normalized, []);
+                return new QuestionDraft(Guid.NewGuid(), prompt, type, normalized, [], points);
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
                 return new QuestionDraft(
@@ -594,7 +603,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     prompt,
                     type,
                     string.Empty,
-                    ToOrderStepDrafts(choices, index));
+                    ToOrderStepDrafts(choices, index),
+                    points);
             case QuestionType.Matching:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
                 return new QuestionDraft(
@@ -602,11 +612,17 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     prompt,
                     type,
                     string.Empty,
-                    ToMatchingPairDrafts(choices, index));
+                    ToMatchingPairDrafts(choices, index),
+                    points);
             default:
                 throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{question.Type}».");
         }
     }
+
+    private static int ClampPoints(int? points) =>
+        points is null
+            ? QuizLimits.DefaultQuestionPoints
+            : QuizLimits.NormalizeQuestionPoints(points.Value);
 
     private static bool TryNormalizeOpenTextAnswer(string acceptedAnswer, out string normalized)
     {
@@ -791,6 +807,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         [JsonPropertyName("acceptedAnswer")]
         public string? AcceptedAnswer { get; set; }
+
+        [JsonPropertyName("points")]
+        public int? Points { get; set; }
 
         [JsonPropertyName("choices")]
         public List<GeneratedChoiceDocument>? Choices { get; set; }

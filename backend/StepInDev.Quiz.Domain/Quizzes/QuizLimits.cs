@@ -12,6 +12,17 @@ public static class QuizLimits
 
     public const int MinOrderSteps = 3;
 
+    public const int MinQuestionPoints = 1;
+
+    public const int MaxQuestionPoints = 5;
+
+    public const int DefaultQuestionPoints = 1;
+
+    public static int NormalizeQuestionPoints(int points) =>
+        points is >= MinQuestionPoints and <= MaxQuestionPoints
+            ? points
+            : DefaultQuestionPoints;
+
     public const int MinTimeLimitMinutes = 1;
 
     public const int MaxTimeLimitMinutes = 60;

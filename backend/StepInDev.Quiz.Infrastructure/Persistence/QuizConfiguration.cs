@@ -60,6 +60,7 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(question => question.Prompt).IsRequired();
         builder.Property(question => question.Type).HasConversion<string>().IsRequired();
         builder.Property(question => question.AcceptedAnswer).IsRequired();
+        builder.Property(question => question.Points).IsRequired().HasDefaultValue(QuizLimits.DefaultQuestionPoints);
         builder.Property(question => question.Order).IsRequired();
         builder.HasIndex("QuizId", nameof(Question.Order));
 

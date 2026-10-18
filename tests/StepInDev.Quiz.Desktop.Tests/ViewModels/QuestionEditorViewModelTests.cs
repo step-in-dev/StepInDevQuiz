@@ -18,6 +18,33 @@ public sealed class QuestionEditorViewModelTests
         Assert.That(question.Type, Is.EqualTo(QuestionType.SingleChoice));
         Assert.That(question.Choices, Has.Count.EqualTo(2));
         Assert.That(question.IsChoiceQuestion, Is.True);
+        Assert.That(question.Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
+    [Test]
+    public void ToDraft_PreservesPoints()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var question = QuestionEditorViewModel.CreateNew(host.Editor);
+        question.Points = 5;
+
+        var draft = question.ToDraft();
+
+        Assert.That(draft.Points, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void ToDraft_AfterClearedPoints_KeepsLastCommittedValue()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        var question = QuestionEditorViewModel.CreateNew(host.Editor);
+        question.Points = 4;
+        question.Points = null;
+
+        var draft = question.ToDraft();
+
+        Assert.That(draft.Points, Is.EqualTo(4));
+        Assert.That(question.Points, Is.Null);
     }
 
     [Test]

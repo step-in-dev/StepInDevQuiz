@@ -49,10 +49,38 @@ public sealed class QuizDocxDocumentBuilderTests
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
 
         Assert.That(document.Title, Is.EqualTo("Алгебра"));
+        Assert.That(document.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
         Assert.That(FlattenLines(document.Questions[0].OptionLines), Is.EqualTo(SingleChoiceLines));
         Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("Б"));
         Assert.That(FlattenLines(document.Questions[1].OptionLines), Is.EqualTo(MultipleChoiceLines));
         Assert.That(QuizDocxPlainText.Flatten(document.Answers[1].Segments), Is.EqualTo("А, В"));
+    }
+
+    [Test]
+    public void Write_IncludesPointsInQuestionHeading()
+    {
+        var quiz = CreateQuiz(
+            "Алгебра",
+            Question.Create(
+                Guid.NewGuid(),
+                "2 + 2?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "3", false),
+                    Choice.Create(Guid.NewGuid(), "4", true)
+                ],
+                3));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var xml = word.MainDocumentPart!.Document!.OuterXml;
+
+        Assert.That(document.Questions[0].Points, Is.EqualTo(3));
+        Assert.That(xml, Does.Contain("1. (3 б.)"));
     }
 
     [Test]

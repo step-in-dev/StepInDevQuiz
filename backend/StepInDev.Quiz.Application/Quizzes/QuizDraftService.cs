@@ -124,7 +124,8 @@ public sealed class QuizDraftService : IQuizDraftService
             question.Prompt,
             question.Type,
             question.AcceptedAnswer,
-            question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceDraft(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList());
+            question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceDraft(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
+            question.Points);
     }
 
     private static List<Question> ToQuestions(IReadOnlyList<QuestionDraft> drafts)
@@ -137,7 +138,8 @@ public sealed class QuizDraftService : IQuizDraftService
                 draft.Prompt,
                 draft.Type,
                 draft.AcceptedAnswer,
-                draft.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList()))
+                draft.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
+                draft.Points))
             .ToList();
     }
 }

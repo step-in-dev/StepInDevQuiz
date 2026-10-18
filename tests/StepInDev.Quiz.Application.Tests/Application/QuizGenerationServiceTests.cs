@@ -28,6 +28,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(generated.Questions[2].Type, Is.EqualTo(QuestionType.OpenText));
         Assert.That(generated.Questions[2].AcceptedAnswer, Is.EqualTo("0.5"));
         Assert.That(generated.Questions[2].Choices, Is.Empty);
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(2));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(3));
+        Assert.That(generated.Questions[2].Points, Is.EqualTo(1));
     }
 
     [Test]
@@ -115,6 +118,42 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Difficulty is how hard each item is"));
         Assert.That(client.LastSystemPrompt, Does.Contain("The question plan names the job"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Challenge is the demand, not the job"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("points: integer from 1 to 5"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("\"points\": 2"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5"));
+    }
+
+    [Test]
+    public async Task Generate_ClampsMissingAndOutOfRangePointsToDefault()
+    {
+        var json = """
+            {
+              "title": "Fractions",
+              "questions": [
+                {
+                  "prompt": "Which equals one half?",
+                  "type": "single-choice",
+                  "points": 9,
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "2/3", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "Write one half as a decimal.",
+                  "type": "open-text",
+                  "acceptedAnswer": "0.5"
+                }
+              ]
+            }
+            """;
+        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+
+        var generated = await service.Generate(Request("Year 7 fractions", 2), Settings);
+
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
     [Test]
@@ -1049,6 +1088,7 @@ public sealed class QuizGenerationServiceTests
                 {
                   "prompt": "Which equals one half?",
                   "type": "single-choice",
+                  "points": 2,
                   "choices": [
                     { "text": "2/4", "isCorrect": true },
                     { "text": "1/3", "isCorrect": false },
@@ -1059,6 +1099,7 @@ public sealed class QuizGenerationServiceTests
                 {
                   "prompt": "Select equivalent fractions.",
                   "type": "multiple-choice",
+                  "points": 3,
                   "choices": [
                     { "text": "2/4", "isCorrect": true },
                     { "text": "3/6", "isCorrect": true },
@@ -1069,6 +1110,7 @@ public sealed class QuizGenerationServiceTests
                 {
                   "prompt": "Write one half as a decimal.",
                   "type": "open-text",
+                  "points": 1,
                   "acceptedAnswer": "0.5"
                 }
               ]

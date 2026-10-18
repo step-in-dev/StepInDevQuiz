@@ -7,14 +7,39 @@ public sealed record QuizSnapshot(
     Guid Id,
     string Title,
     string Code,
-    IReadOnlyList<QuizSnapshotQuestion> Questions);
+    IReadOnlyList<QuizSnapshotQuestion> Questions)
+{
+    /// <summary>
+    /// System.Text.Json leaves missing <c>points</c> as 0; normalize for pre-migration snapshots.
+    /// </summary>
+    public QuizSnapshot WithNormalizedQuestionPoints()
+    {
+        if (Questions.Count == 0
+            || Questions.All(question =>
+                question.Points is >= QuizLimits.MinQuestionPoints and <= QuizLimits.MaxQuestionPoints))
+        {
+            return this;
+        }
+
+        return this with
+        {
+            Questions = Questions
+                .Select(question => question with
+                {
+                    Points = QuizLimits.NormalizeQuestionPoints(question.Points)
+                })
+                .ToList()
+        };
+    }
+}
 
 public sealed record QuizSnapshotQuestion(
     Guid Id,
     string Prompt,
     QuestionType Type,
     string AcceptedAnswer,
-    IReadOnlyList<QuizSnapshotChoice> Choices);
+    IReadOnlyList<QuizSnapshotChoice> Choices,
+    int Points = QuizLimits.DefaultQuestionPoints);
 
 public sealed record QuizSnapshotChoice(
     Guid Id,
@@ -46,7 +71,8 @@ public static class QuizSnapshotBuilder
                             choice.Text,
                             choice.IsCorrect,
                             choice.Match))
-                        .ToList()))
+                        .ToList(),
+                    question.Points))
                 .ToList());
     }
 }

@@ -115,6 +115,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Points")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasColumnType("text");

@@ -16,6 +16,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     [TestCase(9, 12, "9 из 12", "75%")]
     [TestCase(1, 3, "1 из 3", "33%")]
     [TestCase(2, 3, "2 из 3", "67%")]
+    [TestCase(5, 6, "5 из 6", "83%")] // weighted points: e.g. only a 5-point item correct of 1+5
     public void ScoreAndPercentage_FormatSubmittedAttempt(
         int correct,
         int total,

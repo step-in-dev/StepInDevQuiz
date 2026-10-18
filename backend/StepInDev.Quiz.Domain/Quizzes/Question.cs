@@ -16,11 +16,19 @@ public sealed class Question
 
     public string AcceptedAnswer { get; private set; } = string.Empty;
 
+    public int Points { get; private set; } = QuizLimits.DefaultQuestionPoints;
+
     public int Order { get; private set; }
 
     public IReadOnlyList<Choice> Choices => _choices;
 
-    public static Question Create(Guid id, string prompt, QuestionType type, string acceptedAnswer, IReadOnlyList<Choice> choices)
+    public static Question Create(
+        Guid id,
+        string prompt,
+        QuestionType type,
+        string acceptedAnswer,
+        IReadOnlyList<Choice> choices,
+        int points = QuizLimits.DefaultQuestionPoints)
     {
         if (id == Guid.Empty)
         {
@@ -34,7 +42,8 @@ public sealed class Question
             Id = id,
             Prompt = prompt ?? string.Empty,
             Type = type,
-            AcceptedAnswer = acceptedAnswer ?? string.Empty
+            AcceptedAnswer = acceptedAnswer ?? string.Empty,
+            Points = points
         };
         question.ReplaceChoices(choices);
         return question;
@@ -45,6 +54,7 @@ public sealed class Question
         Prompt = incoming.Prompt;
         Type = incoming.Type;
         AcceptedAnswer = incoming.AcceptedAnswer;
+        Points = incoming.Points;
         Order = order;
         ReplaceChoices(incoming.Choices);
     }

@@ -17,7 +17,8 @@ public static class QuizDraftReadiness
                 question.AcceptedAnswer,
                 question.Choices
                     .Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match))
-                    .ToList()))
+                    .ToList(),
+                question.Points))
             .ToList();
 
         return QuizReadiness.Evaluate(questions);

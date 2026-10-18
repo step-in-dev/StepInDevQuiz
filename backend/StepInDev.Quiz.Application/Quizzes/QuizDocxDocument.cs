@@ -11,7 +11,8 @@ public sealed record QuizDocxQuestionBlock(
     QuizDocxBodyKind BodyKind,
     IReadOnlyList<QuizDocxLine> OptionLines,
     IReadOnlyList<QuizDocxLine> MatchingTerms,
-    IReadOnlyList<QuizDocxLine> MatchingMeanings);
+    IReadOnlyList<QuizDocxLine> MatchingMeanings,
+    int Points = 1);
 
 public sealed record QuizDocxAnswer(int Number, IReadOnlyList<QuizDocxSegment> Segments);
 

@@ -87,7 +87,8 @@ public sealed class QuizDocxDocumentBuilder
                 QuizDocxBodyKind.Options,
                 lines,
                 [],
-                []),
+                [],
+                question.Points),
             new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answerText)));
     }
 
@@ -100,7 +101,8 @@ public sealed class QuizDocxDocumentBuilder
                 QuizDocxBodyKind.OpenBlank,
                 [],
                 [],
-                []),
+                [],
+                question.Points),
             new QuizDocxAnswer(number, QuizDocxPlainText.AnswerSegments(question.AcceptedAnswer)));
     }
 
@@ -130,7 +132,8 @@ public sealed class QuizDocxDocumentBuilder
                 QuizDocxBodyKind.Options,
                 lines,
                 [],
-                []),
+                [],
+                question.Points),
             new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answer)));
     }
 
@@ -170,7 +173,8 @@ public sealed class QuizDocxDocumentBuilder
                 QuizDocxBodyKind.MatchingColumns,
                 [],
                 terms,
-                meanings),
+                meanings,
+                question.Points),
             new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answer)));
     }
 

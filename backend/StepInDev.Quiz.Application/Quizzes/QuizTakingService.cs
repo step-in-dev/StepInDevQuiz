@@ -208,20 +208,22 @@ public sealed class QuizTakingService : IQuizTakingService
 
         var questions = quiz.Questions.OrderBy(question => question.Order).ToList();
         var grades = new List<QuestionGrade>(questions.Count);
-        var correct = 0;
+        var earnedPoints = 0;
+        var totalPoints = 0;
         foreach (var question in questions)
         {
+            totalPoints += question.Points;
             answersByQuestionId.TryGetValue(question.Id, out var answer);
             var isCorrect = GradeQuestion(question, answer);
             if (isCorrect)
             {
-                correct++;
+                earnedPoints += question.Points;
             }
 
             grades.Add(new QuestionGrade(question.Id, isCorrect));
         }
 
-        return new QuizGrade(correct, questions.Count, grades);
+        return new QuizGrade(earnedPoints, totalPoints, grades);
     }
 
     private static bool GradeQuestion(Question question, SubmittedAnswer? answer)

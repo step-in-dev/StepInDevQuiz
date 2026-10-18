@@ -231,6 +231,63 @@ public sealed class QuizTakingServiceTests
     }
 
     [Test]
+    public async Task Grade_WeightsScoreByQuestionPoints()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var drafts = new QuizDraftService(repository, time);
+        var taking = CreateTaking(repository);
+        var id = await drafts.Create();
+        var easyId = Guid.NewGuid();
+        var hardId = Guid.NewGuid();
+        var easyCorrectId = Guid.NewGuid();
+        var hardCorrectId = Guid.NewGuid();
+
+        await drafts.Save(new QuizDraft(
+            id,
+            "Weighted",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(
+                    easyId,
+                    "Easy?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(easyCorrectId, "Yes", true),
+                        new ChoiceDraft(Guid.NewGuid(), "No", false)
+                    ],
+                    1),
+                new QuestionDraft(
+                    hardId,
+                    "Hard?",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceDraft(hardCorrectId, "Yes", true),
+                        new ChoiceDraft(Guid.NewGuid(), "No", false)
+                    ],
+                    5)
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+
+        var grade = await taking.Grade(
+            code,
+            new QuizSubmission(
+            [
+                new SubmittedAnswer(easyId, [Guid.NewGuid()], null),
+                new SubmittedAnswer(hardId, [hardCorrectId], null)
+            ]));
+
+        Assert.That(grade.Correct, Is.EqualTo(5));
+        Assert.That(grade.Total, Is.EqualTo(6));
+        Assert.That(grade.Questions.Single(item => item.QuestionId == easyId).IsCorrect, Is.False);
+        Assert.That(grade.Questions.Single(item => item.QuestionId == hardId).IsCorrect, Is.True);
+    }
+
+    [Test]
     public async Task Grade_WrongAndMissingAnswers_CountAsIncorrect()
     {
         var (service, code, _, singleId, multiId, openId, _, firstCorrectId, _, wrongId) =

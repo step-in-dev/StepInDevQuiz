@@ -37,7 +37,7 @@ public static class QuizDocxWriter
 
             foreach (var question in document.Questions)
             {
-                AppendPrompt(body, question.Number, question.PromptLines);
+                AppendPrompt(body, question.Number, question.Points, question.PromptLines);
 
                 switch (question.BodyKind)
                 {
@@ -81,18 +81,19 @@ public static class QuizDocxWriter
         return stream.ToArray();
     }
 
-    private static void AppendPrompt(Body body, int number, IReadOnlyList<QuizDocxLine> promptLines)
+    private static void AppendPrompt(Body body, int number, int points, IReadOnlyList<QuizDocxLine> promptLines)
     {
+        var numberPrefix = $"{number}. ({points} б.) ";
         if (promptLines.Count == 0)
         {
             body.AppendChild(CreateParagraph(
-                [new QuizDocxSegment(QuizDocxSegmentKind.Text, $"{number}.")]));
+                [new QuizDocxSegment(QuizDocxSegmentKind.Text, numberPrefix.TrimEnd())]));
             return;
         }
 
         var first = new List<QuizDocxSegment>(promptLines[0].Segments.Count + 1)
         {
-            new(QuizDocxSegmentKind.Text, $"{number}. ")
+            new(QuizDocxSegmentKind.Text, numberPrefix)
         };
         first.AddRange(promptLines[0].Segments);
         body.AppendChild(CreateParagraph(first));

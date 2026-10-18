@@ -208,7 +208,8 @@ public sealed class QuizPackageService : IQuizPackageService
             question.Choices
                 .OrderBy(choice => choice.Order)
                 .Select(choice => new QuizPackageChoice(choice.Text, choice.IsCorrect, choice.Match))
-                .ToList());
+                .ToList(),
+            question.Points);
     }
 
     private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? drafts)
@@ -230,7 +231,8 @@ public sealed class QuizPackageService : IQuizPackageService
                         choice.Text ?? string.Empty,
                         choice.IsCorrect,
                         choice.Match ?? string.Empty))
-                    .ToList()))
+                    .ToList(),
+                QuizLimits.NormalizeQuestionPoints(draft.Points)))
             .ToList();
     }
 

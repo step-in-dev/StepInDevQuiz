@@ -13,6 +13,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 {
     private bool _attached;
     private bool _isConstructing;
+    private int _committedPoints;
 
     private QuestionEditorViewModel(
         QuizEditorViewModel editor,
@@ -20,7 +21,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         string prompt,
         QuestionType type,
         string acceptedAnswer,
-        IReadOnlyList<ChoiceDraft> choices)
+        IReadOnlyList<ChoiceDraft> choices,
+        int points = QuizLimits.DefaultQuestionPoints)
     {
         _isConstructing = true;
         Editor = editor;
@@ -28,6 +30,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         GroupName = id.ToString("N");
         Prompt = prompt;
         Type = type;
+        _committedPoints = QuizLimits.NormalizeQuestionPoints(points);
+        Points = _committedPoints;
         AddChoices(choices);
         AcceptedAnswer = acceptedAnswer;
         _isConstructing = false;
@@ -87,6 +91,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string AcceptedAnswer { get; set; }
+
+    [ObservableProperty]
+    public partial decimal? Points { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectedTypeOption))]
@@ -161,7 +168,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
             draft.Prompt,
             draft.Type,
             draft.AcceptedAnswer,
-            draft.Choices);
+            draft.Choices,
+            draft.Points);
     }
 
     public QuestionDraft ToDraft()
@@ -171,12 +179,43 @@ public partial class QuestionEditorViewModel : ViewModelBase
             Prompt ?? string.Empty,
             Type,
             AcceptedAnswer ?? string.Empty,
-            Choices.Select(choice => choice.ToDraft()).ToList());
+            Choices.Select(choice => choice.ToDraft()).ToList(),
+            _committedPoints);
     }
 
     partial void OnPromptChanged(string value) => Editor.NotifyEdited();
 
     partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
+
+    partial void OnPointsChanged(decimal? value)
+    {
+        if (_isConstructing)
+        {
+            return;
+        }
+
+        // NumericUpDown clears to null while editing; do not clamp/persist mid-edit.
+        if (value is null)
+        {
+            return;
+        }
+
+        var points = (int)value.Value;
+        if (points < QuizLimits.MinQuestionPoints)
+        {
+            Points = QuizLimits.MinQuestionPoints;
+            return;
+        }
+
+        if (points > QuizLimits.MaxQuestionPoints)
+        {
+            Points = QuizLimits.MaxQuestionPoints;
+            return;
+        }
+
+        _committedPoints = points;
+        Editor.NotifyEdited();
+    }
 
     [RelayCommand(CanExecute = nameof(CanAddChoice))]
     private void AddChoice()

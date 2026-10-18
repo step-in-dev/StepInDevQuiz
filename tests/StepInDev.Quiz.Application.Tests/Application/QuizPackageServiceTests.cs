@@ -55,7 +55,8 @@ public sealed class QuizPackageServiceTests
                     [
                         new ChoiceDraft(algebraCorrectId, "4", true),
                         new ChoiceDraft(algebraWrongId, "5", false)
-                    ])
+                    ],
+                    4)
             ]));
 
         await drafts.Save(new QuizDraft(
@@ -133,9 +134,94 @@ public sealed class QuizPackageServiceTests
         Assert.That(algebraLoaded.Questions[0].Choices[0].Id, Is.Not.EqualTo(algebraCorrectId));
         Assert.That(algebraLoaded.Questions[0].Choices[0].Text, Is.EqualTo("4"));
         Assert.That(algebraLoaded.Questions[0].Choices[0].IsCorrect, Is.True);
+        Assert.That(algebraLoaded.Questions[0].Points, Is.EqualTo(4));
 
         var geometryLoaded = await targetDrafts.GetById(geometryEntry.Id);
         Assert.That(geometryLoaded.Questions[0].AcceptedAnswer, Is.EqualTo("90"));
+        Assert.That(geometryLoaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
+    [Test]
+    public async Task Import_MissingPointsDefaultsToOne()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var json = """
+            {
+              "format": "stepindev.quiz.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00+00:00",
+              "folders": [],
+              "quizzes": [
+                {
+                  "folderName": null,
+                  "title": "Без баллов",
+                  "questions": [
+                    {
+                      "prompt": "2 + 2?",
+                      "type": "SingleChoice",
+                      "acceptedAnswer": "",
+                      "choices": [
+                        { "text": "4", "isCorrect": true },
+                        { "text": "5", "isCorrect": false }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+        var repository = new FakeQuizRepository();
+        var service = new QuizPackageService(repository, time);
+        await using var stream = new MemoryStream(ZipRawJson(json));
+        var document = service.Read(stream);
+        var imported = await service.Import(document, SelectAll(document));
+
+        var drafts = new QuizDraftService(repository, time);
+        var loaded = await drafts.GetById(imported.QuizIds[0]);
+        Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
+    [TestCase(0)]
+    [TestCase(6)]
+    [TestCase(-1)]
+    public async Task Import_OutOfRangePointsDefaultsToOne(int points)
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var json = $$"""
+            {
+              "format": "stepindev.quiz.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00+00:00",
+              "folders": [],
+              "quizzes": [
+                {
+                  "folderName": null,
+                  "title": "Плохие баллы",
+                  "questions": [
+                    {
+                      "prompt": "2 + 2?",
+                      "type": "SingleChoice",
+                      "acceptedAnswer": "",
+                      "points": {{points}},
+                      "choices": [
+                        { "text": "4", "isCorrect": true },
+                        { "text": "5", "isCorrect": false }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+        var repository = new FakeQuizRepository();
+        var service = new QuizPackageService(repository, time);
+        await using var stream = new MemoryStream(ZipRawJson(json));
+        var document = service.Read(stream);
+        var imported = await service.Import(document, SelectAll(document));
+
+        var drafts = new QuizDraftService(repository, time);
+        var loaded = await drafts.GetById(imported.QuizIds[0]);
+        Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
     [Test]
@@ -444,6 +530,11 @@ public sealed class QuizPackageServiceTests
     private static byte[] ZipDocument(QuizPackageDocument document)
     {
         var json = JsonSerializer.Serialize(document, PackageJsonOptions);
+        return ZipRawJson(json);
+    }
+
+    private static byte[] ZipRawJson(string json)
+    {
         using var memory = new MemoryStream();
         using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
         {

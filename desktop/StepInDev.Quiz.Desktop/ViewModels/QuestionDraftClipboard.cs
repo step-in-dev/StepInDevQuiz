@@ -22,7 +22,8 @@ internal static class QuestionDraftClipboard
                     choice.Text ?? string.Empty,
                     choice.IsCorrect,
                     choice.Match ?? string.Empty))
-                .ToList());
+                .ToList(),
+            source.Points);
     }
 
     public static string FormatPreview(QuestionDraft draft)
