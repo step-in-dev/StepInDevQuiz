@@ -122,7 +122,7 @@ public partial class QuizWorkspaceView : UserControl
 
         _activeDragTitle = quiz.DisplayTitle;
         _activeDragFolderId = quiz.FolderId;
-        RootDropZone.IsVisible = true;
+        RootDropZone.IsVisible = quiz.FolderId is not null;
         UpdateDragTooltip(quiz.DisplayTitle, string.Empty, forceMeasure: true);
         PositionDragTooltip(e.GetPosition(DragOverlayHost));
 
