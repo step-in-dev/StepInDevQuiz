@@ -43,7 +43,7 @@ public sealed class Quiz
             UpdatedAt = now,
             OverrideTakingSettings = false,
             CollectStudentInfo = true,
-            TimeLimitMinutes = null
+            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes
         };
     }
 

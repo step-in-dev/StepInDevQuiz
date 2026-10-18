@@ -17,7 +17,7 @@ public sealed record QuizDraft(
     IReadOnlyList<QuestionDraft> Questions,
     bool OverrideTakingSettings = false,
     bool CollectStudentInfo = true,
-    int? TimeLimitMinutes = null);
+    int? TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes);
 
 public sealed record QuestionDraft(
     Guid Id,

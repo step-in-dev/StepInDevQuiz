@@ -16,5 +16,5 @@ public static class QuizLimits
 
     public const int MaxTimeLimitMinutes = 60;
 
-    public const int DefaultTimeLimitMinutes = 15;
+    public const int DefaultTimeLimitMinutes = 10;
 }

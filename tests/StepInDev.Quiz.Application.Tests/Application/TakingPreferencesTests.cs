@@ -9,9 +9,9 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 public sealed class TakingPreferencesTests
 {
     [Test]
-    public void Empty_HasNoTimeLimit()
+    public void Empty_HasDefaultTimeLimit()
     {
-        Assert.That(TakingPreferences.Empty.TimeLimitMinutes, Is.Null);
+        Assert.That(TakingPreferences.Empty.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
         Assert.That(TakingPreferences.Empty.CollectStudentInfo, Is.True);
     }
 

@@ -6,7 +6,8 @@ public sealed record TakingPreferences(bool CollectStudentInfo, int? TimeLimitMi
 {
     public const bool DefaultCollectStudentInfo = true;
 
-    public static TakingPreferences Empty { get; } = new(DefaultCollectStudentInfo);
+    public static TakingPreferences Empty { get; } =
+        new(DefaultCollectStudentInfo, QuizLimits.DefaultTimeLimitMinutes);
 
     public TakingPreferences Normalized() =>
         new(CollectStudentInfo, NormalizeTimeLimit(TimeLimitMinutes));
