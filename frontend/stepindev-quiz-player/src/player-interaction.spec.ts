@@ -292,11 +292,12 @@ describe('stepindev-player interaction', () => {
           'Результат: 1 из 1',
         ),
       );
-      expect(
-        player.shadowRoot
-          ?.querySelector(`[data-question-id="${matching.questions[0]!.id}"]`)
-          ?.classList.contains('correct'),
-      ).toBe(true);
+      expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
+      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

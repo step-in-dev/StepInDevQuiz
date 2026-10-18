@@ -94,17 +94,14 @@ describe('stepindev-player submit', () => {
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 2.',
       );
       expect(
-        player.shadowRoot
-          ?.querySelector(`[data-question-id="${firstSampleQuestion.id}"]`)
-          ?.classList.contains('correct'),
+        (player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden,
       ).toBe(true);
-
-      (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
-      expect(
-        player.shadowRoot
-          ?.querySelector(`[data-question-id="${secondSampleQuestion.id}"]`)
-          ?.classList.contains('incorrect'),
-      ).toBe(true);
+      expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
+      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -171,7 +168,7 @@ describe('stepindev-player submit', () => {
     }
   });
 
-  it('includes attemptId and fullName in the submit payload and disables submit after success', async () => {
+  it('includes attemptId and fullName in the submit payload and hides actions after success', async () => {
     seedOrder(sample);
     const attemptId = '11111111-1111-1111-1111-111111111111';
     const fullName = 'Иванов Иван';
@@ -216,13 +213,14 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
       player.shadowRoot?.querySelector('form')?.requestSubmit();
 
       await waitFor(
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
-      expect(submit.disabled).toBe(true);
+      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
       expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
     } finally {
       globalThis.fetch = originalFetch;

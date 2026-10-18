@@ -47,7 +47,6 @@ export function renderPlayer(
   const questions = presentQuestions(document, presentation);
   let currentIndex = 0;
   let currentAnswers: AnswerMap = { ...answers };
-  let grade: GradeResult | null = null;
   let submitted = alreadySubmitted;
 
   const progressHeader = root.ownerDocument.createElement('div');
@@ -115,9 +114,6 @@ export function renderPlayer(
     if (question.type === 'order' && currentAnswers[question.id] === undefined) {
       persist();
     }
-    if (grade) {
-      applyGrade(form, grade);
-    }
   };
 
   previous.addEventListener('click', () => {
@@ -158,12 +154,12 @@ export function renderPlayer(
       submitUrl,
       attemptId,
       fullName,
-      (result) => {
-        grade = result;
+      () => {
         submitted = true;
-        submit.disabled = true;
+        progressHeader.hidden = true;
+        questionHost.hidden = true;
+        actions.hidden = true;
         onSubmitted?.();
-        applyGrade(form, result);
       },
       () => {
         submitted = true;
@@ -1304,7 +1300,7 @@ async function handleSubmit(
   submitUrl: string | null,
   attemptId: string | null,
   fullName: string | null,
-  onGrade: (result: GradeResult) => void,
+  onGrade: () => void,
   onAlreadySubmitted: () => void,
 ): Promise<void> {
   if (!submitUrl) {
@@ -1345,7 +1341,7 @@ async function handleSubmit(
 
     const result = parseGradeResult(await response.json());
     status.textContent = `Результат: ${result.correct} из ${result.total}.`;
-    onGrade(result);
+    onGrade();
   } catch {
     status.classList.add('error');
     status.textContent = 'Не удалось отправить ответы.';
@@ -1413,18 +1409,6 @@ function parseGradeResult(value: unknown): GradeResult {
     : [];
 
   return { correct: record.correct, total: record.total, questions };
-}
-
-function applyGrade(form: HTMLFormElement, result: GradeResult): void {
-  for (const item of result.questions) {
-    const fieldset = form.querySelector(`[data-question-id="${cssEscape(item.questionId)}"]`);
-    if (!(fieldset instanceof HTMLFieldSetElement)) {
-      continue;
-    }
-
-    fieldset.classList.toggle('correct', item.isCorrect);
-    fieldset.classList.toggle('incorrect', !item.isCorrect);
-  }
 }
 
 function cssEscape(value: string): string {
