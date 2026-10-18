@@ -12,34 +12,19 @@ public partial class MainWindow : Window
     private PixelPoint _normalPosition;
     private Size _normalClientSize;
     private bool _hasNormalBounds;
+    private UiPreferences? _restoredPreferences;
 
     public MainWindow()
     {
         InitializeComponent();
         PositionChanged += OnPositionChanged;
+        RestorePlacement();
     }
 
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-
-        var preferences = LoadPreferences();
-        MainWindowPlacement.Apply(this, preferences, Screens.All);
-
-        if (WindowState == WindowState.Normal)
-        {
-            RememberNormalBounds(Position, ClientSize);
-        }
-        else if (!_hasNormalBounds
-                 && preferences.WindowWidth is { } width
-                 && preferences.WindowHeight is { } height
-                 && preferences.WindowX is { } x
-                 && preferences.WindowY is { } y)
-        {
-            RememberNormalBounds(
-                new PixelPoint((int)Math.Round(x), (int)Math.Round(y)),
-                new Size(width, height));
-        }
+        SeedNormalBounds();
     }
 
     protected override void OnResized(WindowResizedEventArgs e)
@@ -69,6 +54,36 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    private void RestorePlacement()
+    {
+        _restoredPreferences = LoadPreferences();
+        MainWindowPlacement.Apply(this, _restoredPreferences, Screens.All);
+    }
+
+    private void SeedNormalBounds()
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            RememberNormalBounds(Position, ClientSize);
+            return;
+        }
+
+        if (_hasNormalBounds || _restoredPreferences is not { } preferences)
+        {
+            return;
+        }
+
+        if (preferences.WindowWidth is { } width
+            && preferences.WindowHeight is { } height
+            && preferences.WindowX is { } x
+            && preferences.WindowY is { } y)
+        {
+            RememberNormalBounds(
+                new PixelPoint((int)Math.Round(x), (int)Math.Round(y)),
+                new Size(width, height));
+        }
     }
 
     private void OnPositionChanged(object? sender, PixelPointEventArgs e)
