@@ -446,7 +446,8 @@ public sealed class QuizTakingServiceTests
         var attemptService = new QuizAttemptService(
             repository,
             attempts ?? new FakeQuizAttemptRepository(),
-            takingPreferences ?? new FakeTakingPreferencesStore(),
+            takingPreferences ?? new FakeTakingPreferencesStore(
+                new TakingPreferences(CollectStudentInfo: false)),
             time);
         return new QuizTakingService(repository, attemptService);
     }

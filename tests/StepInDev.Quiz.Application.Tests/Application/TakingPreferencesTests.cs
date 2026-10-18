@@ -12,7 +12,7 @@ public sealed class TakingPreferencesTests
     public void Empty_HasNoTimeLimit()
     {
         Assert.That(TakingPreferences.Empty.TimeLimitMinutes, Is.Null);
-        Assert.That(TakingPreferences.Empty.CollectStudentInfo, Is.False);
+        Assert.That(TakingPreferences.Empty.CollectStudentInfo, Is.True);
     }
 
     [Test]

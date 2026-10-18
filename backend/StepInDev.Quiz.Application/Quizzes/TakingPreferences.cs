@@ -4,7 +4,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record TakingPreferences(bool CollectStudentInfo, int? TimeLimitMinutes = null)
 {
-    public const bool DefaultCollectStudentInfo = false;
+    public const bool DefaultCollectStudentInfo = true;
 
     public static TakingPreferences Empty { get; } = new(DefaultCollectStudentInfo);
 

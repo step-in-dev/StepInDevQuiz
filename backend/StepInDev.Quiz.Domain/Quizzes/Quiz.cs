@@ -42,7 +42,7 @@ public sealed class Quiz
             CreatedAt = now,
             UpdatedAt = now,
             OverrideTakingSettings = false,
-            CollectStudentInfo = false,
+            CollectStudentInfo = true,
             TimeLimitMinutes = null
         };
     }

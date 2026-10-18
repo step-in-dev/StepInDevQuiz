@@ -4,7 +4,12 @@ namespace StepInDev.Quiz.Application.Tests.Infrastructure;
 
 internal sealed class FakeTakingPreferencesStore : ITakingPreferencesStore
 {
-    private TakingPreferences _preferences = TakingPreferences.Empty;
+    private TakingPreferences _preferences;
+
+    public FakeTakingPreferencesStore(TakingPreferences? preferences = null)
+    {
+        _preferences = preferences ?? TakingPreferences.Empty;
+    }
 
     public Task<TakingPreferences> Load(CancellationToken cancellationToken = default)
     {

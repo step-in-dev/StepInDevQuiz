@@ -18,6 +18,8 @@ public sealed class QuizTests
         Assert.That(quiz.Title, Is.Empty);
         Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
+        Assert.That(quiz.OverrideTakingSettings, Is.False);
+        Assert.That(quiz.CollectStudentInfo, Is.True);
         Assert.That(quiz.TimeLimitMinutes, Is.Null);
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));

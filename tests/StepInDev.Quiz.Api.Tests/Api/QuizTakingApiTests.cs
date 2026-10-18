@@ -45,6 +45,7 @@ public sealed class QuizTakingApiTests
     public async Task GetStudentDocument_OmitsAnswerKeys()
     {
         var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
         var body = await response.Content.ReadAsStringAsync();
@@ -68,6 +69,7 @@ public sealed class QuizTakingApiTests
     public async Task Submit_ReturnsScore()
     {
         var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
         var payload = new QuizSubmission(
         [
             new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)
@@ -101,6 +103,7 @@ public sealed class QuizTakingApiTests
                 new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
+        await SetTakingOverride(id, collectStudentInfo: false);
 
         var response = await _client.GetAsync($"/api/quizzes/{id}");
         var body = await response.Content.ReadAsStringAsync();
@@ -136,6 +139,7 @@ public sealed class QuizTakingApiTests
                 new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
+        await SetTakingOverride(id, collectStudentInfo: false);
 
         var response = await _client.PostAsJsonAsync(
             $"/api/quizzes/{id}/submit",

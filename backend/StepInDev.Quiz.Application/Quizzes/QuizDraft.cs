@@ -16,7 +16,7 @@ public sealed record QuizDraft(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<QuestionDraft> Questions,
     bool OverrideTakingSettings = false,
-    bool CollectStudentInfo = false,
+    bool CollectStudentInfo = true,
     int? TimeLimitMinutes = null);
 
 public sealed record QuestionDraft(

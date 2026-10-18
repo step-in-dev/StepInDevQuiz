@@ -115,7 +115,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -194,7 +195,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -227,7 +229,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -271,7 +274,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -307,7 +311,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -427,7 +432,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
@@ -461,7 +467,8 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var takingPrefs = new FakeTakingPreferencesStore();
+        var takingPrefs = new FakeTakingPreferencesStore(
+            new TakingPreferences(CollectStudentInfo: false));
         var drafts = new QuizDraftService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
 
