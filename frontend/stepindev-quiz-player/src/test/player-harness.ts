@@ -50,6 +50,18 @@ export async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promi
   throw new Error('Timed out waiting for player to render.');
 }
 
+/** Opens the submit confirm panel and clicks Отправить to proceed. */
+export async function confirmAndSubmit(player: HTMLElement): Promise<void> {
+  player.shadowRoot?.querySelector('form')?.requestSubmit();
+  await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement);
+  const confirm = player.shadowRoot?.querySelector('.confirm-ok');
+  if (!(confirm instanceof HTMLButtonElement)) {
+    throw new Error('Expected confirm submit button.');
+  }
+
+  confirm.click();
+}
+
 export function matchingSlotIds(player: HTMLElement): string[] {
   return [...(player.shadowRoot?.querySelectorAll('.match-slot') ?? [])].map(
     (slot) => slot.querySelector<HTMLElement>('[data-choice-id]')?.dataset.choiceId ?? '',

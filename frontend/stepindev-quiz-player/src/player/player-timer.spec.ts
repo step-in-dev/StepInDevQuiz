@@ -70,6 +70,7 @@ describe('stepindev-player timer', () => {
       );
 
       expect(postCount).toBe(1);
+      expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
       expect(player.shadowRoot?.querySelector('.timer')?.textContent).toBe('00:00');
       expect(player.shadowRoot?.querySelector('.question')?.classList.contains('is-locked')).toBe(
         true,
@@ -85,6 +86,11 @@ describe('stepindev-player timer', () => {
       expect(
         player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`),
       ).not.toBeNull();
+
+      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await waitFor(() => postCount === 2);
+      expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
+      expect(submit?.disabled).toBe(false);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -127,6 +133,7 @@ describe('stepindev-player timer', () => {
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
       expect(posted).toBe(true);
+      expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
       expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
         true,
       );

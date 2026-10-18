@@ -67,6 +67,8 @@ export function renderPlayer(
   let currentAnswers: AnswerMap = { ...answers };
   let submitted = alreadySubmitted;
   let locked = false;
+  let confirmOpen = false;
+  let confirmOverlay: HTMLElement | null = null;
   let timerId: ReturnType<typeof setInterval> | null = null;
   const focusLoss = submitted ? null : createFocusLossTracker({ attemptId });
 
@@ -167,6 +169,26 @@ export function renderPlayer(
     }
   };
 
+  const setBackgroundInert = (inert: boolean): void => {
+    heading.inert = inert;
+    progressHeader.inert = inert;
+    form.inert = inert;
+  };
+
+  const closeConfirm = (restoreFocus = true): void => {
+    if (!confirmOverlay) {
+      return;
+    }
+
+    confirmOverlay.remove();
+    confirmOverlay = null;
+    confirmOpen = false;
+    setBackgroundInert(false);
+    if (restoreFocus && !submitted && !locked) {
+      submit.focus();
+    }
+  };
+
   const runSubmit = (): void => {
     if (submitted) {
       return;
@@ -202,6 +224,66 @@ export function renderPlayer(
     );
   };
 
+  const openConfirm = (): void => {
+    if (submitted || locked || confirmOpen) {
+      return;
+    }
+
+    persist();
+    confirmOpen = true;
+
+    const overlay = root.ownerDocument.createElement('div');
+    overlay.className = 'confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'stepindev-confirm-title');
+
+    const dialog = root.ownerDocument.createElement('div');
+    dialog.className = 'confirm-dialog';
+
+    const title = root.ownerDocument.createElement('p');
+    title.className = 'confirm-title';
+    title.id = 'stepindev-confirm-title';
+    title.textContent = 'Отправить ответы?';
+
+    const message = root.ownerDocument.createElement('p');
+    message.className = 'confirm-message';
+    message.textContent = 'После отправки изменить ответы нельзя.';
+
+    const count = root.ownerDocument.createElement('p');
+    count.className = 'confirm-count';
+    count.textContent = `Отвечено ${Object.keys(currentAnswers).length} из ${questions.length}.`;
+
+    const confirmActions = root.ownerDocument.createElement('div');
+    confirmActions.className = 'confirm-actions';
+
+    const cancel = root.ownerDocument.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'confirm-cancel';
+    cancel.textContent = 'Отменить';
+
+    const confirm = root.ownerDocument.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'confirm-ok';
+    confirm.textContent = 'Отправить';
+
+    cancel.addEventListener('click', () => {
+      closeConfirm(true);
+    });
+    confirm.addEventListener('click', () => {
+      closeConfirm(false);
+      runSubmit();
+    });
+
+    confirmActions.append(cancel, confirm);
+    dialog.append(title, message, count, confirmActions);
+    overlay.append(dialog);
+    setBackgroundInert(true);
+    wrapper.append(overlay);
+    confirmOverlay = overlay;
+    confirm.focus();
+  };
+
   const stopTimer = (): void => {
     if (timerId !== null) {
       clearInterval(timerId);
@@ -211,6 +293,7 @@ export function renderPlayer(
 
   const expire = (): void => {
     stopTimer();
+    closeConfirm(false);
     timer.textContent = '00:00';
     timer.hidden = false;
     persist();
@@ -237,7 +320,7 @@ export function renderPlayer(
   };
 
   previous.addEventListener('click', () => {
-    if (locked) {
+    if (locked || confirmOpen) {
       return;
     }
 
@@ -250,7 +333,7 @@ export function renderPlayer(
     showQuestion();
   });
   next.addEventListener('click', () => {
-    if (locked) {
+    if (locked || confirmOpen) {
       return;
     }
 
@@ -274,6 +357,16 @@ export function renderPlayer(
     true,
   );
 
+  const onConfirmKeydown = (event: KeyboardEvent): void => {
+    if (!confirmOpen || event.key !== 'Escape') {
+      return;
+    }
+
+    event.preventDefault();
+    closeConfirm(true);
+  };
+  root.ownerDocument.addEventListener('keydown', onConfirmKeydown);
+
   form.append(questionHost, actions, status);
   form.addEventListener('input', () => {
     if (!locked) {
@@ -287,11 +380,17 @@ export function renderPlayer(
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (submitted) {
+    if (submitted || confirmOpen) {
       return;
     }
 
-    runSubmit();
+    // Timer lock: skip confirm so a failed auto-submit can be retried.
+    if (locked) {
+      runSubmit();
+      return;
+    }
+
+    openConfirm();
   });
 
   showQuestion();
@@ -308,6 +407,8 @@ export function renderPlayer(
   return {
     dispose: () => {
       stopTimer();
+      closeConfirm(false);
+      root.ownerDocument.removeEventListener('keydown', onConfirmKeydown);
       focusLoss?.dispose();
     },
   };

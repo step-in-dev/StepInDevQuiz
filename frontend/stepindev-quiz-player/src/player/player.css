@@ -35,6 +35,7 @@
 }
 
 .player {
+  position: relative;
   box-sizing: border-box;
   max-width: 44rem;
   margin: 0 auto;
@@ -299,8 +300,60 @@ label:has(input:checked) {
   margin-top: 1.25rem;
 }
 
-.actions > button[type='submit'] {
+.actions > button[type="submit"] {
   margin-left: auto;
+}
+
+.confirm-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(10, 61, 56, 0.28);
+}
+
+.confirm-dialog {
+  box-sizing: border-box;
+  width: min(100%, 22rem);
+  padding: 1.15rem 1.1rem 1.05rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0.55rem 1.4rem var(--shadow-strong);
+}
+
+.confirm-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.confirm-message,
+.confirm-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.confirm-count {
+  margin-top: 0.55rem;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+  margin-top: 1.1rem;
+}
+
+.confirm-cancel {
+  background: var(--surface);
+  color: var(--teal);
+  border: 1.5px solid var(--teal);
 }
 
 button {

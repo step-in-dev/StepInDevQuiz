@@ -4,6 +4,7 @@ import { parseTestDocument } from '../document';
 import {
   assignMatchingFromPool,
   clearPlayerDom,
+  confirmAndSubmit,
   dispatchPointer,
   matching,
   matchingMeaning,
@@ -79,7 +80,7 @@ describe('stepindev-player interaction', () => {
       expect(player.shadowRoot?.querySelector('[aria-live="polite"]')?.textContent).toBe(
         'Select the sky, позиция 2 из 3',
       );
-      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await confirmAndSubmit(player);
       await waitFor(() =>
         (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes('Результат:'),
       );
@@ -286,7 +287,7 @@ describe('stepindev-player interaction', () => {
       assignMatchingFromPool(player, 'b', 2);
       assignMatchingFromPool(player, 'a', 1);
       expect(matchingSlotIds(player)).toEqual(['a', 'b', 'c']);
-      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      await confirmAndSubmit(player);
       await waitFor(() =>
         (player.shadowRoot?.querySelector('.status')?.textContent ?? '').includes(
           'Результат: 1 из 1',

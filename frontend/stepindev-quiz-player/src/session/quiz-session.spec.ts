@@ -101,8 +101,7 @@ describe('stepindev-quiz-session', () => {
   });
 
   it('keeps the entered fullName when create-attempt returns not ready', async () => {
-    const notReady =
-      'Тест не готов к прохождению: У вопроса 1 пустая формулировка.';
+    const notReady = 'Тест не готов к прохождению: У вопроса 1 пустая формулировка.';
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = String(input);
@@ -137,9 +136,7 @@ describe('stepindev-quiz-session', () => {
       input.value = 'Иванов Иван';
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-      await waitFor(
-        () => session.shadowRoot?.querySelector('.error')?.textContent === notReady,
-      );
+      await waitFor(() => session.shadowRoot?.querySelector('.error')?.textContent === notReady);
       const restored = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
       expect(restored.value).toBe('Иванов Иван');
       expect(session.querySelector(PLAYER_TAG)).toBeNull();
