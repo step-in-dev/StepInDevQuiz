@@ -158,7 +158,7 @@ export function formatGradeStatus(result: GradeResult, questionCount: number): s
       (count, question) => count + (question.isCorrect ? 1 : 0),
       0,
     );
-    return `Верно: ${correctCount} из ${questionCount} · баллы: ${result.correct} из ${result.total}.`;
+    return `Верно: ${correctCount} из ${questionCount}. Баллы: ${result.correct} из ${result.total}.`;
   }
 
   return `Результат: ${result.correct} из ${result.total}.`;
