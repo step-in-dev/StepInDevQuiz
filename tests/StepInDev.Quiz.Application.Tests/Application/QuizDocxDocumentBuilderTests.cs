@@ -84,6 +84,46 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_OmitsPointsWhenAllQuestionsAreDefault()
+    {
+        var quiz = CreateQuiz(
+            "Алгебра",
+            Question.Create(
+                Guid.NewGuid(),
+                "2 + 2?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "3", false),
+                    Choice.Create(Guid.NewGuid(), "4", true)
+                ]),
+            Question.Create(
+                Guid.NewGuid(),
+                "Чётные?",
+                QuestionType.MultipleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "2", true),
+                    Choice.Create(Guid.NewGuid(), "3", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var xml = word.MainDocumentPart!.Document!.OuterXml;
+
+        Assert.That(document.Questions.All(q => q.Points == QuizLimits.DefaultQuestionPoints), Is.True);
+        Assert.That(xml, Does.Contain("1. "));
+        Assert.That(xml, Does.Contain("2 + 2?"));
+        Assert.That(xml, Does.Contain("2. "));
+        Assert.That(xml, Does.Contain("Чётные?"));
+        Assert.That(xml, Does.Not.Contain("(1 б.)"));
+        Assert.That(xml, Does.Not.Contain(" б.)"));
+    }
+
+    [Test]
     public void Build_OpenText_AddsBlankBodyAndAcceptedAnswer()
     {
         var quiz = CreateQuiz(

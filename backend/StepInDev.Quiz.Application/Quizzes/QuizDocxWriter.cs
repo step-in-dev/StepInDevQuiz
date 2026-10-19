@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
@@ -35,9 +36,11 @@ public static class QuizDocxWriter
                 fontSize: "28"));
             body.AppendChild(CreateParagraph([]));
 
+            var showPoints = document.Questions.Any(
+                question => question.Points != QuizLimits.DefaultQuestionPoints);
             foreach (var question in document.Questions)
             {
-                AppendPrompt(body, question.Number, question.Points, question.PromptLines);
+                AppendPrompt(body, question.Number, question.Points, showPoints, question.PromptLines);
 
                 switch (question.BodyKind)
                 {
@@ -81,9 +84,16 @@ public static class QuizDocxWriter
         return stream.ToArray();
     }
 
-    private static void AppendPrompt(Body body, int number, int points, IReadOnlyList<QuizDocxLine> promptLines)
+    private static void AppendPrompt(
+        Body body,
+        int number,
+        int points,
+        bool showPoints,
+        IReadOnlyList<QuizDocxLine> promptLines)
     {
-        var numberPrefix = $"{number}. ({points} б.) ";
+        var numberPrefix = showPoints
+            ? $"{number}. ({points} б.) "
+            : $"{number}. ";
         if (promptLines.Count == 0)
         {
             body.AppendChild(CreateParagraph(
