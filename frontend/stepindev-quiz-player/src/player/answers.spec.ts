@@ -25,6 +25,6 @@ describe('formatGradeStatus', () => {
       ],
     };
 
-    expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2 · баллы: 3 из 4.');
+    expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2. Баллы: 3 из 4.');
   });
 });

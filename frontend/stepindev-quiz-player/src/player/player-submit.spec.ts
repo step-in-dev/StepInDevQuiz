@@ -220,7 +220,7 @@ describe('stepindev-player submit', () => {
       await waitFor(
         () =>
           player.shadowRoot?.querySelector('.status')?.textContent ===
-          'Верно: 1 из 2 · баллы: 3 из 4.',
+          'Верно: 1 из 2. Баллы: 3 из 4.',
       );
     } finally {
       globalThis.fetch = originalFetch;
