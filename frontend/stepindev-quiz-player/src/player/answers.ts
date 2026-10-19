@@ -142,13 +142,26 @@ export async function handleSubmit(
     }
 
     const result = parseGradeResult(await response.json());
-    status.textContent = `Результат: ${result.correct} из ${result.total}.`;
+    status.textContent = formatGradeStatus(result, document.questions.length);
     onGrade();
   } catch {
     status.classList.add('error');
     status.textContent = 'Не удалось отправить ответы.';
     submit.disabled = false;
   }
+}
+
+/** `correct`/`total` on the grade are points; show both metrics when any question is worth more than 1. */
+export function formatGradeStatus(result: GradeResult, questionCount: number): string {
+  if (result.total > questionCount) {
+    const correctCount = result.questions.reduce(
+      (count, question) => count + (question.isCorrect ? 1 : 0),
+      0,
+    );
+    return `Верно: ${correctCount} из ${questionCount} · баллы: ${result.correct} из ${result.total}.`;
+  }
+
+  return `Результат: ${result.correct} из ${result.total}.`;
 }
 
 export function toSubmission(

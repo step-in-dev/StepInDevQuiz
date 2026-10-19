@@ -182,6 +182,51 @@ describe('stepindev-player submit', () => {
     }
   });
 
+  it('posts answers and shows correct count with points when weighted', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            correct: 3,
+            total: 4,
+            questions: [
+              { questionId: firstSampleQuestion.id, isCorrect: true },
+              { questionId: secondSampleQuestion.id, isCorrect: false },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe('/api/quizzes/sample');
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      await confirmAndSubmit(player);
+
+      await waitFor(
+        () =>
+          player.shadowRoot?.querySelector('.status')?.textContent ===
+          'Верно: 1 из 2 · баллы: 3 из 4.',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('posts open-text answers as text fields', async () => {
     seedOpenTextFirst();
     const player = document.createElement(PLAYER_TAG);
