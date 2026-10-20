@@ -85,12 +85,19 @@ export class StepindevQuizSessionElement extends HTMLElement {
         return;
       }
 
+      const submittedKey = sessionSubmittedStorageKey(code);
       if (!taking?.collectStudentInfo) {
+        // Leftover tracked attempt (collection turned off mid-tab) or a prior untracked
+        // submit in this tab: lock — retake requires a new tab.
+        if (storageGet(attemptKey) || storageGet(submittedKey) === '1') {
+          renderGateMessage(this.#shadow, ALREADY_SUBMITTED_GATE_MESSAGE, false);
+          return;
+        }
+
         this.#mountPlayer(baseSrc, null, null);
         return;
       }
 
-      const submittedKey = sessionSubmittedStorageKey(code);
       const existing = storageGet(attemptKey);
       if (existing) {
         await this.#startWithAttempt(
@@ -180,6 +187,12 @@ export class StepindevQuizSessionElement extends HTMLElement {
 
       storageSet(attemptKey, attemptId);
       storageSet(fullNameKey, fullName);
+      // Drop any prior untracked submission flag so the new attempt can submit.
+      const code = quizCodeFromSrc(baseSrc);
+      if (code) {
+        storageRemove(sessionSubmittedStorageKey(code));
+      }
+
       this.#mountPlayer(baseSrc, attemptId, fullName);
     } catch {
       if (bootId !== this.#bootId) {

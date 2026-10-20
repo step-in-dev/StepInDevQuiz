@@ -394,6 +394,12 @@ export function renderPlayer(
   });
 
   showQuestion();
+  if (submitted) {
+    progressHeader.hidden = true;
+    questionHost.hidden = true;
+    actions.hidden = true;
+  }
+
   wrapper.append(form);
   root.append(wrapper);
 

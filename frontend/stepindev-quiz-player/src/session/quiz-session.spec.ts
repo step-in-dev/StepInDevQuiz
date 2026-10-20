@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLAYER_TAG, SESSION_TAG } from '../constants';
+import { parseTestDocument } from '../document';
+import { startedAtStorageKey } from '../player/order';
 import { definePlayerElement } from '../player/player-element';
-import { clearPlayerDom, sample, waitFor } from '../test/player-harness';
+import { clearPlayerDom, sample, seedOrder, waitFor } from '../test/player-harness';
 import {
   defineQuizSessionElement,
   quizCodeFromSrc,
@@ -57,6 +59,112 @@ describe('stepindev-quiz-session', () => {
     }
   });
 
+  it('locks the tab after an untracked submission on reload', async () => {
+    sessionStorage.setItem(sessionSubmittedStorageKey(code), '1');
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.',
+      );
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBe('1');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('locks the tab after untracked timed auto-submit on reload', async () => {
+    const timed = parseTestDocument({ ...sample, timeLimitMinutes: 1 });
+    seedOrder(timed);
+    sessionStorage.setItem(startedAtStorageKey(timed), String(Date.now() - 120_000));
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      if (init?.method === 'POST' && url.endsWith('/submit')) {
+        return jsonResponse({
+          correct: 0,
+          total: timed.questions.length,
+          questions: timed.questions.map((question) => ({
+            questionId: question.id,
+            isCorrect: false,
+          })),
+        });
+      }
+
+      if (url === src) {
+        return jsonResponse(timed);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      const player = session.querySelector(PLAYER_TAG)!;
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBe('1');
+
+      session.remove();
+      const reloaded = mountSession(src);
+      await waitFor(
+        () =>
+          reloaded.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.',
+      );
+      expect(reloaded.querySelector(PLAYER_TAG)).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('locks the tab when a tracked attempt leftover exists and collection is off', async () => {
+    sessionStorage.setItem(`stepindev.attempt:${code}`, attemptId);
+    sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов Иван');
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: false });
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () =>
+          session.shadowRoot?.querySelector('.status')?.textContent ===
+          'Вы уже отправили ответы по этой попытке. Чтобы пройти тест ещё раз, откройте его в новой вкладке.',
+      );
+      expect(session.querySelector(PLAYER_TAG)).toBeNull();
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
+      expect(sessionStorage.getItem(`stepindev.fullName:${code}`)).toBe('Иванов Иван');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('shows the name form, creates an attempt, then mounts the player', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
@@ -95,6 +203,45 @@ describe('stepindev-quiz-session', () => {
       expect(player.getAttribute('full-name')).toBe('Иванов Иван');
       expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
       expect(sessionStorage.getItem(`stepindev.fullName:${code}`)).toBe('Иванов Иван');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('clears a prior untracked submitted flag when creating a tracked attempt', async () => {
+    sessionStorage.setItem(sessionSubmittedStorageKey(code), '1');
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: true });
+      }
+
+      if (url.endsWith('/attempts') && init?.method === 'POST') {
+        return jsonResponse({ attemptId, openedAt: '2026-01-01T00:00:00Z' });
+      }
+
+      if (url === src || url.startsWith(`${src}?`)) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(src);
+      await waitFor(
+        () => session.shadowRoot?.querySelector('input#fullName') instanceof HTMLInputElement,
+      );
+
+      const input = session.shadowRoot!.querySelector('input#fullName') as HTMLInputElement;
+      const form = session.shadowRoot!.querySelector('form')!;
+      input.value = 'Иванов Иван';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBeNull();
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBe(attemptId);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -153,13 +153,14 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
 }
 
 function resolveAttemptId(element: StepindevPlayerElement, document: TestDocument): string | null {
+  const src = element.getAttribute('src');
   const fromAttribute = element.getAttribute('attempt-id');
   if (fromAttribute && fromAttribute.length > 0) {
     const previous = readAttemptId(document);
-    if (previous !== null && previous !== fromAttribute) {
-      // New attempt after a delete/retake: clear submitted so Отправить works again,
-      // but keep answers + order so the student does not lose progress.
-      clearSubmitted(document);
+    if (previous !== fromAttribute) {
+      // New attempt (or first tracked attempt after an untracked run): clear submitted
+      // so Отправить works again, but keep answers + order so the student does not lose progress.
+      clearSubmitted(document, src);
       clearStartedAt(document);
     }
 
@@ -167,7 +168,15 @@ function resolveAttemptId(element: StepindevPlayerElement, document: TestDocumen
     return fromAttribute;
   }
 
-  return readAttemptId(document);
+  // Untracked mount: never reuse a prior tracked attempt from sessionStorage.
+  const previous = readAttemptId(document);
+  if (previous !== null) {
+    clearAttemptId(document);
+    clearSubmitted(document, src);
+    clearStartedAt(document);
+  }
+
+  return null;
 }
 
 function resolveFullName(element: StepindevPlayerElement, document: TestDocument): string | null {
@@ -177,7 +186,14 @@ function resolveFullName(element: StepindevPlayerElement, document: TestDocument
     return fromAttribute;
   }
 
-  return readFullName(document);
+  // Incomplete direct embeds may set attempt-id without full-name; restore stored FIO.
+  const attemptId = element.getAttribute('attempt-id');
+  if (attemptId && attemptId.length > 0) {
+    return readFullName(document);
+  }
+
+  clearFullName(document);
+  return null;
 }
 
 function readAttemptId(document: TestDocument): string | null {
@@ -197,6 +213,14 @@ function writeAttemptId(document: TestDocument, attemptId: string): void {
   }
 }
 
+function clearAttemptId(document: TestDocument): void {
+  try {
+    sessionStore()?.removeItem(attemptStorageKey(document));
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
 function readFullName(document: TestDocument): string | null {
   try {
     return sessionStore()?.getItem(fullNameStorageKey(document)) ?? null;
@@ -208,6 +232,14 @@ function readFullName(document: TestDocument): string | null {
 function writeFullName(document: TestDocument, fullName: string): void {
   try {
     sessionStore()?.setItem(fullNameStorageKey(document), fullName);
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
+function clearFullName(document: TestDocument): void {
+  try {
+    sessionStore()?.removeItem(fullNameStorageKey(document));
   } catch {
     // file:// storage can be unavailable.
   }
@@ -238,9 +270,18 @@ function writeSubmitted(document: TestDocument, src: string | null): void {
   }
 }
 
-function clearSubmitted(document: TestDocument): void {
+function clearSubmitted(document: TestDocument, src: string | null): void {
   try {
-    sessionStore()?.removeItem(submittedStorageKey(document));
+    const storage = sessionStore();
+    if (!storage) {
+      return;
+    }
+
+    storage.removeItem(submittedStorageKey(document));
+    const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
+    if (code) {
+      storage.removeItem(sessionSubmittedStorageKey(code));
+    }
   } catch {
     // file:// storage can be unavailable.
   }

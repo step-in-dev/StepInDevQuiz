@@ -13,6 +13,7 @@ import {
   seedOrder,
   waitFor,
 } from '../test/player-harness';
+import { submittedStorageKey } from './order';
 import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
 definePlayerElement();
@@ -34,6 +35,43 @@ describe('stepindev-player boot', () => {
     try {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('hides progress, questions, and actions when already submitted on boot', async () => {
+    seedOrder(sample);
+    sessionStorage.setItem(submittedStorageKey(sample), '1');
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      document.body.append(player);
+      await waitFor(
+        () =>
+          player.shadowRoot?.querySelector('.status')?.textContent === 'Ответы уже отправлены.',
+      );
+      expect((player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
+      expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
+      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
+        true,
+      );
+      expect(
+        (player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement | null)
+          ?.disabled,
+      ).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -14,6 +14,12 @@ import {
   seedOrder,
   waitFor,
 } from '../test/player-harness';
+import {
+  attemptStorageKey,
+  fullNameStorageKey,
+  startedAtStorageKey,
+  submittedStorageKey,
+} from './order';
 import { definePlayerElement } from './player-element';
 
 definePlayerElement();
@@ -345,6 +351,161 @@ describe('stepindev-player submit', () => {
         true,
       );
       expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('clears stale tracked state when mounted without attempt-id', async () => {
+    seedOrder(sample);
+    const previousAttempt = '11111111-1111-1111-1111-111111111111';
+    sessionStorage.setItem(attemptStorageKey(sample), previousAttempt);
+    sessionStorage.setItem(fullNameStorageKey(sample), 'Иванов Иван');
+    sessionStorage.setItem(submittedStorageKey(sample), '1');
+    sessionStorage.setItem(sessionSubmittedStorageKey('sample'), '1');
+    sessionStorage.setItem(startedAtStorageKey(sample), String(Date.now() - 60_000));
+
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        expect(url).toBe('/api/quizzes/sample/submit');
+        const body = JSON.parse(String(init.body)) as {
+          attemptId?: string;
+          fullName?: string;
+          answers: unknown[];
+        };
+        expect(body.attemptId).toBeUndefined();
+        expect(body.fullName).toBeUndefined();
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe('/api/quizzes/sample');
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => {
+        const submit = player.shadowRoot?.querySelector(
+          'button[type="submit"]',
+        ) as HTMLButtonElement | null;
+        return submit?.disabled === false;
+      });
+
+      expect(sessionStorage.getItem(attemptStorageKey(sample))).toBeNull();
+      expect(sessionStorage.getItem(fullNameStorageKey(sample))).toBeNull();
+      expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
+      expect(sessionStorage.getItem(startedAtStorageKey(sample))).toBeNull();
+
+      await confirmAndSubmit(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('restores stored fullName when attempt-id is set without full-name', async () => {
+    seedOrder(sample);
+    const attemptId = '11111111-1111-1111-1111-111111111111';
+    const fullName = 'Иванов Иван';
+    sessionStorage.setItem(attemptStorageKey(sample), attemptId);
+    sessionStorage.setItem(fullNameStorageKey(sample), fullName);
+
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as {
+          attemptId?: string;
+          fullName?: string;
+        };
+        expect(body.attemptId).toBe(attemptId);
+        expect(body.fullName).toBe(fullName);
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(url).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+      await confirmAndSubmit(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('clears the session gate submitted flag when attempt-id changes', async () => {
+    seedOrder(sample);
+    const firstAttempt = '11111111-1111-1111-1111-111111111111';
+    const secondAttempt = '22222222-2222-2222-2222-222222222222';
+    sessionStorage.setItem(attemptStorageKey(sample), firstAttempt);
+    sessionStorage.setItem(submittedStorageKey(sample), '1');
+    sessionStorage.setItem(sessionSubmittedStorageKey('sample'), '1');
+
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', secondAttempt);
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      document.body.append(player);
+      await waitFor(() => {
+        const submit = player.shadowRoot?.querySelector(
+          'button[type="submit"]',
+        ) as HTMLButtonElement | null;
+        return submit?.disabled === false;
+      });
+      expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
     } finally {
       globalThis.fetch = originalFetch;
     }
