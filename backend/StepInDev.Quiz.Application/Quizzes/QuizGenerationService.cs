@@ -391,6 +391,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Cover distinct parts of the topic. Do not write near-duplicate questions.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
+            - Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
 
             Question form:
             - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
