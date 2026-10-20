@@ -347,7 +347,8 @@ def export_courses(source: Path, output: Path) -> list[tuple[str, int, Path]]:
             raise FileNotFoundError(f"course folder not found: {course_dir}")
         text, count = render_course(course_dir, introductions_only)
         info = load_json(course_dir / "CourseInfo.json")
-        path = output / f'{info["name"]["ru"].strip()}.txt'
+        filename = info["name"]["ru"].strip().replace(":", "_") + ".txt"
+        path = output / filename
         path.write_text(text, encoding="utf-8")
         written.append((course_name, count, path))
     return written

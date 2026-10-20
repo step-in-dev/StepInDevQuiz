@@ -128,17 +128,18 @@ class ExportCoursesTests(unittest.TestCase):
             )
 
             # Empty stubs for the other required courses so export_courses can run.
-            for name, _intros_only in [
-                ("CourseTurtlePython", True),
-                ("CourseBlockly", True),
-                ("CourseRobotPython", True),
-                ("CourseMicrobitPython", True),
-                ("CourseP5", False),
-            ]:
+            stub_titles = {
+                "CourseTurtlePython": "CourseTurtlePython",
+                "CourseBlockly": "CourseBlockly",
+                "CourseRobotPython": "CourseRobotPython",
+                "CourseMicrobitPython": "Программирование micro:bit на Python",
+                "CourseP5": "CourseP5",
+            }
+            for name in stub_titles:
                 stub = source / name
                 stub.mkdir()
                 (stub / "CourseInfo.json").write_text(
-                    json.dumps({"name": {"ru": name}}),
+                    json.dumps({"name": {"ru": stub_titles[name]}}),
                     encoding="utf-8",
                 )
 
@@ -153,6 +154,13 @@ class ExportCoursesTests(unittest.TestCase):
             self.assertIn("print(1)", text)
             self.assertNotIn("Не экспорт", text)
             self.assertNotIn("Тема ", text)
+
+            # Colons in course titles are replaced so the path is Windows-safe.
+            microbit_path = by_name["CourseMicrobitPython"][1]
+            self.assertEqual(
+                microbit_path.name,
+                "Программирование micro_bit на Python.txt",
+            )
 
             # Courses with no matching tasks still write a header-only file.
             self.assertEqual(by_name["CourseP5"][0], 0)
