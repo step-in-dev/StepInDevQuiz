@@ -12,7 +12,11 @@ public partial class QuizAttemptsPanelView : UserControl
         InitializeComponent();
     }
 
-    private static void OnAttemptRowTapped(object? sender, TappedEventArgs e)
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnAttemptRowTapped(object? sender, TappedEventArgs e)
     {
         if (e.Source is Control control && control.FindAncestorOfType<Button>() is not null)
         {
