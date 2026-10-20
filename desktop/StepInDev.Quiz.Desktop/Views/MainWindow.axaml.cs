@@ -31,12 +31,9 @@ public partial class MainWindow : Window
     {
         base.OnResized(e);
 
-        if (WindowState != WindowState.Normal)
-        {
-            return;
-        }
-
-        if (e.Reason is WindowResizeReason.User or WindowResizeReason.Layout)
+        // Track any normal-state size. Do not filter by Reason: on X11, interactive
+        // resizes arrive as Unspecified, so User|Layout-only tracking never saved size.
+        if (WindowState == WindowState.Normal)
         {
             RememberNormalBounds(Position, e.ClientSize);
         }
@@ -103,7 +100,9 @@ public partial class MainWindow : Window
 
     private void SavePlacement()
     {
-        if (!_hasNormalBounds)
+        // Normal: read live geometry. Tracking is only needed when closing maximized/
+        // minimized, where Position/ClientSize are not the restore bounds.
+        if (WindowState == WindowState.Normal || !_hasNormalBounds)
         {
             RememberNormalBounds(Position, ClientSize);
         }
