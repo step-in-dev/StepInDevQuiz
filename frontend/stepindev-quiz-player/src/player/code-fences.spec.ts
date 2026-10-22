@@ -16,6 +16,16 @@ describe('splitCodeFences', () => {
     ]);
   });
 
+  it('splits prose around a fenced program with CRLF newlines', () => {
+    expect(
+      splitCodeFences('Read this:\r\n```\r\na = 2\r\nprint(a + 2)\r\n```\r\nWhat is printed?'),
+    ).toEqual([
+      { kind: 'text', text: 'Read this:' },
+      { kind: 'code', text: 'a = 2\nprint(a + 2)' },
+      { kind: 'text', text: 'What is printed?' },
+    ]);
+  });
+
   it('ignores a language tag on the opening fence', () => {
     expect(splitCodeFences('```python\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
   });

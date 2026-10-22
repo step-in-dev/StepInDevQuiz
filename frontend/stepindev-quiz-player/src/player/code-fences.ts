@@ -12,7 +12,7 @@ export function splitCodeFences(source: string): PromptSegment[] {
 }
 
 function splitFences(source: string): PromptSegment[] {
-  const lines = source.split('\n');
+  const lines = source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
   const segments: PromptSegment[] = [];
   let from = 0;
   let index = 0;
