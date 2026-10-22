@@ -30,6 +30,10 @@ describe('splitCodeFences', () => {
     expect(splitCodeFences('```python\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
   });
 
+  it('ignores a language tag with spaces before it on the opening fence', () => {
+    expect(splitCodeFences('``` python\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
+  });
+
   it('leaves an unclosed fence as plain text after earlier complete fences', () => {
     expect(splitCodeFences('before\n```\nok\n```\noops\n```\nstill going')).toEqual([
       { kind: 'text', text: 'before' },

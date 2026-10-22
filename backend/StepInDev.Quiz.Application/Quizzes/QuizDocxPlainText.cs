@@ -383,7 +383,7 @@ public static partial class QuizDocxPlainText
         text.Replace("```", string.Empty, StringComparison.Ordinal);
 
     [GeneratedRegex(
-        @"^[ \t]*```[ \t]*[A-Za-z0-9_+-]*[ \t]*$",
+        @"^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex FenceLineRegex();

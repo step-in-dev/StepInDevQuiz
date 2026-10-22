@@ -3,7 +3,7 @@ export type PromptSegment =
   | { kind: 'code'; text: string }
   | { kind: 'inline'; text: string };
 
-const FENCE_LINE = /^[ \t]*```[ \t]*[A-Za-z0-9_+-]*[ \t]*$/;
+const FENCE_LINE = /^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$/;
 
 export function splitCodeFences(source: string): PromptSegment[] {
   return splitFences(source).flatMap((segment) =>

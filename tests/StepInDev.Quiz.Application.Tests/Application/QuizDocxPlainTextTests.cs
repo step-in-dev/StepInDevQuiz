@@ -62,6 +62,17 @@ public sealed class QuizDocxPlainTextTests
     }
 
     [Test]
+    public void Parse_MixedProseFenceWithSpacedLanguageTag()
+    {
+        var lines = QuizDocxPlainText.Parse("Look at this:\n``` python\nx = 1\ny = 2\n```\nWhat is y?");
+
+        Assert.That(FlattenLines(lines), Is.EqualTo(MixedProseLines));
+        Assert.That(lines[1].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(lines[2].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(lines[3].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.Text));
+    }
+
+    [Test]
     public void Parse_RemovesUnmatchedFenceMarkersFromText()
     {
         var lines = QuizDocxPlainText.Parse("broken ``` fence");
