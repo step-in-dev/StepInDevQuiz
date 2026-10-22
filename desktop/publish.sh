@@ -51,8 +51,8 @@ publish_one() {
   echo "    Creating $zip_path"
   rm -f "$zip_path"
   (
-    cd "$ARTIFACTS_DIR"
-    zip -r "$zip_path" "$folder_name"
+    cd "$out_dir"
+    zip -r "$zip_path" .
   )
 }
 
