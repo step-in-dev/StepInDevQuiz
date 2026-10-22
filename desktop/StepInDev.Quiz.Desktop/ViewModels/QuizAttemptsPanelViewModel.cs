@@ -8,7 +8,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposable
 {
     internal const string CollectionDisabledEmptyMessage =
-        "Сбор ФИО и результатов выключен. Включите в «Настройки» или задайте свои настройки у теста.";
+        "Сбор ФИО и результатов выключен. Включите в «Настройки прохождения» или задайте свои настройки у теста.";
 
     private readonly MainViewModel _shell;
     private readonly Func<QuizEditorViewModel?> _selectedEditor;

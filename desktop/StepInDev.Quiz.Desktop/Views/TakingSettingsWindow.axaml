@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.TakingSettingsWindow"
+        x:DataType="vm:TakingSettingsViewModel"
+        Title="Настройки прохождения"
+        Width="420"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="False">
+    <StackPanel Margin="16" Spacing="12">
+        <TextBlock Text="Значения по умолчанию для тестов без своих настроек прохождения."
+                   TextWrapping="Wrap"
+                   Opacity="0.75" />
+        <CheckBox Content="Собирать ФИО и результаты"
+                  IsChecked="{Binding CollectStudentInfo}" />
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8">
+            <CheckBox Content="Ограничить время"
+                      IsChecked="{Binding LimitTime}"
+                      VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                           Minimum="1"
+                           Maximum="60"
+                           Increment="1"
+                           ParsingNumberStyle="Integer"
+                           Width="110"
+                           IsEnabled="{Binding IsTimeLimitMinutesEnabled}" />
+            <TextBlock Text="мин"
+                       VerticalAlignment="Center"
+                       IsEnabled="{Binding IsTimeLimitMinutesEnabled}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Status}"
+                   TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right"
+                    Margin="0,8,0,0">
+            <Button Content="Отмена"
+                    Command="{Binding CancelCommand}" />
+            <Button Content="Сохранить"
+                    Classes="primary"
+                    Command="{Binding SaveCommand}" />
+        </StackPanel>
+    </StackPanel>
+</Window>
