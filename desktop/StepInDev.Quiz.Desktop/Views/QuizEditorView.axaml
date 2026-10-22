@@ -103,25 +103,14 @@
                                 Margin="4,0"
                                 Background="{StaticResource AppBorderBrush}"
                                 VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Code}"
-                                   FontFamily="Consolas, Cascadia Mono, monospace"
-                                   FontWeight="SemiBold"
-                                   FontSize="14"
-                                   VerticalAlignment="Center"
-                                   ToolTip.Tip="Код теста" />
                         <Button ToolTip.Tip="Копировать код"
                                 Classes="icon"
                                 Command="{Binding CopyCodeCommand}">
-                            <PathIcon Data="{StaticResource CopyIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="Копировать адрес"
-                                Classes="icon"
-                                Command="{Binding CopyQuizUrlCommand}">
-                            <PathIcon Data="{StaticResource LinkIcon}"
-                                      Width="16"
-                                      Height="16" />
+                            <TextBlock Text="{Binding Code}"
+                                       FontFamily="Consolas, Cascadia Mono, monospace"
+                                       FontWeight="SemiBold"
+                                       FontSize="14"
+                                       VerticalAlignment="Center" />
                         </Button>
                         <Button ToolTip.Tip="Открыть в браузере"
                                 Classes="icon"
@@ -130,12 +119,19 @@
                                       Width="16"
                                       Height="16" />
                         </Button>
-                        <Button ToolTip.Tip="Сменить код"
-                                Classes="icon"
-                                Command="{Binding RegenerateCodeCommand}">
-                            <PathIcon Data="{StaticResource ArrowClockwiseIcon}"
+                        <Button ToolTip.Tip="Ещё"
+                                Classes="icon">
+                            <PathIcon Data="{StaticResource MoreHorizontalIcon}"
                                       Width="16"
                                       Height="16" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="Копировать адрес"
+                                              Command="{Binding CopyQuizUrlCommand}" />
+                                    <MenuItem Header="Сменить код"
+                                              Command="{Binding RegenerateCodeCommand}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
                         </Button>
                     </StackPanel>
                 </Grid>
