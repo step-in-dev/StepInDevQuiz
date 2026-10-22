@@ -32,7 +32,7 @@ public static class QuizWebHost
                 ? listenPort.Value
                 : UiPreferences.DefaultPort;
 #pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
-            builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+            builder.WebHost.UseUrls($"http://*:{port}");
 #pragma warning restore S5332
         }
 
