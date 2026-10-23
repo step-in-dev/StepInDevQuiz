@@ -20,52 +20,56 @@
                 CornerRadius="8"
                 Padding="16,8">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto"
-                      ColumnSpacing="12">
-                    <Panel VerticalAlignment="Center"
-                           Width="22"
-                           Height="22">
-                        <Ellipse Width="22"
-                                 Height="22"
-                                 Fill="#2E7D32"
-                                 IsVisible="{Binding IsReady}"
-                                 ToolTip.Tip="Готов к прохождению" />
-                        <Button IsVisible="{Binding HasReadinessIssues}"
-                                Cursor="Help"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Padding="0"
-                                Width="22"
-                                Height="22"
-                                ToolTip.Tip="Не готов к прохождению">
+                <controls:PairWrapPanel Spacing="12"
+                                        StretchFirstChild="True">
+                    <Grid ColumnDefinitions="Auto,*"
+                          ColumnSpacing="12"
+                          MinWidth="220"
+                          VerticalAlignment="Center">
+                        <Panel VerticalAlignment="Center"
+                               Width="22"
+                               Height="22">
                             <Ellipse Width="22"
                                      Height="22"
-                                     Fill="{StaticResource AppErrorBrush}" />
-                            <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft">
-                                    <ScrollViewer MaxHeight="240"
-                                                  MaxWidth="420">
-                                        <ItemsControl ItemsSource="{Binding ReadinessIssues}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="domain:QuizIssue">
-                                                    <TextBlock Text="{Binding Message}"
-                                                               TextWrapping="Wrap"
-                                                               Margin="0,0,0,6" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Panel>
-                    <TextBox Grid.Column="1"
-                             Text="{Binding Title}"
-                             PlaceholderText="Название теста"
-                             HorizontalAlignment="Stretch"
-                             VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="2"
-                                Orientation="Horizontal"
+                                     Fill="#2E7D32"
+                                     IsVisible="{Binding IsReady}"
+                                     ToolTip.Tip="Готов к прохождению" />
+                            <Button IsVisible="{Binding HasReadinessIssues}"
+                                    Cursor="Help"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="0"
+                                    Width="22"
+                                    Height="22"
+                                    ToolTip.Tip="Не готов к прохождению">
+                                <Ellipse Width="22"
+                                         Height="22"
+                                         Fill="{StaticResource AppErrorBrush}" />
+                                <Button.Flyout>
+                                    <Flyout Placement="BottomEdgeAlignedLeft">
+                                        <ScrollViewer MaxHeight="240"
+                                                      MaxWidth="420">
+                                            <ItemsControl ItemsSource="{Binding ReadinessIssues}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="domain:QuizIssue">
+                                                        <TextBlock Text="{Binding Message}"
+                                                                   TextWrapping="Wrap"
+                                                                   Margin="0,0,0,6" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Panel>
+                        <TextBox Grid.Column="1"
+                                 Text="{Binding Title}"
+                                 PlaceholderText="Название теста"
+                                 HorizontalAlignment="Stretch"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal"
                                 Spacing="4"
                                 VerticalAlignment="Center">
                         <Button ToolTip.Tip="Добавить вопрос"
@@ -142,7 +146,7 @@
                             </Button.Flyout>
                         </Button>
                     </StackPanel>
-                </Grid>
+                </controls:PairWrapPanel>
                 <StackPanel Orientation="Horizontal"
                             Spacing="8"
                             IsVisible="{Binding OverrideTakingSettings}">
