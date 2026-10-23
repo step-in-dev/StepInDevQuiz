@@ -21,30 +21,25 @@
             <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto"
                       ColumnSpacing="12">
-                    <StackPanel Spacing="2"
-                                VerticalAlignment="Center">
-                        <TextBlock Text="Готов к прохождению"
-                                   FontWeight="SemiBold"
-                                   Foreground="#2E7D32"
-                                   IsVisible="{Binding IsReady}" />
+                    <Panel VerticalAlignment="Center"
+                           Width="22"
+                           Height="22">
+                        <Ellipse Width="22"
+                                 Height="22"
+                                 Fill="#2E7D32"
+                                 IsVisible="{Binding IsReady}"
+                                 ToolTip.Tip="Готов к прохождению" />
                         <Button IsVisible="{Binding HasReadinessIssues}"
                                 Cursor="Help"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 Padding="0"
-                                HorizontalAlignment="Left"
-                                HorizontalContentAlignment="Left">
-                            <TextBlock Text="Не готов к прохождению"
-                                       FontWeight="SemiBold"
-                                       Foreground="#C62828">
-                                <TextBlock.TextDecorations>
-                                    <TextDecorationCollection>
-                                        <TextDecoration Location="Underline"
-                                                       Stroke="#C62828"
-                                                       StrokeDashArray="2,2" />
-                                    </TextDecorationCollection>
-                                </TextBlock.TextDecorations>
-                            </TextBlock>
+                                Width="22"
+                                Height="22"
+                                ToolTip.Tip="Не готов к прохождению">
+                            <Ellipse Width="22"
+                                     Height="22"
+                                     Fill="#C62828" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedLeft">
                                     <ScrollViewer MaxHeight="240"
@@ -62,10 +57,11 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                    </StackPanel>
+                    </Panel>
                     <TextBox Grid.Column="1"
                              Text="{Binding Title}"
                              PlaceholderText="Название теста"
+                             HorizontalAlignment="Stretch"
                              VerticalAlignment="Center" />
                     <CheckBox Grid.Column="2"
                               Content="Свои настройки прохождения"
