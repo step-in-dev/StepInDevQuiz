@@ -19,7 +19,7 @@
                 CornerRadius="8"
                 Padding="16,8">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                <Grid ColumnDefinitions="Auto,*,Auto"
                       ColumnSpacing="12">
                     <Panel VerticalAlignment="Center"
                            Width="22"
@@ -63,11 +63,7 @@
                              PlaceholderText="Название теста"
                              HorizontalAlignment="Stretch"
                              VerticalAlignment="Center" />
-                    <CheckBox Grid.Column="2"
-                              Content="Свои настройки прохождения"
-                              IsChecked="{Binding OverrideTakingSettings}"
-                              VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="3"
+                    <StackPanel Grid.Column="2"
                                 Orientation="Horizontal"
                                 Spacing="4"
                                 VerticalAlignment="Center">
@@ -102,6 +98,13 @@
                                       Width="16"
                                       Height="16" />
                         </Button>
+                        <ToggleButton Classes="icon"
+                                      IsChecked="{Binding OverrideTakingSettings}"
+                                      ToolTip.Tip="Свои настройки прохождения">
+                            <PathIcon Data="{StaticResource SettingsIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </ToggleButton>
                         <Border Width="1"
                                 Height="18"
                                 Margin="4,0"
