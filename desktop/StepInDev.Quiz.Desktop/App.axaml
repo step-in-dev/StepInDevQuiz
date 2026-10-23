@@ -9,16 +9,16 @@
     </Application.DataTemplates>
 
     <Application.Resources>
-        <Color x:Key="AppCanvasColor">#F5F7F9</Color>
-        <Color x:Key="AppCardColor">#FFFFFF</Color>
+        <Color x:Key="AppCanvasColor">#E6EBF0</Color>
+        <Color x:Key="AppCardColor">#F7F9FB</Color>
         <Color x:Key="AppPrimaryColor">#1D2A3A</Color>
         <Color x:Key="AppPrimaryHoverColor">#2A3A4E</Color>
         <Color x:Key="AppSuccessColor">#2E7D32</Color>
         <Color x:Key="AppSuccessHoverColor">#256628</Color>
         <Color x:Key="AppAccentColor">#4BA3A2</Color>
-        <Color x:Key="AppSelectionColor">#D5ECEA</Color>
-        <Color x:Key="AppSelectionHoverColor">#E8F4F3</Color>
-        <Color x:Key="AppBorderColor">#D0D5DD</Color>
+        <Color x:Key="AppSelectionColor">#C8E4E2</Color>
+        <Color x:Key="AppSelectionHoverColor">#D9EEEC</Color>
+        <Color x:Key="AppBorderColor">#B8C0CC</Color>
         <Color x:Key="AppIconDisabledForegroundColor">#6B7684</Color>
 
         <SolidColorBrush x:Key="AppCanvasBrush" Color="{StaticResource AppCanvasColor}" />
