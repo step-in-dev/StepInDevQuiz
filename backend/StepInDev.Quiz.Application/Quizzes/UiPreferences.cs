@@ -14,7 +14,7 @@ public sealed record UiPreferences(
 
     public const double MinTreePaneWidth = 160;
 
-    public const double MaxTreePaneWidth = 900;
+    public const double MaxTreePaneWidth = 700;
 
     public const int DefaultPort = 38471;
 
@@ -24,7 +24,7 @@ public sealed record UiPreferences(
 
     public const bool DefaultStartWebServerOnLaunch = true;
 
-    public const double MinWindowWidth = 800;
+    public const double MinWindowWidth = 900;
 
     public const double MinWindowHeight = 500;
 
