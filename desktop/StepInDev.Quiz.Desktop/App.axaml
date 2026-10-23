@@ -174,6 +174,9 @@
             <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
         </Style>
+        <Style Selector="ToggleButton.icon:checked PathIcon">
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        </Style>
         <Style Selector="ToggleButton.icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
