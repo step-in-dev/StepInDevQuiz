@@ -1,0 +1,118 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.MarkScaleSettingsWindow"
+        x:DataType="vm:MarkScaleSettingsViewModel"
+        x:Name="Root"
+        Title="Шкала оценок"
+        Width="620"
+        Height="600"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right"
+                    Margin="0,12,0,0">
+            <Button Content="Отмена"
+                    Command="{Binding CancelCommand}" />
+            <Button Content="Сохранить"
+                    Classes="primary"
+                    Command="{Binding SaveCommand}" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom"
+                   Text="{Binding Status}"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource AppErrorBrush}"
+                   Margin="0,8,0,0" />
+        <CheckBox DockPanel.Dock="Top"
+                  Content="Показывать оценку в результатах"
+                  IsChecked="{Binding Enabled}"
+                  Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top"
+                   Text="Преобразование процента результата в оценку для таблицы результатов."
+                   TextWrapping="Wrap"
+                   Opacity="0.75"
+                   Margin="0,0,0,12" />
+        <DockPanel DockPanel.Dock="Top"
+                   Margin="0,0,0,8"
+                   IsEnabled="{Binding Enabled}">
+            <Button DockPanel.Dock="Right"
+                    Classes="icon"
+                    ToolTip.Tip="Добавить диапазон"
+                    Command="{Binding AddBandCommand}"
+                    VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AddIcon}"
+                          Width="16"
+                          Height="16" />
+            </Button>
+            <TextBlock Text="Диапазоны процентов → оценка"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+        <Border BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="8"
+                IsEnabled="{Binding Enabled}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top"
+                      ColumnDefinitions="110,110,*,Auto"
+                      ColumnSpacing="8"
+                      Margin="0,0,0,6">
+                    <TextBlock Text="От %"
+                               FontSize="12"
+                               Opacity="0.65" />
+                    <TextBlock Grid.Column="1"
+                               Text="До %"
+                               FontSize="12"
+                               Opacity="0.65" />
+                    <TextBlock Grid.Column="2"
+                               Text="Оценка"
+                               FontSize="12"
+                               Opacity="0.65" />
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Bands}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MarkScaleBandEditorViewModel">
+                                <Grid ColumnDefinitions="110,110,*,Auto"
+                                      ColumnSpacing="8"
+                                      Margin="0,0,0,6">
+                                    <NumericUpDown Value="{Binding MinPercent}"
+                                                   Minimum="0"
+                                                   Maximum="100"
+                                                   Increment="1"
+                                                   ParsingNumberStyle="Integer"
+                                                   MinWidth="110" />
+                                    <NumericUpDown Grid.Column="1"
+                                                   Value="{Binding MaxPercent}"
+                                                   Minimum="0"
+                                                   Maximum="100"
+                                                   Increment="1"
+                                                   ParsingNumberStyle="Integer"
+                                                   MinWidth="110" />
+                                    <TextBox Grid.Column="2"
+                                             Text="{Binding Label}"
+                                             PlaceholderText="например 10 или A" />
+                                    <Button Grid.Column="3"
+                                            Classes="icon"
+                                            ToolTip.Tip="Удалить диапазон"
+                                            Command="{Binding #Root.((vm:MarkScaleSettingsViewModel)DataContext).RemoveBandCommand}"
+                                            CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource DismissIcon}"
+                                                  Width="14"
+                                                  Height="14" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</Window>

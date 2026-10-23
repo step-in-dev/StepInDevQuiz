@@ -489,16 +489,73 @@ public sealed class FileAppSettingsStoreTests
         IGenerationPreferencesStore generation = store;
         IUiPreferencesStore ui = store;
         ITakingPreferencesStore taking = store;
+        IMarkScalePreferencesStore markScale = store;
 
         var loadedLlm = await llm.Load();
         var loadedGeneration = await generation.Load();
         var loadedUi = await ui.Load();
         var loadedTaking = await taking.Load();
+        var loadedMarkScale = await markScale.Load();
 
         Assert.That(loadedLlm, Is.EqualTo(LlmSettings.Empty));
         Assert.That(loadedGeneration, Is.EqualTo(GenerationPreferences.Empty));
         Assert.That(loadedUi, Is.EqualTo(UiPreferences.Empty));
         Assert.That(loadedTaking, Is.EqualTo(TakingPreferences.Empty));
+        Assert.That(loadedMarkScale, Is.EqualTo(MarkScalePreferences.Empty));
+    }
+
+    [Test]
+    public async Task Load_MissingMarkScaleSection_ReturnsEmpty()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "taking": {
+                "collectStudentInfo": true
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IMarkScalePreferencesStore markScale = store;
+
+        try
+        {
+            var loaded = await markScale.Load();
+
+            Assert.That(loaded, Is.EqualTo(MarkScalePreferences.Empty));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsMarkScale()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IMarkScalePreferencesStore markScale = store;
+        var preferences = new MarkScalePreferences(
+            Enabled: false,
+            [
+                new MarkScaleBand(0, 59, "F"),
+                new MarkScaleBand(60, 100, "A")
+            ]);
+
+        try
+        {
+            await store.Save(preferences);
+            var loaded = await markScale.Load();
+
+            Assert.That(loaded.Enabled, Is.False);
+            Assert.That(loaded.Bands, Is.EqualTo(preferences.Normalized().Bands));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
     }
 
     [Test]

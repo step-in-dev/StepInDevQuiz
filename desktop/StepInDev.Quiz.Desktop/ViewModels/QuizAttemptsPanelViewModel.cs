@@ -41,6 +41,20 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     public string TabHeader =>
         Attempts.Count > 0 ? $"Результаты ({Attempts.Count})" : "Результаты";
 
+    public bool ShowMarkColumn => _shell.MarkScale.Enabled;
+
+    /// <summary>
+    /// Re-evaluate mark column visibility and row mark text after app mark-scale prefs change.
+    /// </summary>
+    public void NotifyMarkScaleChanged()
+    {
+        OnPropertyChanged(nameof(ShowMarkColumn));
+        foreach (var row in Attempts)
+        {
+            row.NotifyMarkScaleChanged();
+        }
+    }
+
     [ObservableProperty]
     public partial string EmptyMessage { get; set; } = "Выберите тест.";
 
@@ -402,7 +416,10 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     replaced.CancelDetailLoads();
                 }
 
-                var row = new QuizAttemptRowViewModel(summary, LoadAttemptDetailAsync);
+                var row = new QuizAttemptRowViewModel(
+                    summary,
+                    LoadAttemptDetailAsync,
+                    () => _shell.MarkScale);
                 if (expanded.Contains(row.Id) && row.CanExpand)
                 {
                     row.IsExpanded = true;

@@ -21,6 +21,7 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<IGenerationPreferencesStore>(settings);
         services.AddSingleton<IUiPreferencesStore>(settings);
         services.AddSingleton<ITakingPreferencesStore>(settings);
+        services.AddSingleton<IMarkScalePreferencesStore>(settings);
         services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();

@@ -10,7 +10,8 @@ public sealed class FileAppSettingsStore :
     ILlmSettingsStore,
     IGenerationPreferencesStore,
     IUiPreferencesStore,
-    ITakingPreferencesStore
+    ITakingPreferencesStore,
+    IMarkScalePreferencesStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -88,6 +89,15 @@ public sealed class FileAppSettingsStore :
         }
     }
 
+    Task<MarkScalePreferences> IMarkScalePreferencesStore.Load(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            return Task.FromResult(ReadMarkScalePreferences());
+        }
+    }
+
     public Task Save(LlmSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -158,6 +168,19 @@ public sealed class FileAppSettingsStore :
         return Task.CompletedTask;
     }
 
+    public Task Save(MarkScalePreferences preferences, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            WriteMarkScalePreferences(preferences.Normalized());
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<UiPreferences> Update(
         Func<UiPreferences, UiPreferences> update,
         CancellationToken cancellationToken = default)
@@ -184,6 +207,21 @@ public sealed class FileAppSettingsStore :
         {
             var updated = update(ReadTakingPreferences()).Normalized();
             WriteTakingPreferences(updated);
+            return Task.FromResult(updated);
+        }
+    }
+
+    public Task<MarkScalePreferences> Update(
+        Func<MarkScalePreferences, MarkScalePreferences> update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var updated = update(ReadMarkScalePreferences()).Normalized();
+            WriteMarkScalePreferences(updated);
             return Task.FromResult(updated);
         }
     }
@@ -248,6 +286,46 @@ public sealed class FileAppSettingsStore :
         WriteDocument(document);
     }
 
+    private MarkScalePreferences ReadMarkScalePreferences()
+    {
+        var stored = ReadDocument().MarkScale;
+        if (stored is null)
+        {
+            return MarkScalePreferences.Empty;
+        }
+
+        var bands = stored.Bands is null
+            ? MarkScalePreferences.Empty.Bands
+            : stored.Bands
+                .Select(band => new MarkScaleBand(
+                    band.Min ?? MarkScalePreferences.MinPercent,
+                    band.Max ?? MarkScalePreferences.MaxPercent,
+                    band.Label ?? string.Empty))
+                .ToArray();
+
+        return new MarkScalePreferences(
+            stored.Enabled ?? MarkScalePreferences.DefaultEnabled,
+            bands).Normalized();
+    }
+
+    private void WriteMarkScalePreferences(MarkScalePreferences preferences)
+    {
+        var document = ReadDocument();
+        document.MarkScale = new StoredMarkScalePreferences
+        {
+            Enabled = preferences.Enabled,
+            Bands = preferences.Bands
+                .Select(band => new StoredMarkScaleBand
+                {
+                    Min = band.MinPercentInclusive,
+                    Max = band.MaxPercentInclusive,
+                    Label = band.Label
+                })
+                .ToList()
+        };
+        WriteDocument(document);
+    }
+
     private StoredAppSettings ReadDocument()
     {
         if (!File.Exists(_path))
@@ -280,6 +358,8 @@ public sealed class FileAppSettingsStore :
         public StoredUiPreferences? Ui { get; set; }
 
         public StoredTakingPreferences? Taking { get; set; }
+
+        public StoredMarkScalePreferences? MarkScale { get; set; }
     }
 
     private sealed class StoredLlmSettings
@@ -328,5 +408,21 @@ public sealed class FileAppSettingsStore :
         public bool? CollectStudentInfo { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
+    }
+
+    private sealed class StoredMarkScalePreferences
+    {
+        public bool? Enabled { get; set; }
+
+        public List<StoredMarkScaleBand>? Bands { get; set; }
+    }
+
+    private sealed class StoredMarkScaleBand
+    {
+        public int? Min { get; set; }
+
+        public int? Max { get; set; }
+
+        public string? Label { get; set; }
     }
 }

@@ -94,6 +94,104 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public void MarkText_UsesMarkScaleFromCallback()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, 74, "2"),
+                new MarkScaleBand(75, 100, "5")
+            ]);
+        var row = new QuizAttemptRowViewModel(
+            new QuizAttemptSummary(
+                Guid.NewGuid(),
+                "Alice",
+                QuizAttemptStatus.Submitted,
+                QuizDraftFixtures.CreatedAt,
+                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                Correct: 9,
+                Total: 12),
+            markScale: () => scale);
+
+        Assert.That(row.Percentage, Is.EqualTo(75));
+        Assert.That(row.MarkText, Is.EqualTo("5"));
+    }
+
+    [Test]
+    public void MarkText_WhenScaleDisabled_ShowsEmDash()
+    {
+        var scale = MarkScalePreferences.Empty with { Enabled = false };
+        var row = new QuizAttemptRowViewModel(
+            new QuizAttemptSummary(
+                Guid.NewGuid(),
+                "Alice",
+                QuizAttemptStatus.Submitted,
+                QuizDraftFixtures.CreatedAt,
+                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                Correct: 9,
+                Total: 12),
+            markScale: () => scale);
+
+        Assert.That(row.MarkText, Is.EqualTo("—"));
+    }
+
+    [Test]
+    public void MarkText_WithoutScaleCallback_ShowsEmDash()
+    {
+        var row = CreateSubmittedRow(9, 12);
+
+        Assert.That(row.MarkText, Is.EqualTo("—"));
+    }
+
+    [Test]
+    public void ShowMarkColumn_FollowsShellMarkScaleEnabled()
+    {
+        var shell = new MainViewModel();
+        shell.ApplyMarkScalePreferences(MarkScalePreferences.Empty with { Enabled = false });
+        using var panel = new QuizAttemptsPanelViewModel(shell, () => null);
+
+        Assert.That(panel.ShowMarkColumn, Is.False);
+
+        shell.ApplyMarkScalePreferences(MarkScalePreferences.Empty);
+        panel.NotifyMarkScaleChanged();
+
+        Assert.That(panel.ShowMarkColumn, Is.True);
+    }
+
+    [Test]
+    public void NotifyMarkScaleChanged_RefreshesRowMarkText()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [new MarkScaleBand(0, 100, "A")]);
+        var shell = new MainViewModel();
+        shell.ApplyMarkScalePreferences(scale);
+        using var panel = new QuizAttemptsPanelViewModel(shell, () => null);
+        var row = new QuizAttemptRowViewModel(
+            new QuizAttemptSummary(
+                Guid.NewGuid(),
+                "Alice",
+                QuizAttemptStatus.Submitted,
+                QuizDraftFixtures.CreatedAt,
+                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                Correct: 1,
+                Total: 1),
+            markScale: () => shell.MarkScale);
+        panel.Attempts.Add(row);
+
+        Assert.That(row.MarkText, Is.EqualTo("A"));
+
+        shell.ApplyMarkScalePreferences(new MarkScalePreferences(
+            Enabled: true,
+            [new MarkScaleBand(0, 100, "B")]));
+        // ApplyMarkScalePreferences only notifies when CurrentPage is workspace;
+        // call the panel hook directly like the workspace path would.
+        panel.NotifyMarkScaleChanged();
+
+        Assert.That(row.MarkText, Is.EqualTo("B"));
+    }
+
+    [Test]
     public void DisplayTimeAndTooltip_InProgress_UsesOpenedAt()
     {
         var openedAt = new DateTimeOffset(2026, 10, 17, 0, 21, 36, TimeSpan.Zero);

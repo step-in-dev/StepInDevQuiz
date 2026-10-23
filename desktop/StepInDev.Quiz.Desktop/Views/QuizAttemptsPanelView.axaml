@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
@@ -27,8 +28,17 @@
                         BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="0,0,0,1"
                         Margin="0,0,0,4">
-                    <Grid ColumnDefinitions="*,110,80,75,60,140,Auto"
-                          ColumnSpacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="75" />
+                            <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="ФИО"
                                    FontSize="12"
                                    FontWeight="SemiBold"
@@ -51,19 +61,26 @@
                                    Opacity="0.65"
                                    HorizontalAlignment="Right" />
                         <TextBlock Grid.Column="4"
+                                   Text="Оценка"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.65"
+                                   HorizontalAlignment="Right"
+                                   IsVisible="{Binding ShowMarkColumn}" />
+                        <TextBlock Grid.Column="5"
                                    Text="Уходы"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Opacity="0.65"
                                    HorizontalAlignment="Right"
                                    ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
-                        <TextBlock Grid.Column="5"
+                        <TextBlock Grid.Column="6"
                                    Text="Время"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Opacity="0.65"
                                    HorizontalAlignment="Right" />
-                        <Panel Grid.Column="6"
+                        <Panel Grid.Column="7"
                                Width="32" />
                     </Grid>
                 </Border>
@@ -82,8 +99,16 @@
                                             <Border Classes="attempt-row"
                                                     Classes.expandable="{Binding CanExpand}"
                                                     Tapped="OnAttemptRowTapped">
-                                                <Grid ColumnDefinitions="*,110,80,75,60,140"
-                                                      ColumnSpacing="12">
+                                                <Grid ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="110" />
+                                                        <ColumnDefinition Width="80" />
+                                                        <ColumnDefinition Width="75" />
+                                                        <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
+                                                        <ColumnDefinition Width="60" />
+                                                        <ColumnDefinition Width="140" />
+                                                    </Grid.ColumnDefinitions>
                                                     <Grid ColumnDefinitions="16,*"
                                                           ColumnSpacing="6">
                                                         <Panel Width="16"
@@ -122,12 +147,18 @@
                                                                HorizontalAlignment="Right"
                                                                FontWeight="SemiBold" />
                                                     <TextBlock Grid.Column="4"
+                                                               Text="{Binding MarkText}"
+                                                               VerticalAlignment="Center"
+                                                               HorizontalAlignment="Right"
+                                                               FontWeight="SemiBold"
+                                                               IsVisible="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn}" />
+                                                    <TextBlock Grid.Column="5"
                                                                Text="{Binding FocusLossText}"
                                                                VerticalAlignment="Center"
                                                                HorizontalAlignment="Right"
                                                                Opacity="0.8"
                                                                ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
-                                                    <TextBlock Grid.Column="5"
+                                                    <TextBlock Grid.Column="6"
                                                                Text="{Binding DisplayTimeText}"
                                                                VerticalAlignment="Center"
                                                                HorizontalAlignment="Right"

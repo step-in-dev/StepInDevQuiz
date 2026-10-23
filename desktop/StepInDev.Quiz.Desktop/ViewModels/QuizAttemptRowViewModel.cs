@@ -17,12 +17,14 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     };
 
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? _loadDetail;
+    private readonly Func<MarkScalePreferences>? _markScale;
     private int _detailLoadGeneration;
     private bool _detailLoaded;
 
     public QuizAttemptRowViewModel(
         QuizAttemptSummary summary,
-        Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? loadDetail = null)
+        Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? loadDetail = null,
+        Func<MarkScalePreferences>? markScale = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         Id = summary.Id;
@@ -34,6 +36,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         Total = summary.Total;
         FocusLossCount = summary.FocusLossCount;
         _loadDetail = loadDetail;
+        _markScale = markScale;
         DetailText = string.Empty;
     }
 
@@ -93,6 +96,21 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public string PercentageText =>
         Percentage is int pct ? $"{pct}%" : "—";
+
+    public string MarkText
+    {
+        get
+        {
+            if (Percentage is not int pct || _markScale is null)
+            {
+                return "—";
+            }
+
+            return MarkScale.Resolve(pct, _markScale()) ?? "—";
+        }
+    }
+
+    public void NotifyMarkScaleChanged() => OnPropertyChanged(nameof(MarkText));
 
     public string FocusLossText =>
         FocusLossCount is int count

@@ -83,6 +83,9 @@ public partial class MainViewModel : ViewModelBase
     public partial bool CollectStudentInfo { get; set; }
 
     [ObservableProperty]
+    public partial MarkScalePreferences MarkScale { get; set; } = MarkScalePreferences.Empty;
+
+    [ObservableProperty]
     public partial bool LimitTime { get; set; }
 
     [ObservableProperty]
@@ -127,6 +130,7 @@ public partial class MainViewModel : ViewModelBase
             _services = services;
             await LoadUiPreferencesAsync().ConfigureAwait(true);
             await LoadTakingPreferencesAsync().ConfigureAwait(true);
+            await LoadMarkScalePreferencesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
             {
@@ -236,6 +240,43 @@ public partial class MainViewModel : ViewModelBase
         if (CurrentPage is QuizWorkspaceViewModel workspace)
         {
             workspace.AttemptsPanel.RefreshNow();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ShowMarkScaleSettingsAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        await ShowMarkScaleSettingsAsync(owner);
+    }
+
+    public async Task ShowMarkScaleSettingsAsync(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var viewModel = new MarkScaleSettingsViewModel(this);
+        var window = new MarkScaleSettingsWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        await viewModel.LoadAsync();
+        await window.ShowDialog(owner);
+    }
+
+    public void ApplyMarkScalePreferences(MarkScalePreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+
+        MarkScale = preferences.Normalized();
+        if (CurrentPage is QuizWorkspaceViewModel workspace)
+        {
+            workspace.AttemptsPanel.NotifyMarkScaleChanged();
         }
     }
 
@@ -562,6 +603,26 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
+    public async Task<T> UseMarkScalePreferencesStoreAsync<T>(Func<IMarkScalePreferencesStore, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMarkScalePreferencesStore>();
+        return await action(store);
+    }
+
+    public Task UseMarkScalePreferencesStoreAsync(Func<IMarkScalePreferencesStore, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseMarkScalePreferencesStoreAsync(async store =>
+        {
+            await action(store);
+            return 0;
+        });
+    }
+
     public async Task<T> UseAttemptServiceAsync<T>(Func<IQuizAttemptService, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -837,6 +898,12 @@ public partial class MainViewModel : ViewModelBase
     {
         var preferences = await UseTakingPreferencesStoreAsync(store => store.Load());
         ApplyTakingPreferences(preferences);
+    }
+
+    private async Task LoadMarkScalePreferencesAsync()
+    {
+        var preferences = await UseMarkScalePreferencesStoreAsync(store => store.Load());
+        ApplyMarkScalePreferences(preferences);
     }
 
     private async Task PersistStartWebServerOnLaunchAsync(bool startWebServerOnLaunch)
