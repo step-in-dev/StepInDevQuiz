@@ -50,6 +50,36 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void Constructor_ReadyQuiz_QuestionHasNoReadinessIssues()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        Assert.That(host.Editor.IsReady, Is.True);
+        Assert.That(host.Editor.Questions[0].HasReadinessIssues, Is.False);
+        Assert.That(host.Editor.Questions[0].ReadinessTooltip, Is.Null);
+    }
+
+    [Test]
+    public void IncompleteQuestion_ReportsPerQuestionReadinessIssues_UntilFixed()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        host.Editor.AddQuestionCommand.Execute(null);
+        var question = host.Editor.Questions[0];
+
+        Assert.That(question.HasReadinessIssues, Is.True);
+        Assert.That(question.ReadinessTooltip, Is.Not.Null.And.Not.Empty);
+
+        question.Prompt = "Pick one";
+        question.Choices[0].Text = "A";
+        question.Choices[0].IsCorrect = true;
+        question.Choices[1].Text = "B";
+
+        Assert.That(host.Editor.IsReady, Is.True);
+        Assert.That(question.HasReadinessIssues, Is.False);
+        Assert.That(question.ReadinessTooltip, Is.Null);
+    }
+
+    [Test]
     public void TitleChange_MarksDirty_AndRefreshesReadiness()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("Old"));

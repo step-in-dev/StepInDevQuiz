@@ -39,7 +39,7 @@
                                 ToolTip.Tip="Не готов к прохождению">
                             <Ellipse Width="22"
                                      Height="22"
-                                     Fill="#C62828" />
+                                     Fill="{StaticResource AppErrorBrush}" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedLeft">
                                     <ScrollViewer MaxHeight="240"
@@ -219,9 +219,19 @@
                             <Border Padding="16"
                                     Margin="0,0,0,16"
                                     Background="{StaticResource AppCardBrush}"
-                                    BorderBrush="{StaticResource AppBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8">
+                                    CornerRadius="8"
+                                    Classes.hasIssues="{Binding HasReadinessIssues}"
+                                    ToolTip.Tip="{Binding ReadinessTooltip}">
+                                <Border.Styles>
+                                    <Style Selector="Border">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                    </Style>
+                                    <Style Selector="Border.hasIssues">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                    </Style>
+                                </Border.Styles>
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto"
                                           ColumnSpacing="8">

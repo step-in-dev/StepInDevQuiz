@@ -188,6 +188,16 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void RefreshReadiness()
     {
         ReadinessIssues = QuizDraftReadiness.Evaluate(ToDraft());
+        var byId = ReadinessIssues
+            .Where(issue => issue.QuestionId is not null)
+            .GroupBy(issue => issue.QuestionId!.Value)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<QuizIssue>)group.ToList());
+
+        foreach (var question in Questions)
+        {
+            question.SetReadinessIssues(
+                byId.TryGetValue(question.Id, out var list) ? list : []);
+        }
     }
 
     private async Task PersistDebouncedAsync()
