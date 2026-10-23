@@ -307,12 +307,48 @@
                                              AcceptsReturn="True"
                                              TextWrapping="Wrap"
                                              MinHeight="48" />
-                                    <TextBlock Text="Варианты"
-                                               IsVisible="{Binding IsChoiceQuestion}" />
-                                    <TextBlock Text="Шаги"
-                                               IsVisible="{Binding IsOrder}" />
-                                    <TextBlock Text="Пары"
-                                               IsVisible="{Binding IsMatching}" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="4"
+                                                IsVisible="{Binding IsChoiceQuestion}">
+                                        <TextBlock Text="Варианты"
+                                                   VerticalAlignment="Center" />
+                                        <Button Classes="icon"
+                                                ToolTip.Tip="Добавить вариант"
+                                                ToolTip.ShowOnDisabled="True"
+                                                Command="{Binding AddChoiceCommand}">
+                                            <PathIcon Data="{StaticResource AddIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="4"
+                                                IsVisible="{Binding IsOrder}">
+                                        <TextBlock Text="Шаги"
+                                                   VerticalAlignment="Center" />
+                                        <Button Classes="icon"
+                                                ToolTip.Tip="Добавить шаг"
+                                                ToolTip.ShowOnDisabled="True"
+                                                Command="{Binding AddChoiceCommand}">
+                                            <PathIcon Data="{StaticResource AddIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="4"
+                                                IsVisible="{Binding IsMatching}">
+                                        <TextBlock Text="Пары"
+                                                   VerticalAlignment="Center" />
+                                        <Button Classes="icon"
+                                                ToolTip.Tip="Добавить пару"
+                                                ToolTip.ShowOnDisabled="True"
+                                                Command="{Binding AddChoiceCommand}">
+                                            <PathIcon Data="{StaticResource AddIcon}"
+                                                      Width="16"
+                                                      Height="16" />
+                                        </Button>
+                                    </StackPanel>
                                     <ItemsControl ItemsSource="{Binding Choices}"
                                                   IsVisible="{Binding HasChoices}">
                                         <ItemsControl.ItemsPanel>
@@ -378,21 +414,6 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Content="Добавить вариант"
-                                            Classes="primary"
-                                            Command="{Binding AddChoiceCommand}"
-                                            IsVisible="{Binding IsChoiceQuestion}"
-                                            HorizontalAlignment="Left" />
-                                    <Button Content="Добавить шаг"
-                                            Classes="primary"
-                                            Command="{Binding AddChoiceCommand}"
-                                            IsVisible="{Binding IsOrder}"
-                                            HorizontalAlignment="Left" />
-                                    <Button Content="Добавить пару"
-                                            Classes="primary"
-                                            Command="{Binding AddChoiceCommand}"
-                                            IsVisible="{Binding CanAddMatchingPair}"
-                                            HorizontalAlignment="Left" />
                                     <TextBlock Text="Верный ответ"
                                                IsVisible="{Binding IsOpenText}" />
                                     <TextBox Text="{Binding AcceptedAnswer}"
