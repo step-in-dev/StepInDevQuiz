@@ -231,9 +231,51 @@
                                         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Style>
+                                    <Style Selector="Border.question-card CommandBar">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton">
+                                        <Setter Property="Background" Value="{StaticResource AppCanvasBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="4" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton[IsInOverflow=False]">
+                                        <Setter Property="MinWidth" Value="32" />
+                                        <Setter Property="MaxWidth" Value="32" />
+                                        <Setter Property="Width" Value="32" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton:disabled">
+                                        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBarButton:disabled PathIcon">
+                                        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+                                    </Style>
+                                    <Style Selector="Border.question-card CommandBar > Button">
+                                        <Setter Property="Background" Value="{StaticResource AppCanvasBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="4" />
+                                        <Setter Property="MinWidth" Value="32" />
+                                        <Setter Property="MaxWidth" Value="32" />
+                                        <Setter Property="Width" Value="32" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
                                 </Border.Styles>
                                 <StackPanel Spacing="8">
-                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto,*"
                                           ColumnSpacing="8">
                                         <Panel Width="24"
                                                Height="24"
@@ -273,43 +315,60 @@
                                                            ParsingNumberStyle="Integer"
                                                            Width="100" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="3"
-                                                    Orientation="Horizontal"
-                                                    Spacing="4"
-                                                    VerticalAlignment="Center">
-                                            <Button ToolTip.Tip="Выше"
-                                                    Classes="icon"
-                                                    Command="{Binding Editor.MoveQuestionUpCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource ArrowUpIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                            </Button>
-                                            <Button ToolTip.Tip="Ниже"
-                                                    Classes="icon"
-                                                    Command="{Binding Editor.MoveQuestionDownCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource ArrowDownIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                            </Button>
-                                            <Button ToolTip.Tip="Копировать"
-                                                    Classes="icon"
-                                                    Command="{Binding Editor.CopyQuestionCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource CopyIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                            </Button>
-                                            <Button ToolTip.Tip="Удалить"
-                                                    Classes="icon"
-                                                    Command="{Binding Editor.RemoveQuestionCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource DismissIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                            </Button>
-                                        </StackPanel>
+                                        <CommandBar Grid.Column="3"
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    DefaultLabelPosition="Collapsed"
+                                                    IsDynamicOverflowEnabled="True"
+                                                    OverflowButtonVisibility="Auto"
+                                                    ItemWidthCollapsed="32">
+                                            <CommandBar.PrimaryCommands>
+                                                <CommandBarButton Label="Выше"
+                                                                  ToolTip.Tip="Выше"
+                                                                  DynamicOverflowOrder="2"
+                                                                  Command="{Binding Editor.MoveQuestionUpCommand}"
+                                                                  CommandParameter="{Binding}">
+                                                    <CommandBarButton.Icon>
+                                                        <PathIcon Data="{StaticResource ArrowUpIcon}"
+                                                                  Width="16"
+                                                                  Height="16" />
+                                                    </CommandBarButton.Icon>
+                                                </CommandBarButton>
+                                                <CommandBarButton Label="Ниже"
+                                                                  ToolTip.Tip="Ниже"
+                                                                  DynamicOverflowOrder="3"
+                                                                  Command="{Binding Editor.MoveQuestionDownCommand}"
+                                                                  CommandParameter="{Binding}">
+                                                    <CommandBarButton.Icon>
+                                                        <PathIcon Data="{StaticResource ArrowDownIcon}"
+                                                                  Width="16"
+                                                                  Height="16" />
+                                                    </CommandBarButton.Icon>
+                                                </CommandBarButton>
+                                                <CommandBarButton Label="Копировать"
+                                                                  ToolTip.Tip="Копировать"
+                                                                  DynamicOverflowOrder="1"
+                                                                  Command="{Binding Editor.CopyQuestionCommand}"
+                                                                  CommandParameter="{Binding}">
+                                                    <CommandBarButton.Icon>
+                                                        <PathIcon Data="{StaticResource CopyIcon}"
+                                                                  Width="16"
+                                                                  Height="16" />
+                                                    </CommandBarButton.Icon>
+                                                </CommandBarButton>
+                                                <CommandBarButton Label="Удалить"
+                                                                  ToolTip.Tip="Удалить"
+                                                                  DynamicOverflowOrder="0"
+                                                                  Command="{Binding Editor.RemoveQuestionCommand}"
+                                                                  CommandParameter="{Binding}">
+                                                    <CommandBarButton.Icon>
+                                                        <PathIcon Data="{StaticResource DismissIcon}"
+                                                                  Width="16"
+                                                                  Height="16" />
+                                                    </CommandBarButton.Icon>
+                                                </CommandBarButton>
+                                            </CommandBar.PrimaryCommands>
+                                        </CommandBar>
                                     </Grid>
                                     <TextBox x:Name="PromptBox"
                                              Text="{Binding Prompt}"
