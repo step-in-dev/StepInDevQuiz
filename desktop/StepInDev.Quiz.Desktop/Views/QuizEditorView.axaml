@@ -17,9 +17,9 @@
                 BorderBrush="{StaticResource AppBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="8"
-                Padding="16,12">
+                Padding="16,8">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto"
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto"
                       ColumnSpacing="12">
                     <StackPanel Spacing="2"
                                 VerticalAlignment="Center">
@@ -63,7 +63,15 @@
                             </Button.Flyout>
                         </Button>
                     </StackPanel>
-                    <StackPanel Grid.Column="1"
+                    <TextBox Grid.Column="1"
+                             Text="{Binding Title}"
+                             PlaceholderText="Название теста"
+                             VerticalAlignment="Center" />
+                    <CheckBox Grid.Column="2"
+                              Content="Свои настройки прохождения"
+                              IsChecked="{Binding OverrideTakingSettings}"
+                              VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="3"
                                 Orientation="Horizontal"
                                 Spacing="4"
                                 VerticalAlignment="Center">
@@ -135,38 +143,25 @@
                         </Button>
                     </StackPanel>
                 </Grid>
-                <Grid ColumnDefinitions="Auto,*"
-                      ColumnSpacing="8">
-                    <TextBlock Text="Название"
-                               VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1"
-                             Text="{Binding Title}"
-                             PlaceholderText="Название теста" />
-                </Grid>
                 <StackPanel Orientation="Horizontal"
-                            Spacing="8">
-                    <CheckBox Content="Свои настройки прохождения"
-                              IsChecked="{Binding OverrideTakingSettings}" />
+                            Spacing="8"
+                            IsVisible="{Binding OverrideTakingSettings}">
+                    <CheckBox Content="Собирать ФИО и результаты"
+                              IsChecked="{Binding CollectStudentInfo}" />
                     <StackPanel Orientation="Horizontal"
-                                Spacing="8"
-                                IsVisible="{Binding OverrideTakingSettings}">
-                        <CheckBox Content="Собирать ФИО и результаты"
-                                  IsChecked="{Binding CollectStudentInfo}" />
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="4">
-                            <CheckBox Content="Ограничить время"
-                                      IsChecked="{Binding HasTimeLimit}" />
-                            <NumericUpDown Value="{Binding TimeLimitMinutes}"
-                                           Minimum="1"
-                                           Maximum="60"
-                                           Increment="1"
-                                           ParsingNumberStyle="Integer"
-                                           Width="110"
-                                           IsVisible="{Binding IsTimeLimitInputEnabled}" />
-                            <TextBlock Text="мин"
-                                       VerticalAlignment="Center"
+                                Spacing="4">
+                        <CheckBox Content="Ограничить время"
+                                  IsChecked="{Binding HasTimeLimit}" />
+                        <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                                       Minimum="1"
+                                       Maximum="60"
+                                       Increment="1"
+                                       ParsingNumberStyle="Integer"
+                                       Width="110"
                                        IsVisible="{Binding IsTimeLimitInputEnabled}" />
-                        </StackPanel>
+                        <TextBlock Text="мин"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding IsTimeLimitInputEnabled}" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
