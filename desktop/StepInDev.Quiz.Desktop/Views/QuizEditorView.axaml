@@ -104,8 +104,10 @@
                                       Height="16" />
                         </Button>
                         <ToggleButton Classes="icon"
-                                      IsChecked="{Binding OverrideTakingSettings}"
-                                      ToolTip.Tip="Использовать свои настройки прохождения">
+                                      IsChecked="{Binding OverrideTakingSettings}">
+                            <ToolTip.Tip>
+                                <TextBlock>Использовать свои настройки прохождения.<LineBreak/>Применяются только, если кнопка нажата</TextBlock>
+                            </ToolTip.Tip>
                             <PathIcon Data="{StaticResource SettingsIcon}"
                                       Width="16"
                                       Height="16" />
