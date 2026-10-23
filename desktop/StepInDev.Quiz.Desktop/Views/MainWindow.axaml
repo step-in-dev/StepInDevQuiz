@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
@@ -10,6 +11,8 @@
         Title="{Binding WindowTitle}"
         Width="1100"
         Height="720"
+        MinWidth="{x:Static quizzes:UiPreferences.MinWindowWidth}"
+        MinHeight="{x:Static quizzes:UiPreferences.MinWindowHeight}"
         Background="{StaticResource AppCanvasBrush}">
 
     <Design.DataContext>

@@ -24,9 +24,9 @@ public sealed record UiPreferences(
 
     public const bool DefaultStartWebServerOnLaunch = true;
 
-    public const double MinWindowWidth = 400;
+    public const double MinWindowWidth = 800;
 
-    public const double MinWindowHeight = 300;
+    public const double MinWindowHeight = 500;
 
     public const double MaxWindowWidth = 10000;
 
