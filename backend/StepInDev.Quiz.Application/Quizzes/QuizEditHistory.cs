@@ -82,11 +82,8 @@ public sealed class QuizEditHistory
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
 
-        if (left.Id != right.Id
-            || left.Title != right.Title
-            || left.OverrideTakingSettings != right.OverrideTakingSettings
-            || left.CollectStudentInfo != right.CollectStudentInfo
-            || left.TimeLimitMinutes != right.TimeLimitMinutes)
+        // Taking settings are excluded from undo/redo; only title and questions count.
+        if (left.Id != right.Id || left.Title != right.Title)
         {
             return false;
         }

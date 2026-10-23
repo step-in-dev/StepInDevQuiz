@@ -145,12 +145,44 @@ public sealed class QuizEditHistoryTests
     }
 
     [Test]
-    public void SameContent_DetectsTimeLimitChange()
+    public void SameContent_IgnoresTakingSettings()
     {
-        var left = Draft("A") with { TimeLimitMinutes = 10 };
-        var right = Draft("A") with { TimeLimitMinutes = 20 };
+        var left = Draft("A") with
+        {
+            OverrideTakingSettings = false,
+            CollectStudentInfo = true,
+            TimeLimitMinutes = 10,
+        };
+        var right = Draft("A") with
+        {
+            OverrideTakingSettings = true,
+            CollectStudentInfo = false,
+            TimeLimitMinutes = 20,
+        };
 
-        Assert.That(QuizEditHistory.SameContent(left, right), Is.False);
+        Assert.That(QuizEditHistory.SameContent(left, right), Is.True);
+    }
+
+    [Test]
+    public void TryPushCheckpoint_WhenOnlyTakingSettingsDiffer_IsNoOp()
+    {
+        var tip = Draft("A") with
+        {
+            OverrideTakingSettings = false,
+            CollectStudentInfo = true,
+            TimeLimitMinutes = 10,
+        };
+        var history = new QuizEditHistory(tip);
+        var next = Draft("A") with
+        {
+            OverrideTakingSettings = true,
+            CollectStudentInfo = false,
+            TimeLimitMinutes = 45,
+        };
+
+        Assert.That(history.TryPushCheckpoint(next), Is.False);
+        Assert.That(history.CanUndo, Is.False);
+        Assert.That(history.CanRedo, Is.False);
     }
 
     private static QuizDraft Draft(string title, DateTimeOffset? updatedAt = null)

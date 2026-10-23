@@ -295,10 +295,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             Title = draft.Title;
             _updatedAt = draft.UpdatedAt;
-            OverrideTakingSettings = draft.OverrideTakingSettings;
-            CollectStudentInfo = draft.CollectStudentInfo;
-            HasTimeLimit = draft.TimeLimitMinutes is not null;
-            TimeLimitMinutes = draft.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+            // Taking settings stay as edited; they are outside undo/redo.
             Questions.Clear();
             foreach (var question in draft.Questions)
             {

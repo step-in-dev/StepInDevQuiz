@@ -165,22 +165,41 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
-    public void UndoRedo_RestoresTimeLimit()
+    public void TakingSettingsOnly_DoesNotEnableUndo()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
 
         host.Editor.OverrideTakingSettings = true;
         host.Editor.HasTimeLimit = true;
-        host.Editor.TimeLimitMinutes = 10;
+        host.Editor.TimeLimitMinutes = 45;
         host.Editor.FlushPendingHistoryCheckpoint();
 
+        Assert.That(host.Editor.UndoCommand.CanExecute(null), Is.False);
+        Assert.That(host.Editor.OverrideTakingSettings, Is.True);
+        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(45));
+    }
+
+    [Test]
+    public void Undo_DoesNotRevertTakingSettings()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+
+        host.Editor.Title = "Changed";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.OverrideTakingSettings = true;
+        host.Editor.CollectStudentInfo = false;
+        host.Editor.HasTimeLimit = true;
         host.Editor.TimeLimitMinutes = 45;
         host.Editor.FlushPendingHistoryCheckpoint();
 
         host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Title, Is.EqualTo("Original"));
+        Assert.That(host.Editor.OverrideTakingSettings, Is.True);
+        Assert.That(host.Editor.CollectStudentInfo, Is.False);
         Assert.That(host.Editor.HasTimeLimit, Is.True);
-        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(10));
-        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.EqualTo(10));
+        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(45));
     }
 
     [Test]
