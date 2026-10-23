@@ -56,7 +56,6 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Editor.IsReady, Is.True);
         Assert.That(host.Editor.Questions[0].HasReadinessIssues, Is.False);
-        Assert.That(host.Editor.Questions[0].ReadinessTooltip, Is.Null);
     }
 
     [Test]
@@ -67,7 +66,6 @@ public sealed class QuizEditorViewModelTests
         var question = host.Editor.Questions[0];
 
         Assert.That(question.HasReadinessIssues, Is.True);
-        Assert.That(question.ReadinessTooltip, Is.Not.Null.And.Not.Empty);
 
         question.Prompt = "Pick one";
         question.Choices[0].Text = "A";
@@ -76,7 +74,6 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Editor.IsReady, Is.True);
         Assert.That(question.HasReadinessIssues, Is.False);
-        Assert.That(question.ReadinessTooltip, Is.Null);
     }
 
     [Test]

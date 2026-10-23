@@ -221,8 +221,7 @@
                                     Background="{StaticResource AppCardBrush}"
                                     CornerRadius="8"
                                     Classes="question-card"
-                                    Classes.hasIssues="{Binding HasReadinessIssues}"
-                                    ToolTip.Tip="{Binding ReadinessTooltip}">
+                                    Classes.hasIssues="{Binding HasReadinessIssues}">
                                 <Border.Styles>
                                     <Style Selector="Border.question-card">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />

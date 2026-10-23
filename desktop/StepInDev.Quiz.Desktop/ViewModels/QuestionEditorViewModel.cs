@@ -74,8 +74,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     public bool HasReadinessIssues { get; private set; }
 
-    public string? ReadinessTooltip { get; private set; }
-
     internal void NotifyDisplayNumberChanged()
     {
         OnPropertyChanged(nameof(DisplayNumber));
@@ -86,21 +84,13 @@ public partial class QuestionEditorViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(issues);
 
         var hasIssues = issues.Count > 0;
-        var tooltip = hasIssues
-            ? string.Join('\n', issues.Select(issue => issue.Message))
-            : null;
-
-        if (HasReadinessIssues != hasIssues)
+        if (HasReadinessIssues == hasIssues)
         {
-            HasReadinessIssues = hasIssues;
-            OnPropertyChanged(nameof(HasReadinessIssues));
+            return;
         }
 
-        if (ReadinessTooltip != tooltip)
-        {
-            ReadinessTooltip = tooltip;
-            OnPropertyChanged(nameof(ReadinessTooltip));
-        }
+        HasReadinessIssues = hasIssues;
+        OnPropertyChanged(nameof(HasReadinessIssues));
     }
 
     public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
