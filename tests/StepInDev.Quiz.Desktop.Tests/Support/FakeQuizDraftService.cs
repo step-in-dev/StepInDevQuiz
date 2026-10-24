@@ -5,6 +5,7 @@ namespace StepInDev.Quiz.Desktop.Tests.Support;
 internal sealed class FakeQuizDraftService : IQuizDraftService
 {
     private readonly Dictionary<Guid, QuizDraft> _drafts = [];
+    private readonly Dictionary<Guid, Guid?> _folderIds = [];
 
     public IReadOnlyDictionary<Guid, QuizDraft> Drafts => _drafts;
 
@@ -16,10 +17,11 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
 
     public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
 
-    public void Seed(QuizDraft draft)
+    public void Seed(QuizDraft draft, Guid? folderId = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
         _drafts[draft.Id] = draft;
+        _folderIds[draft.Id] = folderId;
     }
 
     public Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
@@ -70,7 +72,11 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
     {
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<QuizLibraryEntry> list = _drafts.Values
-            .Select(draft => new QuizLibraryEntry(draft.Id, draft.Title, draft.UpdatedAt, FolderId: null))
+            .Select(draft => new QuizLibraryEntry(
+                draft.Id,
+                draft.Title,
+                draft.UpdatedAt,
+                _folderIds.GetValueOrDefault(draft.Id)))
             .ToList();
         return Task.FromResult(list);
     }

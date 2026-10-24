@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -132,5 +133,52 @@ public sealed class QuizWorkspaceViewModelTests
         host.Workspace.SetSelectedNodes([folder]);
 
         Assert.That(host.Workspace.GetTargetFolderId(), Is.EqualTo(folder.Id));
+    }
+
+    [Test]
+    public void TitleChange_ReordersRootQuizAmongSiblings()
+    {
+        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
+        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        using var host = new EditorTestHost(alpha);
+        var alphaNode = new QuizNodeViewModel(new QuizLibraryEntry(alpha.Id, alpha.Title, alpha.UpdatedAt, null));
+        var betaNode = new QuizNodeViewModel(new QuizLibraryEntry(beta.Id, beta.Title, beta.UpdatedAt, null));
+        host.Workspace.TreeRoots.Add(alphaNode);
+        host.Workspace.TreeRoots.Add(betaNode);
+        host.Workspace.SelectedNode = alphaNode;
+        host.Workspace.SetSelectedNodes([alphaNode]);
+
+        host.Editor.Title = "Zebra";
+
+        Assert.That(
+            host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Select(quiz => quiz.DisplayTitle).ToList(),
+            Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(host.Workspace.SelectedNode, Is.SameAs(alphaNode));
+    }
+
+    [Test]
+    public void TitleChange_ReordersQuizInsideFolder()
+    {
+        var folderId = Guid.NewGuid();
+        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
+        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        using var host = new EditorTestHost(alpha);
+        var folder = new FolderNodeViewModel(folderId, "Папка");
+        var alphaNode = new QuizNodeViewModel(
+            new QuizLibraryEntry(alpha.Id, alpha.Title, alpha.UpdatedAt, folderId));
+        var betaNode = new QuizNodeViewModel(
+            new QuizLibraryEntry(beta.Id, beta.Title, beta.UpdatedAt, folderId));
+        folder.Quizzes.Add(alphaNode);
+        folder.Quizzes.Add(betaNode);
+        host.Workspace.TreeRoots.Add(folder);
+        host.Workspace.SelectedNode = alphaNode;
+        host.Workspace.SetSelectedNodes([alphaNode]);
+
+        host.Editor.Title = "Zebra";
+
+        Assert.That(
+            folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(),
+            Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(host.Workspace.SelectedNode, Is.SameAs(alphaNode));
     }
 }

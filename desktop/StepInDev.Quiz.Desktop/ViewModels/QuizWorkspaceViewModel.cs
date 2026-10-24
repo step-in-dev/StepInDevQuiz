@@ -10,6 +10,8 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class QuizWorkspaceViewModel : ViewModelBase
 {
+    private static readonly StringComparer QuizTitleComparer = StringComparer.CurrentCultureIgnoreCase;
+
     private readonly MainViewModel _shell;
     private readonly Dictionary<Guid, QuizEditHistory> _editHistories = [];
     private bool _suppressSelectionHandler;
@@ -301,7 +303,72 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
 
         var node = FindQuizNode(SelectedEditor.Id);
-        node?.UpdateTitle(SelectedEditor.Title);
+        if (node is null)
+        {
+            return;
+        }
+
+        node.UpdateTitle(SelectedEditor.Title);
+        ReorderQuizNode(node);
+    }
+
+    private void ReorderQuizNode(QuizNodeViewModel node)
+    {
+        if (node.FolderId is Guid folderId)
+        {
+            var folder = FindFolderNode(folderId);
+            if (folder is null)
+            {
+                return;
+            }
+
+            ReorderInQuizList(folder.Quizzes, node);
+            return;
+        }
+
+        var oldIndex = TreeRoots.IndexOf(node);
+        if (oldIndex < 0)
+        {
+            return;
+        }
+
+        var folderCount = TreeRoots.OfType<FolderNodeViewModel>().Count();
+        var before = TreeRoots
+            .OfType<QuizNodeViewModel>()
+            .Count(other => !ReferenceEquals(other, node) && CompareQuizNodes(other, node) < 0);
+        var newIndex = folderCount + before;
+        if (newIndex == oldIndex)
+        {
+            return;
+        }
+
+        TreeRoots.Move(oldIndex, newIndex);
+    }
+
+    private static void ReorderInQuizList(
+        ObservableCollection<QuizNodeViewModel> quizzes,
+        QuizNodeViewModel node)
+    {
+        var oldIndex = quizzes.IndexOf(node);
+        if (oldIndex < 0)
+        {
+            return;
+        }
+
+        var before = quizzes.Count(
+            other => !ReferenceEquals(other, node) && CompareQuizNodes(other, node) < 0);
+        if (before == oldIndex)
+        {
+            return;
+        }
+
+        quizzes.Move(oldIndex, before);
+    }
+
+    private static int CompareQuizNodes(QuizNodeViewModel left, QuizNodeViewModel right)
+    {
+        var titleCmp = QuizTitleComparer.Compare(left.DisplayTitle, right.DisplayTitle);
+        return titleCmp != 0 ? titleCmp : left.Id.CompareTo(right.Id);
     }
 
     /// <summary>
@@ -794,9 +861,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         var folders = await _shell.UseFolderServiceAsync(service => service.List());
         var quizzes = await _shell.UseDraftServiceAsync(service => service.ListLibrary());
 
-        var titleComparer = StringComparer.CurrentCultureIgnoreCase;
         var folderNodes = folders
-            .OrderBy(folder => folder.Name, titleComparer)
+            .OrderBy(folder => folder.Name, QuizTitleComparer)
             .Select(folder =>
             {
                 var node = new FolderNodeViewModel(folder.Id, folder.Name)
@@ -809,7 +875,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         foreach (var quiz in quizzes
                      .Where(item => item.FolderId is Guid folderId && folderNodes.ContainsKey(folderId))
-                     .OrderBy(item => QuizNodeViewModel.FormatTitle(item.Title), titleComparer)
+                     .OrderBy(item => QuizNodeViewModel.FormatTitle(item.Title), QuizTitleComparer)
                      .ThenBy(item => item.Id))
         {
             folderNodes[quiz.FolderId!.Value].Quizzes.Add(new QuizNodeViewModel(quiz));
@@ -820,7 +886,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         roots.AddRange(
             quizzes
                 .Where(quiz => quiz.FolderId is null)
-                .OrderBy(quiz => QuizNodeViewModel.FormatTitle(quiz.Title), titleComparer)
+                .OrderBy(quiz => QuizNodeViewModel.FormatTitle(quiz.Title), QuizTitleComparer)
                 .ThenBy(quiz => quiz.Id)
                 .Select(quiz => new QuizNodeViewModel(quiz)));
 

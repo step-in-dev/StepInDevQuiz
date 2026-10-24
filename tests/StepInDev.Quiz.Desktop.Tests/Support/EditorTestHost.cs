@@ -11,13 +11,14 @@ internal sealed class EditorTestHost : IDisposable
     public EditorTestHost(QuizDraft? draft = null)
     {
         Drafts = new FakeQuizDraftService();
+        Folders = new FakeQuizFolderService();
         var seed = draft ?? QuizDraftFixtures.SingleChoiceQuiz();
         Drafts.Seed(seed);
         Draft = seed;
 
         var services = new ServiceCollection();
         services.AddScoped<IQuizDraftService>(_ => Drafts);
-        services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
+        services.AddScoped<IQuizFolderService>(_ => Folders);
         _provider = services.BuildServiceProvider();
 
         Shell = new MainViewModel();
@@ -31,6 +32,8 @@ internal sealed class EditorTestHost : IDisposable
     }
 
     public FakeQuizDraftService Drafts { get; }
+
+    public FakeQuizFolderService Folders { get; }
 
     public QuizDraft Draft { get; }
 
