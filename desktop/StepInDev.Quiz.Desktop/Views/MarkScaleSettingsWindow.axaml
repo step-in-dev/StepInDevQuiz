@@ -5,7 +5,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.MarkScaleSettingsWindow"
         x:DataType="vm:MarkScaleSettingsViewModel"
         x:Name="Root"
-        Title="Шкала оценок"
+        Title="Шкала отметок"
         Width="620"
         Height="600"
         WindowStartupLocation="CenterOwner"
@@ -29,11 +29,11 @@
                    Foreground="{StaticResource AppErrorBrush}"
                    Margin="0,8,0,0" />
         <CheckBox DockPanel.Dock="Top"
-                  Content="Показывать оценку в результатах"
+                  Content="Показывать отметку в результатах"
                   IsChecked="{Binding Enabled}"
                   Margin="0,0,0,8" />
         <TextBlock DockPanel.Dock="Top"
-                   Text="Преобразование процента результата в оценку для таблицы результатов."
+                   Text="Преобразование процента результата в отметку для таблицы результатов."
                    TextWrapping="Wrap"
                    Opacity="0.75"
                    Margin="0,0,0,12" />
@@ -49,7 +49,7 @@
                           Width="16"
                           Height="16" />
             </Button>
-            <TextBlock Text="Пороги процентов → оценка"
+            <TextBlock Text="Пороги процентов → отметка"
                        FontWeight="SemiBold"
                        VerticalAlignment="Center" />
         </DockPanel>
@@ -71,7 +71,7 @@
                                FontSize="12"
                                Opacity="0.65" />
                     <TextBlock Grid.Column="2"
-                               Text="Оценка"
+                               Text="Отметка"
                                FontSize="12"
                                Opacity="0.65" />
                 </Grid>

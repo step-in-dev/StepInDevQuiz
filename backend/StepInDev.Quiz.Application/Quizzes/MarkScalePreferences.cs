@@ -152,7 +152,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
         if (Bands[0].FromPercentInclusive != MinPercent)
         {
             throw new InvalidOperationException(
-                "Пороги шкалы оценок некорректны. Первый порог должен быть 0%.");
+                "Пороги шкалы отметок некорректны. Первый порог должен быть 0%.");
         }
 
         for (var i = 0; i < Bands.Count; i++)
@@ -161,13 +161,13 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
             if (from < MinPercent || from > MaxPercent)
             {
                 throw new InvalidOperationException(
-                    "Пороги шкалы оценок некорректны. Значения должны быть от 0 до 100.");
+                    "Пороги шкалы отметок некорректны. Значения должны быть от 0 до 100.");
             }
 
             if (i > 0 && from <= Bands[i - 1].FromPercentInclusive)
             {
                 throw new InvalidOperationException(
-                    "Пороги шкалы оценок некорректны. Пороги должны строго возрастать.");
+                    "Пороги шкалы отметок некорректны. Пороги должны строго возрастать.");
             }
         }
     }
@@ -180,7 +180,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
         if (Enabled && Bands.Count == 0)
         {
             throw new InvalidOperationException(
-                "Добавьте хотя бы один диапазон с подписью оценки, либо выключите показ оценки.");
+                "Добавьте хотя бы один диапазон с подписью отметки, либо выключите показ отметки.");
         }
     }
 

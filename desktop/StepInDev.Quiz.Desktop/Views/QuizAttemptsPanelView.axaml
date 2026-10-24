@@ -28,7 +28,7 @@
                         BorderBrush="{StaticResource AppBorderBrush}"
                         BorderThickness="0,0,0,1"
                         Margin="0,0,0,4">
-                    <!-- No ColumnSpacing: a zero-width Оценка column would still leave double gaps. -->
+                    <!-- No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -66,7 +66,7 @@
                                    HorizontalAlignment="Right"
                                    Margin="0,0,12,0" />
                         <TextBlock Grid.Column="4"
-                                   Text="Оценка"
+                                   Text="Отметка"
                                    FontSize="12"
                                    FontWeight="SemiBold"
                                    Opacity="0.65"

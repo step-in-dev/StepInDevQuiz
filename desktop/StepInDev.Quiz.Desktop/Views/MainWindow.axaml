@@ -29,7 +29,7 @@
                               Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
                     <MenuItem Header="Настройки прохождения…"
                               Command="{Binding ShowTakingSettingsCommand}" />
-                    <MenuItem Header="Шкала оценок…"
+                    <MenuItem Header="Шкала отметок…"
                               Command="{Binding ShowMarkScaleSettingsCommand}" />
                     <MenuItem Header="Настроить брандмауэр Windows…"
                               Command="{Binding ConfigureFirewallCommand}"

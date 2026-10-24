@@ -190,7 +190,7 @@ public sealed class MarkScaleSettingsViewModelTests
         await vm.SaveCommand.ExecuteAsync(null);
 
         Assert.That(closed, Is.False);
-        Assert.That(vm.Status, Does.Contain("Укажите оценку"));
+        Assert.That(vm.Status, Does.Contain("Укажите отметку"));
         Assert.That(host.Store.Load().Result.Bands, Has.Count.EqualTo(9));
     }
 

@@ -107,7 +107,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         {
             if (Bands.Any(band => string.IsNullOrWhiteSpace(band.Label)))
             {
-                Status = "Укажите оценку для каждого диапазона или удалите пустые строки.";
+                Status = "Укажите отметку для каждого диапазона или удалите пустые строки.";
                 return;
             }
 
