@@ -375,21 +375,21 @@ public sealed class QuizGenerationService : IQuizGenerationService
             ----- end AGENTS.md -----
             """;
 
-        var pointsJson2 = assignPoints ? "\n                  \"points\": 2," : string.Empty;
-        var pointsJson3 = assignPoints ? "\n                  \"points\": 3," : string.Empty;
-        var pointsJson1 = assignPoints ? "\n                  \"points\": 1," : string.Empty;
+        var pointsJson2 = assignPoints ? ",\n                  \"points\": 2" : string.Empty;
+        var pointsJson3 = assignPoints ? ",\n                  \"points\": 3" : string.Empty;
+        var pointsJson1 = assignPoints ? ",\n                  \"points\": 1" : string.Empty;
         var pointsAudience = assignPoints
             ? """
               - points: integer from 1 to 5 for each question, based on how many steps the student must perform to answer — not on the question plan slot name:
-                - 1: single-fact recall, term recognition, matching terms to meanings, or a direct one-fact blank.
-                - 2: one-step calculation or rule application, choosing which single command, tool, or method fits a goal, giving the one next action, or ordering a short sequence.
-                - 3: multi-step trace (several operations in sequence), finding a mistake in a sequence, comparing how two versions behave, or checking several options against a target result.
-                - 4–5: multi-step reasoning that combines several rules or conditions, traces an edge case, or evaluates two competing attempts or claims by working through both.
-                When a question fits two bands, use the lower point value unless it requires extra steps. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
+                - 1: recall or recognize one fact, term, definition, or syntax rule — even when framed as a story, a code snippet, or two students arguing about that rule — or match terms to meanings.
+                - 2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action, or ordering a short sequence.
+                - 3: trace 3 or more operations in sequence, find the step where a sequence fails, or check every option independently against a rule or target result (such as multiple-choice where each option must be verified).
+                - 4–5: trace multiple multi-step programs or branches to compare their outcomes, or trace a loop or condition with an edge case.
+                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. Most classroom questions are 1 to 3 points; use 4 or 5 only when the question genuinely requires multi-step tracing across cases. When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
               """
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
-            ? "- points: required integer from 1 to 5 on every question."
+            ? "- points: required integer from 1 to 5 on every question, after choices or acceptedAnswer."
             : "- Do not include a points field on questions.";
 
         return $$"""
@@ -404,46 +404,46 @@ public sealed class QuizGenerationService : IQuizGenerationService
               "questions": [
                 {
                   "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
-                  "type": "single-choice",{{pointsJson3}}
+                  "type": "single-choice",
                   "choices": [
                     { "text": "Invert ran on the wrong layer", "isCorrect": true },
                     { "text": "Invert always affects the whole image", "isCorrect": false },
                     { "text": "A selection is ignored by Invert", "isCorrect": false },
                     { "text": "They needed to flatten first", "isCorrect": false }
-                  ]
+                  ]{{pointsJson3}}
                 },
                 {
                   "prompt": "Which of these print 6?",
-                  "type": "multiple-choice",{{pointsJson3}}
+                  "type": "multiple-choice",
                   "choices": [
                     { "text": "`print(2 * 3)`", "isCorrect": true },
                     { "text": "`print(1 + 5)`", "isCorrect": true },
                     { "text": "`print(2 + 3)`", "isCorrect": false },
                     { "text": "`print(6 - 1)`", "isCorrect": false }
-                  ]
+                  ]{{pointsJson3}}
                 },
                 {
                   "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
-                  "type": "open-text",{{pointsJson2}}
-                  "acceptedAnswer": "4"
+                  "type": "open-text",
+                  "acceptedAnswer": "4"{{pointsJson2}}
                 },
                 {
                   "prompt": "Put these steps in order so only the sky is inverted.",
-                  "type": "order",{{pointsJson2}}
+                  "type": "order",
                   "choices": [
                     { "text": "Select the sky" },
                     { "text": "Choose the sky layer" },
                     { "text": "Choose Invert" }
-                  ]
+                  ]{{pointsJson2}}
                 },
                 {
                   "prompt": "Match each term to its meaning.",
-                  "type": "matching",{{pointsJson1}}
+                  "type": "matching",
                   "choices": [
                     { "text": "layer", "match": "one stack of pixels in the image" },
                     { "text": "selection", "match": "the part of the image that tools affect" },
                     { "text": "Invert", "match": "turns light pixels dark and dark pixels light" }
-                  ]
+                  ]{{pointsJson1}}
                 }
               ]
             }

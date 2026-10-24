@@ -157,18 +157,24 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Challenge is the demand, not the job"));
         Assert.That(client.LastSystemPrompt, Does.Contain("points: integer from 1 to 5"));
         Assert.That(client.LastSystemPrompt, Does.Contain("not on the question plan slot name"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("1: single-fact recall, term recognition"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("2: one-step calculation or rule application, choosing which single command, tool, or method fits a goal"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("3: multi-step trace (several operations in sequence)"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("4–5: multi-step reasoning that combines several rules or conditions"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("even when framed as a story, a code snippet, or two students arguing about that rule"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("3: trace 3 or more operations in sequence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("check every option independently against a rule or target result"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("4–5: trace multiple multi-step programs or branches to compare their outcomes"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("A code listing or a two-student dialogue does not raise points"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Most classroom questions are 1 to 3 points"));
         Assert.That(client.LastSystemPrompt, Does.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Vary points across the quiz"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Harder items get higher points"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("4–5: transfer to a new situation (Apply)"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("evaluates two competing attempts or claims by working through both"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("choosing which single command, tool, or method fits a goal"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not prefix it with a meta-label"));
         Assert.That(client.LastSystemPrompt, Does.Contain("New situation:"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"points\": 2"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\",\n                  \"points\": 2"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5 on every question, after choices or acceptedAnswer"));
     }
 
     [Test]
@@ -188,7 +194,8 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field on questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: integer from 1 to 5"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("1: single-fact recall, term recognition"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("A code listing or a two-student dialogue does not raise points"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Vary points across the quiz"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\": 2"));
