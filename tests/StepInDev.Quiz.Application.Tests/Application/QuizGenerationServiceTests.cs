@@ -91,7 +91,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not join printed lines"));
         Assert.That(client.LastSystemPrompt, Does.Contain("do not ask the student to type the whole output"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\""));
-        Assert.That(client.LastSystemPrompt, Does.Contain("For Predict, Fill the gap, and What changed, prefer an outcome"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("For Predict and Fill the gap, prefer an outcome"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("For What changed, the outcome is the effect of the one change"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
         Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
@@ -132,6 +133,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not cite the first version's output"));
         Assert.That(client.LastSystemPrompt, Does.Contain("The first prints `7`"));
         Assert.That(client.LastSystemPrompt, Does.Contain("use the Predict slot instead"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("The answer must need both versions"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("a Predict question with a decoy"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("How does the output of the second differ from the first?"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("then ask what the second prints"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
         Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Define"));
