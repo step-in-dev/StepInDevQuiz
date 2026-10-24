@@ -86,6 +86,19 @@ public sealed class MarkScaleTests
     }
 
     [Test]
+    public void Normalized_TruncatesLabelToMaxLength()
+    {
+        var tooLong = new string('x', MarkScalePreferences.LabelMaxLength + 5);
+        var preferences = new MarkScalePreferences(
+            Enabled: true,
+            [new MarkScaleBand(0, tooLong)]).Normalized();
+
+        Assert.That(preferences.Bands, Has.Count.EqualTo(1));
+        Assert.That(preferences.Bands[0].Label, Has.Length.EqualTo(MarkScalePreferences.LabelMaxLength));
+        Assert.That(preferences.Bands[0].Label, Is.EqualTo(new string('x', MarkScalePreferences.LabelMaxLength)));
+    }
+
+    [Test]
     public void EnsureValidThresholds_ThrowsWhenFirstIsNotZero()
     {
         var preferences = new MarkScalePreferences(

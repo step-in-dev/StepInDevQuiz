@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
         x:Class="StepInDev.Quiz.Desktop.Views.MarkScaleSettingsWindow"
         x:DataType="vm:MarkScaleSettingsViewModel"
         x:Name="Root"
@@ -95,6 +96,7 @@
                                                Opacity="0.85" />
                                     <TextBox Grid.Column="2"
                                              Text="{Binding Label}"
+                                             MaxLength="{x:Static quizzes:MarkScalePreferences.LabelMaxLength}"
                                              PlaceholderText="например 10 или A" />
                                     <Button Grid.Column="3"
                                             Classes="icon"

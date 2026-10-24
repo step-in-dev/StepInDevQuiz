@@ -11,6 +11,8 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     /// <summary>Maximum distinct integer thresholds in 0–100 inclusive.</summary>
     public const int MaxBandCount = MaxPercent - MinPercent + 1;
 
+    public const int LabelMaxLength = 20;
+
     /// <summary>
     /// Starter school-style scale covering 0–100% (editable; not a UI preset picker).
     /// </summary>
@@ -97,6 +99,11 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
             if (label.Length == 0)
             {
                 continue;
+            }
+
+            if (label.Length > LabelMaxLength)
+            {
+                label = label[..LabelMaxLength];
             }
 
             var from = Math.Clamp(band.FromPercentInclusive, MinPercent, MaxPercent);
