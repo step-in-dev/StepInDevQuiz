@@ -18,19 +18,44 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(generated.Title, Is.EqualTo("Fractions"));
         Assert.That(generated.Questions, Has.Count.EqualTo(3));
+        // MixedTypesJson returns points 2, 3, 1 — generation reorders ascending by points.
         Assert.That(generated.Questions[0].Id, Is.Not.EqualTo(Guid.Empty));
-        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
-        Assert.That(generated.Questions[0].Choices, Has.Count.EqualTo(4));
-        Assert.That(generated.Questions[0].Choices[0].IsCorrect, Is.True);
-        Assert.That(generated.Questions[0].Choices[0].Id, Is.Not.EqualTo(Guid.Empty));
-        Assert.That(generated.Questions[1].Type, Is.EqualTo(QuestionType.MultipleChoice));
-        Assert.That(generated.Questions[1].Choices.Count(choice => choice.IsCorrect), Is.EqualTo(2));
-        Assert.That(generated.Questions[2].Type, Is.EqualTo(QuestionType.OpenText));
-        Assert.That(generated.Questions[2].AcceptedAnswer, Is.EqualTo("0.5"));
-        Assert.That(generated.Questions[2].Choices, Is.Empty);
-        Assert.That(generated.Questions[0].Points, Is.EqualTo(2));
-        Assert.That(generated.Questions[1].Points, Is.EqualTo(3));
-        Assert.That(generated.Questions[2].Points, Is.EqualTo(1));
+        Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("0.5"));
+        Assert.That(generated.Questions[0].Choices, Is.Empty);
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(1));
+        Assert.That(generated.Questions[1].Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(generated.Questions[1].Choices, Has.Count.EqualTo(4));
+        Assert.That(generated.Questions[1].Choices[0].IsCorrect, Is.True);
+        Assert.That(generated.Questions[1].Choices[0].Id, Is.Not.EqualTo(Guid.Empty));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(2));
+        Assert.That(generated.Questions[2].Type, Is.EqualTo(QuestionType.MultipleChoice));
+        Assert.That(generated.Questions[2].Choices.Count(choice => choice.IsCorrect), Is.EqualTo(2));
+        Assert.That(generated.Questions[2].Points, Is.EqualTo(3));
+    }
+
+    private static readonly int[] AscendingPoints = [1, 2, 3];
+
+    private static readonly QuestionType[] AscendingPointTypes =
+    [
+        QuestionType.OpenText,
+        QuestionType.SingleChoice,
+        QuestionType.MultipleChoice
+    ];
+
+    [Test]
+    public async Task Generate_SortsQuestionsByPointsAscending()
+    {
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
+
+        var generated = await service.Generate(Request("Year 7 fractions", 3), Settings);
+
+        Assert.That(
+            generated.Questions.Select(question => question.Points).ToList(),
+            Is.EqualTo(AscendingPoints));
+        Assert.That(
+            generated.Questions.Select(question => question.Type).ToList(),
+            Is.EqualTo(AscendingPointTypes));
     }
 
     [Test]

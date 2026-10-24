@@ -567,7 +567,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
-        return new GeneratedQuiz(title, questions);
+        // Persist easiest-first so the editor and student player show that order.
+        // OrderBy is stable, so equal points keep the model's relative order.
+        return new GeneratedQuiz(title, questions.OrderBy(question => question.Points).ToList());
     }
 
     private static QuestionDraft? ToQuestionDraft(
