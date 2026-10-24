@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
@@ -23,189 +24,218 @@
                             HorizontalAlignment="Right"
                             Command="{Binding ClearAttemptsCommand}" />
                 </Border>
-                <Border DockPanel.Dock="Top"
-                        Padding="8,0,8,8"
-                        BorderBrush="{StaticResource AppBorderBrush}"
-                        BorderThickness="0,0,0,1"
-                        Margin="0,0,0,4">
-                    <!-- No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="75" />
-                            <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
-                            <ColumnDefinition Width="60" />
-                            <ColumnDefinition Width="140" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="ФИО"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="1"
-                                   Text="Статус"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="2"
-                                   Text="Баллы"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Right"
-                                   Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="3"
-                                   Text="Процент"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Right"
-                                   Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="4"
-                                   Text="Отметка"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Right"
-                                   Margin="0,0,12,0"
-                                   IsVisible="{Binding ShowMarkColumn}" />
-                        <TextBlock Grid.Column="5"
-                                   Text="Уходы"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Right"
-                                   Margin="0,0,12,0"
-                                   ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
-                        <TextBlock Grid.Column="6"
-                                   Text="Время"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Opacity="0.65"
-                                   HorizontalAlignment="Right"
-                                   Margin="0,0,12,0" />
-                        <Panel Grid.Column="7"
-                               Width="32" />
-                    </Grid>
-                </Border>
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                              VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Attempts}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
-                                <Border BorderBrush="{StaticResource AppBorderBrush}"
-                                        BorderThickness="0,0,0,1"
-                                        Padding="0,0,0,4"
-                                        Margin="0,0,0,4">
-                                    <StackPanel Spacing="0">
-                                        <Grid ColumnDefinitions="*,Auto"
-                                              ColumnSpacing="4">
-                                            <Border Classes="attempt-row"
-                                                    Classes.expandable="{Binding CanExpand}"
-                                                    Tapped="OnAttemptRowTapped">
+                <!-- Outer: horizontal scroll for header + rows together. Inner: vertical scroll for rows only (sticky header). -->
+                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top"
+                                Padding="8,0,8,8"
+                                BorderBrush="{StaticResource AppBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                Margin="0,0,0,4">
+                            <!-- Splitter resizes ФИО vs. the remaining block; fixed metric columns live inside the next cell. -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding NameColumnWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                                      MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
+                                                      MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*"
+                                                      MinWidth="500" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="ФИО"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Opacity="0.65"
+                                           Margin="0,0,4,0"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <GridSplitter Grid.Column="1"
+                                              ResizeDirection="Columns"
+                                              ResizeBehavior="PreviousAndNext"
+                                              Width="8"
+                                              HorizontalAlignment="Stretch" />
+                                <!-- No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
+                                <Grid Grid.Column="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="75" />
+                                        <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
+                                        <ColumnDefinition Width="60" />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Статус"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="Баллы"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="Процент"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="3"
+                                               Text="Отметка"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0"
+                                               IsVisible="{Binding ShowMarkColumn}" />
+                                    <TextBlock Grid.Column="4"
+                                               Text="Уходы"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0"
+                                               ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
+                                    <TextBlock Grid.Column="5"
+                                               Text="Время"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0" />
+                                    <Panel Grid.Column="6"
+                                           Width="32" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Attempts}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
+                                        <Border BorderBrush="{StaticResource AppBorderBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="0,0,0,4"
+                                                Margin="0,0,0,4">
+                                            <StackPanel Spacing="0">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="110" />
-                                                        <ColumnDefinition Width="80" />
-                                                        <ColumnDefinition Width="75" />
-                                                        <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
-                                                        <ColumnDefinition Width="60" />
-                                                        <ColumnDefinition Width="140" />
+                                                        <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).NameColumnWidth, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                                                          MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
+                                                                          MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
+                                                        <ColumnDefinition Width="8" />
+                                                        <ColumnDefinition Width="*"
+                                                                          MinWidth="500" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Grid ColumnDefinitions="16,*"
-                                                          ColumnSpacing="6"
-                                                          Margin="0,0,12,0">
-                                                        <Panel Width="16"
-                                                               Height="16"
-                                                               VerticalAlignment="Center"
-                                                               IsVisible="{Binding CanExpand}">
-                                                            <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                                      Width="12"
-                                                                      Height="12"
-                                                                      Opacity="0.7"
-                                                                      IsVisible="{Binding !IsExpanded}" />
-                                                            <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                                      Width="12"
-                                                                      Height="12"
-                                                                      Opacity="0.7"
-                                                                      IsVisible="{Binding IsExpanded}" />
-                                                        </Panel>
+                                                    <Border Classes="attempt-row"
+                                                            Classes.expandable="{Binding CanExpand}"
+                                                            Tapped="OnAttemptRowTapped"
+                                                            Margin="0,0,4,0">
+                                                        <Grid ColumnDefinitions="16,*"
+                                                              ColumnSpacing="6">
+                                                            <Panel Width="16"
+                                                                   Height="16"
+                                                                   VerticalAlignment="Center"
+                                                                   IsVisible="{Binding CanExpand}">
+                                                                <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                                                          Width="12"
+                                                                          Height="12"
+                                                                          Opacity="0.7"
+                                                                          IsVisible="{Binding !IsExpanded}" />
+                                                                <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                                          Width="12"
+                                                                          Height="12"
+                                                                          Opacity="0.7"
+                                                                          IsVisible="{Binding IsExpanded}" />
+                                                            </Panel>
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding FullName}"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <Grid Grid.Column="2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="110" />
+                                                            <ColumnDefinition Width="80" />
+                                                            <ColumnDefinition Width="75" />
+                                                            <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=55}" />
+                                                            <ColumnDefinition Width="60" />
+                                                            <ColumnDefinition Width="140" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding StatusText}"
+                                                                   VerticalAlignment="Center"
+                                                                   Opacity="0.8"
+                                                                   Margin="0,0,12,0" />
                                                         <TextBlock Grid.Column="1"
-                                                                   Text="{Binding FullName}"
+                                                                   Text="{Binding ScoreText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
                                                                    FontWeight="SemiBold"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   VerticalAlignment="Center" />
+                                                                   Margin="0,0,12,0" />
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding PercentageText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
+                                                                   FontWeight="SemiBold"
+                                                                   Margin="0,0,12,0" />
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding MarkText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
+                                                                   FontWeight="SemiBold"
+                                                                   Margin="0,0,12,0"
+                                                                   IsVisible="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn}" />
+                                                        <TextBlock Grid.Column="4"
+                                                                   Text="{Binding FocusLossText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
+                                                                   Opacity="0.8"
+                                                                   Margin="0,0,12,0"
+                                                                   ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
+                                                        <TextBlock Grid.Column="5"
+                                                                   Text="{Binding DisplayTimeText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
+                                                                   Opacity="0.75"
+                                                                   Margin="0,0,12,0"
+                                                                   ToolTip.Tip="{Binding TimeTooltipText}" />
+                                                        <Button Grid.Column="6"
+                                                                Classes="icon"
+                                                                ToolTip.Tip="Удалить результат"
+                                                                VerticalAlignment="Center"
+                                                                Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <PathIcon Data="{StaticResource DismissIcon}"
+                                                                      Width="16"
+                                                                      Height="16" />
+                                                        </Button>
                                                     </Grid>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding StatusText}"
-                                                               VerticalAlignment="Center"
-                                                               Opacity="0.8"
-                                                               Margin="0,0,12,0" />
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding ScoreText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Right"
-                                                               FontWeight="SemiBold"
-                                                               Margin="0,0,12,0" />
-                                                    <TextBlock Grid.Column="3"
-                                                               Text="{Binding PercentageText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Right"
-                                                               FontWeight="SemiBold"
-                                                               Margin="0,0,12,0" />
-                                                    <TextBlock Grid.Column="4"
-                                                               Text="{Binding MarkText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Right"
-                                                               FontWeight="SemiBold"
-                                                               Margin="0,0,12,0"
-                                                               IsVisible="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn}" />
-                                                    <TextBlock Grid.Column="5"
-                                                               Text="{Binding FocusLossText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Right"
-                                                               Opacity="0.8"
-                                                               Margin="0,0,12,0"
-                                                               ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
-                                                    <TextBlock Grid.Column="6"
-                                                               Text="{Binding DisplayTimeText}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Right"
-                                                               Opacity="0.75"
-                                                               ToolTip.Tip="{Binding TimeTooltipText}" />
                                                 </Grid>
-                                            </Border>
-                                            <Button Grid.Column="1"
-                                                    Classes="icon"
-                                                    ToolTip.Tip="Удалить результат"
-                                                    VerticalAlignment="Center"
-                                                    Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <PathIcon Data="{StaticResource DismissIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                            </Button>
-                                        </Grid>
-                                        <Border Background="{StaticResource AppCanvasBrush}"
-                                                CornerRadius="6"
-                                                Padding="12,8"
-                                                Margin="24,2,0,8"
-                                                IsVisible="{Binding IsExpanded}">
-                                            <TextBlock Text="{Binding DetailText}"
-                                                       TextWrapping="Wrap"
-                                                       FontFamily="Consolas, Cascadia Mono, monospace"
-                                                       FontSize="12" />
+                                                <Border Background="{StaticResource AppCanvasBrush}"
+                                                        CornerRadius="6"
+                                                        Padding="12,8"
+                                                        Margin="24,2,0,8"
+                                                        IsVisible="{Binding IsExpanded}">
+                                                    <TextBlock Text="{Binding DetailText}"
+                                                               TextWrapping="Wrap"
+                                                               FontFamily="Consolas, Cascadia Mono, monospace"
+                                                               FontSize="12" />
+                                                </Border>
+                                            </StackPanel>
                                         </Border>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
                 </ScrollViewer>
             </DockPanel>
         </Panel>

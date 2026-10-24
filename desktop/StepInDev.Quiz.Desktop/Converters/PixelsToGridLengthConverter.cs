@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Data.Converters;
-using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Converters;
 
@@ -11,19 +11,21 @@ public sealed class PixelsToGridLengthConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var pixels = value is double width
-            ? width
-            : UiPreferences.DefaultTreePaneWidth;
-        return new GridLength(pixels);
+        if (value is double width)
+        {
+            return new GridLength(width);
+        }
+
+        return new GridLength(0);
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is GridLength { IsAbsolute: true } length)
         {
-            return Math.Clamp(length.Value, UiPreferences.MinTreePaneWidth, UiPreferences.MaxTreePaneWidth);
+            return length.Value;
         }
 
-        return UiPreferences.DefaultTreePaneWidth;
+        return BindingOperations.DoNothing;
     }
 }

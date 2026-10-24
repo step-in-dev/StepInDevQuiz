@@ -8,13 +8,20 @@ public sealed record UiPreferences(
     double? WindowY = null,
     double? WindowWidth = null,
     double? WindowHeight = null,
-    bool WindowMaximized = false)
+    bool WindowMaximized = false,
+    double AttemptsNameColumnWidth = 200)
 {
     public const double DefaultTreePaneWidth = 280;
 
     public const double MinTreePaneWidth = 160;
 
     public const double MaxTreePaneWidth = 700;
+
+    public const double DefaultAttemptsNameColumnWidth = 200;
+
+    public const double MinAttemptsNameColumnWidth = 100;
+
+    public const double MaxAttemptsNameColumnWidth = 480;
 
     public const int DefaultPort = 38471;
 
@@ -45,6 +52,12 @@ public sealed record UiPreferences(
             width = DefaultTreePaneWidth;
         }
 
+        var nameWidth = AttemptsNameColumnWidth;
+        if (double.IsNaN(nameWidth) || double.IsInfinity(nameWidth) || nameWidth <= 0)
+        {
+            nameWidth = DefaultAttemptsNameColumnWidth;
+        }
+
         var port = Port is < MinPort or > MaxPort ? DefaultPort : Port;
 
         return new UiPreferences(
@@ -55,7 +68,8 @@ public sealed record UiPreferences(
             NormalizeCoordinate(WindowY),
             NormalizeSize(WindowWidth, MinWindowWidth, MaxWindowWidth),
             NormalizeSize(WindowHeight, MinWindowHeight, MaxWindowHeight),
-            WindowMaximized);
+            WindowMaximized,
+            Math.Clamp(nameWidth, MinAttemptsNameColumnWidth, MaxAttemptsNameColumnWidth));
     }
 
     private static double? NormalizeCoordinate(double? value)

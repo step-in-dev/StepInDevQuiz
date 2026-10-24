@@ -242,7 +242,8 @@ public sealed class FileAppSettingsStore :
             stored.WindowY,
             stored.WindowWidth,
             stored.WindowHeight,
-            stored.WindowMaximized ?? false).Normalized();
+            stored.WindowMaximized ?? false,
+            stored.AttemptsNameColumnWidth ?? UiPreferences.DefaultAttemptsNameColumnWidth).Normalized();
     }
 
     private void WriteUiPreferences(UiPreferences preferences)
@@ -257,7 +258,8 @@ public sealed class FileAppSettingsStore :
             WindowY = preferences.WindowY,
             WindowWidth = preferences.WindowWidth,
             WindowHeight = preferences.WindowHeight,
-            WindowMaximized = preferences.WindowMaximized
+            WindowMaximized = preferences.WindowMaximized,
+            AttemptsNameColumnWidth = preferences.AttemptsNameColumnWidth
         };
         WriteDocument(document);
     }
@@ -422,6 +424,8 @@ public sealed class FileAppSettingsStore :
         public double? WindowHeight { get; set; }
 
         public bool? WindowMaximized { get; set; }
+
+        public double? AttemptsNameColumnWidth { get; set; }
     }
 
     private sealed class StoredTakingPreferences

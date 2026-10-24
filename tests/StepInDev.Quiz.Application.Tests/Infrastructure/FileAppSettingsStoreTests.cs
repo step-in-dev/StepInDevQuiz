@@ -346,6 +346,58 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task SaveAndLoad_RoundTripsAttemptsNameColumnWidth()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                UiPreferences.DefaultTreePaneWidth,
+                AttemptsNameColumnWidth: 260));
+            Assert.That((await ui.Load()).AttemptsNameColumnWidth, Is.EqualTo(260));
+
+            await store.Update(current => current with { AttemptsNameColumnWidth = 140 });
+            Assert.That((await ui.Load()).AttemptsNameColumnWidth, Is.EqualTo(140));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Save_AttemptsNameColumnWidth_ClampsToAllowedRange()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                UiPreferences.DefaultTreePaneWidth,
+                AttemptsNameColumnWidth: 10));
+            Assert.That(
+                (await ui.Load()).AttemptsNameColumnWidth,
+                Is.EqualTo(UiPreferences.MinAttemptsNameColumnWidth));
+
+            await store.Save(new UiPreferences(
+                UiPreferences.DefaultTreePaneWidth,
+                AttemptsNameColumnWidth: 5000));
+            Assert.That(
+                (await ui.Load()).AttemptsNameColumnWidth,
+                Is.EqualTo(UiPreferences.MaxAttemptsNameColumnWidth));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task SaveAndLoad_RoundTripsWindowGeometry()
     {
         var path = SettingsPath();

@@ -120,4 +120,39 @@ public sealed class UiPreferencesTests
         Assert.That(normalized.WindowX, Is.Null);
         Assert.That(normalized.WindowY, Is.Null);
     }
+
+    [Test]
+    public void Empty_UsesDefaultAttemptsNameColumnWidth()
+    {
+        Assert.That(
+            UiPreferences.Empty.AttemptsNameColumnWidth,
+            Is.EqualTo(UiPreferences.DefaultAttemptsNameColumnWidth));
+        Assert.That(UiPreferences.DefaultAttemptsNameColumnWidth, Is.EqualTo(200));
+    }
+
+    [Test]
+    public void Normalized_ClampsAttemptsNameColumnWidth()
+    {
+        var tooSmall = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            AttemptsNameColumnWidth: 10).Normalized();
+        var tooLarge = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            AttemptsNameColumnWidth: 5000).Normalized();
+
+        Assert.That(tooSmall.AttemptsNameColumnWidth, Is.EqualTo(UiPreferences.MinAttemptsNameColumnWidth));
+        Assert.That(tooLarge.AttemptsNameColumnWidth, Is.EqualTo(UiPreferences.MaxAttemptsNameColumnWidth));
+    }
+
+    [Test]
+    public void Normalized_InvalidAttemptsNameColumnWidth_FallsBackToDefault()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            AttemptsNameColumnWidth: double.NaN).Normalized();
+
+        Assert.That(
+            normalized.AttemptsNameColumnWidth,
+            Is.EqualTo(UiPreferences.DefaultAttemptsNameColumnWidth));
+    }
 }
