@@ -48,5 +48,6 @@ After implementing or changing code, leave the tree build-clean and warning-clea
 3. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
 4. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
 5. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
+6. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
 
 Prefer fixing warnings in files you changed or that your change caused. If a pre-existing warning blocks a clean build and is quick to fix in place, fix it; otherwise call it out rather than suppressing it.

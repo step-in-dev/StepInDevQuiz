@@ -194,10 +194,18 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Fractions";
         var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.ViewModel.GenerateOverride = async (_, _, cancellationToken) =>
         {
             generateStarted.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                await allowFinish.Task;
+            }
         };
 
         var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
@@ -209,6 +217,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(closed, Is.EqualTo(0));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
 
+        allowFinish.TrySetResult();
         await generate;
 
         Assert.That(closed, Is.EqualTo(1));
