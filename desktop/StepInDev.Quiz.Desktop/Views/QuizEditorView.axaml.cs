@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -14,6 +15,13 @@ public partial class QuizEditorView : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
     }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
+        QuestionFieldKeyboard.KeepArrowKeysInField(e);
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
