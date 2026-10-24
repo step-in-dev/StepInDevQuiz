@@ -278,25 +278,26 @@
         <Style Selector="NotificationCard">
             <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Width" Value="360" />
         </Style>
         <Style Selector="NotificationCard /template/ Panel#PART_HeaderBar">
-            <Setter Property="Background" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="Height" Value="0" />
+            <Setter Property="IsVisible" Value="False" />
         </Style>
-        <Style Selector="NotificationCard:information /template/ Panel#PART_HeaderBar">
-            <Setter Property="Background" Value="{StaticResource AppAccentBrush}" />
+        <Style Selector="NotificationCard:information">
+            <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
         </Style>
-        <Style Selector="NotificationCard:success /template/ Panel#PART_HeaderBar">
-            <Setter Property="Background" Value="{StaticResource AppSuccessBrush}" />
+        <Style Selector="NotificationCard:success">
+            <Setter Property="BorderBrush" Value="{StaticResource AppSuccessBrush}" />
         </Style>
-        <Style Selector="NotificationCard:warning /template/ Panel#PART_HeaderBar">
-            <Setter Property="Background" Value="{StaticResource AppErrorBrush}" />
+        <Style Selector="NotificationCard:warning">
+            <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         </Style>
-        <Style Selector="NotificationCard:error /template/ Panel#PART_HeaderBar">
-            <Setter Property="Background" Value="{StaticResource AppErrorBrush}" />
+        <Style Selector="NotificationCard:error">
+            <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
         </Style>
         <Style Selector="NotificationCard TextBlock">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
