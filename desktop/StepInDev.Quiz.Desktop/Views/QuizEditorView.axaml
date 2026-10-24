@@ -147,7 +147,7 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
-                        <Border MinWidth="128"
+                        <Border Width="140"
                                 Height="32"
                                 Margin="4,0,0,0"
                                 Padding="6,0"
@@ -182,7 +182,8 @@
                                               IsVisible="{Binding IsSaveFailed}" />
                                 </Panel>
                                 <TextBlock Text="{Binding SaveStatusText}"
-                                           VerticalAlignment="Center" />
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
