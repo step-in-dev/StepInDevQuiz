@@ -33,7 +33,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         new("Disagree", [QuizGenerationQuestionTypes.SingleChoice], Once: true),
         new("Matching", [QuizGenerationQuestionTypes.Matching], Once: true),
         new("Choose the one that works", [QuizGenerationQuestionTypes.MultipleChoice, QuizGenerationQuestionTypes.SingleChoice], Once: false),
-        new("Define", [QuizGenerationQuestionTypes.SingleChoice], Once: true),
+        new("Define", [QuizGenerationQuestionTypes.SingleChoice], Once: true, OmitWhen: QuizGenerationQuestionTypes.Matching),
         new("Fill the gap", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
         new("What changed", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false)
     ];
@@ -220,6 +220,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var repeatable = new List<QuestionPlanSlot>(QuestionForms.Length);
         foreach (var form in QuestionForms)
         {
+            if (form.OmitWhen != QuizGenerationQuestionTypes.None
+                && questionTypes.HasFlag(form.OmitWhen))
+            {
+                continue;
+            }
+
             var type = ResolveFormType(form.PreferredTypes, questionTypes);
             if (type is null)
             {
@@ -395,7 +401,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Difficulty: {{DifficultyInstruction(difficulty)}}
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             {{pointsAudience}}
-            - Cover distinct parts of the topic. Do not write near-duplicate questions.
+            - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
             - Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
@@ -416,7 +422,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - What changed: two short versions differ by one detail. The answer must need both versions: a student who reads only one of them cannot answer. Ask how the second result differs from the first, or show one version and name the one change in the stem, then ask for the new result. Write both short versions in the prompt when you show two listings. Do not show two full listings and ask only what the second one prints; the first listing then plays no part, and the item is a Predict question with a decoy. Do not cite the first version's output unless that first program is also in the prompt. Open-text: show one listing, name the one change in the stem, and ask for the new result in one or two tokens. Bad: "Two versions differ by one function. The first prints `7`. What does the second print?" above a single listing — the first version is missing. Bad: two listings that differ only in `range(1, 4)` vs `range(1, 5)`, then "What does the second print?" — the first listing plays no part. Good: the same two listings, then "How does the output of the second differ from the first?" with choices such as "one more number at the end", "one number fewer", "the same output", "starts one number later". Good: one listing with `range(1, 4)`, then "If `4` is replaced with `5`, what is the last printed number?". If the item needs only one program, use the Predict slot instead.
             - Disagree: two claims, or two finished attempts at the same goal; which claim matches the text, the program, or the tool, or which attempt fails and which step makes it fail. Use this form at most once. Write both sides in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
             - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 6 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. Use this form at most once. Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning, or a meaning that restates the term. Good: three to six distinct terms from the lesson, each with a short distinct meaning.
-            - Define: the stem names one term and asks what it means ("What is an environment?", "A wall is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A wall is a ___"), or a new situation that asks which rule or tool fits. Good: "What is an environment?" with four short meanings.
+            - Define: the stem names one term and asks what it means ("What is a selection?", "A layer is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A layer is a ___"), or a new situation that asks which rule or tool fits. Good: "What is a selection?" with four short meanings.
             - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
@@ -860,7 +866,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
     private readonly record struct QuestionFormSpec(
         string Name,
         QuizGenerationQuestionTypes[] PreferredTypes,
-        bool Once);
+        bool Once,
+        QuizGenerationQuestionTypes OmitWhen = QuizGenerationQuestionTypes.None);
 
     private readonly record struct QuestionPlanSlot(string Form, string Type);
 }

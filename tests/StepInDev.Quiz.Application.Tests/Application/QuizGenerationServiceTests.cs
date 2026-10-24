@@ -141,9 +141,11 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Define"));
         Assert.That(client.LastSystemPrompt, Does.Contain("short meaning"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("A wall is a ___"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("What is an environment?"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("A layer is a ___"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("What is a selection?"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("What is an environment?"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("in this lesson"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("must not state the answer to another question"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
         Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
@@ -617,14 +619,14 @@ public sealed class QuizGenerationServiceTests
             6. Disagree, single-choice
             7. Matching, matching
             8. Choose the one that works, multiple-choice
-            9. Define, single-choice
-            10. Fill the gap, open-text
-            11. What changed, single-choice
-            12. Predict, open-text
+            9. Fill the gap, open-text
+            10. What changed, single-choice
+            11. Predict, open-text
+            12. Order, order
             """));
         Assert.That(client.LastUserPrompt.Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.LastUserPrompt.Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt.Split("Define, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define"));
     }
 
     [Test]
