@@ -59,6 +59,12 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     [ObservableProperty]
     public partial string DetailText { get; set; }
 
+    /// <summary>
+    /// Odd rows (1-based index 2, 4, …) get a light stripe for readability.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsAlternateRow { get; set; }
+
     public bool Matches(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);

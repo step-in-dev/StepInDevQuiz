@@ -118,10 +118,11 @@
                             <ItemsControl ItemsSource="{Binding Attempts}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
-                                        <Border BorderBrush="{StaticResource AppBorderBrush}"
+                                        <Border Classes="attempt-item"
+                                                Classes.alternate="{Binding IsAlternateRow}"
+                                                BorderBrush="{StaticResource AppBorderBrush}"
                                                 BorderThickness="0,0,0,1"
-                                                Padding="0,0,0,4"
-                                                Margin="0,0,0,4">
+                                                Padding="0,4">
                                             <StackPanel Spacing="0">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>

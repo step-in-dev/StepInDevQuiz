@@ -437,6 +437,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
             AttemptSyncCount++;
 
+            for (var i = 0; i < next.Count; i++)
+            {
+                next[i].IsAlternateRow = (i & 1) == 1;
+            }
+
             if (Attempts.Count == next.Count
                 && Attempts.Zip(next, ReferenceEquals).All(same => same))
             {
