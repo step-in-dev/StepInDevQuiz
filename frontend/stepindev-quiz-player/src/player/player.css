@@ -534,6 +534,14 @@ select:focus-visible {
   border-color: #f5c2c0;
 }
 
+.question {
+  user-select: none;
+}
+
+.question input[type="text"] {
+  user-select: text;
+}
+
 .question.is-locked {
   pointer-events: none;
   user-select: none;
