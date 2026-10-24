@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
+using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace StepInDev.Quiz.Desktop.Notifications;
 
@@ -25,8 +27,30 @@ public sealed class WindowUserNotifier : IUserNotifier
             return;
         }
 
-        Dispatcher.UIThread.Post(() =>
-            EnsureManager().Show(message, type, ResolveExpiration(type)));
+        Dispatcher.UIThread.Post(() => ShowCore(message, type));
+    }
+
+    private void ShowCore(string message, NotificationType type)
+    {
+        var manager = EnsureManager();
+        var expiration = ResolveExpiration(type);
+        // WindowNotificationManager keeps a temporary list until its template is applied.
+        // The first Show before that lands in the temp list and is discarded when
+        // PART_Items.Children takes over — apply the template first, or wait for it.
+        manager.ApplyTemplate();
+        if (manager.GetVisualChildren().Any())
+        {
+            manager.Show(message, type, expiration);
+            return;
+        }
+
+        void OnTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+        {
+            manager.TemplateApplied -= OnTemplateApplied;
+            manager.Show(message, type, expiration);
+        }
+
+        manager.TemplateApplied += OnTemplateApplied;
     }
 
     private WindowNotificationManager EnsureManager()
