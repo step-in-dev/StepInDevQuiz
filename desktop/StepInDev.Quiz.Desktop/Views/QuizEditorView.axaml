@@ -394,10 +394,16 @@
                                                           ColumnSpacing="8">
                                                         <TextBox Text="{Binding Text}"
                                                                  PlaceholderText="{Binding TextPlaceholder}"
+                                                                 AcceptsReturn="True"
+                                                                 TextWrapping="Wrap"
+                                                                 MinHeight="48"
                                                                  Grid.ColumnSpan="{Binding Question.TextColumnSpan}" />
                                                         <TextBox Grid.Column="1"
                                                                  Text="{Binding Match}"
                                                                  PlaceholderText="Значение"
+                                                                 AcceptsReturn="True"
+                                                                 TextWrapping="Wrap"
+                                                                 MinHeight="48"
                                                                  IsVisible="{Binding Question.IsMatching}" />
                                                     </Grid>
                                                     <Button Grid.Column="2"
