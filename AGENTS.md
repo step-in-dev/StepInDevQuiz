@@ -43,8 +43,10 @@ After implementing or changing code, leave the tree build-clean and warning-clea
 
 1. Build the solution successfully:
    `dotnet build StepInDev.Quiz.sln`
-2. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
-3. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
-4. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
+2. Run the solution tests when the change can affect covered behavior:
+   `dotnet test StepInDev.Quiz.sln`
+3. Treat new compiler and analyzer warnings as failures for the work you just did — fix them before you stop.
+4. Do not leave TODOs, disabled analyzers, or suppressions unless the user explicitly asks for them.
+5. If you touch frontend packages that have their own lint/build scripts, run those too and fix any new issues.
 
 Prefer fixing warnings in files you changed or that your change caused. If a pre-existing warning blocks a clean build and is quick to fix in place, fix it; otherwise call it out rather than suppressing it.

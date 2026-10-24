@@ -102,7 +102,8 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 ├── tests/
 │   ├── StepInDev.Quiz.Application.Tests/
 │   ├── StepInDev.Quiz.Api.Tests/
-│   └── StepInDev.Quiz.Desktop.Tests/
+│   ├── StepInDev.Quiz.Desktop.Tests/
+│   └── StepInDev.Quiz.Desktop.UITests/
 │
 ├── StepInDev.Quiz.sln
 └── README.md
@@ -122,6 +123,7 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
 | `StepInDev.Quiz.Api.Tests` | NUnit HTTP/host integration tests |
 | `StepInDev.Quiz.Desktop.Tests` | NUnit tests for the Avalonia desktop app and view models |
+| `StepInDev.Quiz.Desktop.UITests` | Avalonia Headless UI tests for the desktop editor |
 
 Package intent: [`frontend/stepindev-quiz-web/README.md`](frontend/stepindev-quiz-web/README.md), [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).
 
