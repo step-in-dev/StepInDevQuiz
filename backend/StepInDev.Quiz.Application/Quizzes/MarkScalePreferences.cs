@@ -58,7 +58,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     }
 
     /// <summary>
-    /// Throws if any two inclusive ranges overlap. Call after <see cref="Normalized"/> on save.
+    /// Throws if any two inclusive ranges overlap. Call after <see cref="Normalized"/>.
     /// </summary>
     public void EnsureNoOverlaps()
     {
@@ -72,5 +72,28 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
                     "Диапазоны процентов не должны пересекаться. Исправьте границы и сохраните снова.");
             }
         }
+    }
+
+    /// <summary>
+    /// Throws when the scale is enabled but has no bands after normalization.
+    /// </summary>
+    public void EnsureBandsWhenEnabled()
+    {
+        if (Enabled && Bands.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Добавьте хотя бы один диапазон с подписью оценки, либо выключите показ оценки.");
+        }
+    }
+
+    /// <summary>
+    /// Normalize, then reject overlapping ranges and an enabled empty scale.
+    /// </summary>
+    public MarkScalePreferences NormalizedAndValidated()
+    {
+        var normalized = Normalized();
+        normalized.EnsureNoOverlaps();
+        normalized.EnsureBandsWhenEnabled();
+        return normalized;
     }
 }

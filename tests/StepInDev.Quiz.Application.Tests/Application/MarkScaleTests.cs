@@ -18,6 +18,59 @@ public sealed class MarkScaleTests
     }
 
     [Test]
+    public void Empty_CoversEveryPercentWithoutGapsOrOverlaps()
+    {
+        var empty = MarkScalePreferences.Empty;
+        empty.EnsureNoOverlaps();
+
+        Assert.That(empty.Bands[0].MinPercentInclusive, Is.EqualTo(0));
+        Assert.That(empty.Bands[^1].MaxPercentInclusive, Is.EqualTo(100));
+
+        for (var pct = 0; pct <= 100; pct++)
+        {
+            Assert.That(MarkScale.Resolve(pct, empty), Is.Not.Null.And.Not.Empty, $"missing mark for {pct}%");
+        }
+
+        for (var i = 1; i < empty.Bands.Count; i++)
+        {
+            Assert.That(
+                empty.Bands[i].MinPercentInclusive,
+                Is.EqualTo(empty.Bands[i - 1].MaxPercentInclusive + 1));
+        }
+    }
+
+    [Test]
+    public void NormalizedAndValidated_RejectsEnabledEmptyBands()
+    {
+        var preferences = new MarkScalePreferences(Enabled: true, []);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => preferences.NormalizedAndValidated());
+        Assert.That(ex!.Message, Does.Contain("хотя бы один диапазон"));
+    }
+
+    [Test]
+    public void NormalizedAndValidated_RejectsOverlaps()
+    {
+        var preferences = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, 50, "1"),
+                new MarkScaleBand(50, 100, "2")
+            ]);
+
+        Assert.Throws<InvalidOperationException>(() => preferences.NormalizedAndValidated());
+    }
+
+    [Test]
+    public void NormalizedAndValidated_AllowsDisabledEmptyBands()
+    {
+        var preferences = new MarkScalePreferences(Enabled: false, []).NormalizedAndValidated();
+
+        Assert.That(preferences.Enabled, Is.False);
+        Assert.That(preferences.Bands, Is.Empty);
+    }
+
+    [Test]
     public void Normalized_ClampsSortsAndDropsEmptyLabels()
     {
         var preferences = new MarkScalePreferences(

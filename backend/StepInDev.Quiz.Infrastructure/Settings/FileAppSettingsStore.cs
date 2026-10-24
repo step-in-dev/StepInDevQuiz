@@ -175,7 +175,7 @@ public sealed class FileAppSettingsStore :
 
         lock (_gate)
         {
-            WriteMarkScalePreferences(preferences.Normalized());
+            WriteMarkScalePreferences(preferences.NormalizedAndValidated());
         }
 
         return Task.CompletedTask;
@@ -220,7 +220,7 @@ public sealed class FileAppSettingsStore :
 
         lock (_gate)
         {
-            var updated = update(ReadMarkScalePreferences()).Normalized();
+            var updated = update(ReadMarkScalePreferences()).NormalizedAndValidated();
             WriteMarkScalePreferences(updated);
             return Task.FromResult(updated);
         }
@@ -303,9 +303,21 @@ public sealed class FileAppSettingsStore :
                     band.Label ?? string.Empty))
                 .ToArray();
 
-        return new MarkScalePreferences(
+        var preferences = new MarkScalePreferences(
             stored.Enabled ?? MarkScalePreferences.DefaultEnabled,
             bands).Normalized();
+
+        // Hand-edited overlaps / enabled-empty: fall back to factory defaults rather than crash on load.
+        try
+        {
+            preferences.EnsureNoOverlaps();
+            preferences.EnsureBandsWhenEnabled();
+            return preferences;
+        }
+        catch (InvalidOperationException)
+        {
+            return MarkScalePreferences.Empty with { Enabled = preferences.Enabled };
+        }
     }
 
     private void WriteMarkScalePreferences(MarkScalePreferences preferences)

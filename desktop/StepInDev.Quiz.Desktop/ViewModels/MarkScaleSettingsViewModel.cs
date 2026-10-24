@@ -41,7 +41,20 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     [RelayCommand]
     private void AddBand()
     {
-        Bands.Add(new MarkScaleBandEditorViewModel());
+        var maxUsed = Bands
+            .Select(band => ToPercent(band.MaxPercent, -1))
+            .DefaultIfEmpty(-1)
+            .Max();
+
+        if (maxUsed < MarkScalePreferences.MaxPercent)
+        {
+            var min = maxUsed + 1;
+            Bands.Add(new MarkScaleBandEditorViewModel(min, MarkScalePreferences.MaxPercent));
+            return;
+        }
+
+        // Scale already reaches 100% — add a blank row the user must adjust (or remove).
+        Bands.Add(new MarkScaleBandEditorViewModel(0, 0));
     }
 
     [RelayCommand]
@@ -60,8 +73,13 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     {
         try
         {
-            var preferences = BuildPreferences().Normalized();
-            preferences.EnsureNoOverlaps();
+            if (Bands.Any(band => string.IsNullOrWhiteSpace(band.Label)))
+            {
+                Status = "Укажите оценку для каждого диапазона или удалите пустые строки.";
+                return;
+            }
+
+            var preferences = BuildPreferences().NormalizedAndValidated();
             await _shell.UseMarkScalePreferencesStoreAsync(store => store.Save(preferences));
             _shell.ApplyMarkScalePreferences(preferences);
             CloseRequested?.Invoke();
@@ -95,10 +113,21 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     {
         var bands = Bands
             .Select(band => new MarkScaleBand(
-                (int)(band.MinPercent ?? MarkScalePreferences.MinPercent),
-                (int)(band.MaxPercent ?? MarkScalePreferences.MaxPercent),
+                ToPercent(band.MinPercent, MarkScalePreferences.MinPercent),
+                ToPercent(band.MaxPercent, MarkScalePreferences.MaxPercent),
                 band.Label ?? string.Empty))
             .ToArray();
         return new MarkScalePreferences(Enabled, bands);
+    }
+
+    private static int ToPercent(decimal? value, int fallback)
+    {
+        if (value is null)
+        {
+            return fallback;
+        }
+
+        var rounded = (int)Math.Round(value.Value, MidpointRounding.AwayFromZero);
+        return Math.Clamp(rounded, MarkScalePreferences.MinPercent, MarkScalePreferences.MaxPercent);
     }
 }

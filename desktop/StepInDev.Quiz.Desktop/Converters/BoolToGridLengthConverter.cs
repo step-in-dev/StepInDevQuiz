@@ -6,7 +6,8 @@ namespace StepInDev.Quiz.Desktop.Converters;
 
 /// <summary>
 /// Maps <c>true</c> to an absolute pixel <see cref="GridLength"/> (from ConverterParameter) and
-/// <c>false</c> to zero width so optional columns collapse without leaving a gap.
+/// <c>false</c> to zero width. Pair with per-cell margins (not <c>ColumnSpacing</c>) so a collapsed
+/// column does not leave an extra gap.
 /// </summary>
 public sealed class BoolToGridLengthConverter : IValueConverter
 {

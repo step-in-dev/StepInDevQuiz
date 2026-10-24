@@ -1,6 +1,6 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Application.Tests.Infrastructure;
+namespace StepInDev.Quiz.Desktop.Tests.Support;
 
 internal sealed class FakeMarkScalePreferencesStore : IMarkScalePreferencesStore
 {
@@ -11,14 +11,12 @@ internal sealed class FakeMarkScalePreferencesStore : IMarkScalePreferencesStore
         _preferences = preferences ?? MarkScalePreferences.Empty;
     }
 
-    public Task<MarkScalePreferences> Load(CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(_preferences);
-    }
+    public Task<MarkScalePreferences> Load(CancellationToken cancellationToken = default) =>
+        Task.FromResult(_preferences);
 
     public Task Save(MarkScalePreferences preferences, CancellationToken cancellationToken = default)
     {
-        _preferences = preferences.Normalized();
+        _preferences = preferences.NormalizedAndValidated();
         return Task.CompletedTask;
     }
 
@@ -26,7 +24,7 @@ internal sealed class FakeMarkScalePreferencesStore : IMarkScalePreferencesStore
         Func<MarkScalePreferences, MarkScalePreferences> update,
         CancellationToken cancellationToken = default)
     {
-        _preferences = update(_preferences).Normalized();
+        _preferences = update(_preferences).NormalizedAndValidated();
         return Task.FromResult(_preferences);
     }
 }
