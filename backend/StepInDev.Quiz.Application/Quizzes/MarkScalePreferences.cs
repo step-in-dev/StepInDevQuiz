@@ -12,21 +12,19 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     public const int MaxBandCount = MaxPercent - MinPercent + 1;
 
     /// <summary>
-    /// Starter 0–10 scale covering 0–100% (editable; not a UI preset picker).
+    /// Starter school-style scale covering 0–100% (editable; not a UI preset picker).
     /// </summary>
     public static MarkScalePreferences Empty { get; } = new(
         DefaultEnabled,
         [
             new MarkScaleBand(0, "0"),
-            new MarkScaleBand(20, "1"),
-            new MarkScaleBand(30, "2"),
-            new MarkScaleBand(40, "3"),
-            new MarkScaleBand(50, "4"),
-            new MarkScaleBand(60, "5"),
-            new MarkScaleBand(70, "6"),
-            new MarkScaleBand(76, "7"),
-            new MarkScaleBand(82, "8"),
-            new MarkScaleBand(88, "9"),
+            new MarkScaleBand(1, "3"),
+            new MarkScaleBand(31, "4"),
+            new MarkScaleBand(41, "5"),
+            new MarkScaleBand(51, "6"),
+            new MarkScaleBand(64, "7"),
+            new MarkScaleBand(74, "8"),
+            new MarkScaleBand(84, "9"),
             new MarkScaleBand(94, "10")
         ]);
 

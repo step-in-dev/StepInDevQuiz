@@ -17,17 +17,17 @@ public sealed class MarkScaleSettingsViewModelTests
         var vm = new MarkScaleSettingsViewModel(host.Shell);
         await vm.LoadAsync();
 
-        Assert.That(vm.Bands, Has.Count.EqualTo(11));
+        Assert.That(vm.Bands, Has.Count.EqualTo(9));
 
         vm.AddBandCommand.Execute(null);
 
-        Assert.That(vm.Bands, Has.Count.EqualTo(12));
+        Assert.That(vm.Bands, Has.Count.EqualTo(10));
         Assert.That(vm.Bands[0].FromPercent, Is.EqualTo(0));
         Assert.That(vm.Bands[^1].Label, Is.Empty);
         Assert.That(vm.Bands[^1].FromPercent, Is.Not.Null);
         Assert.That(
             vm.Bands.Select(b => (int)b.FromPercent!).Distinct().Count(),
-            Is.EqualTo(12));
+            Is.EqualTo(10));
         Assert.That(vm.Bands[^1].ToPercent, Is.EqualTo(100));
     }
 
@@ -104,7 +104,7 @@ public sealed class MarkScaleSettingsViewModelTests
 
         Assert.That(closed, Is.False);
         Assert.That(vm.Status, Does.Contain("Укажите оценку"));
-        Assert.That(host.Store.Load().Result.Bands, Has.Count.EqualTo(11));
+        Assert.That(host.Store.Load().Result.Bands, Has.Count.EqualTo(9));
     }
 
     [Test]

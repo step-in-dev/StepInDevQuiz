@@ -11,9 +11,10 @@ public sealed class MarkScaleTests
         var empty = MarkScalePreferences.Empty;
 
         Assert.That(empty.Enabled, Is.True);
-        Assert.That(empty.Bands, Has.Count.EqualTo(11));
+        Assert.That(empty.Bands, Has.Count.EqualTo(9));
         Assert.That(MarkScale.Resolve(0, empty), Is.EqualTo("0"));
-        Assert.That(MarkScale.Resolve(50, empty), Is.EqualTo("4"));
+        Assert.That(MarkScale.Resolve(1, empty), Is.EqualTo("3"));
+        Assert.That(MarkScale.Resolve(50, empty), Is.EqualTo("5"));
         Assert.That(MarkScale.Resolve(100, empty), Is.EqualTo("10"));
     }
 
