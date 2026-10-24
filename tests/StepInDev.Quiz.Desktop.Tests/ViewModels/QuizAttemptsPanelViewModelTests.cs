@@ -99,8 +99,8 @@ public sealed class QuizAttemptsPanelViewModelTests
         var scale = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(0, 74, "2"),
-                new MarkScaleBand(75, 100, "5")
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(75, "5")
             ]);
         var row = new QuizAttemptRowViewModel(
             new QuizAttemptSummary(
@@ -163,7 +163,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     {
         var scale = new MarkScalePreferences(
             Enabled: true,
-            [new MarkScaleBand(0, 100, "A")]);
+            [new MarkScaleBand(0, "A")]);
         var shell = new MainViewModel();
         shell.ApplyMarkScalePreferences(scale);
         using var panel = new QuizAttemptsPanelViewModel(shell, () => null);
@@ -183,7 +183,7 @@ public sealed class QuizAttemptsPanelViewModelTests
 
         shell.ApplyMarkScalePreferences(new MarkScalePreferences(
             Enabled: true,
-            [new MarkScaleBand(0, 100, "B")]));
+            [new MarkScaleBand(0, "B")]));
         // ApplyMarkScalePreferences only notifies when CurrentPage is workspace;
         // call the panel hook directly like the workspace path would.
         panel.NotifyMarkScaleChanged();

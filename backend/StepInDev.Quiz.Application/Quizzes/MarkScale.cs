@@ -11,15 +11,23 @@ public static class MarkScale
             return null;
         }
 
-        var pct = Math.Clamp(percentage, MarkScalePreferences.MinPercent, MarkScalePreferences.MaxPercent);
-        foreach (var band in preferences.Bands)
+        if (preferences.Bands.Count == 0)
         {
-            if (pct >= band.MinPercentInclusive && pct <= band.MaxPercentInclusive)
-            {
-                return band.Label;
-            }
+            return null;
         }
 
-        return null;
+        var pct = Math.Clamp(percentage, MarkScalePreferences.MinPercent, MarkScalePreferences.MaxPercent);
+        string? label = null;
+        foreach (var band in preferences.Bands)
+        {
+            if (pct < band.FromPercentInclusive)
+            {
+                break;
+            }
+
+            label = band.Label;
+        }
+
+        return label;
     }
 }

@@ -18,13 +18,15 @@ public sealed class MarkScaleTests
     }
 
     [Test]
-    public void Empty_CoversEveryPercentWithoutGapsOrOverlaps()
+    public void Empty_CoversEveryPercentWithoutGaps()
     {
         var empty = MarkScalePreferences.Empty;
-        empty.EnsureNoOverlaps();
+        empty.EnsureValidThresholds();
 
-        Assert.That(empty.Bands[0].MinPercentInclusive, Is.EqualTo(0));
-        Assert.That(empty.Bands[^1].MaxPercentInclusive, Is.EqualTo(100));
+        Assert.That(empty.Bands[0].FromPercentInclusive, Is.EqualTo(0));
+        Assert.That(MarkScalePreferences.ToPercentInclusive(
+            empty.Bands.Select(b => b.FromPercentInclusive).ToArray(),
+            empty.Bands.Count - 1), Is.EqualTo(100));
 
         for (var pct = 0; pct <= 100; pct++)
         {
@@ -34,8 +36,8 @@ public sealed class MarkScaleTests
         for (var i = 1; i < empty.Bands.Count; i++)
         {
             Assert.That(
-                empty.Bands[i].MinPercentInclusive,
-                Is.EqualTo(empty.Bands[i - 1].MaxPercentInclusive + 1));
+                empty.Bands[i].FromPercentInclusive,
+                Is.GreaterThan(empty.Bands[i - 1].FromPercentInclusive));
         }
     }
 
@@ -49,19 +51,6 @@ public sealed class MarkScaleTests
     }
 
     [Test]
-    public void NormalizedAndValidated_RejectsOverlaps()
-    {
-        var preferences = new MarkScalePreferences(
-            Enabled: true,
-            [
-                new MarkScaleBand(0, 50, "1"),
-                new MarkScaleBand(50, 100, "2")
-            ]);
-
-        Assert.Throws<InvalidOperationException>(() => preferences.NormalizedAndValidated());
-    }
-
-    [Test]
     public void NormalizedAndValidated_AllowsDisabledEmptyBands()
     {
         var preferences = new MarkScalePreferences(Enabled: false, []).NormalizedAndValidated();
@@ -71,48 +60,102 @@ public sealed class MarkScaleTests
     }
 
     [Test]
-    public void Normalized_ClampsSortsAndDropsEmptyLabels()
+    public void Normalized_ClampsSortsDropsEmptyLabelsAndRepairsThresholds()
     {
         var preferences = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(90, 110, " A "),
-                new MarkScaleBand(50, 40, "B"),
-                new MarkScaleBand(0, 10, "  "),
-                new MarkScaleBand(-5, 20, "C")
+                new MarkScaleBand(90, " A "),
+                new MarkScaleBand(50, "B"),
+                new MarkScaleBand(0, "  "),
+                new MarkScaleBand(-5, "C"),
+                new MarkScaleBand(50, "D")
             ]).Normalized();
 
-        Assert.That(preferences.Bands, Has.Count.EqualTo(3));
-        Assert.That(preferences.Bands[0], Is.EqualTo(new MarkScaleBand(0, 20, "C")));
-        Assert.That(preferences.Bands[1], Is.EqualTo(new MarkScaleBand(40, 50, "B")));
-        Assert.That(preferences.Bands[2], Is.EqualTo(new MarkScaleBand(90, 100, "A")));
+        Assert.That(preferences.Bands, Has.Count.EqualTo(4));
+        Assert.That(preferences.Bands[0].FromPercentInclusive, Is.EqualTo(0));
+        Assert.That(preferences.Bands[0].Label, Is.EqualTo("C"));
+        Assert.That(preferences.Bands.Select(b => b.FromPercentInclusive), Is.Ordered.Ascending);
+        for (var i = 1; i < preferences.Bands.Count; i++)
+        {
+            Assert.That(
+                preferences.Bands[i].FromPercentInclusive,
+                Is.GreaterThan(preferences.Bands[i - 1].FromPercentInclusive));
+        }
     }
 
     [Test]
-    public void EnsureNoOverlaps_ThrowsForInclusiveOverlap()
+    public void EnsureValidThresholds_ThrowsWhenFirstIsNotZero()
     {
         var preferences = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(0, 50, "1"),
-                new MarkScaleBand(50, 100, "2")
-            ]).Normalized();
+                new MarkScaleBand(10, "1"),
+                new MarkScaleBand(50, "2")
+            ]);
 
-        var ex = Assert.Throws<InvalidOperationException>(() => preferences.EnsureNoOverlaps());
-        Assert.That(ex!.Message, Does.Contain("не должны пересекаться"));
+        var ex = Assert.Throws<InvalidOperationException>(() => preferences.EnsureValidThresholds());
+        Assert.That(ex!.Message, Does.Contain("некорректны"));
     }
 
     [Test]
-    public void EnsureNoOverlaps_AllowsAdjacentRanges()
+    public void EnsureValidThresholds_ThrowsWhenNotStrictlyIncreasing()
     {
         var preferences = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(0, 49, "1"),
-                new MarkScaleBand(50, 100, "2")
+                new MarkScaleBand(0, "1"),
+                new MarkScaleBand(50, "2"),
+                new MarkScaleBand(50, "3")
+            ]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => preferences.EnsureValidThresholds());
+        Assert.That(ex!.Message, Does.Contain("некорректны"));
+    }
+
+    [Test]
+    public void EnsureValidThresholds_AllowsRepairedScale()
+    {
+        var preferences = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "1"),
+                new MarkScaleBand(50, "2")
             ]).Normalized();
 
-        Assert.DoesNotThrow(() => preferences.EnsureNoOverlaps());
+        Assert.DoesNotThrow(() => preferences.EnsureValidThresholds());
+    }
+
+    [Test]
+    public void ApplyFromEdit_CascadesNeighborsAndKeepsFirstZero()
+    {
+        var froms = new List<int> { 0, 20, 30, 50, 80 };
+
+        MarkScalePreferences.ApplyFromEdit(froms, 2, 55);
+
+        Assert.That(froms, Is.EqualTo((IEnumerable<int>)[0, 20, 55, 56, 80]));
+
+        MarkScalePreferences.ApplyFromEdit(froms, 2, 15);
+
+        Assert.That(froms[0], Is.EqualTo(0));
+        Assert.That(froms[1], Is.EqualTo(14));
+        Assert.That(froms[2], Is.EqualTo(15));
+        Assert.That(froms, Is.Ordered.Ascending);
+        Assert.That(froms.Distinct().Count(), Is.EqualTo(froms.Count));
+    }
+
+    [Test]
+    public void ApplyFromEdit_ClampsWhenNotEnoughRoom()
+    {
+        var froms = new List<int> { 0, 20, 30, 50, 80 };
+
+        MarkScalePreferences.ApplyFromEdit(froms, 1, 100);
+
+        Assert.That(froms[0], Is.EqualTo(0));
+        Assert.That(froms[^1], Is.LessThanOrEqualTo(100));
+        Assert.That(froms.Distinct().Count(), Is.EqualTo(froms.Count));
+        Assert.That(froms, Is.Ordered.Ascending);
+        Assert.That(froms[1], Is.EqualTo(100 - (froms.Count - 1 - 1)));
     }
 
     [Test]
@@ -129,9 +172,9 @@ public sealed class MarkScaleTests
         var preferences = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(0, 59, "F"),
-                new MarkScaleBand(60, 79, "C"),
-                new MarkScaleBand(80, 100, "A")
+                new MarkScaleBand(0, "F"),
+                new MarkScaleBand(60, "C"),
+                new MarkScaleBand(80, "A")
             ]);
 
         Assert.That(MarkScale.Resolve(59, preferences), Is.EqualTo("F"));
@@ -140,26 +183,23 @@ public sealed class MarkScaleTests
     }
 
     [Test]
-    public void Resolve_Gap_ReturnsNull()
-    {
-        var preferences = new MarkScalePreferences(
-            Enabled: true,
-            [
-                new MarkScaleBand(0, 40, "1"),
-                new MarkScaleBand(60, 100, "2")
-            ]);
-
-        Assert.That(MarkScale.Resolve(50, preferences), Is.Null);
-    }
-
-    [Test]
     public void Resolve_ClampsOutOfRangePercentage()
     {
         var preferences = new MarkScalePreferences(
             Enabled: true,
-            [new MarkScaleBand(0, 100, "OK")]);
+            [new MarkScaleBand(0, "OK")]);
 
         Assert.That(MarkScale.Resolve(-10, preferences), Is.EqualTo("OK"));
         Assert.That(MarkScale.Resolve(150, preferences), Is.EqualTo("OK"));
+    }
+
+    [Test]
+    public void ToPercentInclusive_UsesNextThresholdMinusOne()
+    {
+        var froms = new[] { 0, 60, 80 };
+
+        Assert.That(MarkScalePreferences.ToPercentInclusive(froms, 0), Is.EqualTo(59));
+        Assert.That(MarkScalePreferences.ToPercentInclusive(froms, 1), Is.EqualTo(79));
+        Assert.That(MarkScalePreferences.ToPercentInclusive(froms, 2), Is.EqualTo(100));
     }
 }

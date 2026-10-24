@@ -4,19 +4,27 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MarkScaleBandEditorViewModel : ViewModelBase
 {
-    public MarkScaleBandEditorViewModel(int minPercent = 0, int maxPercent = 100, string label = "")
+    public MarkScaleBandEditorViewModel(
+        int fromPercent = 0,
+        int toPercent = 100,
+        string label = "",
+        bool isFromEditable = true)
     {
-        MinPercent = minPercent;
-        MaxPercent = maxPercent;
+        FromPercent = fromPercent;
+        ToPercent = toPercent;
         Label = label;
+        IsFromEditable = isFromEditable;
     }
 
     [ObservableProperty]
-    public partial decimal? MinPercent { get; set; }
+    public partial decimal? FromPercent { get; set; }
 
     [ObservableProperty]
-    public partial decimal? MaxPercent { get; set; }
+    public partial int ToPercent { get; set; }
 
     [ObservableProperty]
     public partial string Label { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsFromEditable { get; set; }
 }

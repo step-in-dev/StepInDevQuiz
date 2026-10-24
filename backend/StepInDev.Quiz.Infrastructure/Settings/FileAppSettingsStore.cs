@@ -294,23 +294,33 @@ public sealed class FileAppSettingsStore :
             return MarkScalePreferences.Empty;
         }
 
-        var bands = stored.Bands is null
-            ? MarkScalePreferences.Empty.Bands
-            : stored.Bands
+        var enabled = stored.Enabled ?? MarkScalePreferences.DefaultEnabled;
+
+        // Missing bands section → factory defaults. Legacy min/max (no from) → ignore and use defaults.
+        IReadOnlyList<MarkScaleBand> bands;
+        if (stored.Bands is null)
+        {
+            bands = MarkScalePreferences.Empty.Bands;
+        }
+        else if (stored.Bands.Exists(band => band.From is null))
+        {
+            return MarkScalePreferences.Empty with { Enabled = enabled };
+        }
+        else
+        {
+            bands = stored.Bands
                 .Select(band => new MarkScaleBand(
-                    band.Min ?? MarkScalePreferences.MinPercent,
-                    band.Max ?? MarkScalePreferences.MaxPercent,
+                    band.From!.Value,
                     band.Label ?? string.Empty))
                 .ToArray();
+        }
 
-        var preferences = new MarkScalePreferences(
-            stored.Enabled ?? MarkScalePreferences.DefaultEnabled,
-            bands).Normalized();
+        var preferences = new MarkScalePreferences(enabled, bands).Normalized();
 
-        // Hand-edited overlaps / enabled-empty: fall back to factory defaults rather than crash on load.
+        // Hand-edited invalid / enabled-empty: fall back to factory defaults rather than crash on load.
         try
         {
-            preferences.EnsureNoOverlaps();
+            preferences.EnsureValidThresholds();
             preferences.EnsureBandsWhenEnabled();
             return preferences;
         }
@@ -329,8 +339,7 @@ public sealed class FileAppSettingsStore :
             Bands = preferences.Bands
                 .Select(band => new StoredMarkScaleBand
                 {
-                    Min = band.MinPercentInclusive,
-                    Max = band.MaxPercentInclusive,
+                    From = band.FromPercentInclusive,
                     Label = band.Label
                 })
                 .ToList()
@@ -431,9 +440,7 @@ public sealed class FileAppSettingsStore :
 
     private sealed class StoredMarkScaleBand
     {
-        public int? Min { get; set; }
-
-        public int? Max { get; set; }
+        public int? From { get; set; }
 
         public string? Label { get; set; }
     }

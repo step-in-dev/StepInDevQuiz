@@ -1,3 +1,3 @@
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record MarkScaleBand(int MinPercentInclusive, int MaxPercentInclusive, string Label);
+public sealed record MarkScaleBand(int FromPercentInclusive, string Label);

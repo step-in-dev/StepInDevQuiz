@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -8,10 +10,12 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class MarkScaleSettingsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
+    private bool _suppressFromCascade;
 
     public MarkScaleSettingsViewModel(MainViewModel shell)
     {
         _shell = shell;
+        Bands.CollectionChanged += OnBandsCollectionChanged;
     }
 
     public Action? CloseRequested { get; set; }
@@ -41,20 +45,29 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     [RelayCommand]
     private void AddBand()
     {
-        var maxUsed = Bands
-            .Select(band => ToPercent(band.MaxPercent, -1))
-            .DefaultIfEmpty(-1)
-            .Max();
-
-        if (maxUsed < MarkScalePreferences.MaxPercent)
+        if (Bands.Count >= MarkScalePreferences.MaxBandCount)
         {
-            var min = maxUsed + 1;
-            Bands.Add(new MarkScaleBandEditorViewModel(min, MarkScalePreferences.MaxPercent));
             return;
         }
 
-        // Scale already reaches 100% — add a blank row the user must adjust (or remove).
-        Bands.Add(new MarkScaleBandEditorViewModel(0, 0));
+        var froms = CurrentFroms();
+        var nextFrom = froms.Count == 0
+            ? MarkScalePreferences.MinPercent
+            : Math.Min(MarkScalePreferences.MaxPercent, froms[^1] + 1);
+        froms.Add(nextFrom);
+        MarkScalePreferences.RepairThresholds(froms);
+
+        _suppressFromCascade = true;
+        try
+        {
+            Bands.Add(new MarkScaleBandEditorViewModel());
+            WriteFromsToBands(froms);
+            RefreshToPercents();
+        }
+        finally
+        {
+            _suppressFromCascade = false;
+        }
     }
 
     [RelayCommand]
@@ -66,6 +79,23 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         }
 
         Bands.Remove(band);
+        if (Bands.Count == 0)
+        {
+            return;
+        }
+
+        var froms = CurrentFroms();
+        MarkScalePreferences.RepairThresholds(froms);
+        _suppressFromCascade = true;
+        try
+        {
+            WriteFromsToBands(froms);
+            RefreshToPercents();
+        }
+        finally
+        {
+            _suppressFromCascade = false;
+        }
     }
 
     [RelayCommand]
@@ -98,14 +128,24 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
 
     private void ApplyDraft(MarkScalePreferences preferences)
     {
-        Enabled = preferences.Enabled;
-        Bands.Clear();
-        foreach (var band in preferences.Bands)
+        _suppressFromCascade = true;
+        try
         {
-            Bands.Add(new MarkScaleBandEditorViewModel(
-                band.MinPercentInclusive,
-                band.MaxPercentInclusive,
-                band.Label));
+            Enabled = preferences.Enabled;
+            ClearBands();
+            foreach (var band in preferences.Bands)
+            {
+                Bands.Add(new MarkScaleBandEditorViewModel(
+                    band.FromPercentInclusive,
+                    toPercent: MarkScalePreferences.MaxPercent,
+                    band.Label));
+            }
+
+            RefreshToPercents();
+        }
+        finally
+        {
+            _suppressFromCascade = false;
         }
     }
 
@@ -113,11 +153,102 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     {
         var bands = Bands
             .Select(band => new MarkScaleBand(
-                ToPercent(band.MinPercent, MarkScalePreferences.MinPercent),
-                ToPercent(band.MaxPercent, MarkScalePreferences.MaxPercent),
+                ToPercent(band.FromPercent, MarkScalePreferences.MinPercent),
                 band.Label ?? string.Empty))
             .ToArray();
         return new MarkScalePreferences(Enabled, bands);
+    }
+
+    private void OnBandsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
+        {
+            foreach (MarkScaleBandEditorViewModel band in e.OldItems)
+            {
+                band.PropertyChanged -= OnBandPropertyChanged;
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (MarkScaleBandEditorViewModel band in e.NewItems)
+            {
+                band.PropertyChanged += OnBandPropertyChanged;
+            }
+        }
+
+        if (!_suppressFromCascade)
+        {
+            RefreshToPercents();
+        }
+    }
+
+    private void OnBandPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_suppressFromCascade || sender is not MarkScaleBandEditorViewModel band)
+        {
+            return;
+        }
+
+        if (e.PropertyName != nameof(MarkScaleBandEditorViewModel.FromPercent))
+        {
+            return;
+        }
+
+        var index = Bands.IndexOf(band);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var froms = CurrentFroms();
+        MarkScalePreferences.ApplyFromEdit(froms, index, ToPercent(band.FromPercent, index));
+        _suppressFromCascade = true;
+        try
+        {
+            WriteFromsToBands(froms);
+            RefreshToPercents();
+        }
+        finally
+        {
+            _suppressFromCascade = false;
+        }
+    }
+
+    private List<int> CurrentFroms() =>
+        Bands
+            .Select((band, index) => ToPercent(band.FromPercent, index == 0 ? MarkScalePreferences.MinPercent : index))
+            .ToList();
+
+    private void WriteFromsToBands(List<int> froms)
+    {
+        for (var i = 0; i < Bands.Count && i < froms.Count; i++)
+        {
+            Bands[i].FromPercent = froms[i];
+            Bands[i].IsFromEditable = i > 0;
+        }
+    }
+
+    private void RefreshToPercents()
+    {
+        var froms = CurrentFroms();
+        for (var i = 0; i < Bands.Count; i++)
+        {
+            Bands[i].IsFromEditable = i > 0;
+            Bands[i].ToPercent = froms.Count == 0
+                ? MarkScalePreferences.MaxPercent
+                : MarkScalePreferences.ToPercentInclusive(froms, Math.Min(i, froms.Count - 1));
+        }
+    }
+
+    private void ClearBands()
+    {
+        foreach (var band in Bands)
+        {
+            band.PropertyChanged -= OnBandPropertyChanged;
+        }
+
+        Bands.Clear();
     }
 
     private static int ToPercent(decimal? value, int fallback)

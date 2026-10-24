@@ -540,8 +540,8 @@ public sealed class FileAppSettingsStoreTests
         var preferences = new MarkScalePreferences(
             Enabled: false,
             [
-                new MarkScaleBand(0, 59, "F"),
-                new MarkScaleBand(60, 100, "A")
+                new MarkScaleBand(0, "F"),
+                new MarkScaleBand(60, "A")
             ]);
 
         try
@@ -559,21 +559,29 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public void Save_OverlappingBands_Throws()
+    public async Task Save_DuplicateThresholds_RepairsOnNormalize()
     {
         var path = SettingsPath();
         var store = new FileAppSettingsStore(path);
+        IMarkScalePreferencesStore markScale = store;
         var preferences = new MarkScalePreferences(
             Enabled: true,
             [
-                new MarkScaleBand(0, 50, "1"),
-                new MarkScaleBand(50, 100, "2")
+                new MarkScaleBand(0, "1"),
+                new MarkScaleBand(50, "2"),
+                new MarkScaleBand(50, "3")
             ]);
 
         try
         {
-            var ex = Assert.ThrowsAsync<InvalidOperationException>(async () => await store.Save(preferences));
-            Assert.That(ex!.Message, Does.Contain("не должны пересекаться"));
+            await store.Save(preferences);
+            var loaded = await markScale.Load();
+
+            Assert.That(loaded.Bands, Has.Count.EqualTo(3));
+            Assert.That(loaded.Bands[0].FromPercentInclusive, Is.EqualTo(0));
+            Assert.That(
+                loaded.Bands.Select(b => b.FromPercentInclusive).Distinct().Count(),
+                Is.EqualTo(3));
         }
         finally
         {
@@ -658,7 +666,7 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public async Task Load_OverlappingBands_FallsBackToFactoryBands()
+    public async Task Load_LegacyMinMaxBands_FallsBackToFactoryBands()
     {
         var path = SettingsPath();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -681,6 +689,37 @@ public sealed class FileAppSettingsStoreTests
             var loaded = await markScale.Load();
 
             Assert.That(loaded.Enabled, Is.True);
+            Assert.That(loaded.Bands, Is.EqualTo(MarkScalePreferences.Empty.Bands));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingFrom_FallsBackToFactoryBands()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "markScale": {
+                "enabled": false,
+                "bands": [
+                  { "label": "A" }
+                ]
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IMarkScalePreferencesStore markScale = store;
+
+        try
+        {
+            var loaded = await markScale.Load();
+
+            Assert.That(loaded.Enabled, Is.False);
             Assert.That(loaded.Bands, Is.EqualTo(MarkScalePreferences.Empty.Bands));
         }
         finally
