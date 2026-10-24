@@ -12,6 +12,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 {
     private static readonly StringComparer QuizTitleComparer = StringComparer.CurrentCultureIgnoreCase;
 
+    private static readonly Comparer<QuizLibraryEntry> QuizLibraryEntryTitleComparer =
+        Comparer<QuizLibraryEntry>.Create((left, right) =>
+            CompareQuizTitles(left.Title, left.Id, right.Title, right.Id));
+
     private readonly MainViewModel _shell;
     private readonly Dictionary<Guid, QuizEditHistory> _editHistories = [];
     private bool _suppressSelectionHandler;
@@ -342,10 +346,12 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        TreeRoots.Move(oldIndex, newIndex);
+        // Avalonia TreeView can clear SelectedItem when the selected node is moved
+        // (avaloniaui/avalonia#16279); suppress save-on-deselect and reselect the same instance.
+        MoveKeepingQuizSelection(() => TreeRoots.Move(oldIndex, newIndex), node);
     }
 
-    private static void ReorderInQuizList(
+    private void ReorderInQuizList(
         ObservableCollection<QuizNodeViewModel> quizzes,
         QuizNodeViewModel node)
     {
@@ -362,13 +368,33 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        quizzes.Move(oldIndex, before);
+        MoveKeepingQuizSelection(() => quizzes.Move(oldIndex, before), node);
     }
 
-    private static int CompareQuizNodes(QuizNodeViewModel left, QuizNodeViewModel right)
+    private void MoveKeepingQuizSelection(Action move, QuizNodeViewModel node)
     {
-        var titleCmp = QuizTitleComparer.Compare(left.DisplayTitle, right.DisplayTitle);
-        return titleCmp != 0 ? titleCmp : left.Id.CompareTo(right.Id);
+        _suppressSelectionHandler = true;
+        try
+        {
+            move();
+            SelectedNode = node;
+            SetSelectedNodes([node]);
+        }
+        finally
+        {
+            _suppressSelectionHandler = false;
+        }
+    }
+
+    private static int CompareQuizNodes(QuizNodeViewModel left, QuizNodeViewModel right) =>
+        CompareQuizTitles(left.DisplayTitle, left.Id, right.DisplayTitle, right.Id);
+
+    private static int CompareQuizTitles(string leftTitle, Guid leftId, string rightTitle, Guid rightId)
+    {
+        var titleCmp = QuizTitleComparer.Compare(
+            QuizNodeViewModel.FormatTitle(leftTitle),
+            QuizNodeViewModel.FormatTitle(rightTitle));
+        return titleCmp != 0 ? titleCmp : leftId.CompareTo(rightId);
     }
 
     /// <summary>
@@ -875,8 +901,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
         foreach (var quiz in quizzes
                      .Where(item => item.FolderId is Guid folderId && folderNodes.ContainsKey(folderId))
-                     .OrderBy(item => QuizNodeViewModel.FormatTitle(item.Title), QuizTitleComparer)
-                     .ThenBy(item => item.Id))
+                     .OrderBy(item => item, QuizLibraryEntryTitleComparer))
         {
             folderNodes[quiz.FolderId!.Value].Quizzes.Add(new QuizNodeViewModel(quiz));
         }
@@ -886,8 +911,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         roots.AddRange(
             quizzes
                 .Where(quiz => quiz.FolderId is null)
-                .OrderBy(quiz => QuizNodeViewModel.FormatTitle(quiz.Title), QuizTitleComparer)
-                .ThenBy(quiz => quiz.Id)
+                .OrderBy(quiz => quiz, QuizLibraryEntryTitleComparer)
                 .Select(quiz => new QuizNodeViewModel(quiz)));
 
         _suppressSelectionHandler = true;

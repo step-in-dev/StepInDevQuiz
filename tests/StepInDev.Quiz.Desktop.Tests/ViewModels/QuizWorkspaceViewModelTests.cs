@@ -136,49 +136,87 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
-    public void TitleChange_ReordersRootQuizAmongSiblings()
+    public async Task TitleChange_ReordersRootQuizLaterAmongSiblings()
     {
         var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
         var beta = QuizDraftFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(alpha);
-        var alphaNode = new QuizNodeViewModel(new QuizLibraryEntry(alpha.Id, alpha.Title, alpha.UpdatedAt, null));
-        var betaNode = new QuizNodeViewModel(new QuizLibraryEntry(beta.Id, beta.Title, beta.UpdatedAt, null));
-        host.Workspace.TreeRoots.Add(alphaNode);
-        host.Workspace.TreeRoots.Add(betaNode);
-        host.Workspace.SelectedNode = alphaNode;
-        host.Workspace.SetSelectedNodes([alphaNode]);
+        host.Drafts.Seed(beta);
+
+        await host.Workspace.LoadAsync();
 
         host.Editor.Title = "Zebra";
 
-        Assert.That(
-            host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Select(quiz => quiz.DisplayTitle).ToList(),
-            Is.EqualTo(["Beta", "Zebra"]));
-        Assert.That(host.Workspace.SelectedNode, Is.SameAs(alphaNode));
+        Assert.That(RootQuizTitles(host), Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(alpha.Id));
     }
 
     [Test]
-    public void TitleChange_ReordersQuizInsideFolder()
+    public async Task TitleChange_ReordersRootQuizEarlierAmongSiblings()
+    {
+        var zebra = QuizDraftFixtures.EmptyQuiz("Zebra");
+        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        using var host = new EditorTestHost(zebra);
+        host.Drafts.Seed(beta);
+
+        await host.Workspace.LoadAsync();
+
+        host.Editor.Title = "Alpha";
+
+        Assert.That(RootQuizTitles(host), Is.EqualTo(["Alpha", "Beta"]));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(zebra.Id));
+    }
+
+    [Test]
+    public async Task TitleChange_ReordersRootQuizAfterFolders()
     {
         var folderId = Guid.NewGuid();
         var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
         var beta = QuizDraftFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(alpha);
-        var folder = new FolderNodeViewModel(folderId, "Папка");
-        var alphaNode = new QuizNodeViewModel(
-            new QuizLibraryEntry(alpha.Id, alpha.Title, alpha.UpdatedAt, folderId));
-        var betaNode = new QuizNodeViewModel(
-            new QuizLibraryEntry(beta.Id, beta.Title, beta.UpdatedAt, folderId));
-        folder.Quizzes.Add(alphaNode);
-        folder.Quizzes.Add(betaNode);
-        host.Workspace.TreeRoots.Add(folder);
-        host.Workspace.SelectedNode = alphaNode;
-        host.Workspace.SetSelectedNodes([alphaNode]);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizDraftFixtures.CreatedAt));
+        host.Drafts.Seed(beta);
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<FolderNodeViewModel>());
+        Assert.That(RootQuizTitles(host), Is.EqualTo(["Alpha", "Beta"]));
 
         host.Editor.Title = "Zebra";
 
-        Assert.That(
-            folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(),
-            Is.EqualTo(["Beta", "Zebra"]));
-        Assert.That(host.Workspace.SelectedNode, Is.SameAs(alphaNode));
+        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<FolderNodeViewModel>());
+        Assert.That(RootQuizTitles(host), Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(alpha.Id));
+    }
+
+    [Test]
+    public async Task TitleChange_ReordersQuizInsideFolder()
+    {
+        var folderId = Guid.NewGuid();
+        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
+        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        using var host = new EditorTestHost(alpha);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizDraftFixtures.CreatedAt));
+        host.Drafts.Seed(alpha, folderId);
+        host.Drafts.Seed(beta, folderId);
+
+        await host.Workspace.LoadAsync();
+
+        var folder = host.Workspace.TreeRoots.OfType<FolderNodeViewModel>().Single();
+        Assert.That(folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Alpha", "Beta"]));
+
+        host.Editor.Title = "Zebra";
+
+        Assert.That(folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(alpha.Id));
+    }
+
+    private static List<string> RootQuizTitles(EditorTestHost host) =>
+        host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Select(quiz => quiz.DisplayTitle).ToList();
+
+    private static Guid SelectedQuizId(EditorTestHost host)
+    {
+        Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<QuizNodeViewModel>());
+        return ((QuizNodeViewModel)host.Workspace.SelectedNode!).Id;
     }
 }
