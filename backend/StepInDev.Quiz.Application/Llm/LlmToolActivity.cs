@@ -3,15 +3,13 @@ using System.Text.Json;
 
 namespace StepInDev.Quiz.Application.Llm;
 
-public sealed record LlmToolActivity(string Name, string Detail)
+public sealed record LlmToolActivity(string Name, string Detail, bool IsStatus = false)
 {
-    private const string StatusName = "__status";
-
     public string DisplayText
     {
         get
         {
-            if (Name == StatusName)
+            if (IsStatus)
             {
                 return Detail;
             }
@@ -25,7 +23,7 @@ public sealed record LlmToolActivity(string Name, string Detail)
     public static LlmToolActivity Status(string text)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        return new LlmToolActivity(StatusName, text.Trim());
+        return new LlmToolActivity(string.Empty, text.Trim(), IsStatus: true);
     }
 
     public static LlmToolActivity FromCall(string name, string argumentsJson)

@@ -922,18 +922,26 @@ public sealed class QuizGenerationServiceTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
-        Assert.That(ex!.Message, Does.Contain("хотя бы один вопрос"));
+        Assert.That(ex!.Message, Does.Contain("не больше двух токенов"));
         Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("не больше двух токенов"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Topic and focus:"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Fractions"));
     }
 
     [Test]
     public void Generate_RejectsEmptyModelContent()
     {
-        var service = new QuizGenerationService(new FakeLlmChatClient("   "));
+        var client = new FakeLlmChatClient("   ");
+        var service = new QuizGenerationService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Anything", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("пустой"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("(empty)"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Anything"));
     }
 
     [Test]
@@ -955,6 +963,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
         Assert.That(client.UserPrompts[1], Does.Contain(badJson));
         Assert.That(client.UserPrompts[1], Does.Contain("некорректный JSON"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Capitals"));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
@@ -993,6 +1003,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(client.UserPrompts[1], Does.Contain("повторяется текст варианта"));
         Assert.That(client.UserPrompts[1], Does.Contain("Paris"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Capitals"));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),

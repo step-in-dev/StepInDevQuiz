@@ -93,9 +93,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
             hasMaterials,
             teacherInstructions,
             request.AssignPoints);
+        var userPrompt = BuildUserPrompt(
+            prompt,
+            request.Difficulty,
+            questionTypes,
+            questionCount,
+            hasMaterials);
         var content = await _chatClient.CompleteJsonAsync(
             systemPrompt,
-            BuildUserPrompt(prompt, request.Difficulty, questionTypes, questionCount, hasMaterials),
+            userPrompt,
             configured,
             tools,
             cancellationToken);
@@ -109,7 +115,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             toolProgress?.Report(LlmToolActivity.Status("Просим модель исправить ответ…"));
             var repaired = await _chatClient.CompleteJsonAsync(
                 systemPrompt,
-                BuildRepairUserPrompt(content, ex.Message),
+                BuildRepairUserPrompt(userPrompt, content, ex.Message),
                 configured,
                 tools: null,
                 cancellationToken);
@@ -220,7 +226,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             """;
     }
 
-    internal static string BuildRepairUserPrompt(string? previousContent, string errorMessage)
+    internal static string BuildRepairUserPrompt(
+        string originalUserPrompt,
+        string? previousContent,
+        string errorMessage)
     {
         var previous = string.IsNullOrWhiteSpace(previousContent)
             ? "(empty)"
@@ -233,6 +242,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
             The previous quiz JSON failed validation.
             Error: {error}
             Return a corrected quiz as a json object only. Do not call tools. Keep the same topic, question plan, and language. Fix only what the error requires.
+
+            Original request:
+            {originalUserPrompt.Trim()}
 
             Previous response:
             {previous}
@@ -605,6 +617,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var take = Math.Min(document.Questions.Count, questionCount);
         var questions = new List<QuestionDraft>(take);
+        var droppedLongOpenText = 0;
         for (var index = 0; index < take; index++)
         {
             var draft = ToQuestionDraft(document.Questions[index], index, assignPoints);
@@ -612,10 +625,20 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {
                 questions.Add(draft);
             }
+            else
+            {
+                droppedLongOpenText++;
+            }
         }
 
         if (questions.Count == 0)
         {
+            if (droppedLongOpenText > 0)
+            {
+                throw new QuizGenerationException(
+                    "Все открытые вопросы отброшены: верный ответ должен содержать не больше двух токенов. Сократите ответ или сделайте вопрос с вариантами.");
+            }
+
             throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
