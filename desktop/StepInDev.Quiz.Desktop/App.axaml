@@ -36,6 +36,8 @@
         <SolidColorBrush x:Key="AppBorderBrush" Color="{StaticResource AppBorderColor}" />
         <SolidColorBrush x:Key="AppErrorBrush" Color="{StaticResource AppErrorColor}" />
         <SolidColorBrush x:Key="AppIconDisabledForegroundBrush" Color="{StaticResource AppIconDisabledForegroundColor}" />
+        <SolidColorBrush x:Key="AppWarningBrush" Color="#C47A1A" />
+        <BoxShadows x:Key="NotificationCardBoxShadow">0 2 8 0 #40000000</BoxShadows>
 
         <StreamGeometry x:Key="CopyIcon">M8.5 8.5H6.25C5.2835 8.5 4.5 9.2835 4.5 10.25V17.75C4.5 18.7165 5.2835 19.5 6.25 19.5H11.25C12.1315 19.5 12.8591 18.8479 12.9805 18H14.4893C14.3616 19.6781 12.9608 21 11.25 21H6.25C4.45507 21 3 19.5449 3 17.75V10.25C3 8.45507 4.45507 7 6.25 7H8.5V8.5ZM17.75 3C19.5449 3 21 4.45507 21 6.25V13.75C21 15.5449 19.5449 17 17.75 17H12.75C10.9551 17 9.5 15.5449 9.5 13.75V6.25C9.5 4.45507 10.9551 3 12.75 3H17.75ZM12.75 4.5C11.7835 4.5 11 5.2835 11 6.25V13.75C11 14.7165 11.7835 15.5 12.75 15.5H17.75C18.7165 15.5 19.5 14.7165 19.5 13.75V6.25C19.5 5.2835 18.7165 4.5 17.75 4.5H12.75Z</StreamGeometry>
         <StreamGeometry x:Key="MoreHorizontalIcon">M7.75 12C7.75 12.9665 6.9665 13.75 6 13.75C5.0335 13.75 4.25 12.9665 4.25 12C4.25 11.0335 5.0335 10.25 6 10.25C6.9665 10.25 7.75 11.0335 7.75 12ZM13.75 12C13.75 12.9665 12.9665 13.75 12 13.75C11.0335 13.75 10.25 12.9665 10.25 12C10.25 11.0335 11.0335 10.25 12 10.25C12.9665 10.25 13.75 11.0335 13.75 12ZM18 13.75C18.9665 13.75 19.75 12.9665 19.75 12C19.75 11.0335 18.9665 10.25 18 10.25C17.0335 10.25 16.25 11.0335 16.25 12C16.25 12.9665 17.0335 13.75 18 13.75Z</StreamGeometry>
@@ -294,7 +296,7 @@
             <Setter Property="BorderBrush" Value="{StaticResource AppSuccessBrush}" />
         </Style>
         <Style Selector="NotificationCard:warning">
-            <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         </Style>
         <Style Selector="NotificationCard:error">
             <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />

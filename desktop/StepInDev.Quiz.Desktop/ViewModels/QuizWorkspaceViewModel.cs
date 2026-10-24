@@ -4,6 +4,7 @@ using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -150,7 +151,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -162,6 +163,17 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     public void NotifyError(string message) =>
         _shell.Notifier.Show(message, NotificationType.Error);
+
+    public void NotifyCaughtError(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        if (ex is QuizSaveException)
+        {
+            return;
+        }
+
+        NotifyError(ex.Message);
+    }
 
     private async Task LoadTreePaneWidthAsync()
     {
@@ -211,7 +223,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -269,7 +281,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -311,7 +323,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -325,7 +337,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -345,7 +357,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -370,7 +382,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -433,7 +445,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -461,7 +473,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -489,7 +501,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -526,7 +538,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 
@@ -550,7 +562,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            NotifyError(ex.Message);
+            NotifyCaughtError(ex);
         }
     }
 

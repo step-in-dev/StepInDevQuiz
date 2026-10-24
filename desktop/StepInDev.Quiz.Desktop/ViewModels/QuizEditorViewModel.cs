@@ -570,6 +570,10 @@ public partial class QuizEditorViewModel : ViewModelBase
             Code = code;
             _workspace.NotifySuccess("Код обновлён");
         }
+        catch (QuizSaveException)
+        {
+            // Already reported by the editor save indicator/toast.
+        }
         catch (Exception ex)
         {
             _workspace.NotifyError(ExceptionText.Format(ex));
@@ -663,7 +667,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         catch (Exception ex)
         {
             OnSaveFailed(ex);
-            throw;
+            throw new QuizSaveException(ex);
         }
     }
 

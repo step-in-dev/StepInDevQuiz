@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -402,7 +403,7 @@ public sealed class QuizEditorViewModelTests
 
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<QuizSaveException>());
         Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.Editor.SaveError, Is.EqualTo("Диск недоступен"));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
@@ -410,7 +411,7 @@ public sealed class QuizEditorViewModelTests
         host.Editor.Title = "Dirty twice";
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<QuizSaveException>());
         Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
 
@@ -422,7 +423,7 @@ public sealed class QuizEditorViewModelTests
         host.Editor.Title = "Dirty again";
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),
-            Throws.TypeOf<InvalidOperationException>());
+            Throws.TypeOf<QuizSaveException>());
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен", "Диск недоступен"]));
     }
 }

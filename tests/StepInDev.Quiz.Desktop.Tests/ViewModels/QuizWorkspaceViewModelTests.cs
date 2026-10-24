@@ -99,6 +99,21 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task NewQuiz_WhenSaveFails_ToastsErrorOnce()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        host.Drafts.FailNextSaveCount = 1;
+        host.Drafts.SaveFailureMessage = "Диск недоступен";
+        host.Editor.Title = "Dirty before create";
+
+        await host.Workspace.NewQuizCommand.ExecuteAsync(null);
+
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+        Assert.That(host.Workspace.SelectedEditor?.Id, Is.EqualTo(host.Editor.Id));
+    }
+
+    [Test]
     public void ResolveTargetFolderId_IgnoresSelectedNodesNotInTree()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
