@@ -20,7 +20,7 @@ public sealed class BoolToGridLengthConverter : IValueConverter
             return new GridLength(0);
         }
 
-        var pixels = 55.0;
+        var pixels = 65.0;
         if (parameter is string text
             && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
             && parsed > 0)
