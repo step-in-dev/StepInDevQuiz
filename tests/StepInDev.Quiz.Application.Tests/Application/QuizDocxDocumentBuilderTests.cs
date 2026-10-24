@@ -13,16 +13,28 @@ public sealed class QuizDocxDocumentBuilderTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 14, 12, 0, 0, TimeSpan.Zero);
 
-    private static readonly string[] SingleChoiceLines = ["А. 3", "Б. 4", "В. 5"];
-    private static readonly string[] MultipleChoiceLines = ["А. 2", "Б. 3", "В. 4"];
     private static readonly char[] CyrillicAbc = ['А', 'Б', 'В'];
+    private static readonly string[] SingleChoiceCanonical = ["3", "4", "5"];
+    private static readonly string[] MultipleChoiceCanonical = ["2", "3", "4"];
     private static readonly string[] OrderCanonical = ["Первый", "Второй", "Третий"];
     private static readonly string[] MatchingTerms = ["1. термин1", "2. термин2", "3. термин3"];
     private static readonly string[] MatchingCanonicalMeanings = ["значение1", "значение2", "значение3"];
 
     [Test]
-    public void Build_SingleAndMultipleChoice_UsesStoredOrderAndCorrectLetters()
+    public void Build_SingleAndMultipleChoice_ShufflesWithoutMutatingQuizAndAnswerLettersMatchDisplay()
     {
+        var singleIds = new[]
+        {
+            Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            Guid.Parse("33333333-3333-3333-3333-333333333333")
+        };
+        var multiIds = new[]
+        {
+            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc")
+        };
         var quiz = CreateQuiz(
             "Алгебра",
             Question.Create(
@@ -31,9 +43,9 @@ public sealed class QuizDocxDocumentBuilderTests
                 QuestionType.SingleChoice,
                 string.Empty,
                 [
-                    Choice.Create(Guid.NewGuid(), "3", false),
-                    Choice.Create(Guid.NewGuid(), "4", true),
-                    Choice.Create(Guid.NewGuid(), "5", false)
+                    Choice.Create(singleIds[0], "3", false),
+                    Choice.Create(singleIds[1], "4", true),
+                    Choice.Create(singleIds[2], "5", false)
                 ]),
             Question.Create(
                 Guid.NewGuid(),
@@ -41,19 +53,46 @@ public sealed class QuizDocxDocumentBuilderTests
                 QuestionType.MultipleChoice,
                 string.Empty,
                 [
-                    Choice.Create(Guid.NewGuid(), "2", true),
-                    Choice.Create(Guid.NewGuid(), "3", false),
-                    Choice.Create(Guid.NewGuid(), "4", true)
+                    Choice.Create(multiIds[0], "2", true),
+                    Choice.Create(multiIds[1], "3", false),
+                    Choice.Create(multiIds[2], "4", true)
                 ]));
 
+        var originalSingleOrder = quiz.Questions[0].Choices.Select(choice => choice.Id).ToList();
+        var originalMultiOrder = quiz.Questions[1].Choices.Select(choice => choice.Id).ToList();
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
 
         Assert.That(document.Title, Is.EqualTo("Алгебра"));
         Assert.That(document.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
-        Assert.That(FlattenLines(document.Questions[0].OptionLines), Is.EqualTo(SingleChoiceLines));
-        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("Б"));
-        Assert.That(FlattenLines(document.Questions[1].OptionLines), Is.EqualTo(MultipleChoiceLines));
-        Assert.That(QuizDocxPlainText.Flatten(document.Answers[1].Segments), Is.EqualTo("А, В"));
+        Assert.That(quiz.Questions[0].Choices.Select(choice => choice.Id), Is.EqualTo(originalSingleOrder));
+        Assert.That(quiz.Questions[1].Choices.Select(choice => choice.Id), Is.EqualTo(originalMultiOrder));
+
+        var singleOptions = FlattenLines(document.Questions[0].OptionLines);
+        Assert.That(singleOptions.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
+        var singleDisplayTexts = singleOptions.Select(line => line[3..]).ToList();
+        Assert.That(singleDisplayTexts, Is.Not.EqualTo(SingleChoiceCanonical));
+        var singleLetterByText = singleOptions.ToDictionary(
+            line => line[3..],
+            line => line[0].ToString());
+        Assert.That(
+            QuizDocxPlainText.Flatten(document.Answers[0].Segments),
+            Is.EqualTo(singleLetterByText["4"]));
+
+        var multiOptions = FlattenLines(document.Questions[1].OptionLines);
+        Assert.That(multiOptions.Select(line => line[0]), Is.EqualTo(CyrillicAbc));
+        var multiDisplayTexts = multiOptions.Select(line => line[3..]).ToList();
+        Assert.That(multiDisplayTexts, Is.Not.EqualTo(MultipleChoiceCanonical));
+        var multiLetterByText = multiOptions.ToDictionary(
+            line => line[3..],
+            line => line[0].ToString());
+        var expectedMultiAnswer = string.Join(
+            ", ",
+            multiDisplayTexts
+                .Where(text => text is "2" or "4")
+                .Select(text => multiLetterByText[text]));
+        Assert.That(
+            QuizDocxPlainText.Flatten(document.Answers[1].Segments),
+            Is.EqualTo(expectedMultiAnswer));
     }
 
     [Test]
@@ -263,13 +302,15 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(prompt[2].Segments[0], Is.EqualTo(
             new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(a + 2)")));
 
-        Assert.That(document.Questions[0].OptionLines[0].Segments, Is.EqualTo(new[]
-        {
-            new QuizDocxSegment(QuizDocxSegmentKind.Text, "А. "),
-            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "4")
-        }));
+        var codeOption = document.Questions[0].OptionLines
+            .Single(line => line.Segments.Any(segment => segment.Kind == QuizDocxSegmentKind.InlineCode));
+        Assert.That(codeOption.Segments, Has.Exactly(2).Items);
+        Assert.That(codeOption.Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.Text));
+        Assert.That(codeOption.Segments[0].Text, Does.Match(@"^[А-Я]\. $"));
+        Assert.That(codeOption.Segments[1], Is.EqualTo(
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "4")));
         Assert.That(string.Join('\n', FlattenLines(prompt)), Does.Not.Contain("```"));
-        Assert.That(QuizDocxPlainText.Flatten(document.Questions[0].OptionLines[0]), Does.Not.Contain('`'));
+        Assert.That(QuizDocxPlainText.Flatten(codeOption), Does.Not.Contain('`'));
     }
 
     [Test]

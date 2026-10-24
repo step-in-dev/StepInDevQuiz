@@ -45,18 +45,22 @@ public sealed class QuizDocxDocumentBuilder
         };
     }
 
-    private static (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildChoiceQuestion(
+    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildChoiceQuestion(
         int number,
         Question question,
         bool multi)
     {
-        var choices = question.Choices.OrderBy(choice => choice.Order).ToList();
+        var ordered = question.Choices.OrderBy(choice => choice.Order).ToList();
+        var display = ordered.Select(choice => choice.Id).ToList();
+        ShuffleDistinct(display);
+
+        var byId = ordered.ToDictionary(choice => choice.Id);
         var lines = new List<QuizDocxLine>();
         var correctLetters = new List<string>();
 
-        for (var index = 0; index < choices.Count; index++)
+        for (var index = 0; index < display.Count; index++)
         {
-            var choice = choices[index];
+            var choice = byId[display[index]];
             lines.AddRange(QuizDocxPlainText.PrefixedLines(
                 QuizDocxLetters.Label(index),
                 choice.Text));
