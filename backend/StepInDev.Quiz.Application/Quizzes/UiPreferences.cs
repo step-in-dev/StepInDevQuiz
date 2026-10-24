@@ -13,7 +13,7 @@ public sealed record UiPreferences(
 {
     public const double DefaultTreePaneWidth = 280;
 
-    public const double MinTreePaneWidth = 160;
+    public const double MinTreePaneWidth = 200;
 
     public const double MaxTreePaneWidth = 700;
 

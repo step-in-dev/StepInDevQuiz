@@ -7,29 +7,6 @@
              x:DataType="vm:QuizWorkspaceViewModel">
     <DockPanel Margin="16"
                Background="{StaticResource AppCanvasBrush}">
-        <StackPanel DockPanel.Dock="Top"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    Margin="0,0,0,12">
-            <Button Content="Создать"
-                    Classes="primary"
-                    Command="{Binding NewQuizCommand}" />
-            <Button Content="Сгенерировать"
-                    Classes="primary"
-                    Command="{Binding GenerateQuizCommand}" />
-            <Button Content="Новая папка"
-                    Classes="primary"
-                    Command="{Binding NewFolderCommand}" />
-            <Button Content="Импорт"
-                    Classes="primary"
-                    Command="{Binding ImportPackageCommand}" />
-            <TextBlock Text="{Binding Status}"
-                       ToolTip.Tip="{Binding Status}"
-                       TextTrimming="CharacterEllipsis"
-                       MaxWidth="520"
-                       VerticalAlignment="Center" />
-        </StackPanel>
-
         <Panel x:Name="DragOverlayHost">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -48,6 +25,45 @@
                         Padding="4"
                         DragDrop.AllowDrop="True">
                     <DockPanel>
+                        <StackPanel DockPanel.Dock="Top"
+                                    Orientation="Horizontal"
+                                    Spacing="4"
+                                    Margin="0,0,0,8">
+                            <Button Classes="icon"
+                                    ToolTip.Tip="Создать"
+                                    Command="{Binding NewQuizCommand}">
+                                <PathIcon Data="{StaticResource DocumentAddIcon}"
+                                          Width="16"
+                                          Height="16" />
+                            </Button>
+                            <Button Classes="icon"
+                                    ToolTip.Tip="Сгенерировать"
+                                    Command="{Binding GenerateQuizCommand}">
+                                <PathIcon Data="{StaticResource SparkleIcon}"
+                                          Width="16"
+                                          Height="16" />
+                            </Button>
+                            <Button Classes="icon"
+                                    ToolTip.Tip="Новая папка"
+                                    Command="{Binding NewFolderCommand}">
+                                <PathIcon Data="{StaticResource FolderAddIcon}"
+                                          Width="16"
+                                          Height="16" />
+                            </Button>
+                            <Button Classes="icon"
+                                    ToolTip.Tip="Импорт"
+                                    Command="{Binding ImportPackageCommand}">
+                                <PathIcon Data="{StaticResource ArrowImportIcon}"
+                                          Width="16"
+                                          Height="16" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top"
+                                   Text="{Binding Status}"
+                                   ToolTip.Tip="{Binding Status}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,0,0,4"
+                                   VerticalAlignment="Center" />
                         <Border x:Name="RootDropZone"
                                 DockPanel.Dock="Bottom"
                                 IsVisible="False"
