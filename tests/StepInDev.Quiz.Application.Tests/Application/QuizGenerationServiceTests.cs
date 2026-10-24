@@ -156,13 +156,17 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("The question plan names the job"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Challenge is the demand, not the job"));
         Assert.That(client.LastSystemPrompt, Does.Contain("points: integer from 1 to 5"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("1: recall, recognition, or a direct blank"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("2: one-step calculation or rule application"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("3: multi-step trace"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("4–5: transfer to a new situation"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("not on the question plan slot name"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("1: single-fact recall, term recognition"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("2: one-step calculation or rule application, choosing which single command, tool, or method fits a goal"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("3: multi-step trace (several operations in sequence)"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("4–5: multi-step reasoning that combines several rules or conditions"));
         Assert.That(client.LastSystemPrompt, Does.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Vary points across the quiz"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Harder items get higher points"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("4–5: transfer to a new situation (Apply)"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not prefix it with a meta-label"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("New situation:"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"points\": 2"));
         Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5"));
     }
@@ -184,7 +188,7 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field on questions"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: integer from 1 to 5"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("1: recall, recognition, or a direct blank"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("1: single-fact recall, term recognition"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Vary points across the quiz"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\": 2"));
