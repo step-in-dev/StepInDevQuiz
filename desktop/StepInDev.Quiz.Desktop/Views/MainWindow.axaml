@@ -39,7 +39,7 @@
 
             <StackPanel DockPanel.Dock="Top"
                         Orientation="Horizontal"
-                        Margin="16,12"
+                        Margin="16,8,16,4"
                         Spacing="10">
                 <Button Content="Запустить веб-сервер"
                         Classes="success"
