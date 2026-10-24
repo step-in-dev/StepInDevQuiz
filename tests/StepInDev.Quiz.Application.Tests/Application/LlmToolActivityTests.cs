@@ -39,4 +39,12 @@ public sealed class LlmToolActivityTests
                 """{"path":"notes.md","offset":3,"limit":10}""").DisplayText,
             Is.EqualTo("Вызов read_file notes.md, смещение 3, 10 строк"));
     }
+
+    [Test]
+    public void Status_DisplayTextIsPlainMessage()
+    {
+        Assert.That(
+            LlmToolActivity.Status("Просим модель исправить ответ…").DisplayText,
+            Is.EqualTo("Просим модель исправить ответ…"));
+    }
 }

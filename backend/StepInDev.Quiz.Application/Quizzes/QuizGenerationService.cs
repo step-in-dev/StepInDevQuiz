@@ -86,25 +86,45 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         var hasMaterials = tools is not null;
+        var systemPrompt = BuildSystemPrompt(
+            request.Difficulty,
+            questionTypes,
+            questionCount,
+            hasMaterials,
+            teacherInstructions,
+            request.AssignPoints);
         var content = await _chatClient.CompleteJsonAsync(
-            BuildSystemPrompt(
-                request.Difficulty,
-                questionTypes,
-                questionCount,
-                hasMaterials,
-                teacherInstructions,
-                request.AssignPoints),
+            systemPrompt,
             BuildUserPrompt(prompt, request.Difficulty, questionTypes, questionCount, hasMaterials),
             configured,
             tools,
             cancellationToken);
 
+        try
+        {
+            return ParseOrThrowEmpty(content, questionCount, request.AssignPoints);
+        }
+        catch (QuizGenerationException ex)
+        {
+            toolProgress?.Report(LlmToolActivity.Status("Просим модель исправить ответ…"));
+            var repaired = await _chatClient.CompleteJsonAsync(
+                systemPrompt,
+                BuildRepairUserPrompt(content, ex.Message),
+                configured,
+                tools: null,
+                cancellationToken);
+            return ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
+        }
+    }
+
+    private static GeneratedQuiz ParseOrThrowEmpty(string? content, int questionCount, bool assignPoints)
+    {
         if (string.IsNullOrWhiteSpace(content))
         {
             throw new QuizGenerationException("Модель вернула пустой ответ.");
         }
 
-        return Parse(content, questionCount, request.AssignPoints);
+        return Parse(content, questionCount, assignPoints);
     }
 
     public static int ClampQuestionCount(int questionCount)
@@ -197,6 +217,25 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {BuildQuestionPlan(questionCount, questionTypes)}
             Topic and focus:
             {prompt}
+            """;
+    }
+
+    internal static string BuildRepairUserPrompt(string? previousContent, string errorMessage)
+    {
+        var previous = string.IsNullOrWhiteSpace(previousContent)
+            ? "(empty)"
+            : previousContent.Trim();
+        var error = string.IsNullOrWhiteSpace(errorMessage)
+            ? "The previous quiz JSON was invalid."
+            : errorMessage.Trim();
+
+        return $"""
+            The previous quiz JSON failed validation.
+            Error: {error}
+            Return a corrected quiz as a json object only. Do not call tools. Keep the same topic, question plan, and language. Fix only what the error requires.
+
+            Previous response:
+            {previous}
             """;
     }
 

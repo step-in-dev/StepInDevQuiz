@@ -5,10 +5,28 @@ namespace StepInDev.Quiz.Application.Llm;
 
 public sealed record LlmToolActivity(string Name, string Detail)
 {
-    public string DisplayText =>
-        string.IsNullOrWhiteSpace(Detail)
-            ? $"Вызов {Name}"
-            : $"Вызов {Name} {Detail}";
+    private const string StatusName = "__status";
+
+    public string DisplayText
+    {
+        get
+        {
+            if (Name == StatusName)
+            {
+                return Detail;
+            }
+
+            return string.IsNullOrWhiteSpace(Detail)
+                ? $"Вызов {Name}"
+                : $"Вызов {Name} {Detail}";
+        }
+    }
+
+    public static LlmToolActivity Status(string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        return new LlmToolActivity(StatusName, text.Trim());
+    }
 
     public static LlmToolActivity FromCall(string name, string argumentsJson)
     {

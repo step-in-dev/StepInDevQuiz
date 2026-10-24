@@ -923,7 +923,7 @@ public sealed class QuizGenerationServiceTests
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
         Assert.That(ex!.Message, Does.Contain("хотя бы один вопрос"));
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
     }
 
     [Test]
@@ -934,6 +934,113 @@ public sealed class QuizGenerationServiceTests
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Anything", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("пустой"));
+    }
+
+    [Test]
+    public async Task Generate_RetriesOnceAfterInvalidJsonAndSucceeds()
+    {
+        const string badJson = "{ not json";
+        var client = new FakeLlmChatClient(badJson, SingleChoiceJson());
+        var reported = new List<LlmToolActivity>();
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(
+            Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
+
+        Assert.That(generated.Title, Is.EqualTo("Fractions"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts, Has.Count.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
+        Assert.That(client.UserPrompts[1], Does.Contain(badJson));
+        Assert.That(client.UserPrompts[1], Does.Contain("некорректный JSON"));
+        Assert.That(client.ToolsPerCall[1], Is.Null);
+        Assert.That(
+            reported.Select(activity => activity.DisplayText),
+            Does.Contain("Просим модель исправить ответ…"));
+    }
+
+    [Test]
+    public async Task Generate_RetriesOnceAfterValidationErrorAndSucceeds()
+    {
+        const string duplicateChoices = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Pick one",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "Paris", "isCorrect": true },
+                    { "text": "paris", "isCorrect": false },
+                    { "text": "Lyon", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(duplicateChoices, SingleChoiceJson());
+        var reported = new List<LlmToolActivity>();
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(
+            Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("повторяется текст варианта"));
+        Assert.That(client.UserPrompts[1], Does.Contain("Paris"));
+        Assert.That(client.ToolsPerCall[1], Is.Null);
+        Assert.That(
+            reported.Select(activity => activity.DisplayText),
+            Does.Contain("Просим модель исправить ответ…"));
+    }
+
+    [Test]
+    public void Generate_RetriesOnceThenThrowsWhenRepairStillInvalid()
+    {
+        const string duplicateChoices = """
+            {
+              "title": "Bad",
+              "questions": [
+                {
+                  "prompt": "Pick one",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "Paris", "isCorrect": true },
+                    { "text": "paris", "isCorrect": false },
+                    { "text": "Lyon", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(duplicateChoices, duplicateChoices);
+        var service = new QuizGenerationService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.Generate(Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice), Settings));
+        Assert.That(ex!.Message, Does.Contain("повторяется текст варианта"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Generate_DoesNotRetryWhenFirstResponseIsValid()
+    {
+        var client = new FakeLlmChatClient(SingleChoiceJson());
+        var reported = new List<LlmToolActivity>();
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
+
+        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(reported, Is.Empty);
     }
 
     [Test]
@@ -1258,11 +1365,12 @@ public sealed class QuizGenerationServiceTests
 
     private sealed class FakeLlmChatClient : ILlmChatClient
     {
-        private readonly string _content;
+        private readonly Queue<string> _responses;
 
-        public FakeLlmChatClient(string content)
+        public FakeLlmChatClient(params string[] responses)
         {
-            _content = content;
+            Assert.That(responses, Is.Not.Empty);
+            _responses = new Queue<string>(responses);
         }
 
         public bool ExecuteListFiles { get; init; }
@@ -1277,6 +1385,10 @@ public sealed class QuizGenerationServiceTests
 
         public string LastToolResult { get; private set; } = string.Empty;
 
+        public List<string> UserPrompts { get; } = [];
+
+        public List<ILlmToolSession?> ToolsPerCall { get; } = [];
+
         public async Task<string> CompleteJsonAsync(
             string systemPrompt,
             string userPrompt,
@@ -1288,13 +1400,26 @@ public sealed class QuizGenerationServiceTests
             LastSystemPrompt = systemPrompt;
             LastUserPrompt = userPrompt;
             LastTools = tools;
+            UserPrompts.Add(userPrompt);
+            ToolsPerCall.Add(tools);
             Assert.That(systemPrompt, Does.Contain("json"));
             if (ExecuteListFiles && tools is not null)
             {
                 LastToolResult = await tools.ExecuteAsync("list_files", "{}", cancellationToken);
             }
 
-            return _content;
+            if (_responses.Count == 0)
+            {
+                Assert.Fail("FakeLlmChatClient has no more responses.");
+            }
+
+            var content = _responses.Dequeue();
+            if (_responses.Count == 0)
+            {
+                _responses.Enqueue(content);
+            }
+
+            return content;
         }
     }
 
