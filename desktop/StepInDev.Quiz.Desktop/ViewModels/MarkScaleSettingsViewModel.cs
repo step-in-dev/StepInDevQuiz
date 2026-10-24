@@ -11,6 +11,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private bool _suppressFromCascade;
+    private List<int> _committedFroms = [];
 
     public MarkScaleSettingsViewModel(MainViewModel shell)
     {
@@ -78,17 +79,18 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             return;
         }
 
-        Bands.Remove(band);
-        if (Bands.Count == 0)
-        {
-            return;
-        }
-
-        var froms = CurrentFroms();
-        MarkScalePreferences.RepairThresholds(froms);
         _suppressFromCascade = true;
         try
         {
+            Bands.Remove(band);
+            if (Bands.Count == 0)
+            {
+                _committedFroms = [];
+                return;
+            }
+
+            var froms = CurrentFroms();
+            MarkScalePreferences.RepairThresholds(froms);
             WriteFromsToBands(froms);
             RefreshToPercents();
         }
@@ -141,6 +143,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
                     band.Label));
             }
 
+            WriteFromsToBands(preferences.Bands.Select(b => b.FromPercentInclusive).ToList());
             RefreshToPercents();
         }
         finally
@@ -151,9 +154,10 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
 
     private MarkScalePreferences BuildPreferences()
     {
+        var froms = CurrentFroms();
         var bands = Bands
-            .Select(band => new MarkScaleBand(
-                ToPercent(band.FromPercent, MarkScalePreferences.MinPercent),
+            .Select((band, index) => new MarkScaleBand(
+                index < froms.Count ? froms[index] : MarkScalePreferences.MinPercent,
                 band.Label ?? string.Empty))
             .ToArray();
         return new MarkScalePreferences(Enabled, bands);
@@ -201,8 +205,27 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             return;
         }
 
+        // Cleared NumericUpDown: leave the previous threshold unchanged.
+        if (band.FromPercent is null)
+        {
+            _suppressFromCascade = true;
+            try
+            {
+                if (index < _committedFroms.Count)
+                {
+                    band.FromPercent = _committedFroms[index];
+                }
+            }
+            finally
+            {
+                _suppressFromCascade = false;
+            }
+
+            return;
+        }
+
         var froms = CurrentFroms();
-        MarkScalePreferences.ApplyFromEdit(froms, index, ToPercent(band.FromPercent, index));
+        MarkScalePreferences.ApplyFromEdit(froms, index, ToPercent(band.FromPercent.Value));
         _suppressFromCascade = true;
         try
         {
@@ -215,13 +238,32 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         }
     }
 
-    private List<int> CurrentFroms() =>
-        Bands
-            .Select((band, index) => ToPercent(band.FromPercent, index == 0 ? MarkScalePreferences.MinPercent : index))
-            .ToList();
+    private List<int> CurrentFroms()
+    {
+        var froms = new List<int>(Bands.Count);
+        for (var i = 0; i < Bands.Count; i++)
+        {
+            if (Bands[i].FromPercent is { } value)
+            {
+                froms.Add(ToPercent(value));
+                continue;
+            }
+
+            if (i < _committedFroms.Count)
+            {
+                froms.Add(_committedFroms[i]);
+                continue;
+            }
+
+            froms.Add(i == 0 ? MarkScalePreferences.MinPercent : i);
+        }
+
+        return froms;
+    }
 
     private void WriteFromsToBands(List<int> froms)
     {
+        _committedFroms = [.. froms];
         for (var i = 0; i < Bands.Count && i < froms.Count; i++)
         {
             Bands[i].FromPercent = froms[i];
@@ -249,16 +291,12 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         }
 
         Bands.Clear();
+        _committedFroms = [];
     }
 
-    private static int ToPercent(decimal? value, int fallback)
+    private static int ToPercent(decimal value)
     {
-        if (value is null)
-        {
-            return fallback;
-        }
-
-        var rounded = (int)Math.Round(value.Value, MidpointRounding.AwayFromZero);
+        var rounded = (int)Math.Round(value, MidpointRounding.AwayFromZero);
         return Math.Clamp(rounded, MarkScalePreferences.MinPercent, MarkScalePreferences.MaxPercent);
     }
 }

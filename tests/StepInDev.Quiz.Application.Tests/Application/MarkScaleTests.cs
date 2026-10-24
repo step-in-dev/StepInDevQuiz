@@ -173,6 +173,20 @@ public sealed class MarkScaleTests
     }
 
     [Test]
+    public void RepairThresholds_TrimsAboveMaxBandCount()
+    {
+        var froms = Enumerable.Range(0, MarkScalePreferences.MaxBandCount + 5).ToList();
+
+        MarkScalePreferences.RepairThresholds(froms);
+
+        Assert.That(froms, Has.Count.EqualTo(MarkScalePreferences.MaxBandCount));
+        Assert.That(froms[0], Is.EqualTo(0));
+        Assert.That(froms.Distinct().Count(), Is.EqualTo(froms.Count));
+        Assert.That(froms, Is.Ordered.Ascending);
+        Assert.That(froms[^1], Is.EqualTo(100));
+    }
+
+    [Test]
     public void Resolve_WhenDisabled_ReturnsNull()
     {
         var preferences = MarkScalePreferences.Empty with { Enabled = false };

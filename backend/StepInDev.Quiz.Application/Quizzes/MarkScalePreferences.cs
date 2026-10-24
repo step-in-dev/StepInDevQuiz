@@ -37,6 +37,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     public static void ApplyFromEdit(IList<int> froms, int index, int value)
     {
         ArgumentNullException.ThrowIfNull(froms);
+        TrimToMaxBandCount(froms);
         if (froms.Count == 0)
         {
             return;
@@ -69,6 +70,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     public static void RepairThresholds(IList<int> froms)
     {
         ArgumentNullException.ThrowIfNull(froms);
+        TrimToMaxBandCount(froms);
         if (froms.Count == 0)
         {
             return;
@@ -88,6 +90,14 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
 
         CascadeBackward(froms, froms.Count - 1);
         froms[0] = MinPercent;
+    }
+
+    private static void TrimToMaxBandCount(IList<int> froms)
+    {
+        while (froms.Count > MaxBandCount)
+        {
+            froms.RemoveAt(froms.Count - 1);
+        }
     }
 
     public MarkScalePreferences Normalized()

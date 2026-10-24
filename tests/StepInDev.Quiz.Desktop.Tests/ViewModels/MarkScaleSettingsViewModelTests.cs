@@ -77,6 +77,50 @@ public sealed class MarkScaleSettingsViewModelTests
     }
 
     [Test]
+    public async Task FromEdit_CascadesNeighborBackward()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "1"),
+                new MarkScaleBand(20, "2"),
+                new MarkScaleBand(30, "3"),
+                new MarkScaleBand(50, "4")
+            ]);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        vm.Bands[2].FromPercent = 15;
+
+        Assert.That(vm.Bands[0].FromPercent, Is.EqualTo(0));
+        Assert.That(vm.Bands[1].FromPercent, Is.EqualTo(14));
+        Assert.That(vm.Bands[2].FromPercent, Is.EqualTo(15));
+        Assert.That(vm.Bands[3].FromPercent, Is.EqualTo(50));
+        Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(14));
+        Assert.That(vm.Bands[2].ToPercent, Is.EqualTo(49));
+    }
+
+    [Test]
+    public async Task FromEdit_ClearedValue_RestoresPrevious()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "1"),
+                new MarkScaleBand(40, "2")
+            ]);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        vm.Bands[1].FromPercent = null;
+
+        Assert.That(vm.Bands[1].FromPercent, Is.EqualTo(40));
+        Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(100));
+    }
+
+    [Test]
     public async Task FromEdit_FirstBandStaysZero()
     {
         await using var host = CreateHost(MarkScalePreferences.Empty);
@@ -88,6 +132,49 @@ public sealed class MarkScaleSettingsViewModelTests
         vm.Bands[0].FromPercent = 40;
 
         Assert.That(vm.Bands[0].FromPercent, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task RemoveBand_FirstRow_ForcesNewFirstToZero()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "0"),
+                new MarkScaleBand(1, "3"),
+                new MarkScaleBand(31, "4")
+            ]);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        vm.RemoveBandCommand.Execute(vm.Bands[0]);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(2));
+        Assert.That(vm.Bands[0].FromPercent, Is.EqualTo(0));
+        Assert.That(vm.Bands[0].IsFromEditable, Is.False);
+        Assert.That(vm.Bands[0].Label, Is.EqualTo("3"));
+        Assert.That(vm.Bands[1].FromPercent, Is.EqualTo(31));
+        Assert.That(vm.Bands[0].ToPercent, Is.EqualTo(30));
+        Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task AddBand_AtMaxBandCount_IsNoOp()
+    {
+        var bands = Enumerable.Range(0, MarkScalePreferences.MaxBandCount)
+            .Select(i => new MarkScaleBand(i, i.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .ToArray();
+        var scale = new MarkScalePreferences(Enabled: true, bands);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(MarkScalePreferences.MaxBandCount));
+
+        vm.AddBandCommand.Execute(null);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(MarkScalePreferences.MaxBandCount));
     }
 
     [Test]
