@@ -90,9 +90,10 @@ public sealed class QuizWorkspaceViewModelTests
         host.Workspace.SelectedNode = null;
 
         await host.Workspace.LoadAsync();
+        host.Notifier.Clear();
         await host.Workspace.NewQuizCommand.ExecuteAsync(null);
 
-        Assert.That(host.Workspace.Status, Is.EqualTo(string.Empty));
+        Assert.That(host.Notifier.Errors, Is.Empty);
         Assert.That(host.Workspace.SelectedEditor, Is.Not.Null);
         Assert.That(host.Workspace.GetTargetFolderId(), Is.Null);
     }

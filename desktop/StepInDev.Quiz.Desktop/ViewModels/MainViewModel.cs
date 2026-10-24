@@ -12,6 +12,7 @@ using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.Network;
+using StepInDev.Quiz.Desktop.Notifications;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Hosting;
@@ -39,6 +40,8 @@ public partial class MainViewModel : ViewModelBase
         IsInitializing = webServer is not null;
         RebuildUrls();
     }
+
+    public IUserNotifier Notifier { get; set; } = NullUserNotifier.Instance;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartServerCommand))]

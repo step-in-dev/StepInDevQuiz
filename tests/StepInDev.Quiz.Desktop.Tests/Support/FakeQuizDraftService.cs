@@ -12,6 +12,10 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
 
     public QuizDraft? LastSaved { get; private set; }
 
+    public int FailNextSaveCount { get; set; }
+
+    public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
+
     public void Seed(QuizDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
@@ -30,6 +34,12 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
     {
         ArgumentNullException.ThrowIfNull(draft);
         cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextSaveCount > 0)
+        {
+            FailNextSaveCount--;
+            throw new InvalidOperationException(SaveFailureMessage);
+        }
+
         SaveCallCount++;
         LastSaved = draft;
         _drafts[draft.Id] = draft;

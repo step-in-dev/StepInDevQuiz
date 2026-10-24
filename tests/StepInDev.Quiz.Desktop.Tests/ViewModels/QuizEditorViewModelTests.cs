@@ -242,7 +242,7 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.IsDirty, Is.False);
         Assert.That(host.Drafts.SaveCallCount, Is.GreaterThanOrEqualTo(1));
         Assert.That(host.Drafts.LastSaved!.Title, Is.EqualTo("Saved title"));
-        Assert.That(host.Workspace.Status, Is.EqualTo("Сохранено."));
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
     }
 
     [Test]
@@ -371,5 +371,58 @@ public sealed class QuizEditorViewModelTests
         Assert.That(firstForwarded, Is.EqualTo(0));
         Assert.That(secondForwarded, Is.GreaterThan(0));
         Assert.That(second.IsResultsTabSelected, Is.True);
+    }
+
+    [Test]
+    public void Constructor_StartsWithIdleSaveState()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Idle));
+        Assert.That(host.Editor.IsSaveStatusHidden, Is.True);
+    }
+
+    [Test]
+    public void CopyQuestion_ShowsSuccessToast()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+
+        host.Editor.CopyQuestionCommand.Execute(host.Editor.Questions[0]);
+
+        Assert.That(host.Notifier.Successes.Single(), Is.EqualTo("Скопирован вопрос 1"));
+    }
+
+    [Test]
+    public async Task SaveQuietAsync_Failure_SetsFailedAndToastsOncePerRun()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        host.Drafts.FailNextSaveCount = 2;
+        host.Drafts.SaveFailureMessage = "Диск недоступен";
+        host.Editor.Title = "Dirty once";
+
+        await Assert.ThatAsync(
+            async () => await host.Editor.SaveQuietAsync(),
+            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Editor.SaveError, Is.EqualTo("Диск недоступен"));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        host.Editor.Title = "Dirty twice";
+        await Assert.ThatAsync(
+            async () => await host.Editor.SaveQuietAsync(),
+            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        host.Editor.Title = "Dirty after recovery";
+        await host.Editor.SaveQuietAsync();
+        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
+
+        host.Drafts.FailNextSaveCount = 1;
+        host.Editor.Title = "Dirty again";
+        await Assert.ThatAsync(
+            async () => await host.Editor.SaveQuietAsync(),
+            Throws.TypeOf<InvalidOperationException>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен", "Диск недоступен"]));
     }
 }

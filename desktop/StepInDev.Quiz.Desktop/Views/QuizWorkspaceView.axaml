@@ -59,13 +59,6 @@
                                           Height="16" />
                             </Button>
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Top"
-                                   Text="{Binding Status}"
-                                   ToolTip.Tip="{Binding Status}"
-                                   TextTrimming="CharacterEllipsis"
-                                   Margin="0,0,0,4"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <Border x:Name="RootDropZone"
                                 DockPanel.Dock="Bottom"
                                 IsVisible="False"

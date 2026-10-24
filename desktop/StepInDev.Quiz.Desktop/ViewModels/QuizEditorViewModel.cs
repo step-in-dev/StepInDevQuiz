@@ -22,8 +22,10 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly DateTimeOffset _createdAt;
     private readonly DebounceGate _saveGate = new();
     private readonly DebounceGate _historyGate = new();
+    private readonly DebounceGate _savedFadeGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
+    private bool _saveFailureNotified;
     private int _editVersion;
 
     public QuizEditorViewModel(MainViewModel shell, QuizWorkspaceViewModel workspace, QuizDraft draft)
@@ -101,9 +103,36 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSaving))]
+    [NotifyPropertyChangedFor(nameof(IsSaved))]
+    [NotifyPropertyChangedFor(nameof(IsSaveFailed))]
+    [NotifyPropertyChangedFor(nameof(IsSaveStatusHidden))]
+    [NotifyPropertyChangedFor(nameof(SaveStatusText))]
+    public partial SaveState SaveState { get; set; } = SaveState.Idle;
+
+    [ObservableProperty]
+    public partial string SaveError { get; set; } = string.Empty;
+
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
+
+    public bool IsSaving => SaveState == SaveState.Saving;
+
+    public bool IsSaved => SaveState == SaveState.Saved;
+
+    public bool IsSaveFailed => SaveState == SaveState.Failed;
+
+    public bool IsSaveStatusHidden => SaveState == SaveState.Idle;
+
+    public string SaveStatusText => SaveState switch
+    {
+        SaveState.Saving => "Сохранение…",
+        SaveState.Saved => "Сохранено",
+        SaveState.Failed => "Не сохранено",
+        _ => string.Empty
+    };
 
     public bool EffectiveCollectStudentInfo =>
         OverrideTakingSettings ? CollectStudentInfo : _shell.CollectStudentInfo;
@@ -204,7 +233,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         try
         {
-            _workspace.Status = "Сохранение…";
+            SaveState = SaveState.Saving;
             await _saveGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(400, cancellationToken);
@@ -217,7 +246,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            _workspace.Status = ex.Message;
+            OnSaveFailed(ex);
         }
     }
 
@@ -352,7 +381,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         _workspace.SetCopiedQuestion(question.ToDraft());
-        _workspace.Status = $"Скопирован вопрос {question.DisplayNumber}";
+        _workspace.NotifySuccess($"Скопирован вопрос {question.DisplayNumber}");
     }
 
     [RelayCommand(CanExecute = nameof(CanPasteQuestion))]
@@ -365,7 +394,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         EnsureQuestionsTabSelected();
         AppendClonedQuestion(copied);
-        _workspace.Status = "Вопрос вставлен";
+        _workspace.NotifySuccess("Вопрос вставлен");
     }
 
     private bool CanPasteQuestion() => _workspace.HasCopiedQuestion && CanAddQuestion;
@@ -484,7 +513,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         await clipboard.SetTextAsync(Code);
-        _workspace.Status = "Код скопирован.";
+        _workspace.NotifySuccess("Код скопирован");
     }
 
     [RelayCommand]
@@ -502,7 +531,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         await clipboard.SetTextAsync(url);
-        _workspace.Status = "Адрес скопирован.";
+        _workspace.NotifySuccess("Адрес скопирован");
     }
 
     [RelayCommand]
@@ -516,11 +545,10 @@ public partial class QuizEditorViewModel : ViewModelBase
         try
         {
             await MainViewModel.OpenUriAsync(url);
-            _workspace.Status = string.Empty;
         }
         catch (Exception ex)
         {
-            _workspace.Status = ex.Message;
+            _workspace.NotifyError(ex.Message);
         }
     }
 
@@ -540,11 +568,11 @@ public partial class QuizEditorViewModel : ViewModelBase
             await SaveQuietAsync();
             var code = await _shell.UseDraftServiceAsync(service => service.RegenerateCode(_id));
             Code = code;
-            _workspace.Status = "Код обновлён.";
+            _workspace.NotifySuccess("Код обновлён");
         }
         catch (Exception ex)
         {
-            _workspace.Status = ExceptionText.Format(ex);
+            _workspace.NotifyError(ExceptionText.Format(ex));
         }
     }
 
@@ -553,7 +581,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         url = string.Empty;
         if (string.IsNullOrWhiteSpace(_shell.SelectedUrl))
         {
-            _workspace.Status = "Нет адреса для теста.";
+            _workspace.NotifyWarning("Нет адреса для теста");
             return false;
         }
 
@@ -625,11 +653,17 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         try
         {
+            SaveState = SaveState.Saving;
             await _saveGate.RunAsync(PersistNowAsync);
         }
         catch (OperationCanceledException ex)
         {
             Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            OnSaveFailed(ex);
+            throw;
         }
     }
 
@@ -644,8 +678,48 @@ public partial class QuizEditorViewModel : ViewModelBase
             IsDirty = false;
         }
 
-        _workspace.Status = "Сохранено.";
+        MarkSaved();
         _workspace.AttemptsPanel.RefreshNow();
+    }
+
+    private void MarkSaved()
+    {
+        SaveState = SaveState.Saved;
+        SaveError = string.Empty;
+        _saveFailureNotified = false;
+        _ = FadeSavedStatusAsync();
+    }
+
+    private async Task FadeSavedStatusAsync()
+    {
+        try
+        {
+            await _savedFadeGate.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(2500, cancellationToken);
+                if (SaveState == SaveState.Saved)
+                {
+                    SaveState = SaveState.Idle;
+                }
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private void OnSaveFailed(Exception ex)
+    {
+        SaveState = SaveState.Failed;
+        SaveError = ex.Message;
+        if (_saveFailureNotified)
+        {
+            return;
+        }
+
+        _saveFailureNotified = true;
+        _workspace.NotifyError(ex.Message);
     }
 
     private sealed class DebounceGate

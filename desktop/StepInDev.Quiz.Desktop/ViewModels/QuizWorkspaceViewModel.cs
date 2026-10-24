@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -135,9 +136,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = string.Empty;
-
-    [ObservableProperty]
     public partial bool IsResultsTabSelected { get; set; }
 
     [ObservableProperty]
@@ -149,13 +147,21 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         {
             await LoadTreePaneWidthAsync();
             await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id);
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
+
+    public void NotifySuccess(string message) =>
+        _shell.Notifier.Show(message, NotificationType.Success);
+
+    public void NotifyWarning(string message) =>
+        _shell.Notifier.Show(message, NotificationType.Warning);
+
+    public void NotifyError(string message) =>
+        _shell.Notifier.Show(message, NotificationType.Error);
 
     private async Task LoadTreePaneWidthAsync()
     {
@@ -205,7 +211,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -223,16 +229,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            await SelectedEditor.SaveQuietAsync();
-            SyncSelectedNodeTitle();
-        }
-        catch (Exception ex)
-        {
-            Status = ex.Message;
-            throw;
-        }
+        await SelectedEditor.SaveQuietAsync();
+        SyncSelectedNodeTitle();
     }
 
     partial void OnSelectedNodeChanged(ViewModelBase? value)
@@ -271,7 +269,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -279,7 +277,6 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     {
         var draft = await _shell.UseDraftServiceAsync(service => service.GetById(quizId));
         SelectedEditor = new QuizEditorViewModel(_shell, this, draft);
-        Status = string.Empty;
     }
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
@@ -311,11 +308,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             ShowQuestionsTab();
             await RebuildTreeAsync(selectQuizId: id);
             await OpenQuizAsync(id);
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -326,11 +322,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             await _shell.ShowGenerateQuizAsync();
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -347,11 +342,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
             var id = await _shell.UseFolderServiceAsync(service => service.Create(name));
             await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id, selectFolderId: id);
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -373,11 +367,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
             await _shell.UseFolderServiceAsync(service => service.Rename(folder.Id, name));
             await RebuildTreeAsync(selectQuizId: SelectedEditor?.Id, selectFolderId: folder.Id);
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -437,11 +430,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             }
 
             await RebuildTreeAsync(selectQuizId: deletingOpenQuiz ? null : SelectedEditor?.Id);
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -465,11 +457,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
             var bytes = await _shell.UsePackageServiceAsync(service => service.Export(quizIds, folderNames));
             await File.WriteAllBytesAsync(path, bytes);
-            Status = $"Экспортировано: {quizIds.Count}";
+            NotifySuccess($"Экспортировано: {quizIds.Count}");
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -493,11 +485,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
             var bytes = await _shell.UseDocxExportServiceAsync(service => service.Export(quiz.Id));
             await File.WriteAllBytesAsync(path, bytes);
-            Status = $"Экспортировано в Word: {quiz.DisplayTitle}";
+            NotifySuccess($"Экспортировано в Word: «{quiz.DisplayTitle}»");
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -530,11 +522,11 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
                 await OpenQuizAsync(quizId);
             }
 
-            Status = $"Импортировано: {result.QuizIds.Count}";
+            NotifySuccess($"Импортировано: {result.QuizIds.Count}");
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
@@ -555,12 +547,10 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             {
                 await OpenQuizAsync(quizId);
             }
-
-            Status = string.Empty;
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            NotifyError(ex.Message);
         }
     }
 
