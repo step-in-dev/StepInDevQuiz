@@ -128,6 +128,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Write both short versions in the prompt"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not cite the first version's output"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("The first prints `7`"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("use the Predict slot instead"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
         Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Define"));
