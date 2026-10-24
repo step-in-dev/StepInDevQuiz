@@ -322,7 +322,14 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var pointsJson3 = assignPoints ? "\n                  \"points\": 3," : string.Empty;
         var pointsJson1 = assignPoints ? "\n                  \"points\": 1," : string.Empty;
         var pointsAudience = assignPoints
-            ? "- points: integer from 1 to 5 for each question. Harder items get higher points. Easy items are often 1, on-level 2–3, stretch 4–5. For Mixed difficulty, spread points across the set."
+            ? """
+              - points: integer from 1 to 5 for each question, based on how much work the item takes:
+                - 1: recall, recognition, or a direct blank (Define, Matching, or a direct Fill the gap).
+                - 2: one-step calculation or rule application (Predict, Fill the gap, Next step), or ordering a short sequence (Order).
+                - 3: multi-step trace, finding a mistake (Diagnose), comparing two versions (What changed), or checking several options (Choose the one that works).
+                - 4–5: transfer to a new situation (Apply), deciding between two claims or attempts (Disagree), or a multi-step trace with an edge case.
+                When a question fits two bands, use the lower point value unless it requires extra steps. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
+              """
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
             ? "- points: required integer from 1 to 5 on every question."
@@ -340,7 +347,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
               "questions": [
                 {
                   "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
-                  "type": "single-choice",{{pointsJson2}}
+                  "type": "single-choice",{{pointsJson3}}
                   "choices": [
                     { "text": "Invert ran on the wrong layer", "isCorrect": true },
                     { "text": "Invert always affects the whole image", "isCorrect": false },
@@ -360,7 +367,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 },
                 {
                   "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
-                  "type": "open-text",{{pointsJson1}}
+                  "type": "open-text",{{pointsJson2}}
                   "acceptedAnswer": "4"
                 },
                 {
