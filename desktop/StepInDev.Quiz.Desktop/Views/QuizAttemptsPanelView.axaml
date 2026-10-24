@@ -41,7 +41,7 @@
                                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                     <ColumnDefinition Width="8" />
                                     <ColumnDefinition Width="*"
-                                                      MinWidth="510" />
+                                                      MinWidth="520" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="ФИО"
                                            FontSize="12"
@@ -63,7 +63,7 @@
                                         <ColumnDefinition Width="75" />
                                         <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
                                         <ColumnDefinition Width="60" />
-                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="150" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="Статус"
@@ -130,7 +130,7 @@
                                                                           MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                                         <ColumnDefinition Width="8" />
                                                         <ColumnDefinition Width="*"
-                                                                          MinWidth="510" />
+                                                                          MinWidth="520" />
                                                     </Grid.ColumnDefinitions>
                                                     <Border Classes="attempt-row"
                                                             Classes.expandable="{Binding CanExpand}"
@@ -167,7 +167,7 @@
                                                             <ColumnDefinition Width="75" />
                                                             <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
                                                             <ColumnDefinition Width="60" />
-                                                            <ColumnDefinition Width="140" />
+                                                            <ColumnDefinition Width="150" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding StatusText}"
