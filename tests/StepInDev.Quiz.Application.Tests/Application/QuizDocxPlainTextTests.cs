@@ -101,6 +101,26 @@ public sealed class QuizDocxPlainTextTests
         }));
     }
 
+    [Test]
+    public void PrefixedLines_PutsPrefixOnOwnLineWhenBodyStartsWithFence()
+    {
+        var lines = QuizDocxPlainText.PrefixedLines("А.", "```\nif is_free_right():\nmove_right()\n```");
+
+        Assert.That(lines, Has.Count.EqualTo(3));
+        Assert.That(lines[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "А. ")
+        }));
+        Assert.That(lines[1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "if is_free_right():")
+        }));
+        Assert.That(lines[2].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "move_right()")
+        }));
+    }
+
     private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
         lines.Select(QuizDocxPlainText.Flatten).ToArray();
 }

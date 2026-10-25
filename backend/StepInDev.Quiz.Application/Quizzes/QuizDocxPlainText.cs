@@ -47,6 +47,18 @@ public static partial class QuizDocxPlainText
             return [new QuizDocxLine([new QuizDocxSegment(QuizDocxSegmentKind.Text, $"{prefix} ")])];
         }
 
+        // Keep letter/number prefixes off code-only lines so DOCX code-block styling
+        // (indent/shading) applies to every CodeLine paragraph, including the first.
+        if (IsCodeOnlyLine(lines[0]))
+        {
+            var separated = new List<QuizDocxLine>(lines.Count + 1)
+            {
+                new([new QuizDocxSegment(QuizDocxSegmentKind.Text, $"{prefix} ")])
+            };
+            separated.AddRange(lines);
+            return separated;
+        }
+
         var result = new List<QuizDocxLine>(lines.Count);
         result.Add(PrependPrefix(prefix, lines[0]));
         for (var index = 1; index < lines.Count; index++)

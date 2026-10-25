@@ -101,6 +101,20 @@ public static class QuizDocxWriter
             return;
         }
 
+        // Keep the number prefix off a leading code block so every CodeLine gets
+        // indent/shading; otherwise the first code line would mix Text + CodeLine.
+        if (IsCodeBlockParagraph(promptLines[0].Segments))
+        {
+            body.AppendChild(CreateParagraph(
+                [new QuizDocxSegment(QuizDocxSegmentKind.Text, numberPrefix)]));
+            foreach (var line in promptLines)
+            {
+                body.AppendChild(CreateParagraph(line.Segments));
+            }
+
+            return;
+        }
+
         var first = new List<QuizDocxSegment>(promptLines[0].Segments.Count + 1)
         {
             new(QuizDocxSegmentKind.Text, numberPrefix)

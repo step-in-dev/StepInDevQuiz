@@ -380,6 +380,92 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Build_ChoiceThatIsOnlyFence_KeepsLabelOffCodeLines()
+    {
+        const string fenceChoice = "```\nif is_free_right():\nmove_right()\n```";
+        var quiz = CreateQuiz(
+            "Робот",
+            Question.Create(
+                Guid.NewGuid(),
+                "Какая программа?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), fenceChoice, true),
+                    Choice.Create(Guid.NewGuid(), "нет", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var options = document.Questions[0].OptionLines;
+        var firstCodeIndex = -1;
+        for (var index = 0; index < options.Count; index++)
+        {
+            if (options[index].Segments.Count == 1
+                && options[index].Segments[0].Kind == QuizDocxSegmentKind.CodeLine)
+            {
+                firstCodeIndex = index;
+                break;
+            }
+        }
+
+        Assert.That(firstCodeIndex, Is.GreaterThan(0));
+        Assert.That(options[firstCodeIndex - 1].Segments, Has.Exactly(1).Items);
+        Assert.That(options[firstCodeIndex - 1].Segments[0].Text, Does.Match(@"^[А-Я]\. $"));
+        Assert.That(options[firstCodeIndex].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "if is_free_right():")
+        }));
+        Assert.That(options[firstCodeIndex + 1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "move_right()")
+        }));
+        Assert.That(
+            options.Any(line =>
+                line.Segments.Count > 1
+                && line.Segments[0].Kind == QuizDocxSegmentKind.Text
+                && line.Segments.Skip(1).Any(segment => segment.Kind == QuizDocxSegmentKind.CodeLine)),
+            Is.False);
+    }
+
+    [Test]
+    public void Write_PromptStartingWithFence_KeepsNumberPrefixOffCodeBlock()
+    {
+        var quiz = CreateQuiz(
+            "Код",
+            Question.Create(
+                Guid.NewGuid(),
+                "```\na = 2\nprint(a + 2)\n```",
+                QuestionType.OpenText,
+                "4",
+                []));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(document.Questions[0].PromptLines[0].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+
+        var bytes = QuizDocxWriter.Write(document);
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        var paragraphs = body.Elements<DocumentFormat.OpenXml.Wordprocessing.Paragraph>().ToList();
+
+        var prefixParagraph = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("1. ", StringComparison.Ordinal));
+        Assert.That(prefixParagraph.InnerText.Trim(), Is.EqualTo("1."));
+        Assert.That(prefixParagraph.ParagraphProperties?.Shading, Is.Null);
+
+        var codeParagraphs = paragraphs
+            .Where(paragraph =>
+                paragraph.ParagraphProperties?.Shading?.Fill?.Value == "F7F8FA")
+            .ToList();
+        Assert.That(codeParagraphs, Has.Count.EqualTo(2));
+        Assert.That(codeParagraphs[0].InnerText, Is.EqualTo("a = 2"));
+        Assert.That(codeParagraphs[1].InnerText, Is.EqualTo("print(a + 2)"));
+        Assert.That(
+            codeParagraphs.All(paragraph =>
+                paragraph.ParagraphProperties?.Indentation?.Left?.Value == "288"),
+            Is.True);
+    }
+
+    [Test]
     public void Export_MissingQuiz_Throws()
     {
         var service = new QuizDocxExportService(new FakeQuizRepository());
