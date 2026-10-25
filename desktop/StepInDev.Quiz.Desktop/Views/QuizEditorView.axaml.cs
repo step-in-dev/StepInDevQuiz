@@ -109,16 +109,7 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        // Pin, force layout (absorbs ScrollIntoView / anchoring drift), pin again — one painted settle.
         PinQuestionCardTop(card, scrollViewer);
-        scrollViewer.UpdateLayout();
-
-        container = QuestionsList.ContainerFromIndex(index);
-        card = container is null ? null : FindQuestionCard(container);
-        if (card is not null)
-        {
-            PinQuestionCardTop(card, scrollViewer);
-        }
     }
 
     private static Border? FindQuestionCard(Control container) =>
