@@ -100,6 +100,13 @@ public sealed class QuestionMoveScrollTests
         Assert.That(tall.IsJustMoved, Is.True);
         AssertCardTopPinned(questionsList, scrollViewer, index: 0);
 
+        // Reveal should already be stable: an extra layout must not nudge offset or unpin the card.
+        var offsetAfterReveal = scrollViewer.Offset.Y;
+        scrollViewer.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetAfterReveal).Within(0.5));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+
         // Clearing the flash must not jump the previous (shorter) card to the top.
         tall.IsJustMoved = false;
         Dispatcher.UIThread.RunJobs();

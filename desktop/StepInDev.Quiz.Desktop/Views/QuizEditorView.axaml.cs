@@ -91,31 +91,43 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        var container = TryScrollToContainer(index, allowRetry, () => RevealQuestionCard(question, allowRetry: false));
-        if (container is null)
-        {
-            return;
-        }
-
-        var card = container.GetVisualDescendants()
-            .OfType<Border>()
-            .FirstOrDefault(border => border.Classes.Contains("question-card"));
-        if (card is null)
-        {
-            return;
-        }
-
-        PinQuestionCardTop(card);
-    }
-
-    private void PinQuestionCardTop(Border card)
-    {
         var scrollViewer = QuestionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
         if (scrollViewer is null)
         {
             return;
         }
 
+        var container = TryScrollToContainer(index, allowRetry, () => RevealQuestionCard(question, allowRetry: false));
+        if (container is null)
+        {
+            return;
+        }
+
+        var card = FindQuestionCard(container);
+        if (card is null)
+        {
+            return;
+        }
+
+        // Pin, force layout (absorbs ScrollIntoView / anchoring drift), pin again — one painted settle.
+        PinQuestionCardTop(card, scrollViewer);
+        scrollViewer.UpdateLayout();
+
+        container = QuestionsList.ContainerFromIndex(index);
+        card = container is null ? null : FindQuestionCard(container);
+        if (card is not null)
+        {
+            PinQuestionCardTop(card, scrollViewer);
+        }
+    }
+
+    private static Border? FindQuestionCard(Control container) =>
+        container.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("question-card"));
+
+    private static void PinQuestionCardTop(Border card, ScrollViewer scrollViewer)
+    {
         var topInViewport = card.TranslatePoint(new Point(0, 0), scrollViewer);
         if (topInViewport is null)
         {
