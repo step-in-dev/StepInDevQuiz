@@ -68,19 +68,19 @@ public sealed class QuizTakingServiceTests
         var repository = new FakeQuizRepository();
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: false, TimeLimitMinutes: 20));
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository, takingPrefs, timeProvider: time);
-        var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var id = await quizService.Create();
+        await quizService.Save(new QuizContent(
             id,
             "Timed",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
+                new QuestionContent(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var document = await taking.GetStudentDocument(code);
 
@@ -98,19 +98,19 @@ public sealed class QuizTakingServiceTests
             CollectStudentInfo: false,
             TimeLimitMinutes: null,
             ForwardOnly: false));
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository, takingPrefs, timeProvider: time);
-        var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var id = await quizService.Create();
+        await quizService.Save(new QuizContent(
             id,
             "Forward",
             "AAAA2C",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
+                new QuestionContent(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var document = await taking.GetStudentDocument(code);
 
@@ -122,24 +122,24 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var id = await quizService.Create();
+        await quizService.Save(new QuizContent(
             id,
             "  ",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Prompt",
                     QuestionType.OpenText,
                     "A",
                     [])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var document = await taking.GetStudentDocument(code);
 
@@ -161,10 +161,10 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
-        var code = (await drafts.GetById(id)).Code;
+        var id = await quizService.Create();
+        var code = (await quizService.GetById(id)).Code;
 
         var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(code));
 
@@ -177,27 +177,27 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var id = await quizService.Create();
+        await quizService.Save(new QuizContent(
             id,
-            "Draft",
+            "Quiz",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Pick one",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "A", false),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                        new ChoiceContent(Guid.NewGuid(), "A", false),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
                     ])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetStudentDocument(code));
 
@@ -209,13 +209,13 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
-        var draft = await drafts.GetById(id);
+        var id = await quizService.Create();
+        var content = await quizService.GetById(id);
 
-        Assert.That(await taking.ExistsByCode(draft.Code), Is.True);
-        Assert.That(await taking.ExistsByCode(draft.Code.ToLowerInvariant()), Is.True);
+        Assert.That(await taking.ExistsByCode(content.Code), Is.True);
+        Assert.That(await taking.ExistsByCode(content.Code.ToLowerInvariant()), Is.True);
         Assert.That(await taking.ExistsByCode("ZZZZZZ"), Is.False);
         Assert.That(await taking.ExistsByCode("bad"), Is.False);
     }
@@ -265,43 +265,43 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var easyId = Guid.NewGuid();
         var hardId = Guid.NewGuid();
         var easyCorrectId = Guid.NewGuid();
         var hardCorrectId = Guid.NewGuid();
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "Weighted",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     easyId,
                     "Easy?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(easyCorrectId, "Yes", true),
-                        new ChoiceDraft(Guid.NewGuid(), "No", false)
+                        new ChoiceContent(easyCorrectId, "Yes", true),
+                        new ChoiceContent(Guid.NewGuid(), "No", false)
                     ],
                     1),
-                new QuestionDraft(
+                new QuestionContent(
                     hardId,
                     "Hard?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(hardCorrectId, "Yes", true),
-                        new ChoiceDraft(Guid.NewGuid(), "No", false)
+                        new ChoiceContent(hardCorrectId, "Yes", true),
+                        new ChoiceContent(Guid.NewGuid(), "No", false)
                     ],
                     5)
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var grade = await taking.Grade(
             code,
@@ -344,20 +344,20 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var questionId = Guid.NewGuid();
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "Geography",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital of France?", QuestionType.OpenText, " Paris", [])
+                new QuestionContent(questionId, "Capital of France?", QuestionType.OpenText, " Paris", [])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var grade = await taking.Grade(code, new QuizSubmission([new SubmittedAnswer(questionId, null, "PARIS")]));
 
@@ -370,28 +370,28 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var questionId = Guid.NewGuid();
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "None",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Pick none",
                     QuestionType.MultipleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "A", false),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                        new ChoiceContent(Guid.NewGuid(), "A", false),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
                     ])
             ]));
-        var code = (await drafts.GetById(id)).Code;
+        var code = (await quizService.GetById(id)).Code;
 
         var ex = Assert.ThrowsAsync<QuizNotReadyException>(() => taking.Grade(code, new QuizSubmission([])));
 
@@ -511,12 +511,12 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
-        var before = await drafts.GetById(id);
+        var id = await quizService.Create();
+        var before = await quizService.GetById(id);
 
-        var regenerated = await drafts.RegenerateCode(id);
+        var regenerated = await quizService.RegenerateCode(id);
 
         Assert.That(regenerated, Is.Not.EqualTo(before.Code));
         Assert.That(await taking.ExistsByCode(before.Code), Is.False);
@@ -553,9 +553,9 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository, timeProvider: time);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var singleId = Guid.NewGuid();
         var multiId = Guid.NewGuid();
         var openId = Guid.NewGuid();
@@ -565,33 +565,33 @@ public sealed class QuizTakingServiceTests
         var wrongId = Guid.NewGuid();
         var multiWrongId = Guid.NewGuid();
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "Classroom check",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     singleId,
                     "What is 2 + 2?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(correctId, "4", true),
-                        new ChoiceDraft(wrongId, "5", false)
+                        new ChoiceContent(correctId, "4", true),
+                        new ChoiceContent(wrongId, "5", false)
                     ]),
-                new QuestionDraft(
+                new QuestionContent(
                     multiId,
                     "Which are vowels?",
                     QuestionType.MultipleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstCorrectId, "A", true),
-                        new ChoiceDraft(secondCorrectId, "E", true),
-                        new ChoiceDraft(multiWrongId, "B", false)
+                        new ChoiceContent(firstCorrectId, "A", true),
+                        new ChoiceContent(secondCorrectId, "E", true),
+                        new ChoiceContent(multiWrongId, "B", false)
                     ]),
-                new QuestionDraft(
+                new QuestionContent(
                     openId,
                     "Capital of France?",
                     QuestionType.OpenText,
@@ -599,8 +599,8 @@ public sealed class QuizTakingServiceTests
                     [])
             ]));
 
-        var draft = await drafts.GetById(id);
-        return (taking, draft.Code, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId);
+        var content = await quizService.GetById(id);
+        return (taking, content.Code, id, singleId, multiId, openId, correctId, firstCorrectId, secondCorrectId, wrongId);
     }
 
     private static async Task<(
@@ -614,35 +614,35 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
         var thirdId = Guid.NewGuid();
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "Layers",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Put the steps in order.",
                     QuestionType.Order,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstId, "Select the sky", false),
-                        new ChoiceDraft(secondId, "Choose the sky layer", false),
-                        new ChoiceDraft(thirdId, "Choose Invert", false)
+                        new ChoiceContent(firstId, "Select the sky", false),
+                        new ChoiceContent(secondId, "Choose the sky layer", false),
+                        new ChoiceContent(thirdId, "Choose Invert", false)
                     ])
             ]));
 
-        var draft = await drafts.GetById(id);
-        return (taking, draft.Code, id, questionId, firstId, secondId, thirdId);
+        var content = await quizService.GetById(id);
+        return (taking, content.Code, id, questionId, firstId, secondId, thirdId);
     }
 
     private static async Task<(
@@ -656,34 +656,34 @@ public sealed class QuizTakingServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var taking = CreateTaking(repository);
-        var id = await drafts.Create();
+        var id = await quizService.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
         var thirdId = Guid.NewGuid();
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             id,
             "Biology",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Match each term to its meaning.",
                     QuestionType.Matching,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
-                        new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
-                        new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                        new ChoiceContent(firstId, "photosynthesis", false, "plants make food from light"),
+                        new ChoiceContent(secondId, "respiration", false, "cells release energy"),
+                        new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
                     ])
             ]));
 
-        var draft = await drafts.GetById(id);
-        return (taking, draft.Code, id, questionId, firstId, secondId, thirdId);
+        var content = await quizService.GetById(id);
+        return (taking, content.Code, id, questionId, firstId, secondId, thirdId);
     }
 }

@@ -2,22 +2,22 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-internal static class QuestionDraftClipboard
+internal static class QuestionClipboard
 {
     /// <summary>Max prompt characters shown in clipboard preview before truncation.</summary>
     internal const int PreviewMaxLength = 40;
 
-    public static QuestionDraft CloneWithNewIds(QuestionDraft source)
+    public static QuestionContent CloneWithNewIds(QuestionContent source)
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        return new QuestionDraft(
+        return new QuestionContent(
             Guid.NewGuid(),
             source.Prompt ?? string.Empty,
             source.Type,
             source.AcceptedAnswer ?? string.Empty,
             source.Choices
-                .Select(choice => new ChoiceDraft(
+                .Select(choice => new ChoiceContent(
                     Guid.NewGuid(),
                     choice.Text ?? string.Empty,
                     choice.IsCorrect,
@@ -26,11 +26,11 @@ internal static class QuestionDraftClipboard
             source.Points);
     }
 
-    public static string FormatPreview(QuestionDraft draft)
+    public static string FormatPreview(QuestionContent content)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(content);
 
-        var prompt = (draft.Prompt ?? string.Empty).ReplaceLineEndings(" ").Trim();
+        var prompt = (content.Prompt ?? string.Empty).ReplaceLineEndings(" ").Trim();
         if (prompt.Length == 0)
         {
             return "без формулировки";

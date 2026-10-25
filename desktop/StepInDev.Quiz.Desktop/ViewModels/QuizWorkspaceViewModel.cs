@@ -22,7 +22,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     private bool _suppressTreePaneWidthSave;
     private readonly DebounceGate _treePaneWidthSave = new();
     private QuizEditorViewModel? _selectedEditor;
-    private QuestionDraft? _copiedQuestion;
+    private QuestionContent? _copiedQuestion;
 
     public QuizWorkspaceViewModel(MainViewModel shell)
     {
@@ -32,22 +32,22 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     public QuizAttemptsPanelViewModel AttemptsPanel { get; }
 
-    public QuizEditHistory GetOrCreateEditHistory(QuizDraft draft)
+    public QuizEditHistory GetOrCreateEditHistory(QuizContent content)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(content);
 
-        if (_editHistories.TryGetValue(draft.Id, out var existing))
+        if (_editHistories.TryGetValue(content.Id, out var existing))
         {
-            if (!QuizEditHistory.SameContent(existing.Tip, draft))
+            if (!QuizEditHistory.SameEditableContent(existing.Tip, content))
             {
-                existing.ResetTo(draft);
+                existing.ResetTo(content);
             }
 
             return existing;
         }
 
-        var history = new QuizEditHistory(draft);
-        _editHistories[draft.Id] = history;
+        var history = new QuizEditHistory(content);
+        _editHistories[content.Id] = history;
         return history;
     }
 
@@ -65,14 +65,14 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     public string CopiedQuestionPreview { get; private set; } = string.Empty;
 
-    public QuestionDraft? CopiedQuestion => _copiedQuestion;
+    public QuestionContent? CopiedQuestion => _copiedQuestion;
 
-    public void SetCopiedQuestion(QuestionDraft draft)
+    public void SetCopiedQuestion(QuestionContent content)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(content);
 
-        _copiedQuestion = draft;
-        CopiedQuestionPreview = QuestionDraftClipboard.FormatPreview(draft);
+        _copiedQuestion = content;
+        CopiedQuestionPreview = QuestionClipboard.FormatPreview(content);
         OnPropertyChanged(nameof(HasCopiedQuestion));
         OnPropertyChanged(nameof(CopiedQuestionPreview));
         SelectedEditor?.NotifyPasteAvailabilityChanged();
@@ -293,8 +293,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
 
     private async Task OpenQuizAsync(Guid quizId)
     {
-        var draft = await _shell.UseDraftServiceAsync(service => service.GetById(quizId));
-        SelectedEditor = new QuizEditorViewModel(_shell, this, draft);
+        var content = await _shell.UseQuizServiceAsync(service => service.GetById(quizId));
+        SelectedEditor = new QuizEditorViewModel(_shell, this, content);
     }
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
@@ -409,7 +409,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             var folderId = ResolveTargetFolderId();
-            var id = await _shell.UseDraftServiceAsync(service => service.Create(folderId));
+            var id = await _shell.UseQuizServiceAsync(service => service.Create(folderId));
             ShowQuestionsTab();
             await RebuildTreeAsync(selectQuizId: id);
             await OpenQuizAsync(id);
@@ -508,7 +508,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             var historyQuizIds = CollectDeletedQuizIds(folderIds, quizIds);
             foreach (var quizId in quizIds)
             {
-                await _shell.UseDraftServiceAsync(service => service.Delete(quizId));
+                await _shell.UseQuizServiceAsync(service => service.Delete(quizId));
             }
 
             foreach (var folderId in folderIds)
@@ -646,7 +646,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         try
         {
             await EnsureCurrentSavedAsync();
-            await _shell.UseDraftServiceAsync(service => service.MoveToFolder(quizId, folderId));
+            await _shell.UseQuizServiceAsync(service => service.MoveToFolder(quizId, folderId));
             await RebuildTreeAsync(selectQuizId: quizId);
             if (SelectedEditor?.Id != quizId)
             {
@@ -885,7 +885,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             .ToDictionary(folder => folder.Id, folder => folder.IsExpanded);
 
         var folders = await _shell.UseFolderServiceAsync(service => service.List());
-        var quizzes = await _shell.UseDraftServiceAsync(service => service.ListLibrary());
+        var quizzes = await _shell.UseQuizServiceAsync(service => service.ListLibrary());
 
         var folderNodes = folders
             .OrderBy(folder => folder.Name, QuizTitleComparer)

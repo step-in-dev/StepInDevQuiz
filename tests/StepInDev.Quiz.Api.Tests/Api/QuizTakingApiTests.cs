@@ -98,9 +98,9 @@ public sealed class QuizTakingApiTests
             QuestionType.Matching,
             string.Empty,
             [
-                new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
-                new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
-                new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                new ChoiceContent(firstId, "photosynthesis", false, "plants make food from light"),
+                new ChoiceContent(secondId, "respiration", false, "cells release energy"),
+                new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
         await SetTakingOverride(id, collectStudentInfo: false);
@@ -134,9 +134,9 @@ public sealed class QuizTakingApiTests
             QuestionType.Matching,
             string.Empty,
             [
-                new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
-                new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
-                new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                new ChoiceContent(firstId, "photosynthesis", false, "plants make food from light"),
+                new ChoiceContent(secondId, "respiration", false, "cells release energy"),
+                new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
         await SetTakingOverride(id, collectStudentInfo: false);
@@ -443,11 +443,11 @@ public sealed class QuizTakingApiTests
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
-        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
         var quiz = await repository.GetByCode(code);
         Assert.That(quiz, Is.Not.Null);
-        var draft = await drafts.GetById(quiz!.Id);
-        await drafts.Save(draft with
+        var content = await quizService.GetById(quiz!.Id);
+        await quizService.Save(content with
         {
             OverrideTakingSettings = true,
             CollectStudentInfo = collectStudentInfo,
@@ -486,8 +486,8 @@ public sealed class QuizTakingApiTests
             QuestionType.SingleChoice,
             string.Empty,
             [
-                new ChoiceDraft(correctId, "4", true),
-                new ChoiceDraft(otherId, "5", false)
+                new ChoiceContent(correctId, "4", true),
+                new ChoiceContent(otherId, "5", false)
             ],
             questionId);
 
@@ -499,30 +499,30 @@ public sealed class QuizTakingApiTests
         string prompt,
         QuestionType type,
         string acceptedAnswer,
-        IReadOnlyList<ChoiceDraft> choices,
+        IReadOnlyList<ChoiceContent> choices,
         Guid? questionId = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
-        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
-        var id = await drafts.Create();
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
+        var id = await quizService.Create();
         var now = DateTimeOffset.UtcNow;
-        var existing = await drafts.GetById(id);
-        await drafts.Save(new QuizDraft(
+        var existing = await quizService.GetById(id);
+        await quizService.Save(new QuizContent(
             id,
             title,
             existing.Code,
             now,
             now,
-            [new QuestionDraft(questionId ?? Guid.NewGuid(), prompt, type, acceptedAnswer, choices)]));
+            [new QuestionContent(questionId ?? Guid.NewGuid(), prompt, type, acceptedAnswer, choices)]));
         return existing.Code;
     }
 
     private async Task<string> CreateEmptyQuizCode()
     {
         await using var scope = _factory.Services.CreateAsyncScope();
-        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
-        var id = await drafts.Create();
-        return (await drafts.GetById(id)).Code;
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
+        var id = await quizService.Create();
+        return (await quizService.GetById(id)).Code;
     }
 
     private sealed record SeededQuiz(string Code, Guid QuestionId, Guid CorrectId);

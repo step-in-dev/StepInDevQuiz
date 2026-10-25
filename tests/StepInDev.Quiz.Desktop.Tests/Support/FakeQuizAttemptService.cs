@@ -17,10 +17,10 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     public Task? ListDelay { get; set; }
 
     /// <summary>
-    /// When set, quiz-level taking overrides are resolved from the latest saved draft
+    /// When set, quiz-level taking overrides are resolved from the latest saved quiz
     /// (mirrors persisted quiz settings for editor-save tests).
     /// </summary>
-    public FakeQuizDraftService? Drafts { get; set; }
+    public FakeQuizService? QuizService { get; set; }
 
     public int ListCallCount => Volatile.Read(ref _listCallCount);
 
@@ -37,15 +37,15 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         string code,
         CancellationToken cancellationToken = default)
     {
-        if (Drafts is not null)
+        if (QuizService is not null)
         {
-            var draft = Drafts.Drafts.Values.FirstOrDefault(item =>
+            var content = QuizService.Quizzes.Values.FirstOrDefault(item =>
                 string.Equals(item.Code, code, StringComparison.Ordinal));
-            if (draft is not null && draft.OverrideTakingSettings)
+            if (content is not null && content.OverrideTakingSettings)
             {
                 return Task.FromResult(new TakingSettingsResponse(
-                    draft.CollectStudentInfo,
-                    draft.TimeLimitMinutes));
+                    content.CollectStudentInfo,
+                    content.TimeLimitMinutes));
             }
         }
 
@@ -121,7 +121,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
             Guid.NewGuid(),
             fullName,
             QuizAttemptStatus.Opened,
-            openedAt ?? QuizDraftFixtures.CreatedAt,
+            openedAt ?? QuizContentFixtures.CreatedAt,
             SubmittedAt: null,
             Correct: null,
             Total: null);

@@ -12,9 +12,9 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryPushCheckpoint_WhenContentDiffers_PushesTipAndClearsRedo()
     {
-        var tip = Draft("A");
+        var tip = Content("A");
         var history = new QuizEditHistory(tip);
-        var next = Draft("B");
+        var next = Content("B");
 
         Assert.That(history.TryPushCheckpoint(next), Is.True);
         Assert.That(history.Tip.Title, Is.EqualTo("B"));
@@ -28,10 +28,10 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryPushCheckpoint_WhenContentSame_IsNoOp()
     {
-        var tip = Draft("A");
+        var tip = Content("A");
         var history = new QuizEditHistory(tip);
 
-        Assert.That(history.TryPushCheckpoint(Draft("A")), Is.False);
+        Assert.That(history.TryPushCheckpoint(Content("A")), Is.False);
         Assert.That(history.CanUndo, Is.False);
         Assert.That(history.CanRedo, Is.False);
     }
@@ -39,10 +39,10 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryUndo_RestoresPreviousAndEnablesRedo()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        history.TryPushCheckpoint(Draft("B"));
+        var history = new QuizEditHistory(Content("A"));
+        history.TryPushCheckpoint(Content("B"));
 
-        var restored = history.TryUndo(Draft("B"));
+        var restored = history.TryUndo(Content("B"));
 
         Assert.That(restored!.Title, Is.EqualTo("A"));
         Assert.That(history.Tip.Title, Is.EqualTo("A"));
@@ -53,11 +53,11 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryRedo_RestoresNextAndEnablesUndo()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        history.TryPushCheckpoint(Draft("B"));
-        history.TryUndo(Draft("B"));
+        var history = new QuizEditHistory(Content("A"));
+        history.TryPushCheckpoint(Content("B"));
+        history.TryUndo(Content("B"));
 
-        var restored = history.TryRedo(Draft("A"));
+        var restored = history.TryRedo(Content("A"));
 
         Assert.That(restored!.Title, Is.EqualTo("B"));
         Assert.That(history.Tip.Title, Is.EqualTo("B"));
@@ -68,30 +68,30 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryPushCheckpoint_AfterUndo_ClearsRedo()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        history.TryPushCheckpoint(Draft("B"));
-        history.TryUndo(Draft("B"));
+        var history = new QuizEditHistory(Content("A"));
+        history.TryPushCheckpoint(Content("B"));
+        history.TryUndo(Content("B"));
 
         Assert.That(history.CanRedo, Is.True);
 
-        history.TryPushCheckpoint(Draft("C"));
+        history.TryPushCheckpoint(Content("C"));
 
         Assert.That(history.CanRedo, Is.False);
-        Assert.That(history.TryRedo(Draft("C")), Is.Null);
+        Assert.That(history.TryRedo(Content("C")), Is.Null);
         Assert.That(history.Tip.Title, Is.EqualTo("C"));
     }
 
     [Test]
     public void TryPushCheckpoint_BeyondCap_DropsOldest()
     {
-        var history = new QuizEditHistory(Draft("0"));
+        var history = new QuizEditHistory(Content("0"));
         for (var i = 1; i <= QuizEditHistory.MaxStackDepth + 1; i++)
         {
-            history.TryPushCheckpoint(Draft(i.ToString(CultureInfo.InvariantCulture)));
+            history.TryPushCheckpoint(Content(i.ToString(CultureInfo.InvariantCulture)));
         }
 
         var titles = new List<string>();
-        var current = Draft((QuizEditHistory.MaxStackDepth + 1).ToString(CultureInfo.InvariantCulture));
+        var current = Content((QuizEditHistory.MaxStackDepth + 1).ToString(CultureInfo.InvariantCulture));
         while (history.CanUndo)
         {
             var previous = history.TryUndo(current);
@@ -108,27 +108,27 @@ public sealed class QuizEditHistoryTests
     [Test]
     public void TryUndo_WhenEmpty_ReturnsNull()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        Assert.That(history.TryUndo(Draft("A")), Is.Null);
+        var history = new QuizEditHistory(Content("A"));
+        Assert.That(history.TryUndo(Content("A")), Is.Null);
         Assert.That(history.CanUndo, Is.False);
     }
 
     [Test]
     public void TryRedo_WhenEmpty_ReturnsNull()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        Assert.That(history.TryRedo(Draft("A")), Is.Null);
+        var history = new QuizEditHistory(Content("A"));
+        Assert.That(history.TryRedo(Content("A")), Is.Null);
         Assert.That(history.CanRedo, Is.False);
     }
 
     [Test]
     public void ResetTo_ClearsStacksAndSetsTip()
     {
-        var history = new QuizEditHistory(Draft("A"));
-        history.TryPushCheckpoint(Draft("B"));
-        history.TryUndo(Draft("B"));
+        var history = new QuizEditHistory(Content("A"));
+        history.TryPushCheckpoint(Content("B"));
+        history.TryUndo(Content("B"));
 
-        history.ResetTo(Draft("Z"));
+        history.ResetTo(Content("Z"));
 
         Assert.That(history.Tip.Title, Is.EqualTo("Z"));
         Assert.That(history.CanUndo, Is.False);
@@ -136,44 +136,44 @@ public sealed class QuizEditHistoryTests
     }
 
     [Test]
-    public void SameContent_IgnoresTimestamps()
+    public void SameEditableContent_IgnoresTimestamps()
     {
-        var left = Draft("A", CreatedAt);
-        var right = Draft("A", CreatedAt.AddHours(1));
+        var left = Content("A", CreatedAt);
+        var right = Content("A", CreatedAt.AddHours(1));
 
-        Assert.That(QuizEditHistory.SameContent(left, right), Is.True);
+        Assert.That(QuizEditHistory.SameEditableContent(left, right), Is.True);
     }
 
     [Test]
-    public void SameContent_IgnoresTakingSettings()
+    public void SameEditableContent_IgnoresTakingSettings()
     {
-        var left = Draft("A") with
+        var left = Content("A") with
         {
             OverrideTakingSettings = false,
             CollectStudentInfo = true,
             TimeLimitMinutes = 10,
         };
-        var right = Draft("A") with
+        var right = Content("A") with
         {
             OverrideTakingSettings = true,
             CollectStudentInfo = false,
             TimeLimitMinutes = 20,
         };
 
-        Assert.That(QuizEditHistory.SameContent(left, right), Is.True);
+        Assert.That(QuizEditHistory.SameEditableContent(left, right), Is.True);
     }
 
     [Test]
     public void TryPushCheckpoint_WhenOnlyTakingSettingsDiffer_IsNoOp()
     {
-        var tip = Draft("A") with
+        var tip = Content("A") with
         {
             OverrideTakingSettings = false,
             CollectStudentInfo = true,
             TimeLimitMinutes = 10,
         };
         var history = new QuizEditHistory(tip);
-        var next = Draft("A") with
+        var next = Content("A") with
         {
             OverrideTakingSettings = true,
             CollectStudentInfo = false,
@@ -185,9 +185,9 @@ public sealed class QuizEditHistoryTests
         Assert.That(history.CanRedo, Is.False);
     }
 
-    private static QuizDraft Draft(string title, DateTimeOffset? updatedAt = null)
+    private static QuizContent Content(string title, DateTimeOffset? updatedAt = null)
     {
         var stamp = updatedAt ?? CreatedAt;
-        return new QuizDraft(QuizId, title, "AAAA2B", CreatedAt, stamp, []);
+        return new QuizContent(QuizId, title, "AAAA2B", CreatedAt, stamp, []);
     }
 }

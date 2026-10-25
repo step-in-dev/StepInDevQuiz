@@ -42,14 +42,14 @@ public partial class ChoiceEditorViewModel : ViewModelBase
         return new ChoiceEditorViewModel(question, Guid.NewGuid(), string.Empty, false, string.Empty);
     }
 
-    public static ChoiceEditorViewModel FromDraft(QuestionEditorViewModel question, ChoiceDraft draft)
+    public static ChoiceEditorViewModel FromContent(QuestionEditorViewModel question, ChoiceContent content)
     {
-        return new ChoiceEditorViewModel(question, draft.Id, draft.Text, draft.IsCorrect, draft.Match);
+        return new ChoiceEditorViewModel(question, content.Id, content.Text, content.IsCorrect, content.Match);
     }
 
-    public ChoiceDraft ToDraft()
+    public ChoiceContent ToContent()
     {
-        return new ChoiceDraft(Id, Text ?? string.Empty, IsCorrect, Match ?? string.Empty);
+        return new ChoiceContent(Id, Text ?? string.Empty, IsCorrect, Match ?? string.Empty);
     }
 
     internal void NotifyRadioGroupNameChanged()

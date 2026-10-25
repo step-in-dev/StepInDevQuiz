@@ -1,7 +1,7 @@
 namespace StepInDev.Quiz.Desktop;
 
 /// <summary>
-/// Thrown after a quiz draft save failure has already been reported
+/// Thrown after a quiz save failure has already been reported
 /// (editor save indicator and, when needed, an error toast).
 /// </summary>
 public sealed class QuizSaveException : Exception

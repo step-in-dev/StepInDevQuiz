@@ -29,32 +29,32 @@ public partial class QuizEditorViewModel : ViewModelBase
     private bool _saveFailureNotified;
     private int _editVersion;
 
-    public QuizEditorViewModel(MainViewModel shell, QuizWorkspaceViewModel workspace, QuizDraft draft)
+    public QuizEditorViewModel(MainViewModel shell, QuizWorkspaceViewModel workspace, QuizContent content)
     {
         _shell = shell;
         _workspace = workspace;
-        _id = draft.Id;
-        _createdAt = draft.CreatedAt;
-        _updatedAt = draft.UpdatedAt;
+        _id = content.Id;
+        _createdAt = content.CreatedAt;
+        _updatedAt = content.UpdatedAt;
         _suppressEditNotifications = true;
-        Title = draft.Title;
-        Code = draft.Code;
-        OverrideTakingSettings = draft.OverrideTakingSettings;
-        CollectStudentInfo = draft.CollectStudentInfo;
-        HasTimeLimit = draft.TimeLimitMinutes is not null;
-        TimeLimitMinutes = draft.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+        Title = content.Title;
+        Code = content.Code;
+        OverrideTakingSettings = content.OverrideTakingSettings;
+        CollectStudentInfo = content.CollectStudentInfo;
+        HasTimeLimit = content.TimeLimitMinutes is not null;
+        TimeLimitMinutes = content.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
 
-        foreach (var question in draft.Questions)
+        foreach (var question in content.Questions)
         {
-            Questions.Add(QuestionEditorViewModel.FromDraft(this, question));
+            Questions.Add(QuestionEditorViewModel.FromContent(this, question));
         }
 
         RefreshDisplayNumbers();
         RefreshReadiness();
-        _history = _workspace.GetOrCreateEditHistory(ToDraft());
+        _history = _workspace.GetOrCreateEditHistory(ToContent());
         _suppressEditNotifications = false;
         RefreshHistoryCommands();
     }
@@ -219,7 +219,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void RefreshReadiness()
     {
-        ReadinessIssues = QuizDraftReadiness.Evaluate(ToDraft());
+        ReadinessIssues = QuizContentReadiness.Evaluate(ToContent());
         var byId = ReadinessIssues
             .Where(issue => issue.QuestionId is not null)
             .GroupBy(issue => issue.QuestionId!.Value)
@@ -271,7 +271,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void CommitHistoryCheckpoint()
     {
-        if (_history.TryPushCheckpoint(ToDraft()))
+        if (_history.TryPushCheckpoint(ToContent()))
         {
             RefreshHistoryCommands();
         }
@@ -287,7 +287,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void Undo()
     {
         CommitHistoryCheckpoint();
-        var current = ToDraft();
+        var current = ToContent();
         var previous = _history.TryUndo(current);
         if (previous is null)
         {
@@ -296,17 +296,17 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         EnsureQuestionsTabSelected();
-        ApplyDraft(previous);
+        ApplyContent(previous);
         RefreshHistoryCommands();
     }
 
     private bool CanUndo() =>
-        _history.CanUndo || !QuizEditHistory.SameContent(ToDraft(), _history.Tip);
+        _history.CanUndo || !QuizEditHistory.SameEditableContent(ToContent(), _history.Tip);
 
     [RelayCommand(CanExecute = nameof(CanRedo))]
     private void Redo()
     {
-        if (!QuizEditHistory.SameContent(ToDraft(), _history.Tip))
+        if (!QuizEditHistory.SameEditableContent(ToContent(), _history.Tip))
         {
             // Pending edits branch the history; committing them clears redo.
             CommitHistoryCheckpoint();
@@ -314,7 +314,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
-        var current = ToDraft();
+        var current = ToContent();
         var next = _history.TryRedo(current);
         if (next is null)
         {
@@ -323,25 +323,25 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         EnsureQuestionsTabSelected();
-        ApplyDraft(next);
+        ApplyContent(next);
         RefreshHistoryCommands();
     }
 
     private bool CanRedo() =>
-        _history.CanRedo && QuizEditHistory.SameContent(ToDraft(), _history.Tip);
+        _history.CanRedo && QuizEditHistory.SameEditableContent(ToContent(), _history.Tip);
 
-    private void ApplyDraft(QuizDraft draft)
+    private void ApplyContent(QuizContent content)
     {
         _suppressEditNotifications = true;
         try
         {
-            Title = draft.Title;
-            _updatedAt = draft.UpdatedAt;
+            Title = content.Title;
+            _updatedAt = content.UpdatedAt;
             // Taking settings stay as edited; they are outside undo/redo.
             Questions.Clear();
-            foreach (var question in draft.Questions)
+            foreach (var question in content.Questions)
             {
-                Questions.Add(QuestionEditorViewModel.FromDraft(this, question));
+                Questions.Add(QuestionEditorViewModel.FromContent(this, question));
             }
 
             RefreshDisplayNumbers();
@@ -383,14 +383,14 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
-        _workspace.SetCopiedQuestion(question.ToDraft());
+        _workspace.SetCopiedQuestion(question.ToContent());
         _workspace.NotifySuccess($"Скопирован вопрос {question.DisplayNumber}");
     }
 
     [RelayCommand(CanExecute = nameof(CanPasteQuestion))]
     private void PasteQuestion()
     {
-        if (_workspace.CopiedQuestion is not QuestionDraft copied)
+        if (_workspace.CopiedQuestion is not QuestionContent copied)
         {
             return;
         }
@@ -408,15 +408,15 @@ public partial class QuizEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(PasteTooltip));
     }
 
-    private void AppendClonedQuestion(QuestionDraft source)
+    private void AppendClonedQuestion(QuestionContent source)
     {
         if (!CanAddQuestion)
         {
             return;
         }
 
-        var cloned = QuestionDraftClipboard.CloneWithNewIds(source);
-        Questions.Add(QuestionEditorViewModel.FromDraft(this, cloned));
+        var cloned = QuestionClipboard.CloneWithNewIds(source);
+        Questions.Add(QuestionEditorViewModel.FromContent(this, cloned));
         RefreshDisplayNumbers();
         NotifyQuestionAddabilityChanged();
         NotifyEdited();
@@ -599,7 +599,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         try
         {
             await SaveQuietAsync();
-            var code = await _shell.UseDraftServiceAsync(service => service.RegenerateCode(_id));
+            var code = await _shell.UseQuizServiceAsync(service => service.RegenerateCode(_id));
             Code = code;
             _workspace.NotifySuccess("Код обновлён");
         }
@@ -644,21 +644,21 @@ public partial class QuizEditorViewModel : ViewModelBase
             : null;
     }
 
-    public QuizDraft ToDraft()
+    public QuizContent ToContent()
     {
-        return new QuizDraft(
+        return new QuizContent(
             _id,
             Title ?? string.Empty,
             Code ?? string.Empty,
             _createdAt,
             _updatedAt,
-            Questions.Select(question => question.ToDraft()).ToList(),
+            Questions.Select(question => question.ToContent()).ToList(),
             OverrideTakingSettings,
             CollectStudentInfo,
-            ResolveDraftTimeLimitMinutes());
+            ResolveContentTimeLimitMinutes());
     }
 
-    private int? ResolveDraftTimeLimitMinutes()
+    private int? ResolveContentTimeLimitMinutes()
     {
         if (!HasTimeLimit)
         {
@@ -707,8 +707,8 @@ public partial class QuizEditorViewModel : ViewModelBase
     private async Task PersistNowAsync(CancellationToken cancellationToken)
     {
         var editVersion = _editVersion;
-        var draft = ToDraft();
-        await _shell.UseDraftServiceAsync(service => service.Save(draft, cancellationToken));
+        var content = ToContent();
+        await _shell.UseQuizServiceAsync(service => service.Save(content, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         if (editVersion == _editVersion)
         {

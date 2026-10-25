@@ -10,10 +10,10 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public void SetCopiedQuestion_EmptyPrompt_UsesFallbackPreview()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
-        var draft = QuizDraftFixtures.SingleChoiceQuestion(prompt: "   ");
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        var content = QuizContentFixtures.SingleChoiceQuestion(prompt: "   ");
 
-        host.Workspace.SetCopiedQuestion(draft);
+        host.Workspace.SetCopiedQuestion(content);
 
         Assert.That(host.Workspace.HasCopiedQuestion, Is.True);
         Assert.That(host.Workspace.CopiedQuestionPreview, Is.EqualTo("без формулировки"));
@@ -22,10 +22,10 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public void SetCopiedQuestion_ShortPrompt_WrapsInGuillemets()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
-        var draft = QuizDraftFixtures.SingleChoiceQuestion(prompt: "Short");
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        var content = QuizContentFixtures.SingleChoiceQuestion(prompt: "Short");
 
-        host.Workspace.SetCopiedQuestion(draft);
+        host.Workspace.SetCopiedQuestion(content);
 
         Assert.That(host.Workspace.CopiedQuestionPreview, Is.EqualTo("«Short»"));
     }
@@ -33,20 +33,20 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public void SetCopiedQuestion_LongPrompt_TruncatesPreview()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
-        var prompt = new string('x', QuestionDraftClipboard.PreviewMaxLength + 10);
-        var draft = QuizDraftFixtures.SingleChoiceQuestion(prompt: prompt);
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        var prompt = new string('x', QuestionClipboard.PreviewMaxLength + 10);
+        var content = QuizContentFixtures.SingleChoiceQuestion(prompt: prompt);
 
-        host.Workspace.SetCopiedQuestion(draft);
+        host.Workspace.SetCopiedQuestion(content);
 
-        var expectedBody = new string('x', QuestionDraftClipboard.PreviewMaxLength - 1);
+        var expectedBody = new string('x', QuestionClipboard.PreviewMaxLength - 1);
         Assert.That(host.Workspace.CopiedQuestionPreview, Is.EqualTo($"«{expectedBody}…»"));
     }
 
     [Test]
     public void SwitchingExistingQuiz_PreservesResultsTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("A"));
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("A"));
         host.Workspace.IsResultsTabSelected = true;
         var tabChanged = 0;
         host.Workspace.PropertyChanged += (_, e) =>
@@ -60,7 +60,7 @@ public sealed class QuizWorkspaceViewModelTests
         var second = new QuizEditorViewModel(
             host.Shell,
             host.Workspace,
-            QuizDraftFixtures.EmptyQuiz("B"));
+            QuizContentFixtures.EmptyQuiz("B"));
         host.Workspace.AttachEditorForTests(second);
 
         Assert.That(host.Workspace.IsResultsTabSelected, Is.True);
@@ -71,7 +71,7 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public async Task NewQuiz_WhileOnResultsTab_SwitchesToQuestionsTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         host.Workspace.IsResultsTabSelected = true;
 
         await host.Workspace.NewQuizCommand.ExecuteAsync(null);
@@ -85,7 +85,7 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public async Task NewQuiz_AfterStaleDeletedFolderSelection_CreatesAtRoot()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
         host.Workspace.SetSelectedNodes([staleFolder]);
         host.Workspace.SelectedNode = null;
@@ -102,9 +102,9 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public async Task NewQuiz_WhenSaveFails_ToastsErrorOnce()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
-        host.Drafts.FailNextSaveCount = 1;
-        host.Drafts.SaveFailureMessage = "Диск недоступен";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        host.QuizService.FailNextSaveCount = 1;
+        host.QuizService.SaveFailureMessage = "Диск недоступен";
         host.Editor.Title = "Dirty before create";
 
         await host.Workspace.NewQuizCommand.ExecuteAsync(null);
@@ -117,7 +117,7 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public void ResolveTargetFolderId_IgnoresSelectedNodesNotInTree()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
         host.Workspace.SetSelectedNodes([staleFolder]);
 
@@ -127,7 +127,7 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public void ResolveTargetFolderId_UsesFolderStillPresentInTree()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var folder = new FolderNodeViewModel(Guid.NewGuid(), "Папка");
         host.Workspace.TreeRoots.Add(folder);
         host.Workspace.SetSelectedNodes([folder]);
@@ -138,10 +138,10 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public async Task TitleChange_ReordersRootQuizLaterAmongSiblings()
     {
-        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
-        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        var alpha = QuizContentFixtures.EmptyQuiz("Alpha");
+        var beta = QuizContentFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(alpha);
-        host.Drafts.Seed(beta);
+        host.QuizService.Seed(beta);
 
         await host.Workspace.LoadAsync();
 
@@ -154,10 +154,10 @@ public sealed class QuizWorkspaceViewModelTests
     [Test]
     public async Task TitleChange_ReordersRootQuizEarlierAmongSiblings()
     {
-        var zebra = QuizDraftFixtures.EmptyQuiz("Zebra");
-        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        var zebra = QuizContentFixtures.EmptyQuiz("Zebra");
+        var beta = QuizContentFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(zebra);
-        host.Drafts.Seed(beta);
+        host.QuizService.Seed(beta);
 
         await host.Workspace.LoadAsync();
 
@@ -171,11 +171,11 @@ public sealed class QuizWorkspaceViewModelTests
     public async Task TitleChange_ReordersRootQuizAfterFolders()
     {
         var folderId = Guid.NewGuid();
-        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
-        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        var alpha = QuizContentFixtures.EmptyQuiz("Alpha");
+        var beta = QuizContentFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(alpha);
-        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizDraftFixtures.CreatedAt));
-        host.Drafts.Seed(beta);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizContentFixtures.CreatedAt));
+        host.QuizService.Seed(beta);
 
         await host.Workspace.LoadAsync();
 
@@ -193,12 +193,12 @@ public sealed class QuizWorkspaceViewModelTests
     public async Task TitleChange_ReordersQuizInsideFolder()
     {
         var folderId = Guid.NewGuid();
-        var alpha = QuizDraftFixtures.EmptyQuiz("Alpha");
-        var beta = QuizDraftFixtures.EmptyQuiz("Beta");
+        var alpha = QuizContentFixtures.EmptyQuiz("Alpha");
+        var beta = QuizContentFixtures.EmptyQuiz("Beta");
         using var host = new EditorTestHost(alpha);
-        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizDraftFixtures.CreatedAt));
-        host.Drafts.Seed(alpha, folderId);
-        host.Drafts.Seed(beta, folderId);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizContentFixtures.CreatedAt));
+        host.QuizService.Seed(alpha, folderId);
+        host.QuizService.Seed(beta, folderId);
 
         await host.Workspace.LoadAsync();
 

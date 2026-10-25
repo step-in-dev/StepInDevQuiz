@@ -62,14 +62,14 @@ public sealed class QuizFolderServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var folderId = await folders.Create("Algebra");
-        await drafts.Create(folderId);
-        var rootQuizId = await drafts.Create();
+        await quizService.Create(folderId);
+        var rootQuizId = await quizService.Create();
 
         await folders.Delete(folderId);
 
-        var library = await drafts.ListLibrary();
+        var library = await quizService.ListLibrary();
         var folderList = await folders.List();
         Assert.That(folderList, Is.Empty);
         Assert.That(library, Has.Count.EqualTo(1));

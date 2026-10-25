@@ -373,14 +373,14 @@ public partial class MainViewModel : ViewModelBase
         using var scope = CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
-        var drafts = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
 
         var settings = await settingsStore.Load(cancellationToken);
         var generated = await generation.Generate(request, settings, toolProgress, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var id = await drafts.Create(folderId, cancellationToken);
-        var existing = await drafts.GetById(id, cancellationToken);
-        await drafts.Save(existing with
+        var id = await quizService.Create(folderId, cancellationToken);
+        var existing = await quizService.GetById(id, cancellationToken);
+        await quizService.Save(existing with
         {
             Title = generated.Title,
             Questions = generated.Questions
@@ -394,20 +394,20 @@ public partial class MainViewModel : ViewModelBase
         await SelectQuizInWorkspaceAsync(id);
     }
 
-    public async Task<T> UseDraftServiceAsync<T>(Func<IQuizDraftService, Task<T>> action)
+    public async Task<T> UseQuizServiceAsync<T>(Func<IQuizService, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
         using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizDraftService>();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizService>();
         return await action(service);
     }
 
-    public Task UseDraftServiceAsync(Func<IQuizDraftService, Task> action)
+    public Task UseQuizServiceAsync(Func<IQuizService, Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        return UseDraftServiceAsync(async service =>
+        return UseQuizServiceAsync(async service =>
         {
             await action(service);
             return 0;
@@ -1000,7 +1000,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Test seam (pair with <see cref="QuizWorkspaceViewModel.AttachEditorForTests"/>):
-    /// attach a DI container so draft/folder/UI preference helpers work without BootstrapAsync.
+    /// attach a DI container so quiz/folder/UI preference helpers work without BootstrapAsync.
     /// </summary>
     internal void AttachServicesForTests(IServiceProvider services)
     {

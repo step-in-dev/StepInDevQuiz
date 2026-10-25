@@ -617,14 +617,14 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         var take = Math.Min(document.Questions.Count, questionCount);
-        var questions = new List<QuestionDraft>(take);
+        var questions = new List<QuestionContent>(take);
         var droppedLongOpenText = 0;
         for (var index = 0; index < take; index++)
         {
-            var draft = ToQuestionDraft(document.Questions[index], index, assignPoints);
-            if (draft is not null)
+            var content = ToQuestion(document.Questions[index], index, assignPoints);
+            if (content is not null)
             {
-                questions.Add(draft);
+                questions.Add(content);
             }
             else
             {
@@ -648,7 +648,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return new GeneratedQuiz(title, questions.OrderBy(question => question.Points).ToList());
     }
 
-    private static QuestionDraft? ToQuestionDraft(
+    private static QuestionContent? ToQuestion(
         GeneratedQuestionDocument question,
         int index,
         bool assignPoints)
@@ -671,12 +671,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             case QuestionType.SingleChoice:
             case QuestionType.MultipleChoice:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionDraft(
+                return new QuestionContent(
                     Guid.NewGuid(),
                     prompt,
                     type,
                     string.Empty,
-                    ToChoiceDrafts(choices, type, index),
+                    ToChoices(choices, type, index),
                     points);
             case QuestionType.OpenText:
                 if (choices.Count > 0)
@@ -694,24 +694,24 @@ public sealed class QuizGenerationService : IQuizGenerationService
                     return null;
                 }
 
-                return new QuestionDraft(Guid.NewGuid(), prompt, type, normalized, [], points);
+                return new QuestionContent(Guid.NewGuid(), prompt, type, normalized, [], points);
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionDraft(
+                return new QuestionContent(
                     Guid.NewGuid(),
                     prompt,
                     type,
                     string.Empty,
-                    ToOrderStepDrafts(choices, index),
+                    ToOrderSteps(choices, index),
                     points);
             case QuestionType.Matching:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionDraft(
+                return new QuestionContent(
                     Guid.NewGuid(),
                     prompt,
                     type,
                     string.Empty,
-                    ToMatchingPairDrafts(choices, index),
+                    ToMatchingPairs(choices, index),
                     points);
             default:
                 throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{question.Type}».");
@@ -749,7 +749,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         };
     }
 
-    private static List<ChoiceDraft> ToChoiceDrafts(
+    private static List<ChoiceContent> ToChoices(
         IReadOnlyList<GeneratedChoiceDocument> choices,
         QuestionType type,
         int index)
@@ -766,7 +766,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
         }
 
-        var drafts = new List<ChoiceDraft>(choices.Count);
+        var quizService = new List<ChoiceContent>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var correctCount = 0;
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
@@ -787,7 +787,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 correctCount++;
             }
 
-            drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
+            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
         }
 
         if (type == QuestionType.SingleChoice && correctCount != 1)
@@ -800,10 +800,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException($"У вопроса {index + 1} должен быть хотя бы один верный вариант.");
         }
 
-        return drafts;
+        return quizService;
     }
 
-    private static List<ChoiceDraft> ToOrderStepDrafts(
+    private static List<ChoiceContent> ToOrderSteps(
         IReadOnlyList<GeneratedChoiceDocument> choices,
         int index)
     {
@@ -813,7 +813,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} шагов.");
         }
 
-        var drafts = new List<ChoiceDraft>(choices.Count);
+        var quizService = new List<ChoiceContent>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
@@ -828,13 +828,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
             }
 
-            drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, false));
+            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, false));
         }
 
-        return drafts;
+        return quizService;
     }
 
-    private static List<ChoiceDraft> ToMatchingPairDrafts(
+    private static List<ChoiceContent> ToMatchingPairs(
         IReadOnlyList<GeneratedChoiceDocument> choices,
         int index)
     {
@@ -844,7 +844,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedMatchingPairCount} пар.");
         }
 
-        var drafts = new List<ChoiceDraft>(choices.Count);
+        var quizService = new List<ChoiceContent>(choices.Count);
         var seenTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenMeanings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
@@ -871,10 +871,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 throw new QuizGenerationException($"У вопроса {index + 1} повторяются значения.");
             }
 
-            drafts.Add(new ChoiceDraft(Guid.NewGuid(), text, false, match));
+            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, false, match));
         }
 
-        return drafts;
+        return quizService;
     }
 
     private static void EnsureEmptyAcceptedAnswer(string acceptedAnswer, int index)

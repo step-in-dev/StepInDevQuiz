@@ -2,56 +2,56 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests.Support;
 
-internal sealed class FakeQuizDraftService : IQuizDraftService
+internal sealed class FakeQuizService : IQuizService
 {
-    private readonly Dictionary<Guid, QuizDraft> _drafts = [];
+    private readonly Dictionary<Guid, QuizContent> _quizzes = [];
 
-    public IReadOnlyDictionary<Guid, QuizDraft> Drafts => _drafts;
+    public IReadOnlyDictionary<Guid, QuizContent> Quizzes => _quizzes;
 
     public int SaveCallCount { get; private set; }
 
-    public QuizDraft? LastSaved { get; private set; }
+    public QuizContent? LastSaved { get; private set; }
 
-    public void Seed(QuizDraft draft)
+    public void Seed(QuizContent content)
     {
-        ArgumentNullException.ThrowIfNull(draft);
-        _drafts[draft.Id] = draft;
+        ArgumentNullException.ThrowIfNull(content);
+        _quizzes[content.Id] = content;
     }
 
     public Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
     {
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        _drafts[id] = new QuizDraft(id, "Новый квиз", "AAAA2B", now, now, []);
+        _quizzes[id] = new QuizContent(id, "Новый квиз", "AAAA2B", now, now, []);
         return Task.FromResult(id);
     }
 
-    public Task Save(QuizDraft draft, CancellationToken cancellationToken = default)
+    public Task Save(QuizContent content, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(content);
         cancellationToken.ThrowIfCancellationRequested();
         SaveCallCount++;
-        LastSaved = draft;
-        _drafts[draft.Id] = draft;
+        LastSaved = content;
+        _quizzes[content.Id] = content;
         return Task.CompletedTask;
     }
 
-    public Task<QuizDraft> GetById(Guid id, CancellationToken cancellationToken = default)
+    public Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_drafts.TryGetValue(id, out var draft))
+        if (!_quizzes.TryGetValue(id, out var content))
         {
             throw new KeyNotFoundException($"Quiz {id} was not found.");
         }
 
-        return Task.FromResult(draft);
+        return Task.FromResult(content);
     }
 
     public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<QuizSummary> list = _drafts.Values
-            .Select(draft => new QuizSummary(draft.Id, draft.Title, draft.UpdatedAt))
+        IReadOnlyList<QuizSummary> list = _quizzes.Values
+            .Select(content => new QuizSummary(content.Id, content.Title, content.UpdatedAt))
             .ToList();
         return Task.FromResult(list);
     }
@@ -59,8 +59,8 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
     public Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<QuizLibraryEntry> list = _drafts.Values
-            .Select(draft => new QuizLibraryEntry(draft.Id, draft.Title, draft.UpdatedAt, FolderId: null))
+        IReadOnlyList<QuizLibraryEntry> list = _quizzes.Values
+            .Select(content => new QuizLibraryEntry(content.Id, content.Title, content.UpdatedAt, FolderId: null))
             .ToList();
         return Task.FromResult(list);
     }
@@ -74,13 +74,13 @@ internal sealed class FakeQuizDraftService : IQuizDraftService
     public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_drafts.TryGetValue(id, out var draft))
+        if (!_quizzes.TryGetValue(id, out var content))
         {
             throw new KeyNotFoundException($"Quiz {id} was not found.");
         }
 
         var code = StepInDev.Quiz.Domain.Quizzes.QuizCode.Generate();
-        _drafts[id] = draft with { Code = code };
+        _quizzes[id] = content with { Code = code };
         return Task.FromResult(code);
     }
 }

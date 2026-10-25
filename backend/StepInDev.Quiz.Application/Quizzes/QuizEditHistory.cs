@@ -4,25 +4,25 @@ public sealed class QuizEditHistory
 {
     public const int MaxStackDepth = 50;
 
-    private readonly List<QuizDraft> _undo = [];
-    private readonly List<QuizDraft> _redo = [];
+    private readonly List<QuizContent> _undo = [];
+    private readonly List<QuizContent> _redo = [];
 
-    public QuizEditHistory(QuizDraft tip)
+    public QuizEditHistory(QuizContent tip)
     {
         Tip = tip ?? throw new ArgumentNullException(nameof(tip));
     }
 
-    public QuizDraft Tip { get; private set; }
+    public QuizContent Tip { get; private set; }
 
     public bool CanUndo => _undo.Count > 0;
 
     public bool CanRedo => _redo.Count > 0;
 
-    public bool TryPushCheckpoint(QuizDraft current)
+    public bool TryPushCheckpoint(QuizContent current)
     {
         ArgumentNullException.ThrowIfNull(current);
 
-        if (SameContent(current, Tip))
+        if (SameEditableContent(current, Tip))
         {
             return false;
         }
@@ -33,7 +33,7 @@ public sealed class QuizEditHistory
         return true;
     }
 
-    public QuizDraft? TryUndo(QuizDraft current)
+    public QuizContent? TryUndo(QuizContent current)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -48,7 +48,7 @@ public sealed class QuizEditHistory
         return previous;
     }
 
-    public QuizDraft? TryRedo(QuizDraft current)
+    public QuizContent? TryRedo(QuizContent current)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -63,7 +63,7 @@ public sealed class QuizEditHistory
         return next;
     }
 
-    public void ResetTo(QuizDraft tip)
+    public void ResetTo(QuizContent tip)
     {
         ArgumentNullException.ThrowIfNull(tip);
         Tip = tip;
@@ -77,7 +77,7 @@ public sealed class QuizEditHistory
         _redo.Clear();
     }
 
-    public static bool SameContent(QuizDraft left, QuizDraft right)
+    public static bool SameEditableContent(QuizContent left, QuizContent right)
     {
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
@@ -104,7 +104,7 @@ public sealed class QuizEditHistory
         return true;
     }
 
-    private static bool SameQuestion(QuestionDraft left, QuestionDraft right)
+    private static bool SameQuestion(QuestionContent left, QuestionContent right)
     {
         if (left.Id != right.Id
             || left.Prompt != right.Prompt
@@ -129,20 +129,20 @@ public sealed class QuizEditHistory
         return true;
     }
 
-    private static void PushCapped(List<QuizDraft> stack, QuizDraft draft)
+    private static void PushCapped(List<QuizContent> stack, QuizContent content)
     {
-        stack.Add(draft);
+        stack.Add(content);
         if (stack.Count > MaxStackDepth)
         {
             stack.RemoveAt(0);
         }
     }
 
-    private static QuizDraft Pop(List<QuizDraft> stack)
+    private static QuizContent Pop(List<QuizContent> stack)
     {
         var index = stack.Count - 1;
-        var draft = stack[index];
+        var content = stack[index];
         stack.RemoveAt(index);
-        return draft;
+        return content;
     }
 }

@@ -26,7 +26,7 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();
         services.AddScoped<IQuizAttemptRepository, EfQuizAttemptRepository>();
-        services.AddScoped<IQuizDraftService, QuizDraftService>();
+        services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
         services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();

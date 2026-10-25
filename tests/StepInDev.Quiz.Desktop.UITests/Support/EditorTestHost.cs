@@ -8,15 +8,15 @@ internal sealed class EditorTestHost : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public EditorTestHost(QuizDraft? draft = null)
+    public EditorTestHost(QuizContent? seed = null)
     {
-        Drafts = new FakeQuizDraftService();
-        var seed = draft ?? QuizDraftFixtures.SingleChoiceQuiz();
-        Drafts.Seed(seed);
-        Draft = seed;
+        QuizService = new FakeQuizService();
+        var content = seed ?? QuizContentFixtures.SingleChoiceQuiz();
+        QuizService.Seed(content);
+        Seed = content;
 
         var services = new ServiceCollection();
-        services.AddScoped<IQuizDraftService>(_ => Drafts);
+        services.AddScoped<IQuizService>(_ => QuizService);
         services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
         _provider = services.BuildServiceProvider();
 
@@ -24,13 +24,13 @@ internal sealed class EditorTestHost : IDisposable
         Shell.AttachServicesForTests(_provider);
 
         Workspace = new QuizWorkspaceViewModel(Shell);
-        Editor = new QuizEditorViewModel(Shell, Workspace, seed);
+        Editor = new QuizEditorViewModel(Shell, Workspace, content);
         Workspace.AttachEditorForTests(Editor);
     }
 
-    public FakeQuizDraftService Drafts { get; }
+    public FakeQuizService QuizService { get; }
 
-    public QuizDraft Draft { get; }
+    public QuizContent Seed { get; }
 
     public MainViewModel Shell { get; }
 

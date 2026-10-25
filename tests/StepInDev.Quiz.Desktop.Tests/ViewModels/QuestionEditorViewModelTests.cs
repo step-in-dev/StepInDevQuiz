@@ -11,7 +11,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void CreateNew_StartsAsSingleChoiceWithTwoChoices()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
 
         var question = QuestionEditorViewModel.CreateNew(host.Editor);
 
@@ -22,55 +22,55 @@ public sealed class QuestionEditorViewModelTests
     }
 
     [Test]
-    public void ToDraft_PreservesPoints()
+    public void ToContent_PreservesPoints()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var question = QuestionEditorViewModel.CreateNew(host.Editor);
         question.Points = 5;
 
-        var draft = question.ToDraft();
+        var content = question.ToContent();
 
-        Assert.That(draft.Points, Is.EqualTo(5));
+        Assert.That(content.Points, Is.EqualTo(5));
     }
 
     [Test]
-    public void ToDraft_AfterClearedPoints_KeepsLastCommittedValue()
+    public void ToContent_AfterClearedPoints_KeepsLastCommittedValue()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var question = QuestionEditorViewModel.CreateNew(host.Editor);
         question.Points = 4;
         question.Points = null;
 
-        var draft = question.ToDraft();
+        var content = question.ToContent();
 
-        Assert.That(draft.Points, Is.EqualTo(4));
+        Assert.That(content.Points, Is.EqualTo(4));
         Assert.That(question.Points, Is.Null);
     }
 
     [Test]
-    public void FromDraft_MultipleChoice_KeepsAllCorrectAnswers()
+    public void FromContent_MultipleChoice_KeepsAllCorrectAnswers()
     {
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             Guid.NewGuid(),
             "Multi",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Which print True?",
                     QuestionType.MultipleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "abc == abc", true),
-                        new ChoiceDraft(Guid.NewGuid(), "lo in Hello", true),
-                        new ChoiceDraft(Guid.NewGuid(), "xyz in Hello", false),
-                        new ChoiceDraft(Guid.NewGuid(), "abc > xyz", false)
+                        new ChoiceContent(Guid.NewGuid(), "abc == abc", true),
+                        new ChoiceContent(Guid.NewGuid(), "lo in Hello", true),
+                        new ChoiceContent(Guid.NewGuid(), "xyz in Hello", false),
+                        new ChoiceContent(Guid.NewGuid(), "abc > xyz", false)
                     ])
             ]);
 
-        using var host = new EditorTestHost(draft);
+        using var host = new EditorTestHost(content);
         var question = host.Editor.Questions[0];
 
         Assert.That(question.Type, Is.EqualTo(QuestionType.MultipleChoice));
@@ -80,7 +80,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void Type_OpenText_ClearsChoices()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
 
         question.Type = QuestionType.OpenText;
@@ -93,7 +93,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void Type_Order_EnsuresAtLeastThreeSteps()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
         Assert.That(question.Choices, Has.Count.EqualTo(2));
 
@@ -108,16 +108,16 @@ public sealed class QuestionEditorViewModelTests
     public void Type_Matching_ClampsPairCountAndCanAdd()
     {
         var choices = Enumerable.Range(0, QuizLimits.MaxMatchingPairs + 1)
-            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
             .ToList();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             Guid.NewGuid(),
             "Matching",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Match",
                     QuestionType.MultipleChoice,
@@ -125,7 +125,7 @@ public sealed class QuestionEditorViewModelTests
                     choices)
             ]);
 
-        using var host = new EditorTestHost(draft);
+        using var host = new EditorTestHost(content);
         var question = host.Editor.Questions[0];
 
         question.Type = QuestionType.Matching;
@@ -144,7 +144,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void Type_Matching_FromFewerChoices_PadsToThree()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
 
         question.Type = QuestionType.Matching;
@@ -158,16 +158,16 @@ public sealed class QuestionEditorViewModelTests
     public void Type_MatchingAtCap_ToSingleChoice_ReenablesAddChoice()
     {
         var choices = Enumerable.Range(0, QuizLimits.MaxMatchingPairs)
-            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"T{i}", false, $"M{i}"))
             .ToList();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             Guid.NewGuid(),
             "Matching",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Match",
                     QuestionType.Matching,
@@ -175,7 +175,7 @@ public sealed class QuestionEditorViewModelTests
                     choices)
             ]);
 
-        using var host = new EditorTestHost(draft);
+        using var host = new EditorTestHost(content);
         var question = host.Editor.Questions[0];
 
         Assert.That(question.CanAddChoice, Is.False);
@@ -190,7 +190,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void AddChoice_StopsAtMaxChoicesPerQuestion()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
 
         while (question.Choices.Count < QuizLimits.MaxChoicesPerQuestion)
@@ -208,7 +208,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void Type_SingleChoice_CollapsesMultipleCorrectMarks()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
         question.Type = QuestionType.MultipleChoice;
         question.Choices[0].IsCorrect = true;
@@ -224,7 +224,7 @@ public sealed class QuestionEditorViewModelTests
     [Test]
     public void PromptChange_MarksEditorDirty()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         host.Editor.Questions[0].Prompt = "Updated prompt";
 

@@ -8,17 +8,17 @@ internal sealed class EditorTestHost : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public EditorTestHost(QuizDraft? draft = null)
+    public EditorTestHost(QuizContent? seed = null)
     {
-        Drafts = new FakeQuizDraftService();
+        QuizService = new FakeQuizService();
         Folders = new FakeQuizFolderService();
         UiPreferences = new FakeUiPreferencesStore();
-        var seed = draft ?? QuizDraftFixtures.SingleChoiceQuiz();
-        Drafts.Seed(seed);
-        Draft = seed;
+        var content = seed ?? QuizContentFixtures.SingleChoiceQuiz();
+        QuizService.Seed(content);
+        Seed = content;
 
         var services = new ServiceCollection();
-        services.AddScoped<IQuizDraftService>(_ => Drafts);
+        services.AddScoped<IQuizService>(_ => QuizService);
         services.AddScoped<IQuizFolderService>(_ => Folders);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
         _provider = services.BuildServiceProvider();
@@ -29,17 +29,17 @@ internal sealed class EditorTestHost : IDisposable
         Shell.Notifier = Notifier;
 
         Workspace = new QuizWorkspaceViewModel(Shell);
-        Editor = new QuizEditorViewModel(Shell, Workspace, seed);
+        Editor = new QuizEditorViewModel(Shell, Workspace, content);
         Workspace.AttachEditorForTests(Editor);
     }
 
-    public FakeQuizDraftService Drafts { get; }
+    public FakeQuizService QuizService { get; }
 
     public FakeQuizFolderService Folders { get; }
 
     public FakeUiPreferencesStore UiPreferences { get; }
 
-    public QuizDraft Draft { get; }
+    public QuizContent Seed { get; }
 
     public MainViewModel Shell { get; }
 

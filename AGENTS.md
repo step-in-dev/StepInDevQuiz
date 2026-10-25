@@ -11,12 +11,12 @@
 
 Prefer these over inventing architecture. Details live in code.
 
-## Draft integrity vs. quiz readiness
+## Save integrity vs. quiz readiness
 
 Two separate layers — do not mix them:
 
-- **Draft integrity** (`Quiz.EnsureIntegrity` in `backend/StepInDev.Quiz.Domain/Quizzes/Quiz.cs`) runs when saving a draft: non-empty GUIDs, max questions/choices, and valid field combinations per `QuestionType`. Incomplete drafts are valid to save.
-- **Quiz readiness** (`QuizReadiness` in `backend/StepInDev.Quiz.Domain/Quizzes/QuizReadiness.cs`) decides whether a saved quiz can be taken by students: non-empty prompts, required choice/pair counts, selected correct answers, and so on. Do not put readiness rules into draft save validation.
+- **Save integrity** (`Quiz.EnsureIntegrity` in `backend/StepInDev.Quiz.Domain/Quizzes/Quiz.cs`) runs when saving a quiz: non-empty GUIDs, max questions/choices, and valid field combinations per `QuestionType`. Incomplete quizzes are valid to save.
+- **Quiz readiness** (`QuizReadiness` in `backend/StepInDev.Quiz.Domain/Quizzes/QuizReadiness.cs`) decides whether a saved quiz can be taken by students: non-empty prompts, required choice/pair counts, selected correct answers, and so on. Do not put readiness rules into save validation.
 
 ## Student player and .NET contract sync
 

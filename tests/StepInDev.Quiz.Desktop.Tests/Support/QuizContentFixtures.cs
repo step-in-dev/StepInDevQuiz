@@ -3,17 +3,17 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.Support;
 
-internal static class QuizDraftFixtures
+internal static class QuizContentFixtures
 {
     public static readonly DateTimeOffset CreatedAt = new(2026, 3, 1, 8, 0, 0, TimeSpan.Zero);
 
-    public static QuizDraft EmptyQuiz(string title = "Untitled")
+    public static QuizContent EmptyQuiz(string title = "Untitled")
     {
         var id = Guid.NewGuid();
-        return new QuizDraft(id, title, "AAAA2B", CreatedAt, CreatedAt, []);
+        return new QuizContent(id, title, "AAAA2B", CreatedAt, CreatedAt, []);
     }
 
-    public static QuizDraft SingleChoiceQuiz(
+    public static QuizContent SingleChoiceQuiz(
         string title = "Ready quiz",
         string prompt = "Pick one",
         bool markCorrect = true)
@@ -21,32 +21,32 @@ internal static class QuizDraftFixtures
         var questionId = Guid.NewGuid();
         var choices = new[]
         {
-            new ChoiceDraft(Guid.NewGuid(), "A", markCorrect),
-            new ChoiceDraft(Guid.NewGuid(), "B", false)
+            new ChoiceContent(Guid.NewGuid(), "A", markCorrect),
+            new ChoiceContent(Guid.NewGuid(), "B", false)
         };
 
-        return new QuizDraft(
+        return new QuizContent(
             Guid.NewGuid(),
             title,
             "AAAA2B",
             CreatedAt,
             CreatedAt,
-            [new QuestionDraft(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
+            [new QuestionContent(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
     }
 
-    public static QuestionDraft SingleChoiceQuestion(
+    public static QuestionContent SingleChoiceQuestion(
         string prompt = "Pick one",
         bool firstCorrect = true,
         bool secondCorrect = false)
     {
-        return new QuestionDraft(
+        return new QuestionContent(
             Guid.NewGuid(),
             prompt,
             QuestionType.SingleChoice,
             string.Empty,
             [
-                new ChoiceDraft(Guid.NewGuid(), "A", firstCorrect),
-                new ChoiceDraft(Guid.NewGuid(), "B", secondCorrect)
+                new ChoiceContent(Guid.NewGuid(), "A", firstCorrect),
+                new ChoiceContent(Guid.NewGuid(), "B", secondCorrect)
             ]);
     }
 

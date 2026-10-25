@@ -30,7 +30,7 @@ public sealed record QuizGenerationRequest(
     string? MaterialsFolderPath = null,
     bool AssignPoints = true);
 
-public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionDraft> Questions);
+public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionContent> Questions);
 
 public interface IQuizGenerationService
 {

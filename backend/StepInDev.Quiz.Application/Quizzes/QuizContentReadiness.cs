@@ -2,14 +2,14 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public static class QuizDraftReadiness
+public static class QuizContentReadiness
 {
-    public static IReadOnlyList<QuizIssue> Evaluate(QuizDraft draft)
+    public static IReadOnlyList<QuizIssue> Evaluate(QuizContent content)
     {
-        ArgumentNullException.ThrowIfNull(draft);
-        ArgumentNullException.ThrowIfNull(draft.Questions);
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(content.Questions);
 
-        var questions = draft.Questions
+        var questions = content.Questions
             .Select(question => Question.Create(
                 question.Id,
                 question.Prompt,
@@ -24,5 +24,5 @@ public static class QuizDraftReadiness
         return QuizReadiness.Evaluate(questions);
     }
 
-    public static bool IsReady(QuizDraft draft) => Evaluate(draft).Count == 0;
+    public static bool IsReady(QuizContent content) => Evaluate(content).Count == 0;
 }

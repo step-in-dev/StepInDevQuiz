@@ -21,7 +21,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         string prompt,
         QuestionType type,
         string acceptedAnswer,
-        IReadOnlyList<ChoiceDraft> choices,
+        IReadOnlyList<ChoiceContent> choices,
         int points = QuizLimits.DefaultQuestionPoints)
     {
         _isConstructing = true;
@@ -180,26 +180,26 @@ public partial class QuestionEditorViewModel : ViewModelBase
         return question;
     }
 
-    public static QuestionEditorViewModel FromDraft(QuizEditorViewModel editor, QuestionDraft draft)
+    public static QuestionEditorViewModel FromContent(QuizEditorViewModel editor, QuestionContent content)
     {
         return new QuestionEditorViewModel(
             editor,
-            draft.Id,
-            draft.Prompt,
-            draft.Type,
-            draft.AcceptedAnswer,
-            draft.Choices,
-            draft.Points);
+            content.Id,
+            content.Prompt,
+            content.Type,
+            content.AcceptedAnswer,
+            content.Choices,
+            content.Points);
     }
 
-    public QuestionDraft ToDraft()
+    public QuestionContent ToContent()
     {
-        return new QuestionDraft(
+        return new QuestionContent(
             Id,
             Prompt ?? string.Empty,
             Type,
             AcceptedAnswer ?? string.Empty,
-            Choices.Select(choice => choice.ToDraft()).ToList(),
+            Choices.Select(choice => choice.ToContent()).ToList(),
             _committedPoints);
     }
 
@@ -405,11 +405,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
         AddChoiceCommand.NotifyCanExecuteChanged();
     }
 
-    private void AddChoices(IReadOnlyList<ChoiceDraft> choices)
+    private void AddChoices(IReadOnlyList<ChoiceContent> choices)
     {
         foreach (var choice in choices)
         {
-            Choices.Add(ChoiceEditorViewModel.FromDraft(this, choice));
+            Choices.Add(ChoiceEditorViewModel.FromContent(this, choice));
         }
     }
 

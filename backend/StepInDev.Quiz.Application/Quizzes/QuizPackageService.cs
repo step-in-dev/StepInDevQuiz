@@ -212,27 +212,27 @@ public sealed class QuizPackageService : IQuizPackageService
             question.Points);
     }
 
-    private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? drafts)
+    private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? quizService)
     {
-        if (drafts is null || drafts.Count == 0)
+        if (quizService is null || quizService.Count == 0)
         {
             return [];
         }
 
-        return drafts
-            .Select(draft => Question.Create(
+        return quizService
+            .Select(content => Question.Create(
                 Guid.NewGuid(),
-                draft.Prompt ?? string.Empty,
-                draft.Type,
-                draft.AcceptedAnswer ?? string.Empty,
-                (draft.Choices ?? [])
+                content.Prompt ?? string.Empty,
+                content.Type,
+                content.AcceptedAnswer ?? string.Empty,
+                (content.Choices ?? [])
                     .Select(choice => Choice.Create(
                         Guid.NewGuid(),
                         choice.Text ?? string.Empty,
                         choice.IsCorrect,
                         choice.Match ?? string.Empty))
                     .ToList(),
-                QuizLimits.NormalizeQuestionPoints(draft.Points)))
+                QuizLimits.NormalizeQuestionPoints(content.Points)))
             .ToList();
     }
 

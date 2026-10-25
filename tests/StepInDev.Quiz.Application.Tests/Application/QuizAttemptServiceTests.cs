@@ -18,42 +18,42 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
         var wrongId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Arithmetic",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "2+2?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(correctId, "4", true),
-                        new ChoiceDraft(wrongId, "5", false)
+                        new ChoiceContent(correctId, "4", true),
+                        new ChoiceContent(wrongId, "5", false)
                     ])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var created = await attemptService.CreateAttempt(
-            draft.Code,
+            content.Code,
             new CreateAttemptRequest("Иван Иванов"));
 
-        var document = await taking.GetStudentDocument(draft.Code, created.AttemptId);
+        var document = await taking.GetStudentDocument(content.Code, created.AttemptId);
         Assert.That(document.Title, Is.EqualTo("Arithmetic"));
 
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, [correctId], null)],
                 created.AttemptId));
@@ -84,28 +84,28 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var tooLong = new string('А', QuizAttemptLimits.FullNameMaxLength + 1);
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
-            attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest(tooLong)));
+            attemptService.CreateAttempt(content.Code, new CreateAttemptRequest(tooLong)));
 
         var atLimit = new string('А', QuizAttemptLimits.FullNameMaxLength);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest(atLimit));
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest(atLimit));
         Assert.That(created.AttemptId, Is.Not.EqualTo(Guid.Empty));
     }
 
@@ -117,32 +117,32 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var tooLong = new string('x', QuizAttemptLimits.AnswerTextMaxLength + 1);
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission([new SubmittedAnswer(questionId, null, tooLong)])));
 
         var atLimit = new string('x', QuizAttemptLimits.AnswerTextMaxLength);
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission([new SubmittedAnswer(questionId, null, atLimit)]));
         Assert.That(grade.Correct, Is.EqualTo(0));
     }
@@ -156,31 +156,31 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         // Trimmed content fits the limit, but raw length does not — must reject (not persist padding).
         var padded = new string(' ', 1_000) + new string('x', QuizAttemptLimits.AnswerTextMaxLength);
         Assert.That(padded.Trim().Length, Is.EqualTo(QuizAttemptLimits.AnswerTextMaxLength));
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission(
                     [new SubmittedAnswer(questionId, null, padded)],
                     created.AttemptId)));
@@ -197,30 +197,30 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var answers = Enumerable
             .Range(0, QuizAttemptLimits.MaxQuestionsPerQuiz + 1)
             .Select(_ => new SubmittedAnswer(Guid.NewGuid(), null, "x"))
             .ToList();
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
-            taking.Grade(draft.Code, new QuizSubmission(answers)));
+            taking.Grade(content.Code, new QuizSubmission(answers)));
     }
 
     [Test]
@@ -231,32 +231,32 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Choice",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Pick?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(correctId, "A", true),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                        new ChoiceContent(correctId, "A", true),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
                     ])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var choiceIds = Enumerable
             .Range(0, QuizAttemptLimits.MaxChoicesPerQuestion + 1)
             .Select(_ => Guid.NewGuid())
@@ -264,7 +264,7 @@ public sealed class QuizAttemptServiceTests
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission([new SubmittedAnswer(questionId, choiceIds, null)])));
     }
 
@@ -276,23 +276,23 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var answers = Enumerable
             .Range(0, QuizAttemptLimits.MaxQuestionsPerQuiz)
             .Select(i => new SubmittedAnswer(
@@ -301,7 +301,7 @@ public sealed class QuizAttemptServiceTests
                 i == 0 ? "Paris" : "x"))
             .ToList();
 
-        var grade = await taking.Grade(draft.Code, new QuizSubmission(answers));
+        var grade = await taking.Grade(content.Code, new QuizSubmission(answers));
         Assert.That(grade.Correct, Is.EqualTo(1));
     }
 
@@ -313,32 +313,32 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Choice",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Pick?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(correctId, "A", true),
-                        new ChoiceDraft(Guid.NewGuid(), "B", false)
+                        new ChoiceContent(correctId, "A", true),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
                     ])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var choiceIds = Enumerable
             .Range(0, QuizAttemptLimits.MaxChoicesPerQuestion)
             .Select(i => i == 0 ? correctId : Guid.NewGuid())
@@ -346,7 +346,7 @@ public sealed class QuizAttemptServiceTests
 
         // Shape is accepted; grading still fails because single-choice expects exactly one id.
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission([new SubmittedAnswer(questionId, choiceIds, null)]));
         Assert.That(grade.Correct, Is.EqualTo(0));
     }
@@ -360,27 +360,27 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "  Paris  ")],
                 created.AttemptId));
@@ -399,27 +399,27 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "Paris")],
                 created.AttemptId,
@@ -442,28 +442,28 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission(
                     [new SubmittedAnswer(questionId, null, "Paris")],
                     created.AttemptId,
@@ -479,27 +479,27 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "Paris")],
                 created.AttemptId,
@@ -518,31 +518,31 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
         var submission = new QuizSubmission(
             [new SubmittedAnswer(questionId, null, "Paris")],
             created.AttemptId);
 
-        await taking.Grade(draft.Code, submission);
+        await taking.Grade(content.Code, submission);
 
-        Assert.ThrowsAsync<QuizAttemptConflictException>(() => taking.Grade(draft.Code, submission));
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() => taking.Grade(content.Code, submission));
     }
 
     [Test]
@@ -553,31 +553,31 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
+        var content = await quizService.GetById(quizId);
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]));
 
         Assert.That(grade.Correct, Is.EqualTo(1));
         Assert.That(await attempts.ListByQuizId(quizId), Is.Empty);
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
-            attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann")));
+            attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann")));
     }
 
     [Test]
@@ -588,30 +588,30 @@ public sealed class QuizAttemptServiceTests
         var attempts = new FakeQuizAttemptRepository();
         var takingPrefs = new FakeTakingPreferencesStore(
             new TakingPreferences(CollectStudentInfo: false));
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ],
             OverrideTakingSettings: true,
             CollectStudentInfo: true,
             TimeLimitMinutes: 12));
 
-        var draft = await drafts.GetById(quizId);
-        var settings = await attemptService.GetTakingSettings(draft.Code);
+        var content = await quizService.GetById(quizId);
+        var settings = await attemptService.GetTakingSettings(content.Code);
         Assert.That(settings.CollectStudentInfo, Is.True);
         Assert.That(settings.TimeLimitMinutes, Is.EqualTo(12));
 
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
         Assert.That(created.AttemptId, Is.Not.EqualTo(Guid.Empty));
     }
 
@@ -624,24 +624,24 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var first = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
-        var second = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Bob"));
+        var content = await quizService.GetById(quizId);
+        var first = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        var second = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Bob"));
 
         await attemptService.DeleteAttempt(first.AttemptId);
 
@@ -659,24 +659,24 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
-        await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Bob"));
+        var content = await quizService.GetById(quizId);
+        await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Bob"));
 
         await attemptService.DeleteByQuizId(quizId);
 
@@ -692,28 +692,28 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
         await attemptService.DeleteAttempt(created.AttemptId);
 
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "Paris")],
                 created.AttemptId,
@@ -729,7 +729,7 @@ public sealed class QuizAttemptServiceTests
 
         Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission(
                     [new SubmittedAnswer(questionId, null, "Paris")],
                     created.AttemptId,
@@ -745,24 +745,24 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
         await attemptService.DeleteAttempt(created.AttemptId);
 
         // Both submits observe a missing attempt (race before either insert commits).
@@ -772,10 +772,10 @@ public sealed class QuizAttemptServiceTests
             created.AttemptId,
             "Ann");
 
-        var grade = await taking.Grade(draft.Code, submission);
+        var grade = await taking.Grade(content.Code, submission);
         Assert.That(grade.Correct, Is.EqualTo(1));
 
-        Assert.ThrowsAsync<QuizAttemptConflictException>(() => taking.Grade(draft.Code, submission));
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() => taking.Grade(content.Code, submission));
     }
 
     [Test]
@@ -787,29 +787,29 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
         await attemptService.DeleteAttempt(created.AttemptId);
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
             taking.Grade(
-                draft.Code,
+                content.Code,
                 new QuizSubmission(
                     [new SubmittedAnswer(questionId, null, "Paris")],
                     created.AttemptId)));
@@ -824,29 +824,29 @@ public sealed class QuizAttemptServiceTests
         var takingPrefs = new FakeTakingPreferencesStore();
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
 
-        var drafts = new QuizDraftService(quizzes, time);
+        var quizService = new QuizService(quizzes, time);
         var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
         var taking = new QuizTakingService(quizzes, attemptService);
 
         var questionId = Guid.NewGuid();
-        var quizId = await drafts.Create();
-        await drafts.Save(new QuizDraft(
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
             quizId,
             "Open",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
             ]));
 
-        var draft = await drafts.GetById(quizId);
-        var created = await attemptService.CreateAttempt(draft.Code, new CreateAttemptRequest("Ann"));
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
 
         await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: false));
 
         var grade = await taking.Grade(
-            draft.Code,
+            content.Code,
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "Paris")],
                 created.AttemptId));

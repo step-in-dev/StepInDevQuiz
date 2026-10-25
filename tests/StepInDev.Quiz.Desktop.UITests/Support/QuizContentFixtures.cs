@@ -3,11 +3,11 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests.Support;
 
-internal static class QuizDraftFixtures
+internal static class QuizContentFixtures
 {
     public static readonly DateTimeOffset CreatedAt = new(2026, 3, 1, 8, 0, 0, TimeSpan.Zero);
 
-    public static QuizDraft SingleChoiceQuiz(
+    public static QuizContent SingleChoiceQuiz(
         string title = "Ready quiz",
         string prompt = "Pick one",
         bool markCorrect = true)
@@ -15,16 +15,16 @@ internal static class QuizDraftFixtures
         var questionId = Guid.NewGuid();
         var choices = new[]
         {
-            new ChoiceDraft(Guid.NewGuid(), "A", markCorrect),
-            new ChoiceDraft(Guid.NewGuid(), "B", false)
+            new ChoiceContent(Guid.NewGuid(), "A", markCorrect),
+            new ChoiceContent(Guid.NewGuid(), "B", false)
         };
 
-        return new QuizDraft(
+        return new QuizContent(
             Guid.NewGuid(),
             title,
             "AAAA2B",
             CreatedAt,
             CreatedAt,
-            [new QuestionDraft(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
+            [new QuestionContent(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
     }
 }

@@ -16,7 +16,7 @@ public sealed class QuestionFieldFocusTests
     public void UpOnFirstLine_WithSettingsMenu_KeepsFocusInPromptBox()
     {
         using var host = new EditorTestHost(
-            QuizDraftFixtures.SingleChoiceQuiz(prompt: "Первая строка\nВторая строка"));
+            QuizContentFixtures.SingleChoiceQuiz(prompt: "Первая строка\nВторая строка"));
 
         var settings = new MenuItem { Header = "Настройки" };
         settings.Items.Add(new MenuItem { Header = "Пункт" });

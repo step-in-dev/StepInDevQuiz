@@ -281,7 +281,7 @@ public sealed class GenerateQuizViewModelTests
             Preferences = new FakeGenerationPreferencesStore();
             var services = new ServiceCollection();
             services.AddScoped<IGenerationPreferencesStore>(_ => Preferences);
-            services.AddScoped<IQuizDraftService>(_ => new FakeQuizDraftService());
+            services.AddScoped<IQuizService>(_ => new FakeQuizService());
             services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
             _provider = services.BuildServiceProvider();
 

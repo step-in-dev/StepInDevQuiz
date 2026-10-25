@@ -27,46 +27,46 @@ public sealed class QuizPackageServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var source = new FakeQuizRepository();
-        var drafts = new QuizDraftService(source, time);
+        var quizService = new QuizService(source, time);
         var folders = new QuizFolderService(source, time);
         var package = new QuizPackageService(source, time);
 
         var algebraId = await folders.Create("Алгебра 7");
         var geometryId = await folders.Create("Геометрия 7");
-        var algebraQuizId = await drafts.Create(algebraId);
-        var geometryQuizId = await drafts.Create(geometryId);
-        var rootQuizId = await drafts.Create();
+        var algebraQuizId = await quizService.Create(algebraId);
+        var geometryQuizId = await quizService.Create(geometryId);
+        var rootQuizId = await quizService.Create();
 
         var algebraQuestionId = Guid.NewGuid();
         var algebraCorrectId = Guid.NewGuid();
         var algebraWrongId = Guid.NewGuid();
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             algebraQuizId,
             "Сложение",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     algebraQuestionId,
                     "2 + 2?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(algebraCorrectId, "4", true),
-                        new ChoiceDraft(algebraWrongId, "5", false)
+                        new ChoiceContent(algebraCorrectId, "4", true),
+                        new ChoiceContent(algebraWrongId, "5", false)
                     ],
                     4)
             ]));
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             geometryQuizId,
             "Углы",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Прямой угол",
                     QuestionType.OpenText,
@@ -74,22 +74,22 @@ public sealed class QuizPackageServiceTests
                     [])
             ]));
 
-        await drafts.Save(new QuizDraft(
+        await quizService.Save(new QuizContent(
             rootQuizId,
             "Корень",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Шаги",
                     QuestionType.Order,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "Один", false),
-                        new ChoiceDraft(Guid.NewGuid(), "Два", false),
-                        new ChoiceDraft(Guid.NewGuid(), "Три", false)
+                        new ChoiceContent(Guid.NewGuid(), "Один", false),
+                        new ChoiceContent(Guid.NewGuid(), "Два", false),
+                        new ChoiceContent(Guid.NewGuid(), "Три", false)
                     ])
             ]));
 
@@ -113,8 +113,8 @@ public sealed class QuizPackageServiceTests
         var targetFolders = await target.ListFolders();
         Assert.That(targetFolders.Select(folder => folder.Name), Is.EquivalentTo(AlgebraGeometryFolderNames));
 
-        var targetDrafts = new QuizDraftService(target, time);
-        var library = await targetDrafts.ListLibrary();
+        var targetQuizzes = new QuizService(target, time);
+        var library = await targetQuizzes.ListLibrary();
         Assert.That(library, Has.Count.EqualTo(3));
 
         var algebraFolder = targetFolders.Single(folder => folder.Name == "Алгебра 7");
@@ -127,7 +127,7 @@ public sealed class QuizPackageServiceTests
         Assert.That(geometryEntry.FolderId, Is.EqualTo(geometryFolder.Id));
         Assert.That(rootEntry.FolderId, Is.Null);
 
-        var algebraLoaded = await targetDrafts.GetById(algebraEntry.Id);
+        var algebraLoaded = await targetQuizzes.GetById(algebraEntry.Id);
         Assert.That(algebraLoaded.Questions, Has.Count.EqualTo(1));
         Assert.That(algebraLoaded.Questions[0].Id, Is.Not.EqualTo(algebraQuestionId));
         Assert.That(algebraLoaded.Questions[0].Prompt, Is.EqualTo("2 + 2?"));
@@ -136,7 +136,7 @@ public sealed class QuizPackageServiceTests
         Assert.That(algebraLoaded.Questions[0].Choices[0].IsCorrect, Is.True);
         Assert.That(algebraLoaded.Questions[0].Points, Is.EqualTo(4));
 
-        var geometryLoaded = await targetDrafts.GetById(geometryEntry.Id);
+        var geometryLoaded = await targetQuizzes.GetById(geometryEntry.Id);
         Assert.That(geometryLoaded.Questions[0].AcceptedAnswer, Is.EqualTo("90"));
         Assert.That(geometryLoaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
@@ -176,8 +176,8 @@ public sealed class QuizPackageServiceTests
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
-        var drafts = new QuizDraftService(repository, time);
-        var loaded = await drafts.GetById(imported.QuizIds[0]);
+        var quizService = new QuizService(repository, time);
+        var loaded = await quizService.GetById(imported.QuizIds[0]);
         Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
@@ -219,8 +219,8 @@ public sealed class QuizPackageServiceTests
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
-        var drafts = new QuizDraftService(repository, time);
-        var loaded = await drafts.GetById(imported.QuizIds[0]);
+        var quizService = new QuizService(repository, time);
+        var loaded = await quizService.GetById(imported.QuizIds[0]);
         Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 

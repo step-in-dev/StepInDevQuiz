@@ -39,7 +39,7 @@ public partial class TakingSettingsViewModel : ViewModelBase
         try
         {
             var preferences = await _shell.UseTakingPreferencesStoreAsync(store => store.Load());
-            ApplyDraft(preferences.Normalized());
+            ApplyPreferences(preferences.Normalized());
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -79,7 +79,7 @@ public partial class TakingSettingsViewModel : ViewModelBase
         }
     }
 
-    private void ApplyDraft(TakingPreferences preferences)
+    private void ApplyPreferences(TakingPreferences preferences)
     {
         CollectStudentInfo = preferences.CollectStudentInfo;
         ForwardOnly = preferences.ForwardOnly;

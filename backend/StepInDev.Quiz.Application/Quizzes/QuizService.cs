@@ -3,12 +3,12 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed class QuizDraftService : IQuizDraftService
+public sealed class QuizService : IQuizService
 {
     private readonly IQuizRepository _repository;
     private readonly TimeProvider _timeProvider;
 
-    public QuizDraftService(IQuizRepository repository, TimeProvider timeProvider)
+    public QuizService(IQuizRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
         _timeProvider = timeProvider;
@@ -27,29 +27,29 @@ public sealed class QuizDraftService : IQuizDraftService
         return quiz.Id;
     }
 
-    public async Task Save(QuizDraft draft, CancellationToken cancellationToken = default)
+    public async Task Save(QuizContent content, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentNullException.ThrowIfNull(content);
 
-        var quiz = await _repository.GetById(draft.Id, cancellationToken)
-            ?? throw new QuizNotFoundException(draft.Id);
+        var quiz = await _repository.GetById(content.Id, cancellationToken)
+            ?? throw new QuizNotFoundException(content.Id);
 
         var now = _timeProvider.GetUtcNow();
-        quiz.ReplaceContent(draft.Title, ToQuestions(draft.Questions), now);
+        quiz.ReplaceContent(content.Title, ToQuestions(content.Questions), now);
         quiz.SetTakingSettings(
-            draft.OverrideTakingSettings,
-            draft.CollectStudentInfo,
-            draft.TimeLimitMinutes,
+            content.OverrideTakingSettings,
+            content.CollectStudentInfo,
+            content.TimeLimitMinutes,
             now);
         await _repository.SaveChanges(cancellationToken);
     }
 
-    public async Task<QuizDraft> GetById(Guid id, CancellationToken cancellationToken = default)
+    public async Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         var quiz = await _repository.GetById(id, cancellationToken)
             ?? throw new QuizNotFoundException(id);
 
-        return ToDraft(quiz);
+        return ToContent(quiz);
     }
 
     public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)
@@ -103,43 +103,43 @@ public sealed class QuizDraftService : IQuizDraftService
         throw new InvalidOperationException("Не удалось подобрать уникальный код теста.");
     }
 
-    private static QuizDraft ToDraft(Domain.Quizzes.Quiz quiz)
+    private static QuizContent ToContent(Domain.Quizzes.Quiz quiz)
     {
-        return new QuizDraft(
+        return new QuizContent(
             quiz.Id,
             quiz.Title,
             quiz.Code,
             quiz.CreatedAt,
             quiz.UpdatedAt,
-            quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionDraft).ToList(),
+            quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionContent).ToList(),
             quiz.OverrideTakingSettings,
             quiz.CollectStudentInfo,
             quiz.TimeLimitMinutes);
     }
 
-    private static QuestionDraft ToQuestionDraft(Question question)
+    private static QuestionContent ToQuestionContent(Question question)
     {
-        return new QuestionDraft(
+        return new QuestionContent(
             question.Id,
             question.Prompt,
             question.Type,
             question.AcceptedAnswer,
-            question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceDraft(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
+            question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceContent(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
             question.Points);
     }
 
-    private static List<Question> ToQuestions(IReadOnlyList<QuestionDraft> drafts)
+    private static List<Question> ToQuestions(IReadOnlyList<QuestionContent> questions)
     {
-        ArgumentNullException.ThrowIfNull(drafts);
+        ArgumentNullException.ThrowIfNull(questions);
 
-        return drafts
-            .Select(draft => Question.Create(
-                draft.Id,
-                draft.Prompt,
-                draft.Type,
-                draft.AcceptedAnswer,
-                draft.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
-                draft.Points))
+        return questions
+            .Select(question => Question.Create(
+                question.Id,
+                question.Prompt,
+                question.Type,
+                question.AcceptedAnswer,
+                question.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
+                question.Points))
             .ToList();
     }
 }

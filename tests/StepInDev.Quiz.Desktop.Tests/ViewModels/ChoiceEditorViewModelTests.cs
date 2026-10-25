@@ -11,7 +11,7 @@ public sealed class ChoiceEditorViewModelTests
     [Test]
     public void SingleChoice_SelectingCorrect_ClearsOthers()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
         var first = question.Choices[0];
         var second = question.Choices[1];
@@ -29,7 +29,7 @@ public sealed class ChoiceEditorViewModelTests
     [Test]
     public void MultipleChoice_AllowsMultipleCorrect()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
         question.Type = QuestionType.MultipleChoice;
 
@@ -42,7 +42,7 @@ public sealed class ChoiceEditorViewModelTests
     [Test]
     public void Matching_UsesTermPlaceholder()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
         question.Type = QuestionType.Matching;
 

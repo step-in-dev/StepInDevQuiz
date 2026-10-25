@@ -6,7 +6,7 @@ using StepInDev.Quiz.Domain.Quizzes;
 namespace StepInDev.Quiz.Application.Tests.Application;
 
 [TestFixture]
-public sealed class QuizDraftServiceTests
+public sealed class QuizServiceTests
 {
     private static readonly string[] MatchingTerms =
     [
@@ -23,33 +23,33 @@ public sealed class QuizDraftServiceTests
     ];
 
     [Test]
-    public async Task Create_ThenList_ReturnsTheNewDraft()
+    public async Task Create_ThenList_ReturnsTheNewQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
 
         var id = await service.Create();
         var list = await service.List();
-        var draft = await service.GetById(id);
+        var content = await service.GetById(id);
 
         Assert.That(list, Has.Count.EqualTo(1));
         Assert.That(list[0].Id, Is.EqualTo(id));
         Assert.That(list[0].Title, Is.Empty);
         Assert.That(list[0].UpdatedAt, Is.EqualTo(time.UtcNow));
-        Assert.That(QuizCode.IsValid(draft.Code), Is.True);
+        Assert.That(QuizCode.IsValid(content.Code), Is.True);
     }
 
     [Test]
-    public async Task SaveAndGet_RoundTripEmptyDraft()
+    public async Task SaveAndGet_RoundTripEmptyQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         time.UtcNow = time.UtcNow.AddMinutes(10);
 
-        await service.Save(new QuizDraft(id, string.Empty, "AAAA2B", time.UtcNow, time.UtcNow, []));
+        await service.Save(new QuizContent(id, string.Empty, "AAAA2B", time.UtcNow, time.UtcNow, []));
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Title, Is.Empty);
@@ -62,30 +62,30 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
         var otherId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Arithmetic",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "What is 2 + 2?",
                     QuestionType.SingleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(correctId, "4", true),
-                        new ChoiceDraft(otherId, "5", false)
+                        new ChoiceContent(correctId, "4", true),
+                        new ChoiceContent(otherId, "5", false)
                     ])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Title, Is.EqualTo("Arithmetic"));
@@ -106,32 +106,32 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstCorrectId = Guid.NewGuid();
         var secondCorrectId = Guid.NewGuid();
         var otherId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Languages",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Which are vowels?",
                     QuestionType.MultipleChoice,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstCorrectId, "A", true),
-                        new ChoiceDraft(secondCorrectId, "E", true),
-                        new ChoiceDraft(otherId, "B", false)
+                        new ChoiceContent(firstCorrectId, "A", true),
+                        new ChoiceContent(secondCorrectId, "E", true),
+                        new ChoiceContent(otherId, "B", false)
                     ])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
@@ -147,17 +147,17 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Geography",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Capital of France?",
                     QuestionType.OpenText,
@@ -165,7 +165,7 @@ public sealed class QuizDraftServiceTests
                     [])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
@@ -179,32 +179,32 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
         var thirdId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Layers",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Put the steps in order.",
                     QuestionType.Order,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstId, "Select the sky", false),
-                        new ChoiceDraft(secondId, "Choose the sky layer", false),
-                        new ChoiceDraft(thirdId, "Choose Invert", false)
+                        new ChoiceContent(firstId, "Select the sky", false),
+                        new ChoiceContent(secondId, "Choose the sky layer", false),
+                        new ChoiceContent(thirdId, "Choose Invert", false)
                     ])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
@@ -219,32 +219,32 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
         var thirdId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Biology",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     questionId,
                     "Match each term to its meaning.",
                     QuestionType.Matching,
                     string.Empty,
                     [
-                        new ChoiceDraft(firstId, "photosynthesis", false, "plants make food from light"),
-                        new ChoiceDraft(secondId, "respiration", false, "cells release energy"),
-                        new ChoiceDraft(thirdId, "transpiration", false, "water leaves the plant")
+                        new ChoiceContent(firstId, "photosynthesis", false, "plants make food from light"),
+                        new ChoiceContent(secondId, "respiration", false, "cells release energy"),
+                        new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
                     ])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
@@ -261,16 +261,16 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "Writing",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     Guid.NewGuid(),
                     "Describe your day.",
                     QuestionType.OpenText,
@@ -278,7 +278,7 @@ public sealed class QuizDraftServiceTests
                     [])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
@@ -287,56 +287,56 @@ public sealed class QuizDraftServiceTests
     }
 
     [Test]
-    public async Task SaveAndGet_RoundTripIncompleteOrderAndMatchingDrafts()
+    public async Task SaveAndGet_RoundTripIncompleteOrderAndMatchingQuestions()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
         var id = await service.Create();
         var orderId = Guid.NewGuid();
         var matchingId = Guid.NewGuid();
-        var draft = new QuizDraft(
+        var content = new QuizContent(
             id,
             "WIP",
             "AAAA2B",
             time.UtcNow,
             time.UtcNow,
             [
-                new QuestionDraft(
+                new QuestionContent(
                     orderId,
                     "Order",
                     QuestionType.Order,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "First", false),
-                        new ChoiceDraft(Guid.NewGuid(), "Second", false)
+                        new ChoiceContent(Guid.NewGuid(), "First", false),
+                        new ChoiceContent(Guid.NewGuid(), "Second", false)
                     ]),
-                new QuestionDraft(
+                new QuestionContent(
                     matchingId,
                     "Match",
                     QuestionType.Matching,
                     string.Empty,
                     [
-                        new ChoiceDraft(Guid.NewGuid(), "term", false, "meaning"),
-                        new ChoiceDraft(Guid.NewGuid(), "other", false, string.Empty)
+                        new ChoiceContent(Guid.NewGuid(), "term", false, "meaning"),
+                        new ChoiceContent(Guid.NewGuid(), "other", false, string.Empty)
                     ])
             ]);
 
-        await service.Save(draft);
+        await service.Save(content);
         var loaded = await service.GetById(id);
 
         Assert.That(loaded.Questions, Has.Count.EqualTo(2));
         Assert.That(loaded.Questions[0].Choices, Has.Count.EqualTo(2));
         Assert.That(loaded.Questions[1].Choices, Has.Count.EqualTo(2));
         Assert.That(loaded.Questions[1].Choices[1].Match, Is.Empty);
-        Assert.That(QuizDraftReadiness.IsReady(loaded), Is.False);
+        Assert.That(QuizContentReadiness.IsReady(loaded), Is.False);
     }
 
     [Test]
     public async Task Delete_RemovesQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
-        var service = new QuizDraftService(new FakeQuizRepository(), time);
+        var service = new QuizService(new FakeQuizRepository(), time);
         var id = await service.Create();
 
         await service.Delete(id);
@@ -348,7 +348,7 @@ public sealed class QuizDraftServiceTests
     [Test]
     public void Delete_MissingId_Throws()
     {
-        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Delete(missingId));
@@ -359,7 +359,7 @@ public sealed class QuizDraftServiceTests
     [Test]
     public void GetById_MissingId_Throws()
     {
-        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.GetById(missingId));
@@ -370,11 +370,11 @@ public sealed class QuizDraftServiceTests
     [Test]
     public void Save_MissingId_Throws()
     {
-        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
-        var draft = new QuizDraft(missingId, "Gone", "AAAA2B", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []);
+        var content = new QuizContent(missingId, "Gone", "AAAA2B", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []);
 
-        var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Save(draft));
+        var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Save(content));
 
         Assert.That(ex!.QuizId, Is.EqualTo(missingId));
     }
@@ -384,7 +384,7 @@ public sealed class QuizDraftServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizDraftService(repository, time);
+        var service = new QuizService(repository, time);
 
         var olderId = await service.Create();
         time.UtcNow = time.UtcNow.AddHours(1);
@@ -401,11 +401,11 @@ public sealed class QuizDraftServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var folderId = await folders.Create("Algebra");
 
-        var quizId = await drafts.Create(folderId);
-        var library = await drafts.ListLibrary();
+        var quizId = await quizService.Create(folderId);
+        var library = await quizService.ListLibrary();
 
         Assert.That(library, Has.Count.EqualTo(1));
         Assert.That(library[0].Id, Is.EqualTo(quizId));
@@ -418,25 +418,25 @@ public sealed class QuizDraftServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
-        var drafts = new QuizDraftService(repository, time);
+        var quizService = new QuizService(repository, time);
         var folderId = await folders.Create("Geometry");
-        var quizId = await drafts.Create();
+        var quizId = await quizService.Create();
 
         time.UtcNow = time.UtcNow.AddMinutes(5);
-        await drafts.MoveToFolder(quizId, folderId);
+        await quizService.MoveToFolder(quizId, folderId);
 
-        var library = await drafts.ListLibrary();
+        var library = await quizService.ListLibrary();
         Assert.That(library[0].FolderId, Is.EqualTo(folderId));
 
-        await drafts.MoveToFolder(quizId, null);
-        library = await drafts.ListLibrary();
+        await quizService.MoveToFolder(quizId, null);
+        library = await quizService.ListLibrary();
         Assert.That(library[0].FolderId, Is.Null);
     }
 
     [Test]
     public void Create_MissingFolder_Throws()
     {
-        var service = new QuizDraftService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizFolderNotFoundException>(() => service.Create(missingId));

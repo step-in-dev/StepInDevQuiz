@@ -34,7 +34,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         try
         {
             var preferences = await _shell.UseMarkScalePreferencesStoreAsync(store => store.Load());
-            ApplyDraft(preferences.Normalized());
+            ApplyPreferences(preferences.Normalized());
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -128,7 +128,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         CloseRequested?.Invoke();
     }
 
-    private void ApplyDraft(MarkScalePreferences preferences)
+    private void ApplyPreferences(MarkScalePreferences preferences)
     {
         _suppressFromCascade = true;
         try

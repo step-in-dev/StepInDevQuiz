@@ -56,8 +56,8 @@ public sealed class QuizAttemptsPanelViewModelTests
             Guid.NewGuid(),
             "Alice",
             QuizAttemptStatus.Submitted,
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(5),
             Correct: 1,
             Total: 1,
             FocusLossCount: 4));
@@ -73,8 +73,8 @@ public sealed class QuizAttemptsPanelViewModelTests
             Guid.NewGuid(),
             "Alice",
             QuizAttemptStatus.Submitted,
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(5),
             Correct: 1,
             Total: 1,
             FocusLossCount: 0));
@@ -107,8 +107,8 @@ public sealed class QuizAttemptsPanelViewModelTests
                 Guid.NewGuid(),
                 "Alice",
                 QuizAttemptStatus.Submitted,
-                QuizDraftFixtures.CreatedAt,
-                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                QuizContentFixtures.CreatedAt,
+                QuizContentFixtures.CreatedAt.AddMinutes(5),
                 Correct: 9,
                 Total: 12),
             markScale: () => scale);
@@ -126,8 +126,8 @@ public sealed class QuizAttemptsPanelViewModelTests
                 Guid.NewGuid(),
                 "Alice",
                 QuizAttemptStatus.Submitted,
-                QuizDraftFixtures.CreatedAt,
-                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                QuizContentFixtures.CreatedAt,
+                QuizContentFixtures.CreatedAt.AddMinutes(5),
                 Correct: 9,
                 Total: 12),
             markScale: () => scale);
@@ -172,8 +172,8 @@ public sealed class QuizAttemptsPanelViewModelTests
                 Guid.NewGuid(),
                 "Alice",
                 QuizAttemptStatus.Submitted,
-                QuizDraftFixtures.CreatedAt,
-                QuizDraftFixtures.CreatedAt.AddMinutes(5),
+                QuizContentFixtures.CreatedAt,
+                QuizContentFixtures.CreatedAt.AddMinutes(5),
                 Correct: 1,
                 Total: 1),
             markScale: () => shell.MarkScale);
@@ -234,7 +234,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public void TabHeader_ReflectsAttemptCount()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var panel = host.Workspace.AttemptsPanel;
 
         Assert.That(panel.TabHeader, Is.EqualTo("Результаты"));
@@ -252,7 +252,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public void SwitchingEditor_ClearsStaleAttemptsAndRaisesTabHeaderChanged()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("A"));
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("A"));
         var panel = host.Workspace.AttemptsPanel;
         panel.Attempts.Add(CreateRow("Alice"));
         Assert.That(panel.TabHeader, Is.EqualTo("Результаты (1)"));
@@ -269,7 +269,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         var second = new QuizEditorViewModel(
             host.Shell,
             host.Workspace,
-            QuizDraftFixtures.EmptyQuiz("B"));
+            QuizContentFixtures.EmptyQuiz("B"));
         host.Workspace.AttachEditorForTests(second);
 
         Assert.That(panel.Attempts, Is.Empty);
@@ -280,20 +280,20 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task SwitchingEditor_LoadsNewQuizAttemptsWithoutWaitingForPoll()
     {
-        var quizA = QuizDraftFixtures.EmptyQuiz("A");
-        var quizB = QuizDraftFixtures.EmptyQuiz("B");
+        var quizA = QuizContentFixtures.EmptyQuiz("A");
+        var quizB = QuizContentFixtures.EmptyQuiz("B");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quizA.Code, true);
         attempts.SetCollectStudentInfo(quizB.Code, true);
         attempts.Seed(quizA.Id, FakeQuizAttemptService.Summary("Alice"));
         attempts.Seed(quizB.Id, FakeQuizAttemptService.Summary("Bob"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quizA);
-        drafts.Seed(quizB);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quizA);
+        quizService.Seed(quizB);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -325,17 +325,17 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task UnchangedResync_KeepsSameRowInstanceAndExpandedState()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var summary = FakeQuizAttemptService.Summary("Alice");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, summary);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -367,11 +367,11 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task ChangedAttempt_ReplacesOnlyThatRowInstance()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var aliceId = Guid.NewGuid();
         var bobId = Guid.NewGuid();
-        var aliceOpened = QuizDraftFixtures.CreatedAt;
-        var bobOpened = QuizDraftFixtures.CreatedAt.AddMinutes(1);
+        var aliceOpened = QuizContentFixtures.CreatedAt;
+        var bobOpened = QuizContentFixtures.CreatedAt.AddMinutes(1);
         var alice = new QuizAttemptSummary(
             aliceId,
             "Alice",
@@ -393,11 +393,11 @@ public sealed class QuizAttemptsPanelViewModelTests
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, alice, bob);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -440,10 +440,10 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task ChangedAttemptWithDetail_RestoresExpandedState()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var aliceId = Guid.NewGuid();
         var questionId = Guid.NewGuid();
-        var aliceOpened = QuizDraftFixtures.CreatedAt;
+        var aliceOpened = QuizContentFixtures.CreatedAt;
         var alice = new QuizAttemptSummary(
             aliceId,
             "Alice",
@@ -457,11 +457,11 @@ public sealed class QuizAttemptsPanelViewModelTests
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, alice);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -512,18 +512,18 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task SwitchingEditor_WhenCollectionDisabled_ShowsCollectionOffMessage()
     {
-        var quizA = QuizDraftFixtures.EmptyQuiz("A");
-        var quizB = QuizDraftFixtures.EmptyQuiz("B");
+        var quizA = QuizContentFixtures.EmptyQuiz("A");
+        var quizB = QuizContentFixtures.EmptyQuiz("B");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quizA.Code, false);
         attempts.SetCollectStudentInfo(quizB.Code, false);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quizA);
-        drafts.Seed(quizB);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quizA);
+        quizService.Seed(quizB);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -557,16 +557,16 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task DisablingCollectionWhileSelected_ShowsCollectionOffMessageAndClearsAttempts()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -600,16 +600,16 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task RefreshNow_AfterCollectionDisabled_UpdatesWithoutWaitingForPoll()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -640,17 +640,17 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task SavingQuizTakingOverrideOff_RefreshesResultsPanel()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
-        attempts.Drafts = drafts;
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+        attempts.QuizService = quizService;
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -672,8 +672,8 @@ public sealed class QuizAttemptsPanelViewModelTests
                 panel.Attempts.Count == 0
                 && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
 
-            Assert.That(drafts.LastSaved?.OverrideTakingSettings, Is.True);
-            Assert.That(drafts.LastSaved?.CollectStudentInfo, Is.False);
+            Assert.That(quizService.LastSaved?.OverrideTakingSettings, Is.True);
+            Assert.That(quizService.LastSaved?.CollectStudentInfo, Is.False);
             Assert.That(panel.HasAttempts, Is.False);
         }
         finally
@@ -685,18 +685,18 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task DeleteAttemptCommand_WhenConfirmed_RemovesRow()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = FakeQuizAttemptService.Summary("Alice");
         var bob = FakeQuizAttemptService.Summary("Bob");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, alice, bob);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -726,17 +726,17 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task DeleteAttemptCommand_WhenCancelled_KeepsRow()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = FakeQuizAttemptService.Summary("Alice");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(quiz.Id, alice);
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -764,7 +764,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task ClearAttemptsCommand_WhenConfirmed_RemovesAllRows()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(
@@ -772,11 +772,11 @@ public sealed class QuizAttemptsPanelViewModelTests
             FakeQuizAttemptService.Summary("Alice"),
             FakeQuizAttemptService.Summary("Bob"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -807,7 +807,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task ClearAttemptsCommand_WhenCancelled_KeepsRows()
     {
-        var quiz = QuizDraftFixtures.EmptyQuiz("A");
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
         attempts.SetCollectStudentInfo(quiz.Code, true);
         attempts.Seed(
@@ -815,11 +815,11 @@ public sealed class QuizAttemptsPanelViewModelTests
             FakeQuizAttemptService.Summary("Alice"),
             FakeQuizAttemptService.Summary("Bob"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quiz);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -846,8 +846,8 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public async Task SwitchDuringInFlightList_DoesNotRestorePreviousQuizRows()
     {
-        var quizA = QuizDraftFixtures.EmptyQuiz("A");
-        var quizB = QuizDraftFixtures.EmptyQuiz("B");
+        var quizA = QuizContentFixtures.EmptyQuiz("A");
+        var quizB = QuizContentFixtures.EmptyQuiz("B");
         var listGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attempts = new FakeQuizAttemptService
         {
@@ -858,12 +858,12 @@ public sealed class QuizAttemptsPanelViewModelTests
         attempts.Seed(quizA.Id, FakeQuizAttemptService.Summary("Alice"));
         attempts.Seed(quizB.Id, FakeQuizAttemptService.Summary("Bob"));
 
-        var drafts = new FakeQuizDraftService();
-        drafts.Seed(quizA);
-        drafts.Seed(quizB);
+        var quizService = new FakeQuizService();
+        quizService.Seed(quizA);
+        quizService.Seed(quizB);
 
         await using var provider = new ServiceCollection()
-            .AddScoped<IQuizDraftService>(_ => drafts)
+            .AddScoped<IQuizService>(_ => quizService)
             .AddScoped<IQuizAttemptService>(_ => attempts)
             .BuildServiceProvider();
 
@@ -900,7 +900,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             Guid.NewGuid(),
             fullName,
             QuizAttemptStatus.Opened,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             SubmittedAt: null,
             Correct: null,
             Total: null));
@@ -910,8 +910,8 @@ public sealed class QuizAttemptsPanelViewModelTests
             Guid.NewGuid(),
             "Alice",
             QuizAttemptStatus.Submitted,
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt.AddMinutes(5),
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(5),
             correct,
             total));
 

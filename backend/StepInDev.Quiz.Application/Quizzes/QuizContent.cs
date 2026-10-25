@@ -8,26 +8,26 @@ public sealed record QuizLibraryEntry(Guid Id, string Title, DateTimeOffset Upda
 
 public sealed record QuizFolderSummary(Guid Id, string Name, DateTimeOffset UpdatedAt);
 
-public sealed record QuizDraft(
+public sealed record QuizContent(
     Guid Id,
     string Title,
     string Code,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<QuestionDraft> Questions,
+    IReadOnlyList<QuestionContent> Questions,
     bool OverrideTakingSettings = false,
     bool CollectStudentInfo = true,
     int? TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes);
 
-public sealed record QuestionDraft(
+public sealed record QuestionContent(
     Guid Id,
     string Prompt,
     QuestionType Type,
     string AcceptedAnswer,
-    IReadOnlyList<ChoiceDraft> Choices,
+    IReadOnlyList<ChoiceContent> Choices,
     int Points = QuizLimits.DefaultQuestionPoints);
 
-public sealed record ChoiceDraft(
+public sealed record ChoiceContent(
     Guid Id,
     string Text,
     bool IsCorrect,

@@ -60,7 +60,7 @@ public sealed class QuestionMoveScrollTests
     [AvaloniaTest]
     public void HighlightStates_DoNotChangeQuestionCardHeight()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var (questionsList, _) = ShowEditor(host);
 
         var question = host.Editor.Questions[0];
@@ -166,35 +166,35 @@ public sealed class QuestionMoveScrollTests
         return card!;
     }
 
-    private static QuizDraft TwoTallQuestionsQuiz()
+    private static QuizContent TwoTallQuestionsQuiz()
     {
-        return new QuizDraft(
+        return new QuizContent(
             Guid.NewGuid(),
             "Tall questions",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [TallQuestion("First tall question"), TallQuestion("Second tall question")]);
     }
 
-    private static QuizDraft UnevenHeightQuestionsQuiz()
+    private static QuizContent UnevenHeightQuestionsQuiz()
     {
-        return new QuizDraft(
+        return new QuizContent(
             Guid.NewGuid(),
             "Uneven questions",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [ShortQuestion("Short question"), TallQuestion("Tall question")]);
     }
 
-    private static QuestionDraft ShortQuestion(string prompt)
+    private static QuestionContent ShortQuestion(string prompt)
     {
         var choices = Enumerable.Range(0, 2)
-            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"Вариант {i + 1}", i == 0))
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"Вариант {i + 1}", i == 0))
             .ToArray();
 
-        return new QuestionDraft(
+        return new QuestionContent(
             Guid.NewGuid(),
             prompt,
             QuestionType.SingleChoice,
@@ -202,13 +202,13 @@ public sealed class QuestionMoveScrollTests
             choices);
     }
 
-    private static QuestionDraft TallQuestion(string prompt)
+    private static QuestionContent TallQuestion(string prompt)
     {
         var choices = Enumerable.Range(0, 12)
-            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"Вариант {i + 1} — длинный текст для высоты карточки", i == 0))
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"Вариант {i + 1} — длинный текст для высоты карточки", i == 0))
             .ToArray();
 
-        return new QuestionDraft(
+        return new QuestionContent(
             Guid.NewGuid(),
             prompt + "\n" + string.Join("\n", Enumerable.Repeat("строка текста вопроса", 8)),
             QuestionType.SingleChoice,

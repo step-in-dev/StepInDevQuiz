@@ -10,22 +10,22 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class QuizEditorViewModelTests
 {
     [Test]
-    public void Constructor_LoadsDraft_WithoutDirtyFlag()
+    public void Constructor_LoadsContent_WithoutDirtyFlag()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
         Assert.That(host.Editor.IsDirty, Is.False);
         Assert.That(host.Editor.Title, Is.EqualTo("Ready quiz"));
         Assert.That(
             host.Editor.IsReady,
-            Is.EqualTo(QuizDraftReadiness.IsReady(host.Editor.ToDraft())));
+            Is.EqualTo(QuizContentReadiness.IsReady(host.Editor.ToContent())));
     }
 
     [Test]
     public void AddQuestion_StopsAtMaxQuestionsPerQuiz()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
 
         while (host.Editor.Questions.Count < QuizLimits.MaxQuestionsPerQuiz)
         {
@@ -43,7 +43,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void Constructor_EmptyQuiz_ReportsNotReady()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
 
         Assert.That(host.Editor.IsReady, Is.False);
         Assert.That(host.Editor.HasReadinessIssues, Is.True);
@@ -53,7 +53,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void Constructor_ReadyQuiz_QuestionHasNoReadinessIssues()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         Assert.That(host.Editor.IsReady, Is.True);
         Assert.That(host.Editor.Questions[0].HasReadinessIssues, Is.False);
@@ -62,7 +62,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void IncompleteQuestion_ReportsPerQuestionReadinessIssues_UntilFixed()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         host.Editor.AddQuestionCommand.Execute(null);
         var question = host.Editor.Questions[0];
 
@@ -80,18 +80,18 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void TitleChange_MarksDirty_AndRefreshesReadiness()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz("Old"));
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Old"));
 
         host.Editor.Title = "New title";
 
         Assert.That(host.Editor.IsDirty, Is.True);
-        Assert.That(host.Editor.ToDraft().Title, Is.EqualTo("New title"));
+        Assert.That(host.Editor.ToContent().Title, Is.EqualTo("New title"));
     }
 
     [Test]
     public void AddQuestion_AppendsAndNumbersQuestions()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var added = 0;
         host.Editor.QuestionAdded += (_, _) => added++;
 
@@ -106,17 +106,17 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void MoveAndRemoveQuestion_UpdatesOrderAndDisplayNumbers()
     {
-        var q1 = QuizDraftFixtures.SingleChoiceQuestion("First");
-        var q2 = QuizDraftFixtures.SingleChoiceQuestion("Second");
-        var draft = new QuizDraft(
+        var q1 = QuizContentFixtures.SingleChoiceQuestion("First");
+        var q2 = QuizContentFixtures.SingleChoiceQuestion("Second");
+        var content = new QuizContent(
             Guid.NewGuid(),
             "Two questions",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [q1, q2]);
 
-        using var host = new EditorTestHost(draft);
+        using var host = new EditorTestHost(content);
         var first = host.Editor.Questions[0];
         var second = host.Editor.Questions[1];
         QuestionEditorViewModel? moved = null;
@@ -157,23 +157,23 @@ public sealed class QuizEditorViewModelTests
         host.Editor.RemoveQuestionCommand.Execute(second);
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
         Assert.That(host.Editor.Questions[0].DisplayNumber, Is.EqualTo(1));
-        Assert.That(host.Editor.ToDraft().Questions[0].Prompt, Is.EqualTo("First"));
+        Assert.That(host.Editor.ToContent().Questions[0].Prompt, Is.EqualTo("First"));
     }
 
     [Test]
     public async Task MoveQuestion_ClearsJustMovedFlashAfterDelay()
     {
-        var q1 = QuizDraftFixtures.SingleChoiceQuestion("First");
-        var q2 = QuizDraftFixtures.SingleChoiceQuestion("Second");
-        var draft = new QuizDraft(
+        var q1 = QuizContentFixtures.SingleChoiceQuestion("First");
+        var q2 = QuizContentFixtures.SingleChoiceQuestion("Second");
+        var content = new QuizContent(
             Guid.NewGuid(),
             "Two questions",
             "AAAA2B",
-            QuizDraftFixtures.CreatedAt,
-            QuizDraftFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             [q1, q2]);
 
-        using var host = new EditorTestHost(draft);
+        using var host = new EditorTestHost(content);
         var first = host.Editor.Questions[0];
 
         host.Editor.MoveQuestionDownCommand.Execute(first);
@@ -187,7 +187,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void CopyAndPasteQuestion_ClonesWithNewIds()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var source = host.Editor.Questions[0];
 
         Assert.That(host.Editor.PasteQuestionCommand.CanExecute(null), Is.False);
@@ -210,7 +210,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void UndoRedo_AfterFlush_RestoresTitle()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Original"));
 
         host.Editor.Title = "Changed";
         host.Editor.FlushPendingHistoryCheckpoint();
@@ -225,25 +225,25 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
-    public void TimeLimit_MapsToDraftWhenEnabled()
+    public void TimeLimit_MapsToContentWhenEnabled()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         host.Editor.OverrideTakingSettings = true;
         host.Editor.HasTimeLimit = true;
         host.Editor.TimeLimitMinutes = 40;
 
         Assert.That(host.Editor.IsTimeLimitInputEnabled, Is.True);
-        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.EqualTo(40));
+        Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.EqualTo(40));
 
         host.Editor.HasTimeLimit = false;
-        Assert.That(host.Editor.ToDraft().TimeLimitMinutes, Is.Null);
+        Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.Null);
     }
 
     [Test]
     public void TakingSettingsOnly_DoesNotEnableUndo()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         host.Editor.OverrideTakingSettings = true;
         host.Editor.HasTimeLimit = true;
@@ -258,7 +258,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void Undo_DoesNotRevertTakingSettings()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Original"));
 
         host.Editor.Title = "Changed";
         host.Editor.FlushPendingHistoryCheckpoint();
@@ -281,7 +281,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public async Task SaveQuietAsync_PersistsAndClearsDirty()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         host.Editor.Title = "Saved title";
 
         Assert.That(host.Editor.IsDirty, Is.True);
@@ -289,26 +289,26 @@ public sealed class QuizEditorViewModelTests
         await host.Editor.SaveQuietAsync();
 
         Assert.That(host.Editor.IsDirty, Is.False);
-        Assert.That(host.Drafts.SaveCallCount, Is.GreaterThanOrEqualTo(1));
-        Assert.That(host.Drafts.LastSaved!.Title, Is.EqualTo("Saved title"));
+        Assert.That(host.QuizService.SaveCallCount, Is.GreaterThanOrEqualTo(1));
+        Assert.That(host.QuizService.LastSaved!.Title, Is.EqualTo("Saved title"));
         Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
     }
 
     [Test]
     public async Task SaveQuietAsync_WhenClean_DoesNotSave()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
-        var savesBefore = host.Drafts.SaveCallCount;
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var savesBefore = host.QuizService.SaveCallCount;
 
         await host.Editor.SaveQuietAsync();
 
-        Assert.That(host.Drafts.SaveCallCount, Is.EqualTo(savesBefore));
+        Assert.That(host.QuizService.SaveCallCount, Is.EqualTo(savesBefore));
     }
 
     [Test]
     public void TabSwitchCommands_ToggleSelectedTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
         Assert.That(host.Editor.IsResultsTabSelected, Is.False);
@@ -326,7 +326,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void QuestionsTabHeader_UpdatesWithQuestionCount()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
 
         Assert.That(host.Editor.QuestionsTabHeader, Is.EqualTo("Вопросы"));
 
@@ -343,7 +343,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void AddQuestion_WhileOnResultsTab_SwitchesToQuestionsTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         host.Editor.SelectResultsTabCommand.Execute(null);
         Assert.That(host.Editor.IsResultsTabSelected, Is.True);
 
@@ -357,7 +357,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void PasteQuestion_WhileOnResultsTab_SwitchesToQuestionsTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         host.Editor.CopyQuestionCommand.Execute(host.Editor.Questions[0]);
         host.Editor.SelectResultsTabCommand.Execute(null);
         Assert.That(host.Editor.IsResultsTabSelected, Is.True);
@@ -372,7 +372,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void UndoRedo_WhileOnResultsTab_SwitchesToQuestionsTab()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz(title: "Original"));
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Original"));
         host.Editor.Title = "Changed";
         host.Editor.FlushPendingHistoryCheckpoint();
         host.Editor.SelectResultsTabCommand.Execute(null);
@@ -391,7 +391,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void ReplacingSelectedEditor_DetachesPreviousFromWorkspaceTabChanges()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.EmptyQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var first = host.Editor;
         var firstForwarded = 0;
         first.PropertyChanged += (_, e) =>
@@ -403,7 +403,7 @@ public sealed class QuizEditorViewModelTests
             }
         };
 
-        var second = new QuizEditorViewModel(host.Shell, host.Workspace, QuizDraftFixtures.EmptyQuiz("Second"));
+        var second = new QuizEditorViewModel(host.Shell, host.Workspace, QuizContentFixtures.EmptyQuiz("Second"));
         var secondForwarded = 0;
         second.PropertyChanged += (_, e) =>
         {
@@ -425,7 +425,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void Constructor_StartsWithIdleSaveState()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Idle));
         Assert.That(host.Editor.IsSaveStatusHidden, Is.True);
@@ -434,7 +434,7 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public void CopyQuestion_ShowsSuccessToast()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
         host.Editor.CopyQuestionCommand.Execute(host.Editor.Questions[0]);
 
@@ -444,9 +444,9 @@ public sealed class QuizEditorViewModelTests
     [Test]
     public async Task SaveQuietAsync_Failure_SetsFailedAndToastsOncePerRun()
     {
-        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
-        host.Drafts.FailNextSaveCount = 2;
-        host.Drafts.SaveFailureMessage = "Диск недоступен";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        host.QuizService.FailNextSaveCount = 2;
+        host.QuizService.SaveFailureMessage = "Диск недоступен";
         host.Editor.Title = "Dirty once";
 
         await Assert.ThatAsync(
@@ -467,7 +467,7 @@ public sealed class QuizEditorViewModelTests
         await host.Editor.SaveQuietAsync();
         Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
 
-        host.Drafts.FailNextSaveCount = 1;
+        host.QuizService.FailNextSaveCount = 1;
         host.Editor.Title = "Dirty again";
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),

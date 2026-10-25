@@ -1,12 +1,12 @@
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public interface IQuizDraftService
+public interface IQuizService
 {
     Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default);
 
-    Task Save(QuizDraft draft, CancellationToken cancellationToken = default);
+    Task Save(QuizContent content, CancellationToken cancellationToken = default);
 
-    Task<QuizDraft> GetById(Guid id, CancellationToken cancellationToken = default);
+    Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default);
 

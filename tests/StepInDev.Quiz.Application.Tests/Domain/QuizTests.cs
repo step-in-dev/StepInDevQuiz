@@ -101,7 +101,7 @@ public sealed class QuizTests
     }
 
     [Test]
-    public void ReplaceContent_AllowsEmptyDraft()
+    public void ReplaceContent_AllowsEmptyQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
