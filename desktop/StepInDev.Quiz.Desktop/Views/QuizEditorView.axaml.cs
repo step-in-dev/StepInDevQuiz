@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -28,6 +29,7 @@ public partial class QuizEditorView : UserControl
         if (_subscribedEditor is not null)
         {
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;
+            _subscribedEditor.QuestionMoved -= OnQuestionMoved;
             _subscribedEditor = null;
         }
 
@@ -35,6 +37,7 @@ public partial class QuizEditorView : UserControl
         {
             _subscribedEditor = editor;
             editor.QuestionAdded += OnQuestionAdded;
+            editor.QuestionMoved += OnQuestionMoved;
         }
     }
 
@@ -42,6 +45,11 @@ public partial class QuizEditorView : UserControl
     {
         // Loaded priority: questions tab may have just become visible again after add/paste from Results.
         Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: true), DispatcherPriority.Loaded);
+    }
+
+    private void OnQuestionMoved(object? sender, QuestionEditorViewModel question)
+    {
+        Dispatcher.UIThread.Post(() => RevealQuestionCard(question, allowRetry: true), DispatcherPriority.Loaded);
     }
 
     private void FocusNewPrompt(bool allowRetry)
@@ -52,17 +60,9 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        QuestionsList.ScrollIntoView(index);
-
-        var container = QuestionsList.ContainerFromIndex(index);
+        var container = TryScrollToContainer(index, allowRetry, () => FocusNewPrompt(allowRetry: false));
         if (container is null)
         {
-            // Container may not exist until after the first layout pass when switching tabs.
-            if (allowRetry)
-            {
-                Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: false), DispatcherPriority.Loaded);
-            }
-
             return;
         }
 
@@ -76,5 +76,56 @@ public partial class QuizEditorView : UserControl
 
         prompt.BringIntoView();
         prompt.Focus();
+    }
+
+    private void RevealQuestionCard(QuestionEditorViewModel question, bool allowRetry)
+    {
+        if (DataContext is not QuizEditorViewModel editor)
+        {
+            return;
+        }
+
+        var index = editor.Questions.IndexOf(question);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var container = TryScrollToContainer(index, allowRetry, () => RevealQuestionCard(question, allowRetry: false));
+        if (container is null)
+        {
+            return;
+        }
+
+        var card = container.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("question-card"));
+        if (card is null)
+        {
+            return;
+        }
+
+        // Pin the top of a tall card into view (ScrollIntoView alone may leave another slice visible).
+        var width = card.Bounds.Width > 0 ? card.Bounds.Width : 1;
+        card.BringIntoView(new Rect(0, 0, width, 1));
+    }
+
+    private Control? TryScrollToContainer(int index, bool allowRetry, Action retry)
+    {
+        QuestionsList.ScrollIntoView(index);
+
+        var container = QuestionsList.ContainerFromIndex(index);
+        if (container is not null)
+        {
+            return container;
+        }
+
+        // Container may not exist until after the first layout pass when switching tabs or reordering.
+        if (allowRetry)
+        {
+            Dispatcher.UIThread.Post(retry, DispatcherPriority.Loaded);
+        }
+
+        return null;
     }
 }

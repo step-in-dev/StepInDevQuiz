@@ -119,16 +119,33 @@ public sealed class QuizEditorViewModelTests
         using var host = new EditorTestHost(draft);
         var first = host.Editor.Questions[0];
         var second = host.Editor.Questions[1];
+        QuestionEditorViewModel? moved = null;
+        var moveCount = 0;
+        host.Editor.QuestionMoved += (_, question) =>
+        {
+            moved = question;
+            moveCount++;
+        };
+
+        host.Editor.MoveQuestionUpCommand.Execute(first);
+        Assert.That(moveCount, Is.EqualTo(0), "No-op move at top should not raise QuestionMoved");
 
         host.Editor.MoveQuestionDownCommand.Execute(first);
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Second"));
         Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("First"));
         Assert.That(second.DisplayNumber, Is.EqualTo(1));
         Assert.That(first.DisplayNumber, Is.EqualTo(2));
+        Assert.That(moveCount, Is.EqualTo(1));
+        Assert.That(moved, Is.SameAs(first));
+
+        host.Editor.MoveQuestionDownCommand.Execute(first);
+        Assert.That(moveCount, Is.EqualTo(1), "No-op move at bottom should not raise QuestionMoved");
 
         host.Editor.MoveQuestionUpCommand.Execute(first);
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("First"));
         Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("Second"));
+        Assert.That(moveCount, Is.EqualTo(2));
+        Assert.That(moved, Is.SameAs(first));
 
         host.Editor.RemoveQuestionCommand.Execute(second);
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));

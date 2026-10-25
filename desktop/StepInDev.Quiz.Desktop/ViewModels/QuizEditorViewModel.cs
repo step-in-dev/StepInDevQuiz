@@ -145,6 +145,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public event EventHandler? QuestionAdded;
 
+    public event EventHandler<QuestionEditorViewModel>? QuestionMoved;
+
     partial void OnTitleChanged(string value)
     {
         TitleChanged?.Invoke(this, EventArgs.Empty);
@@ -453,6 +455,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index - 1);
             RefreshDisplayNumbers();
             NotifyEdited();
+            QuestionMoved?.Invoke(this, question);
         }
     }
 
@@ -470,6 +473,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index + 1);
             RefreshDisplayNumbers();
             NotifyEdited();
+            QuestionMoved?.Invoke(this, question);
         }
     }
 
