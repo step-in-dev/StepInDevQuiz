@@ -262,8 +262,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:QuestionEditorViewModel">
-                            <Border Padding="16"
-                                    Margin="0,0,0,16"
+                            <Border Margin="0,0,0,16"
                                     Background="{StaticResource AppCardBrush}"
                                     CornerRadius="8"
                                     Classes="question-card"
@@ -273,14 +272,17 @@
                                     <Style Selector="Border.question-card">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
                                         <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="Padding" Value="16" />
                                     </Style>
                                     <Style Selector="Border.question-card.hasIssues">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
+                                        <Setter Property="Padding" Value="15" />
                                     </Style>
                                     <Style Selector="Border.question-card.justMoved">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
+                                        <Setter Property="Padding" Value="15" />
                                     </Style>
                                 </Border.Styles>
                                 <StackPanel Spacing="8">

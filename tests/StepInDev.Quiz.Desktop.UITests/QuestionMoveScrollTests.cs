@@ -49,6 +49,61 @@ public sealed class QuestionMoveScrollTests
         AssertCardJustMoved(questionsList, index: 0);
     }
 
+    [AvaloniaTest]
+    public void HighlightStates_DoNotChangeQuestionCardHeight()
+    {
+        using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
+        var (questionsList, _) = ShowEditor(host);
+
+        var question = host.Editor.Questions[0];
+        var card = FindQuestionCard(questionsList, index: 0);
+        var baselineHeight = card.Bounds.Height;
+        Assert.That(baselineHeight, Is.GreaterThan(0));
+
+        question.IsJustMoved = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(FindQuestionCard(questionsList, index: 0).Bounds.Height, Is.EqualTo(baselineHeight));
+
+        question.IsJustMoved = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(FindQuestionCard(questionsList, index: 0).Bounds.Height, Is.EqualTo(baselineHeight));
+
+        question.Prompt = string.Empty;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(question.HasReadinessIssues, Is.True);
+        Assert.That(FindQuestionCard(questionsList, index: 0).Bounds.Height, Is.EqualTo(baselineHeight));
+
+        question.Prompt = "Pick one";
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(question.HasReadinessIssues, Is.False);
+        Assert.That(FindQuestionCard(questionsList, index: 0).Bounds.Height, Is.EqualTo(baselineHeight));
+    }
+
+    [AvaloniaTest]
+    public void MoveQuestionUp_UnevenHeights_KeepsMovedCardPinnedAfterFlashClears()
+    {
+        using var host = new EditorTestHost(UnevenHeightQuestionsQuiz());
+        var (questionsList, scrollViewer) = ShowEditor(host);
+
+        // Start scrolled to the tall card so moving it up requires a reveal over a short neighbor.
+        questionsList.ScrollIntoView(1);
+        Dispatcher.UIThread.RunJobs();
+
+        var tall = host.Editor.Questions[1];
+        host.Editor.MoveQuestionUpCommand.Execute(tall);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.Questions.IndexOf(tall), Is.EqualTo(0));
+        Assert.That(tall.IsJustMoved, Is.True);
+        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+
+        // Clearing the flash must not jump the previous (shorter) card to the top.
+        tall.IsJustMoved = false;
+        Dispatcher.UIThread.RunJobs();
+
+        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+    }
+
     private static (ItemsControl QuestionsList, ScrollViewer ScrollViewer) ShowEditor(EditorTestHost host)
     {
         var editor = new QuizEditorView { DataContext = host.Editor };
@@ -110,6 +165,31 @@ public sealed class QuestionMoveScrollTests
             QuizDraftFixtures.CreatedAt,
             QuizDraftFixtures.CreatedAt,
             [TallQuestion("First tall question"), TallQuestion("Second tall question")]);
+    }
+
+    private static QuizDraft UnevenHeightQuestionsQuiz()
+    {
+        return new QuizDraft(
+            Guid.NewGuid(),
+            "Uneven questions",
+            "AAAA2B",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [ShortQuestion("Short question"), TallQuestion("Tall question")]);
+    }
+
+    private static QuestionDraft ShortQuestion(string prompt)
+    {
+        var choices = Enumerable.Range(0, 2)
+            .Select(i => new ChoiceDraft(Guid.NewGuid(), $"Вариант {i + 1}", i == 0))
+            .ToArray();
+
+        return new QuestionDraft(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.SingleChoice,
+            string.Empty,
+            choices);
     }
 
     private static QuestionDraft TallQuestion(string prompt)
