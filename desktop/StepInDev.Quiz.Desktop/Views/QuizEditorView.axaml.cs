@@ -105,16 +105,46 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        // Pin the top of a tall card into view (ScrollIntoView alone may leave another slice visible).
-        var width = card.Bounds.Width > 0 ? card.Bounds.Width : 1;
-        card.BringIntoView(new Rect(0, 0, width, 1));
+        PinQuestionCardTop(card);
+    }
+
+    private void PinQuestionCardTop(Border card)
+    {
+        var scrollViewer = QuestionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        if (scrollViewer is null)
+        {
+            return;
+        }
+
+        var topInViewport = card.TranslatePoint(new Point(0, 0), scrollViewer);
+        if (topInViewport is null)
+        {
+            return;
+        }
+
+        var maxOffsetY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        var targetY = Math.Clamp(scrollViewer.Offset.Y + topInViewport.Value.Y, 0, maxOffsetY);
+        if (Math.Abs(scrollViewer.Offset.Y - targetY) < 0.5)
+        {
+            return;
+        }
+
+        scrollViewer.Offset = scrollViewer.Offset.WithY(targetY);
     }
 
     private Control? TryScrollToContainer(int index, bool allowRetry, Action retry)
     {
+        var container = QuestionsList.ContainerFromIndex(index);
+        if (container is not null)
+        {
+            return container;
+        }
+
+        // Materialize only when needed — unconditional ScrollIntoView after Move can overshoot
+        // using index × averageHeight while realized positions are unstable.
         QuestionsList.ScrollIntoView(index);
 
-        var container = QuestionsList.ContainerFromIndex(index);
+        container = QuestionsList.ContainerFromIndex(index);
         if (container is not null)
         {
             return container;

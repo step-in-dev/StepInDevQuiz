@@ -85,12 +85,15 @@ public sealed class QuestionMoveScrollTests
         using var host = new EditorTestHost(UnevenHeightQuestionsQuiz());
         var (questionsList, scrollViewer) = ShowEditor(host);
 
-        // Start scrolled to the tall card so moving it up requires a reveal over a short neighbor.
+        // Tall card already flush with the viewport top (short neighbor above is scrolled off).
+        // Move-up must not overshoot and leave the card mid-viewport.
         questionsList.ScrollIntoView(1);
         Dispatcher.UIThread.RunJobs();
+        AssertCardTopPinned(questionsList, scrollViewer, index: 1);
 
         var tall = host.Editor.Questions[1];
         host.Editor.MoveQuestionUpCommand.Execute(tall);
+        Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(host.Editor.Questions.IndexOf(tall), Is.EqualTo(0));
