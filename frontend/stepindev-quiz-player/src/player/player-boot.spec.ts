@@ -56,12 +56,11 @@ describe('stepindev-player boot', () => {
     try {
       document.body.append(player);
       await waitFor(
-        () =>
-          player.shadowRoot?.querySelector('.status')?.textContent === 'Ответы уже отправлены.',
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Ответы уже отправлены.',
       );
-      expect((player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden).toBe(
-        true,
-      );
+      expect(
+        (player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden,
+      ).toBe(true);
       expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
         true,
       );

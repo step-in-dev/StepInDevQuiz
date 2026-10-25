@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
+import { parseTestDocument } from '../document';
 import { sessionSubmittedStorageKey } from '../session-source';
 import {
   clearPlayerDom,
@@ -7,6 +8,7 @@ import {
   firstSampleChoice,
   firstSampleQuestion,
   mixed,
+  mountEmbedded,
   openTextQuestion,
   sample,
   secondSampleQuestion,
@@ -23,6 +25,8 @@ import {
 import { definePlayerElement } from './player-element';
 
 definePlayerElement();
+
+const forwardOnlySample = parseTestDocument({ ...sample, forwardOnly: true });
 
 describe('stepindev-player submit', () => {
   afterEach(clearPlayerDom);
@@ -44,6 +48,84 @@ describe('stepindev-player submit', () => {
         'не отправляет результаты',
       ),
     );
+  });
+
+  it('uses forward-only confirm text when questions remain', async () => {
+    seedOrder(forwardOnlySample);
+    const player = mountEmbedded(forwardOnlySample);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+    player.shadowRoot?.querySelector('form')?.requestSubmit();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+    );
+    expect(player.shadowRoot?.querySelector('.confirm-message')?.textContent).toBe(
+      'Вопросов впереди: 1 — они останутся без ответа.',
+    );
+  });
+
+  it('uses forward-only confirm text on the last question', async () => {
+    seedOrder(forwardOnlySample);
+    const player = mountEmbedded(forwardOnlySample);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    player.shadowRoot?.querySelector('form')?.requestSubmit();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+    );
+    expect(player.shadowRoot?.querySelector('.confirm-message')?.textContent).toBe(
+      'Тест будет завершён.',
+    );
+  });
+
+  it('hides the forward-only note after submit', async () => {
+    seedOrder(forwardOnlySample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/forward-only');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: forwardOnlySample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      expect(String(input)).toBe('/api/quizzes/forward-only');
+      return new Response(JSON.stringify(forwardOnlySample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.forward-only-note') instanceof HTMLElement,
+      );
+      expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
+        false,
+      );
+
+      await confirmAndSubmit(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
+        true,
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('shows a confirm panel before submit and cancels without posting', async () => {
@@ -84,6 +166,9 @@ describe('stepindev-player submit', () => {
       player.shadowRoot?.querySelector('form')?.requestSubmit();
       await waitFor(
         () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+      );
+      expect(player.shadowRoot?.querySelector('.confirm-message')?.textContent).toBe(
+        'После отправки изменить ответы нельзя.',
       );
       expect(player.shadowRoot?.querySelector('.confirm-count')?.textContent).toMatch(
         /Отвечено \d+ из 2\./,

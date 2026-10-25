@@ -20,6 +20,7 @@
   --placeholder-bg: #eef3f1;
   --shadow: rgba(10, 61, 56, 0.08);
   --shadow-strong: rgba(10, 61, 56, 0.16);
+  --warning-ink: #8a5a10;
   --radius-card: 0.45rem;
   --radius-control: 0.35rem;
   --radius-code: 0.35rem;
@@ -293,6 +294,14 @@ label:has(input:checked) {
   border-color: var(--teal);
 }
 
+.forward-only-note {
+  margin: 1rem 0 0;
+  padding: 0.35rem 0 0.35rem 0.75rem;
+  border-left: 3px solid var(--mustard);
+  color: var(--warning-ink);
+  font-size: 0.95rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -524,6 +533,7 @@ select:focus-visible {
 
 .progress-header[hidden],
 .question[hidden],
+.forward-only-note[hidden],
 .actions[hidden],
 .status[hidden] {
   display: none;

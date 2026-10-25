@@ -29,6 +29,8 @@ export interface TestDocument {
   title: string;
   questions: Question[];
   timeLimitMinutes?: number;
+  /** When true, «Назад» is hidden and the student cannot return to earlier questions. */
+  forwardOnly?: true;
 }
 
 export function parseTestDocument(value: unknown): TestDocument {
@@ -49,12 +51,14 @@ export function parseTestDocument(value: unknown): TestDocument {
   }
 
   const timeLimitMinutes = parseTimeLimitMinutes(value.timeLimitMinutes);
+  const forwardOnly = parseForwardOnly(value.forwardOnly);
 
   return {
     id: value.id,
     title: value.title,
     questions: value.questions.map((question, index) => parseQuestion(question, index)),
     ...(timeLimitMinutes === undefined ? {} : { timeLimitMinutes }),
+    ...(forwardOnly ? { forwardOnly: true as const } : {}),
   };
 }
 
@@ -76,6 +80,18 @@ function parseTimeLimitMinutes(value: unknown): number | undefined {
   }
 
   return value;
+}
+
+function parseForwardOnly(value: unknown): boolean {
+  if (value === undefined || value === null || value === false) {
+    return false;
+  }
+
+  if (value === true) {
+    return true;
+  }
+
+  throw new Error('Поле forwardOnly должно быть логическим значением.');
 }
 
 export function serializeTestDocument(document: TestDocument): string {

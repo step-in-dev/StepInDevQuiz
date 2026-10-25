@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { answerTextMaxLength } from '../attempt-limits';
+import { parseTestDocument } from '../document';
 import {
   clearPlayerDom,
   firstSampleChoice,
@@ -13,10 +14,12 @@ import {
   seedOrder,
   waitFor,
 } from '../test/player-harness';
-import { answersStorageKey } from './order';
+import { answersStorageKey, positionStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 
 definePlayerElement();
+
+const forwardOnlySample = parseTestDocument({ ...sample, forwardOnly: true });
 
 describe('stepindev-player render', () => {
   afterEach(clearPlayerDom);
@@ -33,6 +36,60 @@ describe('stepindev-player render', () => {
     expect((root.querySelector('.previous') as HTMLButtonElement | null)?.disabled).toBe(true);
     expect((root.querySelector('.next') as HTMLButtonElement | null)?.disabled).toBe(false);
     expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Отправить');
+  });
+
+  it('hides Назад and shows a forward-only note when forwardOnly is set', async () => {
+    seedOrder(forwardOnlySample);
+    const player = mountEmbedded(forwardOnlySample);
+
+    await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
+
+    const root = player.shadowRoot!;
+    expect(root.querySelector('.previous')).toBeNull();
+    const note = root.querySelector('.forward-only-note') as HTMLElement | null;
+    expect(note?.textContent).toBe('После нажатия «Далее» вернуться к этому вопросу будет нельзя.');
+    expect(note?.hidden).toBe(false);
+    expect(root.querySelector('.next')?.getAttribute('aria-describedby')).toBe(
+      'stepindev-forward-only-note',
+    );
+
+    (root.querySelector('.next') as HTMLButtonElement).click();
+    expect(root.querySelector('.progress')?.textContent).toBe('Вопрос 2 из 2');
+    expect(note?.hidden).toBe(true);
+  });
+
+  it('restores the stored question position after remount', async () => {
+    seedOrder(sample);
+    sessionStorage.setItem(positionStorageKey(sample), secondSampleQuestion.id);
+    const player = mountEmbedded(sample);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 2 из 2',
+    );
+    expect(sessionStorage.getItem(positionStorageKey(sample))).toBe(secondSampleQuestion.id);
+  });
+
+  it('falls back to the first question when the stored position is unknown', async () => {
+    seedOrder(sample);
+    sessionStorage.setItem(positionStorageKey(sample), 'missing-question');
+    const player = mountEmbedded(sample);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 1 из 2',
+    );
+    expect(sessionStorage.getItem(positionStorageKey(sample))).toBe(firstSampleQuestion.id);
+  });
+
+  it('stores the current question id when navigating', async () => {
+    seedOrder(sample);
+    const player = mountEmbedded(sample);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 1 из 2',
+    );
+    expect(sessionStorage.getItem(positionStorageKey(sample))).toBe(firstSampleQuestion.id);
+
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    expect(sessionStorage.getItem(positionStorageKey(sample))).toBe(secondSampleQuestion.id);
   });
 
   it('keeps line breaks in the prompt', async () => {

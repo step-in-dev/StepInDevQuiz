@@ -16,6 +16,11 @@ import { definePlayerElement } from './player-element';
 definePlayerElement();
 
 const timedSample = parseTestDocument({ ...sample, timeLimitMinutes: 1 });
+const timedForwardOnly = parseTestDocument({
+  ...sample,
+  timeLimitMinutes: 1,
+  forwardOnly: true,
+});
 
 describe('stepindev-player timer', () => {
   afterEach(clearPlayerDom);
@@ -38,6 +43,40 @@ describe('stepindev-player timer', () => {
       const timer = player.shadowRoot?.querySelector('.timer') as HTMLElement | null;
       return timer != null && !timer.hidden && /^\d{2}:\d{2}$/.test(timer.textContent ?? '');
     });
+  });
+
+  it('hides the forward-only note when the timer locks the form', async () => {
+    seedOrder(timedForwardOnly);
+    sessionStorage.setItem(startedAtStorageKey(timedForwardOnly), String(Date.now() - 61_000));
+
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/timed-forward');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (_input, init) => {
+      if (init?.method === 'POST') {
+        return new Response('boom', { status: 500 });
+      }
+
+      return new Response(JSON.stringify(timedForwardOnly), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(
+        () =>
+          player.shadowRoot?.querySelector('.status.error')?.textContent ===
+          'Не удалось отправить ответы.',
+      );
+      expect(
+        (player.shadowRoot?.querySelector('.forward-only-note') as HTMLElement | null)?.hidden,
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('auto-submits when time expires and re-enables submit after a failure', async () => {

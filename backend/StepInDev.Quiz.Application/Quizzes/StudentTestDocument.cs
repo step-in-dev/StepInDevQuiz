@@ -4,7 +4,8 @@ public sealed record StudentTestDocument(
     string Id,
     string Title,
     IReadOnlyList<StudentQuestion> Questions,
-    int? TimeLimitMinutes = null);
+    int? TimeLimitMinutes = null,
+    bool ForwardOnly = false);
 
 public sealed record StudentQuestion(
     string Id,

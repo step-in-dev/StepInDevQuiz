@@ -31,6 +31,12 @@
                        VerticalAlignment="Center"
                        IsEnabled="{Binding IsTimeLimitMinutesEnabled}" />
         </StackPanel>
+        <Separator />
+        <TextBlock Text="Для всех тестов"
+                   TextWrapping="Wrap"
+                   Opacity="0.75" />
+        <CheckBox Content="Запретить возврат к предыдущим вопросам"
+                  IsChecked="{Binding ForwardOnly}" />
         <TextBlock Text="{Binding Status}"
                    TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal"

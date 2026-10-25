@@ -20,6 +20,9 @@ public partial class TakingSettingsViewModel : ViewModelBase
     public partial bool CollectStudentInfo { get; set; }
 
     [ObservableProperty]
+    public partial bool ForwardOnly { get; set; } = TakingPreferences.DefaultForwardOnly;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTimeLimitMinutesEnabled))]
     public partial bool LimitTime { get; set; }
 
@@ -51,7 +54,7 @@ public partial class TakingSettingsViewModel : ViewModelBase
         try
         {
             int? minutes = LimitTime ? NormalizeTimeLimitMinutes(TimeLimitMinutes) : null;
-            var preferences = new TakingPreferences(CollectStudentInfo, minutes).Normalized();
+            var preferences = new TakingPreferences(CollectStudentInfo, minutes, ForwardOnly).Normalized();
             await _shell.UseTakingPreferencesStoreAsync(store => store.Save(preferences));
             _shell.ApplyTakingPreferences(preferences);
             CloseRequested?.Invoke();
@@ -79,6 +82,7 @@ public partial class TakingSettingsViewModel : ViewModelBase
     private void ApplyDraft(TakingPreferences preferences)
     {
         CollectStudentInfo = preferences.CollectStudentInfo;
+        ForwardOnly = preferences.ForwardOnly;
         LimitTime = preferences.TimeLimitMinutes is not null;
         TimeLimitMinutes = preferences.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
     }

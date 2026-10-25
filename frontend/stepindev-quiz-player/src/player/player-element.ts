@@ -18,6 +18,7 @@ import {
   clearStartedAt,
   fullNameStorageKey,
   isPermutation,
+  positionStorageKey,
   resolvePresentation,
   resolveStartedAt,
   submittedStorageKey,
@@ -100,6 +101,7 @@ export class StepindevPlayerElement extends HTMLElement {
       const storageKey = answersStorageKey(document);
       const answers = readStoredAnswers(storageKey, document);
       const presentation = resolvePresentation(document);
+      const initialQuestionId = readStoredPosition(document);
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
       const alreadySubmitted = readSubmitted(document);
@@ -108,6 +110,10 @@ export class StepindevPlayerElement extends HTMLElement {
         answers,
         onAnswersChange: (next) => {
           writeStoredAnswers(storageKey, document, next);
+        },
+        initialQuestionId,
+        onPositionChange: (questionId) => {
+          writeStoredPosition(document, questionId);
         },
         submitUrl,
         presentation,
@@ -282,6 +288,22 @@ function clearSubmitted(document: TestDocument, src: string | null): void {
     if (code) {
       storage.removeItem(sessionSubmittedStorageKey(code));
     }
+  } catch {
+    // file:// storage can be unavailable.
+  }
+}
+
+function readStoredPosition(document: TestDocument): string | null {
+  try {
+    return sessionStore()?.getItem(positionStorageKey(document)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPosition(document: TestDocument, questionId: string): void {
+  try {
+    sessionStore()?.setItem(positionStorageKey(document), questionId);
   } catch {
     // file:// storage can be unavailable.
   }

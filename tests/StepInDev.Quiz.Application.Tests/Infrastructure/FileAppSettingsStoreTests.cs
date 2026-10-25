@@ -815,6 +815,61 @@ public sealed class FileAppSettingsStoreTests
 
             Assert.That(loaded.CollectStudentInfo, Is.False);
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(30));
+            Assert.That(loaded.ForwardOnly, Is.True);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAndLoad_RoundTripsForwardOnly()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        ITakingPreferencesStore taking = store;
+
+        try
+        {
+            await store.Save(new TakingPreferences(
+                CollectStudentInfo: true,
+                TimeLimitMinutes: 15,
+                ForwardOnly: false));
+            var loaded = await taking.Load();
+
+            Assert.That(loaded.ForwardOnly, Is.False);
+            Assert.That(loaded.CollectStudentInfo, Is.True);
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingForwardOnly_DefaultsToTrue()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "taking": {
+                "collectStudentInfo": false,
+                "timeLimitMinutes": 20
+              }
+            }
+            """);
+        ITakingPreferencesStore taking = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await taking.Load();
+
+            Assert.That(loaded.CollectStudentInfo, Is.False);
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(20));
+            Assert.That(loaded.ForwardOnly, Is.True);
         }
         finally
         {

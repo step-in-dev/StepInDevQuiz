@@ -289,6 +289,30 @@ public sealed class QuizTakingApiTests
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(document, Is.Not.Null);
         Assert.That(document!.TimeLimitMinutes, Is.EqualTo(25));
+        Assert.That(document.ForwardOnly, Is.True);
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncludesGlobalForwardOnly()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        var previous = await LoadGlobalTakingPreferences();
+        try
+        {
+            await SetGlobalForwardOnly(false);
+
+            var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
+            var document = await response.Content.ReadFromJsonAsync<StudentTestDocument>(JsonOptions);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(document, Is.Not.Null);
+            Assert.That(document!.ForwardOnly, Is.False);
+        }
+        finally
+        {
+            await SaveGlobalTakingPreferences(previous);
+        }
     }
 
     [Test]
@@ -429,6 +453,26 @@ public sealed class QuizTakingApiTests
             CollectStudentInfo = collectStudentInfo,
             TimeLimitMinutes = timeLimitMinutes
         });
+    }
+
+    private async Task SetGlobalForwardOnly(bool forwardOnly)
+    {
+        var current = await LoadGlobalTakingPreferences();
+        await SaveGlobalTakingPreferences(current with { ForwardOnly = forwardOnly });
+    }
+
+    private async Task<TakingPreferences> LoadGlobalTakingPreferences()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
+        return await store.Load();
+    }
+
+    private async Task SaveGlobalTakingPreferences(TakingPreferences preferences)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
+        await store.Save(preferences);
     }
 
     private async Task<SeededQuiz> SeedArithmeticQuiz()

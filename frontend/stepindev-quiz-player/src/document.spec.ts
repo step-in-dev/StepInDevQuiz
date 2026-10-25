@@ -164,4 +164,15 @@ describe('parseTestDocument', () => {
     expect(() => parseTestDocument({ ...sample, timeLimitMinutes: 61 })).toThrow(/минут/);
     expect(() => parseTestDocument({ ...sample, timeLimitMinutes: 1.5 })).toThrow(/минут/);
   });
+
+  it('accepts forwardOnly true and omits false or missing', () => {
+    expect(parseTestDocument({ ...sample, forwardOnly: true }).forwardOnly).toBe(true);
+    expect(parseTestDocument({ ...sample, forwardOnly: false }).forwardOnly).toBeUndefined();
+    expect(parseTestDocument({ ...sample, forwardOnly: null }).forwardOnly).toBeUndefined();
+    expect(parseTestDocument(sample).forwardOnly).toBeUndefined();
+  });
+
+  it('rejects a non-boolean forwardOnly', () => {
+    expect(() => parseTestDocument({ ...sample, forwardOnly: 'yes' })).toThrow(/forwardOnly/);
+  });
 });

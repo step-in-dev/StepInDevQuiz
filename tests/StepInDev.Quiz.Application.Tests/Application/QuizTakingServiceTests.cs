@@ -85,6 +85,36 @@ public sealed class QuizTakingServiceTests
         var document = await taking.GetStudentDocument(code);
 
         Assert.That(document.TimeLimitMinutes, Is.EqualTo(20));
+        Assert.That(document.ForwardOnly, Is.True);
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncludesGlobalForwardOnly()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(
+            CollectStudentInfo: false,
+            TimeLimitMinutes: null,
+            ForwardOnly: false));
+        var drafts = new QuizDraftService(repository, time);
+        var taking = CreateTaking(repository, takingPrefs, timeProvider: time);
+        var id = await drafts.Create();
+        await drafts.Save(new QuizDraft(
+            id,
+            "Forward",
+            "AAAA2C",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionDraft(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
+            ]));
+        var code = (await drafts.GetById(id)).Code;
+
+        var document = await taking.GetStudentDocument(code);
+
+        Assert.That(document.ForwardOnly, Is.False);
     }
 
     [Test]

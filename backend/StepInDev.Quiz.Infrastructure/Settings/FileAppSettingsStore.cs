@@ -274,7 +274,8 @@ public sealed class FileAppSettingsStore :
 
         return new TakingPreferences(
             stored.CollectStudentInfo ?? TakingPreferences.DefaultCollectStudentInfo,
-            stored.TimeLimitMinutes).Normalized();
+            stored.TimeLimitMinutes,
+            stored.ForwardOnly ?? TakingPreferences.DefaultForwardOnly).Normalized();
     }
 
     private void WriteTakingPreferences(TakingPreferences preferences)
@@ -283,7 +284,8 @@ public sealed class FileAppSettingsStore :
         document.Taking = new StoredTakingPreferences
         {
             CollectStudentInfo = preferences.CollectStudentInfo,
-            TimeLimitMinutes = preferences.TimeLimitMinutes
+            TimeLimitMinutes = preferences.TimeLimitMinutes,
+            ForwardOnly = preferences.ForwardOnly
         };
         WriteDocument(document);
     }
@@ -433,6 +435,8 @@ public sealed class FileAppSettingsStore :
         public bool? CollectStudentInfo { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
+
+        public bool? ForwardOnly { get; set; }
     }
 
     private sealed class StoredMarkScalePreferences

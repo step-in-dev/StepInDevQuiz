@@ -31,6 +31,10 @@ export function startedAtStorageKey(document: Pick<TestDocument, 'id'>): string 
   return `stepindev.player.startedAt:${document.id}`;
 }
 
+export function positionStorageKey(document: Pick<TestDocument, 'id'>): string {
+  return `stepindev.player.position:${document.id}`;
+}
+
 export function resolveStartedAt(
   document: TestDocument,
   alreadySubmitted: boolean,

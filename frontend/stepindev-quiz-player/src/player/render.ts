@@ -19,6 +19,8 @@ export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answe
 export interface RenderPlayerOptions {
   answers: AnswerMap;
   onAnswersChange: (answers: AnswerMap) => void;
+  initialQuestionId?: string | null;
+  onPositionChange?: ((questionId: string) => void) | null;
   submitUrl?: string | null;
   presentation?: Presentation;
   attemptId?: string | null;
@@ -40,6 +42,8 @@ export function renderPlayer(
   const {
     answers,
     onAnswersChange,
+    initialQuestionId = null,
+    onPositionChange = null,
     submitUrl = null,
     presentation = identityPresentation(document),
     attemptId = null,
@@ -63,7 +67,12 @@ export function renderPlayer(
   wrapper.append(heading);
 
   const questions = presentQuestions(document, presentation);
-  let currentIndex = 0;
+  const forwardOnly = document.forwardOnly === true;
+  const restoredIndex =
+    initialQuestionId === null
+      ? 0
+      : questions.findIndex((question) => question.id === initialQuestionId);
+  let currentIndex = restoredIndex >= 0 ? restoredIndex : 0;
   let currentAnswers: AnswerMap = { ...answers };
   let submitted = alreadySubmitted;
   let locked = false;
@@ -116,9 +125,21 @@ export function renderPlayer(
   submit.textContent = 'Отправить';
   submit.disabled = submitted;
 
+  const forwardOnlyNote = root.ownerDocument.createElement('p');
+  forwardOnlyNote.className = 'forward-only-note';
+  forwardOnlyNote.id = 'stepindev-forward-only-note';
+  forwardOnlyNote.textContent = 'После нажатия «Далее» вернуться к этому вопросу будет нельзя.';
+  if (forwardOnly) {
+    next.setAttribute('aria-describedby', forwardOnlyNote.id);
+  }
+
   const actions = root.ownerDocument.createElement('div');
   actions.className = 'actions';
-  actions.append(previous, next, submit);
+  if (forwardOnly) {
+    actions.append(next, submit);
+  } else {
+    actions.append(previous, next, submit);
+  }
 
   const status = root.ownerDocument.createElement('p');
   status.className = 'status';
@@ -140,6 +161,14 @@ export function renderPlayer(
     onAnswersChange(currentAnswers);
   };
 
+  const updateForwardOnlyNote = (): void => {
+    if (!forwardOnly) {
+      return;
+    }
+
+    forwardOnlyNote.hidden = locked || submitted || currentIndex >= questions.length - 1;
+  };
+
   const applyLock = (): void => {
     locked = true;
     questionHost.classList.add('is-locked');
@@ -150,6 +179,7 @@ export function renderPlayer(
 
     previous.disabled = true;
     next.disabled = true;
+    updateForwardOnlyNote();
   };
 
   const showQuestion = (): void => {
@@ -158,6 +188,8 @@ export function renderPlayer(
     progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
     previous.disabled = locked || currentIndex === 0;
     next.disabled = locked || currentIndex === questions.length - 1;
+    updateForwardOnlyNote();
+    onPositionChange?.(question.id);
     questionHost.replaceChildren(
       createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
     );
@@ -211,6 +243,7 @@ export function renderPlayer(
         focusLoss?.dispose();
         progressHeader.hidden = true;
         questionHost.hidden = true;
+        forwardOnlyNote.hidden = true;
         actions.hidden = true;
         onSubmitted?.();
       },
@@ -219,6 +252,7 @@ export function renderPlayer(
         clearFocusLossStorage(attemptId ?? null);
         focusLoss?.dispose();
         submit.disabled = true;
+        updateForwardOnlyNote();
         onSubmitted?.();
       },
     );
@@ -248,7 +282,15 @@ export function renderPlayer(
 
     const message = root.ownerDocument.createElement('p');
     message.className = 'confirm-message';
-    message.textContent = 'После отправки изменить ответы нельзя.';
+    if (forwardOnly) {
+      const remaining = questions.length - currentIndex - 1;
+      message.textContent =
+        remaining > 0
+          ? `Вопросов впереди: ${remaining} — они останутся без ответа.`
+          : 'Тест будет завершён.';
+    } else {
+      message.textContent = 'После отправки изменить ответы нельзя.';
+    }
 
     const count = root.ownerDocument.createElement('p');
     count.className = 'confirm-count';
@@ -320,7 +362,7 @@ export function renderPlayer(
   };
 
   previous.addEventListener('click', () => {
-    if (locked || confirmOpen) {
+    if (forwardOnly || locked || confirmOpen) {
       return;
     }
 
@@ -367,7 +409,11 @@ export function renderPlayer(
   };
   root.ownerDocument.addEventListener('keydown', onConfirmKeydown);
 
-  form.append(questionHost, actions, status);
+  if (forwardOnly) {
+    form.append(questionHost, forwardOnlyNote, actions, status);
+  } else {
+    form.append(questionHost, actions, status);
+  }
   form.addEventListener('input', () => {
     if (!locked) {
       persist();
@@ -397,6 +443,7 @@ export function renderPlayer(
   if (submitted) {
     progressHeader.hidden = true;
     questionHost.hidden = true;
+    forwardOnlyNote.hidden = true;
     actions.hidden = true;
   }
 
