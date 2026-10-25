@@ -24,7 +24,9 @@ public sealed class QuestionMoveScrollTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(host.Editor.Questions.IndexOf(first), Is.EqualTo(1));
+        Assert.That(first.IsJustMoved, Is.True);
         AssertCardTopPinned(questionsList, scrollViewer, index: 1);
+        AssertCardJustMoved(questionsList, index: 1);
     }
 
     [AvaloniaTest]
@@ -42,7 +44,9 @@ public sealed class QuestionMoveScrollTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(0));
+        Assert.That(last.IsJustMoved, Is.True);
         AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+        AssertCardJustMoved(questionsList, index: 0);
     }
 
     private static (ItemsControl QuestionsList, ScrollViewer ScrollViewer) ShowEditor(EditorTestHost host)
@@ -67,6 +71,26 @@ public sealed class QuestionMoveScrollTests
 
     private static void AssertCardTopPinned(ItemsControl questionsList, ScrollViewer scrollViewer, int index)
     {
+        var card = FindQuestionCard(questionsList, index);
+        var topInViewport = card.TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(topInViewport, Is.Not.Null);
+        Assert.That(
+            topInViewport!.Value.Y,
+            Is.EqualTo(0).Within(8),
+            "Top of the moved question card should be pinned near the top of the list viewport");
+    }
+
+    private static void AssertCardJustMoved(ItemsControl questionsList, int index)
+    {
+        var card = FindQuestionCard(questionsList, index);
+        Assert.That(
+            card.Classes,
+            Does.Contain("justMoved"),
+            "Moved question card should show the justMoved highlight class");
+    }
+
+    private static Border FindQuestionCard(ItemsControl questionsList, int index)
+    {
         var container = questionsList.ContainerFromIndex(index);
         Assert.That(container, Is.Not.Null, "Moved question container should be materialized");
 
@@ -74,13 +98,7 @@ public sealed class QuestionMoveScrollTests
             .OfType<Border>()
             .FirstOrDefault(border => border.Classes.Contains("question-card"));
         Assert.That(card, Is.Not.Null, "Moved question card should be present");
-
-        var topInViewport = card!.TranslatePoint(new Point(0, 0), scrollViewer);
-        Assert.That(topInViewport, Is.Not.Null);
-        Assert.That(
-            topInViewport!.Value.Y,
-            Is.EqualTo(0).Within(8),
-            "Top of the moved question card should be pinned near the top of the list viewport");
+        return card!;
     }
 
     private static QuizDraft TwoTallQuestionsQuiz()

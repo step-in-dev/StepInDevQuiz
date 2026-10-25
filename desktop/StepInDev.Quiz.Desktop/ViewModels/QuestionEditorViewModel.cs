@@ -62,6 +62,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
         Choices.CollectionChanged -= OnChoicesCollectionChanged;
         _attached = false;
+        IsJustMoved = false;
     }
 
     public QuizEditorViewModel Editor { get; }
@@ -73,6 +74,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public int DisplayNumber => Editor.Questions.IndexOf(this) + 1;
 
     public bool HasReadinessIssues { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsJustMoved { get; set; }
 
     internal void NotifyDisplayNumberChanged()
     {

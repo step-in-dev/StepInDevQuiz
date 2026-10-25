@@ -23,6 +23,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly DebounceGate _saveGate = new();
     private readonly DebounceGate _historyGate = new();
     private readonly DebounceGate _savedFadeGate = new();
+    private readonly DebounceGate _movedFlashGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
     private bool _saveFailureNotified;
@@ -455,6 +456,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index - 1);
             RefreshDisplayNumbers();
             NotifyEdited();
+            FlashMovedQuestion(question);
             QuestionMoved?.Invoke(this, question);
         }
     }
@@ -473,7 +475,41 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index + 1);
             RefreshDisplayNumbers();
             NotifyEdited();
+            FlashMovedQuestion(question);
             QuestionMoved?.Invoke(this, question);
+        }
+    }
+
+    private void FlashMovedQuestion(QuestionEditorViewModel question)
+    {
+        foreach (var other in Questions)
+        {
+            if (other.IsJustMoved)
+            {
+                other.IsJustMoved = false;
+            }
+        }
+
+        question.IsJustMoved = true;
+        _ = FadeMovedFlashAsync(question);
+    }
+
+    private async Task FadeMovedFlashAsync(QuestionEditorViewModel question)
+    {
+        try
+        {
+            await _movedFlashGate.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(800, cancellationToken);
+                if (question.IsJustMoved)
+                {
+                    question.IsJustMoved = false;
+                }
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
         }
     }
 

@@ -129,6 +129,8 @@ public sealed class QuizEditorViewModelTests
 
         host.Editor.MoveQuestionUpCommand.Execute(first);
         Assert.That(moveCount, Is.EqualTo(0), "No-op move at top should not raise QuestionMoved");
+        Assert.That(first.IsJustMoved, Is.False);
+        Assert.That(second.IsJustMoved, Is.False);
 
         host.Editor.MoveQuestionDownCommand.Execute(first);
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Second"));
@@ -137,15 +139,20 @@ public sealed class QuizEditorViewModelTests
         Assert.That(first.DisplayNumber, Is.EqualTo(2));
         Assert.That(moveCount, Is.EqualTo(1));
         Assert.That(moved, Is.SameAs(first));
+        Assert.That(first.IsJustMoved, Is.True);
+        Assert.That(second.IsJustMoved, Is.False);
 
         host.Editor.MoveQuestionDownCommand.Execute(first);
         Assert.That(moveCount, Is.EqualTo(1), "No-op move at bottom should not raise QuestionMoved");
+        Assert.That(first.IsJustMoved, Is.True, "No-op should leave the flash flag unchanged");
 
-        host.Editor.MoveQuestionUpCommand.Execute(first);
+        host.Editor.MoveQuestionDownCommand.Execute(second);
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("First"));
         Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("Second"));
         Assert.That(moveCount, Is.EqualTo(2));
-        Assert.That(moved, Is.SameAs(first));
+        Assert.That(moved, Is.SameAs(second));
+        Assert.That(second.IsJustMoved, Is.True);
+        Assert.That(first.IsJustMoved, Is.False, "Flash should transfer to the newly moved question");
 
         host.Editor.RemoveQuestionCommand.Execute(second);
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
