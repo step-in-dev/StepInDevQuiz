@@ -147,6 +147,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("in this lesson"));
         Assert.That(client.LastSystemPrompt, Does.Contain("must not state the answer to another question"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not refer to where the knowledge came from"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Сопоставь каждую часть заголовка цикла `for` с её назначением."));
+        Assert.That(client.LastSystemPrompt, Does.Contain("without mentioning the lesson or the topic"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
         Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
         Assert.That(client.LastUserPrompt, Does.Contain("1. Predict, open-text"));
