@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { answerTextMaxLength } from '../attempt-limits';
+import { TEST_DOCUMENT_SCRIPT_ID } from '../constants';
 import { parseTestDocument } from '../document';
 import {
   clearPlayerDom,
@@ -67,6 +68,28 @@ describe('stepindev-player render', () => {
       () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 2 из 2',
     );
     expect(sessionStorage.getItem(positionStorageKey(sample))).toBe(secondSampleQuestion.id);
+  });
+
+  it('restores the question position after remount in forward-only mode', async () => {
+    seedOrder(forwardOnlySample);
+    const player = mountEmbedded(forwardOnlySample);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 1 из 2',
+    );
+
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    expect(player.shadowRoot?.querySelector('.progress')?.textContent).toBe('Вопрос 2 из 2');
+    expect(sessionStorage.getItem(positionStorageKey(forwardOnlySample))).toBe(
+      secondSampleQuestion.id,
+    );
+
+    player.remove();
+    document.getElementById(TEST_DOCUMENT_SCRIPT_ID)?.remove();
+    const remounted = mountEmbedded(forwardOnlySample);
+    await waitFor(
+      () => remounted.shadowRoot?.querySelector('.progress')?.textContent === 'Вопрос 2 из 2',
+    );
+    expect(remounted.shadowRoot?.querySelector('.previous')).toBeNull();
   });
 
   it('falls back to the first question when the stored position is unknown', async () => {

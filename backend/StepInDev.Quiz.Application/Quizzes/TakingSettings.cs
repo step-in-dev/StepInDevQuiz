@@ -4,8 +4,8 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record TakingSettings(
     bool CollectStudentInfo,
-    int? TimeLimitMinutes = null,
-    bool ForwardOnly = false)
+    int? TimeLimitMinutes,
+    bool ForwardOnly)
 {
     public static TakingSettings Resolve(QuizAggregate quiz, TakingPreferences global)
     {

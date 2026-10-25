@@ -303,11 +303,11 @@ public sealed class QuizTakingApiTests
             await SetGlobalForwardOnly(false);
 
             var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
-            var document = await response.Content.ReadFromJsonAsync<StudentTestDocument>(JsonOptions);
-
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-            Assert.That(document, Is.Not.Null);
-            Assert.That(document!.ForwardOnly, Is.False);
+
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            Assert.That(json.RootElement.TryGetProperty("forwardOnly", out var forwardOnly), Is.True);
+            Assert.That(forwardOnly.ValueKind, Is.EqualTo(JsonValueKind.False));
         }
         finally
         {
