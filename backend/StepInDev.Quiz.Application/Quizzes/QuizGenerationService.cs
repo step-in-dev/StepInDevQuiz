@@ -428,12 +428,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
                   "acceptedAnswer": "4"{{pointsJson2}}
                 },
                 {
-                  "prompt": "Put these steps in order so only the sky is inverted.",
+                  "prompt": "Put these steps in order so the saved photo has only the sky inverted.",
                   "type": "order",
                   "choices": [
+                    { "text": "Open the photo" },
                     { "text": "Select the sky" },
-                    { "text": "Choose the sky layer" },
-                    { "text": "Choose Invert" }
+                    { "text": "Choose Invert" },
+                    { "text": "Save the photo" }
                   ]{{pointsJson2}}
                 },
                 {
@@ -465,7 +466,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - The JSON samples show the schema and five different forms. They are not the only forms.
             - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
             - The value the student must give does not appear in the prompt's own sentences, neither as a digit nor as a word. Five and 5 are the same value, and so are пять and 5. A program or a calculation may contain that value once, as an input, inside a code fence or inline code. The sentences around it do not use it as a wish, a goal, or an expected result. Bad: "The student wants the action done five times" above a loop `for i in range(5)`, with accepted answer 5. Good: "The student wants the action done on each pass" above that same loop; the sentence has neither five nor 5. A stated result may appear once when the student must choose which option produces it, because that result is the target, not the answer.
-            - Order: the prompt asks the student to put the steps in order. Each choice is one step, not a whole sequence. Write 3 to 5 steps. The JSON array order is the correct order. The student sees those steps shuffled. If a step names a variable, an index, an assignment, or a short condition, wrap that fragment in single backticks. Bad: each choice is a complete sequence, or the prompt asks what the steps produce, or the answer is a single next action, or a step leaves a[i] mod x = 0 unmarked. Good: four short steps for one procedure, listed in the order that works, with code fragments marked.
+            - Order: the prompt asks the student to put the steps in order. Each choice is one step, not a whole sequence. Write 3 to 5 steps. The JSON array order is the correct order. The student sees those steps shuffled. Exactly one order reaches the goal. Each step needs the result of the step before it, so swapping any two steps breaks the result or makes a step impossible. If two steps could happen in either order, merge them, drop one, or pick another procedure. Do not ask in what order to type, write, or prepare things: typing order does not matter, only where each line ends up. For a program, the steps are the program lines themselves, and the order is their place in the program, where each line uses what an earlier line produced. Steps are shown one per line without indentation; do not rely on indentation for nesting. A step does not say where it goes (on the next line, first, finally). If a step names a variable, an index, an assignment, or a short condition, wrap that fragment in single backticks. Bad: each choice is a complete sequence, or the prompt asks what the steps produce, or the answer is a single next action, or a step leaves a[i] mod x = 0 unmarked. Bad: «Записать строку `from robot import *`», «Записать строку `while is_wall_right():`» — these lines can be typed in any order. Bad: two independent steps such as choosing a layer and making a selection. Good: four short steps for one procedure, listed in the order that works, with code fragments marked, where each step uses the result of the one before it.
+            - Before writing an Order question, check each adjacent pair of steps. If swapping them still reaches the goal, rewrite the steps.
             - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake. The shown code, calculation, or steps produce that failure. The correct choice is a change those lines do not already have. Bad: the prompt says those steps failed, but they already match the correct choice. Good: the shown steps contain the mistake, and the correct choice is the change that removes it.
             - Next step: the prompt states the goal and the correct steps already done. Those steps contain no mistake. The answer is the one next action, not the rest of the sequence. Open-text only when that action is one token (a command, a menu name, or an operator). Bad: the shown steps already contain a mistake, or the student is asked for the whole remaining sequence. Good: the done steps are right, and the correct choice is the next command or menu.
             - Apply: a new situation, with new names or numbers, not the worked example copied. The answer is the rule, tool, or method that fits, not the value produced by applying it. Open-text is that name, one or two tokens. Describe the scenario directly in the prompt; do not prefix it with a meta-label such as "New situation:" or «Новая обстановка:». Bad: the prompt asks for the computed result of the new numbers, or opens with a label that only marks the form. Good: a fresh situation stated as ordinary prose, and the answer is the named method, tool, or rule from the lesson.
@@ -497,7 +499,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
             - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
-            - order: 3 to 5 choices, each one step, listed in the correct order, no isCorrect, no acceptedAnswer.
+            - order: 3 to 5 choices, each one step, listed in the only order that works, no isCorrect, no acceptedAnswer.
             - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.{{teacherBlock}}
             """;
     }
@@ -766,7 +768,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
         }
 
-        var quizService = new List<ChoiceContent>(choices.Count);
+        var result = new List<ChoiceContent>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var correctCount = 0;
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
@@ -787,7 +789,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 correctCount++;
             }
 
-            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
+            result.Add(new ChoiceContent(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
         }
 
         if (type == QuestionType.SingleChoice && correctCount != 1)
@@ -800,7 +802,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException($"У вопроса {index + 1} должен быть хотя бы один верный вариант.");
         }
 
-        return quizService;
+        return result;
     }
 
     private static List<ChoiceContent> ToOrderSteps(
@@ -813,7 +815,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} шагов.");
         }
 
-        var quizService = new List<ChoiceContent>(choices.Count);
+        var steps = new List<ChoiceContent>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
@@ -828,10 +830,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
             }
 
-            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, false));
+            steps.Add(new ChoiceContent(Guid.NewGuid(), text, false));
         }
 
-        return quizService;
+        return steps;
     }
 
     private static List<ChoiceContent> ToMatchingPairs(
@@ -844,7 +846,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedMatchingPairCount} пар.");
         }
 
-        var quizService = new List<ChoiceContent>(choices.Count);
+        var pairs = new List<ChoiceContent>(choices.Count);
         var seenTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenMeanings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
@@ -871,10 +873,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 throw new QuizGenerationException($"У вопроса {index + 1} повторяются значения.");
             }
 
-            quizService.Add(new ChoiceContent(Guid.NewGuid(), text, false, match));
+            pairs.Add(new ChoiceContent(Guid.NewGuid(), text, false, match));
         }
 
-        return quizService;
+        return pairs;
     }
 
     private static void EnsureEmptyAcceptedAnswer(string acceptedAnswer, int index)

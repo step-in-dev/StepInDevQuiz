@@ -113,6 +113,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
         Assert.That(client.LastSystemPrompt, Does.Contain("not a whole sequence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("array order is the correct order"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Exactly one order reaches the goal"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("typing order does not matter"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("If swapping them still reaches the goal"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Open the photo"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Match each term to its meaning"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"type\": \"matching\""));
         Assert.That(client.LastSystemPrompt, Does.Contain("text is the term"));

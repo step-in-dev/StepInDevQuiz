@@ -212,14 +212,14 @@ public sealed class QuizPackageService : IQuizPackageService
             question.Points);
     }
 
-    private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? quizService)
+    private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? questions)
     {
-        if (quizService is null || quizService.Count == 0)
+        if (questions is null || questions.Count == 0)
         {
             return [];
         }
 
-        return quizService
+        return questions
             .Select(content => Question.Create(
                 Guid.NewGuid(),
                 content.Prompt ?? string.Empty,
