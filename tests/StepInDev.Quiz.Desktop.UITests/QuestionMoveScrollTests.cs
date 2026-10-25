@@ -14,23 +14,27 @@ namespace StepInDev.Quiz.Desktop.UITests;
 public sealed class QuestionMoveScrollTests
 {
     [AvaloniaTest]
-    public void MoveQuestionDown_ScrollsMovedCardTopIntoView()
+    public void MoveQuestionDown_PinsMovedCardTopBeforeFirstRender()
     {
         using var host = new EditorTestHost(TwoTallQuestionsQuiz());
         var (questionsList, scrollViewer) = ShowEditor(host);
 
         var first = host.Editor.Questions[0];
         host.Editor.MoveQuestionDownCommand.Execute(first);
+
+        // No RunJobs yet: settle must happen synchronously before the first render.
+        Assert.That(host.Editor.Questions.IndexOf(first), Is.EqualTo(1));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 1);
+
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(host.Editor.Questions.IndexOf(first), Is.EqualTo(1));
         Assert.That(first.IsJustMoved, Is.True);
         AssertCardTopPinned(questionsList, scrollViewer, index: 1);
         AssertCardJustMoved(questionsList, index: 1);
     }
 
     [AvaloniaTest]
-    public void MoveQuestionUp_ScrollsMovedCardTopIntoView()
+    public void MoveQuestionUp_PinsMovedCardTopBeforeFirstRender()
     {
         using var host = new EditorTestHost(TwoTallQuestionsQuiz());
         var (questionsList, scrollViewer) = ShowEditor(host);
@@ -41,43 +45,16 @@ public sealed class QuestionMoveScrollTests
 
         var last = host.Editor.Questions[1];
         host.Editor.MoveQuestionUpCommand.Execute(last);
+
+        // No RunJobs yet: settle must happen synchronously before the first render.
+        Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(0));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(0));
         Assert.That(last.IsJustMoved, Is.True);
         AssertCardTopPinned(questionsList, scrollViewer, index: 0);
         AssertCardJustMoved(questionsList, index: 0);
-    }
-
-    [AvaloniaTest]
-    public void MoveQuestionDown_PinsBeforeAnyDispatcherJobs()
-    {
-        using var host = new EditorTestHost(TwoTallQuestionsQuiz());
-        var (questionsList, scrollViewer) = ShowEditor(host);
-
-        var first = host.Editor.Questions[0];
-        host.Editor.MoveQuestionDownCommand.Execute(first);
-
-        // No RunJobs: settle must happen synchronously before the first render.
-        Assert.That(host.Editor.Questions.IndexOf(first), Is.EqualTo(1));
-        AssertCardTopPinned(questionsList, scrollViewer, index: 1);
-    }
-
-    [AvaloniaTest]
-    public void MoveQuestionUp_PinsBeforeAnyDispatcherJobs()
-    {
-        using var host = new EditorTestHost(TwoTallQuestionsQuiz());
-        var (questionsList, scrollViewer) = ShowEditor(host);
-
-        questionsList.ScrollIntoView(1);
-        Dispatcher.UIThread.RunJobs();
-
-        var last = host.Editor.Questions[1];
-        host.Editor.MoveQuestionUpCommand.Execute(last);
-
-        // No RunJobs: settle must happen synchronously before the first render.
-        Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(0));
-        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
     }
 
     [AvaloniaTest]
@@ -124,7 +101,6 @@ public sealed class QuestionMoveScrollTests
 
         var tall = host.Editor.Questions[1];
         host.Editor.MoveQuestionUpCommand.Execute(tall);
-        Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(host.Editor.Questions.IndexOf(tall), Is.EqualTo(0));

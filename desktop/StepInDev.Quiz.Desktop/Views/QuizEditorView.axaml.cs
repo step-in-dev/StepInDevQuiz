@@ -52,7 +52,7 @@ public partial class QuizEditorView : UserControl
         // Settle before the first paint — a Loaded post would run after the reordered list
         // is already laid out and painted at the old scroll offset.
         QuestionsList.UpdateLayout();
-        RevealQuestionCard(question, allowRetry: true);
+        RevealQuestionCard(question);
     }
 
     private void FocusNewPrompt(bool allowRetry)
@@ -63,9 +63,15 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        var container = TryScrollToContainer(index, allowRetry, () => FocusNewPrompt(allowRetry: false));
+        var container = TryScrollToContainer(index);
         if (container is null)
         {
+            // Container may not exist until after the first layout pass when switching tabs.
+            if (allowRetry)
+            {
+                Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: false), DispatcherPriority.Loaded);
+            }
+
             return;
         }
 
@@ -81,7 +87,7 @@ public partial class QuizEditorView : UserControl
         prompt.Focus();
     }
 
-    private void RevealQuestionCard(QuestionEditorViewModel question, bool allowRetry)
+    private void RevealQuestionCard(QuestionEditorViewModel question)
     {
         if (DataContext is not QuizEditorViewModel editor)
         {
@@ -100,7 +106,7 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        var container = TryScrollToContainer(index, allowRetry, () => RevealQuestionCard(question, allowRetry: false));
+        var container = TryScrollToContainer(index);
         if (container is null)
         {
             return;
@@ -149,7 +155,7 @@ public partial class QuizEditorView : UserControl
         return true;
     }
 
-    private Control? TryScrollToContainer(int index, bool allowRetry, Action retry)
+    private Control? TryScrollToContainer(int index)
     {
         var container = QuestionsList.ContainerFromIndex(index);
         if (container is not null)
@@ -160,19 +166,6 @@ public partial class QuizEditorView : UserControl
         // Materialize only when needed — unconditional ScrollIntoView after Move can overshoot
         // using index × averageHeight while realized positions are unstable.
         QuestionsList.ScrollIntoView(index);
-
-        container = QuestionsList.ContainerFromIndex(index);
-        if (container is not null)
-        {
-            return container;
-        }
-
-        // Container may not exist until after the first layout pass when switching tabs or reordering.
-        if (allowRetry)
-        {
-            Dispatcher.UIThread.Post(retry, DispatcherPriority.Loaded);
-        }
-
-        return null;
+        return QuestionsList.ContainerFromIndex(index);
     }
 }

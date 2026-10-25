@@ -484,13 +484,9 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         foreach (var other in Questions)
         {
-            if (other != question && other.IsJustMoved)
-            {
-                other.IsJustMoved = false;
-            }
+            other.IsJustMoved = ReferenceEquals(other, question);
         }
 
-        question.IsJustMoved = true;
         _ = FadeMovedFlashAsync(question);
     }
 
@@ -501,10 +497,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             await _movedFlashGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(800, cancellationToken);
-                if (question.IsJustMoved)
-                {
-                    question.IsJustMoved = false;
-                }
+                question.IsJustMoved = false;
             });
         }
         catch (OperationCanceledException ex)
