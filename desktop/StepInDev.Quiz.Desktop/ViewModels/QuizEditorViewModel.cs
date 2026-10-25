@@ -484,7 +484,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         foreach (var other in Questions)
         {
-            if (other.IsJustMoved)
+            if (other != question && other.IsJustMoved)
             {
                 other.IsJustMoved = false;
             }

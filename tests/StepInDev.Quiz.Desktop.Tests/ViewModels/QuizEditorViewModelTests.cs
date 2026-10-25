@@ -161,6 +161,30 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public async Task MoveQuestion_ClearsJustMovedFlashAfterDelay()
+    {
+        var q1 = QuizDraftFixtures.SingleChoiceQuestion("First");
+        var q2 = QuizDraftFixtures.SingleChoiceQuestion("Second");
+        var draft = new QuizDraft(
+            Guid.NewGuid(),
+            "Two questions",
+            "AAAA2B",
+            QuizDraftFixtures.CreatedAt,
+            QuizDraftFixtures.CreatedAt,
+            [q1, q2]);
+
+        using var host = new EditorTestHost(draft);
+        var first = host.Editor.Questions[0];
+
+        host.Editor.MoveQuestionDownCommand.Execute(first);
+        Assert.That(first.IsJustMoved, Is.True);
+
+        await Task.Delay(900);
+
+        Assert.That(first.IsJustMoved, Is.False);
+    }
+
+    [Test]
     public void CopyAndPasteQuestion_ClonesWithNewIds()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());
