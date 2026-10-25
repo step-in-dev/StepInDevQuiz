@@ -50,6 +50,37 @@ public sealed class QuestionMoveScrollTests
     }
 
     [AvaloniaTest]
+    public void MoveQuestionDown_PinsBeforeAnyDispatcherJobs()
+    {
+        using var host = new EditorTestHost(TwoTallQuestionsQuiz());
+        var (questionsList, scrollViewer) = ShowEditor(host);
+
+        var first = host.Editor.Questions[0];
+        host.Editor.MoveQuestionDownCommand.Execute(first);
+
+        // No RunJobs: settle must happen synchronously before the first render.
+        Assert.That(host.Editor.Questions.IndexOf(first), Is.EqualTo(1));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 1);
+    }
+
+    [AvaloniaTest]
+    public void MoveQuestionUp_PinsBeforeAnyDispatcherJobs()
+    {
+        using var host = new EditorTestHost(TwoTallQuestionsQuiz());
+        var (questionsList, scrollViewer) = ShowEditor(host);
+
+        questionsList.ScrollIntoView(1);
+        Dispatcher.UIThread.RunJobs();
+
+        var last = host.Editor.Questions[1];
+        host.Editor.MoveQuestionUpCommand.Execute(last);
+
+        // No RunJobs: settle must happen synchronously before the first render.
+        Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(0));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 0);
+    }
+
+    [AvaloniaTest]
     public void HighlightStates_DoNotChangeQuestionCardHeight()
     {
         using var host = new EditorTestHost(QuizDraftFixtures.SingleChoiceQuiz());

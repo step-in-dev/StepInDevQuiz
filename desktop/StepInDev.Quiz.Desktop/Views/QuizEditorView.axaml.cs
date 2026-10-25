@@ -49,7 +49,10 @@ public partial class QuizEditorView : UserControl
 
     private void OnQuestionMoved(object? sender, QuestionEditorViewModel question)
     {
-        Dispatcher.UIThread.Post(() => RevealQuestionCard(question, allowRetry: true), DispatcherPriority.Loaded);
+        // Settle before the first paint — a Loaded post would run after the reordered list
+        // is already laid out and painted at the old scroll offset.
+        QuestionsList.UpdateLayout();
+        RevealQuestionCard(question, allowRetry: true);
     }
 
     private void FocusNewPrompt(bool allowRetry)
@@ -103,13 +106,22 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        var card = FindQuestionCard(container);
-        if (card is null)
+        // Pin, re-layout, pin again — absorbs ScrollIntoView / anchoring drift before the first paint.
+        for (var pass = 0; pass < 3; pass++)
         {
-            return;
-        }
+            var card = FindQuestionCard(container);
+            if (card is null || !PinQuestionCardTop(card, scrollViewer))
+            {
+                return;
+            }
 
-        PinQuestionCardTop(card, scrollViewer);
+            scrollViewer.UpdateLayout();
+            container = QuestionsList.ContainerFromIndex(index);
+            if (container is null)
+            {
+                return;
+            }
+        }
     }
 
     private static Border? FindQuestionCard(Control container) =>
@@ -117,22 +129,24 @@ public partial class QuizEditorView : UserControl
             .OfType<Border>()
             .FirstOrDefault(border => border.Classes.Contains("question-card"));
 
-    private static void PinQuestionCardTop(Border card, ScrollViewer scrollViewer)
+    /// <returns>True when the scroll offset changed and another layout pass may be needed.</returns>
+    private static bool PinQuestionCardTop(Border card, ScrollViewer scrollViewer)
     {
         var topInViewport = card.TranslatePoint(new Point(0, 0), scrollViewer);
         if (topInViewport is null)
         {
-            return;
+            return false;
         }
 
         var maxOffsetY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
         var targetY = Math.Clamp(scrollViewer.Offset.Y + topInViewport.Value.Y, 0, maxOffsetY);
         if (Math.Abs(scrollViewer.Offset.Y - targetY) < 0.5)
         {
-            return;
+            return false;
         }
 
         scrollViewer.Offset = scrollViewer.Offset.WithY(targetY);
+        return true;
     }
 
     private Control? TryScrollToContainer(int index, bool allowRetry, Action retry)
