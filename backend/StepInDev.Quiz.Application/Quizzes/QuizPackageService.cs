@@ -10,8 +10,10 @@ namespace StepInDev.Quiz.Application.Quizzes;
 public sealed class QuizPackageService : IQuizPackageService
 {
     public const string FormatId = "stepindev.quiz.package";
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
+    public const int MinSupportedFormatVersion = 1;
     public const string PackageEntryName = "package.json";
+    public const string ImagesFolderPrefix = "images/";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -23,11 +25,16 @@ public sealed class QuizPackageService : IQuizPackageService
     };
 
     private readonly IQuizRepository _repository;
+    private readonly IQuizImageRepository _images;
     private readonly TimeProvider _timeProvider;
 
-    public QuizPackageService(IQuizRepository repository, TimeProvider timeProvider)
+    public QuizPackageService(
+        IQuizRepository repository,
+        IQuizImageRepository images,
+        TimeProvider timeProvider)
     {
         _repository = repository;
+        _images = images;
         _timeProvider = timeProvider;
     }
 
@@ -54,6 +61,7 @@ public sealed class QuizPackageService : IQuizPackageService
         var folderNamesById = folders.ToDictionary(folder => folder.Id, folder => folder.Name);
 
         var entries = new List<QuizPackageEntry>(distinctQuizIds.Count);
+        var packageImages = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var quizId in distinctQuizIds)
         {
             var quiz = await _repository.GetById(quizId, cancellationToken)
@@ -66,13 +74,23 @@ public sealed class QuizPackageService : IQuizPackageService
                 folderNameSet.Add(name);
             }
 
-            entries.Add(new QuizPackageEntry(
-                folderName,
-                quiz.Title,
-                quiz.Questions
-                    .OrderBy(question => question.Order)
-                    .Select(ToPackageQuestion)
-                    .ToList()));
+            var questions = new List<QuizPackageQuestion>();
+            foreach (var question in quiz.Questions.OrderBy(item => item.Order))
+            {
+                string? imagePath = null;
+                if (!string.IsNullOrWhiteSpace(question.ImageId))
+                {
+                    var image = await _images.GetById(question.ImageId, cancellationToken)
+                        ?? throw new InvalidQuizException(
+                            $"Изображение вопроса не найдено («{question.ImageId}»).");
+                    imagePath = PackageImagePath(image);
+                    packageImages.TryAdd(imagePath, image.Data);
+                }
+
+                questions.Add(ToPackageQuestion(question, imagePath));
+            }
+
+            entries.Add(new QuizPackageEntry(folderName, quiz.Title, questions));
         }
 
         if (folderNameSet.Count == 0 && entries.Count == 0)
@@ -85,7 +103,10 @@ public sealed class QuizPackageService : IQuizPackageService
             FormatVersion,
             _timeProvider.GetUtcNow(),
             folderNameSet.ToList(),
-            entries);
+            entries)
+        {
+            Images = packageImages
+        };
 
         return ZipDocument(document);
     }
@@ -162,10 +183,11 @@ public sealed class QuizPackageService : IQuizPackageService
                 folderId = folderIdsByName[folderName];
             }
 
+            var questions = await ToQuestions(entry.Questions, document.Images, cancellationToken);
             var quiz = Domain.Quizzes.Quiz.Create(_timeProvider, folderId);
             quiz.ReplaceContent(
                 entry.Title ?? string.Empty,
-                ToQuestions(entry.Questions),
+                questions,
                 _timeProvider.GetUtcNow());
             await _repository.Add(quiz, cancellationToken);
             importedQuizIds.Add(quiz.Id);
@@ -199,7 +221,7 @@ public sealed class QuizPackageService : IQuizPackageService
         return folder.Id;
     }
 
-    private static QuizPackageQuestion ToPackageQuestion(Question question)
+    private static QuizPackageQuestion ToPackageQuestion(Question question, string? imagePath)
     {
         return new QuizPackageQuestion(
             question.Prompt,
@@ -209,18 +231,37 @@ public sealed class QuizPackageService : IQuizPackageService
                 .OrderBy(choice => choice.Order)
                 .Select(choice => new QuizPackageChoice(choice.Text, choice.IsCorrect, choice.Match))
                 .ToList(),
-            question.Points);
+            question.Points,
+            imagePath);
     }
 
-    private static List<Question> ToQuestions(IReadOnlyList<QuizPackageQuestion>? questions)
+    private async Task<List<Question>> ToQuestions(
+        IReadOnlyList<QuizPackageQuestion>? questions,
+        IReadOnlyDictionary<string, byte[]> images,
+        CancellationToken cancellationToken)
     {
         if (questions is null || questions.Count == 0)
         {
             return [];
         }
 
-        return questions
-            .Select(content => Question.Create(
+        var result = new List<Question>(questions.Count);
+        foreach (var content in questions)
+        {
+            string? imageId = null;
+            if (!string.IsNullOrWhiteSpace(content.Image))
+            {
+                if (!images.TryGetValue(content.Image, out var bytes))
+                {
+                    throw new InvalidQuizException($"В пакете нет изображения «{content.Image}».");
+                }
+
+                var image = QuizImage.Create(bytes, _timeProvider.GetUtcNow());
+                await _images.AddIfMissing(image, cancellationToken);
+                imageId = image.Id;
+            }
+
+            result.Add(Question.Create(
                 Guid.NewGuid(),
                 content.Prompt ?? string.Empty,
                 content.Type,
@@ -232,8 +273,16 @@ public sealed class QuizPackageService : IQuizPackageService
                         choice.IsCorrect,
                         choice.Match ?? string.Empty))
                     .ToList(),
-                QuizLimits.NormalizeQuestionPoints(content.Points)))
-            .ToList();
+                QuizLimits.NormalizeQuestionPoints(content.Points),
+                imageId));
+        }
+
+        return result;
+    }
+
+    private static string PackageImagePath(QuizImage image)
+    {
+        return $"{ImagesFolderPrefix}{image.Id}.{QuizImage.FileExtension(image.ContentType)}";
     }
 
     private static byte[] ZipDocument(QuizPackageDocument document)
@@ -243,8 +292,17 @@ public sealed class QuizPackageService : IQuizPackageService
         using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
         {
             var entry = archive.CreateEntry(PackageEntryName, CompressionLevel.Optimal);
-            using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            writer.Write(json);
+            using (var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                writer.Write(json);
+            }
+
+            foreach (var (path, data) in document.Images.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                var imageEntry = archive.CreateEntry(path, CompressionLevel.Optimal);
+                using var stream = imageEntry.Open();
+                stream.Write(data, 0, data.Length);
+            }
         }
 
         return memory.ToArray();
@@ -260,8 +318,24 @@ public sealed class QuizPackageService : IQuizPackageService
 
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
             var json = reader.ReadToEnd();
-            var document = JsonSerializer.Deserialize<QuizPackageDocument>(json, JsonOptions);
-            return document ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
+            var document = JsonSerializer.Deserialize<QuizPackageDocument>(json, JsonOptions)
+                ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
+
+            var images = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var archiveEntry in archive.Entries)
+            {
+                if (archiveEntry.FullName.StartsWith(ImagesFolderPrefix, StringComparison.Ordinal)
+                    && archiveEntry.FullName.Length > ImagesFolderPrefix.Length
+                    && !archiveEntry.FullName.EndsWith('/'))
+                {
+                    using var stream = archiveEntry.Open();
+                    using var memory = new MemoryStream();
+                    stream.CopyTo(memory);
+                    images[archiveEntry.FullName] = memory.ToArray();
+                }
+            }
+
+            return document with { Images = images };
         }
         catch (InvalidDataException ex)
         {
@@ -280,7 +354,7 @@ public sealed class QuizPackageService : IQuizPackageService
             throw new InvalidQuizException("Неизвестный формат пакета тестов.");
         }
 
-        if (document.Version != FormatVersion)
+        if (document.Version < MinSupportedFormatVersion || document.Version > FormatVersion)
         {
             throw new InvalidQuizException($"Неподдерживаемая версия пакета ({document.Version}).");
         }

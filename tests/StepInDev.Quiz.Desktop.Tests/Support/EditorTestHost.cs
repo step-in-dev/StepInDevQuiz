@@ -13,6 +13,7 @@ internal sealed class EditorTestHost : IDisposable
         QuizService = new FakeQuizService();
         Folders = new FakeQuizFolderService();
         UiPreferences = new FakeUiPreferencesStore();
+        Images = new FakeQuizImageService();
         var content = seed ?? QuizContentFixtures.SingleChoiceQuiz();
         QuizService.Seed(content);
         Seed = content;
@@ -20,6 +21,7 @@ internal sealed class EditorTestHost : IDisposable
         var services = new ServiceCollection();
         services.AddScoped<IQuizService>(_ => QuizService);
         services.AddScoped<IQuizFolderService>(_ => Folders);
+        services.AddScoped<IQuizImageService>(_ => Images);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
         _provider = services.BuildServiceProvider();
 
@@ -36,6 +38,8 @@ internal sealed class EditorTestHost : IDisposable
     public FakeQuizService QuizService { get; }
 
     public FakeQuizFolderService Folders { get; }
+
+    public FakeQuizImageService Images { get; }
 
     public FakeUiPreferencesStore UiPreferences { get; }
 

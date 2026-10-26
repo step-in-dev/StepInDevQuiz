@@ -12,12 +12,19 @@ export interface Choice {
   text: string;
 }
 
+export interface QuestionImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
 export interface Question {
   id: string;
   prompt: string;
   type: QuestionType;
   choices: Choice[];
   terms: string[];
+  image?: QuestionImage;
 }
 
 /**
@@ -112,6 +119,8 @@ function parseQuestion(value: unknown, index: number): Question {
     throw new Error(`У вопроса ${index} нет формулировки.`);
   }
 
+  const image = parseImage(value.image, index);
+
   if (value.type === 'open-text') {
     if (Array.isArray(value.choices) && value.choices.length > 0) {
       throw new Error(`Вопрос ${index} не должен содержать варианты.`);
@@ -124,6 +133,7 @@ function parseQuestion(value: unknown, index: number): Question {
       type: 'open-text',
       choices: [],
       terms: [],
+      ...(image ? { image } : {}),
     };
   }
 
@@ -136,6 +146,7 @@ function parseQuestion(value: unknown, index: number): Question {
       type: 'matching',
       choices,
       terms,
+      ...(image ? { image } : {}),
     };
   }
 
@@ -157,7 +168,43 @@ function parseQuestion(value: unknown, index: number): Question {
     type: value.type,
     choices,
     terms: [],
+    ...(image ? { image } : {}),
   };
+}
+
+const IMAGE_PATH = /^images\/[0-9a-f]{64}$/;
+const DATA_IMAGE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+
+function parseImage(value: unknown, questionIndex: number): QuestionImage | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (!isRecord(value)) {
+    throw new Error(`У вопроса ${questionIndex} изображение должно быть объектом.`);
+  }
+
+  if (typeof value.src !== 'string' || value.src.length === 0) {
+    throw new Error(`У вопроса ${questionIndex} нет ссылки на изображение.`);
+  }
+
+  if (!IMAGE_PATH.test(value.src) && !DATA_IMAGE.test(value.src)) {
+    throw new Error(`У вопроса ${questionIndex} недопустимая ссылка на изображение.`);
+  }
+
+  if (typeof value.width !== 'number' || !Number.isInteger(value.width) || value.width <= 0) {
+    throw new Error(
+      `У вопроса ${questionIndex} ширина изображения должна быть положительным целым числом.`,
+    );
+  }
+
+  if (typeof value.height !== 'number' || !Number.isInteger(value.height) || value.height <= 0) {
+    throw new Error(
+      `У вопроса ${questionIndex} высота изображения должна быть положительным целым числом.`,
+    );
+  }
+
+  return { src: value.src, width: value.width, height: value.height };
 }
 
 function parseChoices(

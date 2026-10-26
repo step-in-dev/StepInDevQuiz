@@ -18,6 +18,8 @@ public sealed class Question
 
     public int Points { get; private set; } = QuizLimits.DefaultQuestionPoints;
 
+    public string? ImageId { get; private set; }
+
     public int Order { get; private set; }
 
     public IReadOnlyList<Choice> Choices => _choices;
@@ -28,7 +30,8 @@ public sealed class Question
         QuestionType type,
         string acceptedAnswer,
         IReadOnlyList<Choice> choices,
-        int points = QuizLimits.DefaultQuestionPoints)
+        int points = QuizLimits.DefaultQuestionPoints,
+        string? imageId = null)
     {
         if (id == Guid.Empty)
         {
@@ -43,7 +46,8 @@ public sealed class Question
             Prompt = prompt ?? string.Empty,
             Type = type,
             AcceptedAnswer = acceptedAnswer ?? string.Empty,
-            Points = points
+            Points = points,
+            ImageId = NormalizeImageId(imageId)
         };
         question.ReplaceChoices(choices);
         return question;
@@ -55,8 +59,19 @@ public sealed class Question
         Type = incoming.Type;
         AcceptedAnswer = incoming.AcceptedAnswer;
         Points = incoming.Points;
+        ImageId = incoming.ImageId;
         Order = order;
         ReplaceChoices(incoming.Choices);
+    }
+
+    private static string? NormalizeImageId(string? imageId)
+    {
+        if (string.IsNullOrWhiteSpace(imageId))
+        {
+            return null;
+        }
+
+        return imageId;
     }
 
     internal void SetOrder(int order)

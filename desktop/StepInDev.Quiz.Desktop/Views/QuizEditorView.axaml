@@ -267,7 +267,10 @@
                                     CornerRadius="8"
                                     Classes="question-card"
                                     Classes.hasIssues="{Binding HasReadinessIssues}"
-                                    Classes.justMoved="{Binding IsJustMoved}">
+                                    Classes.justMoved="{Binding IsJustMoved}"
+                                    DragDrop.AllowDrop="True"
+                                    DragDrop.Drop="OnQuestionImageDrop"
+                                    DragDrop.DragOver="OnQuestionImageDragOver">
                                 <Border.Styles>
                                     <Style Selector="Border.question-card">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
@@ -374,6 +377,31 @@
                                              TextWrapping="Wrap"
                                              MinHeight="48"
                                              KeyDown="OnQuestionFieldKeyDown" />
+                                    <StackPanel Spacing="8">
+                                        <Button IsVisible="{Binding !HasImage}"
+                                                Command="{Binding AddImageCommand}"
+                                                HorizontalAlignment="Left">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <PathIcon Data="{StaticResource ImageAddIcon}"
+                                                          Width="16"
+                                                          Height="16" />
+                                                <TextBlock Text="Добавить изображение"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <StackPanel Spacing="8" IsVisible="{Binding HasImage}">
+                                            <Image Source="{Binding ImagePreview}"
+                                                   MaxHeight="240"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Left" />
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button Content="Заменить"
+                                                        Command="{Binding ReplaceImageCommand}" />
+                                                <Button Content="Удалить"
+                                                        Command="{Binding RemoveImageCommand}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal"
                                                 Spacing="4"
                                                 IsVisible="{Binding IsChoiceQuestion}">

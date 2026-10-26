@@ -5,13 +5,15 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 internal static class StudentContent
 {
-    public static List<StudentQuestion> BuildCanonicalQuestions(QuizAggregate quiz)
+    public static List<StudentQuestion> BuildCanonicalQuestions(
+        QuizAggregate quiz,
+        IReadOnlyDictionary<string, QuizImageMetadata>? images = null)
     {
         ArgumentNullException.ThrowIfNull(quiz);
 
         return quiz.Questions
             .OrderBy(question => question.Order)
-            .Select(ToCanonicalQuestion)
+            .Select(question => ToCanonicalQuestion(question, images))
             .ToList();
     }
 
@@ -37,7 +39,9 @@ internal static class StudentContent
         return delivered;
     }
 
-    private static StudentQuestion ToCanonicalQuestion(Question question)
+    private static StudentQuestion ToCanonicalQuestion(
+        Question question,
+        IReadOnlyDictionary<string, QuizImageMetadata>? images)
     {
         var orderedChoices = question.Choices.OrderBy(choice => choice.Order).ToList();
         var choices = orderedChoices
@@ -51,7 +55,25 @@ internal static class StudentContent
             question.Prompt,
             ToStudentType(question.Type),
             choices,
-            Terms(question.Type, orderedChoices));
+            Terms(question.Type, orderedChoices),
+            ToStudentImage(question.ImageId, images));
+    }
+
+    private static StudentImage? ToStudentImage(
+        string? imageId,
+        IReadOnlyDictionary<string, QuizImageMetadata>? images)
+    {
+        if (string.IsNullOrWhiteSpace(imageId) || images is null)
+        {
+            return null;
+        }
+
+        if (!images.TryGetValue(imageId, out var meta))
+        {
+            return null;
+        }
+
+        return new StudentImage($"images/{imageId}", meta.Width, meta.Height);
     }
 
     private static StudentQuestion ForDelivery(StudentQuestion question, QuestionType type)

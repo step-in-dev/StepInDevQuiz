@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+using QuizImage = StepInDev.Quiz.Domain.Quizzes.QuizImage;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
@@ -14,11 +15,16 @@ public sealed class QuizTakingService : IQuizTakingService
     public const string UntitledTitle = "Без названия";
 
     private readonly IQuizRepository _repository;
+    private readonly IQuizImageRepository _images;
     private readonly QuizAttemptService _attempts;
 
-    public QuizTakingService(IQuizRepository repository, QuizAttemptService attempts)
+    public QuizTakingService(
+        IQuizRepository repository,
+        IQuizImageRepository images,
+        QuizAttemptService attempts)
     {
         _repository = repository;
+        _images = images;
         _attempts = attempts;
     }
 
@@ -52,13 +58,43 @@ public sealed class QuizTakingService : IQuizTakingService
             await _attempts.EnsureOpenAttempt(quiz, attemptId.Value, cancellationToken);
         }
 
-        var canonical = StudentContent.BuildCanonicalQuestions(quiz);
+        var imageIds = quiz.Questions
+            .Select(question => question.ImageId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Cast<string>()
+            .Distinct(StringComparer.Ordinal);
+        var images = await _images.GetMetadata(imageIds, cancellationToken);
+        var canonical = StudentContent.BuildCanonicalQuestions(quiz, images);
         return new StudentTestDocument(
             quiz.Id.ToString(),
             StudentTitle(quiz.Title),
             StudentContent.ForDelivery(canonical, quiz),
             settings.TimeLimitMinutes,
             settings.ForwardOnly);
+    }
+
+    public async Task<QuizImageData> GetImage(
+        string code,
+        string imageId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!QuizImage.IsValidId(imageId) || string.IsNullOrWhiteSpace(imageId))
+        {
+            throw QuizNotFoundException.ForCode(code);
+        }
+
+        var quiz = await LoadQuiz(code, cancellationToken);
+        EnsureReady(quiz);
+
+        if (!quiz.Questions.Any(question => question.ImageId == imageId))
+        {
+            throw QuizNotFoundException.ForCode(code);
+        }
+
+        var image = await _images.GetById(imageId, cancellationToken)
+            ?? throw QuizNotFoundException.ForCode(code);
+
+        return new QuizImageData(image.Id, image.ContentType, image.Width, image.Height, image.Data);
     }
 
     public async Task<QuizGrade> Grade(

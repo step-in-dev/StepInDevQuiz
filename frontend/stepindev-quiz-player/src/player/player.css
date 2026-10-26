@@ -139,6 +139,13 @@ fieldset {
   line-height: 1.5;
 }
 
+.prompt-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-block: 0.85rem 0.25rem;
+}
+
 .prompt pre,
 .choices pre,
 .steps pre,

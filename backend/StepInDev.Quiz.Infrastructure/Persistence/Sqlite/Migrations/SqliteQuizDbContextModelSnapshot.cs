@@ -107,6 +107,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ImageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Order")
                         .HasColumnType("INTEGER");
 
@@ -127,6 +131,8 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImageId");
 
                     b.HasIndex("QuizId", "Order");
 
@@ -199,6 +205,35 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("QuizFolders", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.QuizImage", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("QuizImages", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizAttempt", b =>
                 {
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
@@ -219,6 +254,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Question", b =>
                 {
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.QuizImage", null)
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
                         .WithMany("Questions")
                         .HasForeignKey("QuizId")

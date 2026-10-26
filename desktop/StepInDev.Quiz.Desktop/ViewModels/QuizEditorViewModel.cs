@@ -17,6 +17,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly QuizWorkspaceViewModel _workspace;
+
+    internal MainViewModel Shell => _shell;
     private readonly QuizEditHistory _history;
     private readonly Guid _id;
     private readonly DateTimeOffset _createdAt;

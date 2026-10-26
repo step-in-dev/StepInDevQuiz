@@ -9,6 +9,11 @@ public interface IQuizTakingService
         Guid? attemptId = null,
         CancellationToken cancellationToken = default);
 
+    Task<QuizImageData> GetImage(
+        string code,
+        string imageId,
+        CancellationToken cancellationToken = default);
+
     Task<QuizGrade> Grade(
         string code,
         QuizSubmission submission,

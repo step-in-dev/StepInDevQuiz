@@ -23,6 +23,17 @@ public sealed class QuizzesController : ControllerBase
         return Ok(await _taking.GetStudentDocument(code, attemptId, cancellationToken));
     }
 
+    [HttpGet("{code}/images/{imageId}")]
+    public async Task<IActionResult> GetImage(
+        string code,
+        string imageId,
+        CancellationToken cancellationToken)
+    {
+        var image = await _taking.GetImage(code, imageId, cancellationToken);
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(image.Data, image.ContentType);
+    }
+
     [HttpPost("{code}/submit")]
     public async Task<ActionResult<QuizGrade>> Submit(
         string code,

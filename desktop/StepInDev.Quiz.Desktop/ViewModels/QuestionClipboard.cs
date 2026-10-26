@@ -23,7 +23,8 @@ internal static class QuestionClipboard
                     choice.IsCorrect,
                     choice.Match ?? string.Empty))
                 .ToList(),
-            source.Points);
+            source.Points,
+            source.ImageId);
     }
 
     public static string FormatPreview(QuestionContent content)

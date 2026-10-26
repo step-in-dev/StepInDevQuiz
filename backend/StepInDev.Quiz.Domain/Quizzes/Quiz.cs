@@ -163,6 +163,11 @@ public sealed class Quiz
                     $"У вопроса {questionNumber} баллы должны быть от {QuizLimits.MinQuestionPoints} до {QuizLimits.MaxQuestionPoints}.");
             }
 
+            if (!QuizImage.IsValidId(question.ImageId))
+            {
+                throw new InvalidQuizException($"У вопроса {questionNumber} неверный идентификатор изображения.");
+            }
+
             EnsureQuestionIntegrity(question, questionNumber, choiceIds);
         }
     }

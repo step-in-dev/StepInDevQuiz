@@ -6,11 +6,16 @@ namespace StepInDev.Quiz.Application.Quizzes;
 public sealed class QuizService : IQuizService
 {
     private readonly IQuizRepository _repository;
+    private readonly IQuizImageRepository _images;
     private readonly TimeProvider _timeProvider;
 
-    public QuizService(IQuizRepository repository, TimeProvider timeProvider)
+    public QuizService(
+        IQuizRepository repository,
+        IQuizImageRepository images,
+        TimeProvider timeProvider)
     {
         _repository = repository;
+        _images = images;
         _timeProvider = timeProvider;
     }
 
@@ -34,6 +39,8 @@ public sealed class QuizService : IQuizService
         var quiz = await _repository.GetById(content.Id, cancellationToken)
             ?? throw new QuizNotFoundException(content.Id);
 
+        await EnsureImagesExist(content.Questions, cancellationToken);
+
         var now = _timeProvider.GetUtcNow();
         quiz.ReplaceContent(content.Title, ToQuestions(content.Questions), now);
         quiz.SetTakingSettings(
@@ -42,6 +49,25 @@ public sealed class QuizService : IQuizService
             content.TimeLimitMinutes,
             now);
         await _repository.SaveChanges(cancellationToken);
+    }
+
+    private async Task EnsureImagesExist(
+        IReadOnlyList<QuestionContent> questions,
+        CancellationToken cancellationToken)
+    {
+        for (var index = 0; index < questions.Count; index++)
+        {
+            var imageId = questions[index].ImageId;
+            if (string.IsNullOrWhiteSpace(imageId))
+            {
+                continue;
+            }
+
+            if (!await _images.Exists(imageId, cancellationToken))
+            {
+                throw new InvalidQuizException($"Изображение вопроса {index + 1} не найдено.");
+            }
+        }
     }
 
     public async Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)
@@ -125,7 +151,8 @@ public sealed class QuizService : IQuizService
             question.Type,
             question.AcceptedAnswer,
             question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceContent(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
-            question.Points);
+            question.Points,
+            question.ImageId);
     }
 
     private static List<Question> ToQuestions(IReadOnlyList<QuestionContent> questions)
@@ -139,7 +166,8 @@ public sealed class QuizService : IQuizService
                 question.Type,
                 question.AcceptedAnswer,
                 question.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
-                question.Points))
+                question.Points,
+                question.ImageId))
             .ToList();
     }
 }

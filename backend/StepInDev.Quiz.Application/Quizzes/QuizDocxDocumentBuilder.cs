@@ -12,7 +12,9 @@ public sealed class QuizDocxDocumentBuilder
         _random = random ?? Random.Shared;
     }
 
-    public QuizDocxDocument Build(QuizAggregate quiz)
+    public QuizDocxDocument Build(
+        QuizAggregate quiz,
+        IReadOnlyDictionary<string, QuizImageData>? images = null)
     {
         ArgumentNullException.ThrowIfNull(quiz);
 
@@ -23,7 +25,7 @@ public sealed class QuizDocxDocumentBuilder
         for (var index = 0; index < questions.Count; index++)
         {
             var number = index + 1;
-            var (block, answer) = BuildQuestion(number, questions[index]);
+            var (block, answer) = BuildQuestion(number, questions[index], images);
             blocks.Add(block);
             answers.Add(answer);
         }
@@ -32,9 +34,12 @@ public sealed class QuizDocxDocumentBuilder
         return new QuizDocxDocument(title, blocks, answers);
     }
 
-    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildQuestion(int number, Question question)
+    private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildQuestion(
+        int number,
+        Question question,
+        IReadOnlyDictionary<string, QuizImageData>? images)
     {
-        return question.Type switch
+        var (block, answer) = question.Type switch
         {
             QuestionType.SingleChoice => BuildChoiceQuestion(number, question, multi: false),
             QuestionType.MultipleChoice => BuildChoiceQuestion(number, question, multi: true),
@@ -43,6 +48,25 @@ public sealed class QuizDocxDocumentBuilder
             QuestionType.Matching => BuildMatching(number, question),
             _ => throw new InvalidOperationException($"Unsupported question type «{question.Type}».")
         };
+
+        return (block with { Image = ResolveImage(question.ImageId, images) }, answer);
+    }
+
+    private static QuizDocxImage? ResolveImage(
+        string? imageId,
+        IReadOnlyDictionary<string, QuizImageData>? images)
+    {
+        if (string.IsNullOrWhiteSpace(imageId) || images is null)
+        {
+            return null;
+        }
+
+        if (!images.TryGetValue(imageId, out var data))
+        {
+            return null;
+        }
+
+        return new QuizDocxImage(data.Data, data.ContentType, data.Width, data.Height);
     }
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildChoiceQuestion(

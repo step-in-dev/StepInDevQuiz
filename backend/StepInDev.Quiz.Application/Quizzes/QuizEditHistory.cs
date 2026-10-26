@@ -111,6 +111,7 @@ public sealed class QuizEditHistory
             || left.Type != right.Type
             || left.AcceptedAnswer != right.AcceptedAnswer
             || left.Points != right.Points
+            || left.ImageId != right.ImageId
             || left.Choices.Count != right.Choices.Count)
         {
             return false;

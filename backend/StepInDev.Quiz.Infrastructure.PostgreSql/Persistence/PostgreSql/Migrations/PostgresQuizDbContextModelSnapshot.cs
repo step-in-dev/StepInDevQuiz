@@ -112,6 +112,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ImageId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
@@ -132,6 +136,8 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImageId");
 
                     b.HasIndex("QuizId", "Order");
 
@@ -204,6 +210,35 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.ToTable("QuizFolders", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.QuizImage", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("QuizImages", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizAttempt", b =>
                 {
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
@@ -224,6 +259,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Question", b =>
                 {
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.QuizImage", null)
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
                         .WithMany("Questions")
                         .HasForeignKey("QuizId")

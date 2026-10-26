@@ -475,6 +475,34 @@ public sealed class QuizTakingApiTests
         await store.Save(preferences);
     }
 
+    [Test]
+    public async Task GetImage_ReturnsCachedBytesForReferencedImage()
+    {
+        var seeded = await SeedQuizWithImage();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/images/{seeded.ImageId}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
+        Assert.That(response.Headers.CacheControl?.Public, Is.True);
+        Assert.That(response.Headers.CacheControl?.MaxAge?.TotalSeconds, Is.EqualTo(31536000));
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.That(bytes.Length, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public async Task GetImage_ReturnsNotFoundForUnknownImage()
+    {
+        var seeded = await SeedQuizWithImage();
+        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        var unknown = new string('f', 64);
+
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/images/{unknown}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
     private async Task<SeededQuiz> SeedArithmeticQuiz()
     {
         var questionId = Guid.NewGuid();
@@ -492,6 +520,34 @@ public sealed class QuizTakingApiTests
             questionId);
 
         return new SeededQuiz(code, questionId, correctId);
+    }
+
+    private async Task<(string Code, string ImageId)> SeedQuizWithImage()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
+        var imageService = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
+        var stored = await imageService.Store(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+        var id = await quizService.Create();
+        var existing = await quizService.GetById(id);
+        var now = DateTimeOffset.UtcNow;
+        await quizService.Save(new QuizContent(
+            id,
+            "Diagram",
+            existing.Code,
+            now,
+            now,
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    "What is shown?",
+                    QuestionType.OpenText,
+                    "pixel",
+                    [],
+                    ImageId: stored.Id)
+            ]));
+        return (existing.Code, stored.Id);
     }
 
     private async Task<string> SeedQuiz(

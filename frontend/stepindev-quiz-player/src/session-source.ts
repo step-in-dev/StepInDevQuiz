@@ -35,8 +35,35 @@ export function httpSessionSource(
         throw new Error(`Не удалось загрузить тест (${response.status}).`);
       }
 
-      return parseTestDocument((await response.json()) as unknown);
+      const document = parseTestDocument((await response.json()) as unknown);
+      return resolveQuestionImageUrls(document, url);
     },
+  };
+}
+
+/** Resolve relative image.src (images/<hash>) against the quiz document URL. */
+export function resolveQuestionImageUrls(
+  document: TestDocument,
+  documentUrl: string,
+): TestDocument {
+  const withoutQuery = documentUrl.split('?')[0]!.replace(/\/$/, '');
+  const baseHref = new URL(`${withoutQuery}/`, globalThis.location?.href ?? 'http://localhost/')
+    .href;
+  return {
+    ...document,
+    questions: document.questions.map((question) => {
+      if (!question.image || question.image.src.startsWith('data:')) {
+        return question;
+      }
+
+      return {
+        ...question,
+        image: {
+          ...question.image,
+          src: new URL(question.image.src, baseHref).href,
+        },
+      };
+    }),
   };
 }
 

@@ -25,7 +25,8 @@ public sealed record QuestionContent(
     QuestionType Type,
     string AcceptedAnswer,
     IReadOnlyList<ChoiceContent> Choices,
-    int Points = QuizLimits.DefaultQuestionPoints);
+    int Points = QuizLimits.DefaultQuestionPoints,
+    string? ImageId = null);
 
 public sealed record ChoiceContent(
     Guid Id,

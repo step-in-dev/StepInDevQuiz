@@ -4,6 +4,7 @@ using System.Text.Json;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -27,9 +28,9 @@ public sealed class QuizPackageServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
         var source = new FakeQuizRepository();
-        var quizService = new QuizService(source, time);
+        var quizService = new QuizService(source, new FakeQuizImageRepository(), time);
         var folders = new QuizFolderService(source, time);
-        var package = new QuizPackageService(source, time);
+        var package = new QuizPackageService(source, new FakeQuizImageRepository(), time);
 
         var algebraId = await folders.Create("Алгебра 7");
         var geometryId = await folders.Create("Геометрия 7");
@@ -100,7 +101,7 @@ public sealed class QuizPackageServiceTests
         AssertZipContainsOnlyPackageJson(bytes);
 
         var target = new FakeQuizRepository();
-        var targetPackage = new QuizPackageService(target, time);
+        var targetPackage = new QuizPackageService(target, new FakeQuizImageRepository(), time);
         await using var stream = new MemoryStream(bytes);
         var document = targetPackage.Read(stream);
         var imported = await targetPackage.Import(document, SelectAll(document));
@@ -113,7 +114,7 @@ public sealed class QuizPackageServiceTests
         var targetFolders = await target.ListFolders();
         Assert.That(targetFolders.Select(folder => folder.Name), Is.EquivalentTo(AlgebraGeometryFolderNames));
 
-        var targetQuizzes = new QuizService(target, time);
+        var targetQuizzes = new QuizService(target, new FakeQuizImageRepository(), time);
         var library = await targetQuizzes.ListLibrary();
         Assert.That(library, Has.Count.EqualTo(3));
 
@@ -171,12 +172,12 @@ public sealed class QuizPackageServiceTests
             }
             """;
         var repository = new FakeQuizRepository();
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         await using var stream = new MemoryStream(ZipRawJson(json));
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
-        var quizService = new QuizService(repository, time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), time);
         var loaded = await quizService.GetById(imported.QuizIds[0]);
         Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
@@ -214,12 +215,12 @@ public sealed class QuizPackageServiceTests
             }
             """;
         var repository = new FakeQuizRepository();
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         await using var stream = new MemoryStream(ZipRawJson(json));
         var document = service.Read(stream);
         var imported = await service.Import(document, SelectAll(document));
 
-        var quizService = new QuizService(repository, time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), time);
         var loaded = await quizService.GetById(imported.QuizIds[0]);
         Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
@@ -236,7 +237,7 @@ public sealed class QuizPackageServiceTests
             []);
 
         var repository = new FakeQuizRepository();
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         var result = await service.Import(
             document,
             new QuizPackageImportSelection([], ["Пустая папка"]));
@@ -273,7 +274,7 @@ public sealed class QuizPackageServiceTests
             ]);
 
         var repository = new FakeQuizRepository();
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         var result = await service.Import(document, new QuizPackageImportSelection([0], []));
 
         Assert.That(result.QuizIds, Has.Count.EqualTo(1));
@@ -330,7 +331,7 @@ public sealed class QuizPackageServiceTests
             ]);
 
         var repository = new FakeQuizRepository();
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         var result = await service.Import(document, new QuizPackageImportSelection([0, 2], []));
 
         Assert.That(result.QuizIds, Has.Count.EqualTo(2));
@@ -368,7 +369,7 @@ public sealed class QuizPackageServiceTests
                     ])
             ]);
 
-        var service = new QuizPackageService(repository, time);
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), time);
         var result = await service.Import(document, SelectAll(document));
 
         var listed = await repository.ListFolders();
@@ -392,7 +393,7 @@ public sealed class QuizPackageServiceTests
             [],
             [new QuizPackageEntry(null, "A", [])]);
 
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
         var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
@@ -410,7 +411,7 @@ public sealed class QuizPackageServiceTests
             [],
             [new QuizPackageEntry(null, "A", [])]);
 
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
         var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
@@ -428,7 +429,7 @@ public sealed class QuizPackageServiceTests
             [],
             []);
 
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         using var stream = new MemoryStream(ZipDocument(document));
 
         var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
@@ -448,7 +449,7 @@ public sealed class QuizPackageServiceTests
         }
 
         memory.Position = 0;
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         var ex = Assert.Throws<InvalidQuizException>(() => service.Read(memory));
         Assert.That(ex!.Message, Does.Contain("package.json"));
     }
@@ -457,7 +458,7 @@ public sealed class QuizPackageServiceTests
     public void Read_RejectsNonZip()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("not a zip"));
 
         Assert.Throws<InvalidQuizException>(() => service.Read(stream));
@@ -474,7 +475,7 @@ public sealed class QuizPackageServiceTests
             ["Папка"],
             [new QuizPackageEntry(null, "A", [])]);
 
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>
             await service.Import(document, new QuizPackageImportSelection([], [])));
         Assert.That(ex!.Message, Does.Contain("импорт"));
@@ -491,7 +492,7 @@ public sealed class QuizPackageServiceTests
             [],
             [new QuizPackageEntry(null, "A", [])]);
 
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
         var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>
             await service.Import(document, new QuizPackageImportSelection([1], [])));
         Assert.That(ex!.Message, Does.Contain("Индекс"));
@@ -501,10 +502,55 @@ public sealed class QuizPackageServiceTests
     public async Task Export_RejectsEmptySelection()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
-        var service = new QuizPackageService(new FakeQuizRepository(), time);
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
 
         var ex = Assert.ThrowsAsync<InvalidQuizException>(async () => await service.Export([], []));
         Assert.That(ex!.Message, Does.Contain("экспорт"));
+    }
+
+    [Test]
+    public async Task ExportImport_RoundTripsQuestionImage()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var source = new FakeQuizRepository();
+        var sourceImages = new FakeQuizImageRepository();
+        var quizService = new QuizService(source, sourceImages, time);
+        var imageService = new QuizImageService(sourceImages, time);
+        var package = new QuizPackageService(source, sourceImages, time);
+
+        var stored = await imageService.Store(TestImages.TinyPng);
+        var quizId = await quizService.Create();
+        var existing = await quizService.GetById(quizId);
+        await quizService.Save(existing with
+        {
+            Title = "С картинкой",
+            Questions =
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    "Что на рисунке?",
+                    QuestionType.OpenText,
+                    "пиксель",
+                    [],
+                    ImageId: stored.Id)
+            ]
+        });
+
+        var bytes = await package.Export([quizId], []);
+        await using var stream = new MemoryStream(bytes);
+        var document = package.Read(stream);
+        Assert.That(document.Version, Is.EqualTo(QuizPackageService.FormatVersion));
+        Assert.That(document.Quizzes[0].Questions[0].Image, Does.StartWith("images/"));
+        Assert.That(document.Images, Is.Not.Empty);
+
+        var target = new FakeQuizRepository();
+        var targetImages = new FakeQuizImageRepository();
+        var targetPackage = new QuizPackageService(target, targetImages, time);
+        var imported = await targetPackage.Import(document, SelectAll(document));
+        var loaded = await new QuizService(target, targetImages, time).GetById(imported.QuizIds[0]);
+
+        Assert.That(loaded.Questions[0].ImageId, Is.EqualTo(stored.Id));
+        Assert.That(await targetImages.Exists(stored.Id), Is.True);
     }
 
     private static QuizPackageImportSelection SelectAll(QuizPackageDocument document)

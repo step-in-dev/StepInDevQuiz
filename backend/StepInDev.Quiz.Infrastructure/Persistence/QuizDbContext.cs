@@ -19,6 +19,8 @@ public class QuizDbContext : DbContext
 
     public DbSet<Choice> Choices => Set<Choice>();
 
+    public DbSet<QuizImage> QuizImages => Set<QuizImage>();
+
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

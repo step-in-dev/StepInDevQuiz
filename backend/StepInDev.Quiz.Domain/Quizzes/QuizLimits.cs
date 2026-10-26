@@ -28,4 +28,7 @@ public static class QuizLimits
     public const int MaxTimeLimitMinutes = 60;
 
     public const int DefaultTimeLimitMinutes = 10;
+
+    /// <summary>Max stored image size after desktop normalization (and for package import).</summary>
+    public const int MaxImageBytes = 2 * 1024 * 1024;
 }

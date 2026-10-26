@@ -12,9 +12,12 @@ public sealed record StudentQuestion(
     string Prompt,
     string Type,
     IReadOnlyList<StudentChoice> Choices,
-    IReadOnlyList<string> Terms);
+    IReadOnlyList<string> Terms,
+    StudentImage? Image = null);
 
 public sealed record StudentChoice(string Id, string Text);
+
+public sealed record StudentImage(string Src, int Width, int Height);
 
 public sealed record QuizSubmission(
     IReadOnlyList<SubmittedAnswer> Answers,

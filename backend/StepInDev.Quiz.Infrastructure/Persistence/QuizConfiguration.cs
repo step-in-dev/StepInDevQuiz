@@ -61,8 +61,15 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(question => question.Type).HasConversion<string>().IsRequired();
         builder.Property(question => question.AcceptedAnswer).IsRequired();
         builder.Property(question => question.Points).IsRequired().HasDefaultValue(QuizLimits.DefaultQuestionPoints);
+        builder.Property(question => question.ImageId).HasMaxLength(QuizImage.IdLength);
         builder.Property(question => question.Order).IsRequired();
         builder.HasIndex("QuizId", nameof(Question.Order));
+        builder.HasIndex(question => question.ImageId);
+
+        builder.HasOne<QuizImage>()
+            .WithMany()
+            .HasForeignKey(question => question.ImageId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(question => question.Choices)
             .WithOne()
@@ -73,6 +80,21 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Navigation(question => question.Choices)
             .HasField("_choices")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class QuizImageConfiguration : IEntityTypeConfiguration<QuizImage>
+{
+    public void Configure(EntityTypeBuilder<QuizImage> builder)
+    {
+        builder.ToTable("QuizImages");
+        builder.HasKey(image => image.Id);
+        builder.Property(image => image.Id).HasMaxLength(QuizImage.IdLength);
+        builder.Property(image => image.ContentType).IsRequired().HasMaxLength(64);
+        builder.Property(image => image.Width).IsRequired();
+        builder.Property(image => image.Height).IsRequired();
+        builder.Property(image => image.Data).IsRequired();
+        builder.Property(image => image.CreatedAt).IsRequired();
     }
 }
 

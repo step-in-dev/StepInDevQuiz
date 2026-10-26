@@ -502,6 +502,16 @@ function createFieldset(
   fieldset.append(legend);
 
   fieldset.append(createPrompt(ownerDocument, question.prompt));
+  if (question.image) {
+    const img = ownerDocument.createElement('img');
+    img.className = 'prompt-image';
+    img.src = question.image.src;
+    img.width = question.image.width;
+    img.height = question.image.height;
+    img.alt = '';
+    img.decoding = 'async';
+    fieldset.append(img);
+  }
 
   if (question.type === 'open-text') {
     const input = ownerDocument.createElement('input');

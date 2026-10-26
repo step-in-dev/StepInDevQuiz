@@ -175,4 +175,80 @@ describe('parseTestDocument', () => {
   it('rejects a non-boolean forwardOnly', () => {
     expect(() => parseTestDocument({ ...sample, forwardOnly: 'yes' })).toThrow(/forwardOnly/);
   });
+
+  const imageHash = 'a'.repeat(64);
+
+  it('accepts a relative question image path', () => {
+    const document = parseTestDocument({
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          image: { src: `images/${imageHash}`, width: 320, height: 200 },
+        },
+        sample.questions[1]!,
+      ],
+    });
+    expect(document.questions[0]?.image).toEqual({
+      src: `images/${imageHash}`,
+      width: 320,
+      height: 200,
+    });
+  });
+
+  it('accepts a data URI question image', () => {
+    const src = 'data:image/png;base64,iVBORw0KGgo=';
+    const document = parseTestDocument({
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          image: { src, width: 1, height: 1 },
+        },
+        sample.questions[1]!,
+      ],
+    });
+    expect(document.questions[0]?.image?.src).toBe(src);
+  });
+
+  it('rejects external and malformed image src values', () => {
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [
+          {
+            ...firstSampleQuestion,
+            image: { src: 'https://example.com/x.png', width: 1, height: 1 },
+          },
+          sample.questions[1]!,
+        ],
+      }),
+    ).toThrow(/недопустимая ссылка/);
+
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [
+          {
+            ...firstSampleQuestion,
+            image: { src: `images/${'g'.repeat(64)}`, width: 1, height: 1 },
+          },
+          sample.questions[1]!,
+        ],
+      }),
+    ).toThrow(/недопустимая ссылка/);
+
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [
+          {
+            ...firstSampleQuestion,
+            image: { src: `images/${imageHash}`, width: 0, height: 1 },
+          },
+          sample.questions[1]!,
+        ],
+      }),
+    ).toThrow(/ширина изображения/);
+  });
 });

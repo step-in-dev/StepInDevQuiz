@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -7,7 +8,13 @@ public sealed record QuizPackageDocument(
     int Version,
     DateTimeOffset ExportedAt,
     IReadOnlyList<string> Folders,
-    IReadOnlyList<QuizPackageEntry> Quizzes);
+    IReadOnlyList<QuizPackageEntry> Quizzes)
+{
+    /// <summary>Zip image bytes keyed by package-relative path (e.g. images/abc…png). Filled by Read.</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, byte[]> Images { get; init; } =
+        new Dictionary<string, byte[]>(StringComparer.Ordinal);
+}
 
 public sealed record QuizPackageEntry(
     string? FolderName,
@@ -19,7 +26,8 @@ public sealed record QuizPackageQuestion(
     QuestionType Type,
     string AcceptedAnswer,
     IReadOnlyList<QuizPackageChoice> Choices,
-    int Points = QuizLimits.DefaultQuestionPoints);
+    int Points = QuizLimits.DefaultQuestionPoints,
+    string? Image = null);
 
 public sealed record QuizPackageChoice(
     string Text,

@@ -452,6 +452,50 @@ public partial class MainViewModel : ViewModelBase
         return await action(service);
     }
 
+    public async Task<T> UseImageServiceAsync<T>(Func<IQuizImageService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
+        return await action(service);
+    }
+
+    public Task UseImageServiceAsync(Func<IQuizImageService, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseImageServiceAsync(async service =>
+        {
+            await action(service);
+            return 0;
+        });
+    }
+
+    public static async Task<string?> PickOpenImagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Выбор изображения",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Изображения")
+                {
+                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
     public static async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
     {
         var owner = GetOwnerWindow();

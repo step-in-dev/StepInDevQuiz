@@ -230,4 +230,50 @@ public sealed class QuestionEditorViewModelTests
 
         Assert.That(host.Editor.IsDirty, Is.True);
     }
+
+    [Test]
+    public void ImageId_RoundTripsThroughToContentAndClipboard()
+    {
+        var imageId = new string('a', 64);
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+
+        question.ImageId = imageId;
+
+        Assert.That(question.HasImage, Is.True);
+        Assert.That(question.ToContent().ImageId, Is.EqualTo(imageId));
+        Assert.That(QuestionClipboard.CloneWithNewIds(question.ToContent()).ImageId, Is.EqualTo(imageId));
+    }
+
+    [Test]
+    public void RemoveImage_ClearsImageId()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.ImageId = new string('b', 64);
+
+        question.RemoveImageCommand.Execute(null);
+
+        Assert.That(question.HasImage, Is.False);
+        Assert.That(question.ImageId, Is.Null);
+        Assert.That(question.ToContent().ImageId, Is.Null);
+    }
+
+    [Test]
+    public void Undo_RestoresRemovedImageId()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var imageId = new string('c', 64);
+        question.ImageId = imageId;
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        question.RemoveImageCommand.Execute(null);
+        host.Editor.FlushPendingHistoryCheckpoint();
+        Assert.That(question.ImageId, Is.Null);
+
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions[0].ImageId, Is.EqualTo(imageId));
+    }
 }

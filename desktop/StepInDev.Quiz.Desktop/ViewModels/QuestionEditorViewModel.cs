@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Services;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -14,6 +16,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     private bool _attached;
     private bool _isConstructing;
     private int _committedPoints;
+    private int _imagePreviewGeneration;
 
     private QuestionEditorViewModel(
         QuizEditorViewModel editor,
@@ -22,7 +25,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         QuestionType type,
         string acceptedAnswer,
         IReadOnlyList<ChoiceContent> choices,
-        int points = QuizLimits.DefaultQuestionPoints)
+        int points = QuizLimits.DefaultQuestionPoints,
+        string? imageId = null)
     {
         _isConstructing = true;
         Editor = editor;
@@ -34,11 +38,17 @@ public partial class QuestionEditorViewModel : ViewModelBase
         Points = _committedPoints;
         AddChoices(choices);
         AcceptedAnswer = acceptedAnswer;
+        ImageId = imageId;
         _isConstructing = false;
 
         foreach (var choice in Choices)
         {
             choice.NotifyRadioGroupNameChanged();
+        }
+
+        if (!string.IsNullOrWhiteSpace(ImageId))
+        {
+            _ = LoadImagePreviewAsync(ImageId);
         }
     }
 
@@ -105,6 +115,17 @@ public partial class QuestionEditorViewModel : ViewModelBase
         new(QuestionType.Matching, "Соответствие"),
         new(QuestionType.OpenText, "Открытый вопрос")
     ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceImageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveImageCommand))]
+    public partial string? ImageId { get; set; }
+
+    [ObservableProperty]
+    public partial Bitmap? ImagePreview { get; set; }
+
+    public bool HasImage => !string.IsNullOrWhiteSpace(ImageId);
 
     [ObservableProperty]
     public partial string Prompt { get; set; }
@@ -189,7 +210,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
             content.Type,
             content.AcceptedAnswer,
             content.Choices,
-            content.Points);
+            content.Points,
+            content.ImageId);
     }
 
     public QuestionContent ToContent()
@@ -200,12 +222,108 @@ public partial class QuestionEditorViewModel : ViewModelBase
             Type,
             AcceptedAnswer ?? string.Empty,
             Choices.Select(choice => choice.ToContent()).ToList(),
-            _committedPoints);
+            _committedPoints,
+            ImageId);
     }
 
     partial void OnPromptChanged(string value) => Editor.NotifyEdited();
 
     partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
+
+    partial void OnImageIdChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasImage));
+        if (_isConstructing)
+        {
+            return;
+        }
+
+        Editor.NotifyEdited();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            ImagePreview = null;
+            return;
+        }
+
+        _ = LoadImagePreviewAsync(value);
+    }
+
+    [RelayCommand]
+    private async Task AddImageAsync() => await PickAndSetImageAsync();
+
+    [RelayCommand(CanExecute = nameof(HasImage))]
+    private async Task ReplaceImageAsync() => await PickAndSetImageAsync();
+
+    [RelayCommand(CanExecute = nameof(HasImage))]
+    private void RemoveImage()
+    {
+        ImageId = null;
+        ImagePreview = null;
+    }
+
+    public async Task SetImageFromFileAsync(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        try
+        {
+            var raw = await File.ReadAllBytesAsync(path);
+            var normalized = ImageNormalizer.Normalize(raw);
+            var info = await Editor.Shell.UseImageServiceAsync(
+                service => service.Store(normalized));
+            ImageId = info.Id;
+            using var stream = new MemoryStream(normalized);
+            ImagePreview = new Bitmap(stream);
+        }
+        catch (InvalidQuizException ex)
+        {
+            await MainViewModel.ShowMessageAsync("Изображение", ex.Message);
+        }
+        catch (IOException)
+        {
+            await MainViewModel.ShowMessageAsync("Изображение", "Не удалось открыть изображение.");
+        }
+    }
+
+    private async Task PickAndSetImageAsync()
+    {
+        var path = await MainViewModel.PickOpenImagePathAsync();
+        if (path is null)
+        {
+            return;
+        }
+
+        await SetImageFromFileAsync(path);
+    }
+
+    private async Task LoadImagePreviewAsync(string imageId)
+    {
+        var generation = Interlocked.Increment(ref _imagePreviewGeneration);
+        try
+        {
+            var data = await Editor.Shell.UseImageServiceAsync(service => service.GetById(imageId));
+            if (generation != _imagePreviewGeneration)
+            {
+                return;
+            }
+
+            if (data is null)
+            {
+                ImagePreview = null;
+                return;
+            }
+
+            using var stream = new MemoryStream(data.Data);
+            ImagePreview = new Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            if (generation == _imagePreviewGeneration)
+            {
+                ImagePreview = null;
+            }
+        }
+    }
 
     partial void OnPointsChanged(decimal? value)
     {

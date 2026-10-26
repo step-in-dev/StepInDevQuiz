@@ -131,6 +131,36 @@ describe('stepindev-player render', () => {
     expect(player.shadowRoot?.querySelector('style')?.textContent).toContain('pre-wrap');
   });
 
+  it('renders a question image under the prompt', async () => {
+    const withImage = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          image: {
+            src: 'data:image/png;base64,iVBORw0KGgo=',
+            width: 120,
+            height: 80,
+          },
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withImage);
+    const player = mountEmbedded(withImage);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-image') instanceof HTMLImageElement,
+    );
+
+    const img = player.shadowRoot?.querySelector('.prompt-image') as HTMLImageElement;
+    expect(img.src).toContain('data:image/png');
+    expect(img.width).toBe(120);
+    expect(img.height).toBe(80);
+    expect(img.alt).toBe('');
+    expect(img.previousElementSibling?.classList.contains('prompt')).toBe(true);
+  });
+
   it('renders a fenced program in a pre tag', async () => {
     const fenced = {
       ...sample,

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting;
 using StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -15,6 +16,10 @@ public static class DesktopComposition
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
+        scope.ServiceProvider.GetRequiredService<IQuizImageService>()
+            .PurgeUnreferenced()
+            .GetAwaiter()
+            .GetResult();
 
         return provider;
     }

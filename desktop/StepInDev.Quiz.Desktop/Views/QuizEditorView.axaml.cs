@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -9,6 +10,11 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizEditorView : UserControl
 {
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"
+    };
+
     private QuizEditorViewModel? _subscribedEditor;
 
     public QuizEditorView()
@@ -23,6 +29,63 @@ public partial class QuizEditorView : UserControl
         Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
         QuestionFieldKeyboard.KeepArrowKeysInField(e);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnQuestionImageDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = HasImageFile(e) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnQuestionImageDrop(object? sender, DragEventArgs e)
+    {
+        if (sender is not Control control
+            || control.DataContext is not QuestionEditorViewModel question)
+        {
+            return;
+        }
+
+        var path = TryGetImagePath(e);
+        if (path is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _ = question.SetImageFromFileAsync(path);
+    }
+
+    private static bool HasImageFile(DragEventArgs e) => TryGetImagePath(e) is not null;
+
+    private static string? TryGetImagePath(DragEventArgs e)
+    {
+        if (e.DataTransfer is null || !e.DataTransfer.Contains(DataFormat.File))
+        {
+            return null;
+        }
+
+        var files = e.DataTransfer.TryGetFiles();
+        if (files is null || files.Length == 0)
+        {
+            return null;
+        }
+
+        var path = files[0].TryGetLocalPath();
+        if (path is null)
+        {
+            return null;
+        }
+
+        var extension = Path.GetExtension(path);
+        return ImageExtensions.Contains(extension) ? path : null;
+    }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {

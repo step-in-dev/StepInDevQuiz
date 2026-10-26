@@ -12,7 +12,14 @@ public sealed record QuizDocxQuestionBlock(
     IReadOnlyList<QuizDocxLine> OptionLines,
     IReadOnlyList<QuizDocxLine> MatchingTerms,
     IReadOnlyList<QuizDocxLine> MatchingMeanings,
-    int Points = 1);
+    int Points = 1,
+    QuizDocxImage? Image = null);
+
+public sealed record QuizDocxImage(
+    byte[] Data,
+    string ContentType,
+    int Width,
+    int Height);
 
 public sealed record QuizDocxAnswer(int Number, IReadOnlyList<QuizDocxSegment> Segments);
 

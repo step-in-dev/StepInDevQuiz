@@ -330,7 +330,7 @@ public sealed class QuizDocxDocumentBuilderTests
                 ]));
         await repository.Add(quiz);
 
-        var bytes = await new QuizDocxExportService(repository, new QuizDocxDocumentBuilder(new Random(1)))
+        var bytes = await new QuizDocxExportService(repository, new FakeQuizImageRepository(), new QuizDocxDocumentBuilder(new Random(1)))
             .Export(quiz.Id);
 
         Assert.That(bytes.Length, Is.GreaterThan(0));
@@ -468,7 +468,7 @@ public sealed class QuizDocxDocumentBuilderTests
     [Test]
     public void Export_MissingQuiz_Throws()
     {
-        var service = new QuizDocxExportService(new FakeQuizRepository());
+        var service = new QuizDocxExportService(new FakeQuizRepository(), new FakeQuizImageRepository());
         Assert.ThrowsAsync<QuizNotFoundException>(async () => await service.Export(Guid.NewGuid()));
     }
 
