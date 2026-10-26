@@ -78,6 +78,29 @@ public sealed class ImageNormalizerTests
         Assert.That(ex!.Message, Does.Contain($"{ImageNormalizer.MaxSourceEdgePixels}"));
     }
 
+    [Test]
+    public void Normalize_RejectsExcessivePixelCount()
+    {
+        // Both edges under the max, product over MaxSourcePixels (≈12 MP).
+        var wide = CreateSolidPng(4000, 4000);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => ImageNormalizer.Normalize(wide));
+        Assert.That(ex!.Message, Does.Contain("пикселей"));
+    }
+
+    [Test]
+    public void Normalize_AcceptsNearLimitPhonePhotoSize()
+    {
+        // Typical ~12 MP phone frame still under MaxSourcePixels after edge check.
+        var photo = CreateSolidPng(4000, 3000);
+
+        var normalized = ImageNormalizer.Normalize(photo);
+
+        using var data = SKData.CreateCopy(normalized);
+        using var codec = SKCodec.Create(data);
+        Assert.That(Math.Max(codec!.Info.Width, codec.Info.Height), Is.EqualTo(ImageNormalizer.MaxLongEdgePx));
+    }
+
     private static byte[] CreateSolidPng(int width, int height)
     {
         using var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);

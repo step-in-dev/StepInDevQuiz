@@ -6,8 +6,13 @@ namespace StepInDev.Quiz.Desktop.Services;
 public static class ImageNormalizer
 {
     public const int MaxSourceBytes = 25 * 1024 * 1024;
-    /// <summary>Reject before full decode so a tiny file with huge intrinsic size cannot OOM.</summary>
-    public const int MaxSourceEdgePixels = 16_384;
+    /// <summary>
+    /// Reject before full decode so a tiny file with huge intrinsic size cannot OOM.
+    /// Matches stored/import max edge; worst-case RGBA decode stays ~64 MB, not ~1 GB.
+    /// </summary>
+    public const int MaxSourceEdgePixels = QuizLimits.MaxImageEdgePixels;
+    /// <summary>Extra guard when both edges are under the max but the product is still huge.</summary>
+    public const int MaxSourcePixels = 12_000_000;
     public const int MaxLongEdgePx = 1600;
     public const int JpegQuality = 85;
 
@@ -71,6 +76,12 @@ public static class ImageNormalizer
         {
             throw new InvalidQuizException(
                 $"Сторона изображения не больше {MaxSourceEdgePixels} пикселей.");
+        }
+
+        // Use long arithmetic: Width*Height can overflow int near the edge cap.
+        if ((long)info.Width * info.Height > MaxSourcePixels)
+        {
+            throw new InvalidQuizException("Изображение слишком большое (слишком много пикселей).");
         }
     }
 
