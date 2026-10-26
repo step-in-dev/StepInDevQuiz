@@ -335,6 +335,14 @@
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="4"
                                                         VerticalAlignment="Center">
+                                                <Button ToolTip.Tip="Добавить изображение"
+                                                        Classes="icon"
+                                                        IsVisible="{Binding !HasImage}"
+                                                        Command="{Binding AddImageCommand}">
+                                                    <PathIcon Data="{StaticResource ImageAddIcon}"
+                                                              Width="16"
+                                                              Height="16" />
+                                                </Button>
                                                 <Button ToolTip.Tip="Выше"
                                                         Classes="icon"
                                                         Command="{Binding Editor.MoveQuestionUpCommand}"
@@ -377,29 +385,16 @@
                                              TextWrapping="Wrap"
                                              MinHeight="48"
                                              KeyDown="OnQuestionFieldKeyDown" />
-                                    <StackPanel Spacing="8">
-                                        <Button IsVisible="{Binding !HasImage}"
-                                                Command="{Binding AddImageCommand}"
-                                                HorizontalAlignment="Left">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <PathIcon Data="{StaticResource ImageAddIcon}"
-                                                          Width="16"
-                                                          Height="16" />
-                                                <TextBlock Text="Добавить изображение"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Button>
-                                        <StackPanel Spacing="8" IsVisible="{Binding HasImage}">
-                                            <Image Source="{Binding ImagePreview}"
-                                                   MaxHeight="240"
-                                                   Stretch="Uniform"
-                                                   HorizontalAlignment="Left" />
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <Button Content="Заменить"
-                                                        Command="{Binding ReplaceImageCommand}" />
-                                                <Button Content="Удалить"
-                                                        Command="{Binding RemoveImageCommand}" />
-                                            </StackPanel>
+                                    <StackPanel Spacing="8" IsVisible="{Binding HasImage}">
+                                        <Image Source="{Binding ImagePreview}"
+                                               MaxHeight="240"
+                                               Stretch="Uniform"
+                                               HorizontalAlignment="Left" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="Заменить"
+                                                    Command="{Binding ReplaceImageCommand}" />
+                                            <Button Content="Удалить"
+                                                    Command="{Binding RemoveImageCommand}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <StackPanel Orientation="Horizontal"
