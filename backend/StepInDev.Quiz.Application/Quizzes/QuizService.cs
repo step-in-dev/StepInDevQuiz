@@ -63,6 +63,13 @@ public sealed class QuizService : IQuizService
                 continue;
             }
 
+            // Match EnsureIntegrity wording for bad hashes; only then check storage.
+            if (!QuizImage.IsValidId(imageId))
+            {
+                throw new InvalidQuizException(
+                    $"У вопроса {index + 1} неверный идентификатор изображения.");
+            }
+
             if (!await _images.Exists(imageId, cancellationToken))
             {
                 throw new InvalidQuizException($"Изображение вопроса {index + 1} не найдено.");

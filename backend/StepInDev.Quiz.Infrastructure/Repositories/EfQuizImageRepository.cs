@@ -91,16 +91,8 @@ public sealed class EfQuizImageRepository : IQuizImageRepository
             .ToListAsync(cancellationToken);
 
         var referencedSet = referenced.ToHashSet(StringComparer.Ordinal);
-        var orphans = await _db.QuizImages
+        await _db.QuizImages
             .Where(image => !referencedSet.Contains(image.Id))
-            .ToListAsync(cancellationToken);
-
-        if (orphans.Count == 0)
-        {
-            return;
-        }
-
-        _db.QuizImages.RemoveRange(orphans);
-        await _db.SaveChangesAsync(cancellationToken);
+            .ExecuteDeleteAsync(cancellationToken);
     }
 }

@@ -3,6 +3,7 @@ using DocumentFormat.OpenXml.Packaging;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
@@ -470,6 +471,63 @@ public sealed class QuizDocxDocumentBuilderTests
     {
         var service = new QuizDocxExportService(new FakeQuizRepository(), new FakeQuizImageRepository());
         Assert.ThrowsAsync<QuizNotFoundException>(async () => await service.Export(Guid.NewGuid()));
+    }
+
+    [Test]
+    public async Task Export_EmbedsQuestionImagePart()
+    {
+        var repository = new FakeQuizRepository();
+        var images = new FakeQuizImageRepository();
+        var image = QuizImage.Create(TestImages.TinyPng, Now);
+        await images.AddIfMissing(image);
+
+        var quiz = CreateQuiz(
+            "С картинкой",
+            Question.Create(
+                Guid.NewGuid(),
+                "Что на рисунке?",
+                QuestionType.OpenText,
+                "пиксель",
+                [],
+                imageId: image.Id));
+        await repository.Add(quiz);
+
+        var bytes = await new QuizDocxExportService(
+                repository,
+                images,
+                new QuizDocxDocumentBuilder(new Random(1)))
+            .Export(quiz.Id);
+
+        using var document = WordprocessingDocument.Open(new MemoryStream(bytes), false);
+        var imageParts = document.MainDocumentPart!.ImageParts.ToList();
+        Assert.That(imageParts, Has.Count.EqualTo(1));
+        await using var partStream = imageParts[0].GetStream();
+        using var memory = new MemoryStream();
+        await partStream.CopyToAsync(memory);
+        Assert.That(memory.ToArray(), Is.EqualTo(TestImages.TinyPng));
+    }
+
+    [Test]
+    public async Task Export_MissingImage_Throws()
+    {
+        var repository = new FakeQuizRepository();
+        var missingId = new string('c', 64);
+        var quiz = CreateQuiz(
+            "Битая ссылка",
+            Question.Create(
+                Guid.NewGuid(),
+                "Prompt",
+                QuestionType.OpenText,
+                "a",
+                [],
+                imageId: missingId));
+        await repository.Add(quiz);
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>
+            await new QuizDocxExportService(repository, new FakeQuizImageRepository()).Export(quiz.Id));
+
+        Assert.That(ex!.Message, Does.Contain("не найдено"));
+        Assert.That(ex.Message, Does.Contain(missingId));
     }
 
     private static QuizAggregate CreateQuiz(string title, params Question[] questions)

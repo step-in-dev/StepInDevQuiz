@@ -55,6 +55,35 @@ public sealed class QuizImageServiceTests
     }
 
     [Test]
+    public async Task Save_RejectsMalformedImageIdWithIntegrityMessage()
+    {
+        var repository = new FakeQuizRepository();
+        var images = new FakeQuizImageRepository();
+        var time = new StubTimeProvider(DateTimeOffset.UtcNow);
+        var service = new QuizService(repository, images, time);
+        var id = await service.Create();
+        var existing = await service.GetById(id);
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(() => service.Save(existing with
+        {
+            Title = "Bad image id",
+            Questions =
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    "Prompt",
+                    QuestionType.OpenText,
+                    "a",
+                    [],
+                    ImageId: "not-a-hash")
+            ]
+        }));
+
+        Assert.That(ex!.Message, Does.Contain("идентификатор изображения"));
+        Assert.That(ex.Message, Does.Not.Contain("не найдено"));
+    }
+
+    [Test]
     public void SameEditableContent_DetectsImageIdChange()
     {
         var questionId = Guid.NewGuid();

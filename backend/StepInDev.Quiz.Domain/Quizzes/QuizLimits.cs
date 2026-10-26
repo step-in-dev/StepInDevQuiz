@@ -31,4 +31,10 @@ public static class QuizLimits
 
     /// <summary>Max stored image size after desktop normalization (and for package import).</summary>
     public const int MaxImageBytes = 2 * 1024 * 1024;
+
+    /// <summary>Max width or height for a stored / imported image (pixels).</summary>
+    public const int MaxImageEdgePixels = 4096;
+
+    /// <summary>Max total uncompressed image bytes loaded from one .sidquiz package.</summary>
+    public const int MaxPackageImageBytes = 32 * 1024 * 1024;
 }

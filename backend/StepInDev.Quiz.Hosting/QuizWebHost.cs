@@ -96,5 +96,9 @@ public static class QuizWebHost
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
+        scope.ServiceProvider.GetRequiredService<IQuizImageService>()
+            .PurgeUnreferenced()
+            .GetAwaiter()
+            .GetResult();
     }
 }

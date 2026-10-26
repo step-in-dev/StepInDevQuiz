@@ -63,7 +63,7 @@ public sealed class QuizDocxDocumentBuilder
 
         if (!images.TryGetValue(imageId, out var data))
         {
-            return null;
+            throw new InvalidQuizException($"Изображение вопроса не найдено («{imageId}»).");
         }
 
         return new QuizDocxImage(data.Data, data.ContentType, data.Width, data.Height);

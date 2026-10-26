@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
@@ -33,16 +34,15 @@ public sealed class QuizDocxExportService : IQuizDocxExportService
         var images = new Dictionary<string, QuizImageData>(StringComparer.Ordinal);
         foreach (var imageId in imageIds)
         {
-            var image = await _images.GetById(imageId, cancellationToken);
-            if (image is not null)
-            {
-                images[imageId] = new QuizImageData(
-                    image.Id,
-                    image.ContentType,
-                    image.Width,
-                    image.Height,
-                    image.Data);
-            }
+            var image = await _images.GetById(imageId, cancellationToken)
+                ?? throw new InvalidQuizException($"Изображение вопроса не найдено («{imageId}»).");
+
+            images[imageId] = new QuizImageData(
+                image.Id,
+                image.ContentType,
+                image.Width,
+                image.Height,
+                image.Data);
         }
 
         var document = _builder.Build(quiz, images);

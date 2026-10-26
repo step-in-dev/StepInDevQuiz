@@ -11,6 +11,7 @@ public sealed class QuizImage
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] JpegSignature = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] IhdrType = "IHDR"u8.ToArray();
 
     private QuizImage()
     {
@@ -43,6 +44,8 @@ public sealed class QuizImage
         }
 
         var (contentType, width, height) = Inspect(data);
+        EnsureDimensionWithinLimit(width);
+        EnsureDimensionWithinLimit(height);
         var id = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
 
         return new QuizImage
@@ -94,7 +97,8 @@ public sealed class QuizImage
     {
         if (StartsWith(data, PngSignature))
         {
-            return (PngContentType, ReadPngWidth(data), ReadPngHeight(data));
+            var (width, height) = ReadPngDimensions(data);
+            return (PngContentType, width, height);
         }
 
         if (StartsWith(data, JpegSignature))
@@ -124,29 +128,31 @@ public sealed class QuizImage
         return true;
     }
 
-    private static int ReadPngWidth(byte[] data)
+    private static (int Width, int Height) ReadPngDimensions(byte[] data)
     {
-        // IHDR: signature (8) + length (4) + "IHDR" (4) + width (4)
+        // signature (8) + length (4) + "IHDR" (4) + width (4) + height (4)
         if (data.Length < 24)
+        {
+            throw new InvalidQuizException("Не удалось прочитать размеры изображения.");
+        }
+
+        if (!data.AsSpan(12, 4).SequenceEqual(IhdrType))
+        {
+            throw new InvalidQuizException("Не удалось прочитать размеры изображения.");
+        }
+
+        var chunkLength = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(8, 4));
+        // IHDR data is always 13 bytes (width, height, bit depth, color, …).
+        if (chunkLength != 13)
         {
             throw new InvalidQuizException("Не удалось прочитать размеры изображения.");
         }
 
         var width = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(16, 4));
-        EnsurePositiveDimension(width);
-        return width;
-    }
-
-    private static int ReadPngHeight(byte[] data)
-    {
-        if (data.Length < 24)
-        {
-            throw new InvalidQuizException("Не удалось прочитать размеры изображения.");
-        }
-
         var height = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(20, 4));
+        EnsurePositiveDimension(width);
         EnsurePositiveDimension(height);
-        return height;
+        return (width, height);
     }
 
     private static (int Width, int Height) ReadJpegDimensions(byte[] data)
@@ -205,6 +211,15 @@ public sealed class QuizImage
         if (value <= 0)
         {
             throw new InvalidQuizException("Не удалось прочитать размеры изображения.");
+        }
+    }
+
+    private static void EnsureDimensionWithinLimit(int value)
+    {
+        if (value > QuizLimits.MaxImageEdgePixels)
+        {
+            throw new InvalidQuizException(
+                $"Сторона изображения не больше {QuizLimits.MaxImageEdgePixels} пикселей.");
         }
     }
 }

@@ -321,18 +321,28 @@ public sealed class QuizPackageService : IQuizPackageService
             var document = JsonSerializer.Deserialize<QuizPackageDocument>(json, JsonOptions)
                 ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
 
+            var referencedPaths = CollectReferencedImagePaths(document);
             var images = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-            foreach (var archiveEntry in archive.Entries)
+            var totalBytes = 0L;
+            foreach (var path in referencedPaths)
             {
-                if (archiveEntry.FullName.StartsWith(ImagesFolderPrefix, StringComparison.Ordinal)
-                    && archiveEntry.FullName.Length > ImagesFolderPrefix.Length
-                    && !archiveEntry.FullName.EndsWith('/'))
+                var archiveEntry = archive.GetEntry(path)
+                    ?? throw new InvalidQuizException($"В пакете нет изображения «{path}».");
+
+                if (archiveEntry.Length > QuizLimits.MaxImageBytes)
                 {
-                    using var stream = archiveEntry.Open();
-                    using var memory = new MemoryStream();
-                    stream.CopyTo(memory);
-                    images[archiveEntry.FullName] = memory.ToArray();
+                    throw new InvalidQuizException("Изображение больше 2 МБ.");
                 }
+
+                using var stream = archiveEntry.Open();
+                var data = ReadCapped(stream, QuizLimits.MaxImageBytes);
+                totalBytes += data.Length;
+                if (totalBytes > QuizLimits.MaxPackageImageBytes)
+                {
+                    throw new InvalidQuizException("Слишком много изображений в пакете.");
+                }
+
+                images[path] = data;
             }
 
             return document with { Images = images };
@@ -345,6 +355,57 @@ public sealed class QuizPackageService : IQuizPackageService
         {
             throw new InvalidQuizException("Не удалось прочитать пакет тестов.", ex);
         }
+    }
+
+    private static HashSet<string> CollectReferencedImagePaths(QuizPackageDocument document)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var imagePath in (document.Quizzes ?? [])
+                     .SelectMany(quiz => quiz.Questions ?? [])
+                     .Select(question => question.Image))
+        {
+            if (string.IsNullOrWhiteSpace(imagePath))
+            {
+                continue;
+            }
+
+            if (!imagePath.StartsWith(ImagesFolderPrefix, StringComparison.Ordinal)
+                || imagePath.Length <= ImagesFolderPrefix.Length
+                || imagePath.Contains("..", StringComparison.Ordinal)
+                || imagePath.Contains('\\', StringComparison.Ordinal))
+            {
+                throw new InvalidQuizException($"В пакете нет изображения «{imagePath}».");
+            }
+
+            paths.Add(imagePath);
+        }
+
+        return paths;
+    }
+
+    private static byte[] ReadCapped(Stream stream, int maxBytes)
+    {
+        using var memory = new MemoryStream(Math.Min(maxBytes, 64 * 1024));
+        var buffer = new byte[8192];
+        var total = 0;
+        while (true)
+        {
+            var read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+            if (total > maxBytes)
+            {
+                throw new InvalidQuizException("Изображение больше 2 МБ.");
+            }
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return memory.ToArray();
     }
 
     private static void ValidateDocument(QuizPackageDocument document)

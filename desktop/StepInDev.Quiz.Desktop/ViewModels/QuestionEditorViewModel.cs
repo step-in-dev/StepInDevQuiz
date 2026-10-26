@@ -241,6 +241,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         Editor.NotifyEdited();
         if (string.IsNullOrWhiteSpace(value))
         {
+            Interlocked.Increment(ref _imagePreviewGeneration);
             ImagePreview = null;
             return;
         }
@@ -257,6 +258,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(HasImage))]
     private void RemoveImage()
     {
+        Interlocked.Increment(ref _imagePreviewGeneration);
         ImageId = null;
         ImagePreview = null;
     }
@@ -267,6 +269,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
         try
         {
+            var length = new FileInfo(path).Length;
+            ImageNormalizer.EnsureSourceFileSize(length);
             var raw = await File.ReadAllBytesAsync(path);
             var normalized = ImageNormalizer.Normalize(raw);
             var info = await Editor.Shell.UseImageServiceAsync(

@@ -57,6 +57,26 @@ public sealed class QuizImageTests
     }
 
     [Test]
+    public void Create_RejectsOversizedDimensions()
+    {
+        var forged = TestImages.PngHeader(QuizLimits.MaxImageEdgePixels + 1, 1);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => QuizImage.Create(forged, Now));
+
+        Assert.That(ex!.Message, Does.Contain($"{QuizLimits.MaxImageEdgePixels}"));
+    }
+
+    [Test]
+    public void Create_RejectsPngWithoutIhdrChunk()
+    {
+        var forged = TestImages.PngHeader(1, 1, "xxxx"u8);
+
+        var ex = Assert.Throws<InvalidQuizException>(() => QuizImage.Create(forged, Now));
+
+        Assert.That(ex!.Message, Does.Contain("размеры"));
+    }
+
+    [Test]
     public void IsValidId_Requires64LowerHexOrNull()
     {
         Assert.That(QuizImage.IsValidId(null), Is.True);

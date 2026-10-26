@@ -509,6 +509,124 @@ public sealed class QuizPackageServiceTests
     }
 
     [Test]
+    public void Read_RejectsMissingReferencedImageEntry()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var imagePath = $"images/{new string('a', 64)}.png";
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            [
+                new QuizPackageEntry(
+                    null,
+                    "С картинкой",
+                    [
+                        new QuizPackageQuestion(
+                            "Что на рисунке?",
+                            QuestionType.OpenText,
+                            "пиксель",
+                            [],
+                            Image: imagePath)
+                    ])
+            ]);
+
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
+        using var stream = new MemoryStream(ZipDocument(document));
+
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(stream));
+        Assert.That(ex!.Message, Does.Contain(imagePath));
+    }
+
+    [Test]
+    public void Read_IgnoresUnreferencedImageEntries()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            [
+                new QuizPackageEntry(
+                    null,
+                    "Без картинки",
+                    [
+                        new QuizPackageQuestion(
+                            "2+2?",
+                            QuestionType.OpenText,
+                            "4",
+                            [])
+                    ])
+            ]);
+
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var jsonEntry = archive.CreateEntry(QuizPackageService.PackageEntryName);
+            using (var writer = new StreamWriter(jsonEntry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                writer.Write(JsonSerializer.Serialize(document, PackageJsonOptions));
+            }
+
+            var junk = archive.CreateEntry("images/orphan.bin");
+            using var junkStream = junk.Open();
+            junkStream.Write(new byte[3 * 1024 * 1024]);
+        }
+
+        memory.Position = 0;
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
+        var read = service.Read(memory);
+
+        Assert.That(read.Images, Is.Empty);
+    }
+
+    [Test]
+    public void Read_RejectsOversizedReferencedImageEntry()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var imagePath = $"images/{new string('b', 64)}.png";
+        var document = new QuizPackageDocument(
+            QuizPackageService.FormatId,
+            QuizPackageService.FormatVersion,
+            time.UtcNow,
+            [],
+            [
+                new QuizPackageEntry(
+                    null,
+                    "Огромная",
+                    [
+                        new QuizPackageQuestion(
+                            "Что на рисунке?",
+                            QuestionType.OpenText,
+                            "пиксель",
+                            [],
+                            Image: imagePath)
+                    ])
+            ]);
+
+        using var memory = new MemoryStream();
+        using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var jsonEntry = archive.CreateEntry(QuizPackageService.PackageEntryName);
+            using (var writer = new StreamWriter(jsonEntry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            {
+                writer.Write(JsonSerializer.Serialize(document, PackageJsonOptions));
+            }
+
+            var imageEntry = archive.CreateEntry(imagePath);
+            using var imageStream = imageEntry.Open();
+            imageStream.Write(new byte[QuizLimits.MaxImageBytes + 1]);
+        }
+
+        memory.Position = 0;
+        var service = new QuizPackageService(new FakeQuizRepository(), new FakeQuizImageRepository(), time);
+        var ex = Assert.Throws<InvalidQuizException>(() => service.Read(memory));
+        Assert.That(ex!.Message, Does.Contain("2 МБ"));
+    }
+
+    [Test]
     public async Task ExportImport_RoundTripsQuestionImage()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));

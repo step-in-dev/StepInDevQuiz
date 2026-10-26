@@ -6,8 +6,23 @@ namespace StepInDev.Quiz.Desktop.Services;
 public static class ImageNormalizer
 {
     public const int MaxSourceBytes = 25 * 1024 * 1024;
+    /// <summary>Reject before full decode so a tiny file with huge intrinsic size cannot OOM.</summary>
+    public const int MaxSourceEdgePixels = 16_384;
     public const int MaxLongEdgePx = 1600;
     public const int JpegQuality = 85;
+
+    public static void EnsureSourceFileSize(long byteLength)
+    {
+        if (byteLength <= 0)
+        {
+            throw new InvalidQuizException("Изображение пустое.");
+        }
+
+        if (byteLength > MaxSourceBytes)
+        {
+            throw new InvalidQuizException("Файл слишком большой.");
+        }
+    }
 
     public static byte[] Normalize(byte[] source)
     {
@@ -23,6 +38,8 @@ public static class ImageNormalizer
             throw new InvalidQuizException("Файл слишком большой.");
         }
 
+        EnsureDecodableDimensions(source);
+
         using var decoded = SKBitmap.Decode(source);
         if (decoded is null)
         {
@@ -33,6 +50,28 @@ public static class ImageNormalizer
         using var scaled = ScaleToMaxLongEdge(oriented, MaxLongEdgePx);
         var preferPng = PreferPng(source, scaled);
         return Encode(scaled, preferPng);
+    }
+
+    private static void EnsureDecodableDimensions(byte[] source)
+    {
+        using var data = SKData.CreateCopy(source);
+        using var codec = SKCodec.Create(data);
+        if (codec is null)
+        {
+            throw new InvalidQuizException("Не удалось открыть изображение.");
+        }
+
+        var info = codec.Info;
+        if (info.Width <= 0 || info.Height <= 0)
+        {
+            throw new InvalidQuizException("Не удалось открыть изображение.");
+        }
+
+        if (info.Width > MaxSourceEdgePixels || info.Height > MaxSourceEdgePixels)
+        {
+            throw new InvalidQuizException(
+                $"Сторона изображения не больше {MaxSourceEdgePixels} пикселей.");
+        }
     }
 
     private static bool PreferPng(byte[] source, SKBitmap bitmap)

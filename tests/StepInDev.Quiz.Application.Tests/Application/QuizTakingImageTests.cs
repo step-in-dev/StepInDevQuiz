@@ -43,6 +43,47 @@ public sealed class QuizTakingImageTests
         Assert.ThrowsAsync<QuizNotFoundException>(() => taking.GetImage(code, other.Id));
     }
 
+    [Test]
+    public async Task GetImage_RejectsNotReadyQuiz()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var images = new FakeQuizImageRepository();
+        var quizService = new QuizService(repository, images, time);
+        var imageService = new QuizImageService(images, time);
+        var stored = await imageService.Store(TestImages.TinyPng);
+        var taking = new QuizTakingService(
+            repository,
+            images,
+            new QuizAttemptService(
+                repository,
+                new FakeQuizAttemptRepository(),
+                new FakeTakingPreferencesStore(new TakingPreferences(CollectStudentInfo: false)),
+                time));
+
+        var id = await quizService.Create();
+        var existing = await quizService.GetById(id);
+        await quizService.Save(existing with
+        {
+            Title = "Not ready",
+            Questions =
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceContent(Guid.NewGuid(), "A", false),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
+                    ],
+                    ImageId: stored.Id)
+            ]
+        });
+
+        Assert.ThrowsAsync<QuizNotReadyException>(() => taking.GetImage(existing.Code, stored.Id));
+    }
+
     private static async Task<(QuizTakingService Taking, string Code, string ImageId)> SeedQuizWithImage(
         bool collectStudentInfo)
     {
