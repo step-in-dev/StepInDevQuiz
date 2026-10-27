@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Platform.Storage;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -10,13 +12,9 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizEditorView : UserControl
 {
-    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp"
-    };
-
     private QuizEditorViewModel? _subscribedEditor;
     private QuestionEditorViewModel? _imageDragOverQuestion;
+    private bool _pastingTextFallback;
 
     public QuizEditorView()
     {
@@ -30,6 +28,84 @@ public partial class QuizEditorView : UserControl
         Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
         QuestionFieldKeyboard.KeepArrowKeysInField(e);
+
+    private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e)
+    {
+        if (_pastingTextFallback
+            || sender is not TextBox { DataContext: QuestionEditorViewModel question } box
+            || TopLevel.GetTopLevel(box)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        IAsyncDataTransfer? data = null;
+        Bitmap? bitmap = null;
+        var choseImage = false;
+        try
+        {
+            data = await clipboard.TryGetDataAsync();
+            if (data is null)
+            {
+                PasteTextFallback(box);
+                return;
+            }
+
+            var imagePath = PromptPaste.TryGetImagePath(await data.TryGetFilesAsync());
+            var text = await data.TryGetTextAsync();
+            var hasBitmap = data.Contains(DataFormat.Bitmap);
+            var kind = PromptPaste.Choose(imagePath, text, hasBitmap);
+
+            switch (kind)
+            {
+                case PromptPasteKind.ImageFile:
+                    choseImage = true;
+                    await question.SetImageFromFileAsync(imagePath!);
+                    return;
+                case PromptPasteKind.Bitmap:
+                    choseImage = true;
+                    bitmap = await data.TryGetBitmapAsync();
+                    if (bitmap is null)
+                    {
+                        return;
+                    }
+
+                    await question.SetImageFromBitmapAsync(bitmap);
+                    return;
+                default:
+                    PasteTextFallback(box);
+                    return;
+            }
+        }
+        catch (Exception)
+        {
+            // Image attach already decided — do not also insert clipboard text.
+            // Clipboard-read failures before that decision still fall back to text paste.
+            if (!choseImage)
+            {
+                PasteTextFallback(box);
+            }
+        }
+        finally
+        {
+            bitmap?.Dispose();
+            data?.Dispose();
+        }
+    }
+
+    private void PasteTextFallback(TextBox box)
+    {
+        _pastingTextFallback = true;
+        try
+        {
+            box.Paste();
+        }
+        finally
+        {
+            _pastingTextFallback = false;
+        }
+    }
 
     private void OnQuestionImageDragOver(object? sender, DragEventArgs e)
     {
@@ -119,20 +195,7 @@ public partial class QuizEditorView : UserControl
             return null;
         }
 
-        var files = e.DataTransfer.TryGetFiles();
-        if (files is null || files.Length == 0)
-        {
-            return null;
-        }
-
-        var path = files[0].TryGetLocalPath();
-        if (path is null)
-        {
-            return null;
-        }
-
-        var extension = Path.GetExtension(path);
-        return ImageExtensions.Contains(extension) ? path : null;
+        return PromptPaste.TryGetImagePath(e.DataTransfer.TryGetFiles());
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

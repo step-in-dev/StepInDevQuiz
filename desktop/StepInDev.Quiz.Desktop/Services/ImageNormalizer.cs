@@ -129,12 +129,28 @@ public static class ImageNormalizer
         }
 
         var bytes = data.ToArray();
-        if (bytes.Length > QuizLimits.MaxImageBytes)
+        if (bytes.Length <= QuizLimits.MaxImageBytes)
         {
-            throw new InvalidQuizException("Изображение больше 2 МБ.");
+            return bytes;
         }
 
-        return bytes;
+        // Opaque PNG (e.g. clipboard photos) often exceeds 2 MB; fall back to JPEG.
+        if (png && !HasTransparency(bitmap))
+        {
+            using var jpegData = image.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
+            if (jpegData is null)
+            {
+                throw new InvalidQuizException("Не удалось открыть изображение.");
+            }
+
+            bytes = jpegData.ToArray();
+            if (bytes.Length <= QuizLimits.MaxImageBytes)
+            {
+                return bytes;
+            }
+        }
+
+        throw new InvalidQuizException("Изображение больше 2 МБ.");
     }
 
     private static SKBitmap ScaleToMaxLongEdge(SKBitmap source, int maxLongEdge)

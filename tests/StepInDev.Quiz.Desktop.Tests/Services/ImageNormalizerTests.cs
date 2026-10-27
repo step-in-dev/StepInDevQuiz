@@ -101,6 +101,43 @@ public sealed class ImageNormalizerTests
         Assert.That(Math.Max(codec!.Info.Width, codec.Info.Height), Is.EqualTo(ImageNormalizer.MaxLongEdgePx));
     }
 
+    [Test]
+    public void Normalize_FallsBackToJpegWhenOpaquePngExceedsMaxBytes()
+    {
+        var noisy = CreateNoisyOpaquePng(1600, 1200);
+
+        using (var sourceBitmap = SKBitmap.Decode(noisy))
+        using (var image = SKImage.FromBitmap(sourceBitmap))
+        using (var pngData = image.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            Assert.That(pngData, Is.Not.Null);
+            Assert.That(pngData!.Size, Is.GreaterThan(QuizLimits.MaxImageBytes));
+        }
+
+        var normalized = ImageNormalizer.Normalize(noisy);
+
+        Assert.That(normalized[0], Is.EqualTo(0xFF));
+        Assert.That(normalized[1], Is.EqualTo(0xD8));
+        Assert.That(normalized.Length, Is.LessThanOrEqualTo(QuizLimits.MaxImageBytes));
+    }
+
+    [Test]
+    public void Normalize_RejectsTransparentPngThatExceedsMaxBytes_WithoutJpegFallback()
+    {
+        var noisy = CreateNoisyTransparentPng(1600, 1200);
+
+        using (var sourceBitmap = SKBitmap.Decode(noisy))
+        using (var image = SKImage.FromBitmap(sourceBitmap))
+        using (var pngData = image.Encode(SKEncodedImageFormat.Png, 100))
+        {
+            Assert.That(pngData, Is.Not.Null);
+            Assert.That(pngData!.Size, Is.GreaterThan(QuizLimits.MaxImageBytes));
+        }
+
+        var ex = Assert.Throws<InvalidQuizException>(() => ImageNormalizer.Normalize(noisy));
+        Assert.That(ex!.Message, Does.Contain("2 МБ"));
+    }
+
     private static byte[] CreateSolidPng(int width, int height)
     {
         using var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
@@ -118,6 +155,37 @@ public sealed class ImageNormalizerTests
         canvas.Clear(SKColors.Blue);
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        return data.ToArray();
+    }
+
+    private static byte[] CreateNoisyOpaquePng(int width, int height) =>
+        CreateNoisyPng(width, height, transparent: false);
+
+    private static byte[] CreateNoisyTransparentPng(int width, int height) =>
+        CreateNoisyPng(width, height, transparent: true);
+
+    private static byte[] CreateNoisyPng(int width, int height, bool transparent)
+    {
+        var alphaType = transparent ? SKAlphaType.Unpremul : SKAlphaType.Opaque;
+        using var bitmap = new SKBitmap(width, height, SKColorType.Rgba8888, alphaType);
+        var pixels = bitmap.Pixels;
+        // Full-entropy RGB — PNG stays near raw size (>2 MB at 1600×1200); JPEG compresses easily.
+        uint state = 0xC0FFEEu;
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            state = state * 1664525u + 1013904223u;
+            var r = (byte)(state >> 16);
+            state = state * 1664525u + 1013904223u;
+            var g = (byte)(state >> 16);
+            state = state * 1664525u + 1013904223u;
+            var b = (byte)(state >> 16);
+            var a = transparent ? (byte)(128 + (state & 0x7F)) : (byte)255;
+            pixels[i] = new SKColor(r, g, b, a);
+        }
+
+        bitmap.Pixels = pixels;
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
 }

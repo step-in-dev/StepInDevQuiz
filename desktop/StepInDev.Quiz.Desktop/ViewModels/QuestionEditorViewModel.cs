@@ -276,13 +276,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
             var length = new FileInfo(path).Length;
             ImageNormalizer.EnsureSourceFileSize(length);
             var raw = await File.ReadAllBytesAsync(path);
-            var normalized = ImageNormalizer.Normalize(raw);
-            var info = await Editor.Shell.UseImageServiceAsync(
-                service => service.Store(normalized));
-            ImageId = info.Id;
-            using var stream = new MemoryStream(normalized);
-            ImagePreview = new Bitmap(stream);
-            Editor.FlashQuestion(this);
+            await SetImageFromBytesAsync(raw);
         }
         catch (InvalidQuizException ex)
         {
@@ -292,6 +286,35 @@ public partial class QuestionEditorViewModel : ViewModelBase
         {
             await MainViewModel.ShowMessageAsync("Изображение", "Не удалось открыть изображение.");
         }
+    }
+
+    public async Task SetImageFromBitmapAsync(Bitmap bitmap)
+    {
+        ArgumentNullException.ThrowIfNull(bitmap);
+
+        try
+        {
+            using var stream = new MemoryStream();
+            bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+            var raw = stream.ToArray();
+            ImageNormalizer.EnsureSourceFileSize(raw.Length);
+            await SetImageFromBytesAsync(raw);
+        }
+        catch (InvalidQuizException ex)
+        {
+            await MainViewModel.ShowMessageAsync("Изображение", ex.Message);
+        }
+    }
+
+    private async Task SetImageFromBytesAsync(byte[] raw)
+    {
+        var normalized = ImageNormalizer.Normalize(raw);
+        var info = await Editor.Shell.UseImageServiceAsync(
+            service => service.Store(normalized));
+        ImageId = info.Id;
+        using var stream = new MemoryStream(normalized);
+        ImagePreview = new Bitmap(stream);
+        Editor.FlashQuestion(this);
     }
 
     private async Task PickAndSetImageAsync()
