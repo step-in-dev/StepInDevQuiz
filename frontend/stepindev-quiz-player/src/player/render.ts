@@ -122,6 +122,7 @@ export function renderPlayer(
 
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'submit';
+  submit.className = 'submit';
   submit.textContent = 'Отправить';
   submit.disabled = submitted;
 
@@ -169,6 +170,12 @@ export function renderPlayer(
     forwardOnlyNote.hidden = locked || submitted || currentIndex >= questions.length - 1;
   };
 
+  const updatePrimaryCta = (): void => {
+    const onLast = currentIndex >= questions.length - 1;
+    next.classList.toggle('primary', !locked && !onLast);
+    submit.classList.toggle('primary', locked || onLast);
+  };
+
   const applyLock = (): void => {
     locked = true;
     questionHost.classList.add('is-locked');
@@ -180,6 +187,7 @@ export function renderPlayer(
     previous.disabled = true;
     next.disabled = true;
     updateForwardOnlyNote();
+    updatePrimaryCta();
   };
 
   const showQuestion = (): void => {
@@ -188,6 +196,7 @@ export function renderPlayer(
     progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
     previous.disabled = locked || currentIndex === 0;
     next.disabled = locked || currentIndex === questions.length - 1;
+    updatePrimaryCta();
     updateForwardOnlyNote();
     onPositionChange?.(question.id);
     questionHost.replaceChildren(

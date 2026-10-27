@@ -35,8 +35,18 @@ describe('stepindev-player render', () => {
     expect(root.querySelectorAll('fieldset')).toHaveLength(1);
     expect(root.querySelector('.progress')?.textContent).toBe('Вопрос 1 из 2');
     expect((root.querySelector('.previous') as HTMLButtonElement | null)?.disabled).toBe(true);
-    expect((root.querySelector('.next') as HTMLButtonElement | null)?.disabled).toBe(false);
-    expect(root.querySelector('button[type="submit"]')?.textContent).toBe('Отправить');
+    const next = root.querySelector('.next') as HTMLButtonElement;
+    const submit = root.querySelector('button.submit') as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    expect(next.classList.contains('primary')).toBe(true);
+    expect(submit.textContent).toBe('Отправить');
+    expect(submit.classList.contains('primary')).toBe(false);
+
+    next.click();
+    expect(root.querySelector('.progress')?.textContent).toBe('Вопрос 2 из 2');
+    expect(next.disabled).toBe(true);
+    expect(next.classList.contains('primary')).toBe(false);
+    expect(submit.classList.contains('primary')).toBe(true);
   });
 
   it('hides Назад and shows a forward-only note when forwardOnly is set', async () => {

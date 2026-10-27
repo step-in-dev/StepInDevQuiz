@@ -384,10 +384,17 @@ button {
 }
 
 .previous,
-.next {
+.next,
+.submit {
   background: var(--surface);
   color: var(--teal);
   border: 1.5px solid var(--teal);
+}
+
+.primary {
+  background: var(--mustard);
+  color: var(--ink);
+  border: 0;
 }
 
 button:disabled {
