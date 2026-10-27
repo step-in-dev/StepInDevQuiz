@@ -51,3 +51,18 @@ After implementing or changing code, leave the tree build-clean and warning-clea
 6. If a test fails intermittently (or fails once then passes on retry), report it explicitly by name — do not treat a green retry as enough. Fix the flake when the cause is clear and in scope; otherwise call it out before finishing.
 
 Prefer fixing warnings in files you changed or that your change caused. If a pre-existing warning blocks a clean build and is quick to fix in place, fix it; otherwise call it out rather than suppressing it.
+
+## Evidence of work
+
+End with evidence a reviewer can't get from the diff alone. Keep it short; name what you couldn't verify.
+
+- UI (desktop, web editor, player): screenshot(s) embedded in the reply; before/after for visual bugs.
+  - Desktop: add or adjust a scenario in `tests/StepInDev.Quiz.Desktop.UITests/EditorScreenshots.cs` (it uses `Support/Screenshot.cs`), then run
+    `STEPINDEV_SCREENSHOT_DIR=/tmp/stepindev-shots dotnet test tests/StepInDev.Quiz.Desktop.UITests --filter "FullyQualifiedName~Screenshots"`.
+  - Web editor / player: run the dev server or open the exported HTML and capture via the browser tool.
+- Bug fix: a regression test that failed before and passes after — name it.
+- Domain rules: tests for accepted and rejected cases; quote the user-facing message.
+- API: `curl -i` request/response excerpt or OpenAPI diff.
+- EF: migrations for SQLite and PostgreSQL, key SQL lines, applied to an empty database.
+- Refactor: existing tests unchanged and green; build warning-free.
+- Never commit screenshots or captured output.

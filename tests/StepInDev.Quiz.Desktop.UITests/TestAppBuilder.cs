@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 
@@ -7,7 +8,11 @@ namespace StepInDev.Quiz.Desktop.UITests;
 
 public static class TestAppBuilder
 {
-    public static Avalonia.AppBuilder BuildAvaloniaApp() =>
-        Avalonia.AppBuilder.Configure<StepInDev.Quiz.Desktop.App>()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions());
+    // Headless drawing renders no pixels; Skia + bundled Inter is required for Screenshot.Capture and stable Cyrillic text.
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<StepInDev.Quiz.Desktop.App>()
+            .UseSkia()
+            .UseHarfBuzz()
+            .WithInterFont()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
