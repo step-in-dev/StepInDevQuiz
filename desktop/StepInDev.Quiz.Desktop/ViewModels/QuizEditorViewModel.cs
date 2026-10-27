@@ -458,7 +458,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index - 1);
             RefreshDisplayNumbers();
             NotifyEdited();
-            FlashMovedQuestion(question);
+            FlashQuestion(question);
             QuestionMoved?.Invoke(this, question);
         }
     }
@@ -477,12 +477,12 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Move(index, index + 1);
             RefreshDisplayNumbers();
             NotifyEdited();
-            FlashMovedQuestion(question);
+            FlashQuestion(question);
             QuestionMoved?.Invoke(this, question);
         }
     }
 
-    private void FlashMovedQuestion(QuestionEditorViewModel question)
+    internal void FlashQuestion(QuestionEditorViewModel question)
     {
         foreach (var other in Questions)
         {

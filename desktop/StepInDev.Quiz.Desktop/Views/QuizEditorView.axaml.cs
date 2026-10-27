@@ -16,6 +16,7 @@ public partial class QuizEditorView : UserControl
     };
 
     private QuizEditorViewModel? _subscribedEditor;
+    private QuestionEditorViewModel? _imageDragOverQuestion;
 
     public QuizEditorView()
     {
@@ -30,20 +31,40 @@ public partial class QuizEditorView : UserControl
     private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
         QuestionFieldKeyboard.KeepArrowKeysInField(e);
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnQuestionImageDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = HasImageFile(e) ? DragDropEffects.Copy : DragDropEffects.None;
+        if (sender is not Control control
+            || control.DataContext is not QuestionEditorViewModel question)
+        {
+            e.DragEffects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        if (HasImageFile(e))
+        {
+            e.DragEffects = DragDropEffects.Copy;
+            SetImageDragOver(question);
+        }
+        else
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearImageDragOver(question);
+        }
+
         e.Handled = true;
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnQuestionImageDragLeave(object? sender, DragEventArgs e)
+    {
+        if (sender is Control { DataContext: QuestionEditorViewModel question })
+        {
+            ClearImageDragOver(question);
+        }
+
+        e.Handled = true;
+    }
+
     private void OnQuestionImageDrop(object? sender, DragEventArgs e)
     {
         if (sender is not Control control
@@ -51,6 +72,8 @@ public partial class QuizEditorView : UserControl
         {
             return;
         }
+
+        ClearImageDragOver(question);
 
         var path = TryGetImagePath(e);
         if (path is null)
@@ -60,6 +83,31 @@ public partial class QuizEditorView : UserControl
 
         e.Handled = true;
         _ = question.SetImageFromFileAsync(path);
+    }
+
+    private void SetImageDragOver(QuestionEditorViewModel question)
+    {
+        if (ReferenceEquals(_imageDragOverQuestion, question))
+        {
+            return;
+        }
+
+        if (_imageDragOverQuestion is not null)
+        {
+            _imageDragOverQuestion.IsImageDragOver = false;
+        }
+
+        question.IsImageDragOver = true;
+        _imageDragOverQuestion = question;
+    }
+
+    private void ClearImageDragOver(QuestionEditorViewModel question)
+    {
+        question.IsImageDragOver = false;
+        if (ReferenceEquals(_imageDragOverQuestion, question))
+        {
+            _imageDragOverQuestion = null;
+        }
     }
 
     private static bool HasImageFile(DragEventArgs e) => TryGetImagePath(e) is not null;
@@ -89,6 +137,12 @@ public partial class QuizEditorView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        if (_imageDragOverQuestion is not null)
+        {
+            _imageDragOverQuestion.IsImageDragOver = false;
+            _imageDragOverQuestion = null;
+        }
+
         if (_subscribedEditor is not null)
         {
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;

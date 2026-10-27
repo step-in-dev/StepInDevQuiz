@@ -73,6 +73,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         Choices.CollectionChanged -= OnChoicesCollectionChanged;
         _attached = false;
         IsJustMoved = false;
+        IsImageDragOver = false;
     }
 
     public QuizEditorViewModel Editor { get; }
@@ -87,6 +88,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool IsJustMoved { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsImageDragOver { get; set; }
 
     internal void NotifyDisplayNumberChanged()
     {
@@ -278,6 +282,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
             ImageId = info.Id;
             using var stream = new MemoryStream(normalized);
             ImagePreview = new Bitmap(stream);
+            Editor.FlashQuestion(this);
         }
         catch (InvalidQuizException ex)
         {

@@ -268,9 +268,12 @@
                                     Classes="question-card"
                                     Classes.hasIssues="{Binding HasReadinessIssues}"
                                     Classes.justMoved="{Binding IsJustMoved}"
+                                    Classes.dragOverImage="{Binding IsImageDragOver}"
                                     DragDrop.AllowDrop="True"
                                     DragDrop.Drop="OnQuestionImageDrop"
-                                    DragDrop.DragOver="OnQuestionImageDragOver">
+                                    DragDrop.DragEnter="OnQuestionImageDragOver"
+                                    DragDrop.DragOver="OnQuestionImageDragOver"
+                                    DragDrop.DragLeave="OnQuestionImageDragLeave">
                                 <Border.Styles>
                                     <Style Selector="Border.question-card">
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
@@ -283,6 +286,12 @@
                                         <Setter Property="Padding" Value="15" />
                                     </Style>
                                     <Style Selector="Border.question-card.justMoved">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                        <Setter Property="Padding" Value="15" />
+                                    </Style>
+                                    <Style Selector="Border.question-card.dragOverImage">
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
                                         <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                         <Setter Property="Padding" Value="15" />
