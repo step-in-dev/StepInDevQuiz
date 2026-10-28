@@ -44,7 +44,8 @@ public sealed class EditorScreenshots
         var window = ShowEditor(host);
         var question = host.Editor.Questions[0];
 
-        using var preview = CreateSolidPreviewBitmap(320, 180);
+        // Small bitmap: StretchDirection=DownOnly must not upscale it to MaxHeight.
+        using var preview = CreateSolidPreviewBitmap(96, 64);
         question.SetImageFromBitmapAsync(preview).GetAwaiter().GetResult();
         Dispatcher.UIThread.RunJobs();
 

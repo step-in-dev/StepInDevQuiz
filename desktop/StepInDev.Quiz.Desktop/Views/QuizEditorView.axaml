@@ -399,6 +399,7 @@
                                         <Image Source="{Binding ImagePreview}"
                                                MaxHeight="220"
                                                Stretch="Uniform"
+                                               StretchDirection="DownOnly"
                                                HorizontalAlignment="Left" />
                                         <Button ToolTip.Tip="Удалить изображение"
                                                 Classes="icon"
