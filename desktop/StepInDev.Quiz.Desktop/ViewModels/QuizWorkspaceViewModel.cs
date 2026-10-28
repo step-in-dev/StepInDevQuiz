@@ -85,6 +85,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportPackageCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportDocxCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateVariantCommand))]
     public partial ViewModelBase? SelectedNode { get; set; }
 
     public IReadOnlyList<ViewModelBase> SelectedNodes { get; private set; } = [];
@@ -100,6 +101,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         DeleteSelectedCommand.NotifyCanExecuteChanged();
         ExportPackageCommand.NotifyCanExecuteChanged();
         ExportDocxCommand.NotifyCanExecuteChanged();
+        CreateVariantCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -598,6 +600,26 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanCreateVariant))]
+    private async Task CreateVariantAsync()
+    {
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var quiz = GetSingleSelectedQuiz();
+            if (quiz is null)
+            {
+                return;
+            }
+
+            await _shell.ShowCreateVariantAsync(quiz.Id, quiz.DisplayTitle);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
     [RelayCommand]
     private async Task ImportPackageAsync()
     {
@@ -667,6 +689,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsSingleQuizSelected));
         RenameFolderCommand.NotifyCanExecuteChanged();
         ExportDocxCommand.NotifyCanExecuteChanged();
+        CreateVariantCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanDeleteSelected()
@@ -682,6 +705,8 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
     }
 
     private bool CanExportDocx() => GetSingleSelectedQuiz() is not null;
+
+    private bool CanCreateVariant() => GetSingleSelectedQuiz() is not null;
 
     private IReadOnlyList<ViewModelBase> EffectiveSelectedNodes
     {

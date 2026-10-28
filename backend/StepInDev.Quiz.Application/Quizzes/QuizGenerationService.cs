@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -10,18 +8,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int DefaultQuestionCount = 10;
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
-    public const int MinGeneratedChoiceCount = QuizLimits.MinMatchingPairs;
-    public const int MaxGeneratedOrderStepCount = 5;
-    public const int MaxGeneratedMatchingPairCount = QuizLimits.MaxMatchingPairs;
+    public const int MinGeneratedChoiceCount = GeneratedQuizParser.MinGeneratedChoiceCount;
+    public const int MaxGeneratedOrderStepCount = GeneratedQuizParser.MaxGeneratedOrderStepCount;
+    public const int MaxGeneratedMatchingPairCount = GeneratedQuizParser.MaxGeneratedMatchingPairCount;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
     public const QuizGenerationQuestionTypes DefaultQuestionTypes = QuizGenerationQuestionTypes.All;
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        AllowTrailingCommas = true,
-        ReadCommentHandling = JsonCommentHandling.Skip
-    };
 
     private static readonly QuestionFormSpec[] QuestionForms =
     [
@@ -161,44 +152,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     internal static GeneratedQuiz Parse(string content, int questionCount, bool assignPoints = true)
     {
-        var json = StripMarkdownFence(content);
-        GeneratedQuizDocument document;
-        try
-        {
-            document = JsonSerializer.Deserialize<GeneratedQuizDocument>(json, JsonOptions)
-                ?? throw new QuizGenerationException("Модель не вернула объект теста.");
-        }
-        catch (JsonException ex)
-        {
-            throw new QuizGenerationException("Модель вернула некорректный JSON.", ex);
-        }
-
+        var document = GeneratedQuizParser.DeserializeDocument(content);
         return ToGeneratedQuiz(document, ClampQuestionCount(questionCount), assignPoints);
     }
 
-    internal static string StripMarkdownFence(string content)
-    {
-        var text = content.Trim();
-        if (!text.StartsWith("```", StringComparison.Ordinal))
-        {
-            return text;
-        }
-
-        var firstLineEnd = text.IndexOf('\n');
-        if (firstLineEnd < 0)
-        {
-            return text;
-        }
-
-        text = text[(firstLineEnd + 1)..];
-        var fence = text.LastIndexOf("```", StringComparison.Ordinal);
-        if (fence >= 0)
-        {
-            text = text[..fence];
-        }
-
-        return text.Trim();
-    }
+    internal static string StripMarkdownFence(string content) =>
+        GeneratedQuizParser.StripMarkdownFence(content);
 
     internal static string BuildUserPrompt(
         string prompt,
@@ -455,7 +414,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
-            - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
+            {{GeneratedQuizWritingRules.SharedStyle}}
             - Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
 
             Question form:
@@ -481,14 +440,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
             - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
-            - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
-            - Prompt and choice text stay plain sentences.
-            - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings.
-            - Do not leave those fragments unmarked. Bad: "увеличивать счётчик, когда a[i] mod x = 0". Good: "увеличивать счётчик, когда `a[i] mod x = 0`".
-            - Do not wrap a whole sentence or a menu name.
-            - A program of more than one line is wrapped in a fence: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters.
-            - Those two marks are the only markdown. Do not wrap the JSON reply in a fence.
-
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}
 
@@ -623,7 +574,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var droppedLongOpenText = 0;
         for (var index = 0; index < take; index++)
         {
-            var content = ToQuestion(document.Questions[index], index, assignPoints);
+            var content = GeneratedQuizParser.ToQuestion(document.Questions[index], index, assignPoints);
             if (content is not null)
             {
                 questions.Add(content);
@@ -648,284 +599,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         // Persist easiest-first so the editor and student player show that order.
         // OrderBy is stable, so equal points keep the model's relative order.
         return new GeneratedQuiz(title, questions.OrderBy(question => question.Points).ToList());
-    }
-
-    private static QuestionContent? ToQuestion(
-        GeneratedQuestionDocument question,
-        int index,
-        bool assignPoints)
-    {
-        var prompt = question.Prompt?.Trim() ?? string.Empty;
-        if (prompt.Length == 0)
-        {
-            throw new QuizGenerationException($"У вопроса {index + 1} нет формулировки.");
-        }
-
-        var type = ParseQuestionType(question.Type, index);
-        var acceptedAnswer = question.AcceptedAnswer?.Trim() ?? string.Empty;
-        var choices = question.Choices ?? [];
-        var points = assignPoints
-            ? ClampPoints(question.Points)
-            : QuizLimits.DefaultQuestionPoints;
-
-        switch (type)
-        {
-            case QuestionType.SingleChoice:
-            case QuestionType.MultipleChoice:
-                EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionContent(
-                    Guid.NewGuid(),
-                    prompt,
-                    type,
-                    string.Empty,
-                    ToChoices(choices, type, index),
-                    points);
-            case QuestionType.OpenText:
-                if (choices.Count > 0)
-                {
-                    throw new QuizGenerationException($"Вопрос {index + 1} — открытый и не должен содержать варианты.");
-                }
-
-                if (acceptedAnswer.Length == 0)
-                {
-                    throw new QuizGenerationException($"У вопроса {index + 1} нет верного ответа.");
-                }
-
-                if (!TryNormalizeOpenTextAnswer(acceptedAnswer, out var normalized))
-                {
-                    return null;
-                }
-
-                return new QuestionContent(Guid.NewGuid(), prompt, type, normalized, [], points);
-            case QuestionType.Order:
-                EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionContent(
-                    Guid.NewGuid(),
-                    prompt,
-                    type,
-                    string.Empty,
-                    ToOrderSteps(choices, index),
-                    points);
-            case QuestionType.Matching:
-                EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
-                return new QuestionContent(
-                    Guid.NewGuid(),
-                    prompt,
-                    type,
-                    string.Empty,
-                    ToMatchingPairs(choices, index),
-                    points);
-            default:
-                throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{question.Type}».");
-        }
-    }
-
-    private static int ClampPoints(int? points) =>
-        points is null
-            ? QuizLimits.DefaultQuestionPoints
-            : QuizLimits.NormalizeQuestionPoints(points.Value);
-
-    private static bool TryNormalizeOpenTextAnswer(string acceptedAnswer, out string normalized)
-    {
-        var tokens = acceptedAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length is 1 or 2)
-        {
-            normalized = string.Join(' ', tokens);
-            return true;
-        }
-
-        normalized = string.Empty;
-        return false;
-    }
-
-    private static QuestionType ParseQuestionType(string? type, int index)
-    {
-        return type?.Trim().ToLowerInvariant() switch
-        {
-            "single-choice" or "singlechoice" => QuestionType.SingleChoice,
-            "multiple-choice" or "multiplechoice" => QuestionType.MultipleChoice,
-            "open-text" or "opentext" or "open-question" => QuestionType.OpenText,
-            "order" => QuestionType.Order,
-            "matching" => QuestionType.Matching,
-            _ => throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{type}».")
-        };
-    }
-
-    private static List<ChoiceContent> ToChoices(
-        IReadOnlyList<GeneratedChoiceDocument> choices,
-        QuestionType type,
-        int index)
-    {
-        if (choices.Count < MinGeneratedChoiceCount)
-        {
-            throw new QuizGenerationException(
-                $"Вопрос {index + 1} должен содержать не меньше {MinGeneratedChoiceCount} вариантов.");
-        }
-
-        if (choices.Count > QuizLimits.MaxChoicesPerQuestion)
-        {
-            throw new QuizGenerationException(
-                $"Вопрос {index + 1} должен содержать не больше {QuizLimits.MaxChoicesPerQuestion} вариантов.");
-        }
-
-        var result = new List<ChoiceContent>(choices.Count);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var correctCount = 0;
-        for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
-        {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
-            if (text.Length == 0)
-            {
-                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
-            }
-
-            if (!seen.Add(text))
-            {
-                throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
-            }
-
-            if (choices[choiceIndex].IsCorrect)
-            {
-                correctCount++;
-            }
-
-            result.Add(new ChoiceContent(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
-        }
-
-        if (type == QuestionType.SingleChoice && correctCount != 1)
-        {
-            throw new QuizGenerationException($"У вопроса {index + 1} должен быть ровно один верный вариант.");
-        }
-
-        if (type == QuestionType.MultipleChoice && correctCount < 1)
-        {
-            throw new QuizGenerationException($"У вопроса {index + 1} должен быть хотя бы один верный вариант.");
-        }
-
-        return result;
-    }
-
-    private static List<ChoiceContent> ToOrderSteps(
-        IReadOnlyList<GeneratedChoiceDocument> choices,
-        int index)
-    {
-        if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedOrderStepCount)
-        {
-            throw new QuizGenerationException(
-                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} шагов.");
-        }
-
-        var steps = new List<ChoiceContent>(choices.Count);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
-        {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
-            if (text.Length == 0)
-            {
-                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
-            }
-
-            if (!seen.Add(text))
-            {
-                throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
-            }
-
-            steps.Add(new ChoiceContent(Guid.NewGuid(), text, false));
-        }
-
-        return steps;
-    }
-
-    private static List<ChoiceContent> ToMatchingPairs(
-        IReadOnlyList<GeneratedChoiceDocument> choices,
-        int index)
-    {
-        if (choices.Count < MinGeneratedChoiceCount || choices.Count > MaxGeneratedMatchingPairCount)
-        {
-            throw new QuizGenerationException(
-                $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedMatchingPairCount} пар.");
-        }
-
-        var pairs = new List<ChoiceContent>(choices.Count);
-        var seenTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenMeanings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
-        {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
-            if (text.Length == 0)
-            {
-                throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
-            }
-
-            var match = choices[choiceIndex].Match?.Trim() ?? string.Empty;
-            if (match.Length == 0)
-            {
-                throw new QuizGenerationException($"У пары {choiceIndex + 1} вопроса {index + 1} нет значения.");
-            }
-
-            if (!seenTerms.Add(text))
-            {
-                throw new QuizGenerationException($"У вопроса {index + 1} повторяются термины.");
-            }
-
-            if (!seenMeanings.Add(match))
-            {
-                throw new QuizGenerationException($"У вопроса {index + 1} повторяются значения.");
-            }
-
-            pairs.Add(new ChoiceContent(Guid.NewGuid(), text, false, match));
-        }
-
-        return pairs;
-    }
-
-    private static void EnsureEmptyAcceptedAnswer(string acceptedAnswer, int index)
-    {
-        if (acceptedAnswer.Length == 0)
-        {
-            return;
-        }
-
-        throw new QuizGenerationException($"Вопрос {index + 1} с вариантами не должен содержать верный ответ.");
-    }
-
-    private sealed class GeneratedQuizDocument
-    {
-        [JsonPropertyName("title")]
-        public string? Title { get; set; }
-
-        [JsonPropertyName("questions")]
-        public List<GeneratedQuestionDocument>? Questions { get; set; }
-    }
-
-    private sealed class GeneratedQuestionDocument
-    {
-        [JsonPropertyName("prompt")]
-        public string? Prompt { get; set; }
-
-        [JsonPropertyName("type")]
-        public string? Type { get; set; }
-
-        [JsonPropertyName("acceptedAnswer")]
-        public string? AcceptedAnswer { get; set; }
-
-        [JsonPropertyName("points")]
-        public int? Points { get; set; }
-
-        [JsonPropertyName("choices")]
-        public List<GeneratedChoiceDocument>? Choices { get; set; }
-    }
-
-    private sealed class GeneratedChoiceDocument
-    {
-        [JsonPropertyName("text")]
-        public string? Text { get; set; }
-
-        [JsonPropertyName("match")]
-        public string? Match { get; set; }
-
-        [JsonPropertyName("isCorrect")]
-        public bool IsCorrect { get; set; }
     }
 
     private readonly record struct QuestionFormSpec(

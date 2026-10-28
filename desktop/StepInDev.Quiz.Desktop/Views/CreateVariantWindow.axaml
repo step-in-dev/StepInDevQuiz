@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.CreateVariantWindow"
+        x:DataType="vm:CreateVariantViewModel"
+        Title="Создать вариант"
+        Width="520"
+        MinHeight="280"
+        MaxHeight="640"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Bottom"
+                   LastChildFill="False"
+                   Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left"
+                    Classes="icon"
+                    Command="{Binding OpenSettingsCommand}"
+                    ToolTip.Tip="Настройки">
+                <PathIcon Data="{StaticResource SettingsIcon}"
+                          Width="16"
+                          Height="16" />
+            </Button>
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <Button Content="Отмена"
+                        IsCancel="True"
+                        Command="{Binding CancelCommand}" />
+                <Button Content="Создать"
+                        Classes="primary"
+                        Command="{Binding CreateCommand}" />
+            </StackPanel>
+        </DockPanel>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Исходный тест"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SourceTitle}"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Будет создан параллельный вариант с другими числами и формулировками, но той же сложностью и типами вопросов."
+                           TextWrapping="Wrap"
+                           Opacity="0.75" />
+                <TextBlock Text="Папка с материалами (необязательно)"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
+                           TextWrapping="Wrap"
+                           Opacity="0.7" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0"
+                             Text="{Binding MaterialsFolderPath}"
+                             IsReadOnly="True"
+                             PlaceholderText="Нет" />
+                    <Button Grid.Column="1"
+                            Content="Обзор"
+                            Command="{Binding BrowseMaterialsFolderCommand}" />
+                    <Button Grid.Column="2"
+                            Content="Очистить"
+                            Command="{Binding ClearMaterialsFolderCommand}" />
+                </Grid>
+                <TextBlock Text="{Binding Status}"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap"
+                           Classes.error="{Binding IsStatusError}">
+                    <TextBlock.Styles>
+                        <Style Selector="TextBlock.error">
+                            <Setter Property="Foreground" Value="#C42B1C" />
+                        </Style>
+                    </TextBlock.Styles>
+                </TextBlock>
+                <TextBlock Text="{Binding CurrentToolCall}"
+                           TextWrapping="Wrap"
+                           Opacity="0.7" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

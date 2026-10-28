@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Notifications;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -392,6 +393,118 @@ public partial class MainViewModel : ViewModelBase
         }
 
         await SelectQuizInWorkspaceAsync(id);
+    }
+
+    public async Task ShowCreateVariantAsync(Guid quizId, string sourceTitle)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        var viewModel = new CreateVariantViewModel(this, quizId, sourceTitle);
+        var window = new CreateVariantWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
+        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
+        window.Closing += (_, e) =>
+        {
+            if (viewModel.AllowClose)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            RequestCreateVariantClose(viewModel);
+        };
+        await viewModel.LoadAsync();
+        await window.ShowDialog(owner);
+    }
+
+    private static void RequestCreateVariantClose(CreateVariantViewModel viewModel)
+    {
+        viewModel.RequestCloseAsync().ContinueWith(
+            static task =>
+            {
+                if (task.Exception is not null)
+                {
+                    Trace.WriteLine(task.Exception);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
+    }
+
+    public async Task CreateVariantAndOpenAsync(
+        Guid quizId,
+        string? materialsFolderPath = null,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var scope = CreateScope();
+        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
+        var variantService = scope.ServiceProvider.GetRequiredService<IQuizVariantService>();
+        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
+
+        var source = await quizService.GetById(quizId, cancellationToken);
+        var library = await quizService.ListLibrary(cancellationToken);
+        var titlesInFolder = library
+            .Where(entry => entry.FolderId == ResolveFolderId(source, library))
+            .Select(entry => entry.Title)
+            .ToList();
+        var folderId = ResolveFolderId(source, library);
+        var title = QuizVariantTitle.Next(source.Title, titlesInFolder);
+
+        var settings = await settingsStore.Load(cancellationToken);
+        var result = await variantService.CreateVariant(
+            new QuizVariantRequest(source, materialsFolderPath),
+            settings,
+            toolProgress,
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var id = await quizService.Create(folderId, cancellationToken);
+        var existing = await quizService.GetById(id, cancellationToken);
+        await quizService.Save(existing with
+        {
+            Title = title,
+            Questions = result.Quiz.Questions,
+            OverrideTakingSettings = source.OverrideTakingSettings,
+            CollectStudentInfo = source.CollectStudentInfo,
+            TimeLimitMinutes = source.TimeLimitMinutes
+        }, cancellationToken);
+
+        if (CurrentPage is QuizWorkspaceViewModel openWorkspace)
+        {
+            openWorkspace.ShowQuestionsTab();
+        }
+
+        await SelectQuizInWorkspaceAsync(id);
+
+        var message = result.CopiedImageQuestions > 0
+            ? $"Создан вариант «{title}». Вопросов с изображением без изменений: {result.CopiedImageQuestions}."
+            : $"Создан вариант «{title}».";
+        Notifier.Show(message, NotificationType.Success);
+    }
+
+    private static Guid? ResolveFolderId(QuizContent source, IReadOnlyList<QuizLibraryEntry> library)
+    {
+        foreach (var entry in library)
+        {
+            if (entry.Id == source.Id)
+            {
+                return entry.FolderId;
+            }
+        }
+
+        return null;
     }
 
     public async Task<T> UseQuizServiceAsync<T>(Func<IQuizService, Task<T>> action)

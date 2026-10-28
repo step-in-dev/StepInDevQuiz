@@ -4,6 +4,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using SkiaSharp;
 using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.UITests;
@@ -52,6 +53,27 @@ public sealed class EditorScreenshots
         Assert.That(question.HasImage, Is.True);
         Assert.That(question.ImagePreview, Is.Not.Null);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-image"));
+    }
+
+    [AvaloniaTest]
+    public void CreateVariantDialog_Idle()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
+        {
+            MaterialsFolderPath = "/home/teacher/materials"
+        };
+        var window = new CreateVariantWindow
+        {
+            Width = 520,
+            Height = 360,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog"));
     }
 
     private static Window ShowEditor(EditorTestHost host)

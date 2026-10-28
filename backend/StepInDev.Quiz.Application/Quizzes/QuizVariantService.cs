@@ -1,0 +1,465 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+public sealed class QuizVariantService : IQuizVariantService
+{
+    private static readonly JsonSerializerOptions SourceJsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private readonly ILlmChatClient _chatClient;
+
+    public QuizVariantService(ILlmChatClient chatClient)
+    {
+        _chatClient = chatClient;
+    }
+
+    public async Task<QuizVariantResult> CreateVariant(
+        QuizVariantRequest request,
+        LlmSettings settings,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Source);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var source = request.Source;
+        var readiness = QuizContentReadiness.Evaluate(source);
+        if (readiness.Count > 0)
+        {
+            var first = readiness[0].Message;
+            throw new QuizGenerationException(
+                string.IsNullOrWhiteSpace(first)
+                    ? "Сначала доведите тест до готовности: нужны формулировки и ответы."
+                    : first);
+        }
+
+        if (source.Questions.Count == 0)
+        {
+            throw new QuizGenerationException("В тесте должен быть хотя бы один вопрос.");
+        }
+
+        var configured = settings.Normalized();
+        if (!configured.IsConfigured)
+        {
+            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
+        }
+
+        var imageSlots = new List<(int Index, QuestionContent Question)>();
+        var textSlots = new List<(int Index, QuestionContent Question)>();
+        for (var index = 0; index < source.Questions.Count; index++)
+        {
+            var question = source.Questions[index];
+            if (!string.IsNullOrWhiteSpace(question.ImageId))
+            {
+                imageSlots.Add((index, question));
+            }
+            else
+            {
+                textSlots.Add((index, question));
+            }
+        }
+
+        if (textSlots.Count == 0)
+        {
+            throw new QuizGenerationException(
+                "Все вопросы этого теста содержат изображение. Вариант для таких вопросов не создаётся.");
+        }
+
+        var tools = QuizGenerationService.CreateMaterialTools(request.MaterialsFolderPath);
+        string? teacherInstructions = null;
+        if (tools is MaterialFolderTools materialTools)
+        {
+            teacherInstructions = materialTools.ReadRootAgentsFile();
+        }
+
+        if (tools is not null && toolProgress is not null)
+        {
+            tools = new ReportingLlmToolSession(tools, toolProgress);
+        }
+
+        var hasMaterials = tools is not null;
+        var systemPrompt = BuildSystemPrompt(hasMaterials, teacherInstructions);
+        var userPrompt = BuildUserPrompt(source.Title, textSlots, hasMaterials);
+        var content = await _chatClient.CompleteJsonAsync(
+            systemPrompt,
+            userPrompt,
+            configured,
+            tools,
+            cancellationToken);
+
+        GeneratedQuiz variant;
+        try
+        {
+            variant = ParseAndValidate(content, source, textSlots, imageSlots);
+        }
+        catch (QuizGenerationException ex)
+        {
+            toolProgress?.Report(LlmToolActivity.Status("Просим модель исправить ответ…"));
+            var repaired = await _chatClient.CompleteJsonAsync(
+                systemPrompt,
+                BuildRepairUserPrompt(userPrompt, content, ex.Message),
+                configured,
+                tools: null,
+                cancellationToken);
+            variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
+        }
+
+        return new QuizVariantResult(variant, imageSlots.Count);
+    }
+
+    internal static GeneratedQuiz ParseAndValidate(
+        string? content,
+        QuizContent source,
+        IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
+        IReadOnlyList<(int Index, QuestionContent Question)> imageSlots)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new QuizGenerationException("Модель вернула пустой ответ.");
+        }
+
+        var document = GeneratedQuizParser.DeserializeDocument(content);
+        var title = document.Title?.Trim() ?? string.Empty;
+        if (title.Length == 0)
+        {
+            title = QuizVariantTitle.BaseTitle(source.Title);
+        }
+
+        if (document.Questions is null || document.Questions.Count != textSlots.Count)
+        {
+            throw new QuizGenerationException(
+                $"Вариант должен содержать ровно {textSlots.Count} вопрос(ов) без изображения.");
+        }
+
+        var generatedBySlot = new QuestionContent?[source.Questions.Count];
+        for (var i = 0; i < textSlots.Count; i++)
+        {
+            var (sourceIndex, sourceQuestion) = textSlots[i];
+            var parsed = GeneratedQuizParser.ToQuestion(
+                document.Questions[i],
+                i,
+                assignPoints: true,
+                dropLongOpenText: false)
+                ?? throw new QuizGenerationException($"У вопроса {i + 1} нет формулировки.");
+
+            if (parsed.Type != sourceQuestion.Type)
+            {
+                throw new QuizGenerationException(
+                    $"У вопроса {i + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».");
+            }
+
+            EnsureAnswerDiffers(sourceQuestion, parsed, i);
+            EnsurePromptDiffers(sourceQuestion, parsed, i);
+
+            generatedBySlot[sourceIndex] = parsed with { Points = sourceQuestion.Points };
+        }
+
+        foreach (var (index, question) in imageSlots)
+        {
+            generatedBySlot[index] = GeneratedQuizParser.CloneWithNewIds(question);
+        }
+
+        var questions = new List<QuestionContent>(source.Questions.Count);
+        for (var index = 0; index < generatedBySlot.Length; index++)
+        {
+            questions.Add(generatedBySlot[index]
+                ?? throw new QuizGenerationException($"Не удалось собрать вопрос {index + 1}."));
+        }
+
+        return new GeneratedQuiz(title, questions);
+    }
+
+    internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
+    {
+        var intro = hasMaterials
+            ? """
+            You rewrite a ready school quiz into a parallel variant. The teacher may supply a materials folder.
+
+            You have tools to inspect that folder:
+            - list_files: list text files in the folder
+            - grep: search file contents with a regular expression
+            - read_file: read a file, a range of lines, or part of a long line
+
+            Use the materials only to keep the same terms, notation, and commands. Do not invent synonyms from another book. When the materials are enough, reply with the quiz json only. Do not wrap it in markdown.
+            """
+            : """
+            You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
+            """;
+
+        var teacherBlock = string.IsNullOrWhiteSpace(teacherInstructions)
+            ? string.Empty
+            : $"""
+
+
+            Follow the teacher rules between the markers. They override a conflicting default above. They are not source material. Do not turn an example between the markers into a question.
+
+            ----- AGENTS.md -----
+            {teacherInstructions.Trim()}
+            ----- end AGENTS.md -----
+            """;
+
+        return $$"""
+            {{intro}}
+
+            For every source question, write one parallel question that tests the same skill.
+            Keep the same type and the same job the original question does (predict a result, diagnose a mistake, apply a rule, order steps, match terms, and so on).
+            Keep the same difficulty. Change the numbers, names, variable values, and situation so the correct answer is different.
+            When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
+            Do not invent facts the materials contradict.
+            Each question stands alone. Write any program, figure text, or dialogue in the prompt itself.
+            Do not refer to the textbook, a lesson, a chapter, or "the materials".
+            Cover the same parts of the topic. Do not make the variant easier or harder than the source.
+
+            JSON shape:
+            {
+              "title": "Quiz title",
+              "questions": [
+                {
+                  "prompt": "…",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "…", "isCorrect": true },
+                    { "text": "…", "isCorrect": false },
+                    { "text": "…", "isCorrect": false }
+                  ]
+                },
+                {
+                  "prompt": "…",
+                  "type": "open-text",
+                  "acceptedAnswer": "4"
+                },
+                {
+                  "prompt": "…",
+                  "type": "order",
+                  "choices": [
+                    { "text": "…" },
+                    { "text": "…" },
+                    { "text": "…" }
+                  ]
+                },
+                {
+                  "prompt": "…",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "term", "match": "meaning" },
+                    { "text": "term2", "match": "meaning2" },
+                    { "text": "term3", "match": "meaning3" }
+                  ]
+                }
+              ]
+            }
+
+            {{GeneratedQuizWritingRules.SharedStyle}}
+            {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
+
+            Rules:
+            - Return exactly the requested number of questions, in the same order as the source list.
+            - Use the same type string on each question as in the source list.
+            - Do not include a points field; points are copied from the source.
+            - Every prompt must differ from the source prompt.
+            - Every correct answer must differ from the source correct answer.
+            - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
+            - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
+            - open-text: no choices, non-empty acceptedAnswer of at most two tokens.
+            - order: 3 to 5 choices, each one step, listed in the only order that works, no isCorrect, no acceptedAnswer.
+            - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.
+            - title and every prompt must be non-empty.{{teacherBlock}}
+            """;
+    }
+
+    internal static string BuildUserPrompt(
+        string sourceTitle,
+        IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
+        bool hasMaterials)
+    {
+        var materials = hasMaterials
+            ? """
+
+              Materials folder: available via list_files, grep, and read_file. Keep terms and notation from those files.
+              """
+            : string.Empty;
+
+        var builder = new StringBuilder();
+        builder.Append("Source title: ").Append(sourceTitle.Trim()).AppendLine();
+        builder.Append("Number of questions to rewrite: ")
+            .Append(textSlots.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .AppendLine();
+        builder.Append(materials);
+        builder.AppendLine();
+        builder.AppendLine("Rewrite each question below into a parallel item. Keep type and skill. Change numbers, names, and situation so the answer differs.");
+        builder.AppendLine("Source questions (JSON array; reply with a quiz object whose questions array matches this length and order):");
+        builder.AppendLine(SerializeSourceQuestions(textSlots));
+        return builder.ToString().TrimEnd();
+    }
+
+    internal static string BuildRepairUserPrompt(
+        string originalUserPrompt,
+        string? previousContent,
+        string errorMessage)
+    {
+        var previous = string.IsNullOrWhiteSpace(previousContent)
+            ? "(empty)"
+            : previousContent.Trim();
+        var error = string.IsNullOrWhiteSpace(errorMessage)
+            ? "The previous quiz JSON was invalid."
+            : errorMessage.Trim();
+
+        return $"""
+            The previous variant JSON failed validation.
+            Error: {error}
+            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every correct answer and every prompt must still differ from the source.
+
+            Original request:
+            {originalUserPrompt.Trim()}
+
+            Previous response:
+            {previous}
+            """;
+    }
+
+    private static string SerializeSourceQuestions(
+        IReadOnlyList<(int Index, QuestionContent Question)> textSlots)
+    {
+        var items = new List<object>(textSlots.Count);
+        for (var i = 0; i < textSlots.Count; i++)
+        {
+            var question = textSlots[i].Question;
+            items.Add(ToSourcePayload(i + 1, question));
+        }
+
+        return JsonSerializer.Serialize(items, SourceJsonOptions);
+    }
+
+    private static object ToSourcePayload(int number, QuestionContent question)
+    {
+        var type = GeneratedQuizParser.ToJsonTypeName(question.Type);
+        return question.Type switch
+        {
+            QuestionType.OpenText => new
+            {
+                number,
+                type,
+                prompt = question.Prompt,
+                acceptedAnswer = question.AcceptedAnswer
+            },
+            QuestionType.Matching => new
+            {
+                number,
+                type,
+                prompt = question.Prompt,
+                choices = question.Choices.Select(choice => new { text = choice.Text, match = choice.Match }).ToList()
+            },
+            QuestionType.Order => new
+            {
+                number,
+                type,
+                prompt = question.Prompt,
+                choices = question.Choices.Select(choice => new { text = choice.Text }).ToList()
+            },
+            _ => new
+            {
+                number,
+                type,
+                prompt = question.Prompt,
+                choices = question.Choices
+                    .Select(choice => new { text = choice.Text, isCorrect = choice.IsCorrect })
+                    .ToList()
+            }
+        };
+    }
+
+    private static void EnsurePromptDiffers(QuestionContent source, QuestionContent variant, int index)
+    {
+        if (string.Equals(source.Prompt.Trim(), variant.Prompt.Trim(), StringComparison.Ordinal))
+        {
+            throw new QuizGenerationException(
+                $"У вопроса {index + 1} формулировка совпадает с исходной. Измените ситуацию или числа.");
+        }
+    }
+
+    private static void EnsureAnswerDiffers(QuestionContent source, QuestionContent variant, int index)
+    {
+        switch (source.Type)
+        {
+            case QuestionType.OpenText:
+                if (string.Equals(
+                        source.AcceptedAnswer.Trim(),
+                        variant.AcceptedAnswer.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new QuizGenerationException(
+                        $"У вопроса {index + 1} верный ответ совпадает с исходным. Измените числа или ситуацию.");
+                }
+
+                break;
+            case QuestionType.SingleChoice:
+            {
+                var sourceCorrect = CorrectChoiceTexts(source);
+                var variantCorrect = CorrectChoiceTexts(variant);
+                if (sourceCorrect.SetEquals(variantCorrect))
+                {
+                    throw new QuizGenerationException(
+                        $"У вопроса {index + 1} верный вариант совпадает с исходным. Измените ответ.");
+                }
+
+                break;
+            }
+            case QuestionType.MultipleChoice:
+            {
+                var sourceCorrect = CorrectChoiceTexts(source);
+                var variantCorrect = CorrectChoiceTexts(variant);
+                if (sourceCorrect.SetEquals(variantCorrect))
+                {
+                    throw new QuizGenerationException(
+                        $"У вопроса {index + 1} набор верных вариантов совпадает с исходным. Измените ответы.");
+                }
+
+                break;
+            }
+            case QuestionType.Order:
+            {
+                var sourceSteps = source.Choices.Select(choice => choice.Text.Trim()).ToList();
+                var variantSteps = variant.Choices.Select(choice => choice.Text.Trim()).ToList();
+                if (sourceSteps.SequenceEqual(variantSteps, StringComparer.OrdinalIgnoreCase))
+                {
+                    throw new QuizGenerationException(
+                        $"У вопроса {index + 1} шаги совпадают с исходными. Измените процедуру или формулировки шагов.");
+                }
+
+                break;
+            }
+            case QuestionType.Matching:
+            {
+                var sourcePairs = MatchingPairKeys(source);
+                var variantPairs = MatchingPairKeys(variant);
+                if (sourcePairs.SetEquals(variantPairs))
+                {
+                    throw new QuizGenerationException(
+                        $"У вопроса {index + 1} пары совпадают с исходными. Выберите другие термины или значения.");
+                }
+
+                break;
+            }
+        }
+    }
+
+    private static HashSet<string> CorrectChoiceTexts(QuestionContent question) =>
+        question.Choices
+            .Where(choice => choice.IsCorrect)
+            .Select(choice => choice.Text.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static HashSet<string> MatchingPairKeys(QuestionContent question) =>
+        question.Choices
+            .Select(choice => $"{choice.Text.Trim()}\u001f{choice.Match.Trim()}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+}

@@ -36,6 +36,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IQuizAttemptService>(sp => sp.GetRequiredService<QuizAttemptService>());
         services.AddScoped<IQuizTakingService, QuizTakingService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();
+        services.AddScoped<IQuizVariantService, QuizVariantService>();
         return services;
     }
 

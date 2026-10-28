@@ -1,0 +1,151 @@
+using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class CreateVariantViewModelTests
+{
+    private static readonly Guid QuizId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    [Test]
+    public async Task LoadAsync_AppliesStoredMaterialsFolder()
+    {
+        using var host = new CreateVariantTestHost();
+        host.Preferences.Stored = new GenerationPreferences("/materials");
+
+        await host.ViewModel.LoadAsync();
+
+        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.ViewModel.SourceTitle, Is.EqualTo("Дроби"));
+    }
+
+    [Test]
+    public async Task CreateCommand_OnSuccess_ClosesDialog()
+    {
+        using var host = new CreateVariantTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        var called = 0;
+        host.ViewModel.CreateOverride = (_, _, _, _) =>
+        {
+            called++;
+            return Task.CompletedTask;
+        };
+
+        await host.ViewModel.CreateCommand.ExecuteAsync(null);
+
+        Assert.That(called, Is.EqualTo(1));
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task CreateCommand_OnError_ShowsStatusAndStaysOpen()
+    {
+        using var host = new CreateVariantTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.CreateOverride = (_, _, _, _) =>
+            throw new QuizGenerationException("Нужна готовность");
+
+        await host.ViewModel.CreateCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("Нужна готовность"));
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
+    {
+        using var host = new CreateVariantTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        var createStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.CreateOverride = async (_, _, _, cancellationToken) =>
+        {
+            createStarted.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                await allowFinish.Task;
+            }
+        };
+
+        var create = host.ViewModel.CreateCommand.ExecuteAsync(null);
+        await createStarted.Task;
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+
+        allowFinish.TrySetResult();
+        await create;
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task ClearMaterialsFolder_SavesOnlyFolderPath()
+    {
+        using var host = new CreateVariantTestHost();
+        host.Preferences.Stored = new GenerationPreferences(
+            "/old",
+            QuizGenerationDifficulty.Challenge,
+            QuizGenerationQuestionTypes.OpenText,
+            7,
+            AssignPoints: false);
+        host.ViewModel.MaterialsFolderPath = "/old";
+
+        await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
+
+        Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+        Assert.That(host.Preferences.Stored.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));
+        Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+    }
+
+    private sealed class CreateVariantTestHost : IDisposable
+    {
+        private readonly ServiceProvider _provider;
+
+        public CreateVariantTestHost()
+        {
+            Preferences = new FakeGenerationPreferencesStore();
+            var services = new ServiceCollection();
+            services.AddScoped<IGenerationPreferencesStore>(_ => Preferences);
+            services.AddScoped<IQuizService>(_ => new FakeQuizService());
+            services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
+            _provider = services.BuildServiceProvider();
+
+            Shell = new MainViewModel();
+            Shell.AttachServicesForTests(_provider);
+            ViewModel = new CreateVariantViewModel(Shell, QuizId, "Дроби");
+        }
+
+        public FakeGenerationPreferencesStore Preferences { get; }
+
+        public MainViewModel Shell { get; }
+
+        public CreateVariantViewModel ViewModel { get; }
+
+        public void Dispose() => _provider.Dispose();
+    }
+}

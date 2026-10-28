@@ -136,6 +136,33 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task CreateVariantCommand_EnabledOnlyForSingleSelectedQuiz()
+    {
+        var quizA = QuizContentFixtures.SingleChoiceQuiz("A");
+        var quizB = QuizContentFixtures.SingleChoiceQuiz("B");
+        using var host = new EditorTestHost(quizA);
+        host.QuizService.Seed(quizB);
+        await host.Workspace.LoadAsync();
+
+        var nodeA = host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Single(node => node.Id == quizA.Id);
+        var nodeB = host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Single(node => node.Id == quizB.Id);
+
+        host.Workspace.SetSelectedNodes([nodeA]);
+        Assert.That(host.Workspace.IsSingleQuizSelected, Is.True);
+        Assert.That(host.Workspace.CreateVariantCommand.CanExecute(null), Is.True);
+
+        host.Workspace.SetSelectedNodes([nodeA, nodeB]);
+        Assert.That(host.Workspace.IsSingleQuizSelected, Is.False);
+        Assert.That(host.Workspace.CreateVariantCommand.CanExecute(null), Is.False);
+
+        var folder = new FolderNodeViewModel(Guid.NewGuid(), "Папка");
+        host.Workspace.TreeRoots.Insert(0, folder);
+        host.Workspace.SetSelectedNodes([folder]);
+        Assert.That(host.Workspace.IsSingleQuizSelected, Is.False);
+        Assert.That(host.Workspace.CreateVariantCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
     public async Task TitleChange_ReordersRootQuizLaterAmongSiblings()
     {
         var alpha = QuizContentFixtures.EmptyQuiz("Alpha");

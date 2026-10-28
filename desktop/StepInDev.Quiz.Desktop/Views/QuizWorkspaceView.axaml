@@ -87,6 +87,9 @@
                                     <MenuItem Header="Экспорт в Word…"
                                               Command="{Binding ExportDocxCommand}"
                                               IsVisible="{Binding IsSingleQuizSelected}" />
+                                    <MenuItem Header="Создать вариант…"
+                                              Command="{Binding CreateVariantCommand}"
+                                              IsVisible="{Binding IsSingleQuizSelected}" />
                                     <MenuItem Header="Удалить…"
                                               Command="{Binding DeleteSelectedCommand}" />
                                 </ContextMenu>
