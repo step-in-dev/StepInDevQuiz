@@ -240,7 +240,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - Computed or scenario answers: change the input values, names, or situation; that is always possible.
             - Fixed-term answers: ask about a sibling term of the same kind that the source quiz or the materials name (another command, another menu item, another part of the same structure), or keep the term and rewrite the stem.
             - multiple-choice: swap in a different true item of the same category, or turn a correct option into a nearby mistake and a distractor into a true fact; both must stay true or false as marked.
-            - matching: use a different subset of terms when the topic has more; otherwise keep the terms and reword each meaning so it stays accurate.
+            - matching: when the topic or materials name more terms of the same kind, replace at least one term; otherwise keep the terms and reword each meaning so it stays accurate.
             - order: a parallel procedure is best; rewording the same procedure's steps is acceptable when no other procedure exists.
 
             JSON shape:
@@ -293,7 +293,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - open-text: a computed value must differ from the source; a fixed lesson term may stay the same when the stem is rewritten.
             - multiple-choice: the set of correct option texts must differ from the source, without making any option wrong.
             - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
-            - matching: the term/meaning pairs must differ from the source; reword meanings accurately when the same terms must stay.
+            - matching: the term/meaning pairs must differ from the source; replace at least one term when the topic allows, otherwise reword meanings accurately.
             - single-choice: prefer a different correct option text; a fixed lesson term may stay the same when the stem and wrong choices are rewritten.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
