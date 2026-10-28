@@ -101,7 +101,7 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public async Task CreateVariant_SingleChoiceSameAnswerAfterRepair_KeepsRewriteWhenPromptDiffers()
+    public async Task CreateVariant_SingleChoiceSameCorrectOption_SucceedsOnFirstPassWhenPromptDiffers()
     {
         var source = ReadyQuiz(
             SingleChoice("Что такое слой?", "слой пикселей", "выделение", "фильтр", "кисть"));
@@ -122,16 +122,143 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(sameAnswerJson, sameAnswerJson);
+        var client = new FakeLlmChatClient(sameAnswerJson);
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(1));
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Слой в редакторе изображений — это…"));
         Assert.That(
             result.Quiz.Questions[0].Choices.Single(choice => choice.IsCorrect).Text,
             Is.EqualTo("слой пикселей"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("fixed lesson term may stay the same"));
+    }
+
+    [Test]
+    public void CreateVariant_LongOpenTextAnswer_ThrowsNotDrops()
+    {
+        var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
+        const string longAnswerJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "Чему равно 3+3?",
+                  "type": "open-text",
+                  "acceptedAnswer": "шесть целых единиц"
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(longAnswerJson, longAnswerJson);
+        var service = new QuizVariantService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.CreateVariant(new QuizVariantRequest(source), Settings));
+
+        Assert.That(ex!.Message, Does.Contain("не больше двух токенов"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CreateVariant_MultipleChoiceSameCorrectSet_Throws()
+    {
+        var source = ReadyQuiz(MultipleChoice(
+            "Какие равны 6?",
+            [("2*3", true), ("1+5", true), ("2+3", false), ("7-2", false)]));
+        const string sameCorrectJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "Отметь выражения, которые дают 6.",
+                  "type": "multiple-choice",
+                  "choices": [
+                    { "text": "2*3", "isCorrect": true },
+                    { "text": "1+5", "isCorrect": true },
+                    { "text": "10-3", "isCorrect": false },
+                    { "text": "8/2", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(sameCorrectJson, sameCorrectJson);
+        var service = new QuizVariantService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.CreateVariant(new QuizVariantRequest(source), Settings));
+
+        Assert.That(ex!.Message, Does.Contain("набор верных вариантов совпадает"));
+    }
+
+    [Test]
+    public void CreateVariant_OrderSameSteps_ThrowsEvenAfterRepair()
+    {
+        var source = ReadyQuiz(Order(
+            "Поставь шаги по порядку.",
+            "Открыть файл",
+            "Выделить небо",
+            "Инвертировать"));
+        const string sameStepsJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "В каком порядке выполнить действия?",
+                  "type": "order",
+                  "choices": [
+                    { "text": "Открыть файл" },
+                    { "text": "Выделить небо" },
+                    { "text": "Инвертировать" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(sameStepsJson, sameStepsJson);
+        var service = new QuizVariantService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.CreateVariant(new QuizVariantRequest(source), Settings));
+
+        Assert.That(ex!.Message, Does.Contain("шаги совпадают"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void CreateVariant_MatchingSamePairs_ThrowsEvenAfterRepair()
+    {
+        var source = ReadyQuiz(Matching(
+            "Сопоставь термины.",
+            ("слой", "стопка пикселей"),
+            ("выделение", "область правки"),
+            ("Invert", "меняет светлое и тёмное")));
+        const string samePairsJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "Сопоставь каждую часть с назначением.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "слой", "match": "стопка пикселей" },
+                    { "text": "выделение", "match": "область правки" },
+                    { "text": "Invert", "match": "меняет светлое и тёмное" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(samePairsJson, samePairsJson);
+        var service = new QuizVariantService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.CreateVariant(new QuizVariantRequest(source), Settings));
+
+        Assert.That(ex!.Message, Does.Contain("пары совпадают"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
     }
 
     [Test]
@@ -259,6 +386,34 @@ public sealed class QuizVariantServiceTests
                 new ChoiceContent(Guid.NewGuid(), wrong3, false)
             ],
             points);
+
+    private static QuestionContent MultipleChoice(
+        string prompt,
+        (string Text, bool Correct)[] choices,
+        int points = 1) =>
+        new(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.MultipleChoice,
+            string.Empty,
+            choices.Select(choice => new ChoiceContent(Guid.NewGuid(), choice.Text, choice.Correct)).ToList(),
+            points);
+
+    private static QuestionContent Order(string prompt, params string[] steps) =>
+        new(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.Order,
+            string.Empty,
+            steps.Select(step => new ChoiceContent(Guid.NewGuid(), step, false)).ToList());
+
+    private static QuestionContent Matching(string prompt, params (string Term, string Meaning)[] pairs) =>
+        new(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.Matching,
+            string.Empty,
+            pairs.Select(pair => new ChoiceContent(Guid.NewGuid(), pair.Term, false, pair.Meaning)).ToList());
 
     private static string ValidVariantJson() =>
         """

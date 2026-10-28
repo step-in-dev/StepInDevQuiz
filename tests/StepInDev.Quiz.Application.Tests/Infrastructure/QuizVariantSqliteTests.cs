@@ -101,30 +101,8 @@ public sealed class QuizVariantSqliteTests
                 .Select(entry => entry.Title)
                 .ToList();
 
-            // First response: same stem on Q2 → repair. Second: new stem, same correct option (allowed after repair).
+            // New stems; single-choice may keep the same fixed-term correct option.
             var client = new FakeLlmChatClient(
-                """
-                {
-                  "title": "ignored",
-                  "questions": [
-                    {
-                      "prompt": "Чему равно 3+3?",
-                      "type": "open-text",
-                      "acceptedAnswer": "6"
-                    },
-                    {
-                      "prompt": "Что такое слой?",
-                      "type": "single-choice",
-                      "choices": [
-                        { "text": "слой пикселей", "isCorrect": true },
-                        { "text": "выделение", "isCorrect": false },
-                        { "text": "фильтр", "isCorrect": false },
-                        { "text": "кисть", "isCorrect": false }
-                      ]
-                    }
-                  ]
-                }
-                """,
                 """
                 {
                   "title": "ignored",

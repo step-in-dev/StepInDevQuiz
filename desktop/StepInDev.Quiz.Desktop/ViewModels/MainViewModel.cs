@@ -455,12 +455,7 @@ public partial class MainViewModel : ViewModelBase
 
         var source = await quizService.GetById(quizId, cancellationToken);
         var library = await quizService.ListLibrary(cancellationToken);
-        var titlesInFolder = library
-            .Where(entry => entry.FolderId == ResolveFolderId(source, library))
-            .Select(entry => entry.Title)
-            .ToList();
         var folderId = ResolveFolderId(source, library);
-        var title = QuizVariantTitle.Next(source.Title, titlesInFolder);
 
         var settings = await settingsStore.Load(cancellationToken);
         var result = await variantService.CreateVariant(
@@ -469,6 +464,15 @@ public partial class MainViewModel : ViewModelBase
             toolProgress,
             cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+
+        // Allocate the title immediately before create/save so a quiz added during the LLM wait
+        // is reflected in the next free «вариант N».
+        library = await quizService.ListLibrary(cancellationToken);
+        var titlesInFolder = library
+            .Where(entry => entry.FolderId == folderId)
+            .Select(entry => entry.Title)
+            .ToList();
+        var title = QuizVariantTitle.Next(source.Title, titlesInFolder);
 
         var id = await quizService.Create(folderId, cancellationToken);
         var existing = await quizService.GetById(id, cancellationToken);
