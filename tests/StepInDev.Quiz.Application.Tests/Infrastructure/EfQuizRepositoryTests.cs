@@ -331,4 +331,72 @@ public sealed class EfQuizRepositoryTests
         Assert.That(loaded.Questions, Has.Count.EqualTo(1));
         Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
     }
+
+    [Test]
+    public async Task Save_AfterLoadingAnotherQuiz_DoesNotReinsertTrackedQuestions()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        // One repository instance — same as a DI scope in CreateVariantAndOpenAsync.
+        var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+        var sourceId = await service.Create();
+        var source = await service.GetById(sourceId);
+        var sourceQuestionId = Guid.NewGuid();
+        await service.Save(source with
+        {
+            Title = "Source",
+            Questions =
+            [
+                new QuestionContent(
+                    sourceQuestionId,
+                    "Pick one",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceContent(Guid.NewGuid(), "A", true),
+                        new ChoiceContent(Guid.NewGuid(), "B", false)
+                    ])
+            ]
+        });
+
+        _ = await service.GetById(sourceId);
+        var variantId = await service.Create();
+        var blank = await service.GetById(variantId);
+        var variantQuestionId = Guid.NewGuid();
+
+        Assert.DoesNotThrowAsync(async () =>
+            await service.Save(blank with
+            {
+                Title = "Source — вариант 2",
+                Questions =
+                [
+                    new QuestionContent(
+                        variantQuestionId,
+                        "Pick another",
+                        QuestionType.SingleChoice,
+                        string.Empty,
+                        [
+                            new ChoiceContent(Guid.NewGuid(), "C", true),
+                            new ChoiceContent(Guid.NewGuid(), "D", false)
+                        ])
+                ]
+            }));
+
+        var loadedVariant = await service.GetById(variantId);
+        var loadedSource = await service.GetById(sourceId);
+        Assert.That(loadedVariant.Questions, Has.Count.EqualTo(1));
+        Assert.That(loadedVariant.Questions[0].Id, Is.EqualTo(variantQuestionId));
+        Assert.That(loadedSource.Questions, Has.Count.EqualTo(1));
+        Assert.That(loadedSource.Questions[0].Id, Is.EqualTo(sourceQuestionId));
+        Assert.That(await db.Questions.CountAsync(), Is.EqualTo(2));
+    }
 }

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -39,7 +40,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, isError: true);
+            SetStatus(ExceptionText.Format(ex), isError: true);
         }
     }
 
@@ -182,7 +183,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, isError: true);
+            CurrentToolCall = string.Empty;
+            SetStatus(ExceptionText.Format(ex), isError: true);
         }
         finally
         {
@@ -228,7 +230,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, isError: true);
+            SetStatus(ExceptionText.Format(ex), isError: true);
             return false;
         }
     }
@@ -330,7 +332,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetStatus(ex.Message, isError: true);
+            SetStatus(ExceptionText.Format(ex), isError: true);
         }
     }
 

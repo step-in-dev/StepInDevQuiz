@@ -180,7 +180,7 @@ public partial class QuizWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        NotifyError(ex.Message);
+        NotifyError(ExceptionText.Format(ex));
     }
 
     private async Task LoadTreePaneWidthAsync()

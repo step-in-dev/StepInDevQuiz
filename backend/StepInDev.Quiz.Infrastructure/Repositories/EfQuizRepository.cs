@@ -139,9 +139,10 @@ public sealed class EfQuizRepository : IQuizRepository
 
     private void RememberLoadedChildren(QuizAggregate? quiz)
     {
-        _loadedQuestionIds.Clear();
-        _loadedChoiceIds.Clear();
-
+        // Accumulate across GetById/GetByCode calls on the same scoped repository.
+        // Clearing here broke "load source, then save a new quiz" (variant creation):
+        // MarkNewChildrenAsAdded forced the still-tracked source questions back to Added
+        // and SQLite raised UNIQUE on Questions.Id.
         if (quiz is null)
         {
             return;

@@ -758,7 +758,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         _saveFailureNotified = true;
-        _workspace.NotifyError(ex.Message);
+        _workspace.NotifyError(ExceptionText.Format(ex));
     }
 
     private sealed class DebounceGate

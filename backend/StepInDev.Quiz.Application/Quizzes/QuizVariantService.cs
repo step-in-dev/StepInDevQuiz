@@ -99,7 +99,12 @@ public sealed class QuizVariantService : IQuizVariantService
         GeneratedQuiz variant;
         try
         {
-            variant = ParseAndValidate(content, source, textSlots, imageSlots);
+            variant = ParseAndValidate(
+                content,
+                source,
+                textSlots,
+                imageSlots,
+                requireDifferentChoiceAnswers: true);
         }
         catch (QuizGenerationException ex)
         {
@@ -110,7 +115,15 @@ public sealed class QuizVariantService : IQuizVariantService
                 configured,
                 tools: null,
                 cancellationToken);
-            variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
+            // After one repair, allow the same correct option / pairs / steps when the stem
+            // already differs — fixed lesson terms often cannot change (definitions, commands).
+            // Open-text answers must still differ.
+            variant = ParseAndValidate(
+                repaired,
+                source,
+                textSlots,
+                imageSlots,
+                requireDifferentChoiceAnswers: false);
         }
 
         return new QuizVariantResult(variant, imageSlots.Count);
@@ -120,7 +133,8 @@ public sealed class QuizVariantService : IQuizVariantService
         string? content,
         QuizContent source,
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
-        IReadOnlyList<(int Index, QuestionContent Question)> imageSlots)
+        IReadOnlyList<(int Index, QuestionContent Question)> imageSlots,
+        bool requireDifferentChoiceAnswers = true)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
@@ -157,8 +171,8 @@ public sealed class QuizVariantService : IQuizVariantService
                     $"У вопроса {i + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».");
             }
 
-            EnsureAnswerDiffers(sourceQuestion, parsed, i);
             EnsurePromptDiffers(sourceQuestion, parsed, i);
+            EnsureAnswerDiffers(sourceQuestion, parsed, i, requireDifferentChoiceAnswers);
 
             generatedBySlot[sourceIndex] = parsed with { Points = sourceQuestion.Points };
         }
@@ -212,7 +226,8 @@ public sealed class QuizVariantService : IQuizVariantService
 
             For every source question, write one parallel question that tests the same skill.
             Keep the same type and the same job the original question does (predict a result, diagnose a mistake, apply a rule, order steps, match terms, and so on).
-            Keep the same difficulty. Change the numbers, names, variable values, and situation so the correct answer is different.
+            Keep the same difficulty. Change the numbers, names, variable values, and situation so the correct answer is different when that answer is a computed value or a chosen scenario outcome.
+            When the correct answer is a fixed term from the materials (a definition, a command name, a menu item), rewrite the stem and the wrong choices; the correct option text may stay the same if no other correct wording exists.
             When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
             Do not invent facts the materials contradict.
             Each question stands alone. Write any program, figure text, or dialogue in the prompt itself.
@@ -386,7 +401,11 @@ public sealed class QuizVariantService : IQuizVariantService
         }
     }
 
-    private static void EnsureAnswerDiffers(QuestionContent source, QuestionContent variant, int index)
+    private static void EnsureAnswerDiffers(
+        QuestionContent source,
+        QuestionContent variant,
+        int index,
+        bool requireDifferentChoiceAnswers)
     {
         switch (source.Type)
         {
@@ -403,6 +422,11 @@ public sealed class QuizVariantService : IQuizVariantService
                 break;
             case QuestionType.SingleChoice:
             {
+                if (!requireDifferentChoiceAnswers)
+                {
+                    break;
+                }
+
                 var sourceCorrect = CorrectChoiceTexts(source);
                 var variantCorrect = CorrectChoiceTexts(variant);
                 if (sourceCorrect.SetEquals(variantCorrect))
@@ -415,6 +439,11 @@ public sealed class QuizVariantService : IQuizVariantService
             }
             case QuestionType.MultipleChoice:
             {
+                if (!requireDifferentChoiceAnswers)
+                {
+                    break;
+                }
+
                 var sourceCorrect = CorrectChoiceTexts(source);
                 var variantCorrect = CorrectChoiceTexts(variant);
                 if (sourceCorrect.SetEquals(variantCorrect))
@@ -427,6 +456,11 @@ public sealed class QuizVariantService : IQuizVariantService
             }
             case QuestionType.Order:
             {
+                if (!requireDifferentChoiceAnswers)
+                {
+                    break;
+                }
+
                 var sourceSteps = source.Choices.Select(choice => choice.Text.Trim()).ToList();
                 var variantSteps = variant.Choices.Select(choice => choice.Text.Trim()).ToList();
                 if (sourceSteps.SequenceEqual(variantSteps, StringComparer.OrdinalIgnoreCase))
@@ -439,6 +473,11 @@ public sealed class QuizVariantService : IQuizVariantService
             }
             case QuestionType.Matching:
             {
+                if (!requireDifferentChoiceAnswers)
+                {
+                    break;
+                }
+
                 var sourcePairs = MatchingPairKeys(source);
                 var variantPairs = MatchingPairKeys(variant);
                 if (sourcePairs.SetEquals(variantPairs))

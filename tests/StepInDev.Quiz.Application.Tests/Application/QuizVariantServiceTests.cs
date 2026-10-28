@@ -101,6 +101,40 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
+    public async Task CreateVariant_SingleChoiceSameAnswerAfterRepair_KeepsRewriteWhenPromptDiffers()
+    {
+        var source = ReadyQuiz(
+            SingleChoice("Что такое слой?", "слой пикселей", "выделение", "фильтр", "кисть"));
+        const string sameAnswerJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "Слой в редакторе изображений — это…",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "слой пикселей", "isCorrect": true },
+                    { "text": "только фон", "isCorrect": false },
+                    { "text": "имя файла", "isCorrect": false },
+                    { "text": "горячая клавиша", "isCorrect": false }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(sameAnswerJson, sameAnswerJson);
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Слой в редакторе изображений — это…"));
+        Assert.That(
+            result.Quiz.Questions[0].Choices.Single(choice => choice.IsCorrect).Text,
+            Is.EqualTo("слой пикселей"));
+    }
+
+    [Test]
     public void CreateVariant_TypeMismatch_Throws()
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
