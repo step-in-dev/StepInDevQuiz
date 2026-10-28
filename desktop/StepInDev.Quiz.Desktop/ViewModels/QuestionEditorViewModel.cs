@@ -122,7 +122,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImage))]
-    [NotifyCanExecuteChangedFor(nameof(ReplaceImageCommand))]
+    [NotifyPropertyChangedFor(nameof(ImageToolbarTooltip))]
     [NotifyCanExecuteChangedFor(nameof(RemoveImageCommand))]
     public partial string? ImageId { get; set; }
 
@@ -130,6 +130,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public partial Bitmap? ImagePreview { get; set; }
 
     public bool HasImage => !string.IsNullOrWhiteSpace(ImageId);
+
+    public string ImageToolbarTooltip =>
+        HasImage ? "Заменить изображение" : "Добавить изображение";
 
     [ObservableProperty]
     public partial string Prompt { get; set; }
@@ -255,9 +258,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     [RelayCommand]
     private async Task AddImageAsync() => await PickAndSetImageAsync();
-
-    [RelayCommand(CanExecute = nameof(HasImage))]
-    private async Task ReplaceImageAsync() => await PickAndSetImageAsync();
 
     [RelayCommand(CanExecute = nameof(HasImage))]
     private void RemoveImage()

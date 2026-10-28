@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using SkiaSharp;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.Views;
 
@@ -34,6 +36,23 @@ public sealed class EditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-readiness-issues"));
     }
 
+    [AvaloniaTest]
+    public void Editor_QuestionWithImage()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "С изображением", prompt: "Что изображено на рисунке?"));
+        var window = ShowEditor(host);
+        var question = host.Editor.Questions[0];
+
+        using var preview = CreateSolidPreviewBitmap(320, 180);
+        question.SetImageFromBitmapAsync(preview).GetAwaiter().GetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(question.HasImage, Is.True);
+        Assert.That(question.ImagePreview, Is.Not.Null);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-image"));
+    }
+
     private static Window ShowEditor(EditorTestHost host)
     {
         var window = new Window
@@ -45,5 +64,21 @@ public sealed class EditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
+    }
+
+    private static Bitmap CreateSolidPreviewBitmap(int width, int height)
+    {
+        using var skBitmap = new SKBitmap(width, height);
+        using (var canvas = new SKCanvas(skBitmap))
+        {
+            canvas.Clear(new SKColor(91, 141, 239));
+        }
+
+        using var image = SKImage.FromBitmap(skBitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+        using var stream = new MemoryStream();
+        data.SaveTo(stream);
+        stream.Position = 0;
+        return new Bitmap(stream);
     }
 }
