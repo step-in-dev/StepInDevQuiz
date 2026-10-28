@@ -190,9 +190,11 @@ public sealed class QuizVariantService : IQuizVariantService
             - read_file: read a file, a range of lines, or part of a long line
 
             Use the materials only to keep the same terms, notation, and commands. Do not invent synonyms from another book. When the materials are enough, reply with the quiz json only. Do not wrap it in markdown.
+            If the materials do not cover a question, stop searching and work from the source question alone. Do not call a tool again with a similar search.
             """
             : """
             You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
+            The source questions are the only reference for terms, notation, and facts. Do not bring in terms from other books, tools, or languages.
             """;
 
         var teacherBlock = string.IsNullOrWhiteSpace(teacherInstructions)
@@ -213,12 +215,33 @@ public sealed class QuizVariantService : IQuizVariantService
             For every source question, write one parallel question that tests the same skill.
             Keep the same type and the same job the original question does (predict a result, diagnose a mistake, apply a rule, order steps, match terms, and so on).
             Keep the same difficulty. Change the numbers, names, variable values, and situation so the correct answer is different when that answer is a computed value or a chosen scenario outcome.
-            When the correct answer is a fixed term from the materials (a definition, a command name, a menu item), rewrite the stem and the wrong choices; the correct option text may stay the same if no other correct wording exists.
-            When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
-            Do not invent facts the materials contradict.
+            When the correct answer is a fixed term from the source questions or the materials (a definition, a command name, a menu item), rewrite the stem and the wrong choices; the correct option text may stay the same if no other correct wording exists.
+            When the source questions or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
+            Do not invent facts the source questions or the materials contradict.
             Each question stands alone. Write any program, figure text, or dialogue in the prompt itself.
             Do not refer to the textbook, a lesson, a chapter, or "the materials".
             Cover the same parts of the topic. Do not make the variant easier or harder than the source.
+            Write in the same language as the source questions.
+            A prompt that only rewords the source is not a variant. Change the situation, the values, or what is being asked about.
+            Two variant questions must not test the same fact.
+
+            Sources of truth, in this order:
+            1. The source questions. Their terms, notation, and facts are correct by definition.
+            2. The materials, when they cover the point.
+            3. Nothing else. Do not bring in terms, commands, or facts that neither the source quiz nor the materials contain.
+
+            When the rules conflict, keep this priority:
+            1. Every answer is correct and matches the source and the materials.
+            2. The question tests the same skill at the same difficulty.
+            3. The answer differs from the source.
+            Never make an answer wrong, or mark a true option false, just to make it differ.
+
+            When the topic offers little to vary:
+            - Computed or scenario answers: change the input values, names, or situation; that is always possible.
+            - Fixed-term answers: ask about a sibling term of the same kind that the source quiz or the materials name (another command, another menu item, another part of the same structure), or keep the term and rewrite the stem.
+            - multiple-choice: swap in a different true item of the same category, or turn a correct option into a nearby mistake and a distractor into a true fact; both must stay true or false as marked.
+            - matching: use a different subset of terms when the topic has more; otherwise keep the terms and reword each meaning so it stays accurate.
+            - order: a parallel procedure is best; rewording the same procedure's steps is acceptable when no other procedure exists.
 
             JSON shape:
             {
@@ -267,10 +290,10 @@ public sealed class QuizVariantService : IQuizVariantService
             - Use the same type string on each question as in the source list.
             - Do not include a points field; points are copied from the source.
             - Every prompt must differ from the source prompt.
-            - open-text: acceptedAnswer must differ from the source.
-            - multiple-choice: the set of correct option texts must differ from the source.
-            - order: the steps must differ from the source.
-            - matching: the term/meaning pairs must differ from the source.
+            - open-text: a computed value must differ from the source; a fixed lesson term may stay the same when the stem is rewritten.
+            - multiple-choice: the set of correct option texts must differ from the source, without making any option wrong.
+            - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
+            - matching: the term/meaning pairs must differ from the source; reword meanings accurately when the same terms must stay.
             - single-choice: prefer a different correct option text; a fixed lesson term may stay the same when the stem and wrong choices are rewritten.
             - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
             - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
@@ -321,7 +344,7 @@ public sealed class QuizVariantService : IQuizVariantService
         return $"""
             The previous variant JSON failed validation.
             Error: {error}
-            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every prompt must differ from the source. Open-text answers, multiple-choice correct sets, order steps, and matching pairs must differ; a single-choice fixed term may stay the same.
+            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every prompt must differ from the source. Multiple-choice correct sets, order steps, and matching pairs must differ; an open-text or single-choice fixed term may stay the same. Do not make an answer wrong to make it differ.
 
             Original request:
             {originalUserPrompt.Trim()}
@@ -396,18 +419,8 @@ public sealed class QuizVariantService : IQuizVariantService
         switch (source.Type)
         {
             case QuestionType.OpenText:
-                if (string.Equals(
-                        source.AcceptedAnswer.Trim(),
-                        variant.AcceptedAnswer.Trim(),
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new QuizGenerationException(
-                        $"У вопроса {index + 1} верный ответ совпадает с исходным. Измените числа или ситуацию.");
-                }
-
-                break;
             case QuestionType.SingleChoice:
-                // Fixed lesson terms (definitions, commands) may keep the same correct option
+                // Fixed lesson terms (definitions, commands) may keep the same answer
                 // when the stem already differs — checked by EnsurePromptDiffers above.
                 break;
             case QuestionType.MultipleChoice:

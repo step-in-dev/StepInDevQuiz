@@ -35,6 +35,9 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Rewrite each question"));
         Assert.That(client.LastSystemPrompt, Does.Contain("parallel variant"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("source questions are the only reference"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("When the rules conflict, keep this priority"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the source questions"));
     }
 
     [Test]
@@ -63,11 +66,11 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public async Task CreateVariant_SameAnswer_RepairsThenSucceeds()
+    public async Task CreateVariant_SamePrompt_RepairsThenSucceeds()
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
-            OpenTextVariantJson("Чему равно 3+1?", "4"),
+            OpenTextVariantJson("Чему равно 2+2?", "6"),
             OpenTextVariantJson("Чему равно 5+1?", "6"));
         var service = new QuizVariantService(client);
         var progress = new List<LlmToolActivity>();
@@ -79,7 +82,7 @@ public sealed class QuizVariantServiceTests
 
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.UserPrompts[1], Does.Contain("верный ответ совпадает"));
+        Assert.That(client.UserPrompts[1], Does.Contain("формулировка совпадает"));
         Assert.That(progress.Any(item => item.DisplayText.Contains("исправить", StringComparison.OrdinalIgnoreCase)), Is.True);
         Assert.That(client.ToolsPerCall[1], Is.Null);
     }
@@ -89,14 +92,14 @@ public sealed class QuizVariantServiceTests
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
-            OpenTextVariantJson("Чему равно 3+1?", "4"),
-            OpenTextVariantJson("Чему равно 5+0?", "4"));
+            OpenTextVariantJson("Чему равно 2+2?", "6"),
+            OpenTextVariantJson("Чему равно 2+2?", "8"));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.CreateVariant(new QuizVariantRequest(source), Settings));
 
-        Assert.That(ex!.Message, Does.Contain("верный ответ совпадает"));
+        Assert.That(ex!.Message, Does.Contain("формулировка совпадает"));
         Assert.That(client.CallCount, Is.EqualTo(2));
     }
 
@@ -132,6 +135,22 @@ public sealed class QuizVariantServiceTests
         Assert.That(
             result.Quiz.Questions[0].Choices.Single(choice => choice.IsCorrect).Text,
             Is.EqualTo("слой пикселей"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("fixed lesson term may stay the same"));
+    }
+
+    [Test]
+    public async Task CreateVariant_OpenTextSameFixedTerm_SucceedsOnFirstPassWhenPromptDiffers()
+    {
+        var source = ReadyQuiz(OpenText("Какая команда выводит текст на экран?", "print"));
+        var client = new FakeLlmChatClient(
+            OpenTextVariantJson("Какой вызов печатает строку в консоль?", "print"));
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Какой вызов печатает строку в консоль?"));
+        Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("print"));
         Assert.That(client.LastSystemPrompt, Does.Contain("fixed lesson term may stay the same"));
     }
 
