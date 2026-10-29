@@ -10,6 +10,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests;
 
@@ -70,6 +71,25 @@ public sealed class EditorScreenshots
 
         Assert.That(host.Editor.Questions[0].IsMultipleChoice, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-multiple-choice"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_AddChoiceDisabledAtLimit()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Лимит вариантов", prompt: "Больше добавить нельзя"));
+        var question = host.Editor.Questions[0];
+
+        while (question.CanAddChoice)
+        {
+            question.AddChoiceCommand.Execute(null);
+        }
+
+        var window = ShowEditor(host);
+
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MaxChoicesPerQuestion));
+        Assert.That(question.AddChoiceCommand.CanExecute(null), Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-add-choice-disabled"));
     }
 
     [AvaloniaTest]

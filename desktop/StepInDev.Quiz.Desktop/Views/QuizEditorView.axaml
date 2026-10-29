@@ -304,35 +304,35 @@
                                     </Style>
                                     <Style Selector="Button.add-inline">
                                         <Setter Property="Background" Value="White" />
-                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
                                         <Setter Property="BorderThickness" Value="1" />
                                         <Setter Property="CornerRadius" Value="4" />
                                         <Setter Property="Padding" Value="8,4" />
                                         <Setter Property="Height" Value="32" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
                                         <Setter Property="HorizontalContentAlignment" Value="Center" />
                                         <Setter Property="VerticalContentAlignment" Value="Center" />
                                     </Style>
                                     <Style Selector="Button.add-inline /template/ ContentPresenter#PART_ContentPresenter">
                                         <Setter Property="Background" Value="White" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
-                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
                                     </Style>
                                     <Style Selector="Button.add-inline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                                        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
-                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
                                     </Style>
                                     <Style Selector="Button.add-inline:pressed /template/ ContentPresenter#PART_ContentPresenter">
-                                        <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
-                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
                                     </Style>
                                     <Style Selector="Button.add-inline:disabled /template/ ContentPresenter#PART_ContentPresenter">
-                                        <Setter Property="Background" Value="White" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
                                         <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
-                                        <Setter Property="Opacity" Value="0.8" />
                                     </Style>
                                     <Style Selector="Border.choice-row">
                                         <Setter Property="Background" Value="White" />
