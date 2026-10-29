@@ -214,7 +214,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
                                                                 CommandParameter="{Binding}">
-                                                            <PathIcon Data="{StaticResource DismissIcon}"
+                                                            <PathIcon Data="{StaticResource DeleteIcon}"
                                                                       Width="16"
                                                                       Height="16" />
                                                         </Button>

@@ -103,7 +103,7 @@
                                             ToolTip.Tip="Удалить диапазон"
                                             Command="{Binding #Root.((vm:MarkScaleSettingsViewModel)DataContext).RemoveBandCommand}"
                                             CommandParameter="{Binding}">
-                                        <PathIcon Data="{StaticResource DismissIcon}"
+                                        <PathIcon Data="{StaticResource DeleteIcon}"
                                                   Width="14"
                                                   Height="14" />
                                     </Button>

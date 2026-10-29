@@ -378,7 +378,7 @@
                                                 <Button ToolTip.Tip="Удалить"
                                                         Classes="icon"
                                                         Click="OnRemoveQuestionClick">
-                                                    <PathIcon Data="{StaticResource DismissIcon}"
+                                                    <PathIcon Data="{StaticResource DeleteIcon}"
                                                               Width="16"
                                                               Height="16" />
                                                 </Button>
@@ -406,7 +406,7 @@
                                                 VerticalAlignment="Top"
                                                 Margin="0,4,4,0"
                                                 Command="{Binding RemoveImageCommand}">
-                                            <PathIcon Data="{StaticResource DismissIcon}"
+                                            <PathIcon Data="{StaticResource DeleteIcon}"
                                                       Width="16"
                                                       Height="16" />
                                         </Button>
@@ -516,7 +516,7 @@
                                                             VerticalAlignment="Center"
                                                             Command="{Binding Question.RemoveChoiceCommand}"
                                                             CommandParameter="{Binding}">
-                                                        <PathIcon Data="{StaticResource DismissIcon}"
+                                                        <PathIcon Data="{StaticResource DeleteIcon}"
                                                                   Width="16"
                                                                   Height="16" />
                                                     </Button>
