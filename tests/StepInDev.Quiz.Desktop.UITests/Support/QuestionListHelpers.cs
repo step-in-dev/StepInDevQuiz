@@ -27,12 +27,18 @@ internal static class QuestionListHelpers
         return card!;
     }
 
-    public static IReadOnlyList<Panel> FindChoiceSlots(ItemsControl questionsList, int questionIndex)
+    public static IReadOnlyList<Border> FindChoiceSlots(ItemsControl questionsList, int questionIndex)
     {
         var card = FindQuestionCard(questionsList, questionIndex);
         return card.GetVisualDescendants()
-            .OfType<Panel>()
-            .Where(panel => panel.Classes.Contains("choice-slot"))
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("choice-slot"))
             .ToList();
+    }
+
+    public static Panel GetChoiceSlotContent(Border slot)
+    {
+        Assert.That(slot.Child, Is.InstanceOf<Panel>(), "Choice slot content panel should be present");
+        return (Panel)slot.Child!;
     }
 }

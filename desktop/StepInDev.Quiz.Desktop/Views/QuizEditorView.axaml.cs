@@ -33,7 +33,8 @@ public partial class QuizEditorView : UserControl
     private PointerPressedEventArgs? _choiceDragPress;
     private ChoiceEditorViewModel? _activeDragChoice;
     private Border? _draggingChoiceRow;
-    private Panel? _dropIndicatorSlot;
+    private Border? _dropIndicatorSlot;
+    private int? _dropInsertIndex;
 
     public QuizEditorView()
     {
@@ -193,9 +194,9 @@ public partial class QuizEditorView : UserControl
     {
         e.Handled = true;
 
-        if (sender is not Border row
-            || row.Parent is not Panel slot
-            || row.DataContext is not ChoiceEditorViewModel target
+        if (sender is not Border slot
+            || !slot.Classes.Contains("choice-slot")
+            || slot.DataContext is not ChoiceEditorViewModel target
             || _activeDragChoice is null
             || !ReferenceEquals(target.Question, _activeDragChoice.Question)
             || !IsChoiceDrag(e.DataTransfer))
@@ -206,40 +207,43 @@ public partial class QuizEditorView : UserControl
         }
 
         e.DragEffects = DragDropEffects.Move;
-        var below = e.GetPosition(row).Y >= row.Bounds.Height / 2;
-        SetDropIndicator(slot, below);
+        // One insert index → one indicator position (always "above" that index, or below last).
+        // Avoids the gap flickering between "below N" and "above N+1".
+        ShowDropIndicator(slot, target.Question, ResolveInsertIndex(slot, target, e.GetPosition(slot)));
     }
 
     private void OnChoiceDragLeave(object? sender, DragEventArgs e)
     {
         e.Handled = true;
 
-        if (sender is not Border row || row.Parent is not Panel slot)
+        if (sender is not Border slot || !slot.Classes.Contains("choice-slot"))
         {
             return;
         }
 
-        var position = e.GetPosition(row);
-        if (position.X >= 0
-            && position.Y >= 0
-            && position.X <= row.Bounds.Width
-            && position.Y <= row.Bounds.Height)
+        // Still inside the choices list (moving to a neighbouring slot) — keep the indicator.
+        if (FindChoicesList(slot) is { } list)
         {
-            return;
+            var inList = e.GetPosition(list);
+            if (inList.X >= 0
+                && inList.Y >= 0
+                && inList.X <= list.Bounds.Width
+                && inList.Y <= list.Bounds.Height)
+            {
+                return;
+            }
         }
 
-        if (ReferenceEquals(_dropIndicatorSlot, slot))
-        {
-            ClearDropIndicator();
-        }
+        ClearDropIndicator();
     }
 
     private void OnChoiceDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
 
-        if (sender is not Border row
-            || row.DataContext is not ChoiceEditorViewModel target
+        if (sender is not Border slot
+            || !slot.Classes.Contains("choice-slot")
+            || slot.DataContext is not ChoiceEditorViewModel target
             || _activeDragChoice is null
             || !ReferenceEquals(target.Question, _activeDragChoice.Question))
         {
@@ -247,8 +251,8 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        var below = e.GetPosition(row).Y >= row.Bounds.Height / 2;
-        var insertIndex = target.Question.Choices.IndexOf(target) + (below ? 1 : 0);
+        var insertIndex = _dropInsertIndex
+            ?? ResolveInsertIndex(slot, target, e.GetPosition(slot));
         target.Question.MoveChoice(_activeDragChoice, insertIndex);
         ClearDropIndicator();
     }
@@ -272,11 +276,42 @@ public partial class QuizEditorView : UserControl
         ClearDropIndicator();
     }
 
-    private void SetDropIndicator(Panel slot, bool below)
+    private void ShowDropIndicator(Visual origin, QuestionEditorViewModel question, int insertIndex)
+    {
+        insertIndex = Math.Clamp(insertIndex, 0, question.Choices.Count);
+        if (_dropInsertIndex == insertIndex && _dropIndicatorSlot is not null)
+        {
+            return;
+        }
+
+        // Canonical line: above Choices[insertIndex], or below the last choice when appending.
+        Border? slot;
+        bool below;
+        if (insertIndex >= question.Choices.Count)
+        {
+            slot = FindChoiceSlot(origin, question.Choices[^1]);
+            below = true;
+        }
+        else
+        {
+            slot = FindChoiceSlot(origin, question.Choices[insertIndex]);
+            below = false;
+        }
+
+        if (slot is null)
+        {
+            return;
+        }
+
+        SetDropIndicator(slot, below);
+        _dropInsertIndex = insertIndex;
+    }
+
+    private void SetDropIndicator(Border slot, bool below)
     {
         if (!ReferenceEquals(_dropIndicatorSlot, slot))
         {
-            ClearDropIndicator();
+            ClearDropIndicatorVisual();
             _dropIndicatorSlot = slot;
         }
 
@@ -286,6 +321,12 @@ public partial class QuizEditorView : UserControl
     }
 
     private void ClearDropIndicator()
+    {
+        ClearDropIndicatorVisual();
+        _dropInsertIndex = null;
+    }
+
+    private void ClearDropIndicatorVisual()
     {
         if (_dropIndicatorSlot is null)
         {
@@ -298,9 +339,14 @@ public partial class QuizEditorView : UserControl
         _dropIndicatorSlot = null;
     }
 
-    private static void ApplyDropIndicatorVisibility(Panel slot, bool? below)
+    private static void ApplyDropIndicatorVisibility(Border slot, bool? below)
     {
-        foreach (var child in slot.Children.OfType<Border>())
+        if (slot.Child is not Panel content)
+        {
+            return;
+        }
+
+        foreach (var child in content.Children.OfType<Border>())
         {
             if (child.Classes.Contains("above"))
             {
@@ -313,6 +359,17 @@ public partial class QuizEditorView : UserControl
         }
     }
 
+    private static int ResolveInsertIndex(Border slot, ChoiceEditorViewModel target, Point positionInSlot)
+    {
+        var index = target.Question.Choices.IndexOf(target);
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        return positionInSlot.Y >= slot.Bounds.Height / 2 ? index + 1 : index;
+    }
+
     private static bool IsChoiceDrag(IDataTransfer? data) =>
         data is not null && data.Contains(ChoiceIdFormat);
 
@@ -320,6 +377,29 @@ public partial class QuizEditorView : UserControl
         from.GetVisualAncestors()
             .OfType<Border>()
             .FirstOrDefault(border => border.Classes.Contains("choice-row"));
+
+    private static Border? FindChoiceSlot(Visual origin, ChoiceEditorViewModel choice) =>
+        FindChoicesList(origin)?
+            .GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border =>
+                border.Classes.Contains("choice-slot")
+                && ReferenceEquals(border.DataContext, choice));
+
+    private static ItemsControl? FindChoicesList(Visual from)
+    {
+        for (Visual? current = from; current is not null; current = current.GetVisualParent())
+        {
+            if (current is ItemsControl items
+                && items.DataContext is QuestionEditorViewModel question
+                && ReferenceEquals(items.ItemsSource, question.Choices))
+            {
+                return items;
+            }
+        }
+
+        return null;
+    }
 
     private void OnQuestionImageDragOver(object? sender, DragEventArgs e)
     {

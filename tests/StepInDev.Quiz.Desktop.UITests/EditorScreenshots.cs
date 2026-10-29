@@ -42,17 +42,20 @@ public sealed class EditorScreenshots
         var slots = QuestionListHelpers.FindChoiceSlots(questionsList, questionIndex: 0);
         Assert.That(slots, Has.Count.EqualTo(3));
 
-        var sourceRow = slots[0].Children.OfType<Border>()
+        var sourceContent = QuestionListHelpers.GetChoiceSlotContent(slots[0]);
+        var sourceRow = sourceContent.Children.OfType<Border>()
             .First(border => border.Classes.Contains("choice-row"));
         sourceRow.Classes.Add("dragging");
-        slots[1].Classes.Set("dropBelow", true);
-        var belowIndicator = slots[1].Children.OfType<Border>()
-            .First(border => border.Classes.Contains("below"));
-        belowIndicator.IsVisible = true;
+
+        // Canonical between-items line: always "above" the later item (insertIndex = 1 → above B).
+        slots[1].Classes.Set("dropAbove", true);
+        var betweenAbove = QuestionListHelpers.GetChoiceSlotContent(slots[1]).Children.OfType<Border>()
+            .First(border => border.Classes.Contains("above"));
+        betweenAbove.IsVisible = true;
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(sourceRow.Opacity, Is.EqualTo(0.5).Within(0.01));
-        Assert.That(belowIndicator.IsVisible, Is.True);
+        Assert.That(betweenAbove.IsVisible, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-choice-drag-indicator"));
     }
 
