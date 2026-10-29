@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -119,6 +120,25 @@ public sealed class EditorScreenshots
         Assert.That(question.HasImage, Is.True);
         Assert.That(question.ImagePreview, Is.Not.Null);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-image"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_PromptTextSelection()
+    {
+        const string prompt = "Выделите часть этого текста — выделение должно быть светлым";
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Выделение текста", prompt: prompt));
+        var window = ShowEditor(host);
+
+        var promptBox = window.GetVisualDescendants().OfType<TextBox>()
+            .First(box => box.Classes.Contains("question-prompt"));
+        promptBox.Focus();
+        promptBox.SelectionStart = 0;
+        promptBox.SelectionEnd = prompt.IndexOf('—', StringComparison.Ordinal);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(promptBox.SelectedText, Is.Not.Empty);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-prompt-text-selection"));
     }
 
     [AvaloniaTest]
