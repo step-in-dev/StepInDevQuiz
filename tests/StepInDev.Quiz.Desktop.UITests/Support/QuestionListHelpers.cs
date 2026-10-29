@@ -36,6 +36,22 @@ internal static class QuestionListHelpers
             .ToList();
     }
 
+    public static Border FindChoiceDropHost(ItemsControl questionsList, int questionIndex)
+    {
+        var card = FindQuestionCard(questionsList, questionIndex);
+        var host = card.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("choice-drop-host"));
+        Assert.That(host, Is.Not.Null, "Choice drop host should be present");
+        return host!;
+    }
+
+    public static ItemsControl FindChoicesList(Border dropHost)
+    {
+        Assert.That(dropHost.Child, Is.InstanceOf<ItemsControl>(), "Choices ItemsControl should be present");
+        return (ItemsControl)dropHost.Child!;
+    }
+
     public static Panel GetChoiceSlotContent(Border slot)
     {
         Assert.That(slot.Child, Is.InstanceOf<Panel>(), "Choice slot content panel should be present");

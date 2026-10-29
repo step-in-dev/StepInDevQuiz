@@ -31,10 +31,12 @@ public partial class QuizEditorView : UserControl
     private Point? _choiceDragStart;
     private ChoiceEditorViewModel? _choiceDragCandidate;
     private PointerPressedEventArgs? _choiceDragPress;
+    private IPointer? _choiceDragPointer;
     private ChoiceEditorViewModel? _activeDragChoice;
     private Border? _draggingChoiceRow;
     private Border? _dropIndicatorSlot;
     private int? _dropInsertIndex;
+    private ItemsControl? _choiceListHitTestSuppressed;
 
     public QuizEditorView()
     {
@@ -136,9 +138,13 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
+        ClearChoiceDragCandidate();
         _choiceDragStart = e.GetPosition(handle);
         _choiceDragCandidate = choice;
         _choiceDragPress = e;
+        _choiceDragPointer = e.Pointer;
+        // Capture so PointerMoved still fires after leaving the small handle before the threshold.
+        e.Pointer.Capture(handle);
     }
 
     private async void OnChoiceHandlePointerMoved(object? sender, PointerEventArgs e)
@@ -175,6 +181,8 @@ public partial class QuizEditorView : UserControl
         }
 
         _activeDragChoice = choice;
+        // Let the drop host receive DragOver/Drop over TextBox/Radio chrome (Avalonia GetTarget).
+        SuppressChoiceListHitTesting(handle);
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(ChoiceIdFormat, choice.Id.ToString("N")));
         try
@@ -190,16 +198,21 @@ public partial class QuizEditorView : UserControl
     private void OnChoiceHandlePointerReleased(object? sender, PointerReleasedEventArgs e) =>
         ClearChoiceDragCandidate();
 
-    private void OnChoiceDragOver(object? sender, DragEventArgs e)
+    private void OnChoiceListDragOver(object? sender, DragEventArgs e)
     {
+        // Only claim choice reorders — leave file/image drops for question-card handlers.
+        if (!IsChoiceDrag(e.DataTransfer) || _activeDragChoice is null)
+        {
+            return;
+        }
+
         e.Handled = true;
 
-        if (sender is not Border slot
-            || !slot.Classes.Contains("choice-slot")
-            || slot.DataContext is not ChoiceEditorViewModel target
-            || _activeDragChoice is null
-            || !ReferenceEquals(target.Question, _activeDragChoice.Question)
-            || !IsChoiceDrag(e.DataTransfer))
+        if (sender is not Border host
+            || !host.Classes.Contains("choice-drop-host")
+            || host.DataContext is not QuestionEditorViewModel question
+            || !ReferenceEquals(question, _activeDragChoice.Question)
+            || !TryResolveInsertIndex(host, e.GetPosition(host), question, out var insertIndex))
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropIndicator();
@@ -207,58 +220,70 @@ public partial class QuizEditorView : UserControl
         }
 
         e.DragEffects = DragDropEffects.Move;
-        // One insert index → one indicator position (always "above" that index, or below last).
-        // Avoids the gap flickering between "below N" and "above N+1".
-        ShowDropIndicator(slot, target.Question, ResolveInsertIndex(slot, target, e.GetPosition(slot)));
+        // One insert index → one indicator (always "above" that index, or below last).
+        ShowDropIndicator(host, question, insertIndex);
     }
 
-    private void OnChoiceDragLeave(object? sender, DragEventArgs e)
+    private void OnChoiceListDragLeave(object? sender, DragEventArgs e)
     {
-        e.Handled = true;
-
-        if (sender is not Border slot || !slot.Classes.Contains("choice-slot"))
+        if (!IsChoiceDrag(e.DataTransfer))
         {
             return;
         }
 
-        // Still inside the choices list (moving to a neighbouring slot) — keep the indicator.
-        if (FindChoicesList(slot) is { } list)
+        e.Handled = true;
+
+        if (sender is not Border host || !host.Classes.Contains("choice-drop-host"))
         {
-            var inList = e.GetPosition(list);
-            if (inList.X >= 0
-                && inList.Y >= 0
-                && inList.X <= list.Bounds.Width
-                && inList.Y <= list.Bounds.Height)
-            {
-                return;
-            }
+            return;
+        }
+
+        var position = e.GetPosition(host);
+        if (position.X >= 0
+            && position.Y >= 0
+            && position.X <= host.Bounds.Width
+            && position.Y <= host.Bounds.Height)
+        {
+            return;
         }
 
         ClearDropIndicator();
     }
 
-    private void OnChoiceDrop(object? sender, DragEventArgs e)
+    private void OnChoiceListDrop(object? sender, DragEventArgs e)
     {
+        if (!IsChoiceDrag(e.DataTransfer) || _activeDragChoice is null)
+        {
+            return;
+        }
+
         e.Handled = true;
 
-        if (sender is not Border slot
-            || !slot.Classes.Contains("choice-slot")
-            || slot.DataContext is not ChoiceEditorViewModel target
-            || _activeDragChoice is null
-            || !ReferenceEquals(target.Question, _activeDragChoice.Question))
+        if (sender is not Border host
+            || !host.Classes.Contains("choice-drop-host")
+            || host.DataContext is not QuestionEditorViewModel question
+            || !ReferenceEquals(question, _activeDragChoice.Question))
         {
             ClearDropIndicator();
             return;
         }
 
         var insertIndex = _dropInsertIndex
-            ?? ResolveInsertIndex(slot, target, e.GetPosition(slot));
-        target.Question.MoveChoice(_activeDragChoice, insertIndex);
+            ?? (TryResolveInsertIndex(host, e.GetPosition(host), question, out var resolved)
+                ? resolved
+                : -1);
+        if (insertIndex >= 0)
+        {
+            question.MoveChoice(_activeDragChoice, insertIndex);
+        }
+
         ClearDropIndicator();
     }
 
     private void ClearChoiceDragCandidate()
     {
+        _choiceDragPointer?.Capture(null);
+        _choiceDragPointer = null;
         _choiceDragStart = null;
         _choiceDragCandidate = null;
         _choiceDragPress = null;
@@ -273,7 +298,32 @@ public partial class QuizEditorView : UserControl
             _draggingChoiceRow = null;
         }
 
+        RestoreChoiceListHitTesting();
         ClearDropIndicator();
+    }
+
+    private void SuppressChoiceListHitTesting(Visual origin)
+    {
+        RestoreChoiceListHitTesting();
+        var list = FindChoicesList(origin);
+        if (list is null)
+        {
+            return;
+        }
+
+        list.IsHitTestVisible = false;
+        _choiceListHitTestSuppressed = list;
+    }
+
+    private void RestoreChoiceListHitTesting()
+    {
+        if (_choiceListHitTestSuppressed is null)
+        {
+            return;
+        }
+
+        _choiceListHitTestSuppressed.IsHitTestVisible = true;
+        _choiceListHitTestSuppressed = null;
     }
 
     private void ShowDropIndicator(Visual origin, QuestionEditorViewModel question, int insertIndex)
@@ -359,15 +409,58 @@ public partial class QuizEditorView : UserControl
         }
     }
 
-    private static int ResolveInsertIndex(Border slot, ChoiceEditorViewModel target, Point positionInSlot)
+    private static bool TryResolveInsertIndex(
+        Border host,
+        Point positionInHost,
+        QuestionEditorViewModel question,
+        out int insertIndex)
     {
-        var index = target.Question.Choices.IndexOf(target);
-        if (index < 0)
+        insertIndex = 0;
+        var slots = host.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("choice-slot"))
+            .Select(slot =>
+            {
+                var origin = slot.TranslatePoint(default, host) ?? default;
+                return (
+                    Slot: slot,
+                    Bounds: new Rect(origin, slot.Bounds.Size),
+                    Choice: slot.DataContext as ChoiceEditorViewModel);
+            })
+            .Where(entry => entry.Choice is not null)
+            .OrderBy(entry => entry.Bounds.Y)
+            .ToList();
+
+        if (slots.Count == 0)
         {
-            return 0;
+            return false;
         }
 
-        return positionInSlot.Y >= slot.Bounds.Height / 2 ? index + 1 : index;
+        foreach (var (_, bounds, choice) in slots)
+        {
+            var index = question.Choices.IndexOf(choice!);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            if (positionInHost.Y < bounds.Y)
+            {
+                insertIndex = index;
+                return true;
+            }
+
+            if (positionInHost.Y < bounds.Bottom)
+            {
+                insertIndex = positionInHost.Y >= bounds.Y + bounds.Height / 2
+                    ? index + 1
+                    : index;
+                return true;
+            }
+        }
+
+        insertIndex = question.Choices.Count;
+        return true;
     }
 
     private static bool IsChoiceDrag(IDataTransfer? data) =>
@@ -388,6 +481,15 @@ public partial class QuizEditorView : UserControl
 
     private static ItemsControl? FindChoicesList(Visual from)
     {
+        if (from is Border host
+            && host.Classes.Contains("choice-drop-host")
+            && host.Child is ItemsControl hosted
+            && hosted.DataContext is QuestionEditorViewModel hostedQuestion
+            && ReferenceEquals(hosted.ItemsSource, hostedQuestion.Choices))
+        {
+            return hosted;
+        }
+
         for (Visual? current = from; current is not null; current = current.GetVisualParent())
         {
             if (current is ItemsControl items

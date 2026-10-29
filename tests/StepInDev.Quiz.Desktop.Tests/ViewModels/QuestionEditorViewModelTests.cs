@@ -236,15 +236,12 @@ public sealed class QuestionEditorViewModelTests
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var question = host.Editor.Questions[0];
-        question.AddChoiceCommand.Execute(null);
-        question.Choices[2].Text = "C";
-        Assert.That(host.Editor.IsDirty, Is.True);
-        // Re-check dirty after a successful move (already dirty from AddChoice — order is the proof).
+        Assert.That(host.Editor.IsDirty, Is.False);
         var first = question.Choices[0];
 
         question.MoveChoice(first, question.Choices.Count);
 
-        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["B", "C", "A"]));
+        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["B", "A"]));
         Assert.That(host.Editor.IsDirty, Is.True);
     }
 
