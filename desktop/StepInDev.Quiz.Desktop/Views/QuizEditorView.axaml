@@ -347,6 +347,7 @@
                                     </Style>
                                     <Style Selector="Border.choice-row TextBox">
                                         <Setter Property="Background" Value="White" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
                                     </Style>
                                     <Style Selector="Border.choice-drag-handle">
                                         <Setter Property="Background" Value="Transparent" />
@@ -660,6 +661,7 @@
                                             <TextBox Text="{Binding AcceptedAnswer}"
                                                      IsVisible="{Binding IsOpenText}"
                                                      Background="White"
+                                                     BorderBrush="{StaticResource AppBorderBrush}"
                                                      PlaceholderText="Верный ответ"
                                                      KeyDown="OnQuestionFieldKeyDown" />
                                         </StackPanel>
