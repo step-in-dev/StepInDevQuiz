@@ -49,13 +49,14 @@ internal sealed class PromptClipboardPaste
                     await question.SetImageFromFileAsync(imagePath!);
                     return;
                 case PromptPasteKind.Bitmap:
-                    choseImage = true;
                     bitmap = await data.TryGetBitmapAsync();
                     if (bitmap is null)
                     {
+                        PasteTextFallback(box);
                         return;
                     }
 
+                    choseImage = true;
                     await question.SetImageFromBitmapAsync(bitmap);
                     return;
                 default:

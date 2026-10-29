@@ -318,7 +318,6 @@ internal sealed class ChoiceReorderInteraction
         QuestionEditorViewModel question,
         out int insertIndex)
     {
-        insertIndex = 0;
         var slots = host.GetVisualDescendants()
             .OfType<Border>()
             .Where(border => border.Classes.Contains("choice-slot"))
@@ -326,44 +325,15 @@ internal sealed class ChoiceReorderInteraction
             {
                 var origin = slot.TranslatePoint(default, host) ?? default;
                 return (
-                    Slot: slot,
                     Bounds: new Rect(origin, slot.Bounds.Size),
                     Choice: slot.DataContext as ChoiceEditorViewModel);
             })
             .Where(entry => entry.Choice is not null)
             .OrderBy(entry => entry.Bounds.Y)
+            .Select(entry => (entry.Choice!, entry.Bounds))
             .ToList();
 
-        if (slots.Count == 0)
-        {
-            return false;
-        }
-
-        foreach (var (_, bounds, choice) in slots)
-        {
-            var index = question.Choices.IndexOf(choice!);
-            if (index < 0)
-            {
-                continue;
-            }
-
-            if (positionInHost.Y < bounds.Y)
-            {
-                insertIndex = index;
-                return true;
-            }
-
-            if (positionInHost.Y < bounds.Bottom)
-            {
-                insertIndex = positionInHost.Y >= bounds.Y + bounds.Height / 2
-                    ? index + 1
-                    : index;
-                return true;
-            }
-        }
-
-        insertIndex = question.Choices.Count;
-        return true;
+        return ChoiceDropInsertIndex.TryResolve(slots, positionInHost.Y, question, out insertIndex);
     }
 
     private static bool IsChoiceDrag(IDataTransfer? data) =>
