@@ -276,7 +276,7 @@
                                     DragDrop.DragLeave="OnQuestionImageDragLeave">
                                 <Border.Styles>
                                     <Style Selector="Border.question-card">
-                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
                                         <Setter Property="BorderThickness" Value="1" />
                                         <Setter Property="Padding" Value="16" />
                                     </Style>
@@ -291,13 +291,88 @@
                                         <Setter Property="Padding" Value="15" />
                                     </Style>
                                     <Style Selector="Border.question-card.dragOverImage">
-                                        <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
                                         <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                         <Setter Property="Padding" Value="15" />
                                     </Style>
+                                    <Style Selector="TextBox.question-prompt">
+                                        <Setter Property="Background" Value="White" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="MinHeight" Value="56" />
+                                        <Setter Property="FontSize" Value="14" />
+                                    </Style>
+                                    <Style Selector="Button.icon.quiet">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="Button.icon.quiet /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="Button.icon.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="Button.icon.quiet:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="Button.icon.quiet:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+                                        <Setter Property="Opacity" Value="0.8" />
+                                    </Style>
+                                    <Style Selector="Button.add-inline">
+                                        <Setter Property="Background" Value="White" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="4" />
+                                        <Setter Property="Padding" Value="8,4" />
+                                        <Setter Property="Height" Value="32" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="VerticalContentAlignment" Value="Center" />
+                                    </Style>
+                                    <Style Selector="Button.add-inline /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="White" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                    </Style>
+                                    <Style Selector="Button.add-inline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                    </Style>
+                                    <Style Selector="Button.add-inline:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+                                    </Style>
+                                    <Style Selector="Button.add-inline:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                                        <Setter Property="Background" Value="White" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+                                        <Setter Property="Opacity" Value="0.8" />
+                                    </Style>
+                                    <Style Selector="Border.choice-row">
+                                        <Setter Property="Background" Value="White" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="3,0,0,0" />
+                                        <Setter Property="CornerRadius" Value="4" />
+                                        <Setter Property="Padding" Value="6,4" />
+                                    </Style>
+                                    <Style Selector="Border.choice-row.correct">
+                                        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+                                        <Setter Property="BorderThickness" Value="3,0,0,0" />
+                                    </Style>
+                                    <Style Selector="Border.choice-row TextBox">
+                                        <Setter Property="Background" Value="White" />
+                                    </Style>
                                 </Border.Styles>
-                                <StackPanel Spacing="8">
+                                <StackPanel Spacing="12">
                                     <controls:PairWrapPanel Spacing="8">
                                         <StackPanel Orientation="Horizontal"
                                                     Spacing="8"
@@ -345,14 +420,14 @@
                                                         Spacing="4"
                                                         VerticalAlignment="Center">
                                                 <Button ToolTip.Tip="{Binding ImageToolbarTooltip}"
-                                                        Classes="icon"
+                                                        Classes="icon quiet"
                                                         Command="{Binding AddImageCommand}">
                                                     <PathIcon Data="{StaticResource ImageAddIcon}"
                                                               Width="16"
                                                               Height="16" />
                                                 </Button>
                                                 <Button ToolTip.Tip="Выше"
-                                                        Classes="icon"
+                                                        Classes="icon quiet"
                                                         Command="{Binding Editor.MoveQuestionUpCommand}"
                                                         CommandParameter="{Binding}">
                                                     <PathIcon Data="{StaticResource ArrowUpIcon}"
@@ -360,7 +435,7 @@
                                                               Height="16" />
                                                 </Button>
                                                 <Button ToolTip.Tip="Ниже"
-                                                        Classes="icon"
+                                                        Classes="icon quiet"
                                                         Command="{Binding Editor.MoveQuestionDownCommand}"
                                                         CommandParameter="{Binding}">
                                                     <PathIcon Data="{StaticResource ArrowDownIcon}"
@@ -368,7 +443,7 @@
                                                               Height="16" />
                                                 </Button>
                                                 <Button ToolTip.Tip="Копировать"
-                                                        Classes="icon"
+                                                        Classes="icon quiet"
                                                         Command="{Binding Editor.CopyQuestionCommand}"
                                                         CommandParameter="{Binding}">
                                                     <PathIcon Data="{StaticResource CopyIcon}"
@@ -376,7 +451,7 @@
                                                               Height="16" />
                                                 </Button>
                                                 <Button ToolTip.Tip="Удалить"
-                                                        Classes="icon"
+                                                        Classes="icon quiet"
                                                         Click="OnRemoveQuestionClick">
                                                     <PathIcon Data="{StaticResource DeleteIcon}"
                                                               Width="16"
@@ -386,11 +461,11 @@
                                         </StackPanel>
                                     </controls:PairWrapPanel>
                                     <TextBox x:Name="PromptBox"
+                                             Classes="question-prompt"
                                              Text="{Binding Prompt}"
                                              PlaceholderText="Текст вопроса"
                                              AcceptsReturn="True"
                                              TextWrapping="Wrap"
-                                             MinHeight="48"
                                              KeyDown="OnQuestionFieldKeyDown"
                                              PastingFromClipboard="OnPromptPastingFromClipboard" />
                                     <Panel IsVisible="{Binding HasImage}"
@@ -411,125 +486,158 @@
                                                       Height="16" />
                                         </Button>
                                     </Panel>
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="4"
-                                                IsVisible="{Binding IsChoiceQuestion}">
-                                        <TextBlock Text="Варианты"
-                                                   VerticalAlignment="Center" />
-                                        <Button Classes="icon"
-                                                ToolTip.Tip="Добавить вариант"
-                                                ToolTip.ShowOnDisabled="True"
-                                                Command="{Binding AddChoiceCommand}">
-                                            <PathIcon Data="{StaticResource AddIcon}"
-                                                      Width="16"
-                                                      Height="16" />
-                                        </Button>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="4"
-                                                IsVisible="{Binding IsOrder}">
-                                        <TextBlock Text="Шаги"
-                                                   VerticalAlignment="Center" />
-                                        <Button Classes="icon"
-                                                ToolTip.Tip="Добавить шаг"
-                                                ToolTip.ShowOnDisabled="True"
-                                                Command="{Binding AddChoiceCommand}">
-                                            <PathIcon Data="{StaticResource AddIcon}"
-                                                      Width="16"
-                                                      Height="16" />
-                                        </Button>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="4"
-                                                IsVisible="{Binding IsMatching}">
-                                        <TextBlock Text="Пары"
-                                                   VerticalAlignment="Center" />
-                                        <Button Classes="icon"
-                                                ToolTip.Tip="Добавить пару"
-                                                ToolTip.ShowOnDisabled="True"
-                                                Command="{Binding AddChoiceCommand}">
-                                            <PathIcon Data="{StaticResource AddIcon}"
-                                                      Width="16"
-                                                      Height="16" />
-                                        </Button>
-                                    </StackPanel>
-                                    <ItemsControl ItemsSource="{Binding Choices}"
-                                                  IsVisible="{Binding HasChoices}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Spacing="8" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
-                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
-                                                      ColumnSpacing="4">
-                                                    <Panel>
-                                                        <RadioButton GroupName="{Binding RadioGroupName}"
-                                                                     IsVisible="{Binding Question.IsSingleChoice}"
-                                                                     IsChecked="{Binding IsCorrect}"
-                                                                     VerticalAlignment="Center" />
-                                                        <CheckBox IsVisible="{Binding Question.IsMultipleChoice}"
-                                                                  IsChecked="{Binding IsCorrect}"
+                                    <Border Background="{StaticResource AppStripeBrush}"
+                                            CornerRadius="6"
+                                            Padding="12">
+                                        <StackPanel Spacing="8">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        IsVisible="{Binding IsChoiceQuestion}">
+                                                <TextBlock Text="Варианты"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AppPrimaryBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Button Classes="add-inline"
+                                                        ToolTip.Tip="Добавить вариант"
+                                                        ToolTip.ShowOnDisabled="True"
+                                                        Command="{Binding AddChoiceCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <PathIcon Data="{StaticResource AddIcon}"
+                                                                  Width="14"
+                                                                  Height="14"
                                                                   VerticalAlignment="Center" />
-                                                    </Panel>
-                                                    <Grid Grid.Column="1"
-                                                          ColumnDefinitions="*,3*"
-                                                          ColumnSpacing="8">
-                                                        <TextBox Text="{Binding Text}"
-                                                                 PlaceholderText="{Binding TextPlaceholder}"
-                                                                 AcceptsReturn="True"
-                                                                 TextWrapping="Wrap"
-                                                                 Grid.ColumnSpan="{Binding Question.TextColumnSpan}"
-                                                                 KeyDown="OnQuestionFieldKeyDown" />
-                                                        <TextBox Grid.Column="1"
-                                                                 Text="{Binding Match}"
-                                                                 PlaceholderText="Значение"
-                                                                 AcceptsReturn="True"
-                                                                 TextWrapping="Wrap"
-                                                                 IsVisible="{Binding Question.IsMatching}"
-                                                                 KeyDown="OnQuestionFieldKeyDown" />
-                                                    </Grid>
-                                                    <Button Grid.Column="2"
-                                                            ToolTip.Tip="Выше"
-                                                            Classes="icon"
-                                                            VerticalAlignment="Center"
-                                                            Command="{Binding Question.MoveChoiceUpCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <PathIcon Data="{StaticResource ArrowUpIcon}"
-                                                                  Width="16"
-                                                                  Height="16" />
-                                                    </Button>
-                                                    <Button Grid.Column="3"
-                                                            ToolTip.Tip="Ниже"
-                                                            Classes="icon"
-                                                            VerticalAlignment="Center"
-                                                            Command="{Binding Question.MoveChoiceDownCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <PathIcon Data="{StaticResource ArrowDownIcon}"
-                                                                  Width="16"
-                                                                  Height="16" />
-                                                    </Button>
-                                                    <Button Grid.Column="4"
-                                                            ToolTip.Tip="Удалить"
-                                                            Classes="icon"
-                                                            VerticalAlignment="Center"
-                                                            Command="{Binding Question.RemoveChoiceCommand}"
-                                                            CommandParameter="{Binding}">
-                                                        <PathIcon Data="{StaticResource DeleteIcon}"
-                                                                  Width="16"
-                                                                  Height="16" />
-                                                    </Button>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Text="Верный ответ"
-                                               IsVisible="{Binding IsOpenText}" />
-                                    <TextBox Text="{Binding AcceptedAnswer}"
-                                             IsVisible="{Binding IsOpenText}"
-                                             PlaceholderText="Верный ответ"
-                                             KeyDown="OnQuestionFieldKeyDown" />
+                                                        <TextBlock Text="Добавить"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        IsVisible="{Binding IsOrder}">
+                                                <TextBlock Text="Шаги"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AppPrimaryBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Button Classes="add-inline"
+                                                        ToolTip.Tip="Добавить шаг"
+                                                        ToolTip.ShowOnDisabled="True"
+                                                        Command="{Binding AddChoiceCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <PathIcon Data="{StaticResource AddIcon}"
+                                                                  Width="14"
+                                                                  Height="14"
+                                                                  VerticalAlignment="Center" />
+                                                        <TextBlock Text="Добавить"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        IsVisible="{Binding IsMatching}">
+                                                <TextBlock Text="Пары"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource AppPrimaryBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Button Classes="add-inline"
+                                                        ToolTip.Tip="Добавить пару"
+                                                        ToolTip.ShowOnDisabled="True"
+                                                        Command="{Binding AddChoiceCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <PathIcon Data="{StaticResource AddIcon}"
+                                                                  Width="14"
+                                                                  Height="14"
+                                                                  VerticalAlignment="Center" />
+                                                        <TextBlock Text="Добавить"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                            <ItemsControl ItemsSource="{Binding Choices}"
+                                                          IsVisible="{Binding HasChoices}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Spacing="8" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
+                                                        <Border Classes="choice-row"
+                                                                Classes.correct="{Binding IsMarkedCorrect}">
+                                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                                                                  ColumnSpacing="8">
+                                                                <Panel>
+                                                                    <RadioButton GroupName="{Binding RadioGroupName}"
+                                                                                 IsVisible="{Binding Question.IsSingleChoice}"
+                                                                                 IsChecked="{Binding IsCorrect}"
+                                                                                 VerticalAlignment="Center" />
+                                                                    <CheckBox IsVisible="{Binding Question.IsMultipleChoice}"
+                                                                              IsChecked="{Binding IsCorrect}"
+                                                                              VerticalAlignment="Center" />
+                                                                </Panel>
+                                                                <Grid Grid.Column="1"
+                                                                      ColumnDefinitions="*,3*"
+                                                                      ColumnSpacing="8">
+                                                                    <TextBox Text="{Binding Text}"
+                                                                             PlaceholderText="{Binding TextPlaceholder}"
+                                                                             AcceptsReturn="True"
+                                                                             TextWrapping="Wrap"
+                                                                             Grid.ColumnSpan="{Binding Question.TextColumnSpan}"
+                                                                             KeyDown="OnQuestionFieldKeyDown" />
+                                                                    <TextBox Grid.Column="1"
+                                                                             Text="{Binding Match}"
+                                                                             PlaceholderText="Значение"
+                                                                             AcceptsReturn="True"
+                                                                             TextWrapping="Wrap"
+                                                                             IsVisible="{Binding Question.IsMatching}"
+                                                                             KeyDown="OnQuestionFieldKeyDown" />
+                                                                </Grid>
+                                                                <Button Grid.Column="2"
+                                                                        ToolTip.Tip="Выше"
+                                                                        Classes="icon quiet"
+                                                                        VerticalAlignment="Center"
+                                                                        Command="{Binding Question.MoveChoiceUpCommand}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <PathIcon Data="{StaticResource ArrowUpIcon}"
+                                                                              Width="16"
+                                                                              Height="16" />
+                                                                </Button>
+                                                                <Button Grid.Column="3"
+                                                                        ToolTip.Tip="Ниже"
+                                                                        Classes="icon quiet"
+                                                                        VerticalAlignment="Center"
+                                                                        Command="{Binding Question.MoveChoiceDownCommand}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <PathIcon Data="{StaticResource ArrowDownIcon}"
+                                                                              Width="16"
+                                                                              Height="16" />
+                                                                </Button>
+                                                                <Button Grid.Column="4"
+                                                                        ToolTip.Tip="Удалить"
+                                                                        Classes="icon quiet"
+                                                                        VerticalAlignment="Center"
+                                                                        Command="{Binding Question.RemoveChoiceCommand}"
+                                                                        CommandParameter="{Binding}">
+                                                                    <PathIcon Data="{StaticResource DeleteIcon}"
+                                                                              Width="16"
+                                                                              Height="16" />
+                                                                </Button>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="Верный ответ"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AppPrimaryBrush}"
+                                                       IsVisible="{Binding IsOpenText}" />
+                                            <TextBox Text="{Binding AcceptedAnswer}"
+                                                     IsVisible="{Binding IsOpenText}"
+                                                     Background="White"
+                                                     PlaceholderText="Верный ответ"
+                                                     KeyDown="OnQuestionFieldKeyDown" />
+                                        </StackPanel>
+                                    </Border>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

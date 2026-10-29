@@ -35,7 +35,10 @@ public partial class ChoiceEditorViewModel : ViewModelBase
     public partial string Match { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMarkedCorrect))]
     public partial bool IsCorrect { get; set; }
+
+    public bool IsMarkedCorrect => IsCorrect && Question.IsChoiceQuestion;
 
     public static ChoiceEditorViewModel CreateNew(QuestionEditorViewModel question)
     {
@@ -56,6 +59,7 @@ public partial class ChoiceEditorViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(RadioGroupName));
         OnPropertyChanged(nameof(TextPlaceholder));
+        OnPropertyChanged(nameof(IsMarkedCorrect));
     }
 
     partial void OnTextChanged(string value) => Question.Editor.NotifyEdited();

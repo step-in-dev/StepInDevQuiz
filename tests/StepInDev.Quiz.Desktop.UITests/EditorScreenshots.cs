@@ -31,6 +31,19 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_MultipleChoiceQuiz()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.MultipleChoiceQuiz(
+                title: "Несколько верных",
+                prompt: "Отметьте все верные ответы"));
+        var window = ShowEditor(host);
+
+        Assert.That(host.Editor.Questions[0].IsMultipleChoice, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-multiple-choice"));
+    }
+
+    [AvaloniaTest]
     public void Editor_QuestionWithReadinessIssues()
     {
         using var host = new EditorTestHost(

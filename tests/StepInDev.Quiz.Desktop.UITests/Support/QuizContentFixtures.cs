@@ -28,6 +28,27 @@ internal static class QuizContentFixtures
             [new QuestionContent(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
     }
 
+    public static QuizContent MultipleChoiceQuiz(
+        string title = "Multiple choice quiz",
+        string prompt = "Pick all that apply")
+    {
+        var questionId = Guid.NewGuid();
+        var choices = new[]
+        {
+            new ChoiceContent(Guid.NewGuid(), "A", true),
+            new ChoiceContent(Guid.NewGuid(), "B", true),
+            new ChoiceContent(Guid.NewGuid(), "C", false),
+        };
+
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            [new QuestionContent(questionId, prompt, QuestionType.MultipleChoice, string.Empty, choices)]);
+    }
+
     public static QuizContent TwoQuestionsQuiz(
         string title = "Two questions",
         string firstPrompt = "First",

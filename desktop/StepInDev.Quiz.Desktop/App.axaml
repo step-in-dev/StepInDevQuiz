@@ -10,16 +10,18 @@
 
     <Application.Resources>
         <Color x:Key="AppCanvasColor">#E6EBF0</Color>
-        <Color x:Key="AppCardColor">#F7F9FB</Color>
-        <Color x:Key="AppStripeColor">#EEF2F6</Color>
+        <Color x:Key="AppCardColor">#FFFFFF</Color>
+        <Color x:Key="AppStripeColor">#F5F7FA</Color>
         <Color x:Key="AppPrimaryColor">#1D2A3A</Color>
         <Color x:Key="AppPrimaryHoverColor">#2A3A4E</Color>
         <Color x:Key="AppSuccessColor">#2E7D32</Color>
         <Color x:Key="AppSuccessHoverColor">#256628</Color>
-        <Color x:Key="AppAccentColor">#4BA3A2</Color>
-        <Color x:Key="AppSelectionColor">#C8E4E2</Color>
-        <Color x:Key="AppSelectionHoverColor">#D9EEEC</Color>
+        <Color x:Key="AppAccentColor">#2C7A7B</Color>
+        <Color x:Key="AppSelectionColor">#E3F1F0</Color>
+        <Color x:Key="AppHoverColor">#EEF1F5</Color>
+        <Color x:Key="AppPressedColor">#E2E7ED</Color>
         <Color x:Key="AppBorderColor">#B8C0CC</Color>
+        <Color x:Key="AppBorderSubtleColor">#DCE1E8</Color>
         <Color x:Key="AppErrorColor">#C62828</Color>
         <Color x:Key="AppIconDisabledForegroundColor">#6B7684</Color>
 
@@ -32,8 +34,10 @@
         <SolidColorBrush x:Key="AppSuccessHoverBrush" Color="{StaticResource AppSuccessHoverColor}" />
         <SolidColorBrush x:Key="AppAccentBrush" Color="{StaticResource AppAccentColor}" />
         <SolidColorBrush x:Key="AppSelectionBrush" Color="{StaticResource AppSelectionColor}" />
-        <SolidColorBrush x:Key="AppSelectionHoverBrush" Color="{StaticResource AppSelectionHoverColor}" />
+        <SolidColorBrush x:Key="AppHoverBrush" Color="{StaticResource AppHoverColor}" />
+        <SolidColorBrush x:Key="AppPressedBrush" Color="{StaticResource AppPressedColor}" />
         <SolidColorBrush x:Key="AppBorderBrush" Color="{StaticResource AppBorderColor}" />
+        <SolidColorBrush x:Key="AppBorderSubtleBrush" Color="{StaticResource AppBorderSubtleColor}" />
         <SolidColorBrush x:Key="AppErrorBrush" Color="{StaticResource AppErrorColor}" />
         <SolidColorBrush x:Key="AppIconDisabledForegroundBrush" Color="{StaticResource AppIconDisabledForegroundColor}" />
         <SolidColorBrush x:Key="AppWarningBrush" Color="#C47A1A" />
@@ -66,7 +70,11 @@
     </Application.Resources>
 
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#2C7A7B" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <Style Selector="Button">
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -143,11 +151,11 @@
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="Button.icon:disabled">
@@ -178,11 +186,11 @@
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="ToggleButton.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="ToggleButton.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         </Style>
         <Style Selector="ToggleButton.icon:checked /template/ ContentPresenter#PART_ContentPresenter">
@@ -217,12 +225,12 @@
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         </Style>
         <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         </Style>
         <Style Selector="Button.tab:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         </Style>
@@ -253,7 +261,7 @@
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Border.attempt-row.expandable:pointerover">
-            <Setter Property="Background" Value="{StaticResource AppSelectionHoverBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
         </Style>
         <Style Selector="Border.save-status">
             <Setter Property="Opacity" Value="1" />
