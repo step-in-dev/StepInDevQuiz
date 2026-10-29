@@ -516,8 +516,8 @@
                                                         Command="{Binding AddChoiceCommand}">
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <PathIcon Data="{StaticResource AddIcon}"
-                                                                  Width="14"
-                                                                  Height="14"
+                                                                  Width="16"
+                                                                  Height="16"
                                                                   VerticalAlignment="Center" />
                                                         <TextBlock Text="Добавить"
                                                                    VerticalAlignment="Center" />
@@ -537,8 +537,8 @@
                                                         Command="{Binding AddChoiceCommand}">
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <PathIcon Data="{StaticResource AddIcon}"
-                                                                  Width="14"
-                                                                  Height="14"
+                                                                  Width="16"
+                                                                  Height="16"
                                                                   VerticalAlignment="Center" />
                                                         <TextBlock Text="Добавить"
                                                                    VerticalAlignment="Center" />
@@ -558,8 +558,8 @@
                                                         Command="{Binding AddChoiceCommand}">
                                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                                         <PathIcon Data="{StaticResource AddIcon}"
-                                                                  Width="14"
-                                                                  Height="14"
+                                                                  Width="16"
+                                                                  Height="16"
                                                                   VerticalAlignment="Center" />
                                                         <TextBlock Text="Добавить"
                                                                    VerticalAlignment="Center" />
