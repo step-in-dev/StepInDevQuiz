@@ -150,6 +150,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public event EventHandler<QuestionEditorViewModel>? QuestionMoved;
 
+    public event EventHandler<QuestionEditorViewModel>? QuestionRestored;
+
     partial void OnTitleChanged(string value)
     {
         TitleChanged?.Invoke(this, EventArgs.Empty);
@@ -298,7 +300,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         EnsureQuestionsTabSelected();
-        ApplyContent(previous);
+        ApplyHistoryContent(previous);
         RefreshHistoryCommands();
     }
 
@@ -325,12 +327,24 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         EnsureQuestionsTabSelected();
-        ApplyContent(next);
+        ApplyHistoryContent(next);
         RefreshHistoryCommands();
     }
 
     private bool CanRedo() =>
         _history.CanRedo && QuizEditHistory.SameEditableContent(ToContent(), _history.Tip);
+
+    private void ApplyHistoryContent(QuizContent content)
+    {
+        var previousIds = Questions.Select(q => q.Id).ToHashSet();
+        ApplyContent(content);
+        var restored = Questions.FirstOrDefault(q => !previousIds.Contains(q.Id));
+        if (restored is not null)
+        {
+            FlashQuestion(restored);
+            QuestionRestored?.Invoke(this, restored);
+        }
+    }
 
     private void ApplyContent(QuizContent content)
     {
@@ -428,13 +442,17 @@ public partial class QuizEditorViewModel : ViewModelBase
     [RelayCommand]
     private void RemoveQuestion(QuestionEditorViewModel? question)
     {
-        if (question is not null)
+        if (question is null)
         {
-            Questions.Remove(question);
-            RefreshDisplayNumbers();
-            NotifyQuestionAddabilityChanged();
-            NotifyEdited();
+            return;
         }
+
+        var number = question.DisplayNumber;
+        Questions.Remove(question);
+        RefreshDisplayNumbers();
+        NotifyQuestionAddabilityChanged();
+        NotifyEdited();
+        _workspace.NotifySuccess($"Вопрос {number} удалён — Ctrl+Z, чтобы отменить");
     }
 
     private void NotifyQuestionAddabilityChanged()

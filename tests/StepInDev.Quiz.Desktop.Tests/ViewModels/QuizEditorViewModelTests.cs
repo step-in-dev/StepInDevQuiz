@@ -442,6 +442,74 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void RemoveQuestion_NotifiesWithUndoHint()
+    {
+        var content = new QuizContent(
+            Guid.NewGuid(),
+            "Two questions",
+            "AAAA2B",
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            [
+                QuizContentFixtures.SingleChoiceQuestion("First"),
+                QuizContentFixtures.SingleChoiceQuestion("Second"),
+            ]);
+        using var host = new EditorTestHost(content);
+
+        host.Editor.RemoveQuestionCommand.Execute(host.Editor.Questions[1]);
+
+        Assert.That(
+            host.Notifier.Successes.Single(),
+            Is.EqualTo("Вопрос 2 удалён — Ctrl+Z, чтобы отменить"));
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Undo_AfterRemoveQuestion_FlashesRestoredQuestion()
+    {
+        var firstContent = QuizContentFixtures.SingleChoiceQuestion("First");
+        var secondContent = QuizContentFixtures.SingleChoiceQuestion("Second");
+        var content = new QuizContent(
+            Guid.NewGuid(),
+            "Two questions",
+            "AAAA2B",
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
+            [firstContent, secondContent]);
+        using var host = new EditorTestHost(content);
+        QuestionEditorViewModel? restored = null;
+        host.Editor.QuestionRestored += (_, question) => restored = question;
+
+        host.Editor.RemoveQuestionCommand.Execute(host.Editor.Questions[1]);
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+        var restoredQuestion = host.Editor.Questions.Single(q => q.Id == secondContent.Id);
+        Assert.That(restored, Is.SameAs(restoredQuestion));
+        Assert.That(restoredQuestion.IsJustMoved, Is.True);
+        Assert.That(
+            host.Editor.Questions.Where(q => q.IsJustMoved),
+            Is.EqualTo([restoredQuestion]));
+    }
+
+    [Test]
+    public void Undo_TitleChange_DoesNotFlashAnyQuestion()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Original"));
+        var restoredCount = 0;
+        host.Editor.QuestionRestored += (_, _) => restoredCount++;
+
+        host.Editor.Title = "Changed";
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Title, Is.EqualTo("Original"));
+        Assert.That(restoredCount, Is.EqualTo(0));
+        Assert.That(host.Editor.Questions.All(q => !q.IsJustMoved), Is.True);
+    }
+
+    [Test]
     public async Task SaveQuietAsync_Failure_SetsFailedAndToastsOncePerRun()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());

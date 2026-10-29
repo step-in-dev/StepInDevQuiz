@@ -377,8 +377,7 @@
                                                 </Button>
                                                 <Button ToolTip.Tip="Удалить"
                                                         Classes="icon"
-                                                        Command="{Binding Editor.RemoveQuestionCommand}"
-                                                        CommandParameter="{Binding}">
+                                                        Click="OnRemoveQuestionClick">
                                                     <PathIcon Data="{StaticResource DismissIcon}"
                                                               Width="16"
                                                               Height="16" />

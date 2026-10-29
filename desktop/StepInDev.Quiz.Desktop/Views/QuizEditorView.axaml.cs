@@ -12,9 +12,15 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizEditorView : UserControl
 {
+    private static readonly TimeSpan FadeOutDuration = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(150);
+    private const int FadeSteps = 6;
+    private const int CollapseSteps = 8;
+
     private QuizEditorViewModel? _subscribedEditor;
     private QuestionEditorViewModel? _imageDragOverQuestion;
     private bool _pastingTextFallback;
+    private readonly HashSet<QuestionEditorViewModel> _removingQuestions = [];
 
     public QuizEditorView()
     {
@@ -198,6 +204,83 @@ public partial class QuizEditorView : UserControl
         return PromptPaste.TryGetImagePath(e.DataTransfer.TryGetFiles());
     }
 
+    private async void OnRemoveQuestionClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: QuestionEditorViewModel question }
+            || DataContext is not QuizEditorViewModel editor
+            || !_removingQuestions.Add(question))
+        {
+            return;
+        }
+
+        e.Handled = true;
+
+        var container = QuestionsList.ContainerFromItem(question) as Control;
+        var card = container is null ? null : FindQuestionCard(container);
+
+        try
+        {
+            if (card is not null && container is not null)
+            {
+                card.IsHitTestVisible = false;
+                QuestionsList.UpdateLayout();
+                var height = Math.Max(container.Bounds.Height, 1);
+
+                await FadeOutAsync(card);
+                await CollapseAsync(container, height);
+            }
+
+            editor.RemoveQuestionCommand.Execute(question);
+        }
+        finally
+        {
+            ResetRemovalVisuals(card, container);
+            _removingQuestions.Remove(question);
+            Focus();
+        }
+    }
+
+    private static async Task FadeOutAsync(Control card)
+    {
+        var stepDelay = FadeOutDuration / FadeSteps;
+        for (var step = 1; step <= FadeSteps; step++)
+        {
+            card.Opacity = 1.0 - (step / (double)FadeSteps);
+            await Task.Delay(stepDelay);
+        }
+    }
+
+    private static async Task CollapseAsync(Control container, double height)
+    {
+        container.ClipToBounds = true;
+        var stepDelay = CollapseDuration / CollapseSteps;
+        for (var step = 1; step <= CollapseSteps; step++)
+        {
+            // Ease-out cubic: 1 - (1-t)^3
+            var t = step / (double)CollapseSteps;
+            var eased = 1.0 - Math.Pow(1.0 - t, 3);
+            container.MaxHeight = height * (1.0 - eased);
+            await Task.Delay(stepDelay);
+        }
+
+        container.MaxHeight = 0;
+    }
+
+    private static void ResetRemovalVisuals(Border? card, Control? container)
+    {
+        if (card is not null)
+        {
+            card.ClearValue(OpacityProperty);
+            card.ClearValue(IsHitTestVisibleProperty);
+        }
+
+        if (container is not null)
+        {
+            container.ClearValue(MaxHeightProperty);
+            container.ClearValue(ClipToBoundsProperty);
+        }
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_imageDragOverQuestion is not null)
@@ -206,10 +289,13 @@ public partial class QuizEditorView : UserControl
             _imageDragOverQuestion = null;
         }
 
+        _removingQuestions.Clear();
+
         if (_subscribedEditor is not null)
         {
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;
             _subscribedEditor.QuestionMoved -= OnQuestionMoved;
+            _subscribedEditor.QuestionRestored -= OnQuestionRestored;
             _subscribedEditor = null;
         }
 
@@ -218,6 +304,7 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor = editor;
             editor.QuestionAdded += OnQuestionAdded;
             editor.QuestionMoved += OnQuestionMoved;
+            editor.QuestionRestored += OnQuestionRestored;
         }
     }
 
@@ -227,7 +314,13 @@ public partial class QuizEditorView : UserControl
         Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: true), DispatcherPriority.Loaded);
     }
 
-    private void OnQuestionMoved(object? sender, QuestionEditorViewModel question)
+    private void OnQuestionMoved(object? sender, QuestionEditorViewModel question) =>
+        RevealQuestionAfterLayout(question);
+
+    private void OnQuestionRestored(object? sender, QuestionEditorViewModel question) =>
+        RevealQuestionAfterLayout(question);
+
+    private void RevealQuestionAfterLayout(QuestionEditorViewModel question)
     {
         // Settle before the first paint — a Loaded post would run after the reordered list
         // is already laid out and painted at the old scroll offset.
