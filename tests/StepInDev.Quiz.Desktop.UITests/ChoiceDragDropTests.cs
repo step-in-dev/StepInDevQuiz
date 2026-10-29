@@ -36,7 +36,7 @@ public sealed class ChoiceDragDropTests
         var choicesList = QuestionListHelpers.FindChoicesList(dropHost);
         Assert.That(choicesList.IsHitTestVisible, Is.True);
 
-        // Mirrors QuizEditorView.SuppressChoiceListHitTesting during an active choice drag:
+        // Mirrors ChoiceReorderInteraction hit-test suppress during an active choice drag:
         // Avalonia GetTarget only accepts the first Interactive if it has AllowDrop.
         choicesList.IsHitTestVisible = false;
         Dispatcher.UIThread.RunJobs();
