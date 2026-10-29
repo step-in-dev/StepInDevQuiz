@@ -23,6 +23,8 @@ internal sealed class EditorTestHost : IDisposable
 
         Shell = new MainViewModel();
         Shell.AttachServicesForTests(_provider);
+        Notifier = new RecordingUserNotifier();
+        Shell.Notifier = Notifier;
 
         Workspace = new QuizWorkspaceViewModel(Shell);
         Editor = new QuizEditorViewModel(Shell, Workspace, content);
@@ -34,6 +36,8 @@ internal sealed class EditorTestHost : IDisposable
     public QuizContent Seed { get; }
 
     public MainViewModel Shell { get; }
+
+    public RecordingUserNotifier Notifier { get; }
 
     public QuizWorkspaceViewModel Workspace { get; }
 

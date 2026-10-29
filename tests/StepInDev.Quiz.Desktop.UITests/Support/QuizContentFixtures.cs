@@ -27,4 +27,34 @@ internal static class QuizContentFixtures
             CreatedAt,
             [new QuestionContent(questionId, prompt, QuestionType.SingleChoice, string.Empty, choices)]);
     }
+
+    public static QuizContent TwoQuestionsQuiz(
+        string title = "Two questions",
+        string firstPrompt = "First",
+        string secondPrompt = "Second")
+    {
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            [
+                SingleChoiceQuestion(firstPrompt),
+                SingleChoiceQuestion(secondPrompt),
+            ]);
+    }
+
+    public static QuestionContent SingleChoiceQuestion(string prompt)
+    {
+        return new QuestionContent(
+            Guid.NewGuid(),
+            prompt,
+            QuestionType.SingleChoice,
+            string.Empty,
+            [
+                new ChoiceContent(Guid.NewGuid(), "A", true),
+                new ChoiceContent(Guid.NewGuid(), "B", false),
+            ]);
+    }
 }

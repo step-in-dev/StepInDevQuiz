@@ -448,7 +448,11 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         var number = question.DisplayNumber;
-        Questions.Remove(question);
+        if (!Questions.Remove(question))
+        {
+            return;
+        }
+
         RefreshDisplayNumbers();
         NotifyQuestionAddabilityChanged();
         NotifyEdited();

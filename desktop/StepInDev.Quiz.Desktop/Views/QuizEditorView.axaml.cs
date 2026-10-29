@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -21,6 +22,7 @@ public partial class QuizEditorView : UserControl
     private QuestionEditorViewModel? _imageDragOverQuestion;
     private bool _pastingTextFallback;
     private readonly HashSet<QuestionEditorViewModel> _removingQuestions = [];
+    private CancellationTokenSource? _removalCts;
 
     public QuizEditorView()
     {
@@ -215,8 +217,18 @@ public partial class QuizEditorView : UserControl
 
         e.Handled = true;
 
+        var cts = new CancellationTokenSource();
+        var previousCts = _removalCts;
+        _removalCts = cts;
+        // Owner disposes; only cancel so an in-flight handler can finish its finally.
+        if (previousCts is not null)
+        {
+            await previousCts.CancelAsync();
+        }
+
         var container = QuestionsList.ContainerFromItem(question) as Control;
         var card = container is null ? null : FindQuestionCard(container);
+        var removed = false;
 
         try
         {
@@ -226,41 +238,67 @@ public partial class QuizEditorView : UserControl
                 QuestionsList.UpdateLayout();
                 var height = Math.Max(container.Bounds.Height, 1);
 
-                await FadeOutAsync(card);
-                await CollapseAsync(container, height);
+                await FadeOutAsync(card, cts.Token);
+                await CollapseAsync(container, height, cts.Token);
+            }
+
+            if (cts.IsCancellationRequested
+                || !ReferenceEquals(DataContext, editor)
+                || !editor.Questions.Contains(question))
+            {
+                return;
             }
 
             editor.RemoveQuestionCommand.Execute(question);
+            removed = !editor.Questions.Contains(question);
+        }
+        catch (OperationCanceledException)
+        {
+            // Undo, list rebuild, or editor swap cancelled the in-flight delete.
         }
         finally
         {
+            if (ReferenceEquals(_removalCts, cts))
+            {
+                _removalCts = null;
+            }
+
+            cts.Dispose();
             ResetRemovalVisuals(card, container);
             _removingQuestions.Remove(question);
-            Focus();
+            if (removed || ReferenceEquals(DataContext, editor))
+            {
+                Focus();
+            }
         }
     }
 
-    private static async Task FadeOutAsync(Control card)
+    private static async Task FadeOutAsync(Control card, CancellationToken cancellationToken)
     {
         var stepDelay = FadeOutDuration / FadeSteps;
         for (var step = 1; step <= FadeSteps; step++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             card.Opacity = 1.0 - (step / (double)FadeSteps);
-            await Task.Delay(stepDelay);
+            await Task.Delay(stepDelay, cancellationToken);
         }
     }
 
-    private static async Task CollapseAsync(Control container, double height)
+    private static async Task CollapseAsync(
+        Control container,
+        double height,
+        CancellationToken cancellationToken)
     {
         container.ClipToBounds = true;
         var stepDelay = CollapseDuration / CollapseSteps;
         for (var step = 1; step <= CollapseSteps; step++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Ease-out cubic: 1 - (1-t)^3
             var t = step / (double)CollapseSteps;
             var eased = 1.0 - Math.Pow(1.0 - t, 3);
             container.MaxHeight = height * (1.0 - eased);
-            await Task.Delay(stepDelay);
+            await Task.Delay(stepDelay, cancellationToken);
         }
 
         container.MaxHeight = 0;
@@ -281,6 +319,16 @@ public partial class QuizEditorView : UserControl
         }
     }
 
+    private void CancelInFlightRemoval()
+    {
+        if (_removalCts is { } cts)
+        {
+            _ = cts.CancelAsync();
+        }
+
+        _removingQuestions.Clear();
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_imageDragOverQuestion is not null)
@@ -289,13 +337,14 @@ public partial class QuizEditorView : UserControl
             _imageDragOverQuestion = null;
         }
 
-        _removingQuestions.Clear();
+        CancelInFlightRemoval();
 
         if (_subscribedEditor is not null)
         {
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;
             _subscribedEditor.QuestionMoved -= OnQuestionMoved;
             _subscribedEditor.QuestionRestored -= OnQuestionRestored;
+            _subscribedEditor.Questions.CollectionChanged -= OnQuestionsCollectionChanged;
             _subscribedEditor = null;
         }
 
@@ -305,6 +354,30 @@ public partial class QuizEditorView : UserControl
             editor.QuestionAdded += OnQuestionAdded;
             editor.QuestionMoved += OnQuestionMoved;
             editor.QuestionRestored += OnQuestionRestored;
+            editor.Questions.CollectionChanged += OnQuestionsCollectionChanged;
+        }
+    }
+
+    private void OnQuestionsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            CancelInFlightRemoval();
+            return;
+        }
+
+        if (e.OldItems is null || _removingQuestions.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var item in e.OldItems)
+        {
+            if (item is QuestionEditorViewModel question && _removingQuestions.Contains(question))
+            {
+                CancelInFlightRemoval();
+                return;
+            }
         }
     }
 

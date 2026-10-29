@@ -4,11 +4,9 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests;
 
@@ -18,12 +16,12 @@ public sealed class QuestionRemoveAnimationTests
     [AvaloniaTest]
     public void DeleteClick_RemovesQuestionAfterAnimationAndResetsContainer()
     {
-        using var host = new EditorTestHost(TwoQuestionsQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.TwoQuestionsQuiz());
         var (editor, questionsList, _) = ShowEditor(host);
-        var firstCard = FindQuestionCard(questionsList, index: 0);
+        var firstCard = QuestionListHelpers.FindQuestionCard(questionsList, index: 0);
         Assert.That(firstCard.Bounds.Height, Is.GreaterThan(0));
 
-        var deleteButton = FindQuestionDeleteButton(questionsList, index: 0);
+        var deleteButton = QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0);
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2), "Question stays until the animation finishes");
@@ -34,7 +32,7 @@ public sealed class QuestionRemoveAnimationTests
 
         var remainingContainer = questionsList.ContainerFromIndex(0);
         Assert.That(remainingContainer, Is.Not.Null);
-        var remainingCard = FindQuestionCard(questionsList, index: 0);
+        var remainingCard = QuestionListHelpers.FindQuestionCard(questionsList, index: 0);
         Assert.That(remainingCard.Opacity, Is.EqualTo(1.0));
         Assert.That(
             double.IsPositiveInfinity(remainingContainer!.MaxHeight),
@@ -47,10 +45,10 @@ public sealed class QuestionRemoveAnimationTests
     [AvaloniaTest]
     public void DeleteClick_WhileAnimating_DoesNotRemoveTwice()
     {
-        using var host = new EditorTestHost(TwoQuestionsQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.TwoQuestionsQuiz());
         var (_, questionsList, _) = ShowEditor(host);
 
-        var deleteButton = FindQuestionDeleteButton(questionsList, index: 0);
+        var deleteButton = QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0);
         deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         UiPump.For(TimeSpan.FromMilliseconds(40));
@@ -64,11 +62,11 @@ public sealed class QuestionRemoveAnimationTests
     [AvaloniaTest]
     public void CtrlZ_AfterDelete_RestoresAndRevealsQuestion()
     {
-        using var host = new EditorTestHost(TwoQuestionsQuiz());
+        using var host = new EditorTestHost(QuizContentFixtures.TwoQuestionsQuiz());
         var (_, questionsList, window) = ShowEditor(host);
         var removedId = host.Editor.Questions[0].Id;
 
-        FindQuestionDeleteButton(questionsList, index: 0)
+        QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         UiPump.Until(() => host.Editor.Questions.Count == 1, TimeSpan.FromSeconds(2));
 
@@ -78,7 +76,59 @@ public sealed class QuestionRemoveAnimationTests
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
         var restored = host.Editor.Questions.Single(q => q.Id == removedId);
         Assert.That(restored.IsJustMoved, Is.True);
-        AssertCardJustMoved(questionsList, index: 0);
+        Assert.That(
+            QuestionListHelpers.FindQuestionCard(questionsList, index: 0).Classes,
+            Does.Contain("justMoved"));
+    }
+
+    [AvaloniaTest]
+    public void Undo_WhileDeleteAnimating_CancelsRemoval()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.TwoQuestionsQuiz(title: "Original"));
+        var (_, questionsList, _) = ShowEditor(host);
+        host.Editor.Title = "Changed";
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Notifier.Clear();
+
+        QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+
+        host.Editor.UndoCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        UiPump.For(TimeSpan.FromMilliseconds(400));
+
+        Assert.That(host.Editor.Title, Is.EqualTo("Original"));
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+        Assert.That(host.Notifier.Successes, Is.Empty);
+        Assert.That(
+            QuestionListHelpers.FindQuestionCard(questionsList, index: 0).Opacity,
+            Is.EqualTo(1.0));
+    }
+
+    [AvaloniaTest]
+    public void DataContextSwap_WhileDeleteAnimating_DoesNotRemoveFromOldEditor()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.TwoQuestionsQuiz());
+        var (editorView, questionsList, _) = ShowEditor(host);
+        var oldEditor = host.Editor;
+        host.Notifier.Clear();
+
+        QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(oldEditor.Questions, Has.Count.EqualTo(2));
+
+        var replacement = new QuizEditorViewModel(host.Shell, host.Workspace, host.Seed);
+        editorView.DataContext = replacement;
+        Dispatcher.UIThread.RunJobs();
+        UiPump.For(TimeSpan.FromMilliseconds(400));
+
+        Assert.That(oldEditor.Questions, Has.Count.EqualTo(2));
+        Assert.That(host.Notifier.Successes, Is.Empty);
+        replacement.Detach();
     }
 
     private static (QuizEditorView Editor, ItemsControl QuestionsList, Window Window) ShowEditor(
@@ -98,63 +148,5 @@ public sealed class QuestionRemoveAnimationTests
             ?? throw new AssertionException("QuestionsList should be present");
 
         return (editor, questionsList, window);
-    }
-
-    private static Button FindQuestionDeleteButton(ItemsControl questionsList, int index)
-    {
-        var card = FindQuestionCard(questionsList, index);
-        var deleteButton = card.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(button => Equals(ToolTip.GetTip(button), "Удалить"));
-        Assert.That(deleteButton, Is.Not.Null, "Question delete button should be present");
-        return deleteButton!;
-    }
-
-    private static Border FindQuestionCard(ItemsControl questionsList, int index)
-    {
-        var container = questionsList.ContainerFromIndex(index);
-        Assert.That(container, Is.Not.Null, "Question container should be materialized");
-
-        var card = container!.GetVisualDescendants()
-            .OfType<Border>()
-            .FirstOrDefault(border => border.Classes.Contains("question-card"));
-        Assert.That(card, Is.Not.Null, "Question card should be present");
-        return card!;
-    }
-
-    private static void AssertCardJustMoved(ItemsControl questionsList, int index)
-    {
-        var card = FindQuestionCard(questionsList, index);
-        Assert.That(
-            card.Classes,
-            Does.Contain("justMoved"),
-            "Restored question card should show the justMoved highlight class");
-    }
-
-    private static QuizContent TwoQuestionsQuiz()
-    {
-        return new QuizContent(
-            Guid.NewGuid(),
-            "Two questions",
-            "AAAA2B",
-            QuizContentFixtures.CreatedAt,
-            QuizContentFixtures.CreatedAt,
-            [
-                SingleChoiceQuestion("First"),
-                SingleChoiceQuestion("Second"),
-            ]);
-    }
-
-    private static QuestionContent SingleChoiceQuestion(string prompt)
-    {
-        return new QuestionContent(
-            Guid.NewGuid(),
-            prompt,
-            QuestionType.SingleChoice,
-            string.Empty,
-            [
-                new ChoiceContent(Guid.NewGuid(), "A", true),
-                new ChoiceContent(Guid.NewGuid(), "B", false),
-            ]);
     }
 }

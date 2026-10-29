@@ -465,6 +465,24 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public async Task RemoveQuestion_WhenNotInList_DoesNotToastOrMarkEdited()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var orphan = host.Editor.Questions[0];
+        host.Editor.RemoveQuestionCommand.Execute(orphan);
+        host.Notifier.Clear();
+        await host.Editor.SaveQuietAsync();
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.Questions, Is.Empty);
+
+        host.Editor.RemoveQuestionCommand.Execute(orphan);
+
+        Assert.That(host.Notifier.Successes, Is.Empty);
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.Questions, Is.Empty);
+    }
+
+    [Test]
     public void Undo_AfterRemoveQuestion_FlashesRestoredQuestion()
     {
         var firstContent = QuizContentFixtures.SingleChoiceQuestion("First");

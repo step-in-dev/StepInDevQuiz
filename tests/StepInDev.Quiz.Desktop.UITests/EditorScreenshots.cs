@@ -5,13 +5,11 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using SkiaSharp;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests;
 
@@ -85,10 +83,10 @@ public sealed class EditorScreenshots
     [AvaloniaTest]
     public void Editor_QuestionRemovalMidFade()
     {
-        using var host = new EditorTestHost(TwoQuestionsQuiz());
+        using var host = new EditorTestHost(RemovalScreenshotQuiz());
         var (window, questionsList) = ShowEditorWithList(host);
 
-        FindQuestionDeleteButton(questionsList, index: 0)
+        QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
         UiPump.For(TimeSpan.FromMilliseconds(60));
@@ -102,11 +100,11 @@ public sealed class EditorScreenshots
     [AvaloniaTest]
     public void Editor_QuestionRestoredAfterUndo()
     {
-        using var host = new EditorTestHost(TwoQuestionsQuiz());
+        using var host = new EditorTestHost(RemovalScreenshotQuiz());
         var (window, questionsList) = ShowEditorWithList(host);
         var removedId = host.Editor.Questions[0].Id;
 
-        FindQuestionDeleteButton(questionsList, index: 0)
+        QuestionListHelpers.FindQuestionDeleteButton(questionsList, index: 0)
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         UiPump.Until(() => host.Editor.Questions.Count == 1, TimeSpan.FromSeconds(2));
 
@@ -148,52 +146,11 @@ public sealed class EditorScreenshots
         return (window, questionsList);
     }
 
-    private static Button FindQuestionDeleteButton(ItemsControl questionsList, int index)
-    {
-        var container = questionsList.ContainerFromIndex(index);
-        Assert.That(container, Is.Not.Null);
-
-        var card = container!.GetVisualDescendants()
-            .OfType<Border>()
-            .FirstOrDefault(border => border.Classes.Contains("question-card"));
-        Assert.That(card, Is.Not.Null);
-
-        var deleteButton = card!.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(button => Equals(ToolTip.GetTip(button), "Удалить"));
-        Assert.That(deleteButton, Is.Not.Null);
-        return deleteButton!;
-    }
-
-    private static QuizContent TwoQuestionsQuiz()
-    {
-        return new QuizContent(
-            Guid.NewGuid(),
-            "Удаление вопроса",
-            "AAAA2B",
-            QuizContentFixtures.CreatedAt,
-            QuizContentFixtures.CreatedAt,
-            [
-                new QuestionContent(
-                    Guid.NewGuid(),
-                    "Первый вопрос — его удалят",
-                    QuestionType.SingleChoice,
-                    string.Empty,
-                    [
-                        new ChoiceContent(Guid.NewGuid(), "A", true),
-                        new ChoiceContent(Guid.NewGuid(), "B", false),
-                    ]),
-                new QuestionContent(
-                    Guid.NewGuid(),
-                    "Второй вопрос останется на месте",
-                    QuestionType.SingleChoice,
-                    string.Empty,
-                    [
-                        new ChoiceContent(Guid.NewGuid(), "A", true),
-                        new ChoiceContent(Guid.NewGuid(), "B", false),
-                    ]),
-            ]);
-    }
+    private static QuizContent RemovalScreenshotQuiz() =>
+        QuizContentFixtures.TwoQuestionsQuiz(
+            title: "Удаление вопроса",
+            firstPrompt: "Первый вопрос — его удалят",
+            secondPrompt: "Второй вопрос останется на месте");
 
     private static Bitmap CreateSolidPreviewBitmap(int width, int height)
     {
