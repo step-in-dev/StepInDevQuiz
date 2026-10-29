@@ -26,4 +26,13 @@ internal static class QuestionListHelpers
         Assert.That(card, Is.Not.Null, "Question card should be present");
         return card!;
     }
+
+    public static IReadOnlyList<Panel> FindChoiceSlots(ItemsControl questionsList, int questionIndex)
+    {
+        var card = FindQuestionCard(questionsList, questionIndex);
+        return card.GetVisualDescendants()
+            .OfType<Panel>()
+            .Where(panel => panel.Classes.Contains("choice-slot"))
+            .ToList();
+    }
 }

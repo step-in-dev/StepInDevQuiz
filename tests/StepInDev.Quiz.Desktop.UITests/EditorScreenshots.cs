@@ -31,6 +31,32 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_ChoiceDragDropIndicator()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Порядок вариантов", prompt: "Перетащите вариант"));
+        host.Editor.Questions[0].AddChoiceCommand.Execute(null);
+        host.Editor.Questions[0].Choices[2].Text = "C";
+        var (window, questionsList) = ShowEditorWithList(host);
+
+        var slots = QuestionListHelpers.FindChoiceSlots(questionsList, questionIndex: 0);
+        Assert.That(slots, Has.Count.EqualTo(3));
+
+        var sourceRow = slots[0].Children.OfType<Border>()
+            .First(border => border.Classes.Contains("choice-row"));
+        sourceRow.Classes.Add("dragging");
+        slots[1].Classes.Set("dropBelow", true);
+        var belowIndicator = slots[1].Children.OfType<Border>()
+            .First(border => border.Classes.Contains("below"));
+        belowIndicator.IsVisible = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(sourceRow.Opacity, Is.EqualTo(0.5).Within(0.01));
+        Assert.That(belowIndicator.IsVisible, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-choice-drag-indicator"));
+    }
+
+    [AvaloniaTest]
     public void Editor_MultipleChoiceQuiz()
     {
         using var host = new EditorTestHost(

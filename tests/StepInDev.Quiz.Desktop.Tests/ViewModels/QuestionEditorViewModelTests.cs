@@ -232,6 +232,83 @@ public sealed class QuestionEditorViewModelTests
     }
 
     [Test]
+    public void MoveChoice_FirstToLast_ReordersAndMarksDirty()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.AddChoiceCommand.Execute(null);
+        question.Choices[2].Text = "C";
+        Assert.That(host.Editor.IsDirty, Is.True);
+        // Re-check dirty after a successful move (already dirty from AddChoice — order is the proof).
+        var first = question.Choices[0];
+
+        question.MoveChoice(first, question.Choices.Count);
+
+        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["B", "C", "A"]));
+        Assert.That(host.Editor.IsDirty, Is.True);
+    }
+
+    [Test]
+    public void MoveChoice_LastToFirst_Reorders()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.AddChoiceCommand.Execute(null);
+        question.Choices[2].Text = "C";
+        var last = question.Choices[^1];
+
+        question.MoveChoice(last, 0);
+
+        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["C", "A", "B"]));
+    }
+
+    [Test]
+    public void MoveChoice_AdjacentSlot_IsNoOpAndDoesNotMarkDirty()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        Assert.That(host.Editor.IsDirty, Is.False);
+        var ids = question.Choices.Select(c => c.Id).ToArray();
+
+        question.MoveChoice(question.Choices[0], 1);
+        question.MoveChoice(question.Choices[1], 2);
+
+        Assert.That(question.Choices.Select(c => c.Id), Is.EqualTo(ids));
+        Assert.That(host.Editor.IsDirty, Is.False);
+    }
+
+    [Test]
+    public void MoveChoice_OutOfRange_ClampsToEnds()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.AddChoiceCommand.Execute(null);
+        question.Choices[2].Text = "C";
+
+        question.MoveChoice(question.Choices[0], 100);
+
+        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["B", "C", "A"]));
+
+        question.MoveChoice(question.Choices[^1], -5);
+
+        Assert.That(question.Choices.Select(c => c.Text), Is.EqualTo(["A", "B", "C"]));
+    }
+
+    [Test]
+    public void MoveChoice_ChoiceFromOtherQuestion_IsIgnored()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var first = host.Editor.Questions[0];
+        host.Editor.AddQuestionCommand.Execute(null);
+        var foreign = host.Editor.Questions[1].Choices[0];
+        var ids = first.Choices.Select(c => c.Id).ToArray();
+
+        first.MoveChoice(foreign, 0);
+
+        Assert.That(first.Choices.Select(c => c.Id), Is.EqualTo(ids));
+    }
+
+    [Test]
     public void ImageId_RoundTripsThroughToContentAndClipboard()
     {
         var imageId = new string('a', 64);

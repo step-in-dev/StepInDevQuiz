@@ -17,12 +17,23 @@ public partial class QuizEditorView : UserControl
     private static readonly TimeSpan CollapseDuration = TimeSpan.FromMilliseconds(150);
     private const int FadeSteps = 6;
     private const int CollapseSteps = 8;
+    private const double ChoiceDragThreshold = 4;
+
+    private static readonly DataFormat<string> ChoiceIdFormat =
+        DataFormat.CreateStringApplicationFormat("x-stepindev-choice-id");
 
     private QuizEditorViewModel? _subscribedEditor;
     private QuestionEditorViewModel? _imageDragOverQuestion;
     private bool _pastingTextFallback;
     private readonly HashSet<QuestionEditorViewModel> _removingQuestions = [];
     private CancellationTokenSource? _removalCts;
+
+    private Point? _choiceDragStart;
+    private ChoiceEditorViewModel? _choiceDragCandidate;
+    private PointerPressedEventArgs? _choiceDragPress;
+    private ChoiceEditorViewModel? _activeDragChoice;
+    private Border? _draggingChoiceRow;
+    private Panel? _dropIndicatorSlot;
 
     public QuizEditorView()
     {
@@ -114,6 +125,201 @@ public partial class QuizEditorView : UserControl
             _pastingTextFallback = false;
         }
     }
+
+    private void OnChoiceHandlePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control handle
+            || handle.DataContext is not ChoiceEditorViewModel choice
+            || !e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        _choiceDragStart = e.GetPosition(handle);
+        _choiceDragCandidate = choice;
+        _choiceDragPress = e;
+    }
+
+    private async void OnChoiceHandlePointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_choiceDragStart is null
+            || _choiceDragCandidate is null
+            || _choiceDragPress is null
+            || sender is not Control handle)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
+        {
+            ClearChoiceDragCandidate();
+            return;
+        }
+
+        var delta = e.GetPosition(handle) - _choiceDragStart.Value;
+        if (Math.Abs(delta.X) < ChoiceDragThreshold && Math.Abs(delta.Y) < ChoiceDragThreshold)
+        {
+            return;
+        }
+
+        var choice = _choiceDragCandidate;
+        var press = _choiceDragPress;
+        ClearChoiceDragCandidate();
+
+        var row = FindChoiceRow(handle);
+        if (row is not null)
+        {
+            row.Classes.Add("dragging");
+            _draggingChoiceRow = row;
+        }
+
+        _activeDragChoice = choice;
+        var transfer = new DataTransfer();
+        transfer.Add(DataTransferItem.Create(ChoiceIdFormat, choice.Id.ToString("N")));
+        try
+        {
+            await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
+        }
+        finally
+        {
+            EndChoiceDrag();
+        }
+    }
+
+    private void OnChoiceHandlePointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        ClearChoiceDragCandidate();
+
+    private void OnChoiceDragOver(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+
+        if (sender is not Border row
+            || row.Parent is not Panel slot
+            || row.DataContext is not ChoiceEditorViewModel target
+            || _activeDragChoice is null
+            || !ReferenceEquals(target.Question, _activeDragChoice.Question)
+            || !IsChoiceDrag(e.DataTransfer))
+        {
+            e.DragEffects = DragDropEffects.None;
+            ClearDropIndicator();
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Move;
+        var below = e.GetPosition(row).Y >= row.Bounds.Height / 2;
+        SetDropIndicator(slot, below);
+    }
+
+    private void OnChoiceDragLeave(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+
+        if (sender is not Border row || row.Parent is not Panel slot)
+        {
+            return;
+        }
+
+        var position = e.GetPosition(row);
+        if (position.X >= 0
+            && position.Y >= 0
+            && position.X <= row.Bounds.Width
+            && position.Y <= row.Bounds.Height)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_dropIndicatorSlot, slot))
+        {
+            ClearDropIndicator();
+        }
+    }
+
+    private void OnChoiceDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+
+        if (sender is not Border row
+            || row.DataContext is not ChoiceEditorViewModel target
+            || _activeDragChoice is null
+            || !ReferenceEquals(target.Question, _activeDragChoice.Question))
+        {
+            ClearDropIndicator();
+            return;
+        }
+
+        var below = e.GetPosition(row).Y >= row.Bounds.Height / 2;
+        var insertIndex = target.Question.Choices.IndexOf(target) + (below ? 1 : 0);
+        target.Question.MoveChoice(_activeDragChoice, insertIndex);
+        ClearDropIndicator();
+    }
+
+    private void ClearChoiceDragCandidate()
+    {
+        _choiceDragStart = null;
+        _choiceDragCandidate = null;
+        _choiceDragPress = null;
+    }
+
+    private void EndChoiceDrag()
+    {
+        _activeDragChoice = null;
+        if (_draggingChoiceRow is not null)
+        {
+            _draggingChoiceRow.Classes.Remove("dragging");
+            _draggingChoiceRow = null;
+        }
+
+        ClearDropIndicator();
+    }
+
+    private void SetDropIndicator(Panel slot, bool below)
+    {
+        if (!ReferenceEquals(_dropIndicatorSlot, slot))
+        {
+            ClearDropIndicator();
+            _dropIndicatorSlot = slot;
+        }
+
+        slot.Classes.Set("dropAbove", !below);
+        slot.Classes.Set("dropBelow", below);
+        ApplyDropIndicatorVisibility(slot, below);
+    }
+
+    private void ClearDropIndicator()
+    {
+        if (_dropIndicatorSlot is null)
+        {
+            return;
+        }
+
+        _dropIndicatorSlot.Classes.Set("dropAbove", false);
+        _dropIndicatorSlot.Classes.Set("dropBelow", false);
+        ApplyDropIndicatorVisibility(_dropIndicatorSlot, below: null);
+        _dropIndicatorSlot = null;
+    }
+
+    private static void ApplyDropIndicatorVisibility(Panel slot, bool? below)
+    {
+        foreach (var child in slot.Children.OfType<Border>())
+        {
+            if (child.Classes.Contains("above"))
+            {
+                child.IsVisible = below == false;
+            }
+            else if (child.Classes.Contains("below"))
+            {
+                child.IsVisible = below == true;
+            }
+        }
+    }
+
+    private static bool IsChoiceDrag(IDataTransfer? data) =>
+        data is not null && data.Contains(ChoiceIdFormat);
+
+    private static Border? FindChoiceRow(Visual from) =>
+        from.GetVisualAncestors()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("choice-row"));
 
     private void OnQuestionImageDragOver(object? sender, DragEventArgs e)
     {
@@ -337,6 +543,8 @@ public partial class QuizEditorView : UserControl
             _imageDragOverQuestion = null;
         }
 
+        ClearChoiceDragCandidate();
+        EndChoiceDrag();
         CancelInFlightRemoval();
 
         if (_subscribedEditor is not null)

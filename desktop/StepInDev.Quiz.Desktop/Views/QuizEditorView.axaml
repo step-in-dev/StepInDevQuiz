@@ -342,8 +342,42 @@
                                     <Style Selector="Border.choice-row.correct">
                                         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
                                     </Style>
+                                    <Style Selector="Border.choice-row.dragging">
+                                        <Setter Property="Opacity" Value="0.5" />
+                                    </Style>
                                     <Style Selector="Border.choice-row TextBox">
                                         <Setter Property="Background" Value="White" />
+                                    </Style>
+                                    <Style Selector="Border.choice-drag-handle">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="Padding" Value="2,4" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                    </Style>
+                                    <Style Selector="Border.choice-drag-handle PathIcon">
+                                        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+                                    </Style>
+                                    <Style Selector="Panel.choice-slot > Border.drop-indicator">
+                                        <Setter Property="Height" Value="2" />
+                                        <Setter Property="Background" Value="{StaticResource AppPrimaryBrush}" />
+                                        <Setter Property="CornerRadius" Value="1" />
+                                        <Setter Property="IsVisible" Value="False" />
+                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                        <Setter Property="ZIndex" Value="1" />
+                                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                    </Style>
+                                    <Style Selector="Panel.choice-slot > Border.drop-indicator.above">
+                                        <Setter Property="VerticalAlignment" Value="Top" />
+                                        <Setter Property="Margin" Value="0,-5,0,0" />
+                                    </Style>
+                                    <Style Selector="Panel.choice-slot > Border.drop-indicator.below">
+                                        <Setter Property="VerticalAlignment" Value="Bottom" />
+                                        <Setter Property="Margin" Value="0,0,0,-5" />
+                                    </Style>
+                                    <Style Selector="Panel.choice-slot.dropAbove > Border.drop-indicator.above">
+                                        <Setter Property="IsVisible" Value="True" />
+                                    </Style>
+                                    <Style Selector="Panel.choice-slot.dropBelow > Border.drop-indicator.below">
+                                        <Setter Property="IsVisible" Value="True" />
                                     </Style>
                                 </Border.Styles>
                                 <StackPanel Spacing="12">
@@ -536,68 +570,67 @@
                                                 </ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:ChoiceEditorViewModel">
-                                                        <Border Classes="choice-row"
-                                                                Classes.correct="{Binding IsMarkedCorrect}">
-                                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
-                                                                  ColumnSpacing="8">
-                                                                <Panel>
-                                                                    <RadioButton GroupName="{Binding RadioGroupName}"
-                                                                                 IsVisible="{Binding Question.IsSingleChoice}"
-                                                                                 IsChecked="{Binding IsCorrect}"
-                                                                                 VerticalAlignment="Center" />
-                                                                    <CheckBox IsVisible="{Binding Question.IsMultipleChoice}"
-                                                                              IsChecked="{Binding IsCorrect}"
-                                                                              VerticalAlignment="Center" />
-                                                                </Panel>
-                                                                <Grid Grid.Column="1"
-                                                                      ColumnDefinitions="*,3*"
+                                                        <Panel Classes="choice-slot">
+                                                            <Border Classes="drop-indicator above" />
+                                                            <Border Classes="drop-indicator below" />
+                                                            <Border Classes="choice-row"
+                                                                    Classes.correct="{Binding IsMarkedCorrect}"
+                                                                    DragDrop.AllowDrop="True"
+                                                                    DragDrop.DragEnter="OnChoiceDragOver"
+                                                                    DragDrop.DragOver="OnChoiceDragOver"
+                                                                    DragDrop.DragLeave="OnChoiceDragLeave"
+                                                                    DragDrop.Drop="OnChoiceDrop">
+                                                                <Grid ColumnDefinitions="Auto,Auto,*,Auto"
                                                                       ColumnSpacing="8">
-                                                                    <TextBox Text="{Binding Text}"
-                                                                             PlaceholderText="{Binding TextPlaceholder}"
-                                                                             AcceptsReturn="True"
-                                                                             TextWrapping="Wrap"
-                                                                             Grid.ColumnSpan="{Binding Question.TextColumnSpan}"
-                                                                             KeyDown="OnQuestionFieldKeyDown" />
-                                                                    <TextBox Grid.Column="1"
-                                                                             Text="{Binding Match}"
-                                                                             PlaceholderText="Значение"
-                                                                             AcceptsReturn="True"
-                                                                             TextWrapping="Wrap"
-                                                                             IsVisible="{Binding Question.IsMatching}"
-                                                                             KeyDown="OnQuestionFieldKeyDown" />
+                                                                    <Border Classes="choice-drag-handle"
+                                                                            ToolTip.Tip="Перетащите, чтобы изменить порядок"
+                                                                            VerticalAlignment="Center"
+                                                                            PointerPressed="OnChoiceHandlePointerPressed"
+                                                                            PointerMoved="OnChoiceHandlePointerMoved"
+                                                                            PointerReleased="OnChoiceHandlePointerReleased">
+                                                                        <PathIcon Data="{StaticResource ReorderIcon}"
+                                                                                  Width="16"
+                                                                                  Height="16" />
+                                                                    </Border>
+                                                                    <Panel Grid.Column="1">
+                                                                        <RadioButton GroupName="{Binding RadioGroupName}"
+                                                                                     IsVisible="{Binding Question.IsSingleChoice}"
+                                                                                     IsChecked="{Binding IsCorrect}"
+                                                                                     VerticalAlignment="Center" />
+                                                                        <CheckBox IsVisible="{Binding Question.IsMultipleChoice}"
+                                                                                  IsChecked="{Binding IsCorrect}"
+                                                                                  VerticalAlignment="Center" />
+                                                                    </Panel>
+                                                                    <Grid Grid.Column="2"
+                                                                          ColumnDefinitions="*,3*"
+                                                                          ColumnSpacing="8">
+                                                                        <TextBox Text="{Binding Text}"
+                                                                                 PlaceholderText="{Binding TextPlaceholder}"
+                                                                                 AcceptsReturn="True"
+                                                                                 TextWrapping="Wrap"
+                                                                                 Grid.ColumnSpan="{Binding Question.TextColumnSpan}"
+                                                                                 KeyDown="OnQuestionFieldKeyDown" />
+                                                                        <TextBox Grid.Column="1"
+                                                                                 Text="{Binding Match}"
+                                                                                 PlaceholderText="Значение"
+                                                                                 AcceptsReturn="True"
+                                                                                 TextWrapping="Wrap"
+                                                                                 IsVisible="{Binding Question.IsMatching}"
+                                                                                 KeyDown="OnQuestionFieldKeyDown" />
+                                                                    </Grid>
+                                                                    <Button Grid.Column="3"
+                                                                            ToolTip.Tip="Удалить"
+                                                                            Classes="icon quiet"
+                                                                            VerticalAlignment="Center"
+                                                                            Command="{Binding Question.RemoveChoiceCommand}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <PathIcon Data="{StaticResource DeleteIcon}"
+                                                                                  Width="16"
+                                                                                  Height="16" />
+                                                                    </Button>
                                                                 </Grid>
-                                                                <Button Grid.Column="2"
-                                                                        ToolTip.Tip="Выше"
-                                                                        Classes="icon quiet"
-                                                                        VerticalAlignment="Center"
-                                                                        Command="{Binding Question.MoveChoiceUpCommand}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <PathIcon Data="{StaticResource ArrowUpIcon}"
-                                                                              Width="16"
-                                                                              Height="16" />
-                                                                </Button>
-                                                                <Button Grid.Column="3"
-                                                                        ToolTip.Tip="Ниже"
-                                                                        Classes="icon quiet"
-                                                                        VerticalAlignment="Center"
-                                                                        Command="{Binding Question.MoveChoiceDownCommand}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <PathIcon Data="{StaticResource ArrowDownIcon}"
-                                                                              Width="16"
-                                                                              Height="16" />
-                                                                </Button>
-                                                                <Button Grid.Column="4"
-                                                                        ToolTip.Tip="Удалить"
-                                                                        Classes="icon quiet"
-                                                                        VerticalAlignment="Center"
-                                                                        Command="{Binding Question.RemoveChoiceCommand}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <PathIcon Data="{StaticResource DeleteIcon}"
-                                                                              Width="16"
-                                                                              Height="16" />
-                                                                </Button>
-                                                            </Grid>
-                                                        </Border>
+                                                            </Border>
+                                                        </Panel>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>

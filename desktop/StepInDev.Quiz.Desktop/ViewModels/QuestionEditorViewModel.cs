@@ -411,36 +411,26 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private void MoveChoiceUp(ChoiceEditorViewModel? choice)
+    /// <summary>
+    /// Moves <paramref name="choice"/> so it lands in slot <paramref name="insertIndex"/>
+    /// (0 = before the first choice, <see cref="Choices"/>.Count = after the last).
+    /// </summary>
+    internal void MoveChoice(ChoiceEditorViewModel choice, int insertIndex)
     {
-        if (choice is null)
+        var from = Choices.IndexOf(choice);
+        if (from < 0)
         {
             return;
         }
 
-        var index = Choices.IndexOf(choice);
-        if (index > 0)
-        {
-            Choices.Move(index, index - 1);
-            Editor.NotifyEdited();
-        }
-    }
-
-    [RelayCommand]
-    private void MoveChoiceDown(ChoiceEditorViewModel? choice)
-    {
-        if (choice is null)
+        var to = Math.Clamp(insertIndex > from ? insertIndex - 1 : insertIndex, 0, Choices.Count - 1);
+        if (to == from)
         {
             return;
         }
 
-        var index = Choices.IndexOf(choice);
-        if (index >= 0 && index < Choices.Count - 1)
-        {
-            Choices.Move(index, index + 1);
-            Editor.NotifyEdited();
-        }
+        Choices.Move(from, to);
+        Editor.NotifyEdited();
     }
 
     private void OnChoicesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
