@@ -66,7 +66,7 @@
                           MinWidth="320"
                           IsVisible="{Binding IsServerRunning}" />
                 <Button Command="{Binding CopyUrlCommand}"
-                        Classes="icon"
+                        Classes="icon quiet"
                         ToolTip.Tip="Копировать адрес"
                         IsVisible="{Binding IsServerRunning}">
                     <PathIcon Data="{StaticResource CopyIcon}"
@@ -74,7 +74,7 @@
                               Height="16" />
                 </Button>
                 <Button Command="{Binding OpenUrlCommand}"
-                        Classes="icon"
+                        Classes="icon quiet"
                         ToolTip.Tip="Открыть в браузере"
                         IsVisible="{Binding IsServerRunning}">
                     <PathIcon Data="{StaticResource OpenInBrowserIcon}"

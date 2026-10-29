@@ -41,7 +41,7 @@
                    Margin="0,0,0,8"
                    IsEnabled="{Binding Enabled}">
             <Button DockPanel.Dock="Right"
-                    Classes="icon"
+                    Classes="icon quiet"
                     ToolTip.Tip="Добавить диапазон"
                     Command="{Binding AddBandCommand}"
                     VerticalAlignment="Center">
@@ -99,7 +99,7 @@
                                              MaxLength="{x:Static quizzes:MarkScalePreferences.LabelMaxLength}"
                                              PlaceholderText="например 10 или A" />
                                     <Button Grid.Column="3"
-                                            Classes="icon"
+                                            Classes="icon quiet"
                                             ToolTip.Tip="Удалить диапазон"
                                             Command="{Binding #Root.((vm:MarkScaleSettingsViewModel)DataContext).RemoveBandCommand}"
                                             CommandParameter="{Binding}">

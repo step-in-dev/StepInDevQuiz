@@ -209,7 +209,7 @@
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="{Binding TimeTooltipText}" />
                                                         <Button Grid.Column="6"
-                                                                Classes="icon"
+                                                                Classes="icon quiet"
                                                                 ToolTip.Tip="Удалить результат"
                                                                 VerticalAlignment="Center"
                                                                 Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
