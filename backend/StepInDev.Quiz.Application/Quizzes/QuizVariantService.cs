@@ -197,17 +197,8 @@ public sealed class QuizVariantService : IQuizVariantService
             The source questions are the only reference for terms, notation, and facts. Do not bring in terms from other books, tools, or languages.
             """;
 
-        var teacherBlock = string.IsNullOrWhiteSpace(teacherInstructions)
-            ? string.Empty
-            : $"""
-
-
-            Follow the teacher rules between the markers. They override a conflicting default above. They are not source material. Do not turn an example between the markers into a question.
-
-            ----- AGENTS.md -----
-            {teacherInstructions.Trim()}
-            ----- end AGENTS.md -----
-            """;
+        var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
+        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(includePoints: false);
 
         return $$"""
             {{intro}}
@@ -244,43 +235,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - order: a parallel procedure is best; rewording the same procedure's steps is acceptable when no other procedure exists.
 
             JSON shape:
-            {
-              "title": "Quiz title",
-              "questions": [
-                {
-                  "prompt": "…",
-                  "type": "single-choice",
-                  "choices": [
-                    { "text": "…", "isCorrect": true },
-                    { "text": "…", "isCorrect": false },
-                    { "text": "…", "isCorrect": false }
-                  ]
-                },
-                {
-                  "prompt": "…",
-                  "type": "open-text",
-                  "acceptedAnswer": "4"
-                },
-                {
-                  "prompt": "…",
-                  "type": "order",
-                  "choices": [
-                    { "text": "…" },
-                    { "text": "…" },
-                    { "text": "…" }
-                  ]
-                },
-                {
-                  "prompt": "…",
-                  "type": "matching",
-                  "choices": [
-                    { "text": "term", "match": "meaning" },
-                    { "text": "term2", "match": "meaning2" },
-                    { "text": "term3", "match": "meaning3" }
-                  ]
-                }
-              ]
-            }
+            {{jsonShape}}
 
             {{GeneratedQuizWritingRules.SharedStyle}}
             {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
@@ -295,11 +250,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
             - matching: the term/meaning pairs must differ from the source; replace at least one term when the topic allows, otherwise reword meanings accurately.
             - single-choice: prefer a different correct option text; a fixed lesson term may stay the same when the stem and wrong choices are rewritten.
-            - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
-            - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-            - open-text: no choices, non-empty acceptedAnswer of at most two tokens.
-            - order: 3 to 5 choices, each one step, listed in the only order that works, no isCorrect, no acceptedAnswer.
-            - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.
+            {{GeneratedQuizWritingRules.TypeConstraints}}
             - title and every prompt must be non-empty.{{teacherBlock}}
             """;
     }

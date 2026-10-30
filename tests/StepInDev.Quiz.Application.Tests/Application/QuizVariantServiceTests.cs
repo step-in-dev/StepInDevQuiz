@@ -35,9 +35,58 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Rewrite each question"));
         Assert.That(client.LastSystemPrompt, Does.Contain("parallel variant"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\":"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Use this form at most once"));
         Assert.That(client.LastSystemPrompt, Does.Contain("source questions are the only reference"));
         Assert.That(client.LastSystemPrompt, Does.Contain("When the rules conflict, keep this priority"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the source questions"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write that answer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
+    }
+
+    [Test]
+    public async Task CreateVariant_WithRootAgentsFile_AddsTeacherInstructionsToSystemPrompt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "syllabus.md"), "Equivalent fractions\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "AGENTS.md"),
+            "Avoid asking which colour fill(0, 80, 255) produces.\n");
+        Directory.CreateDirectory(Path.Combine(folder, "unit1"));
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "unit1", "AGENTS.md"),
+            "Nested agents must not reach the prompt.\n");
+
+        var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4", points: 2));
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        try
+        {
+            await new QuizVariantService(client).CreateVariant(
+                new QuizVariantRequest(source, folder),
+                Settings);
+
+            var prompt = client.LastSystemPrompt;
+            var rules = prompt.IndexOf("title and every prompt must be non-empty", StringComparison.Ordinal);
+            var start = prompt.IndexOf("----- AGENTS.md -----", StringComparison.Ordinal);
+            var body = prompt.IndexOf("Avoid asking which colour fill(0, 80, 255) produces.", StringComparison.Ordinal);
+            var end = prompt.IndexOf("----- end AGENTS.md -----", StringComparison.Ordinal);
+            Assert.That(prompt, Does.Contain("Follow the teacher rules between the markers"));
+            Assert.That(prompt, Does.Contain("They override a conflicting default above"));
+            Assert.That(prompt, Does.Contain("They are not source material"));
+            Assert.That(prompt, Does.Contain("Do not turn an example between the markers into a question"));
+            Assert.That(rules, Is.GreaterThanOrEqualTo(0));
+            Assert.That(start, Is.GreaterThan(rules));
+            Assert.That(body, Is.GreaterThan(start));
+            Assert.That(end, Is.GreaterThan(body));
+            Assert.That(prompt, Does.Not.Contain("Nested agents must not reach the prompt."));
+            Assert.That(client.LastUserPrompt, Does.Not.Contain("fill(0, 80, 255)"));
+            Assert.That(client.CallCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Test]

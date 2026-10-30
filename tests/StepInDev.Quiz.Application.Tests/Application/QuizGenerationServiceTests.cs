@@ -153,8 +153,23 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not refer to where the knowledge came from"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Сопоставь каждую часть заголовка цикла `for` с её назначением."));
-        Assert.That(client.LastSystemPrompt, Does.Contain("without mentioning the lesson or the topic"));
+        Assert.That(
+            client.LastSystemPrompt,
+            Does.Contain("without mentioning the lesson or the topic. Use this form at most once. Names come from the topic or the materials."));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Matching may appear at most once"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
+        var disagreeAt = client.LastSystemPrompt.IndexOf(
+            "- Disagree:",
+            StringComparison.Ordinal);
+        var matchingAt = client.LastSystemPrompt.IndexOf(
+            "- Matching:",
+            StringComparison.Ordinal);
+        var defineAt = client.LastSystemPrompt.IndexOf(
+            "- Define:",
+            StringComparison.Ordinal);
+        Assert.That(disagreeAt, Is.GreaterThanOrEqualTo(0));
+        Assert.That(matchingAt, Is.GreaterThan(disagreeAt));
+        Assert.That(defineAt, Is.GreaterThan(matchingAt));
         Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
         Assert.That(client.LastUserPrompt, Does.Contain("1. Predict, open-text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan in the user message"));

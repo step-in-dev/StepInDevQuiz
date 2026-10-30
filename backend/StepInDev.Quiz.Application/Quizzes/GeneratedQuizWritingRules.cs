@@ -20,10 +20,134 @@ internal static class GeneratedQuizWritingRules
         """;
 
     /// <summary>
-    /// Order and Matching constraints shared by generation and variant prompts.
+    /// Order constraints shared by generation and variant prompts.
     /// </summary>
-    public const string OrderAndMatchingStyle = """
-        - Order: the prompt asks the student to put the steps in order. Each choice is one step, not a whole sequence. Write 3 to 5 steps. The JSON array order is the correct order. The student sees those steps shuffled. Exactly one order reaches the goal. Each step needs the result of the step before it, so swapping any two steps breaks the result or makes a step impossible. If two steps could happen in either order, merge them, drop one, or pick another procedure. Do not ask in what order to type, write, or prepare things: typing order does not matter, only where each line ends up. For a program, the steps are the program lines themselves, and the order is their place in the program, where each line uses what an earlier line produced. Steps are shown one per line without indentation; do not rely on indentation for nesting. A step does not say where it goes (on the next line, first, finally). If a step names a variable, an index, an assignment, or a short condition, wrap that fragment in single backticks. Before writing an Order question, check each adjacent pair of steps. If swapping them still reaches the goal, rewrite the steps.
-        - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 6 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. The prompt names what is being matched (for example, the parts of a `for` loop header) without mentioning the lesson or the topic. Names come from the topic or the materials. No isCorrect and no acceptedAnswer.
+    public const string OrderStyle = """
+        - Order: the prompt asks the student to put the steps in order. Each choice is one step, not a whole sequence. Write 3 to 5 steps. The JSON array order is the correct order. The student sees those steps shuffled. Exactly one order reaches the goal. Each step needs the result of the step before it, so swapping any two steps breaks the result or makes a step impossible. If two steps could happen in either order, merge them, drop one, or pick another procedure. Do not ask in what order to type, write, or prepare things: typing order does not matter, only where each line ends up. For a program, the steps are the program lines themselves, and the order is their place in the program, where each line uses what an earlier line produced. Steps are shown one per line without indentation; do not rely on indentation for nesting. A step does not say where it goes (on the next line, first, finally). If a step names a variable, an index, an assignment, or a short condition, wrap that fragment in single backticks. Bad: each choice is a complete sequence, or the prompt asks what the steps produce, or the answer is a single next action, or a step leaves a[i] mod x = 0 unmarked. Bad: «Записать строку `from robot import *`», «Записать строку `while is_wall_right():`» — these lines can be typed in any order. Bad: two independent steps such as choosing a layer and making a selection. Good: four short steps for one procedure, listed in the order that works, with code fragments marked, where each step uses the result of the one before it.
+        - Before writing an Order question, check each adjacent pair of steps. If swapping them still reaches the goal, rewrite the steps.
         """;
+
+    /// <summary>
+    /// Matching stem through "topic."; generation inserts the at-most-once cap before the tail.
+    /// </summary>
+    private const string MatchingLead = """
+        - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 6 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. The prompt names what is being matched (for example, the parts of a `for` loop header) without mentioning the lesson or the topic.
+        """;
+
+    /// <summary>
+    /// Matching remainder after the optional generation-only cap.
+    /// </summary>
+    private const string MatchingTail = """
+         Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning, or a meaning that restates the term. Good: three to six distinct terms from the lesson, each with a short distinct meaning.
+        """;
+
+    /// <summary>
+    /// Matching constraints shared by generation and variant prompts (no generation-only cap).
+    /// </summary>
+    public static string MatchingStyle => MatchingLead.TrimEnd() + MatchingTail;
+
+    /// <summary>
+    /// Order + Matching for variant prompts (and any caller that wants both without the generation cap).
+    /// </summary>
+    public static string OrderAndMatchingStyle => OrderStyle + MatchingStyle;
+
+    /// <summary>
+    /// Matching catalog line for generation: shared lead/tail with inline "Use this form at most once".
+    /// </summary>
+    public static string MatchingStyleWithAtMostOnce =>
+        MatchingLead.TrimEnd() + " Use this form at most once." + MatchingTail;
+
+    /// <summary>
+    /// Per-type field constraints shared by generation and variant Rules sections.
+    /// </summary>
+    public const string TypeConstraints = """
+        - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
+        - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
+        - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
+        - order: 3 to 5 choices, each one step, listed in the only order that works, no isCorrect, no acceptedAnswer.
+        - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.
+        """;
+
+    /// <summary>
+    /// Canonical JSON sample for the quiz object the model must return.
+    /// </summary>
+    public static string JsonShapeExample(bool includePoints)
+    {
+        var pointsJson2 = includePoints ? ",\n                  \"points\": 2" : string.Empty;
+        var pointsJson3 = includePoints ? ",\n                  \"points\": 3" : string.Empty;
+        var pointsJson1 = includePoints ? ",\n                  \"points\": 1" : string.Empty;
+
+        return $$"""
+            {
+              "title": "Quiz title",
+              "questions": [
+                {
+                  "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
+                  "type": "single-choice",
+                  "choices": [
+                    { "text": "Invert ran on the wrong layer", "isCorrect": true },
+                    { "text": "Invert always affects the whole image", "isCorrect": false },
+                    { "text": "A selection is ignored by Invert", "isCorrect": false },
+                    { "text": "They needed to flatten first", "isCorrect": false }
+                  ]{{pointsJson3}}
+                },
+                {
+                  "prompt": "Which of these print 6?",
+                  "type": "multiple-choice",
+                  "choices": [
+                    { "text": "`print(2 * 3)`", "isCorrect": true },
+                    { "text": "`print(1 + 5)`", "isCorrect": true },
+                    { "text": "`print(2 + 3)`", "isCorrect": false },
+                    { "text": "`print(6 - 1)`", "isCorrect": false }
+                  ]{{pointsJson3}}
+                },
+                {
+                  "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
+                  "type": "open-text",
+                  "acceptedAnswer": "4"{{pointsJson2}}
+                },
+                {
+                  "prompt": "Put these steps in order so the saved photo has only the sky inverted.",
+                  "type": "order",
+                  "choices": [
+                    { "text": "Open the photo" },
+                    { "text": "Select the sky" },
+                    { "text": "Choose Invert" },
+                    { "text": "Save the photo" }
+                  ]{{pointsJson2}}
+                },
+                {
+                  "prompt": "Match each term to its meaning.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "layer", "match": "one stack of pixels in the image" },
+                    { "text": "selection", "match": "the part of the image that tools affect" },
+                    { "text": "Invert", "match": "turns light pixels dark and dark pixels light" }
+                  ]{{pointsJson1}}
+                }
+              ]
+            }
+            """;
+    }
+
+    /// <summary>
+    /// AGENTS.md teacher-rules wrapper, or empty when instructions are blank.
+    /// </summary>
+    public static string TeacherInstructionsBlock(string? teacherInstructions)
+    {
+        if (string.IsNullOrWhiteSpace(teacherInstructions))
+        {
+            return string.Empty;
+        }
+
+        return $"""
+
+
+            Follow the teacher rules between the markers. They override a conflicting default above. They are not source material. Do not turn an example between the markers into a question.
+
+            ----- AGENTS.md -----
+            {teacherInstructions.Trim()}
+            ----- end AGENTS.md -----
+            """;
+    }
 }
