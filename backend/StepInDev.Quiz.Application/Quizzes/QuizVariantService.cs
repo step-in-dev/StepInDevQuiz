@@ -159,7 +159,11 @@ public sealed class QuizVariantService : IQuizVariantService
                     $"У вопроса {i + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».");
             }
 
-            EnsurePromptDiffers(sourceQuestion, parsed, i);
+            if (sourceQuestion.Type != QuestionType.Matching)
+            {
+                EnsurePromptDiffers(sourceQuestion, parsed, i);
+            }
+
             EnsureAnswerDiffers(sourceQuestion, parsed, i);
 
             generatedBySlot[sourceIndex] = parsed with { Points = sourceQuestion.Points };
@@ -246,7 +250,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - Return exactly the requested number of questions, in the same order as the source list.
             - Use the same type string on each question as in the source list.
             - Do not include a points field; points are copied from the source.
-            - Every prompt must differ from the source prompt.
+            - Every non-matching prompt must differ from the source prompt. Matching may keep the same stem when the pairs differ.
             - open-text: a computed value must differ from the source; a fixed lesson term may stay the same when the stem is rewritten.
             - multiple-choice: the set of correct option texts must differ from the source, without making any option wrong.
             - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
@@ -297,7 +301,7 @@ public sealed class QuizVariantService : IQuizVariantService
         return $"""
             The previous variant JSON failed validation.
             Error: {error}
-            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every prompt must differ from the source. Multiple-choice correct sets, order steps, and matching pairs must differ; an open-text or single-choice fixed term may stay the same. Do not make an answer wrong to make it differ.
+            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every non-matching prompt must differ from the source; matching may keep the stem when pairs differ. Multiple-choice correct sets, order steps, and matching pairs must differ; an open-text or single-choice fixed term may stay the same. Do not make an answer wrong to make it differ.
 
             Original request:
             {originalUserPrompt.Trim()}

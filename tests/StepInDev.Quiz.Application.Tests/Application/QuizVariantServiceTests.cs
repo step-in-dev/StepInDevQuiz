@@ -301,6 +301,41 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
+    public async Task CreateVariant_MatchingSamePromptDifferentPairs_SucceedsOnFirstPass()
+    {
+        var source = ReadyQuiz(Matching(
+            "Сопоставь каждое понятие с его значением.",
+            ("слой", "стопка пикселей"),
+            ("выделение", "область правки"),
+            ("Invert", "меняет светлое и тёмное")));
+        const string samePromptDifferentPairsJson = """
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": "Сопоставь каждое понятие с его значением.",
+                  "type": "matching",
+                  "choices": [
+                    { "text": "кисть", "match": "инструмент рисования" },
+                    { "text": "выделение", "match": "область правки" },
+                    { "text": "Invert", "match": "меняет светлое и тёмное" }
+                  ]
+                }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(samePromptDifferentPairsJson);
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Сопоставь каждое понятие с его значением."));
+        Assert.That(result.Quiz.Questions[0].Choices[0].Text, Is.EqualTo("кисть"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Matching may keep the same stem"));
+    }
+
+    [Test]
     public void CreateVariant_MatchingSamePairs_ThrowsEvenAfterRepair()
     {
         var source = ReadyQuiz(Matching(
