@@ -8,6 +8,9 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
 
     public const int MaxPercent = 100;
 
+    /// <summary>Minimum bands when the scale is enabled (a single band is not a scale).</summary>
+    public const int MinBandCount = 2;
+
     /// <summary>Maximum distinct integer thresholds in 0–100 inclusive.</summary>
     public const int MaxBandCount = MaxPercent - MinPercent + 1;
 
@@ -173,19 +176,20 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     }
 
     /// <summary>
-    /// Throws when the scale is enabled but has no bands after normalization.
+    /// Throws when the scale is enabled but has fewer than <see cref="MinBandCount"/> bands after normalization.
     /// </summary>
     public void EnsureBandsWhenEnabled()
     {
-        if (Enabled && Bands.Count == 0)
+        if (Enabled && Bands.Count < MinBandCount)
         {
             throw new InvalidOperationException(
-                "Добавьте хотя бы один диапазон с подписью отметки, либо выключите показ отметки.");
+                "Добавьте хотя бы два диапазона с подписью отметки, либо выключите показ отметки.");
         }
     }
 
     /// <summary>
-    /// Normalize, then reject invalid thresholds and an enabled empty scale.
+    /// Normalize, then reject invalid thresholds and an enabled scale with fewer than
+    /// <see cref="MinBandCount"/> bands.
     /// </summary>
     public MarkScalePreferences NormalizedAndValidated()
     {

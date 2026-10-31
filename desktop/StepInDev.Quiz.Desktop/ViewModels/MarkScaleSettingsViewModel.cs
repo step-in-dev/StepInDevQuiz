@@ -29,6 +29,18 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
+    partial void OnEnabledChanged(bool value)
+    {
+        if (_suppressFromCascade || !value || Bands.Count >= MarkScalePreferences.MinBandCount)
+        {
+            return;
+        }
+
+        // Turning marks on with 0–1 rows (e.g. after loading a disabled-empty scale) is not a usable
+        // scale; seed the factory bands the same way load does for invalid enabled scales.
+        ApplyPreferences(MarkScalePreferences.Empty with { Enabled = true });
+    }
+
     public async Task LoadAsync()
     {
         try
@@ -75,6 +87,11 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     private void RemoveBand(MarkScaleBandEditorViewModel? band)
     {
         if (band is null)
+        {
+            return;
+        }
+
+        if (Enabled && Bands.Count <= MarkScalePreferences.MinBandCount)
         {
             return;
         }

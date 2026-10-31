@@ -160,6 +160,52 @@ public sealed class MarkScaleSettingsViewModelTests
     }
 
     [Test]
+    public async Task RemoveBand_AtMinBandCount_IsNoOp()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(50, "5")
+            ]);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        vm.RemoveBandCommand.Execute(vm.Bands[1]);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(MarkScalePreferences.MinBandCount));
+        Assert.That(vm.Bands[0].Label, Is.EqualTo("2"));
+        Assert.That(vm.Bands[1].Label, Is.EqualTo("5"));
+    }
+
+    [Test]
+    public async Task RemoveBand_AboveMinBandCount_RemovesDownToFloor()
+    {
+        var scale = new MarkScalePreferences(
+            Enabled: true,
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(40, "4"),
+                new MarkScaleBand(70, "5")
+            ]);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        vm.RemoveBandCommand.Execute(vm.Bands[2]);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(2));
+        Assert.That(vm.Bands[0].Label, Is.EqualTo("2"));
+        Assert.That(vm.Bands[1].Label, Is.EqualTo("4"));
+        Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(100));
+
+        vm.RemoveBandCommand.Execute(vm.Bands[1]);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(MarkScalePreferences.MinBandCount));
+    }
+
+    [Test]
     public async Task AddBand_AtMaxBandCount_IsNoOp()
     {
         var bands = Enumerable.Range(0, MarkScalePreferences.MaxBandCount)
@@ -192,6 +238,24 @@ public sealed class MarkScaleSettingsViewModelTests
         Assert.That(closed, Is.False);
         Assert.That(vm.Status, Does.Contain("Укажите отметку"));
         Assert.That(host.Store.Load().Result.Bands, Has.Count.EqualTo(9));
+    }
+
+    [Test]
+    public async Task Enabling_WithFewerThanMinBands_SeedsFactoryScale()
+    {
+        var scale = new MarkScalePreferences(Enabled: false, []);
+        await using var host = CreateHost(scale);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        Assert.That(vm.Enabled, Is.False);
+        Assert.That(vm.Bands, Is.Empty);
+
+        vm.Enabled = true;
+
+        Assert.That(vm.Enabled, Is.True);
+        Assert.That(vm.Bands, Has.Count.EqualTo(MarkScalePreferences.Empty.Bands.Count));
+        Assert.That(vm.Bands[0].Label, Is.EqualTo(MarkScalePreferences.Empty.Bands[0].Label));
     }
 
     [Test]

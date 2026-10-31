@@ -651,7 +651,27 @@ public sealed class FileAppSettingsStoreTests
         {
             var ex = Assert.ThrowsAsync<InvalidOperationException>(
                 async () => await store.Save(new MarkScalePreferences(Enabled: true, [])));
-            Assert.That(ex!.Message, Does.Contain("хотя бы один диапазон"));
+            Assert.That(ex!.Message, Does.Contain("хотя бы два диапазона"));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public void Save_EnabledSingleBand_Throws()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+
+        try
+        {
+            var ex = Assert.ThrowsAsync<InvalidOperationException>(
+                async () => await store.Save(new MarkScalePreferences(
+                    Enabled: true,
+                    [new MarkScaleBand(0, "5")])));
+            Assert.That(ex!.Message, Does.Contain("хотя бы два диапазона"));
         }
         finally
         {
@@ -669,6 +689,37 @@ public sealed class FileAppSettingsStoreTests
               "markScale": {
                 "enabled": true,
                 "bands": []
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IMarkScalePreferencesStore markScale = store;
+
+        try
+        {
+            var loaded = await markScale.Load();
+
+            Assert.That(loaded.Enabled, Is.True);
+            Assert.That(loaded.Bands, Is.EqualTo(MarkScalePreferences.Empty.Bands));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_SingleBandWhenEnabled_FallsBackToFactoryBands()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "markScale": {
+                "enabled": true,
+                "bands": [
+                  { "from": 0, "label": "5" }
+                ]
               }
             }
             """);

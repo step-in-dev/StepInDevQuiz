@@ -48,7 +48,18 @@ public sealed class MarkScaleTests
         var preferences = new MarkScalePreferences(Enabled: true, []);
 
         var ex = Assert.Throws<InvalidOperationException>(() => preferences.NormalizedAndValidated());
-        Assert.That(ex!.Message, Does.Contain("хотя бы один диапазон"));
+        Assert.That(ex!.Message, Does.Contain("хотя бы два диапазона"));
+    }
+
+    [Test]
+    public void NormalizedAndValidated_RejectsEnabledSingleBand()
+    {
+        var preferences = new MarkScalePreferences(
+            Enabled: true,
+            [new MarkScaleBand(0, "5")]);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => preferences.NormalizedAndValidated());
+        Assert.That(ex!.Message, Does.Contain("хотя бы два диапазона"));
     }
 
     [Test]
