@@ -118,7 +118,7 @@
                                 Background="{StaticResource AppBorderBrush}"
                                 VerticalAlignment="Center" />
                         <Button ToolTip.Tip="Копировать код"
-                                Classes="icon"
+                                Classes="icon quiet"
                                 Command="{Binding CopyCodeCommand}">
                             <TextBlock Text="{Binding Code}"
                                        FontFamily="Consolas, Cascadia Mono, monospace"
