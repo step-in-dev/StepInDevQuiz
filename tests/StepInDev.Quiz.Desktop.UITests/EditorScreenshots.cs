@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkiaSharp;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -231,6 +232,73 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog"));
+    }
+
+    [AvaloniaTest]
+    public void GenerateQuizDialog_Busy()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell)
+        {
+            Prompt = "Эквивалентные дроби"
+        };
+        viewModel.GenerateOverride = async (_, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.Status("Модель составляет вопросы…"));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        var window = new GenerateQuizWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.GenerateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy && viewModel.CurrentActivity == "Модель составляет вопросы…",
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-busy"));
+
+        _ = viewModel.RequestCloseAsync();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+
+    [AvaloniaTest]
+    public void CreateVariantDialog_Busy()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
+        {
+            MaterialsFolderPath = "/home/teacher/materials"
+        };
+        viewModel.CreateOverride = async (_, _, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.Status("Модель составляет вопросы…"));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        var window = new CreateVariantWindow
+        {
+            Width = 520,
+            Height = 420,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.CreateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy && viewModel.CurrentActivity == "Модель составляет вопросы…",
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-busy"));
+
+        _ = viewModel.RequestCloseAsync();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 
     [AvaloniaTest]

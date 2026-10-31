@@ -146,17 +146,26 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial bool IsStatusError { get; set; }
 
     [ObservableProperty]
-    public partial string CurrentToolCall { get; set; } = string.Empty;
+    public partial string CurrentActivity { get; set; } = string.Empty;
+
+    public ElapsedClock Elapsed { get; private set; } = new();
+
+    internal void SetTimeProvider(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        Elapsed = new ElapsedClock(timeProvider);
+    }
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private async Task GenerateAsync()
     {
         IsBusy = true;
         SetStatus("Генерация теста…");
-        CurrentToolCall = string.Empty;
+        CurrentActivity = string.Empty;
+        Elapsed.Start();
         using var cts = new CancellationTokenSource();
         _generateCts = cts;
-        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
+        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentActivity = activity.DisplayText);
         try
         {
             var request = new QuizGenerationRequest(
@@ -183,11 +192,12 @@ public partial class GenerateQuizViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            CurrentToolCall = string.Empty;
+            CurrentActivity = string.Empty;
             SetStatus(ExceptionText.Format(ex), isError: true);
         }
         finally
         {
+            Elapsed.Stop();
             if (ReferenceEquals(_generateCts, cts))
             {
                 _generateCts = null;
@@ -279,7 +289,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         if (IsBusy)
         {
             SetStatus("Отмена…");
-            CurrentToolCall = string.Empty;
+            CurrentActivity = string.Empty;
             if (_generateCts is not null)
             {
                 await _generateCts.CancelAsync();

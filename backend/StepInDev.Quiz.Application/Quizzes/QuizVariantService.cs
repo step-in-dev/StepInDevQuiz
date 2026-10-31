@@ -94,6 +94,7 @@ public sealed class QuizVariantService : IQuizVariantService
             userPrompt,
             configured,
             tools,
+            toolProgress,
             cancellationToken);
 
         GeneratedQuiz variant;
@@ -109,6 +110,7 @@ public sealed class QuizVariantService : IQuizVariantService
                 BuildRepairUserPrompt(userPrompt, content, ex.Message),
                 configured,
                 tools: null,
+                progress: null,
                 cancellationToken);
             variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
         }

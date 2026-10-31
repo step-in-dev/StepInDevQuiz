@@ -19,6 +19,7 @@ internal sealed class EditorTestHost : IDisposable
         services.AddScoped<IQuizService>(_ => QuizService);
         services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
         services.AddScoped<IQuizImageService>(_ => new FakeQuizImageService());
+        services.AddScoped<IGenerationPreferencesStore>(_ => new StubGenerationPreferencesStore());
         _provider = services.BuildServiceProvider();
 
         Shell = new MainViewModel();
@@ -47,5 +48,14 @@ internal sealed class EditorTestHost : IDisposable
     {
         Workspace.AttemptsPanel.Dispose();
         _provider.Dispose();
+    }
+
+    private sealed class StubGenerationPreferencesStore : IGenerationPreferencesStore
+    {
+        public Task<GenerationPreferences> Load(CancellationToken cancellationToken = default) =>
+            Task.FromResult(GenerationPreferences.Empty);
+
+        public Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 }

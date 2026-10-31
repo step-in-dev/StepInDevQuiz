@@ -7,5 +7,6 @@ public interface ILlmChatClient
         string userPrompt,
         LlmSettings settings,
         ILlmToolSession? tools = null,
+        IProgress<LlmToolActivity>? progress = null,
         CancellationToken cancellationToken = default);
 }

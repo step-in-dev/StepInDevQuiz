@@ -64,17 +64,26 @@ public partial class CreateVariantViewModel : ViewModelBase
     public partial bool IsStatusError { get; set; }
 
     [ObservableProperty]
-    public partial string CurrentToolCall { get; set; } = string.Empty;
+    public partial string CurrentActivity { get; set; } = string.Empty;
+
+    public ElapsedClock Elapsed { get; private set; } = new();
+
+    internal void SetTimeProvider(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        Elapsed = new ElapsedClock(timeProvider);
+    }
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
     {
         IsBusy = true;
         SetStatus("Создание варианта…");
-        CurrentToolCall = string.Empty;
+        CurrentActivity = string.Empty;
+        Elapsed.Start();
         using var cts = new CancellationTokenSource();
         _createCts = cts;
-        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentToolCall = activity.DisplayText);
+        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentActivity = activity.DisplayText);
         try
         {
             var materials = string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim();
@@ -95,11 +104,12 @@ public partial class CreateVariantViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            CurrentToolCall = string.Empty;
+            CurrentActivity = string.Empty;
             SetStatus(ExceptionText.Format(ex), isError: true);
         }
         finally
         {
+            Elapsed.Stop();
             if (ReferenceEquals(_createCts, cts))
             {
                 _createCts = null;
@@ -165,7 +175,7 @@ public partial class CreateVariantViewModel : ViewModelBase
         if (IsBusy)
         {
             SetStatus("Отмена…");
-            CurrentToolCall = string.Empty;
+            CurrentActivity = string.Empty;
             if (_createCts is not null)
             {
                 await _createCts.CancelAsync();

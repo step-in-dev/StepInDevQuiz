@@ -12,10 +12,15 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 {
     private const string UserAgent = "StepInDev.Quiz.Desktop/1.0";
     private const int MaxToolRounds = 35;
+    internal const string WritingQuestionsStatus = "Модель составляет вопросы…";
+    internal const string StudyingTaskStatus = "Модель изучает задание…";
+    internal const string StudyingFindingsStatus = "Модель изучает найденное…";
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
 
     private readonly ILlmRequestLog _requestLog;
+    private readonly PipelineTransport? _transport;
     private int _turn;
+    private IProgress<LlmToolActivity>? _progress;
 
     public OpenAiCompatibleChatClient()
         : this(NullLlmRequestLog.Instance)
@@ -23,8 +28,14 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     }
 
     public OpenAiCompatibleChatClient(ILlmRequestLog requestLog)
+        : this(requestLog, transport: null)
+    {
+    }
+
+    internal OpenAiCompatibleChatClient(ILlmRequestLog requestLog, PipelineTransport? transport)
     {
         _requestLog = requestLog ?? NullLlmRequestLog.Instance;
+        _transport = transport;
     }
 
     public async Task<string> CompleteJsonAsync(
@@ -32,6 +43,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         string userPrompt,
         LlmSettings settings,
         ILlmToolSession? tools = null,
+        IProgress<LlmToolActivity>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(systemPrompt);
@@ -56,6 +68,11 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             NetworkTimeout = RequestTimeout,
             UserAgentApplicationId = "StepInDev.Quiz.Desktop"
         };
+        if (_transport is not null)
+        {
+            clientOptions.Transport = _transport;
+        }
+
         clientOptions.AddPolicy(
             new RequestHeaderPolicy(Guid.NewGuid().ToString("N")),
             PipelinePosition.PerCall);
@@ -66,6 +83,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             clientOptions);
 
         _turn = 0;
+        _progress = progress;
         _requestLog.BeginSession(
             configured.Model,
             configured.BaseUrl,
@@ -92,6 +110,10 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         {
             throw Wrap(ex);
         }
+        finally
+        {
+            _progress = null;
+        }
     }
 
     private async Task<string> CompleteWithoutToolsAsync(
@@ -106,6 +128,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new UserChatMessage(userPrompt)
         ];
 
+        ReportStatus(WritingQuestionsStatus);
         try
         {
             return ExtractRequiredText(
@@ -144,6 +167,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 
         for (var round = 0; round < MaxToolRounds; round++)
         {
+            ReportStatus(round == 0 ? StudyingTaskStatus : StudyingFindingsStatus);
             var completion = await CompleteTurnWithRetryAsync(
                 client,
                 messages,
@@ -194,6 +218,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             }
 
             messages.Add(new UserChatMessage("Return the quiz as a json object only. Do not call tools."));
+            ReportStatus(WritingQuestionsStatus);
             return ExtractRequiredText(
                 await CompleteTurnWithRetryAsync(
                     client,
@@ -253,6 +278,9 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             throw Wrap(ex);
         }
     }
+
+    private void ReportStatus(string text) =>
+        _progress?.Report(LlmToolActivity.Status(text));
 
     private async Task<ChatCompletion> CompleteTurnAsync(
         ChatClient client,

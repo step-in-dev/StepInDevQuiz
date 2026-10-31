@@ -95,6 +95,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             userPrompt,
             configured,
             tools,
+            toolProgress,
             cancellationToken);
 
         try
@@ -109,6 +110,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 BuildRepairUserPrompt(userPrompt, content, ex.Message),
                 configured,
                 tools: null,
+                progress: null,
                 cancellationToken);
             return ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
         }

@@ -8,6 +8,7 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 public sealed class QuizGenerationServiceTests
 {
     private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
+    private static readonly string[] RepairStatusOnly = ["Просим модель исправить ответ…"];
 
     [Test]
     public async Task Generate_MapsAllQuestionTypesAndAssignsIds()
@@ -995,9 +996,11 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
         Assert.That(client.UserPrompts[1], Does.Contain("Capitals"));
         Assert.That(client.ToolsPerCall[1], Is.Null);
+        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
+        Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
-            Does.Contain("Просим модель исправить ответ…"));
+            Is.EqualTo(RepairStatusOnly));
     }
 
     [Test]
@@ -1035,9 +1038,11 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
         Assert.That(client.UserPrompts[1], Does.Contain("Capitals"));
         Assert.That(client.ToolsPerCall[1], Is.Null);
+        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
+        Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
-            Does.Contain("Просим модель исправить ответ…"));
+            Is.EqualTo(RepairStatusOnly));
     }
 
     [Test]
@@ -1081,6 +1086,7 @@ public sealed class QuizGenerationServiceTests
             toolProgress: new CollectingProgress(reported));
 
         Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
         Assert.That(reported, Is.Empty);
     }
 
@@ -1162,6 +1168,7 @@ public sealed class QuizGenerationServiceTests
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
             Assert.That(client.LastUserPrompt, Does.Contain("Names, terms, and notation in the questions come from those lines"));
             Assert.That(client.LastToolResult, Does.Contain("syllabus.md"));
+            Assert.That(client.ProgressPerCall[0], Is.Not.Null);
             Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
             Assert.That(reported[0].DisplayText, Is.EqualTo("Вызов list_files"));
         }
@@ -1430,11 +1437,14 @@ public sealed class QuizGenerationServiceTests
 
         public List<ILlmToolSession?> ToolsPerCall { get; } = [];
 
+        public List<IProgress<LlmToolActivity>?> ProgressPerCall { get; } = [];
+
         public async Task<string> CompleteJsonAsync(
             string systemPrompt,
             string userPrompt,
             LlmSettings settings,
             ILlmToolSession? tools = null,
+            IProgress<LlmToolActivity>? progress = null,
             CancellationToken cancellationToken = default)
         {
             CallCount++;
@@ -1443,6 +1453,7 @@ public sealed class QuizGenerationServiceTests
             LastTools = tools;
             UserPrompts.Add(userPrompt);
             ToolsPerCall.Add(tools);
+            ProgressPerCall.Add(progress);
             Assert.That(systemPrompt, Does.Contain("json"));
             if (ExecuteListFiles && tools is not null)
             {

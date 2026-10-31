@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -270,6 +271,61 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
         Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+    }
+
+    [Test]
+    public async Task Generate_StartsElapsedClockAndStopsOnSuccess()
+    {
+        using var host = new GenerateQuizTestHost();
+        var time = new FakeTimeProvider();
+        host.ViewModel.SetTimeProvider(time);
+        host.ViewModel.Prompt = "Fractions";
+        host.ViewModel.CloseRequested = () => { };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.GenerateOverride = async (_, _, _) =>
+        {
+            started.TrySetResult();
+            await allowFinish.Task;
+        };
+
+        var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
+        await started.Task;
+
+        Assert.That(host.ViewModel.IsBusy, Is.True);
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo("0:00"));
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo("0:01"));
+
+        allowFinish.TrySetResult();
+        await generate;
+
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+        var frozen = host.ViewModel.Elapsed.Text;
+        time.Advance(TimeSpan.FromSeconds(5));
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo(frozen));
+    }
+
+    [Test]
+    public async Task Generate_StopsElapsedClockOnFailure()
+    {
+        using var host = new GenerateQuizTestHost();
+        var time = new FakeTimeProvider();
+        host.ViewModel.SetTimeProvider(time);
+        host.ViewModel.Prompt = "Fractions";
+        host.ViewModel.GenerateOverride = async (_, _, _) =>
+        {
+            await Task.Yield();
+            throw new QuizGenerationException("Сбой");
+        };
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        var frozen = host.ViewModel.Elapsed.Text;
+        time.Advance(TimeSpan.FromSeconds(3));
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo(frozen));
     }
 
     private sealed class GenerateQuizTestHost : IDisposable

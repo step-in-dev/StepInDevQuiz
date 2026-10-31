@@ -9,6 +9,7 @@ public sealed class QuizVariantServiceTests
 {
     private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
     private static readonly string ImageId = new string('a', QuizImage.IdLength);
+    private static readonly string[] RepairStatusOnly = ["Просим модель исправить ответ…"];
 
     [Test]
     public async Task CreateVariant_ValidResponse_PreservesPointsOrderAndDiffers()
@@ -132,7 +133,11 @@ public sealed class QuizVariantServiceTests
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
         Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(client.UserPrompts[1], Does.Contain("формулировка совпадает"));
-        Assert.That(progress.Any(item => item.DisplayText.Contains("исправить", StringComparison.OrdinalIgnoreCase)), Is.True);
+        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
+        Assert.That(client.ProgressPerCall[1], Is.Null);
+        Assert.That(
+            progress.Select(item => item.DisplayText),
+            Is.EqualTo(RepairStatusOnly));
         Assert.That(client.ToolsPerCall[1], Is.Null);
     }
 
@@ -543,11 +548,14 @@ public sealed class QuizVariantServiceTests
 
         public List<ILlmToolSession?> ToolsPerCall { get; } = [];
 
+        public List<IProgress<LlmToolActivity>?> ProgressPerCall { get; } = [];
+
         public Task<string> CompleteJsonAsync(
             string systemPrompt,
             string userPrompt,
             LlmSettings settings,
             ILlmToolSession? tools = null,
+            IProgress<LlmToolActivity>? progress = null,
             CancellationToken cancellationToken = default)
         {
             CallCount++;
@@ -555,6 +563,7 @@ public sealed class QuizVariantServiceTests
             LastUserPrompt = userPrompt;
             UserPrompts.Add(userPrompt);
             ToolsPerCall.Add(tools);
+            ProgressPerCall.Add(progress);
             Assert.That(systemPrompt, Does.Contain("json"));
 
             if (_responses.Count == 0)
