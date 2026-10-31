@@ -222,7 +222,7 @@ describe('stepindev-player render', () => {
     expect(styles).toMatch(/\.prompt pre[\s\S]*?min-width:\s*0/);
     expect(styles).toMatch(/\.prompt pre[\s\S]*?overflow-x:\s*auto/);
     expect(styles).toMatch(/\.prompt pre code[\s\S]*?font-family:\s*ui-monospace/);
-    expect(styles).toMatch(/\.prompt pre code[\s\S]*?font-size:\s*1\.1em/);
+    expect(styles).toMatch(/\.prompt pre code[\s\S]*?font-size:\s*1em/);
   });
 
   it('wraps choice text so inline code stays in one aligned block', async () => {
