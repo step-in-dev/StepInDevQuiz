@@ -73,17 +73,22 @@
                         </Style>
                     </TextBlock.Styles>
                 </TextBlock>
-                <Grid IsVisible="{Binding IsBusy}"
-                      ColumnDefinitions="*,Auto"
-                      Margin="0,4,0,0">
-                    <ProgressBar IsIndeterminate="True"
-                                 VerticalAlignment="Center"
-                                 Margin="0,0,12,0" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Elapsed.Text}"
-                               VerticalAlignment="Center"
+                <StackPanel IsVisible="{Binding IsBusy}"
+                            Spacing="4"
+                            Margin="0,4,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ProgressBar IsIndeterminate="True"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,12,0" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Elapsed.Text}"
+                                   VerticalAlignment="Center"
+                                   Opacity="0.7" />
+                    </Grid>
+                    <TextBlock Text="Обычно занимает до минуты"
+                               TextWrapping="Wrap"
                                Opacity="0.7" />
-                </Grid>
+                </StackPanel>
                 <TextBlock Text="{Binding CurrentActivity}"
                            TextWrapping="Wrap"
                            Opacity="0.7" />
