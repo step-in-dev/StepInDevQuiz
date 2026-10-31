@@ -199,6 +199,30 @@ describe('stepindev-player render', () => {
     ).toEqual(['Read this:', 'What is printed?']);
   });
 
+  it('keeps fenced code horizontally scrollable inside the card', async () => {
+    const fenced = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: 'Read this:\n```\nprint(2 < 3)\n```\nWhat is printed?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(fenced);
+    const player = mountEmbedded(fenced);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt pre') instanceof HTMLPreElement);
+
+    const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(styles).toMatch(/fieldset\s*\{[^}]*min-width:\s*0/);
+    expect(styles).toMatch(/fieldset\s*\{[^}]*max-width:\s*100%/);
+    expect(styles).toMatch(/\.prompt pre[\s\S]*?max-width:\s*100%/);
+    expect(styles).toMatch(/\.prompt pre[\s\S]*?min-width:\s*0/);
+    expect(styles).toMatch(/\.prompt pre[\s\S]*?overflow-x:\s*auto/);
+  });
+
   it('wraps choice text so inline code stays in one aligned block', async () => {
     const withInlineChoice = {
       ...sample,
