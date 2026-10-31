@@ -15,21 +15,27 @@
     <ProjectReference Include="..\StepInDev.Quiz.Infrastructure.PostgreSql\StepInDev.Quiz.Infrastructure.PostgreSql.csproj" />
   </ItemGroup>
 
-  <Target Name="CopyStudentPlayer" BeforeTargets="BeforeBuild">
-    <PropertyGroup>
-      <_StudentPlayerDist>$(MSBuildThisFileDirectory)..\..\frontend\stepindev-quiz-player\dist</_StudentPlayerDist>
-      <_StudentPlayerSource>$(_StudentPlayerDist)\player.iife.js</_StudentPlayerSource>
-      <_StudentShellCss>$(_StudentPlayerDist)\shell.css</_StudentShellCss>
-      <_StudentPageChromeCss>$(_StudentPlayerDist)\page-chrome.css</_StudentPageChromeCss>
-      <_Wwwroot>$(MSBuildThisFileDirectory)wwwroot</_Wwwroot>
-    </PropertyGroup>
-    <Error Condition="!Exists('$(_StudentPlayerSource)')" Text="Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
-    <Error Condition="!Exists('$(_StudentShellCss)')" Text="Missing dist/shell.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
-    <Error Condition="!Exists('$(_StudentPageChromeCss)')" Text="Missing dist/page-chrome.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
-    <MakeDir Directories="$(_Wwwroot)" />
-    <Copy SourceFiles="$(_StudentPlayerSource)" DestinationFiles="$(_Wwwroot)\player.iife.js" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(_StudentShellCss)" DestinationFiles="$(_Wwwroot)\shell.css" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(_StudentPageChromeCss)" DestinationFiles="$(_Wwwroot)\page-chrome.css" SkipUnchangedFiles="true" />
+  <!-- Project wwwroot is what Kestrel serves; keep it in sync with player dist on every build. -->
+  <PropertyGroup>
+    <_StudentPlayerDist>$(MSBuildThisFileDirectory)../../frontend/stepindev-quiz-player/dist</_StudentPlayerDist>
+    <_ApiWwwroot>$(MSBuildThisFileDirectory)wwwroot</_ApiWwwroot>
+  </PropertyGroup>
+  <ItemGroup>
+    <UpToDateCheckInput Include="$(_StudentPlayerDist)/player.iife.js" />
+    <UpToDateCheckInput Include="$(_StudentPlayerDist)/shell.css" />
+    <UpToDateCheckInput Include="$(_StudentPlayerDist)/page-chrome.css" />
+  </ItemGroup>
+  <Target Name="CopyStudentPlayer"
+          BeforeTargets="BeforeBuild"
+          Inputs="$(_StudentPlayerDist)/player.iife.js;$(_StudentPlayerDist)/shell.css;$(_StudentPlayerDist)/page-chrome.css"
+          Outputs="$(_ApiWwwroot)/player.iife.js;$(_ApiWwwroot)/shell.css;$(_ApiWwwroot)/page-chrome.css">
+    <Error Condition="!Exists('$(_StudentPlayerDist)/player.iife.js')" Text="Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <Error Condition="!Exists('$(_StudentPlayerDist)/shell.css')" Text="Missing dist/shell.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <Error Condition="!Exists('$(_StudentPlayerDist)/page-chrome.css')" Text="Missing dist/page-chrome.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <MakeDir Directories="$(_ApiWwwroot)" />
+    <Copy SourceFiles="$(_StudentPlayerDist)/player.iife.js" DestinationFiles="$(_ApiWwwroot)/player.iife.js" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_StudentPlayerDist)/shell.css" DestinationFiles="$(_ApiWwwroot)/shell.css" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_StudentPlayerDist)/page-chrome.css" DestinationFiles="$(_ApiWwwroot)/page-chrome.css" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>
