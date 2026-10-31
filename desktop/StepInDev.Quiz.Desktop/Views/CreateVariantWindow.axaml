@@ -4,7 +4,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.CreateVariantWindow"
         x:DataType="vm:CreateVariantViewModel"
         Title="Создать вариант"
-        Width="520"
+        Width="640"
         MinHeight="280"
         MaxHeight="640"
         SizeToContent="Height"

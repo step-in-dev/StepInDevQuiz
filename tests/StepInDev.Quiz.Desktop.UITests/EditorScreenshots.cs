@@ -224,7 +224,7 @@ public sealed class EditorScreenshots
         };
         var window = new CreateVariantWindow
         {
-            Width = 520,
+            Width = 640,
             Height = 360,
             DataContext = viewModel
         };
@@ -286,7 +286,7 @@ public sealed class EditorScreenshots
         };
         var window = new CreateVariantWindow
         {
-            Width = 520,
+            Width = 640,
             Height = 420,
             DataContext = viewModel
         };
