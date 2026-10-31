@@ -83,15 +83,10 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRemoveBand))]
     private void RemoveBand(MarkScaleBandEditorViewModel? band)
     {
-        if (band is null)
-        {
-            return;
-        }
-
-        if (Enabled && Bands.Count <= MarkScalePreferences.MinBandCount)
+        if (band is null || !CanRemoveBand(band))
         {
             return;
         }
@@ -116,6 +111,9 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             _suppressFromCascade = false;
         }
     }
+
+    private bool CanRemoveBand(MarkScaleBandEditorViewModel? _) =>
+        Bands.Count > MarkScalePreferences.MinBandCount;
 
     [RelayCommand]
     private async Task SaveAsync()
@@ -197,6 +195,8 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
                 band.PropertyChanged += OnBandPropertyChanged;
             }
         }
+
+        RemoveBandCommand.NotifyCanExecuteChanged();
 
         if (!_suppressFromCascade)
         {

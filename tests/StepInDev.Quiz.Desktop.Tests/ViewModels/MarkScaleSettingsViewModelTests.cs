@@ -160,7 +160,7 @@ public sealed class MarkScaleSettingsViewModelTests
     }
 
     [Test]
-    public async Task RemoveBand_AtMinBandCount_IsNoOp()
+    public async Task RemoveBand_AtMinBandCount_IsDisabled()
     {
         var scale = new MarkScalePreferences(
             Enabled: true,
@@ -171,6 +171,8 @@ public sealed class MarkScaleSettingsViewModelTests
         await using var host = CreateHost(scale);
         var vm = new MarkScaleSettingsViewModel(host.Shell);
         await vm.LoadAsync();
+
+        Assert.That(vm.RemoveBandCommand.CanExecute(vm.Bands[1]), Is.False);
 
         vm.RemoveBandCommand.Execute(vm.Bands[1]);
 
@@ -193,12 +195,15 @@ public sealed class MarkScaleSettingsViewModelTests
         var vm = new MarkScaleSettingsViewModel(host.Shell);
         await vm.LoadAsync();
 
+        Assert.That(vm.RemoveBandCommand.CanExecute(vm.Bands[2]), Is.True);
+
         vm.RemoveBandCommand.Execute(vm.Bands[2]);
 
         Assert.That(vm.Bands, Has.Count.EqualTo(2));
         Assert.That(vm.Bands[0].Label, Is.EqualTo("2"));
         Assert.That(vm.Bands[1].Label, Is.EqualTo("4"));
         Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(100));
+        Assert.That(vm.RemoveBandCommand.CanExecute(vm.Bands[1]), Is.False);
 
         vm.RemoveBandCommand.Execute(vm.Bands[1]);
 
