@@ -157,16 +157,28 @@ fieldset {
   min-width: 0;
   margin: 0.75rem 0 0;
   padding: 0.9rem 1rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-weight: 500;
-  font-size: 1.1em;
-  line-height: 1.5;
   background: var(--code-bg);
-  color: var(--code-fg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-code);
   overflow-x: auto;
   white-space: pre;
+}
+
+/* Include pre code so UA code { font-family: monospace } does not override the stack
+   and trigger the generic-monospace size quirk. */
+.prompt pre,
+.choices pre,
+.steps pre,
+.matches pre,
+.prompt pre code,
+.choices pre code,
+.steps pre code,
+.matches pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 500;
+  font-size: 1.1em;
+  line-height: 1.5;
+  color: var(--code-fg);
 }
 
 .prompt pre:first-child,
