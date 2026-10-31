@@ -9,7 +9,7 @@ public sealed class QuizVariantServiceTests
 {
     private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
     private static readonly string ImageId = new string('a', QuizImage.IdLength);
-    private static readonly string[] RepairStatusOnly = ["Просим модель исправить ответ…"];
+    private static readonly string[] RepairStatusOnly = [LlmGenerationStatuses.Repairing];
 
     [Test]
     public async Task CreateVariant_ValidResponse_PreservesPointsOrderAndDiffers()

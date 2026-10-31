@@ -10,12 +10,22 @@ namespace StepInDev.Quiz.Application.Tests.Infrastructure;
 public sealed class OpenAiCompatibleChatClientProgressTests
 {
     private static readonly LlmSettings Settings = new("https://api.example.test/v1", "test-key", "test-model");
-    private static readonly string[] WritingOnly =
-        [OpenAiCompatibleChatClient.WritingQuestionsStatus];
+    private static readonly string[] WritingOnly = [LlmGenerationStatuses.WritingQuestions];
     private static readonly string[] StudyThenFindings =
     [
-        OpenAiCompatibleChatClient.StudyingTaskStatus,
-        OpenAiCompatibleChatClient.StudyingFindingsStatus
+        LlmGenerationStatuses.StudyingTask,
+        LlmGenerationStatuses.StudyingFindings
+    ];
+    private static readonly string[] StudyToolFindings =
+    [
+        LlmGenerationStatuses.StudyingTask,
+        "Вызов list_files",
+        LlmGenerationStatuses.StudyingFindings
+    ];
+    private static readonly string[] StudyThenWriting =
+    [
+        LlmGenerationStatuses.StudyingTask,
+        LlmGenerationStatuses.WritingQuestions
     ];
 
     [Test]
@@ -62,6 +72,51 @@ public sealed class OpenAiCompatibleChatClientProgressTests
         Assert.That(
             reported.Select(item => item.DisplayText),
             Is.EqualTo(StudyThenFindings));
+        Assert.That(handler.RequestCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_WithReportingTools_InterleavesToolCallsAndStatuses()
+    {
+        var handler = new QueueHttpHandler(
+            ToolCallsJson("list_files", "{}"),
+            ChatCompletionJson("""{"title":"T","questions":[{"prompt":"P","type":"open-text","acceptedAnswer":"1"}]}"""));
+        var reported = new List<LlmToolActivity>();
+        var progress = new CollectingProgress(reported);
+        var tools = new ReportingToolSession(new FakeToolSession(), progress);
+        var client = CreateClient(handler);
+
+        await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings,
+            tools,
+            progress);
+
+        Assert.That(
+            reported.Select(item => item.DisplayText),
+            Is.EqualTo(StudyToolFindings));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_NonJsonThenForcedJson_ReportsWritingStatus()
+    {
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("I am ready to write the quiz."),
+            ChatCompletionJson("""{"title":"T","questions":[{"prompt":"P","type":"open-text","acceptedAnswer":"1"}]}"""));
+        var reported = new List<LlmToolActivity>();
+        var client = CreateClient(handler);
+
+        await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings,
+            tools: new FakeToolSession(),
+            progress: new CollectingProgress(reported));
+
+        Assert.That(
+            reported.Select(item => item.DisplayText),
+            Is.EqualTo(StudyThenWriting));
         Assert.That(handler.RequestCount, Is.EqualTo(2));
     }
 
@@ -165,6 +220,20 @@ public sealed class OpenAiCompatibleChatClientProgressTests
         {
             ExecuteCount++;
             return Task.FromResult("notes.md");
+        }
+    }
+
+    private sealed class ReportingToolSession(ILlmToolSession inner, IProgress<LlmToolActivity> progress) : ILlmToolSession
+    {
+        public IReadOnlyList<LlmToolDefinition> Tools => inner.Tools;
+
+        public Task<string> ExecuteAsync(
+            string name,
+            string argumentsJson,
+            CancellationToken cancellationToken)
+        {
+            progress.Report(LlmToolActivity.FromCall(name, argumentsJson));
+            return inner.ExecuteAsync(name, argumentsJson, cancellationToken);
         }
     }
 

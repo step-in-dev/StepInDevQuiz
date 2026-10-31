@@ -134,6 +134,9 @@
                 <TextBlock Text="{Binding CurrentActivity}"
                            TextWrapping="Wrap"
                            Opacity="0.7" />
+                <TextBlock Text="{Binding CurrentToolCall}"
+                           TextWrapping="Wrap"
+                           Opacity="0.7" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

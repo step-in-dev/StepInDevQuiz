@@ -66,6 +66,9 @@ public partial class CreateVariantViewModel : ViewModelBase
     [ObservableProperty]
     public partial string CurrentActivity { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string CurrentToolCall { get; set; } = string.Empty;
+
     public ElapsedClock Elapsed { get; private set; } = new();
 
     internal void SetTimeProvider(TimeProvider timeProvider)
@@ -80,10 +83,15 @@ public partial class CreateVariantViewModel : ViewModelBase
         IsBusy = true;
         SetStatus("Создание варианта…");
         CurrentActivity = string.Empty;
+        CurrentToolCall = string.Empty;
         Elapsed.Start();
         using var cts = new CancellationTokenSource();
         _createCts = cts;
-        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentActivity = activity.DisplayText);
+        var toolProgress = new Progress<LlmToolActivity>(activity =>
+            GenerationProgressBinder.Apply(
+                activity,
+                text => CurrentActivity = text,
+                text => CurrentToolCall = text));
         try
         {
             var materials = string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim();
@@ -105,6 +113,7 @@ public partial class CreateVariantViewModel : ViewModelBase
         catch (Exception ex)
         {
             CurrentActivity = string.Empty;
+            CurrentToolCall = string.Empty;
             SetStatus(ExceptionText.Format(ex), isError: true);
         }
         finally
@@ -176,6 +185,7 @@ public partial class CreateVariantViewModel : ViewModelBase
         {
             SetStatus("Отмена…");
             CurrentActivity = string.Empty;
+            CurrentToolCall = string.Empty;
             if (_createCts is not null)
             {
                 await _createCts.CancelAsync();

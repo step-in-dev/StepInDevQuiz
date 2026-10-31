@@ -12,15 +12,10 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 {
     private const string UserAgent = "StepInDev.Quiz.Desktop/1.0";
     private const int MaxToolRounds = 35;
-    internal const string WritingQuestionsStatus = "Модель составляет вопросы…";
-    internal const string StudyingTaskStatus = "Модель изучает задание…";
-    internal const string StudyingFindingsStatus = "Модель изучает найденное…";
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
 
     private readonly ILlmRequestLog _requestLog;
     private readonly PipelineTransport? _transport;
-    private int _turn;
-    private IProgress<LlmToolActivity>? _progress;
 
     public OpenAiCompatibleChatClient()
         : this(NullLlmRequestLog.Instance)
@@ -82,8 +77,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new ApiKeyCredential(configured.ApiKey),
             clientOptions);
 
-        _turn = 0;
-        _progress = progress;
+        var call = new CallState(progress);
         _requestLog.BeginSession(
             configured.Model,
             configured.BaseUrl,
@@ -93,10 +87,10 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         {
             if (tools is null)
             {
-                return await CompleteWithoutToolsAsync(client, systemPrompt, userPrompt, cancellationToken);
+                return await CompleteWithoutToolsAsync(client, systemPrompt, userPrompt, call, cancellationToken);
             }
 
-            return await CompleteWithToolsAsync(client, systemPrompt, userPrompt, tools, cancellationToken);
+            return await CompleteWithToolsAsync(client, systemPrompt, userPrompt, tools, call, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -110,16 +104,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         {
             throw Wrap(ex);
         }
-        finally
-        {
-            _progress = null;
-        }
     }
 
     private async Task<string> CompleteWithoutToolsAsync(
         ChatClient client,
         string systemPrompt,
         string userPrompt,
+        CallState call,
         CancellationToken cancellationToken)
     {
         ChatMessage[] messages =
@@ -128,18 +119,32 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new UserChatMessage(userPrompt)
         ];
 
-        ReportStatus(WritingQuestionsStatus);
+        ReportStatus(call, LlmGenerationStatuses.WritingQuestions);
         try
         {
             return ExtractRequiredText(
-                await CompleteTurnAsync(client, messages, includeProviderExtras: true, jsonObject: true, tools: null, cancellationToken));
+                await CompleteTurnAsync(
+                    client,
+                    messages,
+                    includeProviderExtras: true,
+                    jsonObject: true,
+                    tools: null,
+                    call,
+                    cancellationToken));
         }
         catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest && ShouldRetryWithoutProviderExtras(ex))
         {
             try
             {
                 return ExtractRequiredText(
-                    await CompleteTurnAsync(client, messages, includeProviderExtras: false, jsonObject: false, tools: null, cancellationToken));
+                    await CompleteTurnAsync(
+                        client,
+                        messages,
+                        includeProviderExtras: false,
+                        jsonObject: false,
+                        tools: null,
+                        call,
+                        cancellationToken));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -157,6 +162,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         string systemPrompt,
         string userPrompt,
         ILlmToolSession tools,
+        CallState call,
         CancellationToken cancellationToken)
     {
         var messages = new List<ChatMessage>
@@ -167,12 +173,15 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 
         for (var round = 0; round < MaxToolRounds; round++)
         {
-            ReportStatus(round == 0 ? StudyingTaskStatus : StudyingFindingsStatus);
+            ReportStatus(
+                call,
+                round == 0 ? LlmGenerationStatuses.StudyingTask : LlmGenerationStatuses.StudyingFindings);
             var completion = await CompleteTurnWithRetryAsync(
                 client,
                 messages,
                 jsonObject: false,
                 tools,
+                call,
                 cancellationToken);
 
             if (HasToolCalls(completion))
@@ -218,13 +227,14 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             }
 
             messages.Add(new UserChatMessage("Return the quiz as a json object only. Do not call tools."));
-            ReportStatus(WritingQuestionsStatus);
+            ReportStatus(call, LlmGenerationStatuses.WritingQuestions);
             return ExtractRequiredText(
                 await CompleteTurnWithRetryAsync(
                     client,
                     messages,
                     jsonObject: true,
                     tools: null,
+                    call,
                     cancellationToken));
         }
 
@@ -236,11 +246,19 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         IReadOnlyList<ChatMessage> messages,
         bool jsonObject,
         ILlmToolSession? tools,
+        CallState call,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await CompleteTurnAsync(client, messages, includeProviderExtras: true, jsonObject, tools, cancellationToken);
+            return await CompleteTurnAsync(
+                client,
+                messages,
+                includeProviderExtras: true,
+                jsonObject,
+                tools,
+                call,
+                cancellationToken);
         }
         catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
         {
@@ -254,6 +272,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                         includeProviderExtras: false,
                         jsonObject: false,
                         tools,
+                        call,
                         cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -279,8 +298,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
     }
 
-    private void ReportStatus(string text) =>
-        _progress?.Report(LlmToolActivity.Status(text));
+    private static void ReportStatus(CallState call, string text) =>
+        call.Progress?.Report(LlmToolActivity.Status(text));
 
     private async Task<ChatCompletion> CompleteTurnAsync(
         ChatClient client,
@@ -288,12 +307,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         bool includeProviderExtras,
         bool jsonObject,
         ILlmToolSession? tools,
+        CallState call,
         CancellationToken cancellationToken)
     {
-        _turn++;
+        call.Turn++;
         var logMessages = messages.Select(ToLogMessage).ToArray();
         _requestLog.RecordTurn(
-            _turn,
+            call.Turn,
             jsonObject,
             tools is not null,
             logMessages);
@@ -306,7 +326,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
 
         _requestLog.RecordTurn(
-            _turn,
+            call.Turn,
             jsonObject,
             tools is not null,
             logMessages,
@@ -493,6 +513,12 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 && (message.Contains("unsupported", StringComparison.OrdinalIgnoreCase)
                     || message.Contains("not support", StringComparison.OrdinalIgnoreCase)
                     || message.Contains("unrecognized", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private sealed class CallState(IProgress<LlmToolActivity>? progress)
+    {
+        public int Turn;
+        public IProgress<LlmToolActivity>? Progress { get; } = progress;
     }
 
     private sealed class RequestHeaderPolicy : PipelinePolicy

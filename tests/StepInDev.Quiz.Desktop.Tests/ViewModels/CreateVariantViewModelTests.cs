@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -97,6 +98,38 @@ public sealed class CreateVariantViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Create_StartsElapsedClockAndStopsOnSuccess()
+    {
+        using var host = new CreateVariantTestHost();
+        var time = new FakeTimeProvider();
+        host.ViewModel.SetTimeProvider(time);
+        host.ViewModel.CloseRequested = () => { };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.CreateOverride = async (_, _, _, _) =>
+        {
+            started.TrySetResult();
+            await allowFinish.Task;
+        };
+
+        var create = host.ViewModel.CreateCommand.ExecuteAsync(null);
+        await started.Task;
+
+        Assert.That(host.ViewModel.IsBusy, Is.True);
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo("0:00"));
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo("0:01"));
+
+        allowFinish.TrySetResult();
+        await create;
+
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+        var frozen = host.ViewModel.Elapsed.Text;
+        time.Advance(TimeSpan.FromSeconds(5));
+        Assert.That(host.ViewModel.Elapsed.Text, Is.EqualTo(frozen));
     }
 
     [Test]

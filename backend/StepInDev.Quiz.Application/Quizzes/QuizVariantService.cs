@@ -104,7 +104,7 @@ public sealed class QuizVariantService : IQuizVariantService
         }
         catch (QuizGenerationException ex)
         {
-            toolProgress?.Report(LlmToolActivity.Status("Просим модель исправить ответ…"));
+            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
             var repaired = await _chatClient.CompleteJsonAsync(
                 systemPrompt,
                 BuildRepairUserPrompt(userPrompt, content, ex.Message),

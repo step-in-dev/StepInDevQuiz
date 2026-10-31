@@ -244,7 +244,8 @@ public sealed class EditorScreenshots
         };
         viewModel.GenerateOverride = async (_, progress, cancellationToken) =>
         {
-            progress?.Report(LlmToolActivity.Status("Модель составляет вопросы…"));
+            progress?.Report(LlmToolActivity.FromCall("read_file", """{"path":"notes.md"}"""));
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingFindings));
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         };
         var window = new GenerateQuizWindow
@@ -258,7 +259,9 @@ public sealed class EditorScreenshots
 
         _ = viewModel.GenerateCommand.ExecuteAsync(null);
         UiPump.Until(
-            () => viewModel.IsBusy && viewModel.CurrentActivity == "Модель составляет вопросы…",
+            () => viewModel.IsBusy
+                && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingFindings
+                && viewModel.CurrentToolCall == "Вызов read_file notes.md",
             TimeSpan.FromSeconds(2));
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-busy"));
@@ -278,7 +281,7 @@ public sealed class EditorScreenshots
         };
         viewModel.CreateOverride = async (_, _, progress, cancellationToken) =>
         {
-            progress?.Report(LlmToolActivity.Status("Модель составляет вопросы…"));
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingTask));
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         };
         var window = new CreateVariantWindow
@@ -292,7 +295,7 @@ public sealed class EditorScreenshots
 
         _ = viewModel.CreateCommand.ExecuteAsync(null);
         UiPump.Until(
-            () => viewModel.IsBusy && viewModel.CurrentActivity == "Модель составляет вопросы…",
+            () => viewModel.IsBusy && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingTask,
             TimeSpan.FromSeconds(2));
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-busy"));

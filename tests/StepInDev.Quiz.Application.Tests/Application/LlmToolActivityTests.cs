@@ -43,8 +43,8 @@ public sealed class LlmToolActivityTests
     [Test]
     public void Status_DisplayTextIsPlainMessage()
     {
-        var status = LlmToolActivity.Status("Просим модель исправить ответ…");
+        var status = LlmToolActivity.Status(LlmGenerationStatuses.Repairing);
         Assert.That(status.IsStatus, Is.True);
-        Assert.That(status.DisplayText, Is.EqualTo("Просим модель исправить ответ…"));
+        Assert.That(status.DisplayText, Is.EqualTo(LlmGenerationStatuses.Repairing));
     }
 }

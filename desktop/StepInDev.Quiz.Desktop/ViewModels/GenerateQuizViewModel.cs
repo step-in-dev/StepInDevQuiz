@@ -148,6 +148,9 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     public partial string CurrentActivity { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial string CurrentToolCall { get; set; } = string.Empty;
+
     public ElapsedClock Elapsed { get; private set; } = new();
 
     internal void SetTimeProvider(TimeProvider timeProvider)
@@ -162,10 +165,15 @@ public partial class GenerateQuizViewModel : ViewModelBase
         IsBusy = true;
         SetStatus("Генерация теста…");
         CurrentActivity = string.Empty;
+        CurrentToolCall = string.Empty;
         Elapsed.Start();
         using var cts = new CancellationTokenSource();
         _generateCts = cts;
-        var toolProgress = new Progress<LlmToolActivity>(activity => CurrentActivity = activity.DisplayText);
+        var toolProgress = new Progress<LlmToolActivity>(activity =>
+            GenerationProgressBinder.Apply(
+                activity,
+                text => CurrentActivity = text,
+                text => CurrentToolCall = text));
         try
         {
             var request = new QuizGenerationRequest(
@@ -193,6 +201,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         catch (Exception ex)
         {
             CurrentActivity = string.Empty;
+            CurrentToolCall = string.Empty;
             SetStatus(ExceptionText.Format(ex), isError: true);
         }
         finally
@@ -290,6 +299,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             SetStatus("Отмена…");
             CurrentActivity = string.Empty;
+            CurrentToolCall = string.Empty;
             if (_generateCts is not null)
             {
                 await _generateCts.CancelAsync();

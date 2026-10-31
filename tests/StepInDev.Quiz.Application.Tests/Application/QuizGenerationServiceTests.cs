@@ -8,7 +8,7 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 public sealed class QuizGenerationServiceTests
 {
     private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
-    private static readonly string[] RepairStatusOnly = ["Просим модель исправить ответ…"];
+    private static readonly string[] RepairStatusOnly = [LlmGenerationStatuses.Repairing];
 
     [Test]
     public async Task Generate_MapsAllQuestionTypesAndAssignsIds()
