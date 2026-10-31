@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -161,6 +162,35 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(xml, Does.Contain("Чётные?"));
         Assert.That(xml, Does.Not.Contain("(1 б.)"));
         Assert.That(xml, Does.Not.Contain(" б.)"));
+    }
+
+    [Test]
+    public void Write_BoldsQuestionNumberPrefixOnly()
+    {
+        var quiz = CreateQuiz(
+            "Алгебра",
+            Question.Create(
+                Guid.NewGuid(),
+                "2 + 2?",
+                QuestionType.OpenText,
+                "4",
+                []));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        var prompt = body.Elements<Paragraph>()
+            .First(paragraph => paragraph.InnerText.StartsWith("1. ", StringComparison.Ordinal));
+        var runs = prompt.Elements<Run>().ToList();
+
+        Assert.That(runs, Has.Count.EqualTo(2));
+        Assert.That(runs[0].InnerText, Is.EqualTo("1. "));
+        Assert.That(runs[0].RunProperties?.GetFirstChild<Bold>(), Is.Not.Null);
+        Assert.That(runs[1].InnerText, Is.EqualTo("2 + 2?"));
+        Assert.That(runs[1].RunProperties?.GetFirstChild<Bold>(), Is.Null);
     }
 
     [Test]

@@ -110,8 +110,7 @@ public static class QuizDocxWriter
             : $"{number}. ";
         if (promptLines.Count == 0)
         {
-            body.AppendChild(CreateParagraph(
-                [new QuizDocxSegment(QuizDocxSegmentKind.Text, numberPrefix.TrimEnd())]));
+            body.AppendChild(CreateNumberedParagraph(numberPrefix.TrimEnd(), []));
             return;
         }
 
@@ -119,8 +118,7 @@ public static class QuizDocxWriter
         // indent/shading; otherwise the first code line would mix Text + CodeLine.
         if (IsCodeBlockParagraph(promptLines[0].Segments))
         {
-            body.AppendChild(CreateParagraph(
-                [new QuizDocxSegment(QuizDocxSegmentKind.Text, numberPrefix)]));
+            body.AppendChild(CreateNumberedParagraph(numberPrefix, []));
             foreach (var line in promptLines)
             {
                 body.AppendChild(CreateParagraph(line.Segments));
@@ -129,17 +127,26 @@ public static class QuizDocxWriter
             return;
         }
 
-        var first = new List<QuizDocxSegment>(promptLines[0].Segments.Count + 1)
-        {
-            new(QuizDocxSegmentKind.Text, numberPrefix)
-        };
-        first.AddRange(promptLines[0].Segments);
-        body.AppendChild(CreateParagraph(first));
+        body.AppendChild(CreateNumberedParagraph(numberPrefix, promptLines[0].Segments));
 
         for (var index = 1; index < promptLines.Count; index++)
         {
             body.AppendChild(CreateParagraph(promptLines[index].Segments));
         }
+    }
+
+    private static Paragraph CreateNumberedParagraph(
+        string numberPrefix,
+        IReadOnlyList<QuizDocxSegment> segments)
+    {
+        var paragraph = new Paragraph();
+        paragraph.AppendChild(CreateRun(numberPrefix, QuizDocxSegmentKind.Text, bold: true, fontSize: null));
+        foreach (var segment in segments)
+        {
+            paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold: false, fontSize: null));
+        }
+
+        return paragraph;
     }
 
     private static void AppendImage(
