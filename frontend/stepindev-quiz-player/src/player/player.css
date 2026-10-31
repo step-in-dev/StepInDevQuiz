@@ -9,10 +9,10 @@
   --border-strong: #9bb8b3;
   --wash: #e6f2f0;
   --track: #e4e0d8;
-  --code-bg: #eef3f1;
+  --code-bg: #f6f9f8;
   --code-fg: #0a3d38;
   --inline-bg: #e6f0ee;
-  --code-inline-bg: #dde8e5;
+  --code-inline-bg: #e8efed;
   --disabled-fg: #8a9a97;
   --disabled-border: #d0d8d5;
   --disabled-bg: #f3f1ec;
@@ -154,7 +154,7 @@ fieldset {
   padding: 0.9rem 1rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 500;
-  font-size: 0.98em;
+  font-size: 1.1em;
   line-height: 1.5;
   background: var(--code-bg);
   color: var(--code-fg);
