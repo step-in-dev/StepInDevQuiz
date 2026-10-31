@@ -123,7 +123,7 @@ export function renderPlayer(
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'button';
   submit.className = 'submit';
-  submit.textContent = 'Отправить';
+  submit.textContent = 'Закончить тест';
   submit.disabled = submitted;
 
   const forwardOnlyNote = root.ownerDocument.createElement('p');
@@ -287,7 +287,7 @@ export function renderPlayer(
     const title = root.ownerDocument.createElement('p');
     title.className = 'confirm-title';
     title.id = 'stepindev-confirm-title';
-    title.textContent = 'Отправить ответы?';
+    title.textContent = 'Закончить тест?';
 
     const message = root.ownerDocument.createElement('p');
     message.className = 'confirm-message';
@@ -316,7 +316,7 @@ export function renderPlayer(
     const confirm = root.ownerDocument.createElement('button');
     confirm.type = 'button';
     confirm.className = 'confirm-ok';
-    confirm.textContent = 'Отправить';
+    confirm.textContent = 'Закончить тест';
 
     cancel.addEventListener('click', () => {
       closeConfirm(true);

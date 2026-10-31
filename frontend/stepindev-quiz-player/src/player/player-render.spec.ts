@@ -39,7 +39,7 @@ describe('stepindev-player render', () => {
     const submit = root.querySelector('button.submit') as HTMLButtonElement;
     expect(next.disabled).toBe(false);
     expect(next.classList.contains('primary')).toBe(true);
-    expect(submit.textContent).toBe('Отправить');
+    expect(submit.textContent).toBe('Закончить тест');
     expect(submit.classList.contains('primary')).toBe(false);
 
     next.click();

@@ -165,7 +165,7 @@ function resolveAttemptId(element: StepindevPlayerElement, document: TestDocumen
     const previous = readAttemptId(document);
     if (previous !== fromAttribute) {
       // New attempt (or first tracked attempt after an untracked run): clear submitted
-      // so Отправить works again, but keep answers + order so the student does not lose progress.
+      // so Закончить тест works again, but keep answers + order so the student does not lose progress.
       clearSubmitted(document, src);
       clearStartedAt(document);
     }

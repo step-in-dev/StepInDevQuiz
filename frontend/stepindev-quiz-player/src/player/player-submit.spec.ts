@@ -739,7 +739,7 @@ describe('stepindev-player submit', () => {
     }
   });
 
-  it('does not open confirm on form submit; click on Отправить still does', async () => {
+  it('does not open confirm on form submit; click on Закончить тест still does', async () => {
     // jsdom does not imply-submit on Enter; guard the residual form submit path instead.
     seedOpenTextFirst();
     const player = mountEmbedded(mixed);
