@@ -13,7 +13,7 @@
                     <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
                                       MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
-                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="*" MinWidth="240" />
                 </Grid.ColumnDefinitions>
 
@@ -155,10 +155,26 @@
                 <GridSplitter Grid.Column="1"
                               ResizeDirection="Columns"
                               ResizeBehavior="PreviousAndNext"
-                              Width="8"
-                              HorizontalAlignment="Stretch" />
+                              Width="12"
+                              Background="{StaticResource AppCanvasBrush}"
+                              HorizontalAlignment="Stretch">
+                    <GridSplitter.Template>
+                        <ControlTemplate>
+                            <Border Background="{TemplateBinding Background}"
+                                    Cursor="SizeWestEast">
+                                <PathIcon Data="{StaticResource MoreVerticalIcon}"
+                                          Width="12"
+                                          Height="12"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Foreground="{StaticResource AppIconDisabledForegroundBrush}"
+                                          IsHitTestVisible="False" />
+                            </Border>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
 
-                <Panel Grid.Column="2" Margin="4,0,0,0">
+                <Panel Grid.Column="2">
                     <TextBlock Text="Выберите тест слева"
                                IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
                                Opacity="0.7"

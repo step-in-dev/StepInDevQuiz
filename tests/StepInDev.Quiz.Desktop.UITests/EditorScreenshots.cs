@@ -49,6 +49,22 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Workspace_TreePaneSplitter()
+    {
+        using var host = new EditorTestHost();
+        var window = new Window
+        {
+            Width = 960,
+            Height = 640,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-pane-splitter"));
+    }
+
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(
