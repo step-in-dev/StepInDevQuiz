@@ -39,7 +39,7 @@
                                     <ColumnDefinition Width="{Binding NameColumnWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
                                                       MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
                                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
-                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="12" />
                                     <ColumnDefinition Width="*"
                                                       MinWidth="520" />
                                 </Grid.ColumnDefinitions>
@@ -53,8 +53,25 @@
                                 <GridSplitter Grid.Column="1"
                                               ResizeDirection="Columns"
                                               ResizeBehavior="PreviousAndNext"
-                                              Width="8"
-                                              HorizontalAlignment="Stretch" />
+                                              Width="12"
+                                              Background="{StaticResource AppCardBrush}"
+                                              ToolTip.Tip="Перетащите, чтобы изменить ширину колонки"
+                                              HorizontalAlignment="Stretch">
+                                    <GridSplitter.Template>
+                                        <ControlTemplate>
+                                            <Border Background="{TemplateBinding Background}"
+                                                    Cursor="SizeWestEast">
+                                                <PathIcon Data="{StaticResource MoreVerticalIcon}"
+                                                          Width="12"
+                                                          Height="12"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="{StaticResource AppIconDisabledForegroundBrush}"
+                                                          IsHitTestVisible="False" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </GridSplitter.Template>
+                                </GridSplitter>
                                 <!-- No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
                                 <Grid Grid.Column="2">
                                     <Grid.ColumnDefinitions>
@@ -129,7 +146,7 @@
                                                         <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).NameColumnWidth, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
                                                                           MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
                                                                           MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
-                                                        <ColumnDefinition Width="8" />
+                                                        <ColumnDefinition Width="12" />
                                                         <ColumnDefinition Width="*"
                                                                           MinWidth="520" />
                                                     </Grid.ColumnDefinitions>

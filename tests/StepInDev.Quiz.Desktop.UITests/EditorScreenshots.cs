@@ -11,6 +11,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests;
@@ -62,6 +63,44 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-pane-splitter"));
+    }
+
+    [AvaloniaTest]
+    public void Results_NameColumnSplitter()
+    {
+        using var host = new EditorTestHost();
+        // Standalone panel with no selected quiz so poll sync does not wipe seeded rows.
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var openedAt = new DateTimeOffset(2026, 10, 31, 8, 0, 0, TimeSpan.Zero);
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Иванов Иван",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(4),
+            Correct: 1,
+            Total: 1)));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Петрова Анна Сергеевна",
+            QuizAttemptStatus.Submitted,
+            openedAt.AddMinutes(10),
+            openedAt.AddMinutes(18),
+            Correct: 0,
+            Total: 1)));
+        panel.HasAttempts = true;
+
+        var window = new Window
+        {
+            Width = 960,
+            Height = 420,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.HasAttempts, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-name-column-splitter"));
     }
 
     [AvaloniaTest]
