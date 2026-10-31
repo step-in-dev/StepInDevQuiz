@@ -30,28 +30,28 @@
                                     HorizontalAlignment="Center"
                                     Spacing="4"
                                     Margin="0,0,0,4">
-                            <Button Classes="icon"
+                            <Button Classes="icon quiet"
                                     ToolTip.Tip="Создать"
                                     Command="{Binding NewQuizCommand}">
                                 <PathIcon Data="{StaticResource DocumentAddIcon}"
                                           Width="16"
                                           Height="16" />
                             </Button>
-                            <Button Classes="icon"
+                            <Button Classes="icon quiet"
                                     ToolTip.Tip="Сгенерировать"
                                     Command="{Binding GenerateQuizCommand}">
                                 <PathIcon Data="{StaticResource SparkleIcon}"
                                           Width="16"
                                           Height="16" />
                             </Button>
-                            <Button Classes="icon"
+                            <Button Classes="icon quiet"
                                     ToolTip.Tip="Новая папка"
                                     Command="{Binding NewFolderCommand}">
                                 <PathIcon Data="{StaticResource FolderAddIcon}"
                                           Width="16"
                                           Height="16" />
                             </Button>
-                            <Button Classes="icon"
+                            <Button Classes="icon quiet"
                                     ToolTip.Tip="Импорт"
                                     Command="{Binding ImportPackageCommand}">
                                 <PathIcon Data="{StaticResource ArrowImportIcon}"

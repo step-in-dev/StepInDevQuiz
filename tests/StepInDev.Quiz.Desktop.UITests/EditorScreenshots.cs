@@ -33,6 +33,22 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Workspace_ToolbarQuietIcons()
+    {
+        using var host = new EditorTestHost();
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-toolbar-quiet-icons"));
+    }
+
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(
