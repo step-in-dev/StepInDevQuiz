@@ -121,7 +121,7 @@ export function renderPlayer(
   next.textContent = 'Далее';
 
   const submit = root.ownerDocument.createElement('button');
-  submit.type = 'submit';
+  submit.type = 'button';
   submit.className = 'submit';
   submit.textContent = 'Отправить';
   submit.disabled = submitted;
@@ -433,8 +433,7 @@ export function renderPlayer(
       persist();
     }
   });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
+  const beginSubmit = (): void => {
     if (submitted || confirmOpen) {
       return;
     }
@@ -446,6 +445,10 @@ export function renderPlayer(
     }
 
     openConfirm();
+  };
+  submit.addEventListener('click', beginSubmit);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
   });
 
   showQuestion();

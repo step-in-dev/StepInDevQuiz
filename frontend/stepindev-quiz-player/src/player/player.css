@@ -316,10 +316,6 @@ label:has(input:checked) {
   margin-top: 1.25rem;
 }
 
-.actions > button[type="submit"] {
-  margin-left: auto;
-}
-
 .confirm-overlay {
   position: absolute;
   inset: 0;
@@ -389,6 +385,10 @@ button {
   background: var(--surface);
   color: var(--teal);
   border: 1.5px solid var(--teal);
+}
+
+.actions > .submit {
+  margin-left: auto;
 }
 
 .primary {

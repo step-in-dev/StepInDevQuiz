@@ -55,7 +55,7 @@ describe('stepindev-player submit', () => {
     const player = mountEmbedded(forwardOnlySample);
     await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-    player.shadowRoot?.querySelector('form')?.requestSubmit();
+    (player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement).click();
     await waitFor(
       () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
     );
@@ -70,7 +70,7 @@ describe('stepindev-player submit', () => {
     await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
     (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
-    player.shadowRoot?.querySelector('form')?.requestSubmit();
+    (player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement).click();
     await waitFor(
       () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
     );
@@ -162,8 +162,8 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
-      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
+      submit.click();
       await waitFor(
         () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
       );
@@ -184,7 +184,7 @@ describe('stepindev-player submit', () => {
       expect(player.shadowRoot?.querySelector('form')?.inert).toBe(false);
       expect(player.shadowRoot?.activeElement).toBe(submit);
 
-      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      submit.click();
       await waitFor(
         () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
       );
@@ -489,7 +489,7 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => {
         const submit = player.shadowRoot?.querySelector(
-          'button[type="submit"]',
+          'button.submit',
         ) as HTMLButtonElement | null;
         return submit?.disabled === false;
       });
@@ -585,7 +585,7 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => {
         const submit = player.shadowRoot?.querySelector(
-          'button[type="submit"]',
+          'button.submit',
         ) as HTMLButtonElement | null;
         return submit?.disabled === false;
       });
@@ -641,14 +641,14 @@ describe('stepindev-player submit', () => {
         () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
       );
       const submitAfterFirst = player.shadowRoot?.querySelector(
-        'button[type="submit"]',
+        'button.submit',
       ) as HTMLButtonElement;
       expect(submitAfterFirst.disabled).toBe(true);
 
       player.setAttribute('attempt-id', secondAttempt);
       await waitFor(() => {
         const submit = player.shadowRoot?.querySelector(
-          'button[type="submit"]',
+          'button.submit',
         ) as HTMLButtonElement | null;
         const choice = player.shadowRoot?.querySelector(
           `input[value="${firstSampleChoice.id}"]`,
@@ -687,7 +687,7 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
       await confirmAndSubmit(player);
 
       await waitFor(
@@ -725,7 +725,7 @@ describe('stepindev-player submit', () => {
       document.body.append(player);
       await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement;
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
       await confirmAndSubmit(player);
 
       await waitFor(
@@ -737,5 +737,25 @@ describe('stepindev-player submit', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('does not open confirm on form submit; click on Отправить still does', async () => {
+    // jsdom does not imply-submit on Enter; guard the residual form submit path instead.
+    seedOpenTextFirst();
+    const player = mountEmbedded(mixed);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
+
+    player.shadowRoot
+      ?.querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
+
+    (player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement).click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+    );
   });
 });

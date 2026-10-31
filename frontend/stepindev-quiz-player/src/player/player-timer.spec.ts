@@ -114,9 +114,7 @@ describe('stepindev-player timer', () => {
       expect(player.shadowRoot?.querySelector('.question')?.classList.contains('is-locked')).toBe(
         true,
       );
-      const submit = player.shadowRoot?.querySelector(
-        'button[type="submit"]',
-      ) as HTMLButtonElement | null;
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement | null;
       expect(submit?.disabled).toBe(false);
 
       const fieldset = player.shadowRoot?.querySelector('fieldset');
@@ -126,7 +124,7 @@ describe('stepindev-player timer', () => {
         player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`),
       ).not.toBeNull();
 
-      player.shadowRoot?.querySelector('form')?.requestSubmit();
+      submit?.click();
       await waitFor(() => postCount === 2);
       expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
       expect(submit?.disabled).toBe(false);

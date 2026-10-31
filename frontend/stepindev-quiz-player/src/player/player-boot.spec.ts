@@ -68,8 +68,7 @@ describe('stepindev-player boot', () => {
         true,
       );
       expect(
-        (player.shadowRoot?.querySelector('button[type="submit"]') as HTMLButtonElement | null)
-          ?.disabled,
+        (player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement | null)?.disabled,
       ).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;

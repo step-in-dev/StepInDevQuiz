@@ -52,7 +52,11 @@ export async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promi
 
 /** Opens the submit confirm panel and clicks Отправить to proceed. */
 export async function confirmAndSubmit(player: HTMLElement): Promise<void> {
-  player.shadowRoot?.querySelector('form')?.requestSubmit();
+  const submit = player.shadowRoot?.querySelector('button.submit');
+  if (!(submit instanceof HTMLButtonElement)) {
+    throw new Error('Expected submit button.');
+  }
+  submit.click();
   await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement);
   const confirm = player.shadowRoot?.querySelector('.confirm-ok');
   if (!(confirm instanceof HTMLButtonElement)) {
