@@ -80,22 +80,33 @@ public sealed class EditorScreenshots
             openedAt,
             openedAt.AddMinutes(4),
             Correct: 1,
-            Total: 1,
+            Total: 5,
+            FocusLossCount: 0,
             ClientIpAddress: "192.168.1.10")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Петрова Анна Сергеевна",
-            QuizAttemptStatus.Submitted,
+            QuizAttemptStatus.Opened,
             openedAt.AddMinutes(10),
-            openedAt.AddMinutes(18),
+            SubmittedAt: null,
             Correct: 0,
-            Total: 1,
-            ClientIpAddress: "192.168.1.22")));
+            Total: 5,
+            FocusLossCount: 2)));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Сидоров Пётр",
+            QuizAttemptStatus.Submitted,
+            openedAt.AddMinutes(20),
+            openedAt.AddMinutes(28),
+            Correct: 4,
+            Total: 5,
+            FocusLossCount: 5,
+            ClientIpAddress: "192.168.1.148")));
         panel.HasAttempts = true;
 
         var window = new Window
         {
-            Width = 960,
+            Width = 1100,
             Height = 420,
             Content = new QuizAttemptsPanelView { DataContext = panel },
         };

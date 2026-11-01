@@ -72,7 +72,7 @@
                                         </ControlTemplate>
                                     </GridSplitter.Template>
                                 </GridSplitter>
-                                <!-- No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
+                                <!-- Left-align every header with its cells. No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
                                 <Grid Grid.Column="2">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="110" />
@@ -82,33 +82,34 @@
                                         <ColumnDefinition Width="60" />
                                         <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="150" />
-                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="32" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="Статус"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="1"
                                                Text="Баллы"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="2"
                                                Text="Процент"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="3"
                                                Text="Отметка"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0"
                                                IsVisible="{Binding ShowMarkColumn}" />
                                     <TextBlock Grid.Column="4"
@@ -116,7 +117,7 @@
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0"
                                                ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                     <TextBlock Grid.Column="5"
@@ -124,17 +125,16 @@
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0" />
                                     <TextBlock Grid.Column="6"
                                                Text="Время"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
-                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,12,0" />
-                                    <Panel Grid.Column="7"
-                                           Width="32" />
+                                    <Panel Grid.Column="7" />
                                 </Grid>
                             </Grid>
                         </Border>
@@ -147,7 +147,7 @@
                                                 Classes.alternate="{Binding IsAlternateRow}"
                                                 BorderBrush="{StaticResource AppBorderBrush}"
                                                 BorderThickness="0,0,0,1"
-                                                Padding="0,4">
+                                                Padding="8,4">
                                             <StackPanel Spacing="0">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -195,7 +195,7 @@
                                                             <ColumnDefinition Width="60" />
                                                             <ColumnDefinition Width="120" />
                                                             <ColumnDefinition Width="150" />
-                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="32" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding StatusText}"
                                                                    VerticalAlignment="Center"
@@ -204,33 +204,28 @@
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding ScoreText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,12,0" />
                                                         <TextBlock Grid.Column="2"
                                                                    Text="{Binding PercentageText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,12,0" />
                                                         <TextBlock Grid.Column="3"
                                                                    Text="{Binding MarkText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    FontWeight="SemiBold"
                                                                    Margin="0,0,12,0"
                                                                    IsVisible="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn}" />
                                                         <TextBlock Grid.Column="4"
                                                                    Text="{Binding FocusLossText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    Opacity="0.8"
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                                         <TextBlock Grid.Column="5"
                                                                    Text="{Binding ClientIpText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    Opacity="0.8"
                                                                    Margin="0,0,12,0"
                                                                    TextTrimming="CharacterEllipsis"
@@ -238,7 +233,6 @@
                                                         <TextBlock Grid.Column="6"
                                                                    Text="{Binding DisplayTimeText}"
                                                                    VerticalAlignment="Center"
-                                                                   HorizontalAlignment="Right"
                                                                    Opacity="0.75"
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="{Binding TimeTooltipText}" />
