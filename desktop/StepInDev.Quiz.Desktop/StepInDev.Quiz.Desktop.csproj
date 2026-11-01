@@ -9,6 +9,7 @@
     <AssemblyName>stepindev-quiz</AssemblyName>
     <RootNamespace>StepInDev.Quiz.Desktop</RootNamespace>
     <Version>0.0.12</Version>
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

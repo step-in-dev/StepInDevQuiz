@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="720"
         x:Class="StepInDev.Quiz.Desktop.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/app-icon.ico"
         Title="{Binding WindowTitle}"
         Width="1100"
         Height="720"
