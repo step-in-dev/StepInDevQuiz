@@ -215,6 +215,8 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
 
     // Resolve the drop while the card is still floating and placeholders still hold
     // layout. Tearing down first shifts tall slots and can miss the highlighted target.
+    // Fall back to the last highlight so a jittery pointerup off-board still commits
+    // what the student was aiming at (cancel remains pointercancel only).
     const destination = cancel
       ? null
       : (hitMatchTarget(list, event.clientX, event.clientY, state.card) ?? state.dropTarget);
@@ -306,8 +308,15 @@ function hitMatchTarget(
   dragCard?: HTMLElement,
 ): HTMLElement | null {
   const atPoint = (x: number, y: number): HTMLElement | null => {
-    for (const slot of matchSlots(list)) {
-      if (pointInRect(slot.getBoundingClientRect(), x, y)) {
+    // Hit the whole term|slot row so the label column is a valid drop aim point
+    // after the side-by-side layout; map to that row's slot.
+    for (const row of matchRows(list)) {
+      if (!pointInRect(row.getBoundingClientRect(), x, y)) {
+        continue;
+      }
+
+      const slot = row.querySelector('.match-slot');
+      if (slot instanceof HTMLElement) {
         return slot;
       }
     }
@@ -402,6 +411,12 @@ function announceMatchMove(live: HTMLElement, card: HTMLElement, list: HTMLEleme
 
 function matchingSlotIds(list: HTMLElement): string[] {
   return matchSlots(list).map((slot) => slotMeaning(slot)?.dataset.choiceId ?? '');
+}
+
+function matchRows(list: HTMLElement): HTMLElement[] {
+  return [...list.querySelectorAll('.match')].filter(
+    (row): row is HTMLElement => row instanceof HTMLElement,
+  );
 }
 
 function matchSlots(list: HTMLElement): HTMLElement[] {

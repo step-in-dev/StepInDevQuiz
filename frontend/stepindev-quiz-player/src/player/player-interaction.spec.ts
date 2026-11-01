@@ -303,6 +303,69 @@ describe('stepindev-player interaction', () => {
     expect(matchingPoolIds(player)).toEqual(['b', 'c']);
   });
 
+  it('drops onto a slot when the pointer is over the term column', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 180, 20);
+    dispatchPointer(card, 'pointermove', 170, 20);
+    // Term column is left of the slot (slot starts at x=120).
+    dispatchPointer(card, 'pointermove', 20, 40);
+    expect(
+      player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
+    ).toBe(true);
+    dispatchPointer(card, 'pointerup', 20, 40);
+
+    expect(matchingSlotIds(player)).toEqual(['a', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c']);
+  });
+
+  it('returns a slot meaning to the pool on drop', async () => {
+    seedOrder(matching);
+    sessionStorage.setItem(
+      answersStorageKey(matching),
+      JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', ''] } }),
+    );
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 20, 150);
+    dispatchPointer(card, 'pointermove', 30, 150);
+    dispatchPointer(card, 'pointermove', 180, 40);
+    expect(
+      player.shadowRoot?.querySelector('.match-pool')?.classList.contains('is-drop-target'),
+    ).toBe(true);
+    dispatchPointer(card, 'pointerup', 180, 40);
+
+    expect(matchingSlotIds(player)).toEqual(['', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('restores the source on pointercancel', async () => {
+    seedOrder(matching);
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 180, 20);
+    dispatchPointer(card, 'pointermove', 170, 20);
+    dispatchPointer(card, 'pointermove', 20, 150);
+    expect(
+      player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
+    ).toBe(true);
+    dispatchPointer(card, 'pointercancel', 20, 150);
+
+    expect(matchingSlotIds(player)).toEqual(['', '', '']);
+    expect(matchingPoolIds(player)).toEqual(['b', 'c', 'a']);
+    expect(card.classList.contains('is-dragging')).toBe(false);
+  });
+
   it('submits matching meaning ids in term order', async () => {
     seedOrder(matching);
     const player = document.createElement(PLAYER_TAG);

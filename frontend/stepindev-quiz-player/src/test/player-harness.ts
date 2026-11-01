@@ -172,6 +172,7 @@ export function stubMatchingRects(
 
   const slotHeight = options?.slotHeight ?? 40;
   const slotGap = options?.slotGap ?? 10;
+  const rows = [...list.querySelectorAll('.match')];
   const slots = [...list.querySelectorAll('.match-slot')];
   const poolTop = slots.length * (slotHeight + slotGap);
 
@@ -182,6 +183,12 @@ export function stubMatchingRects(
   Object.defineProperty(pool, 'getBoundingClientRect', {
     configurable: true,
     value: () => matchingBox(0, poolTop, 220, 60),
+  });
+  rows.forEach((row, index) => {
+    Object.defineProperty(row, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => matchingBox(0, index * (slotHeight + slotGap), 220, slotHeight),
+    });
   });
   slots.forEach((slot, index) => {
     Object.defineProperty(slot, 'getBoundingClientRect', {
