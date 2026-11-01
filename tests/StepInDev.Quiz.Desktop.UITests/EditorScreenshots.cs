@@ -80,7 +80,8 @@ public sealed class EditorScreenshots
             openedAt,
             openedAt.AddMinutes(4),
             Correct: 1,
-            Total: 1)));
+            Total: 1,
+            ClientIpAddress: "192.168.1.10")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Петрова Анна Сергеевна",
@@ -88,7 +89,8 @@ public sealed class EditorScreenshots
             openedAt.AddMinutes(10),
             openedAt.AddMinutes(18),
             Correct: 0,
-            Total: 1)));
+            Total: 1,
+            ClientIpAddress: "192.168.1.22")));
         panel.HasAttempts = true;
 
         var window = new Window
@@ -151,7 +153,8 @@ public sealed class EditorScreenshots
                 openedAt.AddMinutes(1),
                 Correct: 1,
                 Total: 24,
-                FocusLossCount: 0),
+                FocusLossCount: 0,
+                ClientIpAddress: "10.0.0.5"),
             loadDetail: (_, _) => Task.FromResult(detail));
         panel.Attempts.Add(row);
         panel.HasAttempts = true;

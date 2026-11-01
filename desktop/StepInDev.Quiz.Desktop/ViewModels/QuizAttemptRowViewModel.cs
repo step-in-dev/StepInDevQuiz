@@ -35,6 +35,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         Correct = summary.Correct;
         Total = summary.Total;
         FocusLossCount = summary.FocusLossCount;
+        ClientIpAddress = summary.ClientIpAddress;
         _loadDetail = loadDetail;
         _markScale = markScale;
         DetailText = string.Empty;
@@ -56,6 +57,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public int? FocusLossCount { get; }
 
+    public string? ClientIpAddress { get; }
+
     [ObservableProperty]
     public partial string DetailText { get; set; }
 
@@ -75,7 +78,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             && SubmittedAt == summary.SubmittedAt
             && Correct == summary.Correct
             && Total == summary.Total
-            && FocusLossCount == summary.FocusLossCount;
+            && FocusLossCount == summary.FocusLossCount
+            && ClientIpAddress == summary.ClientIpAddress;
     }
 
     public string StatusText =>
@@ -122,6 +126,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         FocusLossCount is int count
             ? count.ToString(CultureInfo.CurrentCulture)
             : "—";
+
+    public string ClientIpText =>
+        string.IsNullOrWhiteSpace(ClientIpAddress) ? "—" : ClientIpAddress;
 
     public string DisplayTimeText =>
         (SubmittedAt ?? OpenedAt).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);

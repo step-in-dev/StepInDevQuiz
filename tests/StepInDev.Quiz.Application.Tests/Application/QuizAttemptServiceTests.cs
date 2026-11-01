@@ -434,6 +434,168 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task Grade_PersistsClientIpAddress()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+
+        var opened = await attemptService.ListByQuizId(quizId);
+        Assert.That(opened[0].ClientIpAddress, Is.Null);
+
+        await taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId),
+            clientIpAddress: "192.168.1.42");
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("192.168.1.42"));
+    }
+
+    [Test]
+    public async Task Grade_OmitsClientIpAddress_WhenNotProvided()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId));
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].ClientIpAddress, Is.Null);
+    }
+
+    [Test]
+    public async Task Grade_OversizedClientIpAddress_PersistsWithoutIp()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        var oversized = new string('1', QuizAttemptLimits.ClientIpAddressMaxLength + 1);
+
+        var grade = await taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId),
+            clientIpAddress: oversized);
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].ClientIpAddress, Is.Null);
+    }
+
+    [Test]
+    public async Task Grade_StripsScopedIPv6SuffixBeforePersist()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var takingPrefs = new FakeTakingPreferencesStore();
+        await takingPrefs.Save(new TakingPreferences(CollectStudentInfo: true));
+
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, takingPrefs, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Paris")],
+                created.AttemptId),
+            clientIpAddress: "fe80::1%eth0");
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("fe80::1"));
+    }
+
+    [Test]
     public async Task Grade_RejectsNegativeFocusLossCount()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
@@ -717,7 +879,8 @@ public sealed class QuizAttemptServiceTests
             new QuizSubmission(
                 [new SubmittedAnswer(questionId, null, "Paris")],
                 created.AttemptId,
-                "Ann"));
+                "Ann"),
+            clientIpAddress: "10.0.0.8");
 
         Assert.That(grade.Correct, Is.EqualTo(1));
         var listed = await attemptService.ListByQuizId(quizId);
@@ -726,6 +889,7 @@ public sealed class QuizAttemptServiceTests
         Assert.That(listed[0].FullName, Is.EqualTo("Ann"));
         Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(listed[0].Correct, Is.EqualTo(1));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
 
         Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
             taking.Grade(
@@ -733,7 +897,8 @@ public sealed class QuizAttemptServiceTests
                 new QuizSubmission(
                     [new SubmittedAnswer(questionId, null, "Paris")],
                     created.AttemptId,
-                    "Ann")));
+                    "Ann"),
+                clientIpAddress: "10.0.0.8"));
     }
 
     [Test]

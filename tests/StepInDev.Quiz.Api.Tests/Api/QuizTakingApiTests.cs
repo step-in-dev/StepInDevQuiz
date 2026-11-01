@@ -404,6 +404,16 @@ public sealed class QuizTakingApiTests
         Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(grade!.Correct, Is.EqualTo(1));
 
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptService>();
+            var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+            var quiz = await repository.GetByCode(seeded.Code);
+            var listed = await attempts.ListByQuizId(quiz!.Id);
+            Assert.That(listed, Has.Count.EqualTo(1));
+            Assert.That(listed[0].ClientIpAddress, Is.EqualTo("127.0.0.1"));
+        }
+
         var second = await _client.PostAsJsonAsync(
             $"/api/quizzes/{seeded.Code}/submit",
             new QuizSubmission(
@@ -454,6 +464,7 @@ public sealed class QuizTakingApiTests
             Assert.That(listed[0].Id, Is.EqualTo(created.AttemptId));
             Assert.That(listed[0].FullName, Is.EqualTo("Иван Иванов"));
             Assert.That(listed[0].Correct, Is.EqualTo(1));
+            Assert.That(listed[0].ClientIpAddress, Is.EqualTo("127.0.0.1"));
         }
 
         var second = await _client.PostAsJsonAsync(

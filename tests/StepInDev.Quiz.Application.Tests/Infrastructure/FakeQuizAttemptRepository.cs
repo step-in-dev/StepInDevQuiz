@@ -50,7 +50,8 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.SubmittedAt,
                 attempt.Correct,
                 attempt.Total,
-                attempt.FocusLossCount))
+                attempt.FocusLossCount,
+                attempt.ClientIpAddress))
             .ToList();
         return Task.FromResult(attempts);
     }

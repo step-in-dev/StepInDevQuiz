@@ -41,7 +41,7 @@
                                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                     <ColumnDefinition Width="12" />
                                     <ColumnDefinition Width="*"
-                                                      MinWidth="520" />
+                                                      MinWidth="640" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="ФИО"
                                            FontSize="12"
@@ -80,6 +80,7 @@
                                         <ColumnDefinition Width="75" />
                                         <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
                                         <ColumnDefinition Width="60" />
+                                        <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="150" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
@@ -119,13 +120,20 @@
                                                Margin="0,0,12,0"
                                                ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                     <TextBlock Grid.Column="5"
+                                               Text="IP"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               HorizontalAlignment="Right"
+                                               Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="6"
                                                Text="Время"
                                                FontSize="12"
                                                FontWeight="SemiBold"
                                                Opacity="0.65"
                                                HorizontalAlignment="Right"
                                                Margin="0,0,12,0" />
-                                    <Panel Grid.Column="6"
+                                    <Panel Grid.Column="7"
                                            Width="32" />
                                 </Grid>
                             </Grid>
@@ -148,7 +156,7 @@
                                                                           MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                                         <ColumnDefinition Width="12" />
                                                         <ColumnDefinition Width="*"
-                                                                          MinWidth="520" />
+                                                                          MinWidth="640" />
                                                     </Grid.ColumnDefinitions>
                                                     <Border Classes="attempt-row"
                                                             Classes.expandable="{Binding CanExpand}"
@@ -185,6 +193,7 @@
                                                             <ColumnDefinition Width="75" />
                                                             <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
                                                             <ColumnDefinition Width="60" />
+                                                            <ColumnDefinition Width="120" />
                                                             <ColumnDefinition Width="150" />
                                                             <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
@@ -219,13 +228,21 @@
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="Сколько раз страница теряла фокус (смена вкладки или приложения). Мягкий сигнал, не доказательство списывания." />
                                                         <TextBlock Grid.Column="5"
+                                                                   Text="{Binding ClientIpText}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Right"
+                                                                   Opacity="0.8"
+                                                                   Margin="0,0,12,0"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip.Tip="{Binding ClientIpAddress}" />
+                                                        <TextBlock Grid.Column="6"
                                                                    Text="{Binding DisplayTimeText}"
                                                                    VerticalAlignment="Center"
                                                                    HorizontalAlignment="Right"
                                                                    Opacity="0.75"
                                                                    Margin="0,0,12,0"
                                                                    ToolTip.Tip="{Binding TimeTooltipText}" />
-                                                        <Button Grid.Column="6"
+                                                        <Button Grid.Column="7"
                                                                 Classes="icon quiet"
                                                                 ToolTip.Tip="Удалить результат"
                                                                 VerticalAlignment="Center"

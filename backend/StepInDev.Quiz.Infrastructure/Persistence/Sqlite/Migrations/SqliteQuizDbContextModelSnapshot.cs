@@ -26,6 +26,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<string>("AnswersJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ClientIpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("Correct")
                         .HasColumnType("INTEGER");
 

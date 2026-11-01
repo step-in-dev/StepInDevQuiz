@@ -84,6 +84,72 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public void ClientIpText_WithoutAddress_ShowsEmDash()
+    {
+        var row = CreateRow("Alice");
+
+        Assert.That(row.ClientIpText, Is.EqualTo("—"));
+        Assert.That(row.ClientIpAddress, Is.Null);
+    }
+
+    [Test]
+    public void ClientIpText_WithAddress_ShowsAddress()
+    {
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(5),
+            Correct: 1,
+            Total: 1,
+            ClientIpAddress: "192.168.0.10"));
+
+        Assert.That(row.ClientIpText, Is.EqualTo("192.168.0.10"));
+        Assert.That(row.ClientIpAddress, Is.EqualTo("192.168.0.10"));
+    }
+
+    [Test]
+    public void Matches_IncludesClientIpAddress()
+    {
+        var id = Guid.NewGuid();
+        var opened = QuizContentFixtures.CreatedAt;
+        var submitted = opened.AddMinutes(5);
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            opened,
+            submitted,
+            Correct: 1,
+            Total: 1,
+            ClientIpAddress: "192.168.0.10"));
+
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Submitted,
+                opened,
+                submitted,
+                Correct: 1,
+                Total: 1,
+                ClientIpAddress: "192.168.0.10")),
+            Is.True);
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Submitted,
+                opened,
+                submitted,
+                Correct: 1,
+                Total: 1,
+                ClientIpAddress: "192.168.0.11")),
+            Is.False);
+    }
+
+    [Test]
     public void ScoreAndPercentage_ZeroTotal_ShowScoreButNoPercentage()
     {
         var row = CreateSubmittedRow(0, 0);

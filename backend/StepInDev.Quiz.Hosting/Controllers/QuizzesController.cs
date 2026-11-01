@@ -41,6 +41,6 @@ public sealed class QuizzesController : ControllerBase
         QuizSubmission submission,
         CancellationToken cancellationToken)
     {
-        return Ok(await _taking.Grade(code, submission, cancellationToken));
+        return Ok(await _taking.Grade(code, submission, ClientIp.From(HttpContext), cancellationToken));
     }
 }

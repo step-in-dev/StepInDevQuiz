@@ -31,6 +31,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.Property<string>("AnswersJson")
                         .HasColumnType("text");
 
+                    b.Property<string>("ClientIpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
                     b.Property<int?>("Correct")
                         .HasColumnType("integer");
 

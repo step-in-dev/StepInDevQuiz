@@ -17,5 +17,6 @@ public interface IQuizTakingService
     Task<QuizGrade> Grade(
         string code,
         QuizSubmission submission,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default);
 }

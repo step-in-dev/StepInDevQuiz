@@ -79,7 +79,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.SubmittedAt,
                 attempt.Correct,
                 attempt.Total,
-                attempt.FocusLossCount))
+                attempt.FocusLossCount,
+                attempt.ClientIpAddress))
             .ToList();
     }
 
@@ -163,12 +164,14 @@ public sealed class QuizAttemptService : IQuizAttemptService
         QuizSubmission submission,
         QuizGrade grade,
         bool collectStudentInfo,
+        string? clientIpAddress,
         CancellationToken cancellationToken)
     {
         var answersJson = JsonSerializer.Serialize(submission, SnapshotJsonOptions);
         var gradeJson = JsonSerializer.Serialize(grade, SnapshotJsonOptions);
         var snapshotJson = JsonSerializer.Serialize(QuizSnapshotBuilder.FromQuiz(quiz), SnapshotJsonOptions);
         var submittedAt = _timeProvider.GetUtcNow();
+        var normalizedIp = NormalizeClientIpAddress(clientIpAddress);
 
         var attempt = await _attempts.GetById(attemptId, cancellationToken);
         if (attempt is not null)
@@ -187,7 +190,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 gradeJson,
                 snapshotJson,
                 submittedAt,
-                submission.FocusLossCount);
+                submission.FocusLossCount,
+                normalizedIp);
             await _attempts.SaveChanges(cancellationToken);
             return;
         }
@@ -213,7 +217,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
             gradeJson,
             snapshotJson,
             submittedAt,
-            submission.FocusLossCount);
+            submission.FocusLossCount,
+            normalizedIp);
         await _attempts.Add(recreated, cancellationToken);
     }
 
@@ -229,6 +234,32 @@ public sealed class QuizAttemptService : IQuizAttemptService
         {
             throw new QuizAttemptInvalidException(
                 $"ФИО не длиннее {QuizAttemptLimits.FullNameMaxLength} символов.");
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Hosting-captured IPs must never fail a student submit. Oversized or empty values
+    /// become null; a trailing <c>%scope</c> is stripped as defense in depth.
+    /// </summary>
+    internal static string? NormalizeClientIpAddress(string? clientIpAddress)
+    {
+        var trimmed = (clientIpAddress ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        var scopeSeparator = trimmed.IndexOf('%');
+        if (scopeSeparator >= 0)
+        {
+            trimmed = trimmed[..scopeSeparator];
+        }
+
+        if (trimmed.Length == 0 || trimmed.Length > QuizAttemptLimits.ClientIpAddressMaxLength)
+        {
+            return null;
         }
 
         return trimmed;

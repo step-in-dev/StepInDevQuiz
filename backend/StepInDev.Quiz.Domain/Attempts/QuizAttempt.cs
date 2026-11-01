@@ -26,6 +26,8 @@ public sealed class QuizAttempt
 
     public int? FocusLossCount { get; private set; }
 
+    public string? ClientIpAddress { get; private set; }
+
     public string? AnswersJson { get; private set; }
 
     public string? GradeJson { get; private set; }
@@ -57,7 +59,8 @@ public sealed class QuizAttempt
         string gradeJson,
         string quizSnapshotJson,
         DateTimeOffset submittedAt,
-        int? focusLossCount = null)
+        int? focusLossCount = null,
+        string? clientIpAddress = null)
     {
         if (Status != QuizAttemptStatus.Opened)
         {
@@ -85,6 +88,9 @@ public sealed class QuizAttempt
         FocusLossCount = focusLossCount is int value
             ? Math.Min(value, MaxFocusLossCount)
             : null;
+        ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
+            ? null
+            : clientIpAddress.Trim();
         AnswersJson = answersJson;
         GradeJson = gradeJson;
         QuizSnapshotJson = quizSnapshotJson;
