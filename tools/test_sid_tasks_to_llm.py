@@ -115,7 +115,7 @@ class ExportCoursesTests(unittest.TestCase):
                 "<h1>Вывод</h1><p>Текст.</p>[[py:\nprint(1)\n]]",
                 encoding="utf-8",
             )
-            # A non-introduction task must be skipped for CoursePython.
+            # CoursePython exports conditions as well as introductions.
             other = unit / "02"
             other.mkdir()
             (other / "task-details.json").write_text(
@@ -123,7 +123,25 @@ class ExportCoursesTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (other / "task.ru.html").write_text(
-                "<h1>Задача</h1><p>Не экспорт.</p>",
+                "<h1>Задача</h1><p>Условие задачи.</p>",
+                encoding="utf-8",
+            )
+            # Plain-text conditions (no <h1>) still export under the task folder name.
+            plain = unit / "03"
+            plain.mkdir()
+            (plain / "task-details.json").write_text(
+                '{"taskType": "IoPython"}',
+                encoding="utf-8",
+            )
+            (plain / "task.ru.html").write_text(
+                "Напиши программу для вывода строки «Hello».",
+                encoding="utf-8",
+            )
+            # Checker-only tasks without a Russian statement are skipped.
+            bare = unit / "04"
+            bare.mkdir()
+            (bare / "task-details.json").write_text(
+                '{"taskType": "IoPython"}',
                 encoding="utf-8",
             )
 
@@ -146,13 +164,17 @@ class ExportCoursesTests(unittest.TestCase):
             written = export_courses(source, output)
             by_name = {course_name: (count, path) for course_name, count, path in written}
             count, path = by_name["CoursePython"]
-            self.assertEqual(count, 1)
+            self.assertEqual(count, 3)
             text = path.read_text(encoding="utf-8")
             self.assertIn("Основы Python", text)
+            self.assertIn("Тексты всех заданий.", text)
             self.assertIn("Урок 1. Ввод/вывод", text)
             self.assertIn("01. Вывод", text)
             self.assertIn("print(1)", text)
-            self.assertNotIn("Не экспорт", text)
+            self.assertIn("02. Задача", text)
+            self.assertIn("Условие задачи.", text)
+            self.assertIn("\n03\n", text)
+            self.assertIn("Напиши программу для вывода строки «Hello».", text)
             self.assertNotIn("Тема ", text)
 
             # Colons in course titles are replaced so the path is Windows-safe.

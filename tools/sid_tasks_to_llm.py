@@ -2,8 +2,8 @@
 """Convert StepInDev SidTasks statements into plain text for quiz materials.
 
 Reads Russian `task.ru.html` files from selected courses and writes one `.txt`
-file per course. Introduction pages are exported for most courses; CourseP5
-exports every task.
+file per course. CoursePython, CourseMicrobitPython, and CourseP5 export every
+task; the other courses export introduction pages only.
 
     python3 tools/sid_tasks_to_llm.py
     python3 tools/sid_tasks_to_llm.py \\
@@ -22,11 +22,11 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 COURSES: list[tuple[str, bool]] = [
-    ("CoursePython", True),
+    ("CoursePython", False),
     ("CourseTurtlePython", True),
     ("CourseBlockly", True),
     ("CourseRobotPython", True),
-    ("CourseMicrobitPython", True),
+    ("CourseMicrobitPython", False),
     ("CourseP5", False),
 ]
 
@@ -36,7 +36,8 @@ BLOCK_RE = re.compile(
 )
 SIZE_LINE_RE = re.compile(r"\d+\s+\d+(?:\s+hide-code)?")
 TAG_LEFTOVER_RE = re.compile(
-    r"</?(?:a|b|br|code|div|h1|h2|h3|li|mark|ol|p|pre|span|strong|sub|sup|ul)\b",
+    r"</?(?:a|b|br|code|div|h1|h2|h3|li|mark|ol|p|pre|span|strong|sub|sup|ul)"
+    r"(?:\s|/|>)",
     re.IGNORECASE,
 )
 LED_RE = re.compile(r"[0-9]{5}")
@@ -294,7 +295,10 @@ def selected_tasks(
                 continue
             statement = task_dir / "task.ru.html"
             if not statement.exists():
-                raise FileNotFoundError(statement)
+                # Some practice tasks are checker-only and have no statement.
+                if task_type(task_dir) == "Introduction":
+                    raise FileNotFoundError(statement)
+                continue
             tasks.append((task_name, statement))
         if tasks:
             units.append((unit_name, info, tasks))
@@ -319,9 +323,13 @@ def render_course(course_dir: Path, introductions_only: bool) -> tuple[str, int]
         for task_name, statement_path in tasks:
             source = statement_path.read_text(encoding="utf-8-sig")
             task_title, body = html_to_text(source)
-            if not task_title:
+            # Introductions use <h1>; many practice conditions are plain text only.
+            if task_title:
+                chunks.append(f"{task_name}. {task_title}")
+            elif body:
+                chunks.append(task_name)
+            else:
                 raise ValueError(f"missing title in {statement_path}")
-            chunks.append(f"{task_name}. {task_title}")
             chunks.append("")
             if body:
                 chunks.append(body)
