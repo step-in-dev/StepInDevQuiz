@@ -11,7 +11,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sid_tasks_to_llm import export_courses, html_to_text, lesson_numbers, render_block
+from sid_tasks_to_llm import (
+    export_courses,
+    html_to_text,
+    lesson_numbers,
+    render_block,
+    task_heading,
+)
+
+
+class TaskHeadingTests(unittest.TestCase):
+    def test_strips_leading_zeros_and_prefixes_assignment(self) -> None:
+        self.assertEqual(task_heading("01", "Вывод"), "Задание 1. Вывод")
+        self.assertEqual(task_heading("02"), "Задание 2")
+        self.assertEqual(task_heading("10", "Цикл"), "Задание 10. Цикл")
 
 
 class HtmlToTextTests(unittest.TestCase):
@@ -169,11 +182,11 @@ class ExportCoursesTests(unittest.TestCase):
             self.assertIn("Основы Python", text)
             self.assertIn("Тексты всех заданий.", text)
             self.assertIn("Урок 1. Ввод/вывод", text)
-            self.assertIn("01. Вывод", text)
+            self.assertIn("Задание 1. Вывод", text)
             self.assertIn("print(1)", text)
-            self.assertIn("02. Задача", text)
+            self.assertIn("Задание 2. Задача", text)
             self.assertIn("Условие задачи.", text)
-            self.assertIn("\n03\n", text)
+            self.assertIn("Задание 3", text)
             self.assertIn("Напиши программу для вывода строки «Hello».", text)
             self.assertNotIn("Тема ", text)
 

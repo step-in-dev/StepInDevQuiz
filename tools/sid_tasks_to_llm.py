@@ -245,6 +245,16 @@ def folder_number(unit_name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def task_heading(task_name: str, title: str = "") -> str:
+    """Format ``01`` / ``01. Вывод`` as «Задание 1» / «Задание 1. Вывод»."""
+    number = folder_number(task_name)
+    if number is None:
+        return f"{task_name}. {title}" if title else task_name
+    if title:
+        return f"Задание {number}. {title}"
+    return f"Задание {number}"
+
+
 def lesson_numbers(course_dir: Path) -> dict[str, int]:
     """Map unit folder names to Урок numbers.
 
@@ -325,9 +335,9 @@ def render_course(course_dir: Path, introductions_only: bool) -> tuple[str, int]
             task_title, body = html_to_text(source)
             # Introductions use <h1>; many practice conditions are plain text only.
             if task_title:
-                chunks.append(f"{task_name}. {task_title}")
+                chunks.append(task_heading(task_name, task_title))
             elif body:
-                chunks.append(task_name)
+                chunks.append(task_heading(task_name))
             else:
                 raise ValueError(f"missing title in {statement_path}")
             chunks.append("")
