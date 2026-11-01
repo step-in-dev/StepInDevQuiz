@@ -915,6 +915,68 @@ public sealed class QuizAttemptsPanelViewModelTests
             correct,
             total));
 
+    [Test]
+    public async Task ExpandingSubmittedAttempt_ShowsFullAnswerAndCapsLongPrompt()
+    {
+        var questionId = Guid.NewGuid();
+        var leftId = Guid.NewGuid();
+        var rightId = Guid.NewGuid();
+        var prompt =
+            "Соотнесите понятия: Робот, поле, обстановка и клетка с рисунком домика. "
+            + "Ответ должен включать все четыре пары полностью, без сокращений, "
+            + "и ещё пояснение, зачем нужен каждый термин в учебной формулировке.";
+        Assert.That(prompt.Length, Is.GreaterThan(120));
+
+        var answerLeft =
+            "Робот → синий квадрат, который перемещается по полю из клеток";
+        var answerRight =
+            "клетка с рисунком домика → место, куда приходит Робот в конце выполнения программы";
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    prompt,
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(leftId, "Робот", false, "синий квадрат, который перемещается по полю из клеток"),
+                        new QuizSnapshotChoice(rightId, "клетка с рисунком домика", false, "место, куда приходит Робот в конце выполнения программы")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [leftId, rightId], null)]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission),
+            JsonSerializer.Serialize(grade),
+            JsonSerializer.Serialize(snapshot));
+
+        var openedAt = QuizContentFixtures.CreatedAt;
+        var row = new QuizAttemptRowViewModel(
+            new QuizAttemptSummary(
+                detail.Id,
+                "hhh",
+                QuizAttemptStatus.Submitted,
+                openedAt,
+                openedAt.AddMinutes(1),
+                Correct: 1,
+                Total: 1),
+            loadDetail: (_, _) => Task.FromResult(detail));
+
+        row.IsExpanded = true;
+        await WaitForAsync(() => row.DetailText.Contains(answerRight, StringComparison.Ordinal));
+
+        Assert.That(row.DetailText, Does.Contain(prompt[..119] + "…"));
+        Assert.That(row.DetailText, Does.Not.Contain(prompt));
+        Assert.That(row.DetailText, Does.Contain(answerLeft));
+        Assert.That(row.DetailText, Does.Contain(answerRight));
+    }
+
     private static (string AnswersJson, string GradeJson, string SnapshotJson) CreateDetailJson(
         Guid questionId)
     {

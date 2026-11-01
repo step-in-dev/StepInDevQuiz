@@ -245,7 +245,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
                 answersByQuestion.TryGetValue(question.Id, out var answer);
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
                 var mark = questionGrade?.IsCorrect == true ? "верно" : "неверно";
-                builder.Append(CultureInfo.CurrentCulture, $"{number}. {Truncate(question.Prompt, 80)} — {mark}");
+                builder.Append(CultureInfo.CurrentCulture, $"{number}. {Truncate(question.Prompt, 120)} — {mark}");
                 builder.AppendLine();
                 builder.Append(CultureInfo.CurrentCulture, $"   Ответ: {FormatAnswer(question, answer)}");
                 builder.AppendLine();
@@ -269,7 +269,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
         if (question.Type == QuestionType.OpenText)
         {
-            return string.IsNullOrWhiteSpace(answer.Text) ? "—" : answer.Text;
+            return string.IsNullOrWhiteSpace(answer.Text) ? "—" : answer.Text.Trim();
         }
 
         if (answer.ChoiceIds is null || answer.ChoiceIds.Count == 0)
@@ -293,7 +293,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             }
         }
 
-        return parts.Count == 0 ? "—" : string.Join("; ", parts);
+        // One pair/choice per line so long matching answers stay readable when wrapped.
+        return parts.Count == 0
+            ? "—"
+            : string.Join(Environment.NewLine + "      ", parts);
     }
 
     private static string Truncate(string value, int maxLength)

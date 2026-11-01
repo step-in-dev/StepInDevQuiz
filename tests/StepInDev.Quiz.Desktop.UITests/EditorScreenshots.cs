@@ -105,6 +105,79 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_ExpandedLongMatchingAnswerWraps()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var questionId = Guid.NewGuid();
+        var pairA = Guid.NewGuid();
+        var pairB = Guid.NewGuid();
+        var pairC = Guid.NewGuid();
+        var pairD = Guid.NewGuid();
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Робот",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Соотнесите понятия Робот, поле, обстановка и клетка с рисунком домика с их определениями.",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(pairA, "Робот", false, "синий квадрат, который перемещается по полю из клеток"),
+                        new QuizSnapshotChoice(pairB, "поле", false, "место, разбитое на клетки"),
+                        new QuizSnapshotChoice(pairC, "обстановка", false, "поле вместе с Роботом"),
+                        new QuizSnapshotChoice(pairD, "клетка с рисунком домика", false, "место, куда приходит Робот в конце выполнения программы")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [pairA, pairB, pairC, pairD], null)]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission),
+            System.Text.Json.JsonSerializer.Serialize(grade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot));
+
+        var row = new QuizAttemptRowViewModel(
+            new QuizAttemptSummary(
+                detail.Id,
+                "hhh",
+                QuizAttemptStatus.Submitted,
+                openedAt,
+                openedAt.AddMinutes(1),
+                Correct: 1,
+                Total: 24,
+                FocusLossCount: 0),
+            loadDetail: (_, _) => Task.FromResult(detail));
+        panel.Attempts.Add(row);
+        panel.HasAttempts = true;
+
+        var window = new Window
+        {
+            Width = 960,
+            Height = 520,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        row.IsExpanded = true;
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline
+               && !row.DetailText.Contains("приходит Робот", StringComparison.Ordinal))
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.That(row.DetailText, Does.Contain("приходит Робот"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-expanded-long-answer"));
+    }
+
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(
