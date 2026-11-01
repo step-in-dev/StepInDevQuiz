@@ -88,6 +88,7 @@ interface MatchDrag {
   grabOffsetY: number;
   active: boolean;
   placeholder: HTMLElement | null;
+  dropTarget: HTMLElement | null;
 }
 
 function bindMatching(list: HTMLElement, live: HTMLElement): void {
@@ -159,6 +160,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       grabOffsetY: event.clientY - rect.top,
       active: false,
       placeholder: null,
+      dropTarget: null,
     };
   });
 
@@ -190,7 +192,8 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       event.clientX,
       event.clientY,
     );
-    setMatchDropTarget(list, hitMatchTarget(list, event.clientX, event.clientY));
+    drag.dropTarget = hitMatchTarget(list, event.clientX, event.clientY, drag.card);
+    setMatchDropTarget(list, drag.dropTarget);
   };
 
   const finishPointer = (event: PointerEvent, cancel: boolean): void => {
@@ -204,11 +207,18 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
     doc.removeEventListener('pointerup', onPointerUp);
     doc.removeEventListener('pointercancel', onPointerCancel);
     releasePointer(state.card, state.pointerId);
-    setMatchDropTarget(list, null);
 
     if (!state.active || !state.placeholder) {
+      setMatchDropTarget(list, null);
       return;
     }
+
+    // Resolve the drop while the card is still floating and placeholders still hold
+    // layout. Tearing down first shifts tall slots and can miss the highlighted target.
+    const destination = cancel
+      ? null
+      : (hitMatchTarget(list, event.clientX, event.clientY, state.card) ?? state.dropTarget);
+    setMatchDropTarget(list, null);
 
     const pool = matchPool(list);
     const source = state.placeholder.parentElement;
@@ -224,7 +234,6 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       return;
     }
 
-    const destination = hitMatchTarget(list, event.clientX, event.clientY);
     if (destination?.classList.contains('match-slot')) {
       const occupant = slotMeaning(destination);
       destination.append(state.card);
@@ -290,16 +299,38 @@ function resetMeaningStyle(card: HTMLElement): void {
   card.style.top = '';
 }
 
-function hitMatchTarget(list: HTMLElement, clientX: number, clientY: number): HTMLElement | null {
-  for (const slot of matchSlots(list)) {
-    if (pointInRect(slot.getBoundingClientRect(), clientX, clientY)) {
-      return slot;
+function hitMatchTarget(
+  list: HTMLElement,
+  clientX: number,
+  clientY: number,
+  dragCard?: HTMLElement,
+): HTMLElement | null {
+  const atPoint = (x: number, y: number): HTMLElement | null => {
+    for (const slot of matchSlots(list)) {
+      if (pointInRect(slot.getBoundingClientRect(), x, y)) {
+        return slot;
+      }
     }
+
+    const pool = matchPool(list);
+    if (pool && pointInRect(pool.getBoundingClientRect(), x, y)) {
+      return pool;
+    }
+
+    return null;
+  };
+
+  const direct = atPoint(clientX, clientY);
+  if (direct) {
+    return direct;
   }
 
-  const pool = matchPool(list);
-  if (pool && pointInRect(pool.getBoundingClientRect(), clientX, clientY)) {
-    return pool;
+  // A short floating card can cover a tall slot while the pointer sits in the gap
+  // under that slot; fall back to the card center so the drop matches what the
+  // student sees.
+  if (dragCard) {
+    const rect = dragCard.getBoundingClientRect();
+    return atPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
   return null;

@@ -144,14 +144,8 @@ export function stubStackedRects(player: HTMLElement): void {
   }
 }
 
-export function stubMatchingRects(player: HTMLElement): void {
-  const list = player.shadowRoot?.querySelector('.matches');
-  const pool = player.shadowRoot?.querySelector('.match-pool');
-  if (!(list instanceof HTMLElement) || !(pool instanceof HTMLElement)) {
-    throw new Error('Expected a matching board.');
-  }
-
-  const box = (left: number, top: number, width: number, height: number) => ({
+export function matchingBox(left: number, top: number, width: number, height: number): DOMRect {
+  return {
     x: left,
     y: top,
     top,
@@ -163,20 +157,36 @@ export function stubMatchingRects(player: HTMLElement): void {
     toJSON() {
       return {};
     },
-  });
+  } as DOMRect;
+}
+
+export function stubMatchingRects(
+  player: HTMLElement,
+  options?: { slotHeight?: number; slotGap?: number },
+): void {
+  const list = player.shadowRoot?.querySelector('.matches');
+  const pool = player.shadowRoot?.querySelector('.match-pool');
+  if (!(list instanceof HTMLElement) || !(pool instanceof HTMLElement)) {
+    throw new Error('Expected a matching board.');
+  }
+
+  const slotHeight = options?.slotHeight ?? 40;
+  const slotGap = options?.slotGap ?? 10;
+  const slots = [...list.querySelectorAll('.match-slot')];
+  const poolTop = slots.length * (slotHeight + slotGap);
 
   Object.defineProperty(list, 'getBoundingClientRect', {
     configurable: true,
-    value: () => box(0, 0, 220, 220),
+    value: () => matchingBox(0, 0, 220, poolTop + 60),
   });
   Object.defineProperty(pool, 'getBoundingClientRect', {
     configurable: true,
-    value: () => box(0, 160, 220, 60),
+    value: () => matchingBox(0, poolTop, 220, 60),
   });
-  [...list.querySelectorAll('.match-slot')].forEach((slot, index) => {
+  slots.forEach((slot, index) => {
     Object.defineProperty(slot, 'getBoundingClientRect', {
       configurable: true,
-      value: () => box(120, index * 50, 100, 40),
+      value: () => matchingBox(120, index * (slotHeight + slotGap), 100, slotHeight),
     });
   });
 }

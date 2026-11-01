@@ -430,22 +430,26 @@ button:disabled {
 
 .match {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  padding: 0.45rem 0.7rem;
+  grid-template-columns: minmax(5.5rem, 28%) minmax(0, 1fr);
+  gap: 0.35rem 0.55rem;
+  align-items: start;
+  padding: 0.35rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--match-bg);
 }
 
 .match-term {
+  padding-top: 0.35rem;
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .match-slot,
 .match-pool {
   box-sizing: border-box;
-  min-height: 2.35rem;
+  min-height: 2.1rem;
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--placeholder-bg);
@@ -453,7 +457,7 @@ button:disabled {
 
 .match-slot {
   padding: 0.15rem;
-  margin-left: 0.75rem;
+  min-width: 0;
 }
 
 .match-slot:has(.match-meaning) {
@@ -464,9 +468,10 @@ button:disabled {
 
 .match-pool {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.4rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.35rem;
 }
 
 .match-slot.is-drop-target,
@@ -479,7 +484,7 @@ button:disabled {
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  padding: 0.45rem 0.7rem;
+  padding: 0.35rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
@@ -488,10 +493,25 @@ button:disabled {
   user-select: none;
 }
 
-.match-slot .match-meaning,
-.match-pool .match-meaning {
+.match-slot .match-meaning {
   width: 100%;
   box-sizing: border-box;
+}
+
+.match-pool .match-meaning {
+  width: auto;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 26.25rem) {
+  .match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .match-term {
+    padding-top: 0;
+  }
 }
 
 .match-meaning:hover {
