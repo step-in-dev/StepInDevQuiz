@@ -5,7 +5,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESKTOP_CSPROJ="$ROOT/desktop/StepInDev.Quiz.Desktop/StepInDev.Quiz.Desktop.csproj"
-DESKTOP_ICON="$ROOT/desktop/StepInDev.Quiz.Desktop/Assets/app-icon.ico"
+DESKTOP_ICON_SVG="$ROOT/desktop/StepInDev.Quiz.Desktop/Assets/app-icon.svg"
+DESKTOP_ICON_ICO="$ROOT/desktop/StepInDev.Quiz.Desktop/Assets/app-icon.ico"
 PLAYER_DIR="$ROOT/frontend/stepindev-quiz-player"
 PLAYER_JS="$PLAYER_DIR/dist/player.iife.js"
 PLAYER_SHELL_CSS="$PLAYER_DIR/dist/shell.css"
@@ -40,7 +41,8 @@ publish_one() {
   cp -f "$PLAYER_JS" "$out_dir/wwwroot/player.iife.js"
   cp -f "$PLAYER_SHELL_CSS" "$out_dir/wwwroot/shell.css"
   cp -f "$PLAYER_PAGE_CHROME_CSS" "$out_dir/wwwroot/page-chrome.css"
-  cp -f "$DESKTOP_ICON" "$out_dir/wwwroot/favicon.ico"
+  cp -f "$DESKTOP_ICON_SVG" "$out_dir/wwwroot/favicon.svg"
+  cp -f "$DESKTOP_ICON_ICO" "$out_dir/wwwroot/favicon.ico"
 
   # Native package PDBs still land in the folder; drop them from the distributable.
   find "$out_dir" -type f -name '*.pdb' -delete
@@ -75,8 +77,12 @@ test -f "$PLAYER_PAGE_CHROME_CSS" || {
   echo "Student player build missing: $PLAYER_PAGE_CHROME_CSS" >&2
   exit 1
 }
-test -f "$DESKTOP_ICON" || {
-  echo "Desktop app icon missing: $DESKTOP_ICON" >&2
+test -f "$DESKTOP_ICON_SVG" || {
+  echo "Desktop app icon missing: $DESKTOP_ICON_SVG" >&2
+  exit 1
+}
+test -f "$DESKTOP_ICON_ICO" || {
+  echo "Desktop app icon missing: $DESKTOP_ICON_ICO" >&2
   exit 1
 }
 

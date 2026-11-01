@@ -18,6 +18,7 @@
   <!-- Project wwwroot is what Kestrel serves; keep it in sync with player dist on every build. -->
   <PropertyGroup>
     <_StudentPlayerDist>$(MSBuildThisFileDirectory)../../frontend/stepindev-quiz-player/dist</_StudentPlayerDist>
+    <_AppIconSvg>$(MSBuildThisFileDirectory)../../desktop/StepInDev.Quiz.Desktop/Assets/app-icon.svg</_AppIconSvg>
     <_AppIconIco>$(MSBuildThisFileDirectory)../../desktop/StepInDev.Quiz.Desktop/Assets/app-icon.ico</_AppIconIco>
     <_ApiWwwroot>$(MSBuildThisFileDirectory)wwwroot</_ApiWwwroot>
   </PropertyGroup>
@@ -25,20 +26,23 @@
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/player.iife.js" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/shell.css" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/page-chrome.css" />
+    <UpToDateCheckInput Include="$(_AppIconSvg)" />
     <UpToDateCheckInput Include="$(_AppIconIco)" />
   </ItemGroup>
   <Target Name="CopyStudentPlayer"
           BeforeTargets="BeforeBuild"
-          Inputs="$(_StudentPlayerDist)/player.iife.js;$(_StudentPlayerDist)/shell.css;$(_StudentPlayerDist)/page-chrome.css;$(_AppIconIco)"
-          Outputs="$(_ApiWwwroot)/player.iife.js;$(_ApiWwwroot)/shell.css;$(_ApiWwwroot)/page-chrome.css;$(_ApiWwwroot)/favicon.ico">
+          Inputs="$(_StudentPlayerDist)/player.iife.js;$(_StudentPlayerDist)/shell.css;$(_StudentPlayerDist)/page-chrome.css;$(_AppIconSvg);$(_AppIconIco)"
+          Outputs="$(_ApiWwwroot)/player.iife.js;$(_ApiWwwroot)/shell.css;$(_ApiWwwroot)/page-chrome.css;$(_ApiWwwroot)/favicon.svg;$(_ApiWwwroot)/favicon.ico">
     <Error Condition="!Exists('$(_StudentPlayerDist)/player.iife.js')" Text="Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
     <Error Condition="!Exists('$(_StudentPlayerDist)/shell.css')" Text="Missing dist/shell.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
     <Error Condition="!Exists('$(_StudentPlayerDist)/page-chrome.css')" Text="Missing dist/page-chrome.css. Build the student player first: cd frontend/stepindev-quiz-player &amp;&amp; npm run build" />
+    <Error Condition="!Exists('$(_AppIconSvg)')" Text="Missing desktop app icon: desktop/StepInDev.Quiz.Desktop/Assets/app-icon.svg" />
     <Error Condition="!Exists('$(_AppIconIco)')" Text="Missing desktop app icon: desktop/StepInDev.Quiz.Desktop/Assets/app-icon.ico" />
     <MakeDir Directories="$(_ApiWwwroot)" />
     <Copy SourceFiles="$(_StudentPlayerDist)/player.iife.js" DestinationFiles="$(_ApiWwwroot)/player.iife.js" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_StudentPlayerDist)/shell.css" DestinationFiles="$(_ApiWwwroot)/shell.css" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_StudentPlayerDist)/page-chrome.css" DestinationFiles="$(_ApiWwwroot)/page-chrome.css" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_AppIconSvg)" DestinationFiles="$(_ApiWwwroot)/favicon.svg" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_AppIconIco)" DestinationFiles="$(_ApiWwwroot)/favicon.ico" SkipUnchangedFiles="true" />
   </Target>
 
