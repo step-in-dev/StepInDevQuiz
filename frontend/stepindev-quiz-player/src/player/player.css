@@ -474,6 +474,7 @@ button:disabled {
   padding: 0.35rem;
 }
 
+.match.is-drop-target,
 .match-slot.is-drop-target,
 .match-pool.is-drop-target {
   border-color: var(--teal);

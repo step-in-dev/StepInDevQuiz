@@ -7,7 +7,6 @@ import {
   confirmAndSubmit,
   dispatchPointer,
   matching,
-  matchingBox,
   matchingMeaning,
   matchingPoolIds,
   matchingSlotIds,
@@ -254,7 +253,7 @@ describe('stepindev-player interaction', () => {
     );
   });
 
-  it('swaps onto an occupied slot when dropping a short card over a tall meaning', async () => {
+  it('swaps onto an occupied slot when dropping from the gap under a tall meaning', async () => {
     seedOrder(matching);
     sessionStorage.setItem(
       answersStorageKey(matching),
@@ -265,37 +264,66 @@ describe('stepindev-player interaction', () => {
 
     const card = matchingMeaning(player, 'b');
     stubMatchingRects(player, { slotHeight: 80, slotGap: 12 });
-    // Pointer sits in the gap under the tall first slot; the floating card still covers it.
-    Object.defineProperty(card, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => matchingBox(120, 50, 100, 36),
-    });
-
+    // Pointer sits just under the tall first slot (ends at y=80); nearest-slop maps to it.
     dispatchPointer(card, 'pointerdown', 180, 140);
     dispatchPointer(card, 'pointermove', 170, 140);
     expect(card.classList.contains('is-dragging')).toBe(true);
-    dispatchPointer(card, 'pointermove', 88, 140);
+    dispatchPointer(card, 'pointermove', 82, 140);
     expect(
       player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
     ).toBe(true);
-    dispatchPointer(card, 'pointerup', 88, 140);
+    expect(player.shadowRoot?.querySelector('.match')?.classList.contains('is-drop-target')).toBe(
+      true,
+    );
+    dispatchPointer(card, 'pointerup', 82, 140);
 
     expect(matchingSlotIds(player)).toEqual(['b', '', '']);
     expect(matchingPoolIds(player)).toEqual(['c', 'a']);
   });
 
-  it('keeps the last highlighted slot when pointerup misses the board', async () => {
+  it('swaps meanings between two occupied slots', async () => {
     seedOrder(matching);
+    sessionStorage.setItem(
+      answersStorageKey(matching),
+      JSON.stringify({ 'q-match': { type: 'matching', value: ['a', 'b', ''] } }),
+    );
     const player = mountEmbedded(matching);
     await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
 
     const card = matchingMeaning(player, 'a');
     stubMatchingRects(player);
-    dispatchPointer(card, 'pointerdown', 180, 20);
-    dispatchPointer(card, 'pointermove', 170, 20);
-    dispatchPointer(card, 'pointermove', 20, 150);
+    dispatchPointer(card, 'pointerdown', 20, 150);
+    dispatchPointer(card, 'pointermove', 30, 150);
+    dispatchPointer(card, 'pointermove', 60, 150);
     expect(
-      player.shadowRoot?.querySelector('.match-slot')?.classList.contains('is-drop-target'),
+      [...(player.shadowRoot?.querySelectorAll('.match-slot') ?? [])][1]?.classList.contains(
+        'is-drop-target',
+      ),
+    ).toBe(true);
+    dispatchPointer(card, 'pointerup', 60, 150);
+
+    expect(matchingSlotIds(player)).toEqual(['b', 'a', '']);
+    expect(matchingPoolIds(player)).toEqual(['c']);
+  });
+
+  it('restores the source when pointerup misses after a highlight', async () => {
+    seedOrder(matching);
+    sessionStorage.setItem(
+      answersStorageKey(matching),
+      JSON.stringify({ 'q-match': { type: 'matching', value: ['a', '', ''] } }),
+    );
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+
+    const card = matchingMeaning(player, 'a');
+    stubMatchingRects(player);
+    dispatchPointer(card, 'pointerdown', 20, 150);
+    dispatchPointer(card, 'pointermove', 30, 150);
+    dispatchPointer(card, 'pointermove', 60, 150);
+    expect(
+      [...(player.shadowRoot?.querySelectorAll('.match-slot') ?? [])][1]?.classList.contains(
+        'is-drop-target',
+      ),
     ).toBe(true);
     dispatchPointer(card, 'pointerup', 999, 999);
 

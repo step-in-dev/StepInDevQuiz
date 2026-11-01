@@ -78,6 +78,9 @@ function createMeaning(ownerDocument: globalThis.Document, choice: Choice): HTML
   return card;
 }
 
+/** Pointer may sit in the CSS gap between rows/pool; still treat nearby targets as hits. */
+const MATCH_DROP_SLOP_PX = 16;
+
 interface MatchDrag {
   card: HTMLElement;
   pointerId: number;
@@ -88,7 +91,6 @@ interface MatchDrag {
   grabOffsetY: number;
   active: boolean;
   placeholder: HTMLElement | null;
-  dropTarget: HTMLElement | null;
 }
 
 function bindMatching(list: HTMLElement, live: HTMLElement): void {
@@ -160,7 +162,6 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       grabOffsetY: event.clientY - rect.top,
       active: false,
       placeholder: null,
-      dropTarget: null,
     };
   });
 
@@ -192,8 +193,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       event.clientX,
       event.clientY,
     );
-    drag.dropTarget = hitMatchTarget(list, event.clientX, event.clientY, drag.card);
-    setMatchDropTarget(list, drag.dropTarget);
+    setMatchDropTarget(list, hitMatchTarget(list, event.clientX, event.clientY));
   };
 
   const finishPointer = (event: PointerEvent, cancel: boolean): void => {
@@ -215,11 +215,7 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
 
     // Resolve the drop while the card is still floating and placeholders still hold
     // layout. Tearing down first shifts tall slots and can miss the highlighted target.
-    // Fall back to the last highlight so a jittery pointerup off-board still commits
-    // what the student was aiming at (cancel remains pointercancel only).
-    const destination = cancel
-      ? null
-      : (hitMatchTarget(list, event.clientX, event.clientY, state.card) ?? state.dropTarget);
+    const destination = cancel ? null : hitMatchTarget(list, event.clientX, event.clientY);
     setMatchDropTarget(list, null);
 
     const pool = matchPool(list);
@@ -231,12 +227,14 @@ function bindMatching(list: HTMLElement, live: HTMLElement): void {
       return;
     }
 
-    if (cancel) {
+    // Miss or cancel restores the source so an abandoned drag does not stick to a
+    // previously highlighted slot (or wipe a filled slot into the pool by accident).
+    if (cancel || !destination) {
       source?.append(state.card);
       return;
     }
 
-    if (destination?.classList.contains('match-slot')) {
+    if (destination.classList.contains('match-slot')) {
       const occupant = slotMeaning(destination);
       destination.append(state.card);
       if (occupant && occupant !== state.card && source) {
@@ -301,52 +299,72 @@ function resetMeaningStyle(card: HTMLElement): void {
   card.style.top = '';
 }
 
-function hitMatchTarget(
+function hitMatchTarget(list: HTMLElement, clientX: number, clientY: number): HTMLElement | null {
+  // Hit the whole term|slot row so the label column is a valid drop aim point
+  // after the side-by-side layout; map to that row's slot.
+  for (const row of matchRows(list)) {
+    if (!pointInRect(row.getBoundingClientRect(), clientX, clientY)) {
+      continue;
+    }
+
+    const slot = row.querySelector('.match-slot');
+    if (slot instanceof HTMLElement) {
+      return slot;
+    }
+  }
+
+  const pool = matchPool(list);
+  if (pool && pointInRect(pool.getBoundingClientRect(), clientX, clientY)) {
+    return pool;
+  }
+
+  // Pointer may sit in the gap between rows or above the pool; pick the nearest
+  // target within a small slop so aim follows the cursor, not the floating card.
+  return nearestMatchTarget(list, clientX, clientY, MATCH_DROP_SLOP_PX);
+}
+
+function nearestMatchTarget(
   list: HTMLElement,
   clientX: number,
   clientY: number,
-  dragCard?: HTMLElement,
+  maxDistance: number,
 ): HTMLElement | null {
-  const atPoint = (x: number, y: number): HTMLElement | null => {
-    // Hit the whole term|slot row so the label column is a valid drop aim point
-    // after the side-by-side layout; map to that row's slot.
-    for (const row of matchRows(list)) {
-      if (!pointInRect(row.getBoundingClientRect(), x, y)) {
-        continue;
-      }
+  let best: HTMLElement | null = null;
+  let bestDistance = maxDistance;
 
-      const slot = row.querySelector('.match-slot');
-      if (slot instanceof HTMLElement) {
-        return slot;
-      }
+  for (const row of matchRows(list)) {
+    const slot = row.querySelector('.match-slot');
+    if (!(slot instanceof HTMLElement)) {
+      continue;
     }
 
-    const pool = matchPool(list);
-    if (pool && pointInRect(pool.getBoundingClientRect(), x, y)) {
-      return pool;
+    const distance = distanceToRect(row.getBoundingClientRect(), clientX, clientY);
+    if (distance <= bestDistance) {
+      best = slot;
+      bestDistance = distance;
     }
-
-    return null;
-  };
-
-  const direct = atPoint(clientX, clientY);
-  if (direct) {
-    return direct;
   }
 
-  // A short floating card can cover a tall slot while the pointer sits in the gap
-  // under that slot; fall back to the card center so the drop matches what the
-  // student sees.
-  if (dragCard) {
-    const rect = dragCard.getBoundingClientRect();
-    return atPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  const pool = matchPool(list);
+  if (pool) {
+    const distance = distanceToRect(pool.getBoundingClientRect(), clientX, clientY);
+    if (distance <= bestDistance) {
+      best = pool;
+      bestDistance = distance;
+    }
   }
 
-  return null;
+  return best;
 }
 
 function pointInRect(rect: DOMRect, x: number, y: number): boolean {
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+function distanceToRect(rect: DOMRect, x: number, y: number): number {
+  const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
+  const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
+  return Math.hypot(dx, dy);
 }
 
 function setMatchDropTarget(list: HTMLElement, target: HTMLElement | null): void {
@@ -354,7 +372,14 @@ function setMatchDropTarget(list: HTMLElement, target: HTMLElement | null): void
     current.classList.remove('is-drop-target');
   }
 
-  target?.classList.add('is-drop-target');
+  if (!target) {
+    return;
+  }
+
+  target.classList.add('is-drop-target');
+  if (target.classList.contains('match-slot')) {
+    target.closest('.match')?.classList.add('is-drop-target');
+  }
 }
 
 function matchDestinationIndex(card: HTMLElement, slots: HTMLElement[]): number {
