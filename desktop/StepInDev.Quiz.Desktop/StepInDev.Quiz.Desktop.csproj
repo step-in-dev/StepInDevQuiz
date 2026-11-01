@@ -55,6 +55,7 @@
     <Content Include="$(_StudentPlayerDist)/player.iife.js" Link="wwwroot/player.iife.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(_StudentPlayerDist)/shell.css" Link="wwwroot/shell.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(_StudentPlayerDist)/page-chrome.css" Link="wwwroot/page-chrome.css" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\app-icon.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/player.iife.js" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/shell.css" />
     <UpToDateCheckInput Include="$(_StudentPlayerDist)/page-chrome.css" />

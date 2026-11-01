@@ -191,7 +191,21 @@ public sealed class QuizTakingApiTests
         Assert.That(home, Does.Contain("name=\"code\""));
         Assert.That(home, Does.Contain("autofocus"));
         Assert.That(home, Does.Contain("/shell.css"));
+        Assert.That(home, Does.Contain("/favicon.ico"));
         Assert.That(home, Does.Not.Contain("/take/"));
+    }
+
+    [Test]
+    public async Task Favicon_IsServed()
+    {
+        var response = await _client.GetAsync("/favicon.ico");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/x-icon")
+            .Or.EqualTo("image/vnd.microsoft.icon")
+            .Or.EqualTo("application/octet-stream"));
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.That(bytes.Length, Is.GreaterThan(0));
     }
 
     [Test]

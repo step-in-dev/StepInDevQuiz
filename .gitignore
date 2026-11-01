@@ -490,7 +490,8 @@ $RECYCLE.BIN/
 *.db-shm
 *.db-wal
 
-# Generated student player copied into hosts
+# Generated student player / branding copied into hosts
 **/wwwroot/player.iife.js
 **/wwwroot/shell.css
 **/wwwroot/page-chrome.css
+**/wwwroot/favicon.ico
