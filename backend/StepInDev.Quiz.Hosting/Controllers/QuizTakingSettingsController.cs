@@ -19,6 +19,7 @@ public sealed class QuizTakingSettingsController : ControllerBase
         string code,
         CancellationToken cancellationToken)
     {
+        Response.Headers.CacheControl = "no-store, no-cache";
         return Ok(await _attempts.GetTakingSettings(code, cancellationToken));
     }
 

@@ -23,7 +23,7 @@ public sealed class StudentHostController : ControllerBase
     [HttpGet("")]
     public IActionResult Index()
     {
-        return Content(StudentPages.Index(PlayerScriptVersion()), "text/html; charset=utf-8");
+        return Html(StudentPages.Index(PlayerScriptVersion()));
     }
 
     [HttpPost("join")]
@@ -33,16 +33,12 @@ public sealed class StudentHostController : ControllerBase
         var normalized = QuizCode.TryNormalize(entered);
         if (normalized is null)
         {
-            return Content(
-                StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", entered),
-                "text/html; charset=utf-8");
+            return Html(StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", entered));
         }
 
         if (!await _taking.ExistsByCode(normalized, cancellationToken))
         {
-            return Content(
-                StudentPages.Index(PlayerScriptVersion(), "Тест с таким кодом не найден.", normalized),
-                "text/html; charset=utf-8");
+            return Html(StudentPages.Index(PlayerScriptVersion(), "Тест с таким кодом не найден.", normalized));
         }
 
         return Redirect($"/take/{normalized}");
@@ -54,12 +50,16 @@ public sealed class StudentHostController : ControllerBase
         var normalized = QuizCode.TryNormalize(code);
         if (normalized is null)
         {
-            return Content(
-                StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", code?.Trim()),
-                "text/html; charset=utf-8");
+            return Html(StudentPages.Index(PlayerScriptVersion(), "Введите код из 6 символов.", code?.Trim()));
         }
 
-        return Content(StudentPages.Take(normalized, PlayerScriptVersion()), "text/html; charset=utf-8");
+        return Html(StudentPages.Take(normalized, PlayerScriptVersion()));
+    }
+
+    private ContentResult Html(string body)
+    {
+        Response.Headers.CacheControl = "no-store, no-cache";
+        return Content(body, "text/html; charset=utf-8");
     }
 
     private string PlayerScriptVersion()

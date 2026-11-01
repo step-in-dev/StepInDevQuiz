@@ -20,6 +20,7 @@ public sealed class QuizzesController : ControllerBase
         [FromQuery] Guid? attemptId,
         CancellationToken cancellationToken)
     {
+        Response.Headers.CacheControl = "no-store, no-cache";
         return Ok(await _taking.GetStudentDocument(code, attemptId, cancellationToken));
     }
 

@@ -185,8 +185,12 @@ public sealed class QuizTakingApiTests
     [Test]
     public async Task HomePage_ShowsJoinForm()
     {
-        var home = await _client.GetStringAsync("/");
+        var response = await _client.GetAsync("/");
+        var home = await response.Content.ReadAsStringAsync();
 
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(home, Does.Contain("action=\"/join\""));
         Assert.That(home, Does.Contain("name=\"code\""));
         Assert.That(home, Does.Contain("autofocus"));
@@ -238,6 +242,8 @@ public sealed class QuizTakingApiTests
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(body, Does.Contain("class=\"error\""));
         Assert.That(body, Does.Contain("action=\"/join\""));
         Assert.That(body, Does.Contain("value=\"ZZZZZZ\""));
@@ -258,6 +264,8 @@ public sealed class QuizTakingApiTests
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(body, Does.Contain("class=\"error\""));
         Assert.That(body, Does.Contain("value=\"ab\""));
         Assert.That(body, Does.Contain("autofocus"));
@@ -268,7 +276,12 @@ public sealed class QuizTakingApiTests
     {
         var seeded = await SeedArithmeticQuiz();
 
-        var take = await _client.GetStringAsync($"/take/{seeded.Code}");
+        var response = await _client.GetAsync($"/take/{seeded.Code}");
+        var take = await response.Content.ReadAsStringAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(take, Does.Contain("stepindev-quiz-session"));
         Assert.That(take, Does.Contain($"""src="/api/quizzes/{seeded.Code}"""));
         Assert.That(take, Does.Contain("/player.iife.js"));
@@ -285,6 +298,8 @@ public sealed class QuizTakingApiTests
         var body = await response.Content.ReadFromJsonAsync<TakingSettingsResponse>(JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(body, Is.Not.Null);
         Assert.That(body!.CollectStudentInfo, Is.False);
         Assert.That(body.TimeLimitMinutes, Is.Null);
@@ -300,6 +315,8 @@ public sealed class QuizTakingApiTests
         var document = await response.Content.ReadFromJsonAsync<StudentTestDocument>(JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
         Assert.That(document, Is.Not.Null);
         Assert.That(document!.TimeLimitMinutes, Is.EqualTo(25));
         Assert.That(document.ForwardOnly, Is.True);
