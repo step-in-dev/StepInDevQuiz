@@ -69,6 +69,40 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
+    public void CurrentPreferences_WhenQuestionCountCleared_UsesDefault()
+    {
+        using var host = new GenerateQuizTestHost();
+        host.ViewModel.QuestionCount = null;
+
+        var preferences = host.ViewModel.CurrentPreferences();
+
+        Assert.That(preferences.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+    }
+
+    [Test]
+    public async Task Generate_WhenQuestionCountCleared_SendsDefaultCount()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        host.ViewModel.QuestionCount = null;
+        QuizGenerationRequest? captured = null;
+        host.ViewModel.GenerateOverride = (request, _, _) =>
+        {
+            captured = request;
+            return Task.CompletedTask;
+        };
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(captured, Is.Not.Null);
+        Assert.That(captured!.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+    }
+
+    [Test]
     public async Task ClearMaterialsFolder_SavesCurrentPreferences()
     {
         using var host = new GenerateQuizTestHost();

@@ -124,7 +124,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     public partial bool IncludeMatching { get; set; } = true;
 
     [ObservableProperty]
-    public partial decimal QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
+    public partial decimal? QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
 
     [ObservableProperty]
     public partial bool AssignPoints { get; set; } = true;
@@ -178,7 +178,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
         {
             var request = new QuizGenerationRequest(
                 Prompt,
-                (int)QuestionCount,
+                ResolvedQuestionCount(),
                 SelectedDifficultyOption.Value,
                 SelectedQuestionTypes(),
                 string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim(),
@@ -259,8 +259,12 @@ public partial class GenerateQuizViewModel : ViewModelBase
             MaterialsFolderPath,
             SelectedDifficultyOption.Value,
             SelectedQuestionTypes(),
-            (int)QuestionCount,
+            ResolvedQuestionCount(),
             AssignPoints);
+
+    // NumericUpDown clears to null while editing; treat that as the default count.
+    private int ResolvedQuestionCount() =>
+        QuizGenerationService.ClampQuestionCount(QuestionCount is null ? 0 : (int)QuestionCount.Value);
 
     internal void ApplyPreferences(GenerationPreferences preferences)
     {
