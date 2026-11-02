@@ -337,8 +337,8 @@ public sealed class EditorScreenshots
         };
         var window = new GenerateQuizWindow
         {
-            Width = 640,
-            Height = 560,
+            Width = 680,
+            Height = 640,
             DataContext = viewModel
         };
         window.Show();
@@ -355,6 +355,28 @@ public sealed class EditorScreenshots
 
         _ = viewModel.RequestCloseAsync();
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+
+    [AvaloniaTest]
+    public void GenerateQuizDialog_LongPrompt()
+    {
+        using var host = new EditorTestHost();
+        var lines = Enumerable.Range(1, 20)
+            .Select(i => $"Строка {i}: эквивалентные дроби, упрощение и текстовые задачи");
+        var viewModel = new GenerateQuizViewModel(host.Shell)
+        {
+            Prompt = string.Join(Environment.NewLine, lines)
+        };
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-long-prompt"));
     }
 
     [AvaloniaTest]

@@ -4,10 +4,10 @@
         x:Class="StepInDev.Quiz.Desktop.Views.GenerateQuizWindow"
         x:DataType="vm:GenerateQuizViewModel"
         Title="Сгенерировать тест"
-        Width="640"
-        MinHeight="420"
-        MaxHeight="860"
-        SizeToContent="Height"
+        Width="680"
+        Height="640"
+        MinWidth="560"
+        MinHeight="520"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         CanResize="True">
@@ -34,11 +34,19 @@
                         Command="{Binding GenerateCommand}" />
             </StackPanel>
         </DockPanel>
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8">
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
+              RowSpacing="8">
+            <Grid ColumnDefinitions="*,*,Auto"
+                  ColumnSpacing="12"
+                  RowDefinitions="Auto,Auto,Auto"
+                  RowSpacing="4">
                 <TextBlock Text="Сложность" />
-                <ComboBox ItemsSource="{Binding DifficultyOptions}"
+                <TextBlock Grid.Column="1"
+                           Text="Типы вопросов" />
+                <TextBlock Grid.Column="2"
+                           Text="Число вопросов" />
+                <ComboBox Grid.Row="1"
+                          ItemsSource="{Binding DifficultyOptions}"
                           SelectedItem="{Binding SelectedDifficultyOption}"
                           HorizontalAlignment="Stretch"
                           IsEnabled="{Binding !IsBusy}">
@@ -48,8 +56,9 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <TextBlock Text="Типы вопросов" />
-                <DropDownButton Content="{Binding SelectedTypesSummary}"
+                <DropDownButton Grid.Row="1"
+                                Grid.Column="1"
+                                Content="{Binding SelectedTypesSummary}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left"
                                 IsEnabled="{Binding !IsBusy}">
@@ -73,32 +82,44 @@
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
-                <TextBlock Text="Число вопросов" />
-                <NumericUpDown Value="{Binding QuestionCount}"
+                <NumericUpDown Grid.Row="1"
+                               Grid.Column="2"
+                               Value="{Binding QuestionCount}"
                                Minimum="1"
                                Maximum="30"
                                Increment="1"
                                FormatString="0"
-                               HorizontalAlignment="Left"
                                MinWidth="110"
                                IsEnabled="{Binding !IsBusy}" />
-                <CheckBox Content="Назначать баллы"
+                <CheckBox Grid.Row="2"
+                          Grid.ColumnSpan="3"
+                          Margin="0,4,0,0"
+                          Content="Назначать баллы"
                           IsChecked="{Binding AssignPoints}"
                           IsEnabled="{Binding !IsBusy}" />
-                <TextBlock Text="Тема и акцент"
-                           TextWrapping="Wrap" />
-                <TextBox Text="{Binding Prompt}"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         MinHeight="120"
-                         IsReadOnly="{Binding IsBusy}"
-                         PlaceholderText="Эквивалентные дроби и упрощение, включая текстовые задачи" />
+            </Grid>
+            <TextBlock Grid.Row="1"
+                       Text="Тема и акцент"
+                       TextWrapping="Wrap" />
+            <TextBox Grid.Row="2"
+                     Text="{Binding Prompt}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="160"
+                     VerticalAlignment="Stretch"
+                     VerticalContentAlignment="Top"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     IsReadOnly="{Binding IsBusy}"
+                     PlaceholderText="Эквивалентные дроби и упрощение, включая текстовые задачи" />
+            <StackPanel Grid.Row="3"
+                        Spacing="8">
                 <TextBlock Text="Папка с материалами (необязательно)"
                            TextWrapping="Wrap" />
                 <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
                            TextWrapping="Wrap"
                            Opacity="0.7" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="8">
                     <TextBox Grid.Column="0"
                              Text="{Binding MaterialsFolderPath}"
                              IsReadOnly="True"
@@ -110,8 +131,11 @@
                             Content="Очистить"
                             Command="{Binding ClearMaterialsFolderCommand}" />
                 </Grid>
+            </StackPanel>
+            <StackPanel Grid.Row="4"
+                        Spacing="4">
                 <TextBlock Text="{Binding Status}"
-                           Margin="0,8,0,0"
+                           Margin="0,4,0,0"
                            TextWrapping="Wrap"
                            Classes.error="{Binding IsStatusError}">
                     <TextBlock.Styles>
@@ -121,8 +145,7 @@
                     </TextBlock.Styles>
                 </TextBlock>
                 <StackPanel IsVisible="{Binding IsBusy}"
-                            Spacing="4"
-                            Margin="0,4,0,0">
+                            Spacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                         <ProgressBar IsIndeterminate="True"
                                      VerticalAlignment="Center"
@@ -138,11 +161,15 @@
                 </StackPanel>
                 <TextBlock Text="{Binding CurrentActivity}"
                            TextWrapping="Wrap"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis"
                            Opacity="0.7" />
                 <TextBlock Text="{Binding CurrentToolCall}"
                            TextWrapping="Wrap"
+                           MaxLines="2"
+                           TextTrimming="CharacterEllipsis"
                            Opacity="0.7" />
             </StackPanel>
-        </ScrollViewer>
+        </Grid>
     </DockPanel>
 </Window>
