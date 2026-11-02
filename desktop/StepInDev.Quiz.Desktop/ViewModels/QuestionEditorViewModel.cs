@@ -364,10 +364,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
             return;
         }
 
-        // NumericUpDown clears to null while editing; restore the last committed value.
+        // NumericUpDown clears to null while editing; Assist restores on LostFocus.
         if (value is null)
         {
-            Points = _committedPoints;
             return;
         }
 

@@ -241,16 +241,42 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
-    public void TimeLimitMinutes_WhenCleared_SnapsToDefault()
+    public void TimeLimitMinutes_WhenCleared_StaysNullAndDoesNotDirtyWhenRestoredToSame()
     {
-        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.HasTimeLimit = true;
-        host.Editor.TimeLimitMinutes = 40;
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                OverrideTakingSettings = true,
+                TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes
+            });
+
+        Assert.That(host.Editor.IsDirty, Is.False);
 
         host.Editor.TimeLimitMinutes = null;
+        Assert.That(host.Editor.TimeLimitMinutes, Is.Null);
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
 
-        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+        host.Editor.TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
+        Assert.That(host.Editor.IsDirty, Is.False);
+    }
+
+    [Test]
+    public void TimeLimitMinutes_WhenChanged_MarksDirty()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                OverrideTakingSettings = true,
+                TimeLimitMinutes = 40
+            });
+
+        Assert.That(host.Editor.IsDirty, Is.False);
+
+        host.Editor.TimeLimitMinutes = 25;
+
+        Assert.That(host.Editor.IsDirty, Is.True);
+        Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.EqualTo(25));
     }
 
     [Test]

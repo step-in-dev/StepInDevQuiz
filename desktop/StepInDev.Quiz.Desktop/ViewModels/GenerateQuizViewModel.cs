@@ -126,14 +126,6 @@ public partial class GenerateQuizViewModel : ViewModelBase
     [ObservableProperty]
     public partial decimal? QuestionCount { get; set; } = QuizGenerationService.DefaultQuestionCount;
 
-    partial void OnQuestionCountChanged(decimal? value)
-    {
-        if (value is null)
-        {
-            QuestionCount = QuizGenerationService.DefaultQuestionCount;
-        }
-    }
-
     [ObservableProperty]
     public partial bool AssignPoints { get; set; } = true;
 

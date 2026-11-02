@@ -1,4 +1,3 @@
-using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
@@ -7,7 +6,7 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class MainViewModelPortTests
 {
     [Test]
-    public void Port_WhenCleared_SnapsToDefault()
+    public void Port_WhenCleared_StaysNullMidEdit()
     {
         var shell = new MainViewModel
         {
@@ -16,6 +15,6 @@ public sealed class MainViewModelPortTests
 
         shell.Port = null;
 
-        Assert.That(shell.Port, Is.EqualTo(UiPreferences.DefaultPort));
+        Assert.That(shell.Port, Is.Null);
     }
 }

@@ -222,22 +222,10 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             return;
         }
 
-        // Cleared NumericUpDown: leave the previous threshold unchanged.
+        // Cleared NumericUpDown: leave thresholds unchanged mid-edit; Assist restores on LostFocus.
+        // CurrentFroms() already falls back to _committedFroms while FromPercent is null.
         if (band.FromPercent is null)
         {
-            _suppressFromCascade = true;
-            try
-            {
-                if (index < _committedFroms.Count)
-                {
-                    band.FromPercent = _committedFroms[index];
-                }
-            }
-            finally
-            {
-                _suppressFromCascade = false;
-            }
-
             return;
         }
 

@@ -102,7 +102,7 @@ public sealed class MarkScaleSettingsViewModelTests
     }
 
     [Test]
-    public async Task FromEdit_ClearedValue_RestoresPrevious()
+    public async Task FromEdit_ClearedValue_KeepsCommittedThresholds()
     {
         var scale = new MarkScalePreferences(
             Enabled: true,
@@ -116,8 +116,9 @@ public sealed class MarkScaleSettingsViewModelTests
 
         vm.Bands[1].FromPercent = null;
 
-        Assert.That(vm.Bands[1].FromPercent, Is.EqualTo(40));
+        Assert.That(vm.Bands[1].FromPercent, Is.Null);
         Assert.That(vm.Bands[1].ToPercent, Is.EqualTo(100));
+        Assert.That(vm.Bands[0].FromPercent, Is.EqualTo(0));
     }
 
     [Test]

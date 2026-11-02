@@ -999,9 +999,9 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnPortChanged(decimal? value)
     {
+        // NumericUpDown clears to null while editing; Assist restores on LostFocus.
         if (value is null)
         {
-            Port = UiPreferences.DefaultPort;
             return;
         }
 

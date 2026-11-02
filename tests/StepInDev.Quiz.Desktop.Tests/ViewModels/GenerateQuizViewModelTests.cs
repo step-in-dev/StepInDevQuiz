@@ -69,14 +69,14 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public void QuestionCount_WhenCleared_SnapsToDefault()
+    public void QuestionCount_WhenCleared_StaysNullUntilResolved()
     {
         using var host = new GenerateQuizTestHost();
         host.ViewModel.QuestionCount = 7;
 
         host.ViewModel.QuestionCount = null;
 
-        Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+        Assert.That(host.ViewModel.QuestionCount, Is.Null);
         Assert.That(
             host.ViewModel.CurrentPreferences().QuestionCount,
             Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -99,7 +99,6 @@ public sealed class GenerateQuizViewModelTests
 
         await host.ViewModel.GenerateCommand.ExecuteAsync(null);
 
-        Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
         Assert.That(captured, Is.Not.Null);
         Assert.That(captured!.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
         Assert.That(closed, Is.EqualTo(1));

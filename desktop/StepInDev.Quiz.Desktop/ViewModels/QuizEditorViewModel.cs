@@ -30,6 +30,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private bool _suppressEditNotifications;
     private bool _saveFailureNotified;
     private int _editVersion;
+    private decimal _committedTimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
 
     public QuizEditorViewModel(MainViewModel shell, QuizWorkspaceViewModel workspace, QuizContent content)
     {
@@ -45,6 +46,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         CollectStudentInfo = content.CollectStudentInfo;
         HasTimeLimit = content.TimeLimitMinutes is not null;
         TimeLimitMinutes = content.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+        _committedTimeLimitMinutes = TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
@@ -174,12 +176,18 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     partial void OnTimeLimitMinutesChanged(decimal? value)
     {
+        // NumericUpDown clears to null while editing; Assist restores on LostFocus.
         if (value is null)
         {
-            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
             return;
         }
 
+        if (value.Value == _committedTimeLimitMinutes)
+        {
+            return;
+        }
+
+        _committedTimeLimitMinutes = value.Value;
         NotifyEdited();
     }
 

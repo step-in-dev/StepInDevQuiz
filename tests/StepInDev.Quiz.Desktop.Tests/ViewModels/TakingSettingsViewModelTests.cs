@@ -1,5 +1,4 @@
 using StepInDev.Quiz.Desktop.ViewModels;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
@@ -7,7 +6,7 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class TakingSettingsViewModelTests
 {
     [Test]
-    public void TimeLimitMinutes_WhenCleared_SnapsToDefault()
+    public void TimeLimitMinutes_WhenCleared_StaysNullMidEdit()
     {
         var vm = new TakingSettingsViewModel(new MainViewModel())
         {
@@ -17,6 +16,6 @@ public sealed class TakingSettingsViewModelTests
 
         vm.TimeLimitMinutes = null;
 
-        Assert.That(vm.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+        Assert.That(vm.TimeLimitMinutes, Is.Null);
     }
 }

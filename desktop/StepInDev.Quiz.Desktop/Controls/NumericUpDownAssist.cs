@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -12,6 +13,7 @@ namespace StepInDev.Quiz.Desktop.Controls;
 /// Keeps <see cref="NumericUpDown"/> from staying visually empty after clear.
 /// Avalonia commits empty text to null on LostFocus and often skips pushing a
 /// view-model restore back into the text box; this restores Value (and text) after that.
+/// Mid-edit empty text is left alone so the user can type a new number.
 /// </summary>
 public static class NumericUpDownAssist
 {
@@ -83,8 +85,20 @@ public static class NumericUpDownAssist
             return;
         }
 
-        // Value already matches fallback but text stayed blank — force a text sync.
-        control.Value = null;
-        control.Value = fallback;
+        // Value already matches fallback but text stayed blank — sync text only
+        // (avoid Value=null; Value=fallback, which re-enters two-way bindings).
+        control.Text = FormatValue(control, fallback);
+    }
+
+    private static string FormatValue(NumericUpDown control, decimal value)
+    {
+        var format = control.FormatString;
+        var numberFormat = control.NumberFormat ?? CultureInfo.CurrentCulture.NumberFormat;
+        if (format.Contains("{0", StringComparison.Ordinal))
+        {
+            return string.Format(numberFormat, format, value);
+        }
+
+        return value.ToString(format, numberFormat);
     }
 }
