@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.Notifications;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -17,6 +18,7 @@ public partial class App : Avalonia.Application
 
     public override void Initialize()
     {
+        NumericUpDownAssist.Initialize();
         AvaloniaXamlLoader.Load(this);
     }
 

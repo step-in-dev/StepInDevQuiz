@@ -364,9 +364,10 @@ public partial class QuestionEditorViewModel : ViewModelBase
             return;
         }
 
-        // NumericUpDown clears to null while editing; do not clamp/persist mid-edit.
+        // NumericUpDown clears to null while editing; restore the last committed value.
         if (value is null)
         {
+            Points = _committedPoints;
             return;
         }
 
@@ -380,6 +381,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
         if (points > QuizLimits.MaxQuestionPoints)
         {
             Points = QuizLimits.MaxQuestionPoints;
+            return;
+        }
+
+        if (points == _committedPoints)
+        {
             return;
         }
 

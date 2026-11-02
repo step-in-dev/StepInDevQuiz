@@ -34,7 +34,7 @@ public sealed class QuestionEditorViewModelTests
     }
 
     [Test]
-    public void ToContent_AfterClearedPoints_KeepsLastCommittedValue()
+    public void Points_WhenCleared_SnapsToLastCommittedValue()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var question = QuestionEditorViewModel.CreateNew(host.Editor);
@@ -43,8 +43,8 @@ public sealed class QuestionEditorViewModelTests
 
         var content = question.ToContent();
 
+        Assert.That(question.Points, Is.EqualTo(4));
         Assert.That(content.Points, Is.EqualTo(4));
-        Assert.That(question.Points, Is.Null);
     }
 
     [Test]

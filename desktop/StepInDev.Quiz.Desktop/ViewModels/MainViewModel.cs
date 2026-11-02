@@ -999,6 +999,12 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnPortChanged(decimal? value)
     {
+        if (value is null)
+        {
+            Port = UiPreferences.DefaultPort;
+            return;
+        }
+
         RebuildUrls();
         if (_suppressPortSave || _services is null)
         {

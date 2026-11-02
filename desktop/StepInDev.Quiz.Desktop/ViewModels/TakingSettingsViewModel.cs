@@ -79,6 +79,14 @@ public partial class TakingSettingsViewModel : ViewModelBase
         }
     }
 
+    partial void OnTimeLimitMinutesChanged(decimal? value)
+    {
+        if (value is null)
+        {
+            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
+        }
+    }
+
     private void ApplyPreferences(TakingPreferences preferences)
     {
         CollectStudentInfo = preferences.CollectStudentInfo;

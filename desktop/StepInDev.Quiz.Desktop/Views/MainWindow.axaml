@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -52,6 +53,7 @@
                 <TextBlock Text="Порт"
                            VerticalAlignment="Center" />
                 <NumericUpDown Value="{Binding Port}"
+                               controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultPort}"
                                Minimum="1"
                                Maximum="65535"
                                Increment="1"

@@ -172,7 +172,16 @@ public partial class QuizEditorViewModel : ViewModelBase
         NotifyEdited();
     }
 
-    partial void OnTimeLimitMinutesChanged(decimal? value) => NotifyEdited();
+    partial void OnTimeLimitMinutesChanged(decimal? value)
+    {
+        if (value is null)
+        {
+            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
+            return;
+        }
+
+        NotifyEdited();
+    }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

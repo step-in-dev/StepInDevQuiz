@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         x:Class="StepInDev.Quiz.Desktop.Views.TakingSettingsWindow"
         x:DataType="vm:TakingSettingsViewModel"
         Title="Настройки прохождения"
@@ -21,6 +22,7 @@
                       IsChecked="{Binding LimitTime}"
                       VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                           controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultTimeLimitMinutes}"
                            Minimum="1"
                            Maximum="60"
                            Increment="1"

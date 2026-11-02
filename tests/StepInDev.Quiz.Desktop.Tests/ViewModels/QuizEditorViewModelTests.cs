@@ -241,6 +241,19 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void TimeLimitMinutes_WhenCleared_SnapsToDefault()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        host.Editor.OverrideTakingSettings = true;
+        host.Editor.HasTimeLimit = true;
+        host.Editor.TimeLimitMinutes = 40;
+
+        host.Editor.TimeLimitMinutes = null;
+
+        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+    }
+
+    [Test]
     public void TakingSettingsOnly_DoesNotEnableUndo()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
