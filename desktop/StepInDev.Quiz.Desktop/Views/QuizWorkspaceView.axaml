@@ -82,7 +82,7 @@
                                     <MenuItem Header="Переименовать…"
                                               Command="{Binding RenameFolderCommand}"
                                               IsVisible="{Binding IsSingleFolderSelected}" />
-                                    <MenuItem Header="Экспорт пакета…"
+                                    <MenuItem Header="Экспорт…"
                                               Command="{Binding ExportPackageCommand}" />
                                     <MenuItem Header="Экспорт в Word…"
                                               Command="{Binding ExportDocxCommand}"
