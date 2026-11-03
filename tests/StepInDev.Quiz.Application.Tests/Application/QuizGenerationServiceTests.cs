@@ -187,9 +187,14 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("check every option independently against a rule or target result"));
         Assert.That(client.LastSystemPrompt, Does.Contain("4–5: trace multiple multi-step programs or branches to compare their outcomes"));
         Assert.That(client.LastSystemPrompt, Does.Contain("A code listing or a two-student dialogue does not raise points"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Most questions are 3 or 4 points; use 5 for multi-branch tracing."));
         Assert.That(client.LastSystemPrompt, Does.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Vary points across the quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("at most 8 lines"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("One nested loop or condition is allowed"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Up to about a third of the questions may use a fair edge"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("a few simple lines"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Harder items get higher points"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("4–5: transfer to a new situation (Apply)"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("evaluates two competing attempts or claims by working through both"));
@@ -221,6 +226,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("A code listing or a two-student dialogue does not raise points"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("When a question fits two bands, use the lower point value"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("Vary points across the quiz"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most questions are 1 or 2 points"));
+        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most questions are 3 or 4 points"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\": 2"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: required integer from 1 to 5"));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
@@ -291,8 +299,10 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("one short recall"));
         Assert.That(client.LastSystemPrompt, Does.Contain("one mistake to find"));
         Assert.That(client.LastSystemPrompt, Does.Contain("one transfer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("a few simple lines"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("At most one question may use a fair edge"));
         Assert.That(client.LastSystemPrompt, Does.Not.Contain("a typical lesson check of working out a result"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Mixed changes difficulty, not the job"));
     }
 
     [Test]
@@ -339,28 +349,82 @@ public sealed class QuizGenerationServiceTests
             """));
     }
 
-    [Test]
-    public async Task Generate_SendsMixedDifficultyInPrompts()
+    [TestCase(QuizGenerationDifficulty.Easy, "at most 3 lines, with no nesting", "Do not use edge cases", "Most questions are 1 or 2 points")]
+    [TestCase(QuizGenerationDifficulty.OnLevel, "a few simple lines", "At most one question may use a fair edge", "Most classroom questions are 1 to 3 points")]
+    [TestCase(QuizGenerationDifficulty.Challenge, "One nested loop or condition is allowed", "Up to about a third of the questions may use a fair edge", "Most questions are 3 or 4 points")]
+    public async Task Generate_DifficultyChangesLimits(
+        QuizGenerationDifficulty difficulty,
+        string sizeMarker,
+        string edgeMarker,
+        string pointsMarker)
     {
         var client = new FakeLlmChatClient(MixedTypesJson());
-        var service = new QuizGenerationService(client);
-
-        await service.Generate(
+        await new QuizGenerationService(client).Generate(
             new QuizGenerationRequest(
                 "Equivalent fractions",
-                3,
-                QuizGenerationDifficulty.Mixed,
+                5,
+                difficulty,
                 QuizGenerationQuestionTypes.All),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Mixed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("spread how hard the items are"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("very easy"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("extremely difficult"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Mixed changes difficulty, not the job"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("An easy item can still be Order or Diagnose"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("On-level — classroom-typical demand"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("spread of jobs"));
+        Assert.That(client.LastSystemPrompt, Does.Contain(sizeMarker));
+        Assert.That(client.LastSystemPrompt, Does.Contain(edgeMarker));
+        Assert.That(client.LastSystemPrompt, Does.Contain(pointsMarker));
+        Assert.That(client.LastSystemPrompt, Does.Contain("No tricks"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan"));
+
+        if (difficulty != QuizGenerationDifficulty.Easy)
+        {
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("at most 3 lines, with no nesting"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Do not use edge cases"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most questions are 1 or 2 points"));
+        }
+
+        if (difficulty != QuizGenerationDifficulty.OnLevel)
+        {
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("a few simple lines"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("At most one question may use a fair edge"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+        }
+
+        if (difficulty != QuizGenerationDifficulty.Challenge)
+        {
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("One nested loop or condition is allowed"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Up to about a third of the questions may use a fair edge"));
+            Assert.That(client.LastSystemPrompt, Does.Not.Contain("Most questions are 3 or 4 points"));
+        }
+    }
+
+    [Test]
+    public async Task Generate_EasyAndChallengePromptsDiffer()
+    {
+        var easyClient = new FakeLlmChatClient(MixedTypesJson());
+        await new QuizGenerationService(easyClient).Generate(
+            new QuizGenerationRequest(
+                "Equivalent fractions",
+                5,
+                QuizGenerationDifficulty.Easy,
+                QuizGenerationQuestionTypes.All),
+            Settings);
+
+        var challengeClient = new FakeLlmChatClient(MixedTypesJson());
+        await new QuizGenerationService(challengeClient).Generate(
+            new QuizGenerationRequest(
+                "Equivalent fractions",
+                5,
+                QuizGenerationDifficulty.Challenge,
+                QuizGenerationQuestionTypes.All),
+            Settings);
+
+        Assert.That(easyClient.LastSystemPrompt, Is.Not.EqualTo(challengeClient.LastSystemPrompt));
+        Assert.That(easyClient.LastSystemPrompt, Does.Contain("1: recall or recognize one fact"));
+        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("1: recall or recognize one fact"));
+        Assert.That(easyClient.LastSystemPrompt, Does.Contain("No tricks"));
+        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("No tricks"));
+        Assert.That(easyClient.LastSystemPrompt, Does.Contain("Follow the question plan"));
+        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("Follow the question plan"));
+        Assert.That(easyClient.LastSystemPrompt, Does.Contain("Easy is the demand, not the job"));
+        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("Challenge is the demand, not the job"));
     }
 
     [Test]

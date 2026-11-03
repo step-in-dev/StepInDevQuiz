@@ -327,14 +327,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints);
         var matchingWithCap = GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce;
+        var profile = Profile(difficulty);
         var pointsAudience = assignPoints
-            ? """
+            ? $"""
               - points: integer from 1 to 5 for each question, based on how many steps the student must perform to answer — not on the question plan slot name:
                 - 1: recall or recognize one fact, term, definition, or syntax rule — even when framed as a story, a code snippet, or two students arguing about that rule — or match terms to meanings.
                 - 2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action, or ordering a short sequence.
                 - 3: trace 3 or more operations in sequence, find the step where a sequence fails, or check every option independently against a rule or target result (such as multiple-choice where each option must be verified).
                 - 4–5: trace multiple multi-step programs or branches to compare their outcomes, or trace a loop or condition with an edge case.
-                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. Most classroom questions are 1 to 3 points; use 4 or 5 only when the question genuinely requires multi-step tracing across cases. When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
+                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. {profile.PointsTarget} When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
               """
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
@@ -351,7 +352,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {{jsonShape}}
 
             Audience:
-            - Difficulty: {{DifficultyInstruction(difficulty)}}
+            - Difficulty: {{profile.Instruction}}
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
@@ -378,9 +379,9 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {{matchingWithCap}}
             - Define: the stem names one term and asks what it means ("What is a selection?", "A layer is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A layer is a ___"), or a new situation that asks which rule or tool fits. Good: "What is a selection?" with four short meanings.
             - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
-            - At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps). No tricks. The result must be determined.
+            - {{profile.EdgeRule}} No tricks. The result must be determined.
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
-            - Keep a program, a calculation, or a quoted passage to a few simple lines. No tricks and no undefined behavior. The result must be determined.
+            - {{profile.SizeRule}} No tricks and no undefined behavior. The result must be determined.
             Question types:
             {{QuestionTypesInstruction(questionTypes)}}
 
@@ -398,7 +399,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         {
             QuizGenerationDifficulty.Easy => "Easy",
             QuizGenerationDifficulty.Challenge => "Challenge",
-            QuizGenerationDifficulty.Mixed => "Mixed",
             _ => "On-level"
         };
     }
@@ -408,20 +408,45 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return string.Join(", ", TypeJsonNames(questionTypes));
     }
 
-    private static string DifficultyInstruction(QuizGenerationDifficulty difficulty)
+    private static DifficultyProfile Profile(QuizGenerationDifficulty difficulty)
     {
         return difficulty switch
         {
-            QuizGenerationDifficulty.Easy =>
-                "Easy — straightforward items a typical student should get right after the lesson. Follow the question plan. Easy is the demand, not the job.",
-            QuizGenerationDifficulty.Challenge =>
-                "Challenge — stretch items that are still solvable in class, not university-level. Follow the question plan. Challenge is the demand, not the job.",
-            QuizGenerationDifficulty.Mixed =>
-                "Mixed — spread how hard the items are: some very easy at a glance, some classroom-typical, some extremely difficult but still solvable in class. Follow the question plan. Mixed changes difficulty, not the job. An easy item can still be Order or Diagnose; a hard item can still be Apply. Do not make every question the same difficulty.",
-            _ =>
-                "On-level — classroom-typical demand, not easier and not a stretch. Follow the question plan. A lesson check is a spread of jobs, not copies of working out a result: one short recall (Matching or Define), several applications of the taught skill, one mistake to find (Diagnose), and one transfer to a new situation (Apply). Difficulty does not change those jobs."
+            QuizGenerationDifficulty.Easy => new DifficultyProfile(
+                Instruction:
+                "Easy — one rule or one fact per item, at most a 1–2 step trace. Wrong choices are common beginner slips. Order questions use 3 steps and matching questions 3–4 pairs. Follow the question plan. Easy is the demand, not the job.",
+                SizeRule:
+                "Keep a program, a calculation, or a quoted passage to at most 3 lines, with no nesting.",
+                EdgeRule:
+                "Do not use edge cases (empty input, zero, an empty selection, undo after two steps).",
+                PointsTarget:
+                "Most questions are 1 or 2 points."),
+            QuizGenerationDifficulty.Challenge => new DifficultyProfile(
+                Instruction:
+                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 5 steps and matching questions 5–6 pairs. Follow the question plan. Challenge is the demand, not the job.",
+                SizeRule:
+                "Keep a program, a calculation, or a quoted passage to at most 8 lines. One nested loop or condition is allowed.",
+                EdgeRule:
+                "Up to about a third of the questions may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
+                PointsTarget:
+                "Most questions are 3 or 4 points; use 5 for multi-branch tracing."),
+            _ => new DifficultyProfile(
+                Instruction:
+                "On-level — classroom-typical demand, not easier and not a stretch. Follow the question plan. A lesson check is a spread of jobs, not copies of working out a result: one short recall (Matching or Define), several applications of the taught skill, one mistake to find (Diagnose), and one transfer to a new situation (Apply). Difficulty does not change those jobs.",
+                SizeRule:
+                "Keep a program, a calculation, or a quoted passage to a few simple lines.",
+                EdgeRule:
+                "At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
+                PointsTarget:
+                "Most classroom questions are 1 to 3 points; use 4 or 5 only when the question genuinely requires multi-step tracing across cases.")
         };
     }
+
+    private readonly record struct DifficultyProfile(
+        string Instruction,
+        string SizeRule,
+        string EdgeRule,
+        string PointsTarget);
 
     private static string QuestionTypesInstruction(QuizGenerationQuestionTypes questionTypes)
     {

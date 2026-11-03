@@ -58,4 +58,15 @@ public sealed class GenerationPreferencesTests
         Assert.That(normalized.QuestionCount, Is.EqualTo(5));
         Assert.That(normalized.AssignPoints, Is.False);
     }
+
+    [Test]
+    public void Normalized_FormerMixedDifficulty_FallsBackToOnLevel()
+    {
+        var normalized = new GenerationPreferences(
+            "/lessons/year7",
+            (QuizGenerationDifficulty)3).Normalized();
+
+        Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationDifficulty.OnLevel));
+        Assert.That(QuizGenerationService.DefaultDifficulty, Is.EqualTo(QuizGenerationDifficulty.OnLevel));
+    }
 }

@@ -6,8 +6,7 @@ public enum QuizGenerationDifficulty
 {
     Easy = 0,
     OnLevel = 1,
-    Challenge = 2,
-    Mixed = 3
+    Challenge = 2
 }
 
 [Flags]
