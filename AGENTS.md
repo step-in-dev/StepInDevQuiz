@@ -41,6 +41,8 @@ and paste the SVG path into a `StreamGeometry` resource (shared in `App.axaml`, 
 
 After implementing or changing code, leave the tree build-clean and warning-clean so we do not accumulate tech debt.
 
+**Sandbox:** run `dotnet restore` / `dotnet build` / `dotnet test` (and Avalonia headless UITests) **outside the sandbox** (`required_permissions: ["all"]` on the Shell tool). The default sandbox cannot write `~/.local/share/NuGet/http-cache` or Avalonia build-service logs, which produces slow “Access … is denied / Failed to download package …” retry storms. Prefer `--no-restore` when packages are already restored.
+
 1. Build the solution successfully:
    `dotnet build StepInDev.Quiz.sln`
 2. Run the solution tests when the change can affect covered behavior:
