@@ -15,6 +15,7 @@
                 DockPanel.Dock="Bottom"
                 HorizontalAlignment="Right"
                 IsDefault="True"
+                IsCancel="True"
                 MinWidth="80"
                 Margin="0,16,0,0"
                 Click="OnOkClick" />
