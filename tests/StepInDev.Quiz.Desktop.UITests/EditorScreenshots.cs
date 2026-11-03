@@ -35,6 +35,35 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_LongPromptAndChoiceMaxHeight()
+    {
+        var longPrompt = string.Join(
+            Environment.NewLine,
+            Enumerable.Range(1, 16).Select(i => $"Строка вопроса {i}: длинный текст, чтобы проверить MaxHeight поля."));
+        var longChoice = string.Join(
+            Environment.NewLine,
+            Enumerable.Range(1, 12).Select(i => $"Строка варианта {i}: ещё длинный текст для ограничения высоты."));
+
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Длинные поля", prompt: longPrompt));
+        var question = host.Editor.Questions[0];
+        question.Choices[0].Text = longChoice;
+        question.Choices[1].Text = "Короткий";
+
+        var window = ShowEditor(host);
+        var promptBox = window.GetVisualDescendants().OfType<TextBox>()
+            .First(box => box.Classes.Contains("question-prompt"));
+        var choiceBox = window.GetVisualDescendants().OfType<Border>()
+            .Where(border => border.Classes.Contains("choice-row"))
+            .SelectMany(border => border.GetVisualDescendants().OfType<TextBox>())
+            .First(box => box.Text == longChoice);
+
+        Assert.That(promptBox.Bounds.Height, Is.LessThanOrEqualTo(400.5));
+        Assert.That(choiceBox.Bounds.Height, Is.LessThanOrEqualTo(160.5));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-long-prompt-choice-max-height"));
+    }
+
+    [AvaloniaTest]
     public void Workspace_ToolbarQuietIcons()
     {
         using var host = new EditorTestHost();

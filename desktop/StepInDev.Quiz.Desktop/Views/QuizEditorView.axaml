@@ -301,6 +301,7 @@
                                         <Setter Property="Background" Value="White" />
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
                                         <Setter Property="MinHeight" Value="56" />
+                                        <Setter Property="MaxHeight" Value="400" />
                                         <Setter Property="FontSize" Value="14" />
                                     </Style>
                                     <Style Selector="Button.add-inline">
@@ -349,6 +350,7 @@
                                     <Style Selector="Border.choice-row TextBox">
                                         <Setter Property="Background" Value="White" />
                                         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+                                        <Setter Property="MaxHeight" Value="160" />
                                     </Style>
                                     <Style Selector="Border.choice-drag-handle">
                                         <Setter Property="Background" Value="Transparent" />
