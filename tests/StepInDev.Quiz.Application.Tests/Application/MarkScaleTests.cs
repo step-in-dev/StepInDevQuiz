@@ -184,6 +184,17 @@ public sealed class MarkScaleTests
     }
 
     [Test]
+    public void FeasibleFromRange_NineBands_ReservesRoomForLaterThresholds()
+    {
+        const int bandCount = 9;
+
+        Assert.That(MarkScalePreferences.FeasibleFromRange(0, bandCount), Is.EqualTo((0, 0)));
+        Assert.That(MarkScalePreferences.FeasibleFromRange(6, bandCount), Is.EqualTo((6, 98)));
+        Assert.That(MarkScalePreferences.FeasibleFromRange(7, bandCount), Is.EqualTo((7, 99)));
+        Assert.That(MarkScalePreferences.FeasibleFromRange(8, bandCount), Is.EqualTo((8, 100)));
+    }
+
+    [Test]
     public void RepairThresholds_TrimsAboveMaxBandCount()
     {
         var froms = Enumerable.Range(0, MarkScalePreferences.MaxBandCount + 5).ToList();

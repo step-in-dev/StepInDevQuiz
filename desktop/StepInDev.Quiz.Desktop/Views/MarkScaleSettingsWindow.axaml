@@ -86,8 +86,8 @@
                                       ColumnSpacing="8"
                                       Margin="0,0,0,6">
                                     <NumericUpDown Value="{Binding FromPercent}"
-                                                   Minimum="0"
-                                                   Maximum="100"
+                                                   Minimum="{Binding MinFromPercent}"
+                                                   Maximum="{Binding MaxFromPercent}"
                                                    Increment="1"
                                                    ParsingNumberStyle="Integer"
                                                    IsEnabled="{Binding IsFromEditable}"

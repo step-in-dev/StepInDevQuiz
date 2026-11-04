@@ -279,9 +279,13 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     private void RefreshToPercents()
     {
         var froms = CurrentFroms();
-        for (var i = 0; i < Bands.Count; i++)
+        var bandCount = Bands.Count;
+        for (var i = 0; i < bandCount; i++)
         {
+            var (minFrom, maxFrom) = MarkScalePreferences.FeasibleFromRange(i, bandCount);
             Bands[i].IsFromEditable = i > 0;
+            Bands[i].MinFromPercent = minFrom;
+            Bands[i].MaxFromPercent = maxFrom;
             Bands[i].ToPercent = froms.Count == 0
                 ? MarkScalePreferences.MaxPercent
                 : MarkScalePreferences.ToPercentInclusive(froms, Math.Min(i, froms.Count - 1));

@@ -34,6 +34,27 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
         ]);
 
     /// <summary>
+    /// Inclusive min/max for threshold at <paramref name="index"/> in a scale of
+    /// <paramref name="bandCount"/> bands so the sequence can stay strictly increasing in 0–100.
+    /// Index 0 is always fixed at <see cref="MinPercent"/>.
+    /// </summary>
+    public static (int Min, int Max) FeasibleFromRange(int index, int bandCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bandCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, bandCount);
+
+        if (index == 0)
+        {
+            return (MinPercent, MinPercent);
+        }
+
+        var min = index;
+        var max = MaxPercent - (bandCount - 1 - index);
+        return (min, max);
+    }
+
+    /// <summary>
     /// Clamps <paramref name="value"/> into the feasible window for <paramref name="index"/>,
     /// writes it, then cascades neighbors so thresholds stay strictly increasing with index 0 fixed at 0.
     /// </summary>
@@ -58,9 +79,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
             return;
         }
 
-        var n = froms.Count;
-        var minAllowed = index;
-        var maxAllowed = MaxPercent - (n - 1 - index);
+        var (minAllowed, maxAllowed) = FeasibleFromRange(index, froms.Count);
         froms[index] = Math.Clamp(value, minAllowed, maxAllowed);
         CascadeForward(froms, index);
         CascadeBackward(froms, index);
@@ -82,8 +101,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
         froms[0] = MinPercent;
         for (var i = 1; i < froms.Count; i++)
         {
-            var minAllowed = i;
-            var maxAllowed = MaxPercent - (froms.Count - 1 - i);
+            var (minAllowed, maxAllowed) = FeasibleFromRange(i, froms.Count);
             froms[i] = Math.Clamp(froms[i], minAllowed, maxAllowed);
             if (froms[i] <= froms[i - 1])
             {
@@ -217,7 +235,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     {
         for (var j = fromIndex + 1; j < froms.Count; j++)
         {
-            var maxAllowed = MaxPercent - (froms.Count - 1 - j);
+            var (_, maxAllowed) = FeasibleFromRange(j, froms.Count);
             if (froms[j] <= froms[j - 1])
             {
                 froms[j] = Math.Min(maxAllowed, froms[j - 1] + 1);
@@ -229,7 +247,7 @@ public sealed record MarkScalePreferences(bool Enabled, IReadOnlyList<MarkScaleB
     {
         for (var j = Math.Min(fromIndex, froms.Count - 1) - 1; j >= 1; j--)
         {
-            var minAllowed = j;
+            var (minAllowed, _) = FeasibleFromRange(j, froms.Count);
             if (froms[j] >= froms[j + 1])
             {
                 froms[j] = Math.Max(minAllowed, froms[j + 1] - 1);

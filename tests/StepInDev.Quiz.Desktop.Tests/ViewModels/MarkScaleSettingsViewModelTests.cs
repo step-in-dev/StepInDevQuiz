@@ -11,6 +11,38 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class MarkScaleSettingsViewModelTests
 {
     [Test]
+    public async Task Load_DefaultScale_SetsPerRowFromBounds()
+    {
+        await using var host = CreateHost(MarkScalePreferences.Empty);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(9));
+        Assert.That(vm.Bands[0].MinFromPercent, Is.EqualTo(0));
+        Assert.That(vm.Bands[0].MaxFromPercent, Is.EqualTo(0));
+        Assert.That(vm.Bands[^3].MaxFromPercent, Is.EqualTo(98));
+        Assert.That(vm.Bands[^2].MaxFromPercent, Is.EqualTo(99));
+        Assert.That(vm.Bands[^1].MaxFromPercent, Is.EqualTo(100));
+    }
+
+    [Test]
+    public async Task AddBand_TightensEarlierRowMaxBounds()
+    {
+        await using var host = CreateHost(MarkScalePreferences.Empty);
+        var vm = new MarkScaleSettingsViewModel(host.Shell);
+        await vm.LoadAsync();
+
+        Assert.That(vm.Bands[^2].MaxFromPercent, Is.EqualTo(99));
+
+        vm.AddBandCommand.Execute(null);
+
+        Assert.That(vm.Bands, Has.Count.EqualTo(10));
+        Assert.That(vm.Bands[^3].MaxFromPercent, Is.EqualTo(98));
+        Assert.That(vm.Bands[^2].MaxFromPercent, Is.EqualTo(99));
+        Assert.That(vm.Bands[^1].MaxFromPercent, Is.EqualTo(100));
+    }
+
+    [Test]
     public async Task AddBand_AfterFullScale_AppendsFeasibleThreshold()
     {
         await using var host = CreateHost(MarkScalePreferences.Empty);
