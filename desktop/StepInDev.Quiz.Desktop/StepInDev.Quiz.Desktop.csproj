@@ -8,7 +8,7 @@
     <!-- Avoid a .Desktop suffix: Linux MIME maps *.desktop to launcher files, so Files cannot exec the binary. -->
     <AssemblyName>stepindev-quiz</AssemblyName>
     <RootNamespace>StepInDev.Quiz.Desktop</RootNamespace>
-    <Version>0.0.15</Version>
+    <Version>0.0.16</Version>
     <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
   </PropertyGroup>
 
