@@ -215,7 +215,7 @@
 
         <Grid DockPanel.Dock="Top"
               Margin="0,12,0,0"
-              ColumnDefinitions="*,*"
+              ColumnDefinitions="Auto,Auto,*"
               ColumnSpacing="8">
             <Button Grid.Column="0"
                     Classes="tab"
@@ -227,6 +227,38 @@
                     Classes.active="{Binding IsResultsTabSelected}"
                     Content="{Binding AttemptsPanel.TabHeader}"
                     Command="{Binding SelectResultsTabCommand}" />
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                <Border Classes="setting-badge"
+                        Classes.active="{Binding EffectiveCollectStudentInfo}"
+                        ToolTip.Tip="{Binding EffectiveStudentInfoTooltip}">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6">
+                        <PathIcon Data="{StaticResource PersonIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding EffectiveStudentInfoText}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="setting-badge"
+                        Classes.active="{Binding EffectiveHasTimeLimit}"
+                        ToolTip.Tip="{Binding EffectiveTimeLimitTooltip}">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6">
+                        <PathIcon Data="{StaticResource TimerIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding EffectiveTimeLimitText}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Grid>
 
         <Panel Margin="0,12,0,0">

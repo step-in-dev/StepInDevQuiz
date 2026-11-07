@@ -35,6 +35,32 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_EffectiveTakingSettingsBadges()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Индикаторы настроек", prompt: "Проверка строки вкладок"));
+        host.Shell.ApplyTakingPreferences(new TakingPreferences(
+            CollectStudentInfo: true,
+            TimeLimitMinutes: 15,
+            ForwardOnly: true));
+        var window = ShowEditor(host);
+
+        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
+        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("15 мин"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-on"));
+
+        host.Shell.ApplyTakingPreferences(new TakingPreferences(
+            CollectStudentInfo: false,
+            TimeLimitMinutes: null,
+            ForwardOnly: true));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
+        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-off"));
+    }
+
+    [AvaloniaTest]
     public void Editor_LongPromptAndChoiceMaxHeight()
     {
         var longPrompt = string.Join(
