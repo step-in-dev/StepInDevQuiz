@@ -290,12 +290,12 @@
         </Style>
         <Style Selector="Border.setting-badge TextBlock.setting-value">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="14" />
         </Style>
         <Style Selector="Border.setting-badge TextBlock.setting-source">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
             <Setter Property="Opacity" Value="0.6" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="12" />
         </Style>
         <Style Selector="Border.setting-badge TextBlock.setting-source.overridden">
             <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
