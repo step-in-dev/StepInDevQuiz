@@ -227,49 +227,56 @@
                     Classes.active="{Binding IsResultsTabSelected}"
                     Content="{Binding AttemptsPanel.TabHeader}"
                     Command="{Binding SelectResultsTabCommand}" />
-            <StackPanel Grid.Column="2"
+            <StackPanel x:Name="TakingSettingsStrip"
+                        Grid.Column="2"
                         Orientation="Horizontal"
                         Spacing="8"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
                         Margin="0,0,4,0">
-                <Border Classes="setting-badge"
-                        Classes.overridden="{Binding IsStudentInfoOverridden}"
+                <Border x:Name="StudentInfoBadge"
+                        Classes="setting-badge"
                         ToolTip.Tip="{Binding EffectiveStudentInfoTooltip}">
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="6">
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
                         <PathIcon Data="{StaticResource PersonIcon}"
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <StackPanel VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1"
+                                    VerticalAlignment="Center">
                             <TextBlock Classes="setting-value"
                                        Text="{Binding EffectiveStudentInfoText}" />
-                            <TextBlock Classes="setting-source"
+                            <TextBlock x:Name="StudentInfoSourceText"
+                                       Classes="setting-source"
+                                       Classes.overridden="{Binding IsStudentInfoOverridden}"
                                        Text="{Binding EffectiveStudentInfoSourceText}" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Border>
                 <Border Width="1"
                         Height="22"
                         Background="{StaticResource AppBorderBrush}"
                         VerticalAlignment="Center" />
-                <Border Classes="setting-badge"
-                        Classes.overridden="{Binding IsTimeLimitOverridden}"
+                <Border x:Name="TimeLimitBadge"
+                        Classes="setting-badge"
                         ToolTip.Tip="{Binding EffectiveTimeLimitTooltip}">
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="6">
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
                         <PathIcon Data="{StaticResource TimerIcon}"
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <StackPanel VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1"
+                                    VerticalAlignment="Center">
                             <TextBlock Classes="setting-value"
                                        Text="{Binding EffectiveTimeLimitText}" />
-                            <TextBlock Classes="setting-source"
+                            <TextBlock x:Name="TimeLimitSourceText"
+                                       Classes="setting-source"
+                                       Classes.overridden="{Binding IsTimeLimitOverridden}"
                                        Text="{Binding EffectiveTimeLimitSourceText}" />
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Border>
             </StackPanel>
         </Grid>

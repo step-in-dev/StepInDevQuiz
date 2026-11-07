@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -129,6 +130,7 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;
             _subscribedEditor.QuestionMoved -= OnQuestionMoved;
             _subscribedEditor.QuestionRestored -= OnQuestionRestored;
+            _subscribedEditor.PropertyChanged -= OnEditorPropertyChanged;
             _subscribedEditor.Questions.CollectionChanged -= OnQuestionsCollectionChanged;
             _subscribedEditor = null;
         }
@@ -139,7 +141,21 @@ public partial class QuizEditorView : UserControl
             editor.QuestionAdded += OnQuestionAdded;
             editor.QuestionMoved += OnQuestionMoved;
             editor.QuestionRestored += OnQuestionRestored;
+            editor.PropertyChanged += OnEditorPropertyChanged;
             editor.Questions.CollectionChanged += OnQuestionsCollectionChanged;
+        }
+    }
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(QuizEditorViewModel.EffectiveStudentInfoText)
+            or nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)
+            or nameof(QuizEditorViewModel.EffectiveTimeLimitText)
+            or nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)
+            or nameof(QuizEditorViewModel.IsStudentInfoOverridden)
+            or nameof(QuizEditorViewModel.IsTimeLimitOverridden))
+        {
+            TakingSettingsStrip.InvalidateMeasure();
         }
     }
 
