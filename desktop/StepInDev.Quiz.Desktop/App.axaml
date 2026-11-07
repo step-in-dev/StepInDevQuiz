@@ -286,11 +286,23 @@
         </Style>
         <Style Selector="Border.setting-badge">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="4,4" />
+            <Setter Property="Padding" Value="4,2" />
         </Style>
-        <Style Selector="Border.setting-badge TextBlock">
+        <Style Selector="Border.setting-badge TextBlock.setting-value">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
             <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="14" />
+        </Style>
+        <Style Selector="Border.setting-badge TextBlock.setting-source">
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+            <Setter Property="Opacity" Value="0.6" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="LineHeight" Value="13" />
+        </Style>
+        <Style Selector="Border.setting-badge.overridden TextBlock.setting-source">
+            <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="Border.setting-badge PathIcon">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />

@@ -234,6 +234,7 @@
                         VerticalAlignment="Center"
                         Margin="0,0,4,0">
                 <Border Classes="setting-badge"
+                        Classes.overridden="{Binding IsStudentInfoOverridden}"
                         ToolTip.Tip="{Binding EffectiveStudentInfoTooltip}">
                     <StackPanel Orientation="Horizontal"
                                 Spacing="6">
@@ -241,15 +242,20 @@
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding EffectiveStudentInfoText}"
-                                   VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="setting-value"
+                                       Text="{Binding EffectiveStudentInfoText}" />
+                            <TextBlock Classes="setting-source"
+                                       Text="{Binding EffectiveStudentInfoSourceText}" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border Width="1"
-                        Height="14"
+                        Height="22"
                         Background="{StaticResource AppBorderBrush}"
                         VerticalAlignment="Center" />
                 <Border Classes="setting-badge"
+                        Classes.overridden="{Binding IsTimeLimitOverridden}"
                         ToolTip.Tip="{Binding EffectiveTimeLimitTooltip}">
                     <StackPanel Orientation="Horizontal"
                                 Spacing="6">
@@ -257,8 +263,12 @@
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding EffectiveTimeLimitText}"
-                                   VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Classes="setting-value"
+                                       Text="{Binding EffectiveTimeLimitText}" />
+                            <TextBlock Classes="setting-source"
+                                       Text="{Binding EffectiveTimeLimitSourceText}" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

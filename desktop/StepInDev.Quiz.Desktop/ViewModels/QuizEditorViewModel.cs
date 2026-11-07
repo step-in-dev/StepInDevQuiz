@@ -92,10 +92,14 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
     [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoText))]
     [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoTooltip))]
+    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoSourceText))]
+    [NotifyPropertyChangedFor(nameof(IsStudentInfoOverridden))]
     [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitMinutes))]
     [NotifyPropertyChangedFor(nameof(EffectiveHasTimeLimit))]
     [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitText))]
     [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitTooltip))]
+    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitSourceText))]
+    [NotifyPropertyChangedFor(nameof(IsTimeLimitOverridden))]
     [NotifyPropertyChangedFor(nameof(IsTimeLimitInputEnabled))]
     public partial bool OverrideTakingSettings { get; set; }
 
@@ -179,21 +183,45 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public bool EffectiveHasTimeLimit => EffectiveTimeLimitMinutes is not null;
 
+    public bool IsStudentInfoOverridden => OverrideTakingSettings;
+
+    public bool IsTimeLimitOverridden => OverrideTakingSettings;
+
     public string EffectiveStudentInfoText =>
         EffectiveCollectStudentInfo ? "ФИО" : "Без ФИО";
 
-    public string EffectiveStudentInfoTooltip =>
-        EffectiveCollectStudentInfo
-            ? "Сбор ФИО и результатов включён"
-            : "Сбор ФИО и результатов выключен";
+    public string EffectiveStudentInfoSourceText =>
+        IsStudentInfoOverridden ? "этот тест" : "все тесты";
+
+    public string EffectiveStudentInfoTooltip
+    {
+        get
+        {
+            var state = EffectiveCollectStudentInfo
+                ? "Сбор ФИО и результатов включён"
+                : "Сбор ФИО и результатов выключен";
+            var source = IsStudentInfoOverridden ? "этот тест" : "все тесты";
+            return $"{state} ({source})";
+        }
+    }
 
     public string EffectiveTimeLimitText =>
         EffectiveTimeLimitMinutes is int minutes ? $"{minutes} мин" : "Без лимита";
 
-    public string EffectiveTimeLimitTooltip =>
-        EffectiveTimeLimitMinutes is int minutes
-            ? $"Ограничение времени: {minutes} мин"
-            : "Без ограничения времени";
+    public string EffectiveTimeLimitSourceText =>
+        IsTimeLimitOverridden ? "этот тест" : "все тесты";
+
+    public string EffectiveTimeLimitTooltip
+    {
+        get
+        {
+            var state = EffectiveTimeLimitMinutes is int minutes
+                ? $"Ограничение времени: {minutes} мин"
+                : "Без ограничения времени";
+            var source = IsTimeLimitOverridden ? "этот тест" : "все тесты";
+            return $"{state} ({source})";
+        }
+    }
 
     public bool IsTimeLimitInputEnabled => OverrideTakingSettings && HasTimeLimit;
 
@@ -269,9 +297,13 @@ public partial class QuizEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(EffectiveTimeLimitMinutes));
         OnPropertyChanged(nameof(EffectiveHasTimeLimit));
         OnPropertyChanged(nameof(EffectiveStudentInfoText));
+        OnPropertyChanged(nameof(EffectiveStudentInfoSourceText));
         OnPropertyChanged(nameof(EffectiveStudentInfoTooltip));
+        OnPropertyChanged(nameof(IsStudentInfoOverridden));
         OnPropertyChanged(nameof(EffectiveTimeLimitText));
+        OnPropertyChanged(nameof(EffectiveTimeLimitSourceText));
         OnPropertyChanged(nameof(EffectiveTimeLimitTooltip));
+        OnPropertyChanged(nameof(IsTimeLimitOverridden));
     }
 
     /// <summary>

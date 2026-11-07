@@ -250,13 +250,21 @@ public sealed class QuizEditorViewModelTests
             ForwardOnly: true));
 
         Assert.That(host.Editor.OverrideTakingSettings, Is.False);
+        Assert.That(host.Editor.IsStudentInfoOverridden, Is.False);
+        Assert.That(host.Editor.IsTimeLimitOverridden, Is.False);
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
         Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("ФИО"));
-        Assert.That(host.Editor.EffectiveStudentInfoTooltip, Is.EqualTo("Сбор ФИО и результатов включён"));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
+        Assert.That(
+            host.Editor.EffectiveStudentInfoTooltip,
+            Is.EqualTo("Сбор ФИО и результатов включён (все тесты)"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(25));
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("25 мин"));
-        Assert.That(host.Editor.EffectiveTimeLimitTooltip, Is.EqualTo("Ограничение времени: 25 мин"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
+        Assert.That(
+            host.Editor.EffectiveTimeLimitTooltip,
+            Is.EqualTo("Ограничение времени: 25 мин (все тесты)"));
 
         host.Shell.ApplyTakingPreferences(new TakingPreferences(
             CollectStudentInfo: false,
@@ -265,11 +273,17 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
         Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("Без ФИО"));
-        Assert.That(host.Editor.EffectiveStudentInfoTooltip, Is.EqualTo("Сбор ФИО и результатов выключен"));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
+        Assert.That(
+            host.Editor.EffectiveStudentInfoTooltip,
+            Is.EqualTo("Сбор ФИО и результатов выключен (все тесты)"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.False);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.Null);
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
-        Assert.That(host.Editor.EffectiveTimeLimitTooltip, Is.EqualTo("Без ограничения времени"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
+        Assert.That(
+            host.Editor.EffectiveTimeLimitTooltip,
+            Is.EqualTo("Без ограничения времени (все тесты)"));
     }
 
     [Test]
@@ -286,16 +300,30 @@ public sealed class QuizEditorViewModelTests
         host.Editor.HasTimeLimit = true;
         host.Editor.TimeLimitMinutes = 12;
 
+        Assert.That(host.Editor.IsStudentInfoOverridden, Is.True);
+        Assert.That(host.Editor.IsTimeLimitOverridden, Is.True);
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
         Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("Без ФИО"));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
+        Assert.That(
+            host.Editor.EffectiveStudentInfoTooltip,
+            Is.EqualTo("Сбор ФИО и результатов выключен (этот тест)"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(12));
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("12 мин"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
+        Assert.That(
+            host.Editor.EffectiveTimeLimitTooltip,
+            Is.EqualTo("Ограничение времени: 12 мин (этот тест)"));
 
         host.Editor.HasTimeLimit = false;
 
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.False);
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
+        Assert.That(
+            host.Editor.EffectiveTimeLimitTooltip,
+            Is.EqualTo("Без ограничения времени (этот тест)"));
     }
 
     [Test]
@@ -318,9 +346,11 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveCollectStudentInfo)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitMinutes)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveHasTimeLimit)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)));
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(40));
     }
@@ -350,10 +380,16 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveCollectStudentInfo)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.IsStudentInfoOverridden)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitMinutes)));
         Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.IsTimeLimitOverridden)));
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(18));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
     }
 
     [Test]

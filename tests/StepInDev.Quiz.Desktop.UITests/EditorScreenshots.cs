@@ -47,7 +47,9 @@ public sealed class EditorScreenshots
 
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("15 мин"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-on"));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-global"));
 
         host.Shell.ApplyTakingPreferences(new TakingPreferences(
             CollectStudentInfo: false,
@@ -57,7 +59,21 @@ public sealed class EditorScreenshots
 
         Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-off"));
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-global-off"));
+
+        host.Editor.OverrideTakingSettings = true;
+        host.Editor.CollectStudentInfo = true;
+        host.Editor.HasTimeLimit = true;
+        host.Editor.TimeLimitMinutes = 20;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.IsStudentInfoOverridden, Is.True);
+        Assert.That(host.Editor.IsTimeLimitOverridden, Is.True);
+        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
+        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
+        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("20 мин"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-quiz"));
     }
 
     [AvaloniaTest]
