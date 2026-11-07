@@ -257,14 +257,14 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
         Assert.That(
             host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов включён (все тесты)"));
+            Is.EqualTo("Сбор ФИО и результатов включён"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(25));
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("25 мин"));
         Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
         Assert.That(
             host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Ограничение времени: 25 мин (все тесты)"));
+            Is.EqualTo("Ограничение времени: 25 мин"));
 
         host.Shell.ApplyTakingPreferences(new TakingPreferences(
             CollectStudentInfo: false,
@@ -276,14 +276,14 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
         Assert.That(
             host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов выключен (все тесты)"));
+            Is.EqualTo("Сбор ФИО и результатов выключен"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.False);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.Null);
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
         Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
         Assert.That(
             host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Без ограничения времени (все тесты)"));
+            Is.EqualTo("Без ограничения времени"));
     }
 
     [Test]
@@ -307,14 +307,14 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
         Assert.That(
             host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов выключен (этот тест)"));
+            Is.EqualTo("Сбор ФИО и результатов выключен"));
         Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
         Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(12));
         Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("12 мин"));
         Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
         Assert.That(
             host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Ограничение времени: 12 мин (этот тест)"));
+            Is.EqualTo("Ограничение времени: 12 мин"));
 
         host.Editor.HasTimeLimit = false;
 
@@ -323,7 +323,7 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
         Assert.That(
             host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Без ограничения времени (этот тест)"));
+            Is.EqualTo("Без ограничения времени"));
     }
 
     [Test]
