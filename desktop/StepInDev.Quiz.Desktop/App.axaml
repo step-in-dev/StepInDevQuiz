@@ -285,12 +285,8 @@
             <Setter Property="MinWidth" Value="0" />
         </Style>
         <Style Selector="Border.setting-badge">
-            <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="Opacity" Value="0.65" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="4,4" />
         </Style>
         <Style Selector="Border.setting-badge TextBlock">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
@@ -298,11 +294,6 @@
         </Style>
         <Style Selector="Border.setting-badge PathIcon">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-        </Style>
-        <Style Selector="Border.setting-badge.active">
-            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-            <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
