@@ -9,7 +9,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposable
 {
     internal const string CollectionDisabledEmptyMessage =
-        "Сбор ФИО и результатов выключен. Включите в «Настройки прохождения» или задайте свои настройки у теста.";
+        "В режиме «Практика» результаты не собираются.";
 
     private readonly MainViewModel _shell;
     private readonly Func<QuizEditorViewModel?> _selectedEditor;
@@ -263,7 +263,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 return;
             }
 
-            trackingEnabled = taking.CollectStudentInfo;
+            trackingEnabled = !taking.Practice;
         }
         catch (OperationCanceledException)
         {

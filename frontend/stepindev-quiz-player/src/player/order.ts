@@ -107,11 +107,16 @@ export function shufflePresentation(
   document: TestDocument,
   random: RandomFn = Math.random,
 ): Presentation {
+  const questionIds =
+    document.practice === true
+      ? document.questions.map((question) => question.id)
+      : shuffle(
+          document.questions.map((question) => question.id),
+          random,
+        );
+
   return {
-    questionIds: shuffle(
-      document.questions.map((question) => question.id),
-      random,
-    ),
+    questionIds,
     choiceIdsByQuestion: Object.fromEntries(
       document.questions.map((question) => [
         question.id,

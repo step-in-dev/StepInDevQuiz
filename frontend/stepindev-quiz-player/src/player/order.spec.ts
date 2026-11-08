@@ -40,6 +40,14 @@ describe('shufflePresentation', () => {
     expect(presentation.choiceIdsByQuestion['q-order']).toEqual(['a', 'b', 'c']);
   });
 
+  it('keeps question order in practice mode but still shuffles choices', () => {
+    const practice = parseTestDocument({ ...sampleJson, practice: true });
+    const presentation = shufflePresentation(practice, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q-sum', 'q-product']);
+    expect(presentation.choiceIdsByQuestion['q-sum']).toEqual(['b', 'c', 'a']);
+  });
+
   it('shuffles matching meanings and leaves terms in document order', () => {
     const presentation = shufflePresentation(matching, () => 0);
     const presented = presentQuestions(matching, presentation);

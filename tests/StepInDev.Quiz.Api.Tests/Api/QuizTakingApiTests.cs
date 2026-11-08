@@ -45,7 +45,7 @@ public sealed class QuizTakingApiTests
     public async Task GetStudentDocument_OmitsAnswerKeys()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
         var body = await response.Content.ReadAsStringAsync();
@@ -69,7 +69,7 @@ public sealed class QuizTakingApiTests
     public async Task Submit_ReturnsScore()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
         var payload = new QuizSubmission(
         [
             new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectId], null)
@@ -103,7 +103,7 @@ public sealed class QuizTakingApiTests
                 new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
-        await SetTakingOverride(id, collectStudentInfo: false);
+        await SetQuizMode(id, QuizMode.Practice);
 
         var response = await _client.GetAsync($"/api/quizzes/{id}");
         var body = await response.Content.ReadAsStringAsync();
@@ -139,7 +139,7 @@ public sealed class QuizTakingApiTests
                 new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
             ],
             questionId);
-        await SetTakingOverride(id, collectStudentInfo: false);
+        await SetQuizMode(id, QuizMode.Practice);
 
         var response = await _client.PostAsJsonAsync(
             $"/api/quizzes/{id}/submit",
@@ -289,10 +289,10 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
-    public async Task TakingSettings_RespectsQuizOverrideOff()
+    public async Task TakingSettings_PracticeMode_OmitsCollectionAndTimeLimit()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/taking");
         var body = await response.Content.ReadFromJsonAsync<TakingSettingsResponse>(JsonOptions);
@@ -309,9 +309,17 @@ public sealed class QuizTakingApiTests
     public async Task GetStudentDocument_IncludesQuizTimeLimit()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false, timeLimitMinutes: 25);
+        await SetQuizMode(seeded.Code, QuizMode.Control, timeLimitMinutes: 25);
 
-        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Ann"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(created, Is.Not.Null);
+
+        var response = await _client.GetAsync(
+            $"/api/quizzes/{seeded.Code}?attemptId={created!.AttemptId}");
         var document = await response.Content.ReadFromJsonAsync<StudentTestDocument>(JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
@@ -320,51 +328,45 @@ public sealed class QuizTakingApiTests
         Assert.That(document, Is.Not.Null);
         Assert.That(document!.TimeLimitMinutes, Is.EqualTo(25));
         Assert.That(document.ForwardOnly, Is.True);
+        Assert.That(document.Practice, Is.False);
     }
 
     [Test]
-    public async Task GetStudentDocument_IncludesGlobalForwardOnly()
+    public async Task GetStudentDocument_PracticeMode_DisablesForwardOnly()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
-        var previous = await LoadGlobalTakingPreferences();
-        try
-        {
-            await SetGlobalForwardOnly(false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
-            var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
-            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
-            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-            Assert.That(json.RootElement.TryGetProperty("forwardOnly", out var forwardOnly), Is.True);
-            Assert.That(forwardOnly.ValueKind, Is.EqualTo(JsonValueKind.False));
-        }
-        finally
-        {
-            await SaveGlobalTakingPreferences(previous);
-        }
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.That(json.RootElement.TryGetProperty("forwardOnly", out var forwardOnly), Is.True);
+        Assert.That(forwardOnly.ValueKind, Is.EqualTo(JsonValueKind.False));
+        Assert.That(json.RootElement.GetProperty("practice").GetBoolean(), Is.True);
     }
 
     [Test]
     public async Task TakingSettings_IncludesQuizTimeLimit()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false, timeLimitMinutes: 25);
+        await SetQuizMode(seeded.Code, QuizMode.Control, timeLimitMinutes: 25);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/taking");
         var body = await response.Content.ReadFromJsonAsync<TakingSettingsResponse>(JsonOptions);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(body, Is.Not.Null);
-        Assert.That(body!.CollectStudentInfo, Is.False);
+        Assert.That(body!.CollectStudentInfo, Is.True);
         Assert.That(body.TimeLimitMinutes, Is.EqualTo(25));
+        Assert.That(body.Practice, Is.False);
     }
 
     [Test]
     public async Task CreateAttempt_WhenCollectionOff_ReturnsBadRequest()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
         var response = await _client.PostAsJsonAsync(
             $"/api/quizzes/{seeded.Code}/attempts",
@@ -378,7 +380,7 @@ public sealed class QuizTakingApiTests
     public async Task AttemptFlow_WithCollectionEnabled_PersistsSubmission()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: true);
+        await SetQuizMode(seeded.Code, QuizMode.Control);
 
         var create = await _client.PostAsJsonAsync(
             $"/api/quizzes/{seeded.Code}/attempts",
@@ -427,7 +429,7 @@ public sealed class QuizTakingApiTests
     public async Task Submit_AfterAttemptDeleted_RecreatesWhenFullNameProvided()
     {
         var seeded = await SeedArithmeticQuiz();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: true);
+        await SetQuizMode(seeded.Code, QuizMode.Control);
 
         var create = await _client.PostAsJsonAsync(
             $"/api/quizzes/{seeded.Code}/attempts",
@@ -477,10 +479,10 @@ public sealed class QuizTakingApiTests
         Assert.That(second.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
     }
 
-    private async Task SetTakingOverride(
+    private async Task SetQuizMode(
         string code,
-        bool collectStudentInfo,
-        int? timeLimitMinutes = null)
+        QuizMode mode,
+        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
@@ -490,37 +492,16 @@ public sealed class QuizTakingApiTests
         var content = await quizService.GetById(quiz!.Id);
         await quizService.Save(content with
         {
-            OverrideTakingSettings = true,
-            CollectStudentInfo = collectStudentInfo,
+            Mode = mode,
             TimeLimitMinutes = timeLimitMinutes
         });
-    }
-
-    private async Task SetGlobalForwardOnly(bool forwardOnly)
-    {
-        var current = await LoadGlobalTakingPreferences();
-        await SaveGlobalTakingPreferences(current with { ForwardOnly = forwardOnly });
-    }
-
-    private async Task<TakingPreferences> LoadGlobalTakingPreferences()
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
-        return await store.Load();
-    }
-
-    private async Task SaveGlobalTakingPreferences(TakingPreferences preferences)
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
-        await store.Save(preferences);
     }
 
     [Test]
     public async Task GetImage_ReturnsCachedBytesForReferencedImage()
     {
         var seeded = await SeedQuizWithImage();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/images/{seeded.ImageId}");
 
@@ -537,7 +518,7 @@ public sealed class QuizTakingApiTests
     public async Task GetImage_ReturnsNotFoundForUnknownImage()
     {
         var seeded = await SeedQuizWithImage();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
         var unknown = new string('f', 64);
 
         var response = await _client.GetAsync($"/api/quizzes/{seeded.Code}/images/{unknown}");
@@ -549,7 +530,7 @@ public sealed class QuizTakingApiTests
     public async Task GetImage_ReturnsNotFoundForStoredButUnreferencedImage()
     {
         var seeded = await SeedQuizWithImage();
-        await SetTakingOverride(seeded.Code, collectStudentInfo: false);
+        await SetQuizMode(seeded.Code, QuizMode.Practice);
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var imageService = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
@@ -591,7 +572,7 @@ public sealed class QuizTakingApiTests
                     ImageId: stored.Id)
             ]));
 
-        await SetTakingOverride(existing.Code, collectStudentInfo: false);
+        await SetQuizMode(existing.Code, QuizMode.Practice);
         var response = await _client.GetAsync($"/api/quizzes/{existing.Code}/images/{stored.Id}");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));

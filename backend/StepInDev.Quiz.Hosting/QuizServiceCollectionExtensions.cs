@@ -20,7 +20,7 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<ILlmSettingsStore>(settings);
         services.AddSingleton<IGenerationPreferencesStore>(settings);
         services.AddSingleton<IUiPreferencesStore>(settings);
-        services.AddSingleton<ITakingPreferencesStore>(settings);
+        services.AddSingleton<INewQuizDefaultsStore>(settings);
         services.AddSingleton<IMarkScalePreferencesStore>(settings);
         services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();

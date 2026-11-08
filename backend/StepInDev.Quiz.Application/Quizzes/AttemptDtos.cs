@@ -2,7 +2,10 @@ using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record TakingSettingsResponse(bool CollectStudentInfo, int? TimeLimitMinutes = null);
+public sealed record TakingSettingsResponse(
+    bool CollectStudentInfo,
+    int? TimeLimitMinutes = null,
+    bool Practice = false);
 
 public sealed record CreateAttemptRequest(string FullName);
 

@@ -84,16 +84,7 @@ public partial class MainViewModel : ViewModelBase
     public partial bool StartWebServerOnLaunch { get; set; }
 
     [ObservableProperty]
-    public partial bool CollectStudentInfo { get; set; }
-
-    [ObservableProperty]
     public partial MarkScalePreferences MarkScale { get; set; } = MarkScalePreferences.Empty;
-
-    [ObservableProperty]
-    public partial bool LimitTime { get; set; }
-
-    [ObservableProperty]
-    public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
@@ -133,7 +124,6 @@ public partial class MainViewModel : ViewModelBase
             onServicesBuilt(services);
             _services = services;
             await LoadUiPreferencesAsync().ConfigureAwait(true);
-            await LoadTakingPreferencesAsync().ConfigureAwait(true);
             await LoadMarkScalePreferencesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
@@ -207,7 +197,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task ShowTakingSettingsAsync()
+    private async Task ShowNewQuizSettingsAsync()
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -215,36 +205,21 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        await ShowTakingSettingsAsync(owner);
+        await ShowNewQuizSettingsAsync(owner);
     }
 
-    public async Task ShowTakingSettingsAsync(Window owner)
+    public async Task ShowNewQuizSettingsAsync(Window owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var viewModel = new TakingSettingsViewModel(this);
-        var window = new TakingSettingsWindow
+        var viewModel = new NewQuizSettingsViewModel(this);
+        var window = new NewQuizSettingsWindow
         {
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
-    }
-
-    public void ApplyTakingPreferences(TakingPreferences preferences)
-    {
-        ArgumentNullException.ThrowIfNull(preferences);
-
-        var normalized = preferences.Normalized();
-        CollectStudentInfo = normalized.CollectStudentInfo;
-        LimitTime = normalized.TimeLimitMinutes is not null;
-        TimeLimitMinutes = normalized.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
-
-        if (CurrentPage is QuizWorkspaceViewModel workspace)
-        {
-            workspace.AttemptsPanel.RefreshNow();
-        }
     }
 
     [RelayCommand]
@@ -480,8 +455,7 @@ public partial class MainViewModel : ViewModelBase
         {
             Title = title,
             Questions = result.Quiz.Questions,
-            OverrideTakingSettings = source.OverrideTakingSettings,
-            CollectStudentInfo = source.CollectStudentInfo,
+            Mode = source.Mode,
             TimeLimitMinutes = source.TimeLimitMinutes
         }, cancellationToken);
 
@@ -747,20 +721,20 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
-    public async Task<T> UseTakingPreferencesStoreAsync<T>(Func<ITakingPreferencesStore, Task<T>> action)
+    public async Task<T> UseNewQuizDefaultsStoreAsync<T>(Func<INewQuizDefaultsStore, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
         using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<ITakingPreferencesStore>();
+        var store = scope.ServiceProvider.GetRequiredService<INewQuizDefaultsStore>();
         return await action(store);
     }
 
-    public Task UseTakingPreferencesStoreAsync(Func<ITakingPreferencesStore, Task> action)
+    public Task UseNewQuizDefaultsStoreAsync(Func<INewQuizDefaultsStore, Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        return UseTakingPreferencesStoreAsync(async store =>
+        return UseNewQuizDefaultsStoreAsync(async store =>
         {
             await action(store);
             return 0;
@@ -1064,11 +1038,6 @@ public partial class MainViewModel : ViewModelBase
         RebuildUrls();
     }
 
-    private async Task LoadTakingPreferencesAsync()
-    {
-        var preferences = await UseTakingPreferencesStoreAsync(store => store.Load());
-        ApplyTakingPreferences(preferences);
-    }
 
     private async Task LoadMarkScalePreferencesAsync()
     {

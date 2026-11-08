@@ -27,6 +27,14 @@ export interface Question {
   image?: QuestionImage;
 }
 
+export interface AnswerKeyEntry {
+  questionId: string;
+  points: number;
+  correctChoiceIds?: string[];
+  acceptedAnswer?: string;
+  sequence?: string[];
+}
+
 /**
  * Portable published-test payload. This is compiled into HTML for offline/embed runtimes.
  * It is not an interchange file the app reads back.
@@ -38,6 +46,10 @@ export interface TestDocument {
   timeLimitMinutes?: number;
   /** When true, «Назад» is hidden and the student cannot return to earlier questions. */
   forwardOnly?: true;
+  /** When true, the student can check answers repeatedly without finishing. */
+  practice?: true;
+  /** Present only for offline practice HTML; rejected unless practice is set. */
+  answerKey?: AnswerKeyEntry[];
 }
 
 export function parseTestDocument(value: unknown): TestDocument {
@@ -57,15 +69,20 @@ export function parseTestDocument(value: unknown): TestDocument {
     throw new Error('В документе теста должен быть хотя бы один вопрос.');
   }
 
+  const questions = value.questions.map((question, index) => parseQuestion(question, index));
   const timeLimitMinutes = parseTimeLimitMinutes(value.timeLimitMinutes);
-  const forwardOnly = parseForwardOnly(value.forwardOnly);
+  const forwardOnly = parseOptionalTrueFlag(value.forwardOnly, 'forwardOnly');
+  const practice = parseOptionalTrueFlag(value.practice, 'practice');
+  const answerKey = parseAnswerKey(value.answerKey, questions, practice);
 
   return {
     id: value.id,
     title: value.title,
-    questions: value.questions.map((question, index) => parseQuestion(question, index)),
+    questions,
     ...(timeLimitMinutes === undefined ? {} : { timeLimitMinutes }),
     ...(forwardOnly ? { forwardOnly: true as const } : {}),
+    ...(practice ? { practice: true as const } : {}),
+    ...(answerKey ? { answerKey } : {}),
   };
 }
 
@@ -89,7 +106,7 @@ function parseTimeLimitMinutes(value: unknown): number | undefined {
   return value;
 }
 
-function parseForwardOnly(value: unknown): boolean {
+function parseOptionalTrueFlag(value: unknown, fieldName: string): boolean {
   if (value === undefined || value === null || value === false) {
     return false;
   }
@@ -98,7 +115,97 @@ function parseForwardOnly(value: unknown): boolean {
     return true;
   }
 
-  throw new Error('Поле forwardOnly должно быть логическим значением.');
+  throw new Error(`Поле ${fieldName} должно быть логическим значением.`);
+}
+
+function parseAnswerKey(
+  value: unknown,
+  questions: Question[],
+  practice: boolean,
+): AnswerKeyEntry[] | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (!practice) {
+    throw new Error('Поле answerKey допускается только в режиме практики.');
+  }
+
+  if (!Array.isArray(value) || value.length !== questions.length) {
+    throw new Error('Ключ ответов должен содержать по одной записи на каждый вопрос.');
+  }
+
+  const questionIds = new Set(questions.map((question) => question.id));
+  const seen = new Set<string>();
+  const entries: AnswerKeyEntry[] = [];
+
+  for (const [index, raw] of value.entries()) {
+    if (!isRecord(raw)) {
+      throw new Error(`Запись ${index} ключа ответов должна быть объектом.`);
+    }
+
+    if (typeof raw.questionId !== 'string' || raw.questionId.length === 0) {
+      throw new Error(`У записи ${index} ключа ответов нет идентификатора вопроса.`);
+    }
+
+    if (!questionIds.has(raw.questionId) || seen.has(raw.questionId)) {
+      throw new Error(`Запись ${index} ключа ответов ссылается на неизвестный вопрос.`);
+    }
+
+    seen.add(raw.questionId);
+
+    if (typeof raw.points !== 'number' || !Number.isInteger(raw.points) || raw.points < 1) {
+      throw new Error(
+        `У записи ${index} ключа ответов баллы должны быть целым числом не меньше 1.`,
+      );
+    }
+
+    const question = questions.find((item) => item.id === raw.questionId)!;
+    entries.push(parseAnswerKeyEntry(raw, question, index));
+  }
+
+  return entries;
+}
+
+function parseAnswerKeyEntry(
+  raw: Record<string, unknown>,
+  question: Question,
+  index: number,
+): AnswerKeyEntry {
+  const base: AnswerKeyEntry = {
+    questionId: question.id,
+    points: raw.points as number,
+  };
+
+  if (question.type === 'open-text') {
+    if (typeof raw.acceptedAnswer !== 'string') {
+      throw new Error(`У записи ${index} ключа ответов нет верного текста.`);
+    }
+
+    return { ...base, acceptedAnswer: raw.acceptedAnswer };
+  }
+
+  if (question.type === 'order' || question.type === 'matching') {
+    if (
+      !Array.isArray(raw.sequence) ||
+      raw.sequence.length !== question.choices.length ||
+      !raw.sequence.every((id) => typeof id === 'string')
+    ) {
+      throw new Error(`У записи ${index} ключа ответов нет верной последовательности.`);
+    }
+
+    return { ...base, sequence: raw.sequence as string[] };
+  }
+
+  if (
+    !Array.isArray(raw.correctChoiceIds) ||
+    raw.correctChoiceIds.length === 0 ||
+    !raw.correctChoiceIds.every((id) => typeof id === 'string')
+  ) {
+    throw new Error(`У записи ${index} ключа ответов нет верных вариантов.`);
+  }
+
+  return { ...base, correctChoiceIds: raw.correctChoiceIds as string[] };
 }
 
 export function serializeTestDocument(document: TestDocument): string {

@@ -15,9 +15,8 @@ public sealed record QuizContent(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<QuestionContent> Questions,
-    bool OverrideTakingSettings = false,
-    bool CollectStudentInfo = true,
-    int? TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes);
+    QuizMode Mode = QuizMode.Control,
+    int TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes);
 
 public sealed record QuestionContent(
     Guid Id,

@@ -32,7 +32,7 @@ public sealed class QuizImageServiceTests
         var repository = new FakeQuizRepository();
         var images = new FakeQuizImageRepository();
         var time = new StubTimeProvider(DateTimeOffset.UtcNow);
-        var service = new QuizService(repository, images, time);
+        var service = new QuizService(repository, images, new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var existing = await service.GetById(id);
 
@@ -60,7 +60,7 @@ public sealed class QuizImageServiceTests
         var repository = new FakeQuizRepository();
         var images = new FakeQuizImageRepository();
         var time = new StubTimeProvider(DateTimeOffset.UtcNow);
-        var service = new QuizService(repository, images, time);
+        var service = new QuizService(repository, images, new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var existing = await service.GetById(id);
 

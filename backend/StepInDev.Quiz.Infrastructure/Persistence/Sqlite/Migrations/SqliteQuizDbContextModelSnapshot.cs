@@ -153,19 +153,17 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("CollectStudentInfo")
-                        .HasColumnType("INTEGER");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("OverrideTakingSettings")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
-                    b.Property<int?>("TimeLimitMinutes")
+                    b.Property<int>("TimeLimitMinutes")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Title")

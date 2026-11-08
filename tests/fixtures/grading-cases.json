@@ -1,0 +1,123 @@
+[
+  {
+    "name": "single-choice-correct",
+    "question": {
+      "id": "q1",
+      "type": "single-choice",
+      "points": 1,
+      "correctChoiceIds": ["c-correct"]
+    },
+    "answer": "c-correct",
+    "expectedCorrect": true
+  },
+  {
+    "name": "single-choice-wrong",
+    "question": {
+      "id": "q1",
+      "type": "single-choice",
+      "points": 1,
+      "correctChoiceIds": ["c-correct"]
+    },
+    "answer": "c-wrong",
+    "expectedCorrect": false
+  },
+  {
+    "name": "multiple-choice-correct",
+    "question": {
+      "id": "q2",
+      "type": "multiple-choice",
+      "points": 2,
+      "correctChoiceIds": ["a", "c"]
+    },
+    "answer": ["a", "c"],
+    "expectedCorrect": true
+  },
+  {
+    "name": "multiple-choice-partial",
+    "question": {
+      "id": "q2",
+      "type": "multiple-choice",
+      "points": 2,
+      "correctChoiceIds": ["a", "c"]
+    },
+    "answer": ["a"],
+    "expectedCorrect": false
+  },
+  {
+    "name": "open-text-case-insensitive-ascii",
+    "question": {
+      "id": "q3",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "Hello"
+    },
+    "answer": "hello",
+    "expectedCorrect": true
+  },
+  {
+    "name": "open-text-cyrillic-yo",
+    "question": {
+      "id": "q4",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "Ёж"
+    },
+    "answer": "ёж",
+    "expectedCorrect": true
+  },
+  {
+    "name": "open-text-trimmed",
+    "question": {
+      "id": "q5",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "ответ"
+    },
+    "answer": "  ответ  ",
+    "expectedCorrect": true
+  },
+  {
+    "name": "open-text-sharp-s",
+    "question": {
+      "id": "q6",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "ß"
+    },
+    "answer": "ß",
+    "expectedCorrect": true
+  },
+  {
+    "name": "order-correct",
+    "question": {
+      "id": "q7",
+      "type": "order",
+      "points": 1,
+      "sequence": ["s1", "s2", "s3"]
+    },
+    "answer": ["s1", "s2", "s3"],
+    "expectedCorrect": true
+  },
+  {
+    "name": "order-wrong",
+    "question": {
+      "id": "q7",
+      "type": "order",
+      "points": 1,
+      "sequence": ["s1", "s2", "s3"]
+    },
+    "answer": ["s3", "s2", "s1"],
+    "expectedCorrect": false
+  },
+  {
+    "name": "matching-correct",
+    "question": {
+      "id": "q8",
+      "type": "matching",
+      "points": 1,
+      "sequence": ["m1", "m2", "m3"]
+    },
+    "answer": ["m1", "m2", "m3"],
+    "expectedCorrect": true
+  }
+]

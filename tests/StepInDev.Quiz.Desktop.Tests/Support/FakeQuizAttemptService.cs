@@ -1,5 +1,6 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.Support;
 
@@ -7,7 +8,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
 {
     private readonly Dictionary<Guid, List<QuizAttemptSummary>> _byQuizId = [];
     private readonly Dictionary<Guid, QuizAttemptDetail> _detailsById = [];
-    private readonly Dictionary<string, bool> _collectByCode = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, QuizMode> _modeByCode = new(StringComparer.Ordinal);
 
     private int _listCallCount;
 
@@ -17,15 +18,13 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     public Task? ListDelay { get; set; }
 
     /// <summary>
-    /// When set, quiz-level taking overrides are resolved from the latest saved quiz
-    /// (mirrors persisted quiz settings for editor-save tests).
+    /// When set, taking settings are resolved from the latest saved quiz in this service.
     /// </summary>
     public FakeQuizService? QuizService { get; set; }
 
     public int ListCallCount => Volatile.Read(ref _listCallCount);
 
-    public void SetCollectStudentInfo(string code, bool collect) =>
-        _collectByCode[code] = collect;
+    public void SetQuizMode(string code, QuizMode mode) => _modeByCode[code] = mode;
 
     public void Seed(Guid quizId, params QuizAttemptSummary[] summaries) =>
         _byQuizId[quizId] = summaries.ToList();
@@ -41,16 +40,14 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         {
             var content = QuizService.Quizzes.Values.FirstOrDefault(item =>
                 string.Equals(item.Code, code, StringComparison.Ordinal));
-            if (content is not null && content.OverrideTakingSettings)
+            if (content is not null)
             {
-                return Task.FromResult(new TakingSettingsResponse(
-                    content.CollectStudentInfo,
-                    content.TimeLimitMinutes));
+                return Task.FromResult(ToResponse(content));
             }
         }
 
-        var collect = _collectByCode.GetValueOrDefault(code, true);
-        return Task.FromResult(new TakingSettingsResponse(collect));
+        var mode = _modeByCode.GetValueOrDefault(code, QuizMode.Control);
+        return Task.FromResult(ToResponse(mode, QuizLimits.DefaultTimeLimitMinutes));
     }
 
     public Task<CreateAttemptResponse> CreateAttempt(
@@ -112,6 +109,24 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         }
 
         return Task.CompletedTask;
+    }
+
+    private static TakingSettingsResponse ToResponse(QuizContent content)
+    {
+        var practice = content.Mode == QuizMode.Practice;
+        return new TakingSettingsResponse(
+            CollectStudentInfo: !practice,
+            TimeLimitMinutes: practice ? null : content.TimeLimitMinutes,
+            Practice: practice);
+    }
+
+    private static TakingSettingsResponse ToResponse(QuizMode mode, int timeLimitMinutes)
+    {
+        var practice = mode == QuizMode.Practice;
+        return new TakingSettingsResponse(
+            CollectStudentInfo: !practice,
+            TimeLimitMinutes: practice ? null : timeLimitMinutes,
+            Practice: practice);
     }
 
     public static QuizAttemptSummary Summary(

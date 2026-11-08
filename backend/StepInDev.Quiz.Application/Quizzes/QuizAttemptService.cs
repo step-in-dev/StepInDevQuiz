@@ -17,18 +17,15 @@ public sealed class QuizAttemptService : IQuizAttemptService
 
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
-    private readonly ITakingPreferencesStore _takingPreferences;
     private readonly TimeProvider _timeProvider;
 
     public QuizAttemptService(
         IQuizRepository quizzes,
         IQuizAttemptRepository attempts,
-        ITakingPreferencesStore takingPreferences,
         TimeProvider timeProvider)
     {
         _quizzes = quizzes;
         _attempts = attempts;
-        _takingPreferences = takingPreferences;
         _timeProvider = timeProvider;
     }
 
@@ -37,8 +34,11 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken = default)
     {
         var quiz = await LoadQuiz(code, cancellationToken);
-        var settings = await ResolveSettings(quiz, cancellationToken);
-        return new TakingSettingsResponse(settings.CollectStudentInfo, settings.TimeLimitMinutes);
+        var settings = ResolveSettings(quiz);
+        return new TakingSettingsResponse(
+            settings.CollectStudentInfo,
+            settings.TimeLimitMinutes,
+            settings.Practice);
     }
 
     public async Task<CreateAttemptResponse> CreateAttempt(
@@ -51,7 +51,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
-        var settings = await ResolveSettings(quiz, cancellationToken);
+        var settings = ResolveSettings(quiz);
         if (!settings.CollectStudentInfo)
         {
             throw new QuizAttemptInvalidException("Сбор сведений об ученике для этого теста выключен.");
@@ -265,13 +265,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
         return trimmed;
     }
 
-    internal async Task<TakingSettings> ResolveSettings(
-        QuizAggregate quiz,
-        CancellationToken cancellationToken)
-    {
-        var global = await _takingPreferences.Load(cancellationToken);
-        return TakingSettings.Resolve(quiz, global);
-    }
+    internal static TakingSettings ResolveSettings(QuizAggregate quiz) =>
+        TakingSettings.Resolve(quiz);
 
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {

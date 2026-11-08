@@ -35,7 +35,7 @@ public sealed class QuizVariantSqliteTests
             await db.Database.EnsureCreatedAsync();
             var images = new EfQuizImageRepository(db);
             var quizzes = new EfQuizRepository(db);
-            var service = new QuizService(quizzes, images, time);
+            var service = new QuizService(quizzes, images, new FakeNewQuizDefaultsStore(), time);
 
             var image = QuizImage.Create(TestImages.TinyPng, time.UtcNow);
             await images.AddIfMissing(image);
@@ -47,8 +47,7 @@ public sealed class QuizVariantSqliteTests
             await service.Save(created with
             {
                 Title = "Урок 01. Первые шаги",
-                OverrideTakingSettings = true,
-                CollectStudentInfo = false,
+                Mode = QuizMode.Practice,
                 TimeLimitMinutes = 15,
                 Questions =
                 [
@@ -93,7 +92,7 @@ public sealed class QuizVariantSqliteTests
         {
             var images = new EfQuizImageRepository(db);
             var quizzes = new EfQuizRepository(db);
-            var service = new QuizService(quizzes, images, time);
+            var service = new QuizService(quizzes, images, new FakeNewQuizDefaultsStore(), time);
             var source = await service.GetById(sourceId);
             var library = await service.ListLibrary();
             var titles = library
@@ -141,22 +140,20 @@ public sealed class QuizVariantSqliteTests
             {
                 Title = title,
                 Questions = result.Quiz.Questions,
-                OverrideTakingSettings = source.OverrideTakingSettings,
-                CollectStudentInfo = source.CollectStudentInfo,
+                Mode = source.Mode,
                 TimeLimitMinutes = source.TimeLimitMinutes
             });
         }
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new EfQuizImageRepository(db), time);
+            var service = new QuizService(new EfQuizRepository(db), new EfQuizImageRepository(db), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(variantId);
             var source = await service.GetById(sourceId);
 
             Assert.That(loaded.Title, Is.EqualTo("Урок 01. Первые шаги — вариант 2"));
             Assert.That(loaded.Code, Is.Not.EqualTo(sourceCode));
-            Assert.That(loaded.OverrideTakingSettings, Is.True);
-            Assert.That(loaded.CollectStudentInfo, Is.False);
+            Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
             Assert.That(loaded.Questions, Has.Count.EqualTo(3));
             Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));

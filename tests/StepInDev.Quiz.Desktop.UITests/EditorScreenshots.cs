@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
@@ -35,45 +36,80 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
-    public void Editor_EffectiveTakingSettingsBadges()
+    public void Editor_TakingModeChips_Control()
     {
         using var host = new EditorTestHost(
-            QuizContentFixtures.SingleChoiceQuiz(title: "Индикаторы настроек", prompt: "Проверка строки вкладок"));
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: true,
-            TimeLimitMinutes: 15,
-            ForwardOnly: true));
+            QuizContentFixtures.SingleChoiceQuiz(title: "Режим контроль", prompt: "Проверка строки вкладок")
+            with
+            {
+                Mode = QuizMode.Control,
+                TimeLimitMinutes = 15
+            });
         var window = ShowEditor(host);
 
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("15 мин"));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-global"));
+        Assert.That(host.Editor.IsControlMode, Is.True);
+        Assert.That(host.Editor.ModeText, Is.EqualTo("Контроль"));
+        Assert.That(host.Editor.TimeLimitText, Is.EqualTo("15 мин"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-control"));
+    }
 
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: false,
-            TimeLimitMinutes: null,
-            ForwardOnly: true));
+    [AvaloniaTest]
+    public void Editor_TakingModeChips_Practice()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Режим практика", prompt: "Проверка строки вкладок")
+            with
+            {
+                Mode = QuizMode.Practice
+            });
+        var window = ShowEditor(host);
+
+        Assert.That(host.Editor.IsPracticeMode, Is.True);
+        Assert.That(host.Editor.ModeText, Is.EqualTo("Практика"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-practice"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_TakingModeChips_TimeFlyoutOpen()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Лимит времени", prompt: "Проверка флаяута")
+            with
+            {
+                TimeLimitMinutes = 20
+            });
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 960,
+            Height = 720,
+            Content = editor,
+        };
+        window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-global-off"));
-
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.CollectStudentInfo = true;
-        host.Editor.HasTimeLimit = true;
-        host.Editor.TimeLimitMinutes = 20;
+        var timeBadge = editor.FindControl<Button>("TimeLimitBadge")
+            ?? throw new AssertionException("TimeLimitBadge should be present");
+        timeBadge.Flyout?.ShowAt(timeBadge);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(host.Editor.IsStudentInfoOverridden, Is.True);
-        Assert.That(host.Editor.IsTimeLimitOverridden, Is.True);
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("20 мин"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-effective-taking-settings-quiz"));
+        Assert.That(host.Editor.TimeLimitText, Is.EqualTo("20 мин"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-time-flyout"));
+    }
+
+    [AvaloniaTest]
+    public async Task NewQuizSettingsDialog()
+    {
+        await using var host = await NewQuizSettingsScreenshotHost.CreateAsync();
+        var window = new NewQuizSettingsWindow
+        {
+            Width = 480,
+            DataContext = host.ViewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-dialog"));
     }
 
     [AvaloniaTest]
@@ -570,5 +606,43 @@ public sealed class EditorScreenshots
         data.SaveTo(stream);
         stream.Position = 0;
         return new Bitmap(stream);
+    }
+
+    private sealed class NewQuizSettingsScreenshotHost : IAsyncDisposable
+    {
+        private readonly ServiceProvider _provider;
+
+        private NewQuizSettingsScreenshotHost(
+            ServiceProvider provider,
+            MainViewModel shell,
+            NewQuizSettingsViewModel viewModel)
+        {
+            _provider = provider;
+            Shell = shell;
+            ViewModel = viewModel;
+        }
+
+        public MainViewModel Shell { get; }
+
+        public NewQuizSettingsViewModel ViewModel { get; }
+
+        public static async Task<NewQuizSettingsScreenshotHost> CreateAsync()
+        {
+            var provider = new ServiceCollection()
+                .AddSingleton<INewQuizDefaultsStore>(new FakeNewQuizDefaultsStore(
+                    new NewQuizDefaults(QuizMode.Control, 30)))
+                .BuildServiceProvider();
+            var shell = new MainViewModel();
+            shell.AttachServicesForTests(provider);
+            var viewModel = new NewQuizSettingsViewModel(shell);
+            await viewModel.LoadAsync();
+            return new NewQuizSettingsScreenshotHost(provider, shell, viewModel);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _provider.Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }

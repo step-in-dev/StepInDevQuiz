@@ -47,7 +47,7 @@ public sealed class QuizTakingService : IQuizTakingService
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
-        var settings = await _attempts.ResolveSettings(quiz, cancellationToken);
+        var settings = QuizAttemptService.ResolveSettings(quiz);
         if (settings.CollectStudentInfo)
         {
             if (attemptId is null || attemptId == Guid.Empty)
@@ -70,7 +70,8 @@ public sealed class QuizTakingService : IQuizTakingService
             StudentTitle(quiz.Title),
             StudentContent.ForDelivery(canonical, quiz),
             settings.TimeLimitMinutes,
-            settings.ForwardOnly);
+            settings.ForwardOnly,
+            settings.Practice);
     }
 
     public async Task<QuizImageData> GetImage(
@@ -113,7 +114,7 @@ public sealed class QuizTakingService : IQuizTakingService
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
 
-        var settings = await _attempts.ResolveSettings(quiz, cancellationToken);
+        var settings = QuizAttemptService.ResolveSettings(quiz);
         var attemptId = submission.AttemptId;
         var hasAttempt = attemptId is Guid id && id != Guid.Empty;
 

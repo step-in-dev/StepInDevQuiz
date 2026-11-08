@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace StepInDev.Quiz.Desktop.Views;
 
-public partial class TakingSettingsWindow : Window
+public partial class NewQuizSettingsWindow : Window
 {
-    public TakingSettingsWindow()
+    public NewQuizSettingsWindow()
     {
         InitializeComponent();
     }

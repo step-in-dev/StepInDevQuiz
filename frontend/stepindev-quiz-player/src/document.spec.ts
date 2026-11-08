@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTestDocument } from './document';
+import { parseTestDocument, serializeTestDocument } from './document';
 import {
   firstSampleQuestion,
   matching,
@@ -174,6 +174,36 @@ describe('parseTestDocument', () => {
 
   it('rejects a non-boolean forwardOnly', () => {
     expect(() => parseTestDocument({ ...sample, forwardOnly: 'yes' })).toThrow(/forwardOnly/);
+  });
+
+  it('accepts practice true and omits false or missing', () => {
+    expect(parseTestDocument({ ...sample, practice: true }).practice).toBe(true);
+    expect(parseTestDocument({ ...sample, practice: false }).practice).toBeUndefined();
+    expect(parseTestDocument(sample).practice).toBeUndefined();
+  });
+
+  it('rejects answerKey without practice', () => {
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        answerKey: [{ questionId: 'q-sum', points: 1, correctChoiceIds: ['b'] }],
+      }),
+    ).toThrow(/практики/);
+  });
+
+  it('accepts answerKey in practice mode and round-trips', () => {
+    const raw = {
+      ...sample,
+      practice: true,
+      answerKey: [
+        { questionId: 'q-sum', points: 1, correctChoiceIds: ['b'] },
+        { questionId: 'q-product', points: 1, correctChoiceIds: ['b'] },
+      ],
+    };
+    const document = parseTestDocument(raw);
+    expect(document.practice).toBe(true);
+    expect(document.answerKey).toHaveLength(2);
+    expect(JSON.parse(serializeTestDocument(document)).answerKey).toHaveLength(2);
   });
 
   const imageHash = 'a'.repeat(64);

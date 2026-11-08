@@ -104,7 +104,7 @@ export class StepindevPlayerElement extends HTMLElement {
       const initialQuestionId = readStoredPosition(document);
       const src = this.getAttribute('src');
       const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
-      const alreadySubmitted = readSubmitted(document);
+      const alreadySubmitted = document.practice === true ? false : readSubmitted(document);
       const startedAt = resolveStartedAt(document, alreadySubmitted);
       this.#renderHandle = renderPlayer(this.#shadow, document, {
         answers,

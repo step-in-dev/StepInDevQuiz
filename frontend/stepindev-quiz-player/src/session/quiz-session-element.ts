@@ -11,6 +11,7 @@ type JsonBody = {
   issues?: unknown;
   attemptId?: string;
   collectStudentInfo?: boolean;
+  practice?: boolean;
 };
 
 export class StepindevQuizSessionElement extends HTMLElement {
@@ -86,7 +87,15 @@ export class StepindevQuizSessionElement extends HTMLElement {
       }
 
       const submittedKey = sessionSubmittedStorageKey(code);
-      if (!taking?.collectStudentInfo) {
+      if (taking?.practice || !taking?.collectStudentInfo) {
+        if (taking?.practice) {
+          storageRemove(attemptKey);
+          storageRemove(submittedKey);
+          storageRemove(fullNameKey);
+          this.#mountPlayer(baseSrc, null, null);
+          return;
+        }
+
         // Leftover tracked attempt (collection turned off mid-tab) or a prior untracked
         // submit in this tab: lock — retake requires a new tab.
         if (storageGet(attemptKey) || storageGet(submittedKey) === '1') {

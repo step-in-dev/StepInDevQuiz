@@ -60,7 +60,7 @@ public sealed class EfQuizRepositoryTests
             await db.Database.EnsureCreatedAsync();
             var repository = new EfQuizRepository(db);
             var folders = new QuizFolderService(repository, time);
-            var quizService = new QuizService(repository, new FakeQuizImageRepository(), time);
+            var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             folderId = await folders.Create("Algebra");
             quizId = await quizService.Create(folderId);
         }
@@ -69,7 +69,7 @@ public sealed class EfQuizRepositoryTests
         {
             var repository = new EfQuizRepository(db);
             var folders = new QuizFolderService(repository, time);
-            var quizService = new QuizService(repository, new FakeQuizImageRepository(), time);
+            var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var library = await quizService.ListLibrary();
             var folderList = await folders.List();
 
@@ -84,7 +84,7 @@ public sealed class EfQuizRepositoryTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var quizService = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var quizService = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var library = await quizService.ListLibrary();
             Assert.That(library, Is.Empty);
             Assert.That(await new QuizFolderService(new EfQuizRepository(db), time).List(), Is.Empty);
@@ -110,7 +110,7 @@ public sealed class EfQuizRepositoryTests
         await using (var db = new SqliteQuizDbContext(options))
         {
             await db.Database.EnsureCreatedAsync();
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             id = await service.Create();
         }
 
@@ -135,13 +135,13 @@ public sealed class EfQuizRepositoryTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             await service.Save(content);
         }
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(id);
             Assert.That(loaded.Title, Is.EqualTo("Arithmetic"));
             Assert.That(loaded.Questions, Has.Count.EqualTo(1));
@@ -161,7 +161,7 @@ public sealed class EfQuizRepositoryTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(id);
             Assert.That(loaded.Title, Is.EqualTo("Algebra"));
             Assert.That(loaded.Questions[0].Prompt, Is.EqualTo("What is 3 + 3?"));
@@ -186,7 +186,7 @@ public sealed class EfQuizRepositoryTests
         await using (var db = new SqliteQuizDbContext(options))
         {
             await db.Database.EnsureCreatedAsync();
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             id = await service.Create();
         }
 
@@ -208,13 +208,13 @@ public sealed class EfQuizRepositoryTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             await service.Save(content);
         }
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(id);
             Assert.That(loaded.Questions, Has.Count.EqualTo(1));
             Assert.That(loaded.Questions[0].Id, Is.EqualTo(questionId));
@@ -244,7 +244,7 @@ public sealed class EfQuizRepositoryTests
         await using (var db = new SqliteQuizDbContext(options))
         {
             await db.Database.EnsureCreatedAsync();
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             id = await service.Create();
         }
 
@@ -270,13 +270,13 @@ public sealed class EfQuizRepositoryTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             await service.Save(content);
         }
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+            var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(id);
             Assert.That(loaded.Questions, Has.Count.EqualTo(1));
             Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.Matching));
@@ -301,7 +301,7 @@ public sealed class EfQuizRepositoryTests
         await using var db = new SqliteQuizDbContext(options);
         await db.Database.EnsureCreatedAsync();
 
-        var quizService = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+        var quizService = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await quizService.Create();
         var questionId = Guid.NewGuid();
         var before = await quizService.GetById(id);
@@ -347,7 +347,7 @@ public sealed class EfQuizRepositoryTests
         await db.Database.EnsureCreatedAsync();
 
         // One repository instance — same as a DI scope in CreateVariantAndOpenAsync.
-        var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), time);
+        var service = new QuizService(new EfQuizRepository(db), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
         var sourceId = await service.Create();
         var source = await service.GetById(sourceId);
         var sourceQuestionId = Guid.NewGuid();

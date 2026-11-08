@@ -1,29 +1,23 @@
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record TakingSettings(
-    bool CollectStudentInfo,
-    int? TimeLimitMinutes,
-    bool ForwardOnly)
+public sealed record TakingSettings(bool Practice, int? TimeLimitMinutes)
 {
-    public static TakingSettings Resolve(QuizAggregate quiz, TakingPreferences global)
+    public bool CollectStudentInfo => !Practice;
+
+    public bool ForwardOnly => !Practice;
+
+    public static TakingSettings Resolve(QuizAggregate quiz)
     {
         ArgumentNullException.ThrowIfNull(quiz);
-        ArgumentNullException.ThrowIfNull(global);
 
-        var normalized = global.Normalized();
-        if (quiz.OverrideTakingSettings)
+        if (quiz.Mode == QuizMode.Practice)
         {
-            return new TakingSettings(
-                quiz.CollectStudentInfo,
-                quiz.TimeLimitMinutes,
-                normalized.ForwardOnly);
+            return new TakingSettings(Practice: true, TimeLimitMinutes: null);
         }
 
-        return new TakingSettings(
-            normalized.CollectStudentInfo,
-            normalized.TimeLimitMinutes,
-            normalized.ForwardOnly);
+        return new TakingSettings(Practice: false, quiz.TimeLimitMinutes);
     }
 }

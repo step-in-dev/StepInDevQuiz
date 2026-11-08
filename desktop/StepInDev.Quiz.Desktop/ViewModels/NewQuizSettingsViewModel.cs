@@ -5,11 +5,11 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class TakingSettingsViewModel : ViewModelBase
+public partial class NewQuizSettingsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
 
-    public TakingSettingsViewModel(MainViewModel shell)
+    public NewQuizSettingsViewModel(MainViewModel shell)
     {
         _shell = shell;
     }
@@ -17,14 +17,21 @@ public partial class TakingSettingsViewModel : ViewModelBase
     public Action? CloseRequested { get; set; }
 
     [ObservableProperty]
-    public partial bool CollectStudentInfo { get; set; }
-
-    [ObservableProperty]
-    public partial bool ForwardOnly { get; set; } = TakingPreferences.DefaultForwardOnly;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsControlMode))]
     [NotifyPropertyChangedFor(nameof(IsTimeLimitMinutesEnabled))]
-    public partial bool LimitTime { get; set; }
+    public partial bool IsPracticeMode { get; set; }
+
+    public bool IsControlMode
+    {
+        get => !IsPracticeMode;
+        set
+        {
+            if (value)
+            {
+                IsPracticeMode = false;
+            }
+        }
+    }
 
     [ObservableProperty]
     public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
@@ -32,14 +39,14 @@ public partial class TakingSettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
-    public bool IsTimeLimitMinutesEnabled => LimitTime;
+    public bool IsTimeLimitMinutesEnabled => IsControlMode;
 
     public async Task LoadAsync()
     {
         try
         {
-            var preferences = await _shell.UseTakingPreferencesStoreAsync(store => store.Load());
-            ApplyPreferences(preferences.Normalized());
+            var defaults = await _shell.UseNewQuizDefaultsStoreAsync(store => store.Load());
+            ApplyDefaults(defaults.Normalized());
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -53,10 +60,10 @@ public partial class TakingSettingsViewModel : ViewModelBase
     {
         try
         {
-            int? minutes = LimitTime ? NormalizeTimeLimitMinutes(TimeLimitMinutes) : null;
-            var preferences = new TakingPreferences(CollectStudentInfo, minutes, ForwardOnly).Normalized();
-            await _shell.UseTakingPreferencesStoreAsync(store => store.Save(preferences));
-            _shell.ApplyTakingPreferences(preferences);
+            var mode = IsPracticeMode ? QuizMode.Practice : QuizMode.Control;
+            var defaults = new NewQuizDefaults(mode, NormalizeTimeLimitMinutes(TimeLimitMinutes))
+                .Normalized();
+            await _shell.UseNewQuizDefaultsStoreAsync(store => store.Save(defaults));
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
@@ -71,20 +78,10 @@ public partial class TakingSettingsViewModel : ViewModelBase
         CloseRequested?.Invoke();
     }
 
-    partial void OnLimitTimeChanged(bool value)
+    private void ApplyDefaults(NewQuizDefaults defaults)
     {
-        if (value && TimeLimitMinutes is null)
-        {
-            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
-        }
-    }
-
-    private void ApplyPreferences(TakingPreferences preferences)
-    {
-        CollectStudentInfo = preferences.CollectStudentInfo;
-        ForwardOnly = preferences.ForwardOnly;
-        LimitTime = preferences.TimeLimitMinutes is not null;
-        TimeLimitMinutes = preferences.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+        IsPracticeMode = defaults.Mode == QuizMode.Practice;
+        TimeLimitMinutes = defaults.TimeLimitMinutes;
     }
 
     private static int NormalizeTimeLimitMinutes(decimal? minutes)

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Settings;
 
@@ -10,14 +11,15 @@ public sealed class FileAppSettingsStore :
     ILlmSettingsStore,
     IGenerationPreferencesStore,
     IUiPreferencesStore,
-    ITakingPreferencesStore,
+    INewQuizDefaultsStore,
     IMarkScalePreferencesStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
     };
 
     private static readonly ConcurrentDictionary<string, object> PathGates = new(StringComparer.Ordinal);
@@ -80,12 +82,12 @@ public sealed class FileAppSettingsStore :
         }
     }
 
-    Task<TakingPreferences> ITakingPreferencesStore.Load(CancellationToken cancellationToken)
+    Task<NewQuizDefaults> INewQuizDefaultsStore.Load(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            return Task.FromResult(ReadTakingPreferences());
+            return Task.FromResult(ReadNewQuizDefaults());
         }
     }
 
@@ -155,14 +157,14 @@ public sealed class FileAppSettingsStore :
         return Task.CompletedTask;
     }
 
-    public Task Save(TakingPreferences preferences, CancellationToken cancellationToken = default)
+    public Task Save(NewQuizDefaults defaults, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(defaults);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_gate)
         {
-            WriteTakingPreferences(preferences.Normalized());
+            WriteNewQuizDefaults(defaults.Normalized());
         }
 
         return Task.CompletedTask;
@@ -196,8 +198,8 @@ public sealed class FileAppSettingsStore :
         }
     }
 
-    public Task<TakingPreferences> Update(
-        Func<TakingPreferences, TakingPreferences> update,
+    public Task<NewQuizDefaults> Update(
+        Func<NewQuizDefaults, NewQuizDefaults> update,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(update);
@@ -205,8 +207,8 @@ public sealed class FileAppSettingsStore :
 
         lock (_gate)
         {
-            var updated = update(ReadTakingPreferences()).Normalized();
-            WriteTakingPreferences(updated);
+            var updated = update(ReadNewQuizDefaults()).Normalized();
+            WriteNewQuizDefaults(updated);
             return Task.FromResult(updated);
         }
     }
@@ -264,28 +266,29 @@ public sealed class FileAppSettingsStore :
         WriteDocument(document);
     }
 
-    private TakingPreferences ReadTakingPreferences()
+    private NewQuizDefaults ReadNewQuizDefaults()
     {
-        var stored = ReadDocument().Taking;
+        var stored = ReadDocument().NewQuiz;
         if (stored is null)
         {
-            return TakingPreferences.Empty;
+            return NewQuizDefaults.Empty;
         }
 
-        return new TakingPreferences(
-            stored.CollectStudentInfo ?? TakingPreferences.DefaultCollectStudentInfo,
-            stored.TimeLimitMinutes,
-            stored.ForwardOnly ?? TakingPreferences.DefaultForwardOnly).Normalized();
+        var mode = stored.Mode is QuizMode parsed && Enum.IsDefined(parsed)
+            ? parsed
+            : QuizMode.Control;
+        return new NewQuizDefaults(
+            mode,
+            stored.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes).Normalized();
     }
 
-    private void WriteTakingPreferences(TakingPreferences preferences)
+    private void WriteNewQuizDefaults(NewQuizDefaults defaults)
     {
         var document = ReadDocument();
-        document.Taking = new StoredTakingPreferences
+        document.NewQuiz = new StoredNewQuizDefaults
         {
-            CollectStudentInfo = preferences.CollectStudentInfo,
-            TimeLimitMinutes = preferences.TimeLimitMinutes,
-            ForwardOnly = preferences.ForwardOnly
+            Mode = defaults.Mode,
+            TimeLimitMinutes = defaults.TimeLimitMinutes
         };
         WriteDocument(document);
     }
@@ -382,7 +385,7 @@ public sealed class FileAppSettingsStore :
 
         public StoredUiPreferences? Ui { get; set; }
 
-        public StoredTakingPreferences? Taking { get; set; }
+        public StoredNewQuizDefaults? NewQuiz { get; set; }
 
         public StoredMarkScalePreferences? MarkScale { get; set; }
     }
@@ -430,13 +433,11 @@ public sealed class FileAppSettingsStore :
         public double? AttemptsNameColumnWidth { get; set; }
     }
 
-    private sealed class StoredTakingPreferences
+    private sealed class StoredNewQuizDefaults
     {
-        public bool? CollectStudentInfo { get; set; }
+        public QuizMode? Mode { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
-
-        public bool? ForwardOnly { get; set; }
     }
 
     private sealed class StoredMarkScalePreferences

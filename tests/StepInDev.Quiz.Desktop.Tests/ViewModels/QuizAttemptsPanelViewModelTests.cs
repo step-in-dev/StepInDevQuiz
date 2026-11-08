@@ -349,8 +349,8 @@ public sealed class QuizAttemptsPanelViewModelTests
         var quizA = QuizContentFixtures.EmptyQuiz("A");
         var quizB = QuizContentFixtures.EmptyQuiz("B");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quizA.Code, true);
-        attempts.SetCollectStudentInfo(quizB.Code, true);
+        attempts.SetQuizMode(quizA.Code, QuizMode.Control);
+        attempts.SetQuizMode(quizB.Code, QuizMode.Control);
         attempts.Seed(quizA.Id, FakeQuizAttemptService.Summary("Alice"));
         attempts.Seed(quizB.Id, FakeQuizAttemptService.Summary("Bob"));
 
@@ -394,7 +394,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var summary = FakeQuizAttemptService.Summary("Alice");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, summary);
 
         var quizService = new FakeQuizService();
@@ -456,7 +456,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             Total: null);
 
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice, bob);
 
         var quizService = new FakeQuizService();
@@ -520,7 +520,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             Total: null);
 
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice);
 
         var quizService = new FakeQuizService();
@@ -581,8 +581,8 @@ public sealed class QuizAttemptsPanelViewModelTests
         var quizA = QuizContentFixtures.EmptyQuiz("A");
         var quizB = QuizContentFixtures.EmptyQuiz("B");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quizA.Code, false);
-        attempts.SetCollectStudentInfo(quizB.Code, false);
+        attempts.SetQuizMode(quizA.Code, QuizMode.Practice);
+        attempts.SetQuizMode(quizB.Code, QuizMode.Practice);
 
         var quizService = new FakeQuizService();
         quizService.Seed(quizA);
@@ -625,7 +625,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
         var quizService = new FakeQuizService();
@@ -645,7 +645,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
-            attempts.SetCollectStudentInfo(quiz.Code, false);
+            attempts.SetQuizMode(quiz.Code, QuizMode.Practice);
             panel.NotifySelectedEditorChanged();
 
             await WaitForAsync(() =>
@@ -668,7 +668,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
         var quizService = new FakeQuizService();
@@ -688,7 +688,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
-            attempts.SetCollectStudentInfo(quiz.Code, false);
+            attempts.SetQuizMode(quiz.Code, QuizMode.Practice);
             panel.RefreshNow();
 
             await WaitForAsync(() =>
@@ -704,11 +704,11 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task SavingQuizTakingOverrideOff_RefreshesResultsPanel()
+    public async Task SavingQuizPracticeMode_RefreshesResultsPanel()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Alice"));
 
         var quizService = new FakeQuizService();
@@ -730,16 +730,14 @@ public sealed class QuizAttemptsPanelViewModelTests
             workspace.AttachEditorForTests(editor);
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
-            editor.OverrideTakingSettings = true;
-            editor.CollectStudentInfo = false;
+            editor.SetModeCommand.Execute(QuizMode.Practice);
             await editor.SaveQuietAsync();
 
             await WaitForAsync(() =>
                 panel.Attempts.Count == 0
                 && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
 
-            Assert.That(quizService.LastSaved?.OverrideTakingSettings, Is.True);
-            Assert.That(quizService.LastSaved?.CollectStudentInfo, Is.False);
+            Assert.That(quizService.LastSaved?.Mode, Is.EqualTo(QuizMode.Practice));
             Assert.That(panel.HasAttempts, Is.False);
         }
         finally
@@ -755,7 +753,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         var alice = FakeQuizAttemptService.Summary("Alice");
         var bob = FakeQuizAttemptService.Summary("Bob");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice, bob);
 
         var quizService = new FakeQuizService();
@@ -795,7 +793,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = FakeQuizAttemptService.Summary("Alice");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice);
 
         var quizService = new FakeQuizService();
@@ -832,7 +830,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(
             quiz.Id,
             FakeQuizAttemptService.Summary("Alice"),
@@ -875,7 +873,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var attempts = new FakeQuizAttemptService();
-        attempts.SetCollectStudentInfo(quiz.Code, true);
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(
             quiz.Id,
             FakeQuizAttemptService.Summary("Alice"),
@@ -919,8 +917,8 @@ public sealed class QuizAttemptsPanelViewModelTests
         {
             ListDelay = listGate.Task
         };
-        attempts.SetCollectStudentInfo(quizA.Code, true);
-        attempts.SetCollectStudentInfo(quizB.Code, true);
+        attempts.SetQuizMode(quizA.Code, QuizMode.Control);
+        attempts.SetQuizMode(quizB.Code, QuizMode.Control);
         attempts.Seed(quizA.Id, FakeQuizAttemptService.Summary("Alice"));
         attempts.Seed(quizB.Id, FakeQuizAttemptService.Summary("Bob"));
 

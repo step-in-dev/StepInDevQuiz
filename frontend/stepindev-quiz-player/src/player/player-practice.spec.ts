@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import practiceJson from '../../fixtures/sample-practice-document.json';
+import { parseTestDocument } from '../document';
+import { clearPlayerDom, mountEmbedded, seedOrder, waitFor } from '../test/player-harness';
+import { submittedStorageKey } from './order';
+import { definePlayerElement } from './player-element';
+
+definePlayerElement();
+
+const practice = parseTestDocument(practiceJson);
+
+describe('practice mode player', () => {
+  afterEach(clearPlayerDom);
+
+  it('shows Проверить without a confirmation dialog and grades offline', async () => {
+    seedOrder(practice);
+    const player = mountEmbedded(practice);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    expect(submit.textContent).toBe('Проверить');
+
+    const radios = [
+      ...player.shadowRoot!.querySelectorAll('input[type="radio"]'),
+    ] as HTMLInputElement[];
+    const four = radios.find((input) => input.value === 'b')!;
+    four.checked = true;
+    four.dispatchEvent(new Event('change', { bubbles: true }));
+
+    submit.click();
+    await waitFor(() => {
+      const status = player.shadowRoot?.querySelector('.status');
+      return (
+        status instanceof HTMLParagraphElement &&
+        !status.hidden &&
+        /Результат/.test(status.textContent ?? '')
+      );
+    });
+
+    expect(player.shadowRoot?.querySelector('.confirm-overlay')).toBeNull();
+    expect(player.shadowRoot?.querySelector('.question')).not.toBeNull();
+    expect(player.shadowRoot?.querySelector('.practice-mark')?.textContent).toBe('Верно');
+  });
+
+  it('clears the mark when the answer changes and allows another check', async () => {
+    seedOrder(practice);
+    const player = mountEmbedded(practice);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    const radios = [
+      ...player.shadowRoot!.querySelectorAll('input[type="radio"]'),
+    ] as HTMLInputElement[];
+    const wrong = radios.find((input) => input.value === 'a')!;
+    const right = radios.find((input) => input.value === 'b')!;
+
+    wrong.checked = true;
+    wrong.dispatchEvent(new Event('change', { bubbles: true }));
+    submit.click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.practice-mark')?.textContent === 'Неверно',
+    );
+
+    right.checked = true;
+    wrong.checked = false;
+    right.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitFor(() => {
+      const mark = player.shadowRoot?.querySelector(
+        '.practice-mark',
+      ) as HTMLParagraphElement | null;
+      return mark?.hidden === true;
+    });
+
+    submit.click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.practice-mark')?.textContent === 'Верно',
+    );
+  });
+
+  it('can check answers more than once without writing submitted storage', async () => {
+    seedOrder(practice);
+    const player = mountEmbedded(practice);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    submit.click();
+    await waitFor(() => {
+      const status = player.shadowRoot?.querySelector('.status');
+      return status instanceof HTMLParagraphElement && !status.hidden;
+    });
+    expect(sessionStorage.getItem(submittedStorageKey(practice))).toBeNull();
+
+    submit.click();
+    await waitFor(() => {
+      const status = player.shadowRoot?.querySelector('.status');
+      return (
+        status instanceof HTMLParagraphElement && /Результат|Верно/.test(status.textContent ?? '')
+      );
+    });
+    expect(sessionStorage.getItem(submittedStorageKey(practice))).toBeNull();
+    expect(player.shadowRoot?.querySelector('.question')).not.toBeNull();
+  });
+});

@@ -42,15 +42,12 @@ public partial class QuizEditorViewModel : ViewModelBase
         _suppressEditNotifications = true;
         Title = content.Title;
         Code = content.Code;
-        OverrideTakingSettings = content.OverrideTakingSettings;
-        CollectStudentInfo = content.CollectStudentInfo;
-        HasTimeLimit = content.TimeLimitMinutes is not null;
-        TimeLimitMinutes = content.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+        Mode = content.Mode;
+        TimeLimitMinutes = content.TimeLimitMinutes;
         _committedTimeLimitMinutes = TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
-        _shell.PropertyChanged += OnShellPropertyChanged;
 
         foreach (var question in content.Questions)
         {
@@ -89,40 +86,18 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial string Code { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
-    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoText))]
-    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoTooltip))]
-    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoSourceText))]
-    [NotifyPropertyChangedFor(nameof(IsStudentInfoOverridden))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitMinutes))]
-    [NotifyPropertyChangedFor(nameof(EffectiveHasTimeLimit))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitText))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitTooltip))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitSourceText))]
-    [NotifyPropertyChangedFor(nameof(IsTimeLimitOverridden))]
-    [NotifyPropertyChangedFor(nameof(IsTimeLimitInputEnabled))]
-    public partial bool OverrideTakingSettings { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsPracticeMode))]
+    [NotifyPropertyChangedFor(nameof(IsControlMode))]
+    [NotifyPropertyChangedFor(nameof(ModeText))]
+    [NotifyPropertyChangedFor(nameof(ModeTooltip))]
+    [NotifyPropertyChangedFor(nameof(TimeLimitText))]
+    [NotifyPropertyChangedFor(nameof(TimeLimitTooltip))]
+    public partial QuizMode Mode { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffectiveCollectStudentInfo))]
-    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoText))]
-    [NotifyPropertyChangedFor(nameof(EffectiveStudentInfoTooltip))]
-    public partial bool CollectStudentInfo { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitMinutes))]
-    [NotifyPropertyChangedFor(nameof(EffectiveHasTimeLimit))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitText))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitTooltip))]
-    [NotifyPropertyChangedFor(nameof(IsTimeLimitInputEnabled))]
-    public partial bool HasTimeLimit { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitMinutes))]
-    [NotifyPropertyChangedFor(nameof(EffectiveHasTimeLimit))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitText))]
-    [NotifyPropertyChangedFor(nameof(EffectiveTimeLimitTooltip))]
-    public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
+    [NotifyPropertyChangedFor(nameof(TimeLimitText))]
+    [NotifyPropertyChangedFor(nameof(TimeLimitTooltip))]
+    public partial decimal? TimeLimitMinutes { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
@@ -160,56 +135,21 @@ public partial class QuizEditorViewModel : ViewModelBase
         _ => string.Empty
     };
 
-    public bool EffectiveCollectStudentInfo =>
-        OverrideTakingSettings ? CollectStudentInfo : _shell.CollectStudentInfo;
+    public bool IsPracticeMode => Mode == QuizMode.Practice;
 
-    public int? EffectiveTimeLimitMinutes
-    {
-        get
-        {
-            if (OverrideTakingSettings)
-            {
-                return ResolveContentTimeLimitMinutes();
-            }
+    public bool IsControlMode => Mode == QuizMode.Control;
 
-            if (!_shell.LimitTime)
-            {
-                return null;
-            }
+    public string ModeText => Mode == QuizMode.Practice ? "Практика" : "Контроль";
 
-            return NormalizeShellTimeLimitMinutes(_shell.TimeLimitMinutes);
-        }
-    }
+    public string ModeTooltip =>
+        Mode == QuizMode.Practice
+            ? "Режим «Практика»: без ФИО и таймера, ответы можно проверять сколько угодно"
+            : "Режим «Контроль»: ФИО и результаты, вопросы перемешаны, без возврата назад";
 
-    public bool EffectiveHasTimeLimit => EffectiveTimeLimitMinutes is not null;
+    public string TimeLimitText => $"{NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 
-    public bool IsStudentInfoOverridden => OverrideTakingSettings;
-
-    public bool IsTimeLimitOverridden => OverrideTakingSettings;
-
-    public string EffectiveStudentInfoText =>
-        EffectiveCollectStudentInfo ? "ФИО" : "Без ФИО";
-
-    public string EffectiveStudentInfoSourceText =>
-        IsStudentInfoOverridden ? "этот тест" : "все тесты";
-
-    public string EffectiveStudentInfoTooltip =>
-        EffectiveCollectStudentInfo
-            ? "Сбор ФИО и результатов включён"
-            : "Сбор ФИО и результатов выключен";
-
-    public string EffectiveTimeLimitText =>
-        EffectiveTimeLimitMinutes is int minutes ? $"{minutes} мин" : "Без лимита";
-
-    public string EffectiveTimeLimitSourceText =>
-        IsTimeLimitOverridden ? "этот тест" : "все тесты";
-
-    public string EffectiveTimeLimitTooltip =>
-        EffectiveTimeLimitMinutes is int minutes
-            ? $"Ограничение времени: {minutes} мин"
-            : "Без ограничения времени";
-
-    public bool IsTimeLimitInputEnabled => OverrideTakingSettings && HasTimeLimit;
+    public string TimeLimitTooltip =>
+        $"Время на тест: {NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
@@ -227,19 +167,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         NotifyEdited();
     }
 
-    partial void OnOverrideTakingSettingsChanged(bool value) => NotifyEdited();
-
-    partial void OnCollectStudentInfoChanged(bool value) => NotifyEdited();
-
-    partial void OnHasTimeLimitChanged(bool value)
-    {
-        if (value && TimeLimitMinutes is null)
-        {
-            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
-        }
-
-        NotifyEdited();
-    }
+    partial void OnModeChanged(QuizMode value) => NotifyEdited();
 
     partial void OnTimeLimitMinutesChanged(decimal? value)
     {
@@ -258,6 +186,12 @@ public partial class QuizEditorViewModel : ViewModelBase
         NotifyEdited();
     }
 
+    [RelayCommand]
+    private void SetMode(QuizMode mode)
+    {
+        Mode = mode;
+    }
+
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(QuizWorkspaceViewModel.IsResultsTabSelected))
@@ -265,31 +199,6 @@ public partial class QuizEditorViewModel : ViewModelBase
             OnPropertyChanged(nameof(IsQuestionsTabSelected));
             OnPropertyChanged(nameof(IsResultsTabSelected));
         }
-    }
-
-    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName is nameof(MainViewModel.CollectStudentInfo)
-            or nameof(MainViewModel.LimitTime)
-            or nameof(MainViewModel.TimeLimitMinutes))
-        {
-            NotifyEffectiveTakingSettingsChanged();
-        }
-    }
-
-    private void NotifyEffectiveTakingSettingsChanged()
-    {
-        OnPropertyChanged(nameof(EffectiveCollectStudentInfo));
-        OnPropertyChanged(nameof(EffectiveTimeLimitMinutes));
-        OnPropertyChanged(nameof(EffectiveHasTimeLimit));
-        OnPropertyChanged(nameof(EffectiveStudentInfoText));
-        OnPropertyChanged(nameof(EffectiveStudentInfoSourceText));
-        OnPropertyChanged(nameof(EffectiveStudentInfoTooltip));
-        OnPropertyChanged(nameof(IsStudentInfoOverridden));
-        OnPropertyChanged(nameof(EffectiveTimeLimitText));
-        OnPropertyChanged(nameof(EffectiveTimeLimitSourceText));
-        OnPropertyChanged(nameof(EffectiveTimeLimitTooltip));
-        OnPropertyChanged(nameof(IsTimeLimitOverridden));
     }
 
     /// <summary>
@@ -300,7 +209,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         Questions.CollectionChanged -= OnQuestionsCollectionChanged;
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
-        _shell.PropertyChanged -= OnShellPropertyChanged;
     }
 
     [RelayCommand]
@@ -787,22 +695,11 @@ public partial class QuizEditorViewModel : ViewModelBase
             _createdAt,
             _updatedAt,
             Questions.Select(question => question.ToContent()).ToList(),
-            OverrideTakingSettings,
-            CollectStudentInfo,
-            ResolveContentTimeLimitMinutes());
+            Mode,
+            NormalizeTimeLimitMinutes(TimeLimitMinutes));
     }
 
-    private int? ResolveContentTimeLimitMinutes()
-    {
-        if (!HasTimeLimit)
-        {
-            return null;
-        }
-
-        return NormalizeShellTimeLimitMinutes(TimeLimitMinutes);
-    }
-
-    private static int NormalizeShellTimeLimitMinutes(decimal? minutes)
+    private static int NormalizeTimeLimitMinutes(decimal? minutes)
     {
         if (minutes is null)
         {

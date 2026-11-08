@@ -1,0 +1,83 @@
+using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class NewQuizSettingsViewModelTests
+{
+    [Test]
+    public void TimeLimitMinutes_WhenCleared_StaysNullMidEdit()
+    {
+        using var host = CreateHost(NewQuizDefaults.Empty);
+        var vm = new NewQuizSettingsViewModel(host.Shell)
+        {
+            IsPracticeMode = false,
+            TimeLimitMinutes = 25
+        };
+
+        vm.TimeLimitMinutes = null;
+
+        Assert.That(vm.TimeLimitMinutes, Is.Null);
+        Assert.That(vm.IsTimeLimitMinutesEnabled, Is.True);
+    }
+
+    [Test]
+    public async Task LoadAsync_ReadsStoredDefaults()
+    {
+        var stored = new NewQuizDefaults(QuizMode.Practice, 30);
+        using var host = CreateHost(stored);
+        var vm = new NewQuizSettingsViewModel(host.Shell);
+
+        await vm.LoadAsync();
+
+        Assert.That(vm.IsPracticeMode, Is.True);
+        Assert.That(vm.TimeLimitMinutes, Is.EqualTo(30));
+        Assert.That(vm.IsTimeLimitMinutesEnabled, Is.False);
+    }
+
+    [Test]
+    public async Task SaveAsync_PersistsControlModeWithTimeLimit()
+    {
+        using var host = CreateHost(NewQuizDefaults.Empty);
+        var vm = new NewQuizSettingsViewModel(host.Shell)
+        {
+            IsPracticeMode = false,
+            TimeLimitMinutes = 18
+        };
+        var closed = false;
+        vm.CloseRequested = () => closed = true;
+
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.True);
+        Assert.That(host.Store.Current.Mode, Is.EqualTo(QuizMode.Control));
+        Assert.That(host.Store.Current.TimeLimitMinutes, Is.EqualTo(18));
+    }
+
+    private static Host CreateHost(NewQuizDefaults defaults) => new(defaults);
+
+    private sealed class Host : IDisposable
+    {
+        private readonly ServiceProvider _provider;
+
+        public Host(NewQuizDefaults defaults)
+        {
+            Store = new FakeNewQuizDefaultsStore(defaults);
+            _provider = new ServiceCollection()
+                .AddSingleton<INewQuizDefaultsStore>(Store)
+                .BuildServiceProvider();
+            Shell = new MainViewModel();
+            Shell.AttachServicesForTests(_provider);
+        }
+
+        public FakeNewQuizDefaultsStore Store { get; }
+
+        public MainViewModel Shell { get; }
+
+        public void Dispose() => _provider.Dispose();
+    }
+}

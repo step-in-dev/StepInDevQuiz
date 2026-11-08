@@ -28,8 +28,8 @@
                               ToggleType="CheckBox"
                               IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
                               Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
-                    <MenuItem Header="Настройки прохождения…"
-                              Command="{Binding ShowTakingSettingsCommand}" />
+                    <MenuItem Header="Настройки для новых тестов…"
+                              Command="{Binding ShowNewQuizSettingsCommand}" />
                     <MenuItem Header="Шкала отметок…"
                               Command="{Binding ShowMarkScaleSettingsCommand}" />
                     <MenuItem Header="Настроить брандмауэр Windows…"

@@ -210,7 +210,7 @@ export function toSubmission(
   return payload;
 }
 
-function parseGradeResult(value: unknown): GradeResult {
+export function parseGradeResult(value: unknown): GradeResult {
   if (typeof value !== 'object' || value === null) {
     throw new Error('Не удалось прочитать результат.');
   }

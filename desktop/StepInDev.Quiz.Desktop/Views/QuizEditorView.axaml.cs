@@ -148,12 +148,10 @@ public partial class QuizEditorView : UserControl
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(QuizEditorViewModel.EffectiveStudentInfoText)
-            or nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)
-            or nameof(QuizEditorViewModel.EffectiveTimeLimitText)
-            or nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)
-            or nameof(QuizEditorViewModel.IsStudentInfoOverridden)
-            or nameof(QuizEditorViewModel.IsTimeLimitOverridden))
+        if (e.PropertyName is nameof(QuizEditorViewModel.ModeText)
+            or nameof(QuizEditorViewModel.TimeLimitText)
+            or nameof(QuizEditorViewModel.IsControlMode)
+            or nameof(QuizEditorViewModel.IsPracticeMode))
         {
             TakingSettingsStrip.InvalidateMeasure();
         }

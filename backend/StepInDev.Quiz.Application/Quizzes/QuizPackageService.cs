@@ -26,15 +26,18 @@ public sealed class QuizPackageService : IQuizPackageService
 
     private readonly IQuizRepository _repository;
     private readonly IQuizImageRepository _images;
+    private readonly INewQuizDefaultsStore _newQuizDefaults;
     private readonly TimeProvider _timeProvider;
 
     public QuizPackageService(
         IQuizRepository repository,
         IQuizImageRepository images,
+        INewQuizDefaultsStore newQuizDefaults,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _images = images;
+        _newQuizDefaults = newQuizDefaults;
         _timeProvider = timeProvider;
     }
 
@@ -172,6 +175,7 @@ public sealed class QuizPackageService : IQuizPackageService
             folderIdsByName[folderName] = await EnsureFolder(folderName, folderIdsByName, cancellationToken);
         }
 
+        var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
         var importedQuizIds = new List<Guid>(indexes.Count);
         foreach (var index in indexes)
         {
@@ -184,7 +188,11 @@ public sealed class QuizPackageService : IQuizPackageService
             }
 
             var questions = await ToQuestions(entry.Questions, document.Images, cancellationToken);
-            var quiz = Domain.Quizzes.Quiz.Create(_timeProvider, folderId);
+            var quiz = Domain.Quizzes.Quiz.Create(
+                _timeProvider,
+                folderId,
+                defaults.Mode,
+                defaults.TimeLimitMinutes);
             quiz.ReplaceContent(
                 entry.Title ?? string.Empty,
                 questions,

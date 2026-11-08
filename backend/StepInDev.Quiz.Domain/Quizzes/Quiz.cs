@@ -20,17 +20,21 @@ public sealed class Quiz
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public bool OverrideTakingSettings { get; private set; }
+    public QuizMode Mode { get; private set; }
 
-    public bool CollectStudentInfo { get; private set; }
-
-    public int? TimeLimitMinutes { get; private set; }
+    public int TimeLimitMinutes { get; private set; }
 
     public IReadOnlyList<Question> Questions => _questions;
 
-    public static Quiz Create(TimeProvider timeProvider, Guid? folderId = null)
+    public static Quiz Create(
+        TimeProvider timeProvider,
+        Guid? folderId = null,
+        QuizMode mode = QuizMode.Control,
+        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
+        EnsureValidMode(mode);
+        EnsureValidTimeLimit(timeLimitMinutes);
 
         var now = timeProvider.GetUtcNow();
         return new Quiz
@@ -41,34 +45,31 @@ public sealed class Quiz
             FolderId = folderId,
             CreatedAt = now,
             UpdatedAt = now,
-            OverrideTakingSettings = false,
-            CollectStudentInfo = true,
-            TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes
+            Mode = mode,
+            TimeLimitMinutes = timeLimitMinutes
         };
     }
 
-    public void SetTakingSettings(
-        bool overrideTakingSettings,
-        bool collectStudentInfo,
-        int? timeLimitMinutes,
-        DateTimeOffset now)
+    public void SetTakingSettings(QuizMode mode, int timeLimitMinutes, DateTimeOffset now)
     {
+        EnsureValidMode(mode);
         EnsureValidTimeLimit(timeLimitMinutes);
-        OverrideTakingSettings = overrideTakingSettings;
-        CollectStudentInfo = collectStudentInfo;
+        Mode = mode;
         TimeLimitMinutes = timeLimitMinutes;
         UpdatedAt = now;
     }
 
-    private static void EnsureValidTimeLimit(int? timeLimitMinutes)
+    private static void EnsureValidMode(QuizMode mode)
     {
-        if (timeLimitMinutes is null)
+        if (!Enum.IsDefined(mode))
         {
-            return;
+            throw new InvalidQuizException($"Неизвестный режим теста «{mode}».");
         }
+    }
 
-        var minutes = timeLimitMinutes.Value;
-        if (minutes is < QuizLimits.MinTimeLimitMinutes or > QuizLimits.MaxTimeLimitMinutes)
+    private static void EnsureValidTimeLimit(int timeLimitMinutes)
+    {
+        if (timeLimitMinutes is < QuizLimits.MinTimeLimitMinutes or > QuizLimits.MaxTimeLimitMinutes)
         {
             throw new InvalidQuizException(
                 $"Ограничение времени — от {QuizLimits.MinTimeLimitMinutes} до {QuizLimits.MaxTimeLimitMinutes} минут.");

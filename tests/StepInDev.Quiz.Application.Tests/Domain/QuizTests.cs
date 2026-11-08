@@ -18,29 +18,28 @@ public sealed class QuizTests
         Assert.That(quiz.Title, Is.Empty);
         Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
-        Assert.That(quiz.OverrideTakingSettings, Is.False);
-        Assert.That(quiz.CollectStudentInfo, Is.True);
+        Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
     }
 
     [Test]
-    public void SetTakingSettings_AcceptsNullAndValidTimeLimit()
+    public void SetTakingSettings_AcceptsValidModeAndTimeLimit()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
         var later = time.UtcNow.AddMinutes(1);
 
-        quiz.SetTakingSettings(true, true, 15, later);
+        quiz.SetTakingSettings(QuizMode.Control, 15, later);
 
-        Assert.That(quiz.OverrideTakingSettings, Is.True);
-        Assert.That(quiz.CollectStudentInfo, Is.True);
+        Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(15));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
 
-        quiz.SetTakingSettings(true, false, null, later.AddMinutes(1));
-        Assert.That(quiz.TimeLimitMinutes, Is.Null);
+        quiz.SetTakingSettings(QuizMode.Practice, 20, later.AddMinutes(1));
+        Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(20));
     }
 
     [TestCase(0)]
@@ -52,7 +51,7 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
-            quiz.SetTakingSettings(true, false, minutes, time.UtcNow));
+            quiz.SetTakingSettings(QuizMode.Control, minutes, time.UtcNow));
 
         Assert.That(ex!.Message, Does.Contain("минут"));
     }

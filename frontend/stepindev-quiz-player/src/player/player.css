@@ -584,6 +584,19 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.practice-mark {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+}
+
+.practice-mark.is-correct {
+  color: #1b5e20;
+}
+
+.practice-mark.is-wrong {
+  color: #b71c1c;
+}
+
 .progress-header[hidden],
 .question[hidden],
 .forward-only-note[hidden],

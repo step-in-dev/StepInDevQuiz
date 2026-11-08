@@ -60,9 +60,17 @@ const sampleDocument = JSON.parse(
 );
 writeFileSync(join(dist, 'sample.html'), compileOfflineHtml(playerScript, sampleDocument));
 
+const samplePracticeDocument = JSON.parse(
+  readFileSync(join(root, 'fixtures/sample-practice-document.json'), 'utf8'),
+);
+writeFileSync(
+  join(dist, 'sample-practice.html'),
+  compileOfflineHtml(playerScript, samplePracticeDocument),
+);
+
 copyFileSync(join(src, 'session/shell.css'), join(dist, 'shell.css'));
 copyFileSync(join(src, 'compile/page-chrome.css'), join(dist, 'page-chrome.css'));
 
 console.log(
-  'Wrote dist/player.iife.js, dist/player.template.html, dist/sample.html, dist/shell.css, and dist/page-chrome.css',
+  'Wrote dist/player.iife.js, dist/player.template.html, dist/sample.html, dist/sample-practice.html, dist/shell.css, and dist/page-chrome.css',
 );

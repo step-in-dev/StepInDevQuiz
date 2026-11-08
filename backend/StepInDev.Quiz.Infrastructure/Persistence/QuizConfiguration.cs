@@ -28,9 +28,8 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
         builder.Property(quiz => quiz.FolderId);
         builder.Property(quiz => quiz.CreatedAt).IsRequired();
         builder.Property(quiz => quiz.UpdatedAt).IsRequired();
-        builder.Property(quiz => quiz.OverrideTakingSettings).IsRequired();
-        builder.Property(quiz => quiz.CollectStudentInfo).IsRequired();
-        builder.Property(quiz => quiz.TimeLimitMinutes);
+        builder.Property(quiz => quiz.Mode).HasConversion<string>().IsRequired();
+        builder.Property(quiz => quiz.TimeLimitMinutes).IsRequired();
         builder.HasIndex(quiz => quiz.Code).IsUnique();
         builder.HasIndex(quiz => quiz.FolderId);
 

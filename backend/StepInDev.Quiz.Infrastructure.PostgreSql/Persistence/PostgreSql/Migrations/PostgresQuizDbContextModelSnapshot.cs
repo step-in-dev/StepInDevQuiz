@@ -158,19 +158,17 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("CollectStudentInfo")
-                        .HasColumnType("boolean");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("OverrideTakingSettings")
-                        .HasColumnType("boolean");
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<int?>("TimeLimitMinutes")
+                    b.Property<int>("TimeLimitMinutes")
                         .HasColumnType("integer");
 
                     b.Property<string>("Title")

@@ -3,11 +3,16 @@ import type { Question, TestDocument } from '../document';
 import {
   type AnswerMap,
   fieldName,
+  formatGradeStatus,
+  type GradeResult,
   handleSubmit,
   isChoiceSelected,
   mergeVisibleAnswer,
+  parseGradeResult,
+  toSubmission,
 } from './answers';
 import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
+import { gradeLocally } from './grade-local';
 import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
@@ -68,18 +73,21 @@ export function renderPlayer(
 
   const questions = presentQuestions(document, presentation);
   const forwardOnly = document.forwardOnly === true;
+  const practice = document.practice === true;
   const restoredIndex =
     initialQuestionId === null
       ? 0
       : questions.findIndex((question) => question.id === initialQuestionId);
   let currentIndex = restoredIndex >= 0 ? restoredIndex : 0;
   let currentAnswers: AnswerMap = { ...answers };
-  let submitted = alreadySubmitted;
+  let submitted = practice ? false : alreadySubmitted;
   let locked = false;
   let confirmOpen = false;
   let confirmOverlay: HTMLElement | null = null;
   let timerId: ReturnType<typeof setInterval> | null = null;
-  const focusLoss = submitted ? null : createFocusLossTracker({ attemptId });
+  let practiceGrade: GradeResult | null = null;
+  let checking = false;
+  const focusLoss = practice || submitted ? null : createFocusLossTracker({ attemptId });
 
   const progressHeader = root.ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
@@ -123,8 +131,12 @@ export function renderPlayer(
   const submit = root.ownerDocument.createElement('button');
   submit.type = 'button';
   submit.className = 'submit';
-  submit.textContent = 'Закончить тест';
+  submit.textContent = practice ? 'Проверить' : 'Закончить тест';
   submit.disabled = submitted;
+
+  const practiceMark = root.ownerDocument.createElement('p');
+  practiceMark.className = 'practice-mark';
+  practiceMark.hidden = true;
 
   const forwardOnlyNote = root.ownerDocument.createElement('p');
   forwardOnlyNote.className = 'forward-only-note';
@@ -151,6 +163,41 @@ export function renderPlayer(
     status.hidden = true;
   }
 
+  const updatePracticeMark = (): void => {
+    if (!practice) {
+      practiceMark.hidden = true;
+      return;
+    }
+
+    const question = questions[currentIndex]!;
+    const grade = practiceGrade?.questions.find((item) => item.questionId === question.id);
+    if (!grade) {
+      practiceMark.hidden = true;
+      practiceMark.textContent = '';
+      practiceMark.classList.remove('is-correct', 'is-wrong');
+      return;
+    }
+
+    practiceMark.hidden = false;
+    practiceMark.textContent = grade.isCorrect ? 'Верно' : 'Неверно';
+    practiceMark.classList.toggle('is-correct', grade.isCorrect);
+    practiceMark.classList.toggle('is-wrong', !grade.isCorrect);
+  };
+
+  const clearPracticeMarkForQuestion = (questionId: string): void => {
+    if (!practiceGrade) {
+      return;
+    }
+
+    const remaining = practiceGrade.questions.filter((item) => item.questionId !== questionId);
+    if (remaining.length === practiceGrade.questions.length) {
+      return;
+    }
+
+    practiceGrade = { ...practiceGrade, questions: remaining };
+    updatePracticeMark();
+  };
+
   const persist = (): void => {
     // Disabled fieldset controls are omitted from FormData; never merge after lock
     // or a checked choice / open-text value would be wiped before submit/retry.
@@ -158,7 +205,14 @@ export function renderPlayer(
       return;
     }
 
-    currentAnswers = mergeVisibleAnswer(form, questions[currentIndex]!, currentAnswers);
+    const question = questions[currentIndex]!;
+    const previous = currentAnswers[question.id];
+    currentAnswers = mergeVisibleAnswer(form, question, currentAnswers);
+    const next = currentAnswers[question.id];
+    if (practice && JSON.stringify(previous) !== JSON.stringify(next)) {
+      clearPracticeMarkForQuestion(question.id);
+    }
+
     onAnswersChange(currentAnswers);
   };
 
@@ -202,6 +256,7 @@ export function renderPlayer(
     questionHost.replaceChildren(
       createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
     );
+    updatePracticeMark();
     if (locked) {
       applyLock();
     }
@@ -419,9 +474,9 @@ export function renderPlayer(
   root.ownerDocument.addEventListener('keydown', onConfirmKeydown);
 
   if (forwardOnly) {
-    form.append(questionHost, forwardOnlyNote, actions, status);
+    form.append(questionHost, forwardOnlyNote, practiceMark, actions, status);
   } else {
-    form.append(questionHost, actions, status);
+    form.append(questionHost, practiceMark, actions, status);
   }
   form.addEventListener('input', () => {
     if (!locked) {
@@ -433,7 +488,69 @@ export function renderPlayer(
       persist();
     }
   });
+
+  const applyPracticeGrade = (result: GradeResult): void => {
+    practiceGrade = result;
+    status.hidden = false;
+    status.classList.remove('error');
+    status.textContent = formatGradeStatus(result, document.questions.length);
+    updatePracticeMark();
+  };
+
+  const runPracticeCheck = async (): Promise<void> => {
+    if (checking) {
+      return;
+    }
+
+    persist();
+    checking = true;
+    submit.disabled = true;
+    status.hidden = false;
+    status.classList.remove('error');
+    status.textContent = 'Проверка…';
+
+    try {
+      if (submitUrl) {
+        const response = await fetch(submitUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(toSubmission(document, currentAnswers, null, null, 0)),
+        });
+        if (!response.ok) {
+          throw new Error(`Не удалось проверить ответы (${response.status}).`);
+        }
+
+        applyPracticeGrade(parseGradeResult(await response.json()));
+        return;
+      }
+
+      if (document.answerKey) {
+        applyPracticeGrade(gradeLocally(document, currentAnswers));
+        return;
+      }
+
+      status.textContent =
+        `На этом устройстве записано ${Object.keys(currentAnswers).length} из ${document.questions.length} ответов. ` +
+        'Этот режим не отправляет результаты в StepInDev Quiz.';
+    } catch {
+      status.classList.add('error');
+      status.textContent = 'Не удалось проверить ответы.';
+    } finally {
+      checking = false;
+      submit.disabled = false;
+    }
+  };
+
   const beginSubmit = (): void => {
+    if (practice) {
+      void runPracticeCheck();
+      return;
+    }
+
     if (submitted || confirmOpen) {
       return;
     }

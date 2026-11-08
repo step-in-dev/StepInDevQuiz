@@ -1,5 +1,6 @@
 using System.Globalization;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -149,14 +150,12 @@ public sealed class QuizEditHistoryTests
     {
         var left = Content("A") with
         {
-            OverrideTakingSettings = false,
-            CollectStudentInfo = true,
+            Mode = QuizMode.Control,
             TimeLimitMinutes = 10,
         };
         var right = Content("A") with
         {
-            OverrideTakingSettings = true,
-            CollectStudentInfo = false,
+            Mode = QuizMode.Practice,
             TimeLimitMinutes = 20,
         };
 
@@ -168,15 +167,13 @@ public sealed class QuizEditHistoryTests
     {
         var tip = Content("A") with
         {
-            OverrideTakingSettings = false,
-            CollectStudentInfo = true,
+            Mode = QuizMode.Control,
             TimeLimitMinutes = 10,
         };
         var history = new QuizEditHistory(tip);
         var next = Content("A") with
         {
-            OverrideTakingSettings = true,
-            CollectStudentInfo = false,
+            Mode = QuizMode.Practice,
             TimeLimitMinutes = 45,
         };
 

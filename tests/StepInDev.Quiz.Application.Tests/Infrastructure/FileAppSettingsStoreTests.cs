@@ -1,5 +1,6 @@
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Settings;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -540,19 +541,19 @@ public sealed class FileAppSettingsStoreTests
         ILlmSettingsStore llm = store;
         IGenerationPreferencesStore generation = store;
         IUiPreferencesStore ui = store;
-        ITakingPreferencesStore taking = store;
+        INewQuizDefaultsStore newQuiz = store;
         IMarkScalePreferencesStore markScale = store;
 
         var loadedLlm = await llm.Load();
         var loadedGeneration = await generation.Load();
         var loadedUi = await ui.Load();
-        var loadedTaking = await taking.Load();
+        var loadedNewQuiz = await newQuiz.Load();
         var loadedMarkScale = await markScale.Load();
 
         Assert.That(loadedLlm, Is.EqualTo(LlmSettings.Empty));
         Assert.That(loadedGeneration, Is.EqualTo(GenerationPreferences.Empty));
         Assert.That(loadedUi, Is.EqualTo(UiPreferences.Empty));
-        Assert.That(loadedTaking, Is.EqualTo(TakingPreferences.Empty));
+        Assert.That(loadedNewQuiz, Is.EqualTo(NewQuizDefaults.Empty));
         Assert.That(loadedMarkScale, Is.EqualTo(MarkScalePreferences.Empty));
     }
 
@@ -832,19 +833,19 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public async Task SaveAndLoad_RoundTripsCollectStudentInfo()
+    public async Task SaveAndLoad_RoundTripsNewQuizDefaults()
     {
         var path = SettingsPath();
         var store = new FileAppSettingsStore(path);
-        ITakingPreferencesStore taking = store;
+        INewQuizDefaultsStore newQuiz = store;
 
         try
         {
-            await store.Save(new TakingPreferences(CollectStudentInfo: true));
-            var loaded = await taking.Load();
+            await store.Save(new NewQuizDefaults(QuizMode.Control, 25));
+            var loaded = await newQuiz.Load();
 
-            Assert.That(loaded.CollectStudentInfo, Is.True);
-            Assert.That(loaded.TimeLimitMinutes, Is.Null);
+            Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Control));
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(25));
         }
         finally
         {
@@ -853,20 +854,19 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public async Task SaveAndLoad_RoundTripsTimeLimitMinutes()
+    public async Task SaveAndLoad_RoundTripsPracticeMode()
     {
         var path = SettingsPath();
         var store = new FileAppSettingsStore(path);
-        ITakingPreferencesStore taking = store;
+        INewQuizDefaultsStore newQuiz = store;
 
         try
         {
-            await store.Save(new TakingPreferences(CollectStudentInfo: false, TimeLimitMinutes: 30));
-            var loaded = await taking.Load();
+            await store.Save(new NewQuizDefaults(QuizMode.Practice, 30));
+            var loaded = await newQuiz.Load();
 
-            Assert.That(loaded.CollectStudentInfo, Is.False);
+            Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(30));
-            Assert.That(loaded.ForwardOnly, Is.True);
         }
         finally
         {
@@ -875,32 +875,7 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public async Task SaveAndLoad_RoundTripsForwardOnly()
-    {
-        var path = SettingsPath();
-        var store = new FileAppSettingsStore(path);
-        ITakingPreferencesStore taking = store;
-
-        try
-        {
-            await store.Save(new TakingPreferences(
-                CollectStudentInfo: true,
-                TimeLimitMinutes: 15,
-                ForwardOnly: false));
-            var loaded = await taking.Load();
-
-            Assert.That(loaded.ForwardOnly, Is.False);
-            Assert.That(loaded.CollectStudentInfo, Is.True);
-            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
-        }
-        finally
-        {
-            DeleteDirectory(path);
-        }
-    }
-
-    [Test]
-    public async Task Load_MissingForwardOnly_DefaultsToTrue()
+    public async Task Load_LegacyTakingSection_Ignored()
     {
         var path = SettingsPath();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -912,15 +887,13 @@ public sealed class FileAppSettingsStoreTests
               }
             }
             """);
-        ITakingPreferencesStore taking = new FileAppSettingsStore(path);
+        INewQuizDefaultsStore newQuiz = new FileAppSettingsStore(path);
 
         try
         {
-            var loaded = await taking.Load();
+            var loaded = await newQuiz.Load();
 
-            Assert.That(loaded.CollectStudentInfo, Is.False);
-            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(20));
-            Assert.That(loaded.ForwardOnly, Is.True);
+            Assert.That(loaded, Is.EqualTo(NewQuizDefaults.Empty));
         }
         finally
         {

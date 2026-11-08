@@ -520,6 +520,38 @@ describe('stepindev-quiz-session', () => {
     }
   });
 
+  it('clears leftover attempt state and mounts immediately in practice mode', async () => {
+    const code = 'PRACTC';
+    const practiceSrc = `/api/quizzes/${code}`;
+    sessionStorage.setItem(`stepindev.attempt:${code}`, 'old-attempt');
+    sessionStorage.setItem(sessionSubmittedStorageKey(code), '1');
+    sessionStorage.setItem(`stepindev.fullName:${code}`, 'Иванов');
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('/taking')) {
+        return jsonResponse({ collectStudentInfo: false, practice: true });
+      }
+
+      if (url === practiceSrc) {
+        return jsonResponse(sample);
+      }
+
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const session = mountSession(practiceSrc);
+      await waitFor(() => session.querySelector(PLAYER_TAG) !== null);
+      expect(sessionStorage.getItem(`stepindev.attempt:${code}`)).toBeNull();
+      expect(sessionStorage.getItem(sessionSubmittedStorageKey(code))).toBeNull();
+      expect(session.shadowRoot?.textContent ?? '').not.toContain('уже отправили');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('shows an error when /taking fails', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>

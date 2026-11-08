@@ -103,20 +103,6 @@
                                       Width="16"
                                       Height="16" />
                         </Button>
-                        <ToggleButton Classes="icon quiet"
-                                      IsChecked="{Binding OverrideTakingSettings}">
-                            <ToolTip.Tip>
-                                <TextBlock>Использовать свои настройки прохождения.<LineBreak/>Применяются только, если кнопка нажата</TextBlock>
-                            </ToolTip.Tip>
-                            <PathIcon Data="{StaticResource SettingsIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </ToggleButton>
-                        <Border Width="1"
-                                Height="18"
-                                Margin="4,0"
-                                Background="{StaticResource AppBorderBrush}"
-                                VerticalAlignment="Center" />
                         <Button ToolTip.Tip="Копировать код"
                                 Classes="icon quiet"
                                 Command="{Binding CopyCodeCommand}">
@@ -188,28 +174,6 @@
                         </Border>
                     </StackPanel>
                 </controls:PairWrapPanel>
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8"
-                            IsVisible="{Binding OverrideTakingSettings}">
-                    <CheckBox Content="Собирать ФИО и результаты"
-                              IsChecked="{Binding CollectStudentInfo}" />
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="4">
-                        <CheckBox Content="Ограничить время"
-                                  IsChecked="{Binding HasTimeLimit}" />
-                        <NumericUpDown Value="{Binding TimeLimitMinutes}"
-                                       controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultTimeLimitMinutes}"
-                                       Minimum="1"
-                                       Maximum="60"
-                                       Increment="1"
-                                       ParsingNumberStyle="Integer"
-                                       Width="110"
-                                       IsVisible="{Binding IsTimeLimitInputEnabled}" />
-                        <TextBlock Text="мин"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding IsTimeLimitInputEnabled}" />
-                    </StackPanel>
-                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -234,50 +198,75 @@
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center"
                         Margin="0,0,4,0">
-                <Border x:Name="StudentInfoBadge"
+                <Button x:Name="ModeBadge"
                         Classes="setting-badge"
-                        ToolTip.Tip="{Binding EffectiveStudentInfoTooltip}">
+                        ToolTip.Tip="{Binding ModeTooltip}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Практика"
+                                      Command="{Binding SetModeCommand}"
+                                      CommandParameter="{x:Static domain:QuizMode.Practice}"
+                                      ToggleType="CheckBox"
+                                      IsChecked="{Binding IsPracticeMode, Mode=OneWay}" />
+                            <MenuItem Header="Контроль"
+                                      Command="{Binding SetModeCommand}"
+                                      CommandParameter="{x:Static domain:QuizMode.Control}"
+                                      ToggleType="CheckBox"
+                                      IsChecked="{Binding IsControlMode, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
                     <Grid ColumnDefinitions="Auto,Auto"
                           ColumnSpacing="6">
-                        <PathIcon Data="{StaticResource PersonIcon}"
+                        <PathIcon Data="{StaticResource BookOpenIcon}"
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1"
-                                    VerticalAlignment="Center">
-                            <TextBlock Classes="setting-value"
-                                       Text="{Binding EffectiveStudentInfoText}" />
-                            <TextBlock x:Name="StudentInfoSourceText"
-                                       Classes="setting-source"
-                                       Classes.overridden="{Binding IsStudentInfoOverridden}"
-                                       Text="{Binding EffectiveStudentInfoSourceText}" />
-                        </StackPanel>
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding ModeText}"
+                                   VerticalAlignment="Center" />
                     </Grid>
-                </Border>
+                </Button>
                 <Border Width="1"
                         Height="22"
                         Background="{StaticResource AppBorderBrush}"
-                        VerticalAlignment="Center" />
-                <Border x:Name="TimeLimitBadge"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding IsControlMode}" />
+                <Button x:Name="TimeLimitBadge"
                         Classes="setting-badge"
-                        ToolTip.Tip="{Binding EffectiveTimeLimitTooltip}">
+                        ToolTip.Tip="{Binding TimeLimitTooltip}"
+                        IsVisible="{Binding IsControlMode}">
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        Margin="8">
+                                <TextBlock Text="Время на тест"
+                                           VerticalAlignment="Center" />
+                                <NumericUpDown Value="{Binding TimeLimitMinutes}"
+                                               controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultTimeLimitMinutes}"
+                                               Minimum="1"
+                                               Maximum="60"
+                                               Increment="1"
+                                               ParsingNumberStyle="Integer"
+                                               Width="110" />
+                                <TextBlock Text="мин"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
                     <Grid ColumnDefinitions="Auto,Auto"
                           ColumnSpacing="6">
                         <PathIcon Data="{StaticResource TimerIcon}"
                                   Width="14"
                                   Height="14"
                                   VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1"
-                                    VerticalAlignment="Center">
-                            <TextBlock Classes="setting-value"
-                                       Text="{Binding EffectiveTimeLimitText}" />
-                            <TextBlock x:Name="TimeLimitSourceText"
-                                       Classes="setting-source"
-                                       Classes.overridden="{Binding IsTimeLimitOverridden}"
-                                       Text="{Binding EffectiveTimeLimitSourceText}" />
-                        </StackPanel>
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding TimeLimitText}"
+                                   VerticalAlignment="Center" />
                     </Grid>
-                </Border>
+                </Button>
             </StackPanel>
         </Grid>
 

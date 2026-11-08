@@ -225,109 +225,52 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
-    public void TimeLimit_MapsToContentWhenEnabled()
+    public void Constructor_LoadsModeAndTimeLimitFromContent()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                Mode = QuizMode.Practice,
+                TimeLimitMinutes = 22
+            });
+
+        Assert.That(host.Editor.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(host.Editor.IsPracticeMode, Is.True);
+        Assert.That(host.Editor.ModeText, Is.EqualTo("Практика"));
+        Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(22));
+    }
+
+    [Test]
+    public void TimeLimit_MapsToContentInControlMode()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.HasTimeLimit = true;
+        Assert.That(host.Editor.IsControlMode, Is.True);
         host.Editor.TimeLimitMinutes = 40;
 
-        Assert.That(host.Editor.IsTimeLimitInputEnabled, Is.True);
+        Assert.That(host.Editor.TimeLimitText, Is.EqualTo("40 мин"));
         Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.EqualTo(40));
-
-        host.Editor.HasTimeLimit = false;
-        Assert.That(host.Editor.ToContent().TimeLimitMinutes, Is.Null);
     }
 
     [Test]
-    public void EffectiveTakingSettings_InheritFromShellWhenOverrideOff()
+    public void SetModeCommand_SwitchesPracticeAndControl()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: true,
-            TimeLimitMinutes: 25,
-            ForwardOnly: true));
 
-        Assert.That(host.Editor.OverrideTakingSettings, Is.False);
-        Assert.That(host.Editor.IsStudentInfoOverridden, Is.False);
-        Assert.That(host.Editor.IsTimeLimitOverridden, Is.False);
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
-        Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("ФИО"));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
-        Assert.That(
-            host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов включён"));
-        Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
-        Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(25));
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("25 мин"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
-        Assert.That(
-            host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Ограничение времени: 25 мин"));
+        host.Editor.SetModeCommand.Execute(QuizMode.Practice);
 
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: false,
-            TimeLimitMinutes: null,
-            ForwardOnly: true));
+        Assert.That(host.Editor.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(host.Editor.ModeText, Is.EqualTo("Практика"));
+        Assert.That(host.Editor.ToContent().Mode, Is.EqualTo(QuizMode.Practice));
 
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
-        Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("Без ФИО"));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("все тесты"));
-        Assert.That(
-            host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов выключен"));
-        Assert.That(host.Editor.EffectiveHasTimeLimit, Is.False);
-        Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.Null);
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("все тесты"));
-        Assert.That(
-            host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Без ограничения времени"));
+        host.Editor.SetModeCommand.Execute(QuizMode.Control);
+
+        Assert.That(host.Editor.IsControlMode, Is.True);
+        Assert.That(host.Editor.ModeText, Is.EqualTo("Контроль"));
     }
 
     [Test]
-    public void EffectiveTakingSettings_UseQuizOverrideWhenEnabled()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: true,
-            TimeLimitMinutes: 30,
-            ForwardOnly: true));
-
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.CollectStudentInfo = false;
-        host.Editor.HasTimeLimit = true;
-        host.Editor.TimeLimitMinutes = 12;
-
-        Assert.That(host.Editor.IsStudentInfoOverridden, Is.True);
-        Assert.That(host.Editor.IsTimeLimitOverridden, Is.True);
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.False);
-        Assert.That(host.Editor.EffectiveStudentInfoText, Is.EqualTo("Без ФИО"));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
-        Assert.That(
-            host.Editor.EffectiveStudentInfoTooltip,
-            Is.EqualTo("Сбор ФИО и результатов выключен"));
-        Assert.That(host.Editor.EffectiveHasTimeLimit, Is.True);
-        Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(12));
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("12 мин"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
-        Assert.That(
-            host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Ограничение времени: 12 мин"));
-
-        host.Editor.HasTimeLimit = false;
-
-        Assert.That(host.Editor.EffectiveHasTimeLimit, Is.False);
-        Assert.That(host.Editor.EffectiveTimeLimitText, Is.EqualTo("Без лимита"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
-        Assert.That(
-            host.Editor.EffectiveTimeLimitTooltip,
-            Is.EqualTo("Без ограничения времени"));
-    }
-
-    [Test]
-    public void EffectiveTakingSettings_NotifyWhenShellPreferencesChange()
+    public void Mode_WhenChanged_MarksDirtyAndNotifiesModeText()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         var changed = new HashSet<string>();
@@ -339,57 +282,12 @@ public sealed class QuizEditorViewModelTests
             }
         };
 
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: true,
-            TimeLimitMinutes: 40,
-            ForwardOnly: false));
+        Assert.That(host.Editor.IsDirty, Is.False);
+        host.Editor.Mode = QuizMode.Practice;
 
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveCollectStudentInfo)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitMinutes)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveHasTimeLimit)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)));
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
-        Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(40));
-    }
-
-    [Test]
-    public void EffectiveTakingSettings_NotifyWhenQuizOverrideChanges()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
-        host.Shell.ApplyTakingPreferences(new TakingPreferences(
-            CollectStudentInfo: false,
-            TimeLimitMinutes: null,
-            ForwardOnly: true));
-
-        var changed = new HashSet<string>();
-        host.Editor.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is not null)
-            {
-                changed.Add(e.PropertyName);
-            }
-        };
-
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.CollectStudentInfo = true;
-        host.Editor.HasTimeLimit = true;
-        host.Editor.TimeLimitMinutes = 18;
-
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveCollectStudentInfo)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveStudentInfoSourceText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.IsStudentInfoOverridden)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitMinutes)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.EffectiveTimeLimitSourceText)));
-        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.IsTimeLimitOverridden)));
-        Assert.That(host.Editor.EffectiveCollectStudentInfo, Is.True);
-        Assert.That(host.Editor.EffectiveTimeLimitMinutes, Is.EqualTo(18));
-        Assert.That(host.Editor.EffectiveStudentInfoSourceText, Is.EqualTo("этот тест"));
-        Assert.That(host.Editor.EffectiveTimeLimitSourceText, Is.EqualTo("этот тест"));
+        Assert.That(host.Editor.IsDirty, Is.True);
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.ModeText)));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.IsPracticeMode)));
     }
 
     [Test]
@@ -398,7 +296,6 @@ public sealed class QuizEditorViewModelTests
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz() with
             {
-                OverrideTakingSettings = true,
                 TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes
             });
 
@@ -419,7 +316,6 @@ public sealed class QuizEditorViewModelTests
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz() with
             {
-                OverrideTakingSettings = true,
                 TimeLimitMinutes = 40
             });
 
@@ -436,13 +332,12 @@ public sealed class QuizEditorViewModelTests
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.HasTimeLimit = true;
+        host.Editor.Mode = QuizMode.Practice;
         host.Editor.TimeLimitMinutes = 45;
         host.Editor.FlushPendingHistoryCheckpoint();
 
         Assert.That(host.Editor.UndoCommand.CanExecute(null), Is.False);
-        Assert.That(host.Editor.OverrideTakingSettings, Is.True);
+        Assert.That(host.Editor.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(45));
     }
 
@@ -454,18 +349,14 @@ public sealed class QuizEditorViewModelTests
         host.Editor.Title = "Changed";
         host.Editor.FlushPendingHistoryCheckpoint();
 
-        host.Editor.OverrideTakingSettings = true;
-        host.Editor.CollectStudentInfo = false;
-        host.Editor.HasTimeLimit = true;
+        host.Editor.Mode = QuizMode.Practice;
         host.Editor.TimeLimitMinutes = 45;
         host.Editor.FlushPendingHistoryCheckpoint();
 
         host.Editor.UndoCommand.Execute(null);
 
         Assert.That(host.Editor.Title, Is.EqualTo("Original"));
-        Assert.That(host.Editor.OverrideTakingSettings, Is.True);
-        Assert.That(host.Editor.CollectStudentInfo, Is.False);
-        Assert.That(host.Editor.HasTimeLimit, Is.True);
+        Assert.That(host.Editor.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(host.Editor.TimeLimitMinutes, Is.EqualTo(45));
     }
 
