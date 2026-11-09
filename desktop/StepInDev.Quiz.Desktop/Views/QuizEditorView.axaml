@@ -280,70 +280,21 @@
                         ToolTip.Tip="{Binding MarkScaleTooltip}"
                         IsVisible="{Binding IsControlMode}">
                     <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <StackPanel Width="260" Margin="4" Spacing="2">
-                                <Button Classes="mark-scale-choice"
-                                        Command="{Binding SetMarkScaleCommand}"
-                                        CommandParameter="{x:Null}"
-                                        Click="CloseMarkScaleFlyout">
-                                    <Grid ColumnDefinitions="18,*"
-                                          ColumnSpacing="8">
-                                        <PathIcon Data="{StaticResource CheckmarkIcon}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  Opacity="{Binding IsNoMarkScaleCheckOpacity}" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="Без шкалы"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" />
-                                    </Grid>
-                                </Button>
-                                <ItemsControl ItemsSource="{Binding MarkScaleChoiceOptions}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:MarkScaleChoiceOption">
-                                            <Button Classes="mark-scale-choice"
-                                                    Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
-                                                    CommandParameter="{Binding Id}"
-                                                    Click="CloseMarkScaleFlyout">
-                                                <Grid ColumnDefinitions="18,*"
-                                                      ColumnSpacing="8">
-                                                    <PathIcon Data="{StaticResource CheckmarkIcon}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Opacity="{Binding CheckOpacity}" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding Name}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center"
-                                                               controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                                </Grid>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Border Height="1"
-                                        Background="{StaticResource AppBorderBrush}"
-                                        Margin="0,4" />
-                                <Button Classes="mark-scale-choice"
-                                        Command="{Binding ConfigureMarkScalesCommand}"
-                                        Click="CloseMarkScaleFlyout">
-                                    <Grid ColumnDefinitions="18,*"
-                                          ColumnSpacing="8">
-                                        <PathIcon Data="{StaticResource CheckmarkIcon}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  Opacity="0" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="Настроить шкалы…"
-                                                   VerticalAlignment="Center" />
-                                    </Grid>
-                                </Button>
-                            </StackPanel>
-                        </Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight"
+                                    ItemsSource="{Binding MarkScaleMenuItems}">
+                            <MenuFlyout.ItemContainerTheme>
+                                <ControlTheme TargetType="MenuItem"
+                                              BasedOn="{StaticResource {x:Type MenuItem}}"
+                                              x:DataType="vm:MarkScaleMenuItem">
+                                    <Setter Property="Header" Value="{Binding Header}" />
+                                    <Setter Property="Command" Value="{Binding Command}" />
+                                    <Setter Property="CommandParameter" Value="{Binding CommandParameter}" />
+                                    <Setter Property="ToggleType" Value="{Binding ToggleType}" />
+                                    <Setter Property="GroupName" Value="{Binding GroupName}" />
+                                    <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
+                                </ControlTheme>
+                            </MenuFlyout.ItemContainerTheme>
+                        </MenuFlyout>
                     </Button.Flyout>
                     <Grid ColumnDefinitions="Auto,Auto"
                           ColumnSpacing="6">

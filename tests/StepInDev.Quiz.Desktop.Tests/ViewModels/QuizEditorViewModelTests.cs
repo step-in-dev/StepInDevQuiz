@@ -667,18 +667,30 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Десятибалльная"));
         Assert.That(host.Editor.IsNoMarkScale, Is.False);
-        Assert.That(host.Editor.MarkScaleChoiceOptions, Has.Count.EqualTo(2));
-        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == starter.Id).IsChecked, Is.True);
-        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == other.Id).IsChecked, Is.False);
+        Assert.That(host.Editor.MarkScaleMenuItems, Has.Count.EqualTo(5));
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.ScaleId == starter.Id).IsChecked,
+            Is.True);
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.ScaleId == other.Id).IsChecked,
+            Is.False);
 
         host.Editor.SetMarkScaleCommand.Execute(other.Id);
         Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Пятибалльная"));
         Assert.That(host.Editor.IsDirty, Is.True);
-        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == other.Id).IsChecked, Is.True);
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.ScaleId == other.Id).IsChecked,
+            Is.True);
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.IsNoneChoice).IsChecked,
+            Is.False);
 
         host.Editor.SetMarkScaleCommand.Execute(null);
         Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Без шкалы"));
         Assert.That(host.Editor.IsNoMarkScale, Is.True);
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.IsNoneChoice).IsChecked,
+            Is.True);
     }
 
     [Test]
@@ -702,6 +714,9 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Без шкалы"));
         Assert.That(host.Editor.IsNoMarkScale, Is.True);
         Assert.That(host.Editor.IsDirty, Is.False);
-        Assert.That(host.Editor.MarkScaleChoiceOptions, Is.Empty);
+        Assert.That(host.Editor.MarkScaleMenuItems, Has.Count.EqualTo(3));
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.IsNoneChoice).IsChecked,
+            Is.True);
     }
 }

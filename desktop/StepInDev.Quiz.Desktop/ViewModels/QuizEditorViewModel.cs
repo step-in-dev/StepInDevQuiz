@@ -46,7 +46,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         TimeLimitMinutes = content.TimeLimitMinutes;
         _committedTimeLimitMinutes = TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
         MarkScaleId = content.MarkScaleId;
-        RebuildMarkScaleChoiceOptions();
+        RebuildMarkScaleMenuItems();
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
@@ -108,7 +108,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(MarkScaleText))]
     [NotifyPropertyChangedFor(nameof(MarkScaleTooltip))]
     [NotifyPropertyChangedFor(nameof(IsNoMarkScale))]
-    [NotifyPropertyChangedFor(nameof(IsNoMarkScaleCheckOpacity))]
     public partial Guid? MarkScaleId { get; set; }
 
     [ObservableProperty]
@@ -182,23 +181,40 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool IsNoMarkScale =>
         MarkScaleId is null || _shell.MarkScales.All(scale => scale.Id != MarkScaleId);
 
-    /// <summary>Keeps the checkmark column width stable when «Без шкалы» is unchecked.</summary>
-    public double IsNoMarkScaleCheckOpacity => IsNoMarkScale ? 1 : 0;
-
     public IReadOnlyList<MarkScaleContent> MarkScaleOptions => _shell.MarkScales;
 
-    public IReadOnlyList<MarkScaleChoiceOption> MarkScaleChoiceOptions { get; private set; } = [];
+    public IReadOnlyList<MarkScaleMenuItem> MarkScaleMenuItems { get; private set; } = [];
 
-    private void RebuildMarkScaleChoiceOptions()
+    private void RebuildMarkScaleMenuItems()
     {
-        var options = new MarkScaleChoiceOption[_shell.MarkScales.Count];
+        var items = new MarkScaleMenuItem[_shell.MarkScales.Count + 3];
+        items[0] = MarkScaleMenuItem.None(SetMarkScaleCommand, IsNoMarkScale);
         for (var i = 0; i < _shell.MarkScales.Count; i++)
         {
             var scale = _shell.MarkScales[i];
-            options[i] = new MarkScaleChoiceOption(scale.Id, scale.Name, MarkScaleId == scale.Id);
+            items[i + 1] = MarkScaleMenuItem.Scale(
+                scale.Id,
+                scale.Name,
+                SetMarkScaleCommand,
+                MarkScaleId == scale.Id);
         }
 
-        MarkScaleChoiceOptions = options;
+        items[^2] = MarkScaleMenuItem.Separator();
+        items[^1] = MarkScaleMenuItem.Configure(ConfigureMarkScalesCommand);
+        MarkScaleMenuItems = items;
+    }
+
+    private void RefreshMarkScaleMenuCheckedState()
+    {
+        foreach (var item in MarkScaleMenuItems)
+        {
+            if (item.ToggleType != MenuItemToggleType.Radio)
+            {
+                continue;
+            }
+
+            item.IsChecked = item.IsNoneChoice ? IsNoMarkScale : MarkScaleId == item.ScaleId;
+        }
     }
 
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
@@ -242,8 +258,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     partial void OnMarkScaleIdChanged(Guid? value)
     {
-        RebuildMarkScaleChoiceOptions();
-        OnPropertyChanged(nameof(MarkScaleChoiceOptions));
+        RefreshMarkScaleMenuCheckedState();
         NotifyEdited();
         _workspace.AttemptsPanel.NotifyMarkScaleChanged();
     }
@@ -298,13 +313,12 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void NotifyMarkScalePresentationChanged()
     {
-        RebuildMarkScaleChoiceOptions();
+        RebuildMarkScaleMenuItems();
         OnPropertyChanged(nameof(MarkScaleOptions));
-        OnPropertyChanged(nameof(MarkScaleChoiceOptions));
+        OnPropertyChanged(nameof(MarkScaleMenuItems));
         OnPropertyChanged(nameof(MarkScaleText));
         OnPropertyChanged(nameof(MarkScaleTooltip));
         OnPropertyChanged(nameof(IsNoMarkScale));
-        OnPropertyChanged(nameof(IsNoMarkScaleCheckOpacity));
     }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
