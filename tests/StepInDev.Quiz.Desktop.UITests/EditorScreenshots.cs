@@ -58,13 +58,23 @@ public sealed class EditorScreenshots
     [AvaloniaTest]
     public void Editor_TakingModeChips_MarkScaleFlyoutOpen()
     {
+        var starter = FakeMarkScaleService.Starter();
+        var longName = new MarkScaleContent(
+            Guid.NewGuid(),
+            "Новая шкала Новая шкала Новая шкала Новая шкала Новая шкала",
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(50, "5")
+            ]);
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz(title: "Шкала", prompt: "Проверка флаяута")
             with
             {
                 Mode = QuizMode.Control,
-                MarkScaleId = FakeMarkScaleService.Starter().Id
+                MarkScaleId = starter.Id
             });
+        host.Shell.MarkScales = [starter, longName];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
         var editor = new QuizEditorView { DataContext = host.Editor };
         var window = new Window
         {

@@ -108,6 +108,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(MarkScaleText))]
     [NotifyPropertyChangedFor(nameof(MarkScaleTooltip))]
     [NotifyPropertyChangedFor(nameof(IsNoMarkScale))]
+    [NotifyPropertyChangedFor(nameof(IsNoMarkScaleCheckOpacity))]
     public partial Guid? MarkScaleId { get; set; }
 
     [ObservableProperty]
@@ -180,6 +181,9 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public bool IsNoMarkScale =>
         MarkScaleId is null || _shell.MarkScales.All(scale => scale.Id != MarkScaleId);
+
+    /// <summary>Keeps the checkmark column width stable when «Без шкалы» is unchecked.</summary>
+    public double IsNoMarkScaleCheckOpacity => IsNoMarkScale ? 1 : 0;
 
     public IReadOnlyList<MarkScaleContent> MarkScaleOptions => _shell.MarkScales;
 
@@ -300,6 +304,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(MarkScaleText));
         OnPropertyChanged(nameof(MarkScaleTooltip));
         OnPropertyChanged(nameof(IsNoMarkScale));
+        OnPropertyChanged(nameof(IsNoMarkScaleCheckOpacity));
     }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)

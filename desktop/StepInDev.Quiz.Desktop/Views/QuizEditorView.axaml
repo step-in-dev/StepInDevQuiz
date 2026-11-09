@@ -281,28 +281,64 @@
                         IsVisible="{Binding IsControlMode}">
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight">
-                            <StackPanel MinWidth="200" Margin="4" Spacing="0">
-                                <MenuItem Header="Без шкалы"
-                                          Command="{Binding SetMarkScaleCommand}"
-                                          CommandParameter="{x:Null}"
-                                          ToggleType="Radio"
-                                          GroupName="QuizMarkScale"
-                                          IsChecked="{Binding IsNoMarkScale, Mode=OneWay}" />
+                            <StackPanel Width="260" Margin="4" Spacing="2">
+                                <Button Classes="mark-scale-choice"
+                                        Command="{Binding SetMarkScaleCommand}"
+                                        CommandParameter="{x:Null}">
+                                    <Grid ColumnDefinitions="18,*"
+                                          ColumnSpacing="8">
+                                        <PathIcon Data="{StaticResource CheckmarkIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Opacity="{Binding IsNoMarkScaleCheckOpacity}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="Без шкалы"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
                                 <ItemsControl ItemsSource="{Binding MarkScaleChoiceOptions}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:MarkScaleChoiceOption">
-                                            <MenuItem Header="{Binding Name}"
-                                                      ToggleType="Radio"
-                                                      GroupName="QuizMarkScale"
-                                                      IsChecked="{Binding IsChecked, Mode=OneWay}"
-                                                      Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
-                                                      CommandParameter="{Binding Id}" />
+                                            <Button Classes="mark-scale-choice"
+                                                    Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
+                                                    CommandParameter="{Binding Id}"
+                                                    ToolTip.Tip="{Binding Name}">
+                                                <Grid ColumnDefinitions="18,*"
+                                                      ColumnSpacing="8">
+                                                    <PathIcon Data="{StaticResource CheckmarkIcon}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"
+                                                              Opacity="{Binding CheckOpacity}" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding Name}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Separator Margin="0,4" />
-                                <MenuItem Header="Настроить шкалы…"
-                                          Command="{Binding ConfigureMarkScalesCommand}" />
+                                <Border Height="1"
+                                        Background="{StaticResource AppBorderBrush}"
+                                        Margin="0,4" />
+                                <Button Classes="mark-scale-choice"
+                                        Command="{Binding ConfigureMarkScalesCommand}">
+                                    <Grid ColumnDefinitions="18,*"
+                                          ColumnSpacing="8">
+                                        <PathIcon Data="{StaticResource CheckmarkIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Opacity="0" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="Настроить шкалы…"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>

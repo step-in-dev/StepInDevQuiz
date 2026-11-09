@@ -14,4 +14,7 @@ public sealed class MarkScaleChoiceOption
     public string Name { get; }
 
     public bool IsChecked { get; }
+
+    /// <summary>Keeps the checkmark column width stable when unchecked.</summary>
+    public double CheckOpacity => IsChecked ? 1 : 0;
 }
