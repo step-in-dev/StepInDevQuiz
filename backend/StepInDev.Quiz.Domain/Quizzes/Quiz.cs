@@ -24,13 +24,16 @@ public sealed class Quiz
 
     public int TimeLimitMinutes { get; private set; }
 
+    public Guid? MarkScaleId { get; private set; }
+
     public IReadOnlyList<Question> Questions => _questions;
 
     public static Quiz Create(
         TimeProvider timeProvider,
         Guid? folderId = null,
         QuizMode mode = QuizMode.Control,
-        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes)
+        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
+        Guid? markScaleId = null)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         EnsureValidMode(mode);
@@ -46,16 +49,22 @@ public sealed class Quiz
             CreatedAt = now,
             UpdatedAt = now,
             Mode = mode,
-            TimeLimitMinutes = timeLimitMinutes
+            TimeLimitMinutes = timeLimitMinutes,
+            MarkScaleId = markScaleId
         };
     }
 
-    public void SetTakingSettings(QuizMode mode, int timeLimitMinutes, DateTimeOffset now)
+    public void SetTakingSettings(
+        QuizMode mode,
+        int timeLimitMinutes,
+        Guid? markScaleId,
+        DateTimeOffset now)
     {
         EnsureValidMode(mode);
         EnsureValidTimeLimit(timeLimitMinutes);
         Mode = mode;
         TimeLimitMinutes = timeLimitMinutes;
+        MarkScaleId = markScaleId;
         UpdatedAt = now;
     }
 

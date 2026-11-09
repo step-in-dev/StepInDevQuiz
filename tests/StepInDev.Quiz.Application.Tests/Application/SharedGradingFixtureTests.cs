@@ -33,7 +33,7 @@ public sealed class SharedGradingFixtureTests
         var repository = new FakeQuizRepository();
         var defaults = new FakeNewQuizDefaultsStore(
             new NewQuizDefaults(QuizMode.Practice, QuizLimits.DefaultTimeLimitMinutes));
-        var quizService = new QuizService(repository, new FakeQuizImageRepository(), defaults, time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), defaults, time);
         var taking = new QuizTakingService(
             repository,
             new FakeQuizImageRepository(),

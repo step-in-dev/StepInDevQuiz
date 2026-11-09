@@ -84,7 +84,7 @@ public partial class MainViewModel : ViewModelBase
     public partial bool StartWebServerOnLaunch { get; set; }
 
     [ObservableProperty]
-    public partial MarkScalePreferences MarkScale { get; set; } = MarkScalePreferences.Empty;
+    public partial IReadOnlyList<MarkScaleContent> MarkScales { get; set; } = [];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
@@ -124,7 +124,7 @@ public partial class MainViewModel : ViewModelBase
             onServicesBuilt(services);
             _services = services;
             await LoadUiPreferencesAsync().ConfigureAwait(true);
-            await LoadMarkScalePreferencesAsync().ConfigureAwait(true);
+            await ReloadMarkScalesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
             {
@@ -248,13 +248,13 @@ public partial class MainViewModel : ViewModelBase
         await window.ShowDialog(owner);
     }
 
-    public void ApplyMarkScalePreferences(MarkScalePreferences preferences)
+    public async Task ReloadMarkScalesAsync()
     {
-        ArgumentNullException.ThrowIfNull(preferences);
-
-        MarkScale = preferences.Normalized();
+        var scales = await UseMarkScaleServiceAsync(service => service.List());
+        MarkScales = scales;
         if (CurrentPage is QuizWorkspaceViewModel workspace)
         {
+            workspace.SelectedEditor?.SyncMarkScaleAfterLibraryReload(scales);
             workspace.AttemptsPanel.NotifyMarkScaleChanged();
         }
     }
@@ -456,7 +456,8 @@ public partial class MainViewModel : ViewModelBase
             Title = title,
             Questions = result.Quiz.Questions,
             Mode = source.Mode,
-            TimeLimitMinutes = source.TimeLimitMinutes
+            TimeLimitMinutes = source.TimeLimitMinutes,
+            MarkScaleId = source.MarkScaleId
         }, cancellationToken);
 
         if (CurrentPage is QuizWorkspaceViewModel openWorkspace)
@@ -741,22 +742,22 @@ public partial class MainViewModel : ViewModelBase
         });
     }
 
-    public async Task<T> UseMarkScalePreferencesStoreAsync<T>(Func<IMarkScalePreferencesStore, Task<T>> action)
+    public async Task<T> UseMarkScaleServiceAsync<T>(Func<IMarkScaleService, Task<T>> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
         using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IMarkScalePreferencesStore>();
-        return await action(store);
+        var service = scope.ServiceProvider.GetRequiredService<IMarkScaleService>();
+        return await action(service);
     }
 
-    public Task UseMarkScalePreferencesStoreAsync(Func<IMarkScalePreferencesStore, Task> action)
+    public Task UseMarkScaleServiceAsync(Func<IMarkScaleService, Task> action)
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        return UseMarkScalePreferencesStoreAsync(async store =>
+        return UseMarkScaleServiceAsync(async service =>
         {
-            await action(store);
+            await action(service);
             return 0;
         });
     }
@@ -1036,12 +1037,6 @@ public partial class MainViewModel : ViewModelBase
         }
 
         RebuildUrls();
-    }
-
-    private async Task LoadMarkScalePreferencesAsync()
-    {
-        var preferences = await UseMarkScalePreferencesStoreAsync(store => store.Load());
-        ApplyMarkScalePreferences(preferences);
     }
 
     private async Task PersistStartWebServerOnLaunchAsync(bool startWebServerOnLaunch)

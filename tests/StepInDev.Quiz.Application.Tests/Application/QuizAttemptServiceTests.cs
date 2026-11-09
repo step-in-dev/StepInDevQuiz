@@ -16,7 +16,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -80,7 +80,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
 
         var questionId = Guid.NewGuid();
@@ -111,7 +111,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -149,7 +149,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -188,7 +188,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -221,7 +221,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -265,7 +265,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -301,7 +301,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -347,7 +347,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -384,7 +384,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -425,7 +425,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -466,7 +466,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -502,7 +502,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -542,7 +542,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -579,7 +579,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -614,7 +614,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -651,7 +651,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -684,7 +684,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -718,7 +718,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -754,7 +754,7 @@ public sealed class QuizAttemptServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
 
         var questionId = Guid.NewGuid();
@@ -787,7 +787,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
 
         var questionId = Guid.NewGuid();
@@ -820,7 +820,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
 
         var questionId = Guid.NewGuid();
@@ -851,7 +851,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -905,7 +905,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -945,7 +945,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
@@ -980,7 +980,7 @@ public sealed class QuizAttemptServiceTests
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
 
-        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var attemptService = new QuizAttemptService(quizzes, attempts, time);
         var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 

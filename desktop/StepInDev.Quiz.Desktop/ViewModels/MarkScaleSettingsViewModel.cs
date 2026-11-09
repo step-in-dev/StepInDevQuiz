@@ -4,49 +4,46 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MarkScaleSettingsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
-    private bool _suppressFromCascade;
-    private List<int> _committedFroms = [];
 
     public MarkScaleSettingsViewModel(MainViewModel shell)
     {
         _shell = shell;
-        Bands.CollectionChanged += OnBandsCollectionChanged;
+        Scales.CollectionChanged += OnScalesCollectionChanged;
     }
 
     public Action? CloseRequested { get; set; }
 
-    public ObservableCollection<MarkScaleBandEditorViewModel> Bands { get; } = [];
+    /// <summary>Test seam for confirmation dialogs.</summary>
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = MainViewModel.ConfirmAsync;
+
+    public ObservableCollection<MarkScaleEditorViewModel> Scales { get; } = [];
 
     [ObservableProperty]
-    public partial bool Enabled { get; set; } = MarkScalePreferences.DefaultEnabled;
+    [NotifyCanExecuteChangedFor(nameof(RemoveSelectedScaleCommand))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedScale))]
+    [NotifyPropertyChangedFor(nameof(HasNoScales))]
+    public partial MarkScaleEditorViewModel? SelectedScale { get; set; }
 
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
 
-    partial void OnEnabledChanged(bool value)
-    {
-        if (_suppressFromCascade || !value || Bands.Count >= MarkScalePreferences.MinBandCount)
-        {
-            return;
-        }
+    public bool HasSelectedScale => SelectedScale is not null;
 
-        // Turning marks on with 0–1 rows (e.g. after loading a disabled-empty scale) is not a usable
-        // scale; seed the factory bands the same way load does for invalid enabled scales.
-        ApplyPreferences(MarkScalePreferences.Empty with { Enabled = true });
-    }
+    public bool HasNoScales => Scales.Count == 0;
 
     public async Task LoadAsync()
     {
         try
         {
-            var preferences = await _shell.UseMarkScalePreferencesStoreAsync(store => store.Load());
-            ApplyPreferences(preferences.Normalized());
+            var scales = await _shell.UseMarkScaleServiceAsync(service => service.List());
+            ApplyScales(scales);
             Status = string.Empty;
         }
         catch (Exception ex)
@@ -56,79 +53,77 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void AddBand()
+    private void AddScale()
     {
-        if (Bands.Count >= MarkScalePreferences.MaxBandCount)
-        {
-            return;
-        }
-
-        var froms = CurrentFroms();
-        var nextFrom = froms.Count == 0
-            ? MarkScalePreferences.MinPercent
-            : Math.Min(MarkScalePreferences.MaxPercent, froms[^1] + 1);
-        froms.Add(nextFrom);
-        MarkScalePreferences.RepairThresholds(froms);
-
-        _suppressFromCascade = true;
-        try
-        {
-            Bands.Add(new MarkScaleBandEditorViewModel());
-            WriteFromsToBands(froms);
-            RefreshToPercents();
-        }
-        finally
-        {
-            _suppressFromCascade = false;
-        }
+        var name = NextNewScaleName();
+        var editor = new MarkScaleEditorViewModel(Guid.NewGuid(), name, MarkScale.StarterBands);
+        Scales.Add(editor);
+        SelectedScale = editor;
+        Status = string.Empty;
+        OnPropertyChanged(nameof(HasNoScales));
     }
 
-    [RelayCommand(CanExecute = nameof(CanRemoveBand))]
-    private void RemoveBand(MarkScaleBandEditorViewModel? band)
+    [RelayCommand(CanExecute = nameof(CanRemoveSelectedScale))]
+    private async Task RemoveSelectedScaleAsync()
     {
-        if (band is null || !CanRemoveBand(band))
+        if (SelectedScale is null)
         {
             return;
         }
 
-        _suppressFromCascade = true;
-        try
+        var scale = SelectedScale;
+        if (scale.ExistsInStore)
         {
-            Bands.Remove(band);
-            if (Bands.Count == 0)
+            try
             {
-                _committedFroms = [];
+                var usage = await _shell.UseMarkScaleServiceAsync(
+                    service => service.CountQuizzesUsing(scale.Id));
+                if (usage > 0)
+                {
+                    var message =
+                        $"Шкала используется в {usage} {QuizWord(usage)}. После удаления у них будет „Без шкалы“.";
+                    if (!await ConfirmAsync("Удалить шкалу?", message))
+                    {
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Status = ex.Message;
                 return;
             }
+        }
 
-            var froms = CurrentFroms();
-            MarkScalePreferences.RepairThresholds(froms);
-            WriteFromsToBands(froms);
-            RefreshToPercents();
-        }
-        finally
-        {
-            _suppressFromCascade = false;
-        }
+        var index = Scales.IndexOf(scale);
+        Scales.Remove(scale);
+        SelectedScale = Scales.Count == 0
+            ? null
+            : Scales[Math.Clamp(index, 0, Scales.Count - 1)];
+        Status = string.Empty;
+        OnPropertyChanged(nameof(HasNoScales));
     }
 
-    private bool CanRemoveBand(MarkScaleBandEditorViewModel? _) =>
-        Bands.Count > MarkScalePreferences.MinBandCount;
+    private bool CanRemoveSelectedScale() => SelectedScale is not null;
 
     [RelayCommand]
     private async Task SaveAsync()
     {
         try
         {
-            if (Bands.Any(band => string.IsNullOrWhiteSpace(band.Label)))
+            foreach (var scale in Scales)
             {
-                Status = "Укажите отметку для каждого диапазона или удалите пустые строки.";
-                return;
+                if (!scale.TryValidate(out var error))
+                {
+                    SelectedScale = scale;
+                    Status = error ?? "Проверьте шкалу.";
+                    return;
+                }
             }
 
-            var preferences = BuildPreferences().NormalizedAndValidated();
-            await _shell.UseMarkScalePreferencesStoreAsync(store => store.Save(preferences));
-            _shell.ApplyMarkScalePreferences(preferences);
+            var contents = Scales.Select(scale => scale.ToContent()).ToList();
+            await _shell.UseMarkScaleServiceAsync(service => service.SaveLibrary(contents));
+            await _shell.ReloadMarkScalesAsync();
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
@@ -143,169 +138,98 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         CloseRequested?.Invoke();
     }
 
-    private void ApplyPreferences(MarkScalePreferences preferences)
+    private void ApplyScales(IReadOnlyList<MarkScaleContent> scales)
     {
-        _suppressFromCascade = true;
-        try
+        ClearScales();
+        foreach (var scale in scales)
         {
-            Enabled = preferences.Enabled;
-            ClearBands();
-            foreach (var band in preferences.Bands)
-            {
-                Bands.Add(new MarkScaleBandEditorViewModel(
-                    band.FromPercentInclusive,
-                    toPercent: MarkScalePreferences.MaxPercent,
-                    band.Label));
-            }
+            Scales.Add(new MarkScaleEditorViewModel(scale));
+        }
 
-            WriteFromsToBands(preferences.Bands.Select(b => b.FromPercentInclusive).ToList());
-            RefreshToPercents();
-        }
-        finally
-        {
-            _suppressFromCascade = false;
-        }
+        SelectedScale = Scales.FirstOrDefault();
+        OnPropertyChanged(nameof(HasNoScales));
     }
 
-    private MarkScalePreferences BuildPreferences()
+    private void ClearScales()
     {
-        var froms = CurrentFroms();
-        var bands = Bands
-            .Select((band, index) => new MarkScaleBand(
-                index < froms.Count ? froms[index] : MarkScalePreferences.MinPercent,
-                band.Label ?? string.Empty))
-            .ToArray();
-        return new MarkScalePreferences(Enabled, bands);
+        foreach (var scale in Scales)
+        {
+            scale.PropertyChanged -= OnScalePropertyChanged;
+        }
+
+        Scales.Clear();
+        SelectedScale = null;
     }
 
-    private void OnBandsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    private void OnScalesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (e.OldItems is not null)
         {
-            foreach (MarkScaleBandEditorViewModel band in e.OldItems)
+            foreach (MarkScaleEditorViewModel scale in e.OldItems)
             {
-                band.PropertyChanged -= OnBandPropertyChanged;
+                scale.PropertyChanged -= OnScalePropertyChanged;
             }
         }
 
         if (e.NewItems is not null)
         {
-            foreach (MarkScaleBandEditorViewModel band in e.NewItems)
+            foreach (MarkScaleEditorViewModel scale in e.NewItems)
             {
-                band.PropertyChanged += OnBandPropertyChanged;
+                scale.PropertyChanged += OnScalePropertyChanged;
             }
         }
 
-        RemoveBandCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasNoScales));
+        RemoveSelectedScaleCommand.NotifyCanExecuteChanged();
+    }
 
-        if (!_suppressFromCascade)
+    private void OnScalePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MarkScaleEditorViewModel.Name)
+            or nameof(MarkScaleEditorViewModel.DisplayName))
         {
-            RefreshToPercents();
+            // Refresh list display bindings that depend on DisplayName.
+            OnPropertyChanged(nameof(Scales));
         }
     }
 
-    private void OnBandPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private string NextNewScaleName()
     {
-        if (_suppressFromCascade || sender is not MarkScaleBandEditorViewModel band)
+        const string baseName = "Новая шкала";
+        var existing = Scales
+            .Select(scale => scale.Name?.Trim() ?? string.Empty)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!existing.Contains(baseName))
         {
-            return;
+            return baseName;
         }
 
-        if (e.PropertyName != nameof(MarkScaleBandEditorViewModel.FromPercent))
+        for (var n = 2; n < 10_000; n++)
         {
-            return;
-        }
-
-        var index = Bands.IndexOf(band);
-        if (index < 0)
-        {
-            return;
-        }
-
-        // Cleared NumericUpDown: leave thresholds unchanged mid-edit; Assist restores on LostFocus.
-        // CurrentFroms() already falls back to _committedFroms while FromPercent is null.
-        if (band.FromPercent is null)
-        {
-            return;
-        }
-
-        var froms = CurrentFroms();
-        MarkScalePreferences.ApplyFromEdit(froms, index, ToPercent(band.FromPercent.Value));
-        _suppressFromCascade = true;
-        try
-        {
-            WriteFromsToBands(froms);
-            RefreshToPercents();
-        }
-        finally
-        {
-            _suppressFromCascade = false;
-        }
-    }
-
-    private List<int> CurrentFroms()
-    {
-        var froms = new List<int>(Bands.Count);
-        for (var i = 0; i < Bands.Count; i++)
-        {
-            if (Bands[i].FromPercent is { } value)
+            var candidate = $"{baseName} {n}";
+            if (!existing.Contains(candidate))
             {
-                froms.Add(ToPercent(value));
-                continue;
+                return candidate;
             }
-
-            if (i < _committedFroms.Count)
-            {
-                froms.Add(_committedFroms[i]);
-                continue;
-            }
-
-            froms.Add(i == 0 ? MarkScalePreferences.MinPercent : i);
         }
 
-        return froms;
+        return $"{baseName} {Guid.NewGuid():N}";
     }
 
-    private void WriteFromsToBands(List<int> froms)
+    private static string QuizWord(int count)
     {
-        _committedFroms = [.. froms];
-        for (var i = 0; i < Bands.Count && i < froms.Count; i++)
+        var mod100 = count % 100;
+        var mod10 = count % 10;
+        if (mod100 is >= 11 and <= 14)
         {
-            Bands[i].FromPercent = froms[i];
-            Bands[i].IsFromEditable = i > 0;
+            return "тестах";
         }
-    }
 
-    private void RefreshToPercents()
-    {
-        var froms = CurrentFroms();
-        var bandCount = Bands.Count;
-        for (var i = 0; i < bandCount; i++)
+        return mod10 switch
         {
-            var (minFrom, maxFrom) = MarkScalePreferences.FeasibleFromRange(i, bandCount);
-            Bands[i].IsFromEditable = i > 0;
-            Bands[i].MinFromPercent = minFrom;
-            Bands[i].MaxFromPercent = maxFrom;
-            Bands[i].ToPercent = froms.Count == 0
-                ? MarkScalePreferences.MaxPercent
-                : MarkScalePreferences.ToPercentInclusive(froms, Math.Min(i, froms.Count - 1));
-        }
-    }
-
-    private void ClearBands()
-    {
-        foreach (var band in Bands)
-        {
-            band.PropertyChanged -= OnBandPropertyChanged;
-        }
-
-        Bands.Clear();
-        _committedFroms = [];
-    }
-
-    private static int ToPercent(decimal value)
-    {
-        var rounded = (int)Math.Round(value, MidpointRounding.AwayFromZero);
-        return Math.Clamp(rounded, MarkScalePreferences.MinPercent, MarkScalePreferences.MaxPercent);
+            1 => "тесте",
+            2 or 3 or 4 => "тестах",
+            _ => "тестах"
+        };
     }
 }

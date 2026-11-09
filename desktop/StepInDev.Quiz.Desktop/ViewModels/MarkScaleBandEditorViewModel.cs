@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -15,8 +15,8 @@ public partial class MarkScaleBandEditorViewModel : ViewModelBase
         ToPercent = toPercent;
         Label = label;
         IsFromEditable = isFromEditable;
-        MinFromPercent = MarkScalePreferences.MinPercent;
-        MaxFromPercent = MarkScalePreferences.MaxPercent;
+        MinFromPercent = MarkScale.MinPercent;
+        MaxFromPercent = MarkScale.MaxPercent;
     }
 
     [ObservableProperty]

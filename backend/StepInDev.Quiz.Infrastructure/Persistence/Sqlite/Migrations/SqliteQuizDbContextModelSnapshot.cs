@@ -101,6 +101,44 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("Choices", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.MarkScale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Bands")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("BandsJson");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDefaultForNewQuizzes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NameNormalized")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameNormalized")
+                        .IsUnique();
+
+                    b.ToTable("MarkScales", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Question", b =>
                 {
                     b.Property<Guid>("Id")
@@ -159,6 +197,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("MarkScaleId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -179,6 +220,8 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .IsUnique();
 
                     b.HasIndex("FolderId");
+
+                    b.HasIndex("MarkScaleId");
 
                     b.ToTable("Quizzes", (string)null);
                 });
@@ -273,6 +316,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.QuizFolder", null)
                         .WithMany()
                         .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.MarkScale", null)
+                        .WithMany()
+                        .HasForeignKey("MarkScaleId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

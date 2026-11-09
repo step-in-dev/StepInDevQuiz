@@ -31,15 +31,18 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
         var later = time.UtcNow.AddMinutes(1);
 
-        quiz.SetTakingSettings(QuizMode.Control, 15, later);
+        var scaleId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        quiz.SetTakingSettings(QuizMode.Control, 15, scaleId, later);
 
         Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(15));
+        Assert.That(quiz.MarkScaleId, Is.EqualTo(scaleId));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
 
-        quiz.SetTakingSettings(QuizMode.Practice, 20, later.AddMinutes(1));
+        quiz.SetTakingSettings(QuizMode.Practice, 20, null, later.AddMinutes(1));
         Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(20));
+        Assert.That(quiz.MarkScaleId, Is.Null);
     }
 
     [TestCase(0)]
@@ -51,7 +54,7 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
-            quiz.SetTakingSettings(QuizMode.Control, minutes, time.UtcNow));
+            quiz.SetTakingSettings(QuizMode.Control, minutes, null, time.UtcNow));
 
         Assert.That(
             ex!.Message,
@@ -67,7 +70,7 @@ public sealed class QuizTests
         var undefined = (QuizMode)42;
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
-            quiz.SetTakingSettings(undefined, QuizLimits.DefaultTimeLimitMinutes, time.UtcNow));
+            quiz.SetTakingSettings(undefined, QuizLimits.DefaultTimeLimitMinutes, null, time.UtcNow));
 
         Assert.That(ex!.Message, Is.EqualTo($"Неизвестный режим теста «{undefined}»."));
     }

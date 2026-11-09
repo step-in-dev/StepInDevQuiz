@@ -3,6 +3,7 @@
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
              x:DataType="vm:QuizEditorViewModel"
              Focusable="True"
@@ -266,6 +267,56 @@
                         <TextBlock Grid.Column="1"
                                    Classes="setting-value"
                                    Text="{Binding TimeLimitText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Border Width="1"
+                        Height="22"
+                        Background="{StaticResource AppBorderBrush}"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding IsControlMode}" />
+                <Button x:Name="MarkScaleBadge"
+                        Classes="setting-badge"
+                        ToolTip.Tip="{Binding MarkScaleTooltip}"
+                        IsVisible="{Binding IsControlMode}">
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel MinWidth="200" Margin="4" Spacing="0">
+                                <MenuItem Header="Без шкалы"
+                                          Command="{Binding SetMarkScaleCommand}"
+                                          CommandParameter="{x:Null}"
+                                          ToggleType="Radio"
+                                          GroupName="QuizMarkScale"
+                                          IsChecked="{Binding IsNoMarkScale, Mode=OneWay}" />
+                                <ItemsControl ItemsSource="{Binding MarkScaleChoiceOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MarkScaleChoiceOption">
+                                            <MenuItem Header="{Binding Name}"
+                                                      ToggleType="Radio"
+                                                      GroupName="QuizMarkScale"
+                                                      IsChecked="{Binding IsChecked, Mode=OneWay}"
+                                                      Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
+                                                      CommandParameter="{Binding Id}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Separator Margin="0,4" />
+                                <MenuItem Header="Настроить шкалы…"
+                                          Command="{Binding ConfigureMarkScalesCommand}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
+                        <PathIcon Data="{StaticResource RibbonIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding MarkScaleText}"
+                                   MaxWidth="140"
+                                   TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
                     </Grid>
                 </Button>

@@ -43,14 +43,45 @@ public sealed class EditorScreenshots
             with
             {
                 Mode = QuizMode.Control,
-                TimeLimitMinutes = 15
+                TimeLimitMinutes = 15,
+                MarkScaleId = FakeMarkScaleService.Starter().Id
             });
         var window = ShowEditor(host);
 
         Assert.That(host.Editor.IsControlMode, Is.True);
         Assert.That(host.Editor.ModeText, Is.EqualTo("Контроль"));
         Assert.That(host.Editor.TimeLimitText, Is.EqualTo("15 мин"));
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Десятибалльная"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-control"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_TakingModeChips_MarkScaleFlyoutOpen()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Шкала", prompt: "Проверка флаяута")
+            with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = FakeMarkScaleService.Starter().Id
+            });
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 960,
+            Height = 720,
+            Content = editor,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var badge = editor.FindControl<Button>("MarkScaleBadge")
+            ?? throw new AssertionException("MarkScaleBadge should be present");
+        badge.Flyout?.ShowAt(badge);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Десятибалльная"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-mark-scale-flyout"));
     }
 
     [AvaloniaTest]
@@ -110,6 +141,50 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-dialog"));
+    }
+
+    [AvaloniaTest]
+    public async Task MarkScaleSettingsDialog_WithScales()
+    {
+        await using var host = await MarkScaleSettingsScreenshotHost.CreateAsync(
+            FakeMarkScaleService.Starter(),
+            new MarkScaleContent(
+                Guid.Parse("b2222222-2222-4222-8222-222222222222"),
+                "Пятибалльная",
+                [
+                    new MarkScaleBand(0, "2"),
+                    new MarkScaleBand(40, "3"),
+                    new MarkScaleBand(60, "4"),
+                    new MarkScaleBand(80, "5")
+                ]));
+        var window = new MarkScaleSettingsWindow
+        {
+            Width = 780,
+            Height = 560,
+            DataContext = host.ViewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.ViewModel.Scales, Has.Count.EqualTo(2));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "mark-scale-settings-with-scales"));
+    }
+
+    [AvaloniaTest]
+    public async Task MarkScaleSettingsDialog_Empty()
+    {
+        await using var host = await MarkScaleSettingsScreenshotHost.CreateAsync();
+        var window = new MarkScaleSettingsWindow
+        {
+            Width = 780,
+            Height = 560,
+            DataContext = host.ViewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.ViewModel.HasNoScales, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "mark-scale-settings-empty"));
     }
 
     [AvaloniaTest]
@@ -631,12 +706,48 @@ public sealed class EditorScreenshots
             var provider = new ServiceCollection()
                 .AddSingleton<INewQuizDefaultsStore>(new FakeNewQuizDefaultsStore(
                     new NewQuizDefaults(QuizMode.Control, 30)))
+                .AddSingleton<IMarkScaleService>(new FakeMarkScaleService(FakeMarkScaleService.Starter()))
                 .BuildServiceProvider();
             var shell = new MainViewModel();
             shell.AttachServicesForTests(provider);
+            shell.MarkScales = [FakeMarkScaleService.Starter()];
             var viewModel = new NewQuizSettingsViewModel(shell);
             await viewModel.LoadAsync();
             return new NewQuizSettingsScreenshotHost(provider, shell, viewModel);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _provider.Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable
+    {
+        private readonly ServiceProvider _provider;
+
+        private MarkScaleSettingsScreenshotHost(
+            ServiceProvider provider,
+            MarkScaleSettingsViewModel viewModel)
+        {
+            _provider = provider;
+            ViewModel = viewModel;
+        }
+
+        public MarkScaleSettingsViewModel ViewModel { get; }
+
+        public static async Task<MarkScaleSettingsScreenshotHost> CreateAsync(params MarkScaleContent[] scales)
+        {
+            var provider = new ServiceCollection()
+                .AddSingleton<IMarkScaleService>(new FakeMarkScaleService(scales))
+                .BuildServiceProvider();
+            var shell = new MainViewModel();
+            shell.AttachServicesForTests(provider);
+            shell.MarkScales = scales;
+            var viewModel = new MarkScaleSettingsViewModel(shell);
+            await viewModel.LoadAsync();
+            return new MarkScaleSettingsScreenshotHost(provider, viewModel);
         }
 
         public ValueTask DisposeAsync()

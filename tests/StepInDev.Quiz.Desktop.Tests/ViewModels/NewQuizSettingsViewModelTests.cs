@@ -67,14 +67,19 @@ public sealed class NewQuizSettingsViewModelTests
         public Host(NewQuizDefaults defaults)
         {
             Store = new FakeNewQuizDefaultsStore(defaults);
+            MarkScales = new FakeMarkScaleService(FakeMarkScaleService.Starter());
             _provider = new ServiceCollection()
                 .AddSingleton<INewQuizDefaultsStore>(Store)
+                .AddSingleton<IMarkScaleService>(MarkScales)
                 .BuildServiceProvider();
             Shell = new MainViewModel();
             Shell.AttachServicesForTests(_provider);
+            Shell.MarkScales = [FakeMarkScaleService.Starter()];
         }
 
         public FakeNewQuizDefaultsStore Store { get; }
+
+        public FakeMarkScaleService MarkScales { get; }
 
         public MainViewModel Shell { get; }
 

@@ -35,7 +35,7 @@ public sealed class QuizVariantSqliteTests
             await db.Database.EnsureCreatedAsync();
             var images = new EfQuizImageRepository(db);
             var quizzes = new EfQuizRepository(db);
-            var service = new QuizService(quizzes, images, new FakeNewQuizDefaultsStore(), time);
+            var service = new QuizService(quizzes, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
 
             var image = QuizImage.Create(TestImages.TinyPng, time.UtcNow);
             await images.AddIfMissing(image);
@@ -92,7 +92,7 @@ public sealed class QuizVariantSqliteTests
         {
             var images = new EfQuizImageRepository(db);
             var quizzes = new EfQuizRepository(db);
-            var service = new QuizService(quizzes, images, new FakeNewQuizDefaultsStore(), time);
+            var service = new QuizService(quizzes, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
             var source = await service.GetById(sourceId);
             var library = await service.ListLibrary();
             var titles = library
@@ -147,7 +147,7 @@ public sealed class QuizVariantSqliteTests
 
         await using (var db = new SqliteQuizDbContext(options))
         {
-            var service = new QuizService(new EfQuizRepository(db), new EfQuizImageRepository(db), new FakeNewQuizDefaultsStore(), time);
+            var service = new QuizService(new EfQuizRepository(db), new EfQuizImageRepository(db), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
             var loaded = await service.GetById(variantId);
             var source = await service.GetById(sourceId);
 

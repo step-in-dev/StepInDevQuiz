@@ -22,7 +22,7 @@ internal sealed class SqliteConnectionPragmaInterceptor : DbConnectionIntercepto
     private static void ApplyPragmas(DbConnection connection)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;";
+        command.CommandText = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;";
         command.ExecuteNonQuery();
     }
 }

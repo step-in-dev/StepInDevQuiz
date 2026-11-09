@@ -48,10 +48,33 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     public string TabHeader =>
         Attempts.Count > 0 ? $"Результаты ({Attempts.Count})" : "Результаты";
 
-    public bool ShowMarkColumn => _shell.MarkScale.Enabled;
+    public bool ShowMarkColumn
+    {
+        get
+        {
+            var editor = _selectedEditor();
+            if (editor is null || editor.Mode != Domain.Quizzes.QuizMode.Control)
+            {
+                return false;
+            }
+
+            return ResolveSelectedMarkScale() is not null;
+        }
+    }
+
+    private MarkScaleContent? ResolveSelectedMarkScale()
+    {
+        var editor = _selectedEditor();
+        if (editor?.MarkScaleId is not Guid scaleId)
+        {
+            return null;
+        }
+
+        return _shell.MarkScales.FirstOrDefault(scale => scale.Id == scaleId);
+    }
 
     /// <summary>
-    /// Re-evaluate mark column visibility and row mark text after app mark-scale prefs change.
+    /// Re-evaluate mark column visibility and row mark text after quiz or library scale changes.
     /// </summary>
     public void NotifyMarkScaleChanged()
     {
@@ -90,6 +113,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             }
         }
 
+        NotifyMarkScaleChanged();
         _ = SyncFromEditorAsync(_lifetime.Token);
     }
 
@@ -426,7 +450,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 var row = new QuizAttemptRowViewModel(
                     summary,
                     LoadAttemptDetailAsync,
-                    () => _shell.MarkScale);
+                    ResolveSelectedMarkScale);
                 if (expanded.Contains(row.Id) && row.CanExpand)
                 {
                     row.IsExpanded = true;

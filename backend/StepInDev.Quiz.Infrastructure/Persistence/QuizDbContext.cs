@@ -15,6 +15,8 @@ public class QuizDbContext : DbContext
 
     public DbSet<QuizFolder> QuizFolders => Set<QuizFolder>();
 
+    public DbSet<MarkScale> MarkScales => Set<MarkScale>();
+
     public DbSet<Question> Questions => Set<Question>();
 
     public DbSet<Choice> Choices => Set<Choice>();

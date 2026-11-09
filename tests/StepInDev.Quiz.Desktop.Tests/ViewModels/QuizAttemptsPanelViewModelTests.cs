@@ -162,8 +162,9 @@ public sealed class QuizAttemptsPanelViewModelTests
     [Test]
     public void MarkText_UsesMarkScaleFromCallback()
     {
-        var scale = new MarkScalePreferences(
-            Enabled: true,
+        var scale = new MarkScaleContent(
+            Guid.NewGuid(),
+            "Тест",
             [
                 new MarkScaleBand(0, "2"),
                 new MarkScaleBand(75, "5")
@@ -184,9 +185,8 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public void MarkText_WhenScaleDisabled_ShowsEmDash()
+    public void MarkText_WhenScaleMissing_ShowsEmDash()
     {
-        var scale = MarkScalePreferences.Empty with { Enabled = false };
         var row = new QuizAttemptRowViewModel(
             new QuizAttemptSummary(
                 Guid.NewGuid(),
@@ -196,7 +196,7 @@ public sealed class QuizAttemptsPanelViewModelTests
                 QuizContentFixtures.CreatedAt.AddMinutes(5),
                 Correct: 9,
                 Total: 12),
-            markScale: () => scale);
+            markScale: () => null);
 
         Assert.That(row.MarkText, Is.EqualTo("—"));
     }
@@ -210,29 +210,38 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public void ShowMarkColumn_FollowsShellMarkScaleEnabled()
+    public void ShowMarkColumn_RequiresControlModeAndAssignedScale()
     {
-        var shell = new MainViewModel();
-        shell.ApplyMarkScalePreferences(MarkScalePreferences.Empty with { Enabled = false });
-        using var panel = new QuizAttemptsPanelViewModel(shell, () => null);
-
-        Assert.That(panel.ShowMarkColumn, Is.False);
-
-        shell.ApplyMarkScalePreferences(MarkScalePreferences.Empty);
-        panel.NotifyMarkScaleChanged();
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = FakeMarkScaleService.Starter().Id
+            });
+        host.Shell.MarkScales = [FakeMarkScaleService.Starter()];
+        var panel = host.Workspace.AttemptsPanel;
 
         Assert.That(panel.ShowMarkColumn, Is.True);
+
+        host.Editor.Mode = QuizMode.Practice;
+        Assert.That(panel.ShowMarkColumn, Is.False);
+
+        host.Editor.Mode = QuizMode.Control;
+        host.Editor.MarkScaleId = null;
+        Assert.That(panel.ShowMarkColumn, Is.False);
     }
 
     [Test]
     public void NotifyMarkScaleChanged_RefreshesRowMarkText()
     {
-        var scale = new MarkScalePreferences(
-            Enabled: true,
-            [new MarkScaleBand(0, "A")]);
-        var shell = new MainViewModel();
-        shell.ApplyMarkScalePreferences(scale);
-        using var panel = new QuizAttemptsPanelViewModel(shell, () => null);
+        MarkScaleContent? current = new(
+            Guid.NewGuid(),
+            "A",
+            [
+                new MarkScaleBand(0, "A"),
+                new MarkScaleBand(90, "B")
+            ]);
+        using var panel = new QuizAttemptsPanelViewModel(new MainViewModel(), () => null);
         var row = new QuizAttemptRowViewModel(
             new QuizAttemptSummary(
                 Guid.NewGuid(),
@@ -241,20 +250,24 @@ public sealed class QuizAttemptsPanelViewModelTests
                 QuizContentFixtures.CreatedAt,
                 QuizContentFixtures.CreatedAt.AddMinutes(5),
                 Correct: 1,
-                Total: 1),
-            markScale: () => shell.MarkScale);
+                Total: 2),
+            markScale: () => current);
         panel.Attempts.Add(row);
 
+        Assert.That(row.Percentage, Is.EqualTo(50));
         Assert.That(row.MarkText, Is.EqualTo("A"));
 
-        shell.ApplyMarkScalePreferences(new MarkScalePreferences(
-            Enabled: true,
-            [new MarkScaleBand(0, "B")]));
-        // ApplyMarkScalePreferences only notifies when CurrentPage is workspace;
-        // call the panel hook directly like the workspace path would.
+        current = current with
+        {
+            Bands =
+            [
+                new MarkScaleBand(0, "X"),
+                new MarkScaleBand(90, "Y")
+            ]
+        };
         panel.NotifyMarkScaleChanged();
 
-        Assert.That(row.MarkText, Is.EqualTo("B"));
+        Assert.That(row.MarkText, Is.EqualTo("X"));
     }
 
     [Test]

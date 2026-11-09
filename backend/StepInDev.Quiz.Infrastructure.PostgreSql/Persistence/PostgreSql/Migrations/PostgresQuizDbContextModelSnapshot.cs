@@ -106,6 +106,44 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.ToTable("Choices", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.MarkScale", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Bands")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("BandsJson");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsDefaultForNewQuizzes")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("NameNormalized")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameNormalized")
+                        .IsUnique();
+
+                    b.ToTable("MarkScales", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Quizzes.Question", b =>
                 {
                     b.Property<Guid>("Id")
@@ -164,6 +202,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("MarkScaleId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("text");
@@ -184,6 +225,8 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                         .IsUnique();
 
                     b.HasIndex("FolderId");
+
+                    b.HasIndex("MarkScaleId");
 
                     b.ToTable("Quizzes", (string)null);
                 });
@@ -278,6 +321,11 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.QuizFolder", null)
                         .WithMany()
                         .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.MarkScale", null)
+                        .WithMany()
+                        .HasForeignKey("MarkScaleId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

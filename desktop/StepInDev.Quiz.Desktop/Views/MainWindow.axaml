@@ -30,7 +30,7 @@
                               Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
                     <MenuItem Header="Настройки для новых тестов…"
                               Command="{Binding ShowNewQuizSettingsCommand}" />
-                    <MenuItem Header="Шкала отметок…"
+                    <MenuItem Header="Шкалы отметок…"
                               Command="{Binding ShowMarkScaleSettingsCommand}" />
                     <MenuItem Header="Настроить брандмауэр Windows…"
                               Command="{Binding ConfigureFirewallCommand}"

@@ -14,6 +14,7 @@ internal sealed class EditorTestHost : IDisposable
         Folders = new FakeQuizFolderService();
         UiPreferences = new FakeUiPreferencesStore();
         Images = new FakeQuizImageService();
+        MarkScales = new FakeMarkScaleService(FakeMarkScaleService.Starter());
         var content = seed ?? QuizContentFixtures.SingleChoiceQuiz();
         QuizService.Seed(content);
         Seed = content;
@@ -23,10 +24,12 @@ internal sealed class EditorTestHost : IDisposable
         services.AddScoped<IQuizFolderService>(_ => Folders);
         services.AddScoped<IQuizImageService>(_ => Images);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
+        services.AddSingleton<IMarkScaleService>(_ => MarkScales);
         _provider = services.BuildServiceProvider();
 
         Shell = new MainViewModel();
         Shell.AttachServicesForTests(_provider);
+        Shell.MarkScales = [FakeMarkScaleService.Starter()];
         Notifier = new RecordingUserNotifier();
         Shell.Notifier = Notifier;
 
@@ -42,6 +45,8 @@ internal sealed class EditorTestHost : IDisposable
     public FakeQuizImageService Images { get; }
 
     public FakeUiPreferencesStore UiPreferences { get; }
+
+    public FakeMarkScaleService MarkScales { get; }
 
     public QuizContent Seed { get; }
 

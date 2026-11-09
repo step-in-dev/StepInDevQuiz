@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Persistence;
@@ -30,12 +33,19 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
         builder.Property(quiz => quiz.UpdatedAt).IsRequired();
         builder.Property(quiz => quiz.Mode).HasConversion<string>().IsRequired();
         builder.Property(quiz => quiz.TimeLimitMinutes).IsRequired();
+        builder.Property(quiz => quiz.MarkScaleId);
         builder.HasIndex(quiz => quiz.Code).IsUnique();
         builder.HasIndex(quiz => quiz.FolderId);
+        builder.HasIndex(quiz => quiz.MarkScaleId);
 
         builder.HasOne<QuizFolder>()
             .WithMany()
             .HasForeignKey(quiz => quiz.FolderId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne<MarkScale>()
+            .WithMany()
+            .HasForeignKey(quiz => quiz.MarkScaleId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(quiz => quiz.Questions)
@@ -108,5 +118,85 @@ public sealed class ChoiceConfiguration : IEntityTypeConfiguration<Choice>
         builder.Property(choice => choice.IsCorrect).IsRequired();
         builder.Property(choice => choice.Order).IsRequired();
         builder.HasIndex("QuestionId", nameof(Choice.Order));
+    }
+}
+
+public sealed class MarkScaleConfiguration : IEntityTypeConfiguration<MarkScale>
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public void Configure(EntityTypeBuilder<MarkScale> builder)
+    {
+        builder.ToTable("MarkScales");
+        builder.HasKey(scale => scale.Id);
+        builder.Property(scale => scale.Name).IsRequired().HasMaxLength(MarkScale.NameMaxLength);
+        builder.Property(scale => scale.NameNormalized).IsRequired().HasMaxLength(MarkScale.NameMaxLength);
+        builder.HasIndex(scale => scale.NameNormalized).IsUnique();
+        builder.Property(scale => scale.IsDefaultForNewQuizzes).IsRequired();
+        builder.Property(scale => scale.CreatedAt).IsRequired();
+        builder.Property(scale => scale.UpdatedAt).IsRequired();
+
+        var converter = new ValueConverter<IReadOnlyList<MarkScaleBand>, string>(
+            bands => JsonSerializer.Serialize(bands, JsonOptions),
+            json => DeserializeBands(json));
+
+        var comparer = new ValueComparer<IReadOnlyList<MarkScaleBand>>(
+            (left, right) => BandsEqual(left, right),
+            bands => BandsHash(bands),
+            bands => bands.Select(band => new MarkScaleBand(band.FromPercentInclusive, band.Label)).ToArray());
+
+        builder.Property(scale => scale.Bands)
+            .HasColumnName("BandsJson")
+            .HasConversion(converter)
+            .Metadata.SetValueComparer(comparer);
+
+        builder.Property(scale => scale.Bands).IsRequired();
+    }
+
+    private static List<MarkScaleBand> DeserializeBands(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        return JsonSerializer.Deserialize<List<MarkScaleBand>>(json, JsonOptions) ?? [];
+    }
+
+    private static bool BandsEqual(IReadOnlyList<MarkScaleBand>? left, IReadOnlyList<MarkScaleBand>? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || right is null || left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (left[i] != right[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static int BandsHash(IReadOnlyList<MarkScaleBand> bands)
+    {
+        var hash = new HashCode();
+        foreach (var band in bands)
+        {
+            hash.Add(band);
+        }
+
+        return hash.ToHashCode();
     }
 }

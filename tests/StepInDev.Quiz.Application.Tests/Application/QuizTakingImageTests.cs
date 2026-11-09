@@ -49,7 +49,7 @@ public sealed class QuizTakingImageTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var images = new FakeQuizImageRepository();
-        var quizService = new QuizService(repository, images, new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(repository, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var imageService = new QuizImageService(images, time);
         var stored = await imageService.Store(TestImages.TinyPng);
         var taking = new QuizTakingService(
@@ -90,7 +90,7 @@ public sealed class QuizTakingImageTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var images = new FakeQuizImageRepository();
-        var quizService = new QuizService(repository, images, new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(repository, images, new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var imageService = new QuizImageService(images, time);
         var stored = await imageService.Store(TestImages.TinyPng);
         var attemptService = new QuizAttemptService(

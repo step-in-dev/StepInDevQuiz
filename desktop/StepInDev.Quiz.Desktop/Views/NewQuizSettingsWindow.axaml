@@ -44,6 +44,22 @@
             <TextBlock Text="мин"
                        VerticalAlignment="Center" />
         </StackPanel>
+        <StackPanel Spacing="6"
+                    Margin="24,0,0,0"
+                    IsEnabled="{Binding IsMarkScaleEnabled}">
+            <TextBlock Text="Шкала отметок"
+                       VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding ScaleChoices}"
+                      SelectedItem="{Binding SelectedScale}"
+                      MinWidth="220"
+                      HorizontalAlignment="Left">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
         <TextBlock Text="{Binding Status}"
                    TextWrapping="Wrap" />
         <StackPanel Orientation="Horizontal"

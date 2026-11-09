@@ -27,7 +27,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
 
         var id = await service.Create();
         var list = await service.List();
@@ -48,7 +48,7 @@ public sealed class QuizServiceTests
         var service = new QuizService(
             new FakeQuizRepository(),
             new FakeQuizImageRepository(),
-            defaults,
+            new FakeMarkScaleRepository(), defaults,
             time);
 
         var content = await service.GetById(await service.Create());
@@ -62,7 +62,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         time.UtcNow = time.UtcNow.AddMinutes(10);
 
@@ -79,7 +79,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var correctId = Guid.NewGuid();
@@ -123,7 +123,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstCorrectId = Guid.NewGuid();
@@ -164,7 +164,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var content = new QuizContent(
@@ -196,7 +196,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
@@ -236,7 +236,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var questionId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
@@ -278,7 +278,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var content = new QuizContent(
             id,
@@ -308,7 +308,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
         var orderId = Guid.NewGuid();
         var matchingId = Guid.NewGuid();
@@ -353,7 +353,7 @@ public sealed class QuizServiceTests
     public async Task Delete_RemovesQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
-        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var id = await service.Create();
 
         await service.Delete(id);
@@ -365,7 +365,7 @@ public sealed class QuizServiceTests
     [Test]
     public void Delete_MissingId_Throws()
     {
-        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.Delete(missingId));
@@ -376,7 +376,7 @@ public sealed class QuizServiceTests
     [Test]
     public void GetById_MissingId_Throws()
     {
-        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => service.GetById(missingId));
@@ -387,7 +387,7 @@ public sealed class QuizServiceTests
     [Test]
     public void Save_MissingId_Throws()
     {
-        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
         var content = new QuizContent(missingId, "Gone", "AAAA2B", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, []);
 
@@ -401,7 +401,7 @@ public sealed class QuizServiceTests
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
-        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
 
         var olderId = await service.Create();
         time.UtcNow = time.UtcNow.AddHours(1);
@@ -418,7 +418,7 @@ public sealed class QuizServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
-        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var folderId = await folders.Create("Algebra");
 
         var quizId = await quizService.Create(folderId);
@@ -435,7 +435,7 @@ public sealed class QuizServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var folders = new QuizFolderService(repository, time);
-        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var folderId = await folders.Create("Geometry");
         var quizId = await quizService.Create();
 
@@ -453,7 +453,7 @@ public sealed class QuizServiceTests
     [Test]
     public void Create_MissingFolder_Throws()
     {
-        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
+        var service = new QuizService(new FakeQuizRepository(), new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), new StubTimeProvider(DateTimeOffset.UtcNow));
         var missingId = Guid.NewGuid();
 
         var ex = Assert.ThrowsAsync<QuizFolderNotFoundException>(() => service.Create(missingId));

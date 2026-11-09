@@ -26,17 +26,20 @@ public sealed class QuizPackageService : IQuizPackageService
 
     private readonly IQuizRepository _repository;
     private readonly IQuizImageRepository _images;
+    private readonly IMarkScaleRepository _markScales;
     private readonly INewQuizDefaultsStore _newQuizDefaults;
     private readonly TimeProvider _timeProvider;
 
     public QuizPackageService(
         IQuizRepository repository,
         IQuizImageRepository images,
+        IMarkScaleRepository markScales,
         INewQuizDefaultsStore newQuizDefaults,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _images = images;
+        _markScales = markScales;
         _newQuizDefaults = newQuizDefaults;
         _timeProvider = timeProvider;
     }
@@ -176,6 +179,7 @@ public sealed class QuizPackageService : IQuizPackageService
         }
 
         var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
+        var markScaleId = await _markScales.GetDefaultId(cancellationToken);
         var importedQuizIds = new List<Guid>(indexes.Count);
         foreach (var index in indexes)
         {
@@ -192,7 +196,8 @@ public sealed class QuizPackageService : IQuizPackageService
                 _timeProvider,
                 folderId,
                 defaults.Mode,
-                defaults.TimeLimitMinutes);
+                defaults.TimeLimitMinutes,
+                markScaleId);
             quiz.ReplaceContent(
                 entry.Title ?? string.Empty,
                 questions,

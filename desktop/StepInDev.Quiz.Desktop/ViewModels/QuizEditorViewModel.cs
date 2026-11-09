@@ -45,6 +45,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         Mode = content.Mode;
         TimeLimitMinutes = content.TimeLimitMinutes;
         _committedTimeLimitMinutes = TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
+        MarkScaleId = content.MarkScaleId;
+        RebuildMarkScaleChoiceOptions();
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
         _workspace.PropertyChanged += OnWorkspacePropertyChanged;
@@ -92,12 +94,21 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ModeTooltip))]
     [NotifyPropertyChangedFor(nameof(TimeLimitText))]
     [NotifyPropertyChangedFor(nameof(TimeLimitTooltip))]
+    [NotifyPropertyChangedFor(nameof(MarkScaleText))]
+    [NotifyPropertyChangedFor(nameof(MarkScaleTooltip))]
+    [NotifyPropertyChangedFor(nameof(IsNoMarkScale))]
     public partial QuizMode Mode { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TimeLimitText))]
     [NotifyPropertyChangedFor(nameof(TimeLimitTooltip))]
     public partial decimal? TimeLimitMinutes { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MarkScaleText))]
+    [NotifyPropertyChangedFor(nameof(MarkScaleTooltip))]
+    [NotifyPropertyChangedFor(nameof(IsNoMarkScale))]
+    public partial Guid? MarkScaleId { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
@@ -151,6 +162,41 @@ public partial class QuizEditorViewModel : ViewModelBase
     public string TimeLimitTooltip =>
         $"Время на тест: {NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 
+    public string MarkScaleText
+    {
+        get
+        {
+            if (MarkScaleId is not Guid id)
+            {
+                return "Без шкалы";
+            }
+
+            var scale = _shell.MarkScales.FirstOrDefault(item => item.Id == id);
+            return scale?.Name ?? "Без шкалы";
+        }
+    }
+
+    public string MarkScaleTooltip => $"Шкала отметок: {MarkScaleText}";
+
+    public bool IsNoMarkScale =>
+        MarkScaleId is null || _shell.MarkScales.All(scale => scale.Id != MarkScaleId);
+
+    public IReadOnlyList<MarkScaleContent> MarkScaleOptions => _shell.MarkScales;
+
+    public IReadOnlyList<MarkScaleChoiceOption> MarkScaleChoiceOptions { get; private set; } = [];
+
+    private void RebuildMarkScaleChoiceOptions()
+    {
+        var options = new MarkScaleChoiceOption[_shell.MarkScales.Count];
+        for (var i = 0; i < _shell.MarkScales.Count; i++)
+        {
+            var scale = _shell.MarkScales[i];
+            options[i] = new MarkScaleChoiceOption(scale.Id, scale.Name, MarkScaleId == scale.Id);
+        }
+
+        MarkScaleChoiceOptions = options;
+    }
+
     public ObservableCollection<QuestionEditorViewModel> Questions { get; } = [];
 
     public event EventHandler? TitleChanged;
@@ -167,7 +213,11 @@ public partial class QuizEditorViewModel : ViewModelBase
         NotifyEdited();
     }
 
-    partial void OnModeChanged(QuizMode value) => NotifyEdited();
+    partial void OnModeChanged(QuizMode value)
+    {
+        NotifyEdited();
+        _workspace.AttemptsPanel.NotifyMarkScaleChanged();
+    }
 
     partial void OnTimeLimitMinutesChanged(decimal? value)
     {
@@ -186,10 +236,70 @@ public partial class QuizEditorViewModel : ViewModelBase
         NotifyEdited();
     }
 
+    partial void OnMarkScaleIdChanged(Guid? value)
+    {
+        RebuildMarkScaleChoiceOptions();
+        OnPropertyChanged(nameof(MarkScaleChoiceOptions));
+        NotifyEdited();
+        _workspace.AttemptsPanel.NotifyMarkScaleChanged();
+    }
+
     [RelayCommand]
     private void SetMode(QuizMode mode)
     {
         Mode = mode;
+    }
+
+    [RelayCommand]
+    private void SetMarkScale(Guid? markScaleId)
+    {
+        MarkScaleId = markScaleId;
+    }
+
+    [RelayCommand]
+    private async Task ConfigureMarkScalesAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        await _shell.ShowMarkScaleSettingsAsync(owner);
+        NotifyMarkScalePresentationChanged();
+    }
+
+    /// <summary>
+    /// After the scale library reloads, clear a deleted selection without marking the quiz dirty.
+    /// </summary>
+    public void SyncMarkScaleAfterLibraryReload(IReadOnlyList<MarkScaleContent> scales)
+    {
+        ArgumentNullException.ThrowIfNull(scales);
+
+        if (MarkScaleId is Guid id && scales.All(scale => scale.Id != id))
+        {
+            _suppressEditNotifications = true;
+            try
+            {
+                MarkScaleId = null;
+            }
+            finally
+            {
+                _suppressEditNotifications = false;
+            }
+        }
+
+        NotifyMarkScalePresentationChanged();
+    }
+
+    private void NotifyMarkScalePresentationChanged()
+    {
+        RebuildMarkScaleChoiceOptions();
+        OnPropertyChanged(nameof(MarkScaleOptions));
+        OnPropertyChanged(nameof(MarkScaleChoiceOptions));
+        OnPropertyChanged(nameof(MarkScaleText));
+        OnPropertyChanged(nameof(MarkScaleTooltip));
+        OnPropertyChanged(nameof(IsNoMarkScale));
     }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -696,7 +806,8 @@ public partial class QuizEditorViewModel : ViewModelBase
             _updatedAt,
             Questions.Select(question => question.ToContent()).ToList(),
             Mode,
-            NormalizeTimeLimitMinutes(TimeLimitMinutes));
+            NormalizeTimeLimitMinutes(TimeLimitMinutes),
+            IsNoMarkScale ? null : MarkScaleId);
     }
 
     private static int NormalizeTimeLimitMinutes(decimal? minutes)

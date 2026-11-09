@@ -16,7 +16,8 @@ public sealed record QuizContent(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<QuestionContent> Questions,
     QuizMode Mode = QuizMode.Control,
-    int TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes);
+    int TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
+    Guid? MarkScaleId = null);
 
 public sealed record QuestionContent(
     Guid Id,

@@ -20,10 +20,12 @@ internal sealed class EditorTestHost : IDisposable
         services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
         services.AddScoped<IQuizImageService>(_ => new FakeQuizImageService());
         services.AddScoped<IGenerationPreferencesStore>(_ => new StubGenerationPreferencesStore());
+        services.AddSingleton<IMarkScaleService>(_ => new FakeMarkScaleService(FakeMarkScaleService.Starter()));
         _provider = services.BuildServiceProvider();
 
         Shell = new MainViewModel();
         Shell.AttachServicesForTests(_provider);
+        Shell.MarkScales = [FakeMarkScaleService.Starter()];
         Notifier = new RecordingUserNotifier();
         Shell.Notifier = Notifier;
 

@@ -7,17 +7,20 @@ public sealed class QuizService : IQuizService
 {
     private readonly IQuizRepository _repository;
     private readonly IQuizImageRepository _images;
+    private readonly IMarkScaleRepository _markScales;
     private readonly INewQuizDefaultsStore _newQuizDefaults;
     private readonly TimeProvider _timeProvider;
 
     public QuizService(
         IQuizRepository repository,
         IQuizImageRepository images,
+        IMarkScaleRepository markScales,
         INewQuizDefaultsStore newQuizDefaults,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _images = images;
+        _markScales = markScales;
         _newQuizDefaults = newQuizDefaults;
         _timeProvider = timeProvider;
     }
@@ -31,11 +34,13 @@ public sealed class QuizService : IQuizService
         }
 
         var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
+        var markScaleId = await _markScales.GetDefaultId(cancellationToken);
         var quiz = Domain.Quizzes.Quiz.Create(
             _timeProvider,
             folderId,
             defaults.Mode,
-            defaults.TimeLimitMinutes);
+            defaults.TimeLimitMinutes,
+            markScaleId);
         await _repository.Add(quiz, cancellationToken);
         return quiz.Id;
     }
@@ -49,9 +54,15 @@ public sealed class QuizService : IQuizService
 
         await EnsureImagesExist(content.Questions, cancellationToken);
 
+        var markScaleId = content.MarkScaleId;
+        if (markScaleId is Guid scaleId && !await _markScales.Exists(scaleId, cancellationToken))
+        {
+            markScaleId = null;
+        }
+
         var now = _timeProvider.GetUtcNow();
         quiz.ReplaceContent(content.Title, ToQuestions(content.Questions), now);
-        quiz.SetTakingSettings(content.Mode, content.TimeLimitMinutes, now);
+        quiz.SetTakingSettings(content.Mode, content.TimeLimitMinutes, markScaleId, now);
         await _repository.SaveChanges(cancellationToken);
     }
 
@@ -150,7 +161,8 @@ public sealed class QuizService : IQuizService
             quiz.UpdatedAt,
             quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionContent).ToList(),
             quiz.Mode,
-            quiz.TimeLimitMinutes);
+            quiz.TimeLimitMinutes,
+            quiz.MarkScaleId);
     }
 
     private static QuestionContent ToQuestionContent(Question question)

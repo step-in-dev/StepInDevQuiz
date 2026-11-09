@@ -17,14 +17,14 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     };
 
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? _loadDetail;
-    private readonly Func<MarkScalePreferences>? _markScale;
+    private readonly Func<MarkScaleContent?>? _markScale;
     private int _detailLoadGeneration;
     private bool _detailLoaded;
 
     public QuizAttemptRowViewModel(
         QuizAttemptSummary summary,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? loadDetail = null,
-        Func<MarkScalePreferences>? markScale = null)
+        Func<MarkScaleContent?>? markScale = null)
     {
         ArgumentNullException.ThrowIfNull(summary);
         Id = summary.Id;
@@ -116,7 +116,13 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
                 return "—";
             }
 
-            return MarkScale.Resolve(pct, _markScale()) ?? "—";
+            var scale = _markScale();
+            if (scale is null)
+            {
+                return "—";
+            }
+
+            return scale.Resolve(pct) ?? "—";
         }
     }
 

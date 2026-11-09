@@ -642,4 +642,66 @@ public sealed class QuizEditorViewModelTests
             Throws.TypeOf<QuizSaveException>());
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен", "Диск недоступен"]));
     }
+
+    [Test]
+    public void MarkScale_BadgeTextAndChoices_FollowLibraryAndSelection()
+    {
+        var starter = FakeMarkScaleService.Starter();
+        var other = new MarkScaleContent(
+            Guid.NewGuid(),
+            "Пятибалльная",
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(40, "3"),
+                new MarkScaleBand(60, "4"),
+                new MarkScaleBand(80, "5")
+            ]);
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = starter.Id
+            });
+        host.Shell.MarkScales = [starter, other];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Десятибалльная"));
+        Assert.That(host.Editor.IsNoMarkScale, Is.False);
+        Assert.That(host.Editor.MarkScaleChoiceOptions, Has.Count.EqualTo(2));
+        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == starter.Id).IsChecked, Is.True);
+        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == other.Id).IsChecked, Is.False);
+
+        host.Editor.SetMarkScaleCommand.Execute(other.Id);
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Пятибалльная"));
+        Assert.That(host.Editor.IsDirty, Is.True);
+        Assert.That(host.Editor.MarkScaleChoiceOptions.Single(item => item.Id == other.Id).IsChecked, Is.True);
+
+        host.Editor.SetMarkScaleCommand.Execute(null);
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Без шкалы"));
+        Assert.That(host.Editor.IsNoMarkScale, Is.True);
+    }
+
+    [Test]
+    public void SyncMarkScaleAfterLibraryReload_ClearsDeletedSelectionWithoutDirty()
+    {
+        var starter = FakeMarkScaleService.Starter();
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = starter.Id
+            });
+        host.Shell.MarkScales = [starter];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+        Assert.That(host.Editor.IsDirty, Is.False);
+
+        host.Shell.MarkScales = [];
+        host.Editor.SyncMarkScaleAfterLibraryReload([]);
+
+        Assert.That(host.Editor.MarkScaleId, Is.Null);
+        Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Без шкалы"));
+        Assert.That(host.Editor.IsNoMarkScale, Is.True);
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.MarkScaleChoiceOptions, Is.Empty);
+    }
 }
