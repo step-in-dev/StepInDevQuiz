@@ -304,8 +304,7 @@
                                         <DataTemplate x:DataType="vm:MarkScaleChoiceOption">
                                             <Button Classes="mark-scale-choice"
                                                     Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
-                                                    CommandParameter="{Binding Id}"
-                                                    ToolTip.Tip="{Binding Name}">
+                                                    CommandParameter="{Binding Id}">
                                                 <Grid ColumnDefinitions="18,*"
                                                       ColumnSpacing="8">
                                                     <PathIcon Data="{StaticResource CheckmarkIcon}"
@@ -317,7 +316,8 @@
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding Name}"
                                                                TextTrimming="CharacterEllipsis"
-                                                               VerticalAlignment="Center" />
+                                                               VerticalAlignment="Center"
+                                                               controls:TrimmedToolTipAssist.IsEnabled="True" />
                                                 </Grid>
                                             </Button>
                                         </DataTemplate>
