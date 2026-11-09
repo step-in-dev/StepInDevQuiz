@@ -88,6 +88,28 @@
     "expectedCorrect": true
   },
   {
+    "name": "open-text-sharp-s-vs-ss",
+    "question": {
+      "id": "q6b",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "ß"
+    },
+    "answer": "ss",
+    "expectedCorrect": false
+  },
+  {
+    "name": "open-text-fi-ligature-vs-fi",
+    "question": {
+      "id": "q6c",
+      "type": "open-text",
+      "points": 1,
+      "acceptedAnswer": "ﬁ"
+    },
+    "answer": "fi",
+    "expectedCorrect": false
+  },
+  {
     "name": "order-correct",
     "question": {
       "id": "q7",

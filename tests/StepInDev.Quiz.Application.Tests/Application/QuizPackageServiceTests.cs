@@ -182,6 +182,49 @@ public sealed class QuizPackageServiceTests
         Assert.That(loaded.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
+    [Test]
+    public async Task Import_AppliesNewQuizDefaults()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var json =
+            """
+            {
+              "format": "stepindev.quiz.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00+00:00",
+              "folders": [],
+              "quizzes": [
+                {
+                  "folderName": null,
+                  "title": "Импорт",
+                  "questions": [
+                    {
+                      "prompt": "2 + 2?",
+                      "type": "SingleChoice",
+                      "acceptedAnswer": "",
+                      "choices": [
+                        { "text": "4", "isCorrect": true },
+                        { "text": "5", "isCorrect": false }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+        var repository = new FakeQuizRepository();
+        var defaults = new FakeNewQuizDefaultsStore(new NewQuizDefaults(QuizMode.Practice, 18));
+        var service = new QuizPackageService(repository, new FakeQuizImageRepository(), defaults, time);
+        await using var stream = new MemoryStream(ZipRawJson(json));
+        var document = service.Read(stream);
+        var imported = await service.Import(document, SelectAll(document));
+
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), defaults, time);
+        var loaded = await quizService.GetById(imported.QuizIds[0]);
+        Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(18));
+    }
+
     [TestCase(0)]
     [TestCase(6)]
     [TestCase(-1)]

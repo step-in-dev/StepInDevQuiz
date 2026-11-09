@@ -182,6 +182,18 @@ describe('parseTestDocument', () => {
     expect(parseTestDocument(sample).practice).toBeUndefined();
   });
 
+  it('rejects practice with timeLimitMinutes', () => {
+    expect(() => parseTestDocument({ ...sample, practice: true, timeLimitMinutes: 10 })).toThrow(
+      /практики.*ограничение времени/i,
+    );
+  });
+
+  it('rejects practice with forwardOnly', () => {
+    expect(() => parseTestDocument({ ...sample, practice: true, forwardOnly: true })).toThrow(
+      /практики.*возврат/i,
+    );
+  });
+
   it('rejects answerKey without practice', () => {
     expect(() =>
       parseTestDocument({

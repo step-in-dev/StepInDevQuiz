@@ -18,8 +18,7 @@ public sealed class FileAppSettingsStore :
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() }
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private static readonly ConcurrentDictionary<string, object> PathGates = new(StringComparer.Ordinal);
@@ -274,7 +273,7 @@ public sealed class FileAppSettingsStore :
             return NewQuizDefaults.Empty;
         }
 
-        var mode = stored.Mode is QuizMode parsed && Enum.IsDefined(parsed)
+        var mode = Enum.TryParse(stored.Mode, ignoreCase: true, out QuizMode parsed) && Enum.IsDefined(parsed)
             ? parsed
             : QuizMode.Control;
         return new NewQuizDefaults(
@@ -287,7 +286,7 @@ public sealed class FileAppSettingsStore :
         var document = ReadDocument();
         document.NewQuiz = new StoredNewQuizDefaults
         {
-            Mode = defaults.Mode,
+            Mode = defaults.Mode.ToString(),
             TimeLimitMinutes = defaults.TimeLimitMinutes
         };
         WriteDocument(document);
@@ -435,7 +434,7 @@ public sealed class FileAppSettingsStore :
 
     private sealed class StoredNewQuizDefaults
     {
-        public QuizMode? Mode { get; set; }
+        public string? Mode { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
     }

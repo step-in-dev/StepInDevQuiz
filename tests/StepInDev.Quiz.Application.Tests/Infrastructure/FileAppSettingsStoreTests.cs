@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -894,6 +895,66 @@ public sealed class FileAppSettingsStoreTests
             var loaded = await newQuiz.Load();
 
             Assert.That(loaded, Is.EqualTo(NewQuizDefaults.Empty));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_UnknownModeString_FallsBackToControl()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "newQuiz": {
+                "mode": "Exam",
+                "timeLimitMinutes": 15
+              }
+            }
+            """);
+        INewQuizDefaultsStore newQuiz = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await newQuiz.Load();
+
+            Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Control));
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Save_NewQuizDefaults_WritesModeAsStringWithoutStringifyingGenerationEnums()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+
+        try
+        {
+            await store.Save(new GenerationPreferences(
+                "/lessons",
+                QuizGenerationDifficulty.Challenge,
+                QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
+                8,
+                true));
+            await store.Save(new NewQuizDefaults(QuizMode.Practice, 20));
+
+            var json = await File.ReadAllTextAsync(path);
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+
+            Assert.That(root.GetProperty("newQuiz").GetProperty("mode").GetString(), Is.EqualTo("Practice"));
+            Assert.That(root.GetProperty("generation").GetProperty("difficulty").GetInt32(), Is.EqualTo((int)QuizGenerationDifficulty.Challenge));
+            Assert.That(
+                root.GetProperty("generation").GetProperty("questionTypes").GetInt32(),
+                Is.EqualTo((int)(QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText)));
         }
         finally
         {

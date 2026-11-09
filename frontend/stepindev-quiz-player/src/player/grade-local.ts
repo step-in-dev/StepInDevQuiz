@@ -92,12 +92,30 @@ function gradeSequence(entry: AnswerKeyEntry, answer: AnswerValue | undefined): 
   return expected.every((id, index) => answer[index] === id);
 }
 
-/** Match C# string.Equals(..., StringComparison.OrdinalIgnoreCase) for BMP text. */
+/**
+ * Match C# string.Equals(..., StringComparison.OrdinalIgnoreCase) for BMP text.
+ * Uses simple per-code-unit case mapping so «ß»≠«ss» and ligatures stay unequal.
+ */
 export function equalsIgnoreCase(left: string, right: string): boolean {
   if (left.length !== right.length) {
-    // Still compare via case folding — lengths can differ after Turkish İ folding in JS,
-    // but OrdinalIgnoreCase compares UTF-16 code units after simple case mapping.
+    return false;
   }
 
-  return left.toLocaleUpperCase('en-US') === right.toLocaleUpperCase('en-US');
+  for (let index = 0; index < left.length; index++) {
+    const leftChar = left[index]!;
+    const rightChar = right[index]!;
+    if (leftChar === rightChar) {
+      continue;
+    }
+
+    const leftUpper = leftChar.toUpperCase();
+    const rightUpper = rightChar.toUpperCase();
+    const leftMapped = leftUpper.length === 1 ? leftUpper : leftChar;
+    const rightMapped = rightUpper.length === 1 ? rightUpper : rightChar;
+    if (leftMapped !== rightMapped) {
+      return false;
+    }
+  }
+
+  return true;
 }

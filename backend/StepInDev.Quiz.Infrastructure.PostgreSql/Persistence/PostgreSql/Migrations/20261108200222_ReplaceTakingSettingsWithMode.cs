@@ -23,7 +23,7 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                 SET "TimeLimitMinutes" = CASE
                     WHEN "OverrideTakingSettings" AND "TimeLimitMinutes" IS NOT NULL THEN "TimeLimitMinutes"
                     ELSE 10
-                END
+                END;
                 """);
 
             migrationBuilder.AlterColumn<int>(

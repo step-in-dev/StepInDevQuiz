@@ -206,12 +206,14 @@
                             <MenuItem Header="Практика"
                                       Command="{Binding SetModeCommand}"
                                       CommandParameter="{x:Static domain:QuizMode.Practice}"
-                                      ToggleType="CheckBox"
+                                      ToggleType="Radio"
+                                      GroupName="QuizMode"
                                       IsChecked="{Binding IsPracticeMode, Mode=OneWay}" />
                             <MenuItem Header="Контроль"
                                       Command="{Binding SetModeCommand}"
                                       CommandParameter="{x:Static domain:QuizMode.Control}"
-                                      ToggleType="CheckBox"
+                                      ToggleType="Radio"
+                                      GroupName="QuizMode"
                                       IsChecked="{Binding IsControlMode, Mode=OneWay}" />
                         </MenuFlyout>
                     </Button.Flyout>

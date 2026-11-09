@@ -41,6 +41,23 @@ public sealed class QuizServiceTests
     }
 
     [Test]
+    public async Task Create_AppliesNewQuizDefaults()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var defaults = new FakeNewQuizDefaultsStore(new NewQuizDefaults(QuizMode.Practice, 22));
+        var service = new QuizService(
+            new FakeQuizRepository(),
+            new FakeQuizImageRepository(),
+            defaults,
+            time);
+
+        var content = await service.GetById(await service.Create());
+
+        Assert.That(content.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(content.TimeLimitMinutes, Is.EqualTo(22));
+    }
+
+    [Test]
     public async Task SaveAndGet_RoundTripEmptyQuiz()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));

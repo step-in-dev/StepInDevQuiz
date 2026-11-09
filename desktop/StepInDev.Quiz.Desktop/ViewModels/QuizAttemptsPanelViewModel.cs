@@ -255,7 +255,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         bool trackingEnabled;
         try
         {
-            // Match student host/API: persisted quiz override + global prefs, not the unsaved editor draft.
+            // Match student host/API: persisted quiz mode, not the unsaved editor draft.
             var taking = await _shell.UseAttemptServiceAsync(service =>
                 service.GetTakingSettings(editor.Code, cancellationToken));
             if (IsStale(generation))

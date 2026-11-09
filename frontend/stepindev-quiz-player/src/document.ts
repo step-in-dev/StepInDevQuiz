@@ -73,6 +73,14 @@ export function parseTestDocument(value: unknown): TestDocument {
   const timeLimitMinutes = parseTimeLimitMinutes(value.timeLimitMinutes);
   const forwardOnly = parseOptionalTrueFlag(value.forwardOnly, 'forwardOnly');
   const practice = parseOptionalTrueFlag(value.practice, 'practice');
+  if (practice && timeLimitMinutes !== undefined) {
+    throw new Error('В режиме практики нельзя задавать ограничение времени.');
+  }
+
+  if (practice && forwardOnly) {
+    throw new Error('В режиме практики нельзя запрещать возврат к предыдущим вопросам.');
+  }
+
   const answerKey = parseAnswerKey(value.answerKey, questions, practice);
 
   return {

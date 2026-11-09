@@ -1038,7 +1038,6 @@ public partial class MainViewModel : ViewModelBase
         RebuildUrls();
     }
 
-
     private async Task LoadMarkScalePreferencesAsync()
     {
         var preferences = await UseMarkScalePreferencesStoreAsync(store => store.Load());

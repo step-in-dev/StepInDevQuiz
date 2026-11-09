@@ -713,6 +713,42 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task PracticeMode_AllowsRepeatedGradingWithoutPersisting()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Practice",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ],
+            Mode: QuizMode.Practice));
+
+        var content = await quizService.GetById(quizId);
+        var wrong = await taking.Grade(
+            content.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, null, "Lyon")]));
+        var right = await taking.Grade(
+            content.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]));
+
+        Assert.That(wrong.Correct, Is.EqualTo(0));
+        Assert.That(right.Correct, Is.EqualTo(1));
+        Assert.That(await attempts.ListByQuizId(quizId), Is.Empty);
+    }
+
+    [Test]
     public async Task ControlMode_ExposesCollectionAndTimeLimit()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));

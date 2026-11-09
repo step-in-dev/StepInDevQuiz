@@ -194,7 +194,11 @@ export function renderPlayer(
       return;
     }
 
-    practiceGrade = { ...practiceGrade, questions: remaining };
+    // Drop the whole grade: a stale score line would still show the previous check.
+    practiceGrade = null;
+    status.hidden = true;
+    status.textContent = '';
+    status.classList.remove('error');
     updatePracticeMark();
   };
 
@@ -521,7 +525,17 @@ export function renderPlayer(
           body: JSON.stringify(toSubmission(document, currentAnswers, null, null, 0)),
         });
         if (!response.ok) {
-          throw new Error(`Не удалось проверить ответы (${response.status}).`);
+          let detail = `Не удалось проверить ответы (${response.status}).`;
+          try {
+            const body = (await response.json()) as { error?: unknown };
+            if (typeof body.error === 'string' && body.error.length > 0) {
+              detail = body.error;
+            }
+          } catch {
+            // Keep the status-code fallback when the body is not JSON.
+          }
+
+          throw new Error(detail);
         }
 
         applyPracticeGrade(parseGradeResult(await response.json()));
@@ -536,9 +550,12 @@ export function renderPlayer(
       status.textContent =
         `На этом устройстве записано ${Object.keys(currentAnswers).length} из ${document.questions.length} ответов. ` +
         'Этот режим не отправляет результаты в StepInDev Quiz.';
-    } catch {
+    } catch (error) {
       status.classList.add('error');
-      status.textContent = 'Не удалось проверить ответы.';
+      status.textContent =
+        error instanceof Error && error.message.length > 0
+          ? error.message
+          : 'Не удалось проверить ответы.';
     } finally {
       checking = false;
       submit.disabled = false;

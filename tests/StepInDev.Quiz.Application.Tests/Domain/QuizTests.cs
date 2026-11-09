@@ -53,7 +53,35 @@ public sealed class QuizTests
         var ex = Assert.Throws<InvalidQuizException>(() =>
             quiz.SetTakingSettings(QuizMode.Control, minutes, time.UtcNow));
 
-        Assert.That(ex!.Message, Does.Contain("минут"));
+        Assert.That(
+            ex!.Message,
+            Is.EqualTo(
+                $"Ограничение времени — от {QuizLimits.MinTimeLimitMinutes} до {QuizLimits.MaxTimeLimitMinutes} минут."));
+    }
+
+    [Test]
+    public void SetTakingSettings_RejectsUndefinedMode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var undefined = (QuizMode)42;
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            quiz.SetTakingSettings(undefined, QuizLimits.DefaultTimeLimitMinutes, time.UtcNow));
+
+        Assert.That(ex!.Message, Is.EqualTo($"Неизвестный режим теста «{undefined}»."));
+    }
+
+    [Test]
+    public void Create_RejectsUndefinedMode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var undefined = (QuizMode)99;
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            QuizAggregate.Create(time, mode: undefined));
+
+        Assert.That(ex!.Message, Is.EqualTo($"Неизвестный режим теста «{undefined}»."));
     }
 
     [Test]
