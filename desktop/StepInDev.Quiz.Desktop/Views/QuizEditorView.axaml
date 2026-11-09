@@ -284,7 +284,8 @@
                             <StackPanel Width="260" Margin="4" Spacing="2">
                                 <Button Classes="mark-scale-choice"
                                         Command="{Binding SetMarkScaleCommand}"
-                                        CommandParameter="{x:Null}">
+                                        CommandParameter="{x:Null}"
+                                        Click="CloseMarkScaleFlyout">
                                     <Grid ColumnDefinitions="18,*"
                                           ColumnSpacing="8">
                                         <PathIcon Data="{StaticResource CheckmarkIcon}"
@@ -304,7 +305,8 @@
                                         <DataTemplate x:DataType="vm:MarkScaleChoiceOption">
                                             <Button Classes="mark-scale-choice"
                                                     Command="{Binding #MarkScaleBadge.((vm:QuizEditorViewModel)DataContext).SetMarkScaleCommand}"
-                                                    CommandParameter="{Binding Id}">
+                                                    CommandParameter="{Binding Id}"
+                                                    Click="CloseMarkScaleFlyout">
                                                 <Grid ColumnDefinitions="18,*"
                                                       ColumnSpacing="8">
                                                     <PathIcon Data="{StaticResource CheckmarkIcon}"
@@ -327,7 +329,8 @@
                                         Background="{StaticResource AppBorderBrush}"
                                         Margin="0,4" />
                                 <Button Classes="mark-scale-choice"
-                                        Command="{Binding ConfigureMarkScalesCommand}">
+                                        Command="{Binding ConfigureMarkScalesCommand}"
+                                        Click="CloseMarkScaleFlyout">
                                     <Grid ColumnDefinitions="18,*"
                                           ColumnSpacing="8">
                                         <PathIcon Data="{StaticResource CheckmarkIcon}"

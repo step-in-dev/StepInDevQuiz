@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -33,6 +34,18 @@ public partial class QuizEditorView : UserControl
         Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
         QuestionFieldKeyboard.KeepArrowKeysInField(e);
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void CloseMarkScaleFlyout(object? sender, RoutedEventArgs e)
+    {
+        // Button raises Click before Command; hide after Command so bindings stay alive.
+        Dispatcher.UIThread.Post(
+            () => MarkScaleBadge.Flyout?.Hide(),
+            DispatcherPriority.Input);
+    }
 
     private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
         await _promptPaste.HandleAsync(sender, e);
