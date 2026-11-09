@@ -286,7 +286,18 @@
                                 <ControlTheme TargetType="MenuItem"
                                               BasedOn="{StaticResource {x:Type MenuItem}}"
                                               x:DataType="vm:MarkScaleMenuItem">
+                                    <Setter Property="MaxWidth" Value="260" />
                                     <Setter Property="Header" Value="{Binding Header}" />
+                                    <Setter Property="HeaderTemplate">
+                                        <DataTemplate>
+                                            <Border MaxWidth="220"
+                                                    Padding="0,0,12,0">
+                                                <TextBlock Text="{Binding}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </Setter>
                                     <Setter Property="Command" Value="{Binding Command}" />
                                     <Setter Property="CommandParameter" Value="{Binding CommandParameter}" />
                                     <Setter Property="ToggleType" Value="{Binding ToggleType}" />
