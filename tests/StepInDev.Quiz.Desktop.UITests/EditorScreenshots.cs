@@ -95,6 +95,64 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_MarkScaleFlyout_ShowsScaleAddedAfterFirstOpen()
+    {
+        var starter = FakeMarkScaleService.Starter();
+        var added = new MarkScaleContent(
+            Guid.NewGuid(),
+            "Пятибалльная",
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(40, "3"),
+                new MarkScaleBand(60, "4"),
+                new MarkScaleBand(80, "5")
+            ]);
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Шкала", prompt: "Обновление флаяута")
+            with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = starter.Id
+            });
+        host.Shell.MarkScales = [starter];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 960,
+            Height = 720,
+            Content = editor,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var badge = editor.FindControl<Button>("MarkScaleBadge")
+            ?? throw new AssertionException("MarkScaleBadge should be present");
+        var flyout = badge.Flyout as MenuFlyout
+            ?? throw new AssertionException("MarkScaleBadge should use MenuFlyout");
+
+        flyout.ShowAt(badge);
+        Dispatcher.UIThread.RunJobs();
+        flyout.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        host.Shell.MarkScales = [starter, added];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+        Dispatcher.UIThread.RunJobs();
+
+        flyout.ShowAt(badge);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Any(item => item.ScaleId == added.Id),
+            Is.True);
+        Assert.That(
+            flyout.Items.OfType<MarkScaleMenuItem>().Any(item => item.ScaleId == added.Id),
+            Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-mark-scale-flyout-after-library-add"));
+    }
+
+    [AvaloniaTest]
     public void Editor_TakingModeChips_Practice()
     {
         using var host = new EditorTestHost(

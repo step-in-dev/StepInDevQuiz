@@ -183,25 +183,23 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public IReadOnlyList<MarkScaleContent> MarkScaleOptions => _shell.MarkScales;
 
-    public IReadOnlyList<MarkScaleMenuItem> MarkScaleMenuItems { get; private set; } = [];
+    public ObservableCollection<MarkScaleMenuItem> MarkScaleMenuItems { get; } = [];
 
     private void RebuildMarkScaleMenuItems()
     {
-        var items = new MarkScaleMenuItem[_shell.MarkScales.Count + 3];
-        items[0] = MarkScaleMenuItem.None(SetMarkScaleCommand, IsNoMarkScale);
-        for (var i = 0; i < _shell.MarkScales.Count; i++)
+        MarkScaleMenuItems.Clear();
+        MarkScaleMenuItems.Add(MarkScaleMenuItem.None(SetMarkScaleCommand, IsNoMarkScale));
+        foreach (var scale in _shell.MarkScales)
         {
-            var scale = _shell.MarkScales[i];
-            items[i + 1] = MarkScaleMenuItem.Scale(
+            MarkScaleMenuItems.Add(MarkScaleMenuItem.Scale(
                 scale.Id,
                 scale.Name,
                 SetMarkScaleCommand,
-                MarkScaleId == scale.Id);
+                MarkScaleId == scale.Id));
         }
 
-        items[^2] = MarkScaleMenuItem.Separator();
-        items[^1] = MarkScaleMenuItem.Configure(ConfigureMarkScalesCommand);
-        MarkScaleMenuItems = items;
+        MarkScaleMenuItems.Add(MarkScaleMenuItem.Separator());
+        MarkScaleMenuItems.Add(MarkScaleMenuItem.Configure(ConfigureMarkScalesCommand));
     }
 
     private void RefreshMarkScaleMenuCheckedState()
@@ -315,7 +313,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         RebuildMarkScaleMenuItems();
         OnPropertyChanged(nameof(MarkScaleOptions));
-        OnPropertyChanged(nameof(MarkScaleMenuItems));
         OnPropertyChanged(nameof(MarkScaleText));
         OnPropertyChanged(nameof(MarkScaleTooltip));
         OnPropertyChanged(nameof(IsNoMarkScale));

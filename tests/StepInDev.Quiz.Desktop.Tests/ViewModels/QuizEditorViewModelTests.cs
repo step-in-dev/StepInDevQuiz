@@ -719,4 +719,40 @@ public sealed class QuizEditorViewModelTests
             host.Editor.MarkScaleMenuItems.Single(item => item.IsNoneChoice).IsChecked,
             Is.True);
     }
+
+    [Test]
+    public void SyncMarkScaleAfterLibraryReload_KeepsMenuCollectionAndAddsNewScale()
+    {
+        var starter = FakeMarkScaleService.Starter();
+        var added = new MarkScaleContent(
+            Guid.NewGuid(),
+            "Пятибалльная",
+            [
+                new MarkScaleBand(0, "2"),
+                new MarkScaleBand(40, "3"),
+                new MarkScaleBand(60, "4"),
+                new MarkScaleBand(80, "5")
+            ]);
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz() with
+            {
+                Mode = QuizMode.Control,
+                MarkScaleId = starter.Id
+            });
+        host.Shell.MarkScales = [starter];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+        var menu = host.Editor.MarkScaleMenuItems;
+
+        host.Shell.MarkScales = [starter, added];
+        host.Editor.SyncMarkScaleAfterLibraryReload(host.Shell.MarkScales);
+
+        Assert.That(ReferenceEquals(menu, host.Editor.MarkScaleMenuItems), Is.True);
+        Assert.That(host.Editor.MarkScaleMenuItems, Has.Count.EqualTo(5));
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Any(item => item.ScaleId == added.Id),
+            Is.True);
+        Assert.That(
+            host.Editor.MarkScaleMenuItems.Single(item => item.ScaleId == added.Id).Header,
+            Is.EqualTo("Пятибалльная"));
+    }
 }
