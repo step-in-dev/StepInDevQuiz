@@ -244,6 +244,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
+        viewModel.ConfirmAsync = (title, message) => ConfirmAsync(window, title, message);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
     }
@@ -807,6 +808,13 @@ public partial class MainViewModel : ViewModelBase
         {
             return false;
         }
+
+        return await ConfirmAsync(owner, title, message);
+    }
+
+    public static async Task<bool> ConfirmAsync(Window owner, string title, string message)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
 
         var window = new ConfirmWindow
         {
