@@ -36,6 +36,19 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_SaveStatusAfterTitle()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Сохранение рядом с названием", prompt: "Проверка индикатора"));
+        host.Editor.SaveState = SaveState.Saving;
+        var window = ShowEditor(host);
+
+        Assert.That(host.Editor.SaveStatusText, Is.EqualTo("Сохранение…"));
+        Assert.That(host.Editor.IsSaveStatusHidden, Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-save-status-after-title"));
+    }
+
+    [AvaloniaTest]
     public void Editor_TakingModeChips_Control()
     {
         using var host = new EditorTestHost(

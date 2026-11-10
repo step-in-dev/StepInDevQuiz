@@ -23,7 +23,7 @@
             <StackPanel Spacing="8">
                 <controls:PairWrapPanel Spacing="12"
                                         StretchFirstChild="True">
-                    <Grid ColumnDefinitions="Auto,*"
+                    <Grid ColumnDefinitions="Auto,*,Auto"
                           ColumnSpacing="12"
                           MinWidth="220"
                           VerticalAlignment="Center">
@@ -69,6 +69,45 @@
                                  PlaceholderText="Название теста"
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Center" />
+                        <Border Grid.Column="2"
+                                Width="140"
+                                Height="32"
+                                Padding="6,0"
+                                VerticalAlignment="Center"
+                                Classes="save-status"
+                                Classes.hidden="{Binding IsSaveStatusHidden}"
+                                Classes.failed="{Binding IsSaveFailed}"
+                                ToolTip.Tip="{Binding SaveError}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity"
+                                                      Duration="0:0:0.25" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        VerticalAlignment="Center">
+                                <Panel Width="16"
+                                       Height="16"
+                                       VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource ArrowClockwiseIcon}"
+                                              Width="16"
+                                              Height="16"
+                                              IsVisible="{Binding IsSaving}" />
+                                    <PathIcon Data="{StaticResource CheckmarkCircleIcon}"
+                                              Width="16"
+                                              Height="16"
+                                              IsVisible="{Binding IsSaved}" />
+                                    <PathIcon Data="{StaticResource WarningIcon}"
+                                              Width="16"
+                                              Height="16"
+                                              IsVisible="{Binding IsSaveFailed}" />
+                                </Panel>
+                                <TextBlock Text="{Binding SaveStatusText}"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
                     <StackPanel Orientation="Horizontal"
                                 Spacing="4"
@@ -134,45 +173,6 @@
                                 </MenuFlyout>
                             </Button.Flyout>
                         </Button>
-                        <Border Width="140"
-                                Height="32"
-                                Margin="4,0,0,0"
-                                Padding="6,0"
-                                VerticalAlignment="Center"
-                                Classes="save-status"
-                                Classes.hidden="{Binding IsSaveStatusHidden}"
-                                Classes.failed="{Binding IsSaveFailed}"
-                                ToolTip.Tip="{Binding SaveError}">
-                            <Border.Transitions>
-                                <Transitions>
-                                    <DoubleTransition Property="Opacity"
-                                                      Duration="0:0:0.25" />
-                                </Transitions>
-                            </Border.Transitions>
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="6"
-                                        VerticalAlignment="Center">
-                                <Panel Width="16"
-                                       Height="16"
-                                       VerticalAlignment="Center">
-                                    <PathIcon Data="{StaticResource ArrowClockwiseIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaving}" />
-                                    <PathIcon Data="{StaticResource CheckmarkCircleIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaved}" />
-                                    <PathIcon Data="{StaticResource WarningIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaveFailed}" />
-                                </Panel>
-                                <TextBlock Text="{Binding SaveStatusText}"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Border>
                     </StackPanel>
                 </controls:PairWrapPanel>
             </StackPanel>
