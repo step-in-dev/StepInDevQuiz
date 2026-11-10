@@ -181,8 +181,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool IsNoMarkScale =>
         MarkScaleId is null || _shell.MarkScales.All(scale => scale.Id != MarkScaleId);
 
-    public IReadOnlyList<MarkScaleContent> MarkScaleOptions => _shell.MarkScales;
-
     public ObservableCollection<MarkScaleMenuItem> MarkScaleMenuItems { get; } = [];
 
     private void RebuildMarkScaleMenuItems()
@@ -312,7 +310,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void NotifyMarkScalePresentationChanged()
     {
         RebuildMarkScaleMenuItems();
-        OnPropertyChanged(nameof(MarkScaleOptions));
         OnPropertyChanged(nameof(MarkScaleText));
         OnPropertyChanged(nameof(MarkScaleTooltip));
         OnPropertyChanged(nameof(IsNoMarkScale));
