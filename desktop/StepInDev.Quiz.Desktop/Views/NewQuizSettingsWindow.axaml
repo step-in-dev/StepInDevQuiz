@@ -49,13 +49,19 @@
                     IsEnabled="{Binding IsMarkScaleEnabled}">
             <TextBlock Text="Шкала отметок"
                        VerticalAlignment="Center" />
-            <ComboBox ItemsSource="{Binding ScaleChoices}"
+            <ComboBox x:Name="MarkScaleComboBox"
+                      ItemsSource="{Binding ScaleChoices}"
                       SelectedItem="{Binding SelectedScale}"
-                      MinWidth="220"
-                      HorizontalAlignment="Left">
+                      Width="220"
+                      HorizontalAlignment="Left"
+                      HorizontalContentAlignment="Stretch">
                 <ComboBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
+                        <Border MaxWidth="196">
+                            <TextBlock Text="{Binding Name}"
+                                       TextTrimming="CharacterEllipsis"
+                                       controls:TrimmedToolTipAssist.IsEnabled="True" />
+                        </Border>
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>

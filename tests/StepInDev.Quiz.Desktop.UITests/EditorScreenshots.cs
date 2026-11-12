@@ -225,6 +225,58 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public async Task NewQuizSettingsDialog_LongScaleNameDropdown()
+    {
+        var longName = "Новая шкала Новая шкала Новая шкала Новая шкала Новая шкала";
+        await using var host = await NewQuizSettingsScreenshotHost.CreateAsync(
+            FakeMarkScaleService.Starter(isDefault: false),
+            new MarkScaleContent(
+                Guid.Parse("e5555555-5555-4555-8555-555555555555"),
+                "fff",
+                [
+                    new MarkScaleBand(0, "2"),
+                    new MarkScaleBand(50, "5")
+                ]),
+            new MarkScaleContent(
+                Guid.Parse("b2222222-2222-4222-8222-222222222222"),
+                "jjj",
+                [
+                    new MarkScaleBand(0, "2"),
+                    new MarkScaleBand(50, "5")
+                ]),
+            new MarkScaleContent(
+                Guid.Parse("c3333333-3333-4333-8333-333333333333"),
+                longName,
+                [
+                    new MarkScaleBand(0, "2"),
+                    new MarkScaleBand(50, "5")
+                ],
+                IsDefaultForNewQuizzes: true),
+            new MarkScaleContent(
+                Guid.Parse("d4444444-4444-4444-8444-444444444444"),
+                "зачет/незачет",
+                [
+                    new MarkScaleBand(0, "незачет"),
+                    new MarkScaleBand(50, "зачет")
+                ]));
+        var window = new NewQuizSettingsWindow
+        {
+            Width = 480,
+            DataContext = host.ViewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var combo = window.FindControl<ComboBox>("MarkScaleComboBox")
+            ?? throw new AssertionException("MarkScaleComboBox should be present");
+        combo.IsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.ViewModel.SelectedScale?.Name, Is.EqualTo(longName));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-long-scale-dropdown"));
+    }
+
+    [AvaloniaTest]
     public async Task MarkScaleSettingsDialog_WithScales()
     {
         await using var host = await MarkScaleSettingsScreenshotHost.CreateAsync(
@@ -782,16 +834,20 @@ public sealed class EditorScreenshots
 
         public NewQuizSettingsViewModel ViewModel { get; }
 
-        public static async Task<NewQuizSettingsScreenshotHost> CreateAsync()
+        public static async Task<NewQuizSettingsScreenshotHost> CreateAsync(
+            params MarkScaleContent[] scales)
         {
+            var scaleList = scales.Length == 0
+                ? [FakeMarkScaleService.Starter()]
+                : scales;
             var provider = new ServiceCollection()
                 .AddSingleton<INewQuizDefaultsStore>(new FakeNewQuizDefaultsStore(
                     new NewQuizDefaults(QuizMode.Control, 30)))
-                .AddSingleton<IMarkScaleService>(new FakeMarkScaleService(FakeMarkScaleService.Starter()))
+                .AddSingleton<IMarkScaleService>(new FakeMarkScaleService(scaleList))
                 .BuildServiceProvider();
             var shell = new MainViewModel();
             shell.AttachServicesForTests(provider);
-            shell.MarkScales = [FakeMarkScaleService.Starter()];
+            shell.MarkScales = scaleList;
             var viewModel = new NewQuizSettingsViewModel(shell);
             await viewModel.LoadAsync();
             return new NewQuizSettingsScreenshotHost(provider, shell, viewModel);
