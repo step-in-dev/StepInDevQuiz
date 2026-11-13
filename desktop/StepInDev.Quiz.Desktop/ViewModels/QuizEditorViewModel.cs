@@ -91,7 +91,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsPracticeMode))]
     [NotifyPropertyChangedFor(nameof(IsControlMode))]
     [NotifyPropertyChangedFor(nameof(ModeText))]
-    [NotifyPropertyChangedFor(nameof(ModeTooltip))]
     [NotifyPropertyChangedFor(nameof(TimeLimitText))]
     [NotifyPropertyChangedFor(nameof(TimeLimitTooltip))]
     [NotifyPropertyChangedFor(nameof(MarkScaleText))]
@@ -151,11 +150,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool IsControlMode => Mode == QuizMode.Control;
 
     public string ModeText => Mode == QuizMode.Practice ? "Практика" : "Контроль";
-
-    public string ModeTooltip =>
-        Mode == QuizMode.Practice
-            ? "Режим «Практика»: без ФИО и таймера, ответы можно проверять сколько угодно"
-            : "Режим «Контроль»: ФИО и результаты, вопросы перемешаны, без возврата назад";
 
     public string TimeLimitText => $"{NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -179,6 +180,46 @@ public sealed class EditorScreenshots
         Assert.That(host.Editor.IsPracticeMode, Is.True);
         Assert.That(host.Editor.ModeText, Is.EqualTo("Практика"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-practice"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_TakingModeChips_ModeTooltipShowsBothModes()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Подсказка режима", prompt: "Проверка")
+            with
+            {
+                Mode = QuizMode.Practice
+            });
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 960,
+            Height = 720,
+            Content = editor,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var modeBadge = editor.FindControl<Button>("ModeBadge")
+            ?? throw new AssertionException("ModeBadge should be present");
+        var tip = ToolTip.GetTip(modeBadge) as StackPanel
+            ?? throw new AssertionException("ModeBadge tip should be a StackPanel");
+        var tipText = string.Join(
+            "\n\n",
+            tip.Children.OfType<TextBlock>().Select(InlineText));
+        Assert.That(
+            tipText,
+            Does.Contain("Режим «Контроль»")
+                .And.Contain("Режим «Практика»")
+                .And.Contain("ФИО и результаты")
+                .And.Contain("без ФИО и таймера"));
+
+        ToolTip.SetPlacement(modeBadge, PlacementMode.Bottom);
+        ToolTip.SetIsOpen(modeBadge, true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(ToolTip.GetIsOpen(modeBadge), Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-mode-tooltip"));
     }
 
     [AvaloniaTest]
@@ -763,6 +804,25 @@ public sealed class EditorScreenshots
         Assert.That(restored.IsJustMoved, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-restored-flash"));
     }
+
+    private static string InlineText(TextBlock block)
+    {
+        if (block.Inlines is { Count: > 0 } inlines)
+        {
+            return string.Concat(inlines.Select(InlineText));
+        }
+
+        return block.Text ?? string.Empty;
+    }
+
+    private static string InlineText(Inline inline) =>
+        inline switch
+        {
+            Run run => run.Text ?? string.Empty,
+            Span span => string.Concat(span.Inlines.Select(InlineText)),
+            LineBreak => "\n",
+            _ => string.Empty
+        };
 
     private static Window ShowEditor(EditorTestHost host)
     {

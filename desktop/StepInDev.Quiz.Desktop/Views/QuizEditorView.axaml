@@ -200,8 +200,17 @@
                         VerticalAlignment="Center"
                         Margin="0,0,4,0">
                 <Button x:Name="ModeBadge"
-                        Classes="setting-badge"
-                        ToolTip.Tip="{Binding ModeTooltip}">
+                        Classes="setting-badge">
+                    <ToolTip.Tip>
+                        <StackPanel MaxWidth="320" Spacing="12">
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Контроль»</Bold>: ФИО и результаты, вопросы перемешаны, без возврата назад
+                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Практика»</Bold>: без ФИО и таймера, ответы можно проверять сколько угодно
+                            </TextBlock>
+                        </StackPanel>
+                    </ToolTip.Tip>
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuItem Header="Практика"
