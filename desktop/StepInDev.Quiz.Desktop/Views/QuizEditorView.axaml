@@ -204,10 +204,10 @@
                     <ToolTip.Tip>
                         <StackPanel MaxWidth="320" Spacing="12">
                             <TextBlock TextWrapping="Wrap">
-                                <Bold>Режим «Контроль»</Bold>: ФИО и результаты, вопросы перемешаны, без возврата назад
+                                <Bold>Режим «Контроль»</Bold>: сбор результатов, вопросы перемешаны, без возврата назад
                             </TextBlock>
                             <TextBlock TextWrapping="Wrap">
-                                <Bold>Режим «Практика»</Bold>: без ФИО и таймера, ответы можно проверять сколько угодно
+                                <Bold>Режим «Практика»</Bold>: без сбора результатов и таймера, ответы можно проверять сколько угодно
                             </TextBlock>
                         </StackPanel>
                     </ToolTip.Tip>

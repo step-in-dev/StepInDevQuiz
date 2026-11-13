@@ -212,8 +212,8 @@ public sealed class EditorScreenshots
             tipText,
             Does.Contain("Режим «Контроль»")
                 .And.Contain("Режим «Практика»")
-                .And.Contain("ФИО и результаты")
-                .And.Contain("без ФИО и таймера"));
+                .And.Contain("сбор результатов")
+                .And.Contain("без сбора результатов и таймера"));
 
         ToolTip.SetPlacement(modeBadge, PlacementMode.Bottom);
         ToolTip.SetIsOpen(modeBadge, true);
