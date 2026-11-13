@@ -17,7 +17,7 @@
         <RadioButton Content="Практика"
                      IsChecked="{Binding IsPracticeMode}"
                      GroupName="NewQuizMode" />
-        <TextBlock Text="Без сбора результатов и таймера, ответы можно проверять сколько угодно."
+        <TextBlock Text="Без сбора результатов и таймера, вопросы в исходном порядке, ответы можно проверять сколько угодно."
                    TextWrapping="Wrap"
                    Margin="24,0,0,0"
                    Opacity="0.75" />

@@ -213,7 +213,8 @@ public sealed class EditorScreenshots
             Does.Contain("Режим «Контроль»")
                 .And.Contain("Режим «Практика»")
                 .And.Contain("сбор результатов")
-                .And.Contain("без сбора результатов и таймера"));
+                .And.Contain("без сбора результатов и таймера")
+                .And.Contain("вопросы в исходном порядке"));
 
         ToolTip.SetPlacement(modeBadge, PlacementMode.Bottom);
         ToolTip.SetIsOpen(modeBadge, true);
