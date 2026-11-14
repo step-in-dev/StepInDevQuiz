@@ -7,7 +7,7 @@
 | Product modes / overall design | [README.md](README.md) |
 | Student player / HTML export | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
 | Online teacher editor | [frontend/stepindev-quiz-web/README.md](frontend/stepindev-quiz-web/README.md) |
-| Icons / EF conflicts / build hygiene | this file (below) |
+| Icons / EF conflicts / trimming / build hygiene | this file (below) |
 
 Prefer these over inventing architecture. Details live in code.
 
@@ -26,6 +26,15 @@ Two separate layers — do not mix them:
 ## User-facing language and copy
 
 UI labels and domain/application validation messages are in Russian. Use consistent typography: «кавычки-ёлочки» and the em-dash —.
+
+## Partial IL trimming (desktop publish)
+
+`desktop/publish.sh` publishes with `PublishTrimmed=true` and `TrimMode=partial`. That also disables reflection-based `System.Text.Json` for the whole process at runtime.
+
+- **Trimmable:** Domain, Application, Hosting, Desktop (`IsTrimmable=true` — trim analyzer runs on normal builds too).
+- **Rooted / untrimmed:** Infrastructure (and EF Core) so SQLite migrations and `DbContext` keep working.
+- Prefer source-generated `JsonSerializerContext` for every serialize/deserialize call site, Minimal APIs (no MVC), and compiled Avalonia bindings — no new reflection for views or JSON DTOs.
+- Treat new trim-analyzer warnings (`IL2026`, etc.) in trimmable projects as failures for the work you just did.
 
 ## EF insert conflicts
 
