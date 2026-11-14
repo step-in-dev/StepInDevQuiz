@@ -85,7 +85,7 @@ export function renderPlayer(
   let confirmOpen = false;
   let confirmOverlay: HTMLElement | null = null;
   let timerId: ReturnType<typeof setInterval> | null = null;
-  let practiceGrade: GradeResult | null = null;
+  const practiceMarks = new Map<string, boolean>();
   let checking = false;
   const focusLoss = practice || submitted ? null : createFocusLossTracker({ attemptId });
 
@@ -163,6 +163,12 @@ export function renderPlayer(
     status.hidden = true;
   }
 
+  const hidePracticeStatus = (): void => {
+    status.hidden = true;
+    status.textContent = '';
+    status.classList.remove('error');
+  };
+
   const updatePracticeMark = (): void => {
     if (!practice) {
       practiceMark.hidden = true;
@@ -170,8 +176,8 @@ export function renderPlayer(
     }
 
     const question = questions[currentIndex]!;
-    const grade = practiceGrade?.questions.find((item) => item.questionId === question.id);
-    if (!grade) {
+    const isCorrect = practiceMarks.get(question.id);
+    if (isCorrect === undefined) {
       practiceMark.hidden = true;
       practiceMark.textContent = '';
       practiceMark.classList.remove('is-correct', 'is-wrong');
@@ -179,26 +185,14 @@ export function renderPlayer(
     }
 
     practiceMark.hidden = false;
-    practiceMark.textContent = grade.isCorrect ? 'Верно' : 'Неверно';
-    practiceMark.classList.toggle('is-correct', grade.isCorrect);
-    practiceMark.classList.toggle('is-wrong', !grade.isCorrect);
+    practiceMark.textContent = isCorrect ? 'Верно' : 'Неверно';
+    practiceMark.classList.toggle('is-correct', isCorrect);
+    practiceMark.classList.toggle('is-wrong', !isCorrect);
   };
 
   const clearPracticeMarkForQuestion = (questionId: string): void => {
-    if (!practiceGrade) {
-      return;
-    }
-
-    const remaining = practiceGrade.questions.filter((item) => item.questionId !== questionId);
-    if (remaining.length === practiceGrade.questions.length) {
-      return;
-    }
-
-    // Drop the whole grade: a stale score line would still show the previous check.
-    practiceGrade = null;
-    status.hidden = true;
-    status.textContent = '';
-    status.classList.remove('error');
+    practiceMarks.delete(questionId);
+    hidePracticeStatus();
     updatePracticeMark();
   };
 
@@ -257,6 +251,9 @@ export function renderPlayer(
     updatePrimaryCta();
     updateForwardOnlyNote();
     onPositionChange?.(question.id);
+    if (practice) {
+      hidePracticeStatus();
+    }
     questionHost.replaceChildren(
       createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
     );
@@ -494,7 +491,12 @@ export function renderPlayer(
   });
 
   const applyPracticeGrade = (result: GradeResult): void => {
-    practiceGrade = result;
+    const question = questions[currentIndex]!;
+    const grade = result.questions.find((item) => item.questionId === question.id);
+    if (grade) {
+      practiceMarks.set(question.id, grade.isCorrect);
+    }
+
     status.hidden = false;
     status.classList.remove('error');
     status.textContent = formatGradeStatus(result, document.questions.length);

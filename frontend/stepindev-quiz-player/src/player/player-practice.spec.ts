@@ -106,4 +106,91 @@ describe('practice mode player', () => {
     expect(sessionStorage.getItem(submittedStorageKey(practice))).toBeNull();
     expect(player.shadowRoot?.querySelector('.question')).not.toBeNull();
   });
+
+  it('marks only the current question and hides status after navigation', async () => {
+    seedOrder(practice);
+    const player = mountEmbedded(practice);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    selectChoice(player, 'b');
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+    await waitFor(() => {
+      const status = practiceStatus(player);
+      return status !== null && !status.hidden && /Результат/.test(status.textContent ?? '');
+    });
+
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(() => {
+      const mark = practiceMark(player);
+      const status = practiceStatus(player);
+      return mark?.hidden === true && status?.hidden === true;
+    });
+
+    (player.shadowRoot!.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+    expect(practiceStatus(player)?.hidden).toBe(true);
+  });
+
+  it('clears only the edited question mark and keeps other marks', async () => {
+    seedOrder(practice);
+    const player = mountEmbedded(practice);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    selectChoice(player, 'b');
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(() => practiceMark(player)?.hidden === true);
+
+    selectChoice(player, 'b');
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+
+    selectChoice(player, 'a');
+    await waitFor(() => {
+      const mark = practiceMark(player);
+      const status = practiceStatus(player);
+      return mark?.hidden === true && status?.hidden === true;
+    });
+
+    (player.shadowRoot!.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+  });
 });
+
+function selectChoice(player: HTMLElement, value: string): void {
+  const radios = [
+    ...player.shadowRoot!.querySelectorAll('input[type="radio"]'),
+  ] as HTMLInputElement[];
+  const chosen = radios.find((input) => input.value === value);
+  if (!chosen) {
+    throw new Error(`Expected radio value ${value}.`);
+  }
+
+  for (const radio of radios) {
+    radio.checked = radio === chosen;
+  }
+  chosen.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function practiceMark(player: HTMLElement): HTMLParagraphElement | null {
+  const mark = player.shadowRoot?.querySelector('.practice-mark');
+  return mark instanceof HTMLParagraphElement ? mark : null;
+}
+
+function practiceMarkText(player: HTMLElement): string | null {
+  return practiceMark(player)?.textContent ?? null;
+}
+
+function practiceStatus(player: HTMLElement): HTMLParagraphElement | null {
+  const status = player.shadowRoot?.querySelector('.status');
+  return status instanceof HTMLParagraphElement ? status : null;
+}
