@@ -490,17 +490,33 @@ export function renderPlayer(
     }
   });
 
-  const applyPracticeGrade = (result: GradeResult): void => {
-    const question = questions[currentIndex]!;
-    const grade = result.questions.find((item) => item.questionId === question.id);
+  const applyPracticeGrade = (result: GradeResult, checkedQuestionId: string): void => {
+    const grade = result.questions.find((item) => item.questionId === checkedQuestionId);
     if (grade) {
-      practiceMarks.set(question.id, grade.isCorrect);
+      practiceMarks.set(checkedQuestionId, grade.isCorrect);
+    } else {
+      practiceMarks.delete(checkedQuestionId);
+    }
+
+    if (questions[currentIndex]?.id === checkedQuestionId) {
+      status.hidden = false;
+      status.classList.remove('error');
+      status.textContent = formatGradeStatus(result, document.questions.length);
+    } else {
+      hidePracticeStatus();
+    }
+
+    updatePracticeMark();
+  };
+
+  const showPracticeStatusOnQuestion = (checkedQuestionId: string, message: string): void => {
+    if (questions[currentIndex]?.id !== checkedQuestionId) {
+      hidePracticeStatus();
+      return;
     }
 
     status.hidden = false;
-    status.classList.remove('error');
-    status.textContent = formatGradeStatus(result, document.questions.length);
-    updatePracticeMark();
+    status.textContent = message;
   };
 
   const runPracticeCheck = async (): Promise<void> => {
@@ -509,6 +525,7 @@ export function renderPlayer(
     }
 
     persist();
+    const checkedQuestionId = questions[currentIndex]!.id;
     checking = true;
     submit.disabled = true;
     status.hidden = false;
@@ -540,24 +557,32 @@ export function renderPlayer(
           throw new Error(detail);
         }
 
-        applyPracticeGrade(parseGradeResult(await response.json()));
+        applyPracticeGrade(parseGradeResult(await response.json()), checkedQuestionId);
         return;
       }
 
       if (document.answerKey) {
-        applyPracticeGrade(gradeLocally(document, currentAnswers));
+        applyPracticeGrade(gradeLocally(document, currentAnswers), checkedQuestionId);
         return;
       }
 
-      status.textContent =
+      showPracticeStatusOnQuestion(
+        checkedQuestionId,
         `На этом устройстве записано ${Object.keys(currentAnswers).length} из ${document.questions.length} ответов. ` +
-        'Этот режим не отправляет результаты в StepInDev Quiz.';
+          'Этот режим не отправляет результаты в StepInDev Quiz.',
+      );
     } catch (error) {
-      status.classList.add('error');
-      status.textContent =
+      const message =
         error instanceof Error && error.message.length > 0
           ? error.message
           : 'Не удалось проверить ответы.';
+      if (questions[currentIndex]?.id === checkedQuestionId) {
+        status.classList.add('error');
+        status.hidden = false;
+        status.textContent = message;
+      } else {
+        hidePracticeStatus();
+      }
     } finally {
       checking = false;
       submit.disabled = false;
