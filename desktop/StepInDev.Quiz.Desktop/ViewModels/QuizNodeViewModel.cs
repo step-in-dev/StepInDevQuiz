@@ -4,7 +4,7 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class QuizNodeViewModel : ViewModelBase
+public partial class QuizNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     public QuizNodeViewModel(QuizLibraryEntry entry)
     {

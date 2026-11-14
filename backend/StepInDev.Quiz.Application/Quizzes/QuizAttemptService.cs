@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -9,12 +8,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizAttemptService : IQuizAttemptService
 {
-    internal static readonly JsonSerializerOptions SnapshotJsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
     private readonly TimeProvider _timeProvider;
@@ -167,9 +160,11 @@ public sealed class QuizAttemptService : IQuizAttemptService
         string? clientIpAddress,
         CancellationToken cancellationToken)
     {
-        var answersJson = JsonSerializer.Serialize(submission, SnapshotJsonOptions);
-        var gradeJson = JsonSerializer.Serialize(grade, SnapshotJsonOptions);
-        var snapshotJson = JsonSerializer.Serialize(QuizSnapshotBuilder.FromQuiz(quiz), SnapshotJsonOptions);
+        var answersJson = JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission);
+        var gradeJson = JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade);
+        var snapshotJson = JsonSerializer.Serialize(
+            QuizSnapshotBuilder.FromQuiz(quiz),
+            QuizSnapshotJsonContext.Default.QuizSnapshot);
         var submittedAt = _timeProvider.GetUtcNow();
         var normalizedIp = NormalizeClientIpAddress(clientIpAddress);
 

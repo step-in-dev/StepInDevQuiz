@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -6,6 +7,13 @@ namespace StepInDev.Quiz.Infrastructure.Persistence;
 
 public class QuizDbContext : DbContext
 {
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Domain.Quizzes.Quiz))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Question))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Choice))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizFolder))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MarkScale))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizImage))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizAttempt))]
     public QuizDbContext(DbContextOptions options)
         : base(options)
     {
@@ -27,7 +35,13 @@ public class QuizDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(QuizDbContext).Assembly);
+        modelBuilder.ApplyConfiguration(new QuizFolderConfiguration());
+        modelBuilder.ApplyConfiguration(new QuizConfiguration());
+        modelBuilder.ApplyConfiguration(new QuestionConfiguration());
+        modelBuilder.ApplyConfiguration(new ChoiceConfiguration());
+        modelBuilder.ApplyConfiguration(new MarkScaleConfiguration());
+        modelBuilder.ApplyConfiguration(new QuizImageConfiguration());
+        modelBuilder.ApplyConfiguration(new QuizAttemptConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

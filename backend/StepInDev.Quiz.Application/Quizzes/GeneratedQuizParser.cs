@@ -13,13 +13,6 @@ internal static class GeneratedQuizParser
     public const int MaxGeneratedOrderStepCount = 5;
     public const int MaxGeneratedMatchingPairCount = QuizLimits.MaxMatchingPairs;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        AllowTrailingCommas = true,
-        ReadCommentHandling = JsonCommentHandling.Skip
-    };
-
     public static string StripMarkdownFence(string content)
     {
         var text = content.Trim();
@@ -49,7 +42,7 @@ internal static class GeneratedQuizParser
         var json = StripMarkdownFence(content);
         try
         {
-            return JsonSerializer.Deserialize<GeneratedQuizDocument>(json, JsonOptions)
+            return JsonSerializer.Deserialize(json, GeneratedQuizJsonContext.Default.GeneratedQuizDocument)
                 ?? throw new QuizGenerationException("Модель не вернула объект теста.");
         }
         catch (JsonException ex)

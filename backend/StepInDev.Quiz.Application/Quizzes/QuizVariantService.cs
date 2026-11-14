@@ -8,13 +8,21 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizVariantService : IQuizVariantService
 {
-    private static readonly JsonSerializerOptions SourceJsonOptions = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
+    private static readonly System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<VariantSourceQuestionPayload>>
+        SourceListTypeInfo = CreateSourceListTypeInfo();
 
     private readonly ILlmChatClient _chatClient;
+
+    private static System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<VariantSourceQuestionPayload>>
+        CreateSourceListTypeInfo()
+    {
+        var options = new JsonSerializerOptions(VariantSourceJsonContext.Default.Options)
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+        return (System.Text.Json.Serialization.Metadata.JsonTypeInfo<List<VariantSourceQuestionPayload>>)
+            options.GetTypeInfo(typeof(List<VariantSourceQuestionPayload>));
+    }
 
     public QuizVariantService(ILlmChatClient chatClient)
     {
@@ -314,51 +322,47 @@ public sealed class QuizVariantService : IQuizVariantService
     private static string SerializeSourceQuestions(
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots)
     {
-        var items = new List<object>(textSlots.Count);
+        var items = new List<VariantSourceQuestionPayload>(textSlots.Count);
         for (var i = 0; i < textSlots.Count; i++)
         {
             var question = textSlots[i].Question;
             items.Add(ToSourcePayload(i + 1, question));
         }
 
-        return JsonSerializer.Serialize(items, SourceJsonOptions);
+        return JsonSerializer.Serialize(items, SourceListTypeInfo);
     }
 
-    private static object ToSourcePayload(int number, QuestionContent question)
+    private static VariantSourceQuestionPayload ToSourcePayload(int number, QuestionContent question)
     {
         var type = GeneratedQuizParser.ToJsonTypeName(question.Type);
         return question.Type switch
         {
-            QuestionType.OpenText => new
-            {
+            QuestionType.OpenText => new VariantSourceQuestionPayload(
                 number,
                 type,
-                prompt = question.Prompt,
-                acceptedAnswer = question.AcceptedAnswer
-            },
-            QuestionType.Matching => new
-            {
+                question.Prompt,
+                AcceptedAnswer: question.AcceptedAnswer),
+            QuestionType.Matching => new VariantSourceQuestionPayload(
                 number,
                 type,
-                prompt = question.Prompt,
-                choices = question.Choices.Select(choice => new { text = choice.Text, match = choice.Match }).ToList()
-            },
-            QuestionType.Order => new
-            {
+                question.Prompt,
+                Choices: question.Choices
+                    .Select(choice => new VariantSourceChoicePayload(choice.Text, Match: choice.Match))
+                    .ToList()),
+            QuestionType.Order => new VariantSourceQuestionPayload(
                 number,
                 type,
-                prompt = question.Prompt,
-                choices = question.Choices.Select(choice => new { text = choice.Text }).ToList()
-            },
-            _ => new
-            {
+                question.Prompt,
+                Choices: question.Choices
+                    .Select(choice => new VariantSourceChoicePayload(choice.Text))
+                    .ToList()),
+            _ => new VariantSourceQuestionPayload(
                 number,
                 type,
-                prompt = question.Prompt,
-                choices = question.Choices
-                    .Select(choice => new { text = choice.Text, isCorrect = choice.IsCorrect })
-                    .ToList()
-            }
+                question.Prompt,
+                Choices: question.Choices
+                    .Select(choice => new VariantSourceChoicePayload(choice.Text, IsCorrect: choice.IsCorrect))
+                    .ToList())
         };
     }
 

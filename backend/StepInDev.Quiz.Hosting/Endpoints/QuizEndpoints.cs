@@ -1,0 +1,145 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Hosting.StudentHost;
+
+namespace StepInDev.Quiz.Hosting.Endpoints;
+
+public static class QuizEndpoints
+{
+    public static IEndpointRouteBuilder MapQuizEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var filter = new QuizExceptionEndpointFilter();
+
+        var api = endpoints.MapGroup("/api/quizzes").AddEndpointFilter(filter);
+        api.MapGet("/{code}", GetStudentDocument);
+        api.MapGet("/{code}/images/{imageId}", GetImage);
+        api.MapPost("/{code}/submit", Submit);
+        api.MapGet("/{code}/taking", GetTakingSettings);
+        api.MapPost("/{code}/attempts", CreateAttempt);
+
+        endpoints.MapGet("/health", () => Results.Ok(new HealthStatusResponse("ok")))
+            .AddEndpointFilter(filter);
+
+        var host = endpoints.MapGroup("/").AddEndpointFilter(filter);
+        host.MapGet("/", Index);
+        host.MapPost("/join", Join);
+        host.MapGet("/take/{code}", Take);
+
+        return endpoints;
+    }
+
+    private static async Task<IResult> GetStudentDocument(
+        string code,
+        Guid? attemptId,
+        HttpContext httpContext,
+        IQuizTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        return Results.Ok(await taking.GetStudentDocument(code, attemptId, cancellationToken));
+    }
+
+    private static async Task<IResult> GetImage(
+        string code,
+        string imageId,
+        HttpContext httpContext,
+        IQuizTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        var image = await taking.GetImage(code, imageId, cancellationToken);
+        httpContext.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return Results.File(image.Data, image.ContentType);
+    }
+
+    private static async Task<IResult> Submit(
+        string code,
+        QuizSubmission submission,
+        HttpContext httpContext,
+        IQuizTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        return Results.Ok(await taking.Grade(code, submission, ClientIp.From(httpContext), cancellationToken));
+    }
+
+    private static async Task<IResult> GetTakingSettings(
+        string code,
+        HttpContext httpContext,
+        IQuizAttemptService attempts,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        return Results.Ok(await attempts.GetTakingSettings(code, cancellationToken));
+    }
+
+    private static async Task<IResult> CreateAttempt(
+        string code,
+        CreateAttemptRequest request,
+        IQuizAttemptService attempts,
+        CancellationToken cancellationToken)
+    {
+        return Results.Ok(await attempts.CreateAttempt(code, request, cancellationToken));
+    }
+
+    private static IResult Index(HttpContext httpContext, IWebHostEnvironment environment)
+    {
+        return Html(httpContext, StudentPages.Index(PlayerScriptVersion(environment)));
+    }
+
+    private static async Task<IResult> Join(
+        HttpRequest request,
+        IQuizTakingService taking,
+        IWebHostEnvironment environment,
+        CancellationToken cancellationToken)
+    {
+        var form = await request.ReadFormAsync(cancellationToken);
+        var entered = form["code"].ToString().Trim();
+        var normalized = QuizCode.TryNormalize(entered);
+        if (normalized is null)
+        {
+            return Html(
+                request.HttpContext,
+                StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", entered));
+        }
+
+        if (!await taking.ExistsByCode(normalized, cancellationToken))
+        {
+            return Html(
+                request.HttpContext,
+                StudentPages.Index(PlayerScriptVersion(environment), "Тест с таким кодом не найден.", normalized));
+        }
+
+        return Results.Redirect($"/take/{normalized}");
+    }
+
+    private static IResult Take(string code, HttpContext httpContext, IWebHostEnvironment environment)
+    {
+        var normalized = QuizCode.TryNormalize(code);
+        if (normalized is null)
+        {
+            return Html(
+                httpContext,
+                StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", code?.Trim()));
+        }
+
+        return Html(httpContext, StudentPages.Take(normalized, PlayerScriptVersion(environment)));
+    }
+
+    private static IResult Html(HttpContext httpContext, string body)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        return Results.Content(body, "text/html; charset=utf-8");
+    }
+
+    private static string PlayerScriptVersion(IWebHostEnvironment environment)
+    {
+        var path = Path.Combine(environment.ContentRootPath, "wwwroot", "player.iife.js");
+        return File.Exists(path)
+            ? File.GetLastWriteTimeUtc(path).Ticks.ToString(CultureInfo.InvariantCulture)
+            : "0";
+    }
+}

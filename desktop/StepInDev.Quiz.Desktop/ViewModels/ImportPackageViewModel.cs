@@ -140,7 +140,7 @@ public partial class ImportPackageViewModel : ViewModelBase
         string.IsNullOrWhiteSpace(title) ? "Без названия" : title;
 }
 
-public partial class ImportFolderNodeViewModel : ViewModelBase
+public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     private readonly ImportPackageViewModel _owner;
     private bool _suppress;
@@ -155,7 +155,8 @@ public partial class ImportFolderNodeViewModel : ViewModelBase
 
     public ObservableCollection<ImportQuizNodeViewModel> Quizzes { get; } = [];
 
-    public bool IsExpanded { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; } = true;
@@ -202,7 +203,7 @@ public partial class ImportFolderNodeViewModel : ViewModelBase
     }
 }
 
-public partial class ImportQuizNodeViewModel : ViewModelBase
+public partial class ImportQuizNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     private readonly ImportPackageViewModel _owner;
     private readonly ImportFolderNodeViewModel? _parent;

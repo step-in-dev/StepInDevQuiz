@@ -1,0 +1,26 @@
+using System.Text.Json.Serialization;
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Hosting;
+
+public sealed record HealthStatusResponse(string Status);
+
+public sealed record ApiErrorResponse(string Error);
+
+public sealed record QuizNotReadyIssueResponse(Guid? QuestionId, int? QuestionNumber, string Message);
+
+public sealed record QuizNotReadyErrorResponse(string Error, IReadOnlyList<QuizNotReadyIssueResponse> Issues);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(StudentTestDocument))]
+[JsonSerializable(typeof(QuizSubmission))]
+[JsonSerializable(typeof(QuizGrade))]
+[JsonSerializable(typeof(TakingSettingsResponse))]
+[JsonSerializable(typeof(CreateAttemptRequest))]
+[JsonSerializable(typeof(CreateAttemptResponse))]
+[JsonSerializable(typeof(HealthStatusResponse))]
+[JsonSerializable(typeof(ApiErrorResponse))]
+[JsonSerializable(typeof(QuizNotReadyErrorResponse))]
+internal sealed partial class HostingJsonSerializerContext : JsonSerializerContext;

@@ -30,6 +30,8 @@ publish_one() {
     --self-contained true \
     -p:PublishSingleFile=true \
     -p:PublishReadyToRun=true \
+    -p:PublishTrimmed=true \
+    -p:TrimMode=partial \
     -p:IncludeNativeLibrariesForSelfExtract=false \
     -p:DebugType=None \
     -p:DebugSymbols=false \

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -123,11 +124,6 @@ public sealed class ChoiceConfiguration : IEntityTypeConfiguration<Choice>
 
 public sealed class MarkScaleConfiguration : IEntityTypeConfiguration<MarkScale>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-    };
-
     public void Configure(EntityTypeBuilder<MarkScale> builder)
     {
         builder.ToTable("MarkScales");
@@ -140,7 +136,7 @@ public sealed class MarkScaleConfiguration : IEntityTypeConfiguration<MarkScale>
         builder.Property(scale => scale.UpdatedAt).IsRequired();
 
         var converter = new ValueConverter<IReadOnlyList<MarkScaleBand>, string>(
-            bands => JsonSerializer.Serialize(bands, JsonOptions),
+            bands => JsonSerializer.Serialize(bands, MarkScaleBandsJsonContext.Default.IReadOnlyListMarkScaleBand),
             json => DeserializeBands(json));
 
         var comparer = new ValueComparer<IReadOnlyList<MarkScaleBand>>(
@@ -163,7 +159,7 @@ public sealed class MarkScaleConfiguration : IEntityTypeConfiguration<MarkScale>
             return [];
         }
 
-        return JsonSerializer.Deserialize<List<MarkScaleBand>>(json, JsonOptions) ?? [];
+        return JsonSerializer.Deserialize(json, MarkScaleBandsJsonContext.Default.ListMarkScaleBand) ?? [];
     }
 
     private static bool BandsEqual(IReadOnlyList<MarkScaleBand>? left, IReadOnlyList<MarkScaleBand>? right)

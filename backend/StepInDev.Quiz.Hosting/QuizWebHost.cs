@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Hosting.Filters;
+using StepInDev.Quiz.Hosting.Endpoints;
 using StepInDev.Quiz.Infrastructure.Persistence;
 
 namespace StepInDev.Quiz.Hosting;
@@ -59,8 +59,8 @@ public static class QuizWebHost
 
     private static void AddQuizServices(WebApplicationBuilder builder, QuizHostKind kind)
     {
-        builder.Services.AddControllers(options => options.Filters.Add<QuizExceptionFilter>())
-            .AddApplicationPart(typeof(QuizWebHost).Assembly);
+        builder.Services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
 
         if (kind == QuizHostKind.Desktop)
         {
@@ -87,8 +87,7 @@ public static class QuizWebHost
             app.UseStaticFiles();
         }
 
-        app.UseAuthorization();
-        app.MapControllers();
+        app.MapQuizEndpoints();
     }
 
     private static void MigrateDatabase(WebApplication app)

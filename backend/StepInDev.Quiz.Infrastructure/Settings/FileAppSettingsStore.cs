@@ -7,19 +7,12 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Settings;
 
-public sealed class FileAppSettingsStore :
+public sealed partial class FileAppSettingsStore :
     ILlmSettingsStore,
     IGenerationPreferencesStore,
     IUiPreferencesStore,
     INewQuizDefaultsStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
-
     private static readonly ConcurrentDictionary<string, object> PathGates = new(StringComparer.Ordinal);
 
     private readonly object _gate;
@@ -267,7 +260,8 @@ public sealed class FileAppSettingsStore :
         }
 
         var json = File.ReadAllText(_path);
-        return JsonSerializer.Deserialize<StoredAppSettings>(json, JsonOptions) ?? new StoredAppSettings();
+        return JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.StoredAppSettings)
+            ?? new StoredAppSettings();
     }
 
     private void WriteDocument(StoredAppSettings document)
@@ -278,11 +272,11 @@ public sealed class FileAppSettingsStore :
             Directory.CreateDirectory(directory);
         }
 
-        var json = JsonSerializer.Serialize(document, JsonOptions);
+        var json = JsonSerializer.Serialize(document, AppSettingsJsonContext.Default.StoredAppSettings);
         File.WriteAllText(_path, json);
     }
 
-    private sealed class StoredAppSettings
+    internal sealed class StoredAppSettings
     {
         public StoredLlmSettings? Llm { get; set; }
 
@@ -291,10 +285,9 @@ public sealed class FileAppSettingsStore :
         public StoredUiPreferences? Ui { get; set; }
 
         public StoredNewQuizDefaults? NewQuiz { get; set; }
-
     }
 
-    private sealed class StoredLlmSettings
+    internal sealed class StoredLlmSettings
     {
         public string? BaseUrl { get; set; }
 
@@ -303,7 +296,7 @@ public sealed class FileAppSettingsStore :
         public string? Model { get; set; }
     }
 
-    private sealed class StoredGenerationPreferences
+    internal sealed class StoredGenerationPreferences
     {
         public string? MaterialsFolderPath { get; set; }
 
@@ -316,7 +309,7 @@ public sealed class FileAppSettingsStore :
         public bool? AssignPoints { get; set; }
     }
 
-    private sealed class StoredUiPreferences
+    internal sealed class StoredUiPreferences
     {
         public double? TreePaneWidth { get; set; }
 
@@ -337,12 +330,17 @@ public sealed class FileAppSettingsStore :
         public double? AttemptsNameColumnWidth { get; set; }
     }
 
-    private sealed class StoredNewQuizDefaults
+    internal sealed class StoredNewQuizDefaults
     {
         public string? Mode { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
     }
 
-
+    [JsonSourceGenerationOptions(
+        PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonSerializable(typeof(StoredAppSettings))]
+    internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 }

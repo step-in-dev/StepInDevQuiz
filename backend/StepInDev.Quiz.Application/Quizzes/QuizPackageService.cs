@@ -1,7 +1,6 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -14,15 +13,6 @@ public sealed class QuizPackageService : IQuizPackageService
     public const int MinSupportedFormatVersion = 1;
     public const string PackageEntryName = "package.json";
     public const string ImagesFolderPrefix = "images/";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter() }
-    };
 
     private readonly IQuizRepository _repository;
     private readonly IQuizImageRepository _images;
@@ -300,7 +290,7 @@ public sealed class QuizPackageService : IQuizPackageService
 
     private static byte[] ZipDocument(QuizPackageDocument document)
     {
-        var json = JsonSerializer.Serialize(document, JsonOptions);
+        var json = JsonSerializer.Serialize(document, QuizPackageJsonContext.Default.QuizPackageDocument);
         using var memory = new MemoryStream();
         using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -331,7 +321,7 @@ public sealed class QuizPackageService : IQuizPackageService
 
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
             var json = reader.ReadToEnd();
-            var document = JsonSerializer.Deserialize<QuizPackageDocument>(json, JsonOptions)
+            var document = JsonSerializer.Deserialize(json, QuizPackageJsonContext.Default.QuizPackageDocument)
                 ?? throw new InvalidQuizException("Не удалось прочитать пакет тестов.");
 
             var referencedPaths = CollectReferencedImagePaths(document);

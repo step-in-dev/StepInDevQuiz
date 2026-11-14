@@ -125,9 +125,4 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
 
         return value;
     }
-
-    public sealed record MarkScaleChoice(Guid? Id, string Name)
-    {
-        public override string ToString() => Name;
-    }
 }

@@ -11,11 +11,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class QuizAttemptRowViewModel : ViewModelBase
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? _loadDetail;
     private readonly Func<MarkScaleContent?>? _markScale;
     private int _detailLoadGeneration;
@@ -240,10 +235,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
         try
         {
-            var snapshot = JsonSerializer.Deserialize<QuizSnapshot>(detail.QuizSnapshotJson, JsonOptions)
+            var snapshot = JsonSerializer.Deserialize(detail.QuizSnapshotJson, QuizSnapshotJsonContext.Default.QuizSnapshot)
                 ?.WithNormalizedQuestionPoints();
-            var submission = JsonSerializer.Deserialize<QuizSubmission>(detail.AnswersJson, JsonOptions);
-            var grade = JsonSerializer.Deserialize<QuizGrade>(detail.GradeJson, JsonOptions);
+            var submission = JsonSerializer.Deserialize(detail.AnswersJson, QuizSnapshotJsonContext.Default.QuizSubmission);
+            var grade = JsonSerializer.Deserialize(detail.GradeJson, QuizSnapshotJsonContext.Default.QuizGrade);
             if (snapshot is null || submission is null || grade is null)
             {
                 return string.Empty;

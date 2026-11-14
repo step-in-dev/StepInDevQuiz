@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class FolderNodeViewModel : ViewModelBase
+public partial class FolderNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     public FolderNodeViewModel(Guid id, string name)
     {
