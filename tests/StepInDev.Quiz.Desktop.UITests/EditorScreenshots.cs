@@ -508,9 +508,9 @@ public sealed class EditorScreenshots
         var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
         var detail = new QuizAttemptDetail(
             Guid.NewGuid(),
-            System.Text.Json.JsonSerializer.Serialize(submission),
-            System.Text.Json.JsonSerializer.Serialize(grade),
-            System.Text.Json.JsonSerializer.Serialize(snapshot));
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
 
         var row = new QuizAttemptRowViewModel(
             new QuizAttemptSummary(

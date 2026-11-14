@@ -157,8 +157,12 @@ public sealed class QuizTakingApiTests
     public async Task GetStudentDocument_UnknownCode_ReturnsNotFound()
     {
         var response = await _client.GetAsync("/api/quizzes/ZZZZZZ");
+        var body = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        using var document = JsonDocument.Parse(body);
+        Assert.That(document.RootElement.GetProperty("error").GetString(), Does.Contain("ZZZZZZ"));
+        Assert.That(document.RootElement.TryGetProperty("issues", out _), Is.False);
     }
 
     [Test]
@@ -175,11 +179,32 @@ public sealed class QuizTakingApiTests
         var code = await CreateEmptyQuizCode();
 
         var response = await _client.GetAsync($"/api/quizzes/{code}");
+        var body = await response.Content.ReadAsStringAsync();
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var document = JsonDocument.Parse(body);
+        Assert.That(document.RootElement.GetProperty("error").GetString(), Does.Contain("нет вопросов"));
+        var issues = document.RootElement.GetProperty("issues");
+        Assert.That(issues.GetArrayLength(), Is.EqualTo(1));
+        var first = issues[0];
+        Assert.That(first.GetProperty("questionId").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        Assert.That(first.GetProperty("questionNumber").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        Assert.That(first.GetProperty("message").GetString(), Is.EqualTo("В тесте нет вопросов."));
+        // Player reads camelCase field names only.
+        Assert.That(body, Does.Not.Contain("QuestionId"));
+        Assert.That(body, Does.Not.Contain("\"Error\""));
+    }
+
+    [Test]
+    public async Task Health_ReturnsOkStatus()
+    {
+        var response = await _client.GetAsync("/health");
         var body = await response.Content.ReadAsStringAsync();
-        Assert.That(body, Does.Contain("нет вопросов"));
-        Assert.That(body, Does.Contain("issues"));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var document = JsonDocument.Parse(body);
+        Assert.That(document.RootElement.GetProperty("status").GetString(), Is.EqualTo("ok"));
+        Assert.That(body, Does.Not.Contain("\"Status\""));
     }
 
     [Test]

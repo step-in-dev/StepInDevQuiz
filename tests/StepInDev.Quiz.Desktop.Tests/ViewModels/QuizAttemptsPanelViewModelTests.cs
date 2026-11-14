@@ -1029,9 +1029,9 @@ public sealed class QuizAttemptsPanelViewModelTests
         var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
         var detail = new QuizAttemptDetail(
             Guid.NewGuid(),
-            JsonSerializer.Serialize(submission),
-            JsonSerializer.Serialize(grade),
-            JsonSerializer.Serialize(snapshot));
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
 
         var openedAt = QuizContentFixtures.CreatedAt;
         var row = new QuizAttemptRowViewModel(
@@ -1072,9 +1072,9 @@ public sealed class QuizAttemptsPanelViewModelTests
         var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]);
         var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
         return (
-            JsonSerializer.Serialize(submission),
-            JsonSerializer.Serialize(grade),
-            JsonSerializer.Serialize(snapshot));
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
     }
 
     private static async Task WaitForAsync(Func<bool> condition, int timeoutMs = 2000)

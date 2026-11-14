@@ -19,5 +19,6 @@ public class ViewLocator : IDataTemplate
         _ => new TextBlock { Text = "Не найдено: " + param.GetType().Name }
     };
 
-    public bool Match(object? data) => data is ViewModelBase;
+    public bool Match(object? data) =>
+        data is QuizWorkspaceViewModel or QuizEditorViewModel or QuizAttemptsPanelViewModel;
 }

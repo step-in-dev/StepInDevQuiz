@@ -46,6 +46,45 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
+    public void BuildUserPrompt_SourceQuestionsJson_OmitsNullChoiceFields()
+    {
+        var slots = new List<(int Index, QuestionContent Question)>
+        {
+            (0, OpenText("Чему равно 2+2?", "4")),
+            (1, SingleChoice("Какое равно 1/2?", "2/4", "1/3", "2/3", "3/4")),
+            (2, Order("Упорядочьте", "a", "b")),
+            (3, Matching("Соотнесите", ("term", "meaning"), ("other", "value")))
+        };
+
+        var prompt = QuizVariantService.BuildUserPrompt("Title", slots, hasMaterials: false);
+        var jsonStart = prompt.IndexOf('[', StringComparison.Ordinal);
+        Assert.That(jsonStart, Is.GreaterThanOrEqualTo(0));
+        using var document = System.Text.Json.JsonDocument.Parse(prompt[jsonStart..]);
+        var items = document.RootElement;
+        Assert.That(items.GetArrayLength(), Is.EqualTo(4));
+
+        var openText = items[0];
+        Assert.That(openText.GetProperty("type").GetString(), Is.EqualTo("open-text"));
+        Assert.That(openText.GetProperty("acceptedAnswer").GetString(), Is.EqualTo("4"));
+        Assert.That(openText.TryGetProperty("choices", out _), Is.False);
+
+        var single = items[1];
+        Assert.That(single.GetProperty("choices")[0].GetProperty("isCorrect").GetBoolean(), Is.True);
+        Assert.That(single.GetProperty("choices")[0].TryGetProperty("match", out _), Is.False);
+
+        var order = items[2];
+        Assert.That(order.GetProperty("choices")[0].TryGetProperty("match", out _), Is.False);
+        Assert.That(order.GetProperty("choices")[0].TryGetProperty("isCorrect", out _), Is.False);
+
+        var matching = items[3];
+        Assert.That(matching.GetProperty("choices")[0].GetProperty("match").GetString(), Is.EqualTo("meaning"));
+        Assert.That(matching.GetProperty("choices")[0].TryGetProperty("isCorrect", out _), Is.False);
+        Assert.That(prompt, Does.Not.Contain("\"match\": null"));
+        Assert.That(prompt, Does.Not.Contain("\"isCorrect\": null"));
+        Assert.That(prompt, Does.Not.Contain("\"acceptedAnswer\": null"));
+    }
+
+    [Test]
     public async Task CreateVariant_WithRootAgentsFile_AddsTeacherInstructionsToSystemPrompt()
     {
         var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));

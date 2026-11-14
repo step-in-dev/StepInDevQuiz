@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="StepInDev.Quiz.Application.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\StepInDev.Quiz.Domain\StepInDev.Quiz.Domain.csproj" />
   </ItemGroup>
 

@@ -35,6 +35,8 @@ UI labels and domain/application validation messages are in Russian. Use consist
 - **Rooted / untrimmed:** Infrastructure (and EF Core) so SQLite migrations and `DbContext` keep working.
 - Prefer source-generated `JsonSerializerContext` for every serialize/deserialize call site, Minimal APIs (no MVC), and compiled Avalonia bindings — no new reflection for views or JSON DTOs.
 - Treat new trim-analyzer warnings (`IL2026`, etc.) in trimmable projects as failures for the work you just did.
+- Trimmed `dotnet publish` may still emit many ILLink warnings from AspNetCore.Mvc / EF Core / Avalonia framework surfaces even when our code is clean — that is expected under `TrimMode=partial`. New warnings that name `StepInDev.Quiz.*` types (outside Infrastructure EF materialization) are not.
+- After changing trim-sensitive code, run `./desktop/publish.sh` then `./desktop/smoke-trimmed.sh` (xvfb + published `linux-x64` binary: migrate, settings JSON, `/health`, student host).
 
 ## EF insert conflicts
 
