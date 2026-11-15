@@ -52,7 +52,7 @@ and paste the SVG path into a `StreamGeometry` resource (shared in `App.axaml`, 
 
 After implementing or changing code, leave the tree build-clean and warning-clean so we do not accumulate tech debt.
 
-**Sandbox:** run `dotnet restore` / `dotnet build` / `dotnet test` (and Avalonia headless UITests) **outside the sandbox** (`required_permissions: ["all"]` on the Shell tool). The default sandbox cannot write `~/.local/share/NuGet/http-cache` or Avalonia build-service logs, which produces slow “Access … is denied / Failed to download package …” retry storms. Prefer `--no-restore` when packages are already restored.
+**Sandbox:** run `dotnet restore` / `dotnet build` / `dotnet test` (and Avalonia headless UITests) **outside the sandbox** (`required_permissions: ["all"]` on the Shell tool). The default sandbox cannot write `~/.local/share/NuGet/http-cache` or Avalonia build-service logs, which produces slow “Access … is denied / Failed to download package …” retry storms. Prefer `--no-restore` when packages are already restored. The desktop project restores Avalonia developer tools only for Debug, and `project.assets.json` is shared across configurations — after `./desktop/publish.sh` or any `-c Release` build, run `dotnet restore` again so Debug builds get developer tools back.
 
 1. Build the solution successfully:
    `dotnet build StepInDev.Quiz.sln`

@@ -59,7 +59,7 @@ sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
-#if DEBUG
+#if AVALONIA_DEVTOOLS
             .WithDeveloperTools()
 #endif
             .WithInterFont()

@@ -14,6 +14,11 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
+  <!-- Package props set HasAvaloniaDiagnosticsSupport only when DiagnosticsSupport is restored (Debug). -->
+  <PropertyGroup Condition="'$(HasAvaloniaDiagnosticsSupport)' == 'true'">
+    <DefineConstants>$(DefineConstants);AVALONIA_DEVTOOLS</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
