@@ -5,7 +5,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.NewQuizSettingsWindow"
         x:DataType="vm:NewQuizSettingsViewModel"
         Title="Настройки для новых тестов"
-        Width="460"
+        Width="560"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
