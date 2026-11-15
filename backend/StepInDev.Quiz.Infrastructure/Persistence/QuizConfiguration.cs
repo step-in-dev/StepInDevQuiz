@@ -35,6 +35,7 @@ public sealed class QuizConfiguration : IEntityTypeConfiguration<Domain.Quizzes.
         builder.Property(quiz => quiz.Mode).HasConversion<string>().IsRequired();
         builder.Property(quiz => quiz.TimeLimitMinutes).IsRequired();
         builder.Property(quiz => quiz.MarkScaleId);
+        builder.Property(quiz => quiz.QuestionShuffle).HasConversion<string>().IsRequired();
         builder.HasIndex(quiz => quiz.Code).IsUnique();
         builder.HasIndex(quiz => quiz.FolderId);
         builder.HasIndex(quiz => quiz.MarkScaleId);

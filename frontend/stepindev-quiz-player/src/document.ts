@@ -1,11 +1,16 @@
 import {
   maxMatchingPairs,
+  maxQuestionPoints,
   maxTimeLimitMinutes,
   minMatchingPairs,
+  minQuestionPoints,
   minTimeLimitMinutes,
 } from './attempt-limits';
 
 export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
+
+/** How Контроль orders questions. Missing or anything else means `all`. */
+export type QuestionShuffle = 'all' | 'none' | 'byPoints';
 
 export interface Choice {
   id: string;
@@ -25,6 +30,8 @@ export interface Question {
   choices: Choice[];
   terms: string[];
   image?: QuestionImage;
+  /** Weight for by-points shuffle and grading; missing means 1. */
+  points?: number;
 }
 
 export interface AnswerKeyEntry {
@@ -48,6 +55,8 @@ export interface TestDocument {
   forwardOnly?: true;
   /** When true, the student can check answers repeatedly without finishing. */
   practice?: true;
+  /** Контроль only: how to order questions for the student. */
+  questionShuffle?: QuestionShuffle;
   /** Present only for offline practice HTML; rejected unless practice is set. */
   answerKey?: AnswerKeyEntry[];
 }
@@ -81,6 +90,7 @@ export function parseTestDocument(value: unknown): TestDocument {
     throw new Error('В режиме практики нельзя запрещать возврат к предыдущим вопросам.');
   }
 
+  const questionShuffle = parseQuestionShuffle(value.questionShuffle, practice);
   const answerKey = parseAnswerKey(value.answerKey, questions, practice);
 
   return {
@@ -90,8 +100,29 @@ export function parseTestDocument(value: unknown): TestDocument {
     ...(timeLimitMinutes === undefined ? {} : { timeLimitMinutes }),
     ...(forwardOnly ? { forwardOnly: true as const } : {}),
     ...(practice ? { practice: true as const } : {}),
+    ...(questionShuffle === undefined ? {} : { questionShuffle }),
     ...(answerKey ? { answerKey } : {}),
   };
+}
+
+export function questionPoints(question: Pick<Question, 'points'>): number {
+  return question.points ?? minQuestionPoints;
+}
+
+function parseQuestionShuffle(value: unknown, practice: boolean): QuestionShuffle | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (practice) {
+    throw new Error('В режиме практики нельзя задавать порядок перемешивания вопросов.');
+  }
+
+  if (value === 'none' || value === 'byPoints' || value === 'all') {
+    return value;
+  }
+
+  return 'all';
 }
 
 function parseTimeLimitMinutes(value: unknown): number | undefined {
@@ -235,6 +266,7 @@ function parseQuestion(value: unknown, index: number): Question {
   }
 
   const image = parseImage(value.image, index);
+  const points = parseQuestionPoints(value.points, index);
 
   if (value.type === 'open-text') {
     if (Array.isArray(value.choices) && value.choices.length > 0) {
@@ -249,6 +281,7 @@ function parseQuestion(value: unknown, index: number): Question {
       choices: [],
       terms: [],
       ...(image ? { image } : {}),
+      ...(points === undefined ? {} : { points }),
     };
   }
 
@@ -262,6 +295,7 @@ function parseQuestion(value: unknown, index: number): Question {
       choices,
       terms,
       ...(image ? { image } : {}),
+      ...(points === undefined ? {} : { points }),
     };
   }
 
@@ -284,7 +318,27 @@ function parseQuestion(value: unknown, index: number): Question {
     choices,
     terms: [],
     ...(image ? { image } : {}),
+    ...(points === undefined ? {} : { points }),
   };
+}
+
+function parseQuestionPoints(value: unknown, index: number): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < minQuestionPoints ||
+    value > maxQuestionPoints
+  ) {
+    throw new Error(
+      `У вопроса ${index} баллы должны быть целым числом от ${minQuestionPoints} до ${maxQuestionPoints}.`,
+    );
+  }
+
+  return value;
 }
 
 const IMAGE_PATH = /^images\/[0-9a-f]{64}$/;

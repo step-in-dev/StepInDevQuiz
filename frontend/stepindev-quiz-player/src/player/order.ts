@@ -1,4 +1,4 @@
-import type { Question, TestDocument } from '../document';
+import { type Question, questionPoints, type TestDocument } from '../document';
 
 export type RandomFn = () => number;
 
@@ -94,7 +94,7 @@ export function resolvePresentation(
   random: RandomFn = Math.random,
 ): Presentation {
   const stored = readPresentation(storage, orderStorageKey(document));
-  if (stored && isValidPresentation(document, stored)) {
+  if (stored && isValidPresentation(document, stored) && matchesQuestionShuffle(document, stored)) {
     return stored;
   }
 
@@ -107,13 +107,7 @@ export function shufflePresentation(
   document: TestDocument,
   random: RandomFn = Math.random,
 ): Presentation {
-  const questionIds =
-    document.practice === true
-      ? document.questions.map((question) => question.id)
-      : shuffle(
-          document.questions.map((question) => question.id),
-          random,
-        );
+  const questionIds = shuffleQuestionIds(document, random);
 
   return {
     questionIds,
@@ -129,6 +123,42 @@ export function shufflePresentation(
       ]),
     ),
   };
+}
+
+function shuffleQuestionIds(document: TestDocument, random: RandomFn): string[] {
+  const editorOrder = document.questions.map((question) => question.id);
+  if (document.practice === true || document.questionShuffle === 'none') {
+    return editorOrder;
+  }
+
+  if (document.questionShuffle === 'byPoints') {
+    return shuffleQuestionIdsByPoints(document.questions, random);
+  }
+
+  return shuffle(editorOrder, random);
+}
+
+function shuffleQuestionIdsByPoints(questions: Question[], random: RandomFn): string[] {
+  const groups = new Map<number, string[]>();
+  for (const question of questions) {
+    const points = questionPoints(question);
+    const group = groups.get(points) ?? [];
+    group.push(question.id);
+    groups.set(points, group);
+  }
+
+  for (const [points, group] of groups) {
+    groups.set(points, shuffle(group, random));
+  }
+
+  const nextIndex = new Map<number, number>();
+  return questions.map((question) => {
+    const points = questionPoints(question);
+    const group = groups.get(points)!;
+    const index = nextIndex.get(points) ?? 0;
+    nextIndex.set(points, index + 1);
+    return group[index]!;
+  });
 }
 
 export function isValidPresentation(document: TestDocument, presentation: Presentation): boolean {
@@ -147,6 +177,34 @@ export function isValidPresentation(document: TestDocument, presentation: Presen
     if (!isPermutation(expectedChoices, storedChoices)) {
       return false;
     }
+  }
+
+  return true;
+}
+
+/** Stored order must still match the document's question-shuffle mode. */
+export function matchesQuestionShuffle(
+  document: TestDocument,
+  presentation: Presentation,
+): boolean {
+  if (document.practice === true || document.questionShuffle === 'none') {
+    return presentation.questionIds.every(
+      (questionId, index) => questionId === document.questions[index]?.id,
+    );
+  }
+
+  if (document.questionShuffle === 'byPoints') {
+    const pointsById = new Map(
+      document.questions.map((question) => [question.id, questionPoints(question)]),
+    );
+    return presentation.questionIds.every((questionId, index) => {
+      const slot = document.questions[index];
+      if (!slot) {
+        return false;
+      }
+
+      return pointsById.get(questionId) === questionPoints(slot);
+    });
   }
 
   return true;

@@ -194,6 +194,37 @@ describe('parseTestDocument', () => {
     );
   });
 
+  it('accepts questionShuffle values and treats unknown as all', () => {
+    expect(parseTestDocument({ ...sample, questionShuffle: 'none' }).questionShuffle).toBe('none');
+    expect(parseTestDocument({ ...sample, questionShuffle: 'byPoints' }).questionShuffle).toBe(
+      'byPoints',
+    );
+    expect(parseTestDocument({ ...sample, questionShuffle: 'all' }).questionShuffle).toBe('all');
+    expect(parseTestDocument({ ...sample, questionShuffle: 'other' }).questionShuffle).toBe('all');
+    expect(parseTestDocument(sample).questionShuffle).toBeUndefined();
+  });
+
+  it('rejects practice with questionShuffle', () => {
+    expect(() => parseTestDocument({ ...sample, practice: true, questionShuffle: 'none' })).toThrow(
+      /практики.*перемешивания/i,
+    );
+  });
+
+  it('accepts optional question points and rejects out of range', () => {
+    const withPoints = parseTestDocument({
+      ...sample,
+      questions: [{ ...firstSampleQuestion, points: 3 }, sample.questions[1]],
+    });
+    expect(withPoints.questions[0]?.points).toBe(3);
+
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [{ ...firstSampleQuestion, points: 0 }, sample.questions[1]],
+      }),
+    ).toThrow(/баллы/);
+  });
+
   it('rejects answerKey without practice', () => {
     expect(() =>
       parseTestDocument({

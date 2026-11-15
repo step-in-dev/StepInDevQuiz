@@ -204,6 +204,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("QuestionShuffle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("TimeLimitMinutes")
                         .HasColumnType("INTEGER");
 

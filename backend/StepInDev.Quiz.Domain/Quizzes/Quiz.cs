@@ -26,6 +26,8 @@ public sealed class Quiz
 
     public Guid? MarkScaleId { get; private set; }
 
+    public QuestionShuffle QuestionShuffle { get; private set; }
+
     public IReadOnlyList<Question> Questions => _questions;
 
     public static Quiz Create(
@@ -33,11 +35,13 @@ public sealed class Quiz
         Guid? folderId = null,
         QuizMode mode = QuizMode.Control,
         int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
-        Guid? markScaleId = null)
+        Guid? markScaleId = null,
+        QuestionShuffle questionShuffle = QuestionShuffle.All)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         EnsureValidMode(mode);
         EnsureValidTimeLimit(timeLimitMinutes);
+        EnsureValidQuestionShuffle(questionShuffle);
 
         var now = timeProvider.GetUtcNow();
         return new Quiz
@@ -50,7 +54,8 @@ public sealed class Quiz
             UpdatedAt = now,
             Mode = mode,
             TimeLimitMinutes = timeLimitMinutes,
-            MarkScaleId = markScaleId
+            MarkScaleId = markScaleId,
+            QuestionShuffle = questionShuffle
         };
     }
 
@@ -58,13 +63,16 @@ public sealed class Quiz
         QuizMode mode,
         int timeLimitMinutes,
         Guid? markScaleId,
+        QuestionShuffle questionShuffle,
         DateTimeOffset now)
     {
         EnsureValidMode(mode);
         EnsureValidTimeLimit(timeLimitMinutes);
+        EnsureValidQuestionShuffle(questionShuffle);
         Mode = mode;
         TimeLimitMinutes = timeLimitMinutes;
         MarkScaleId = markScaleId;
+        QuestionShuffle = questionShuffle;
         UpdatedAt = now;
     }
 
@@ -73,6 +81,14 @@ public sealed class Quiz
         if (!Enum.IsDefined(mode))
         {
             throw new InvalidQuizException($"Неизвестный режим теста «{mode}».");
+        }
+    }
+
+    private static void EnsureValidQuestionShuffle(QuestionShuffle questionShuffle)
+    {
+        if (!Enum.IsDefined(questionShuffle))
+        {
+            throw new InvalidQuizException($"Неизвестный порядок вопросов «{questionShuffle}».");
         }
     }
 

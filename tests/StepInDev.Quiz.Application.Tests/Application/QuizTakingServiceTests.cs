@@ -89,6 +89,43 @@ public sealed class QuizTakingServiceTests
 
         Assert.That(document.TimeLimitMinutes, Is.EqualTo(20));
         Assert.That(document.ForwardOnly, Is.True);
+        Assert.That(document.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+        Assert.That(document.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
+    [Test]
+    public async Task GetStudentDocument_IncludesQuestionShuffleAndPoints()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var attemptService = new QuizAttemptService(repository, attempts, time);
+        var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var taking = new QuizTakingService(repository, new FakeQuizImageRepository(), attemptService);
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var id = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            id,
+            "Weighted",
+            "AAAA2D",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(firstId, "Easy", QuestionType.OpenText, "A", [], Points: 1),
+                new QuestionContent(secondId, "Hard", QuestionType.OpenText, "B", [], Points: 3)
+            ],
+            Mode: QuizMode.Control,
+            QuestionShuffle: QuestionShuffle.ByPoints));
+        var code = (await quizService.GetById(id)).Code;
+        var opened = await attemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+
+        var document = await taking.GetStudentDocument(code, opened.AttemptId);
+
+        Assert.That(document.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
+        Assert.That(document.Questions.Select(question => question.Id), Is.EqualTo(
+            [firstId.ToString(), secondId.ToString()]));
+        Assert.That(document.Questions.Select(question => question.Points), Is.EqualTo([1, 3]));
     }
 
     [Test]
@@ -114,6 +151,7 @@ public sealed class QuizTakingServiceTests
         var document = await taking.GetStudentDocument(code);
 
         Assert.That(document.ForwardOnly, Is.False);
+        Assert.That(document.QuestionShuffle, Is.Null);
     }
 
     [Test]

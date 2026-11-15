@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using StepInDev.Quiz.Domain.Quizzes;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record StudentTestDocument(
@@ -6,7 +9,9 @@ public sealed record StudentTestDocument(
     IReadOnlyList<StudentQuestion> Questions,
     int? TimeLimitMinutes = null,
     bool ForwardOnly = false,
-    bool Practice = false);
+    bool Practice = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    QuestionShuffle? QuestionShuffle = null);
 
 public sealed record StudentQuestion(
     string Id,
@@ -14,7 +19,8 @@ public sealed record StudentQuestion(
     string Type,
     IReadOnlyList<StudentChoice> Choices,
     IReadOnlyList<string> Terms,
-    StudentImage? Image = null);
+    StudentImage? Image = null,
+    int Points = QuizLimits.DefaultQuestionPoints);
 
 public sealed record StudentChoice(string Id, string Text);
 

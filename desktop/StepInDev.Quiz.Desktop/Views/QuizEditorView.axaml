@@ -204,7 +204,7 @@
                     <ToolTip.Tip>
                         <StackPanel MaxWidth="320" Spacing="12">
                             <TextBlock TextWrapping="Wrap">
-                                <Bold>Режим «Контроль»</Bold>: сбор результатов, вопросы перемешаны, без возврата назад
+                                <Bold>Режим «Контроль»</Bold>: сбор результатов, без возврата назад
                             </TextBlock>
                             <TextBlock TextWrapping="Wrap">
                                 <Bold>Режим «Практика»</Bold>: без сбора результатов и таймера, вопросы в исходном порядке, ответы можно проверять сколько угодно
@@ -276,6 +276,49 @@
                         <TextBlock Grid.Column="1"
                                    Classes="setting-value"
                                    Text="{Binding TimeLimitText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Border Width="1"
+                        Height="22"
+                        Background="{StaticResource AppBorderBrush}"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding IsControlMode}" />
+                <Button x:Name="QuestionShuffleBadge"
+                        Classes="setting-badge"
+                        ToolTip.Tip="Порядок вопросов для ученика"
+                        IsVisible="{Binding IsControlMode}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuItem Header="Не перемешивать"
+                                      Command="{Binding SetQuestionShuffleCommand}"
+                                      CommandParameter="{x:Static domain:QuestionShuffle.None}"
+                                      ToggleType="Radio"
+                                      GroupName="QuestionShuffle"
+                                      IsChecked="{Binding IsQuestionShuffleNone, Mode=OneWay}" />
+                            <MenuItem Header="Внутри одинаковых баллов"
+                                      Command="{Binding SetQuestionShuffleCommand}"
+                                      CommandParameter="{x:Static domain:QuestionShuffle.ByPoints}"
+                                      ToggleType="Radio"
+                                      GroupName="QuestionShuffle"
+                                      IsChecked="{Binding IsQuestionShuffleByPoints, Mode=OneWay}" />
+                            <MenuItem Header="Перемешать все"
+                                      Command="{Binding SetQuestionShuffleCommand}"
+                                      CommandParameter="{x:Static domain:QuestionShuffle.All}"
+                                      ToggleType="Radio"
+                                      GroupName="QuestionShuffle"
+                                      IsChecked="{Binding IsQuestionShuffleAll, Mode=OneWay}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                    <Grid ColumnDefinitions="Auto,Auto"
+                          ColumnSpacing="6">
+                        <PathIcon Data="{StaticResource ArrowShuffleIcon}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Classes="setting-value"
+                                   Text="{Binding QuestionShuffleText}"
                                    VerticalAlignment="Center" />
                     </Grid>
                 </Button>

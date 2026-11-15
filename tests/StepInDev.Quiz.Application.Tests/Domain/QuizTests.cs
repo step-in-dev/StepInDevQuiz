@@ -20,6 +20,7 @@ public sealed class QuizTests
         Assert.That(quiz.Questions, Is.Empty);
         Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+        Assert.That(quiz.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
         Assert.That(quiz.CreatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
     }
@@ -32,17 +33,19 @@ public sealed class QuizTests
         var later = time.UtcNow.AddMinutes(1);
 
         var scaleId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-        quiz.SetTakingSettings(QuizMode.Control, 15, scaleId, later);
+        quiz.SetTakingSettings(QuizMode.Control, 15, scaleId, QuestionShuffle.ByPoints, later);
 
         Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(15));
         Assert.That(quiz.MarkScaleId, Is.EqualTo(scaleId));
+        Assert.That(quiz.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
         Assert.That(quiz.UpdatedAt, Is.EqualTo(later));
 
-        quiz.SetTakingSettings(QuizMode.Practice, 20, null, later.AddMinutes(1));
+        quiz.SetTakingSettings(QuizMode.Practice, 20, null, QuestionShuffle.None, later.AddMinutes(1));
         Assert.That(quiz.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(quiz.TimeLimitMinutes, Is.EqualTo(20));
         Assert.That(quiz.MarkScaleId, Is.Null);
+        Assert.That(quiz.QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
     }
 
     [TestCase(0)]
@@ -54,7 +57,12 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
-            quiz.SetTakingSettings(QuizMode.Control, minutes, null, time.UtcNow));
+            quiz.SetTakingSettings(
+                QuizMode.Control,
+                minutes,
+                null,
+                QuestionShuffle.All,
+                time.UtcNow));
 
         Assert.That(
             ex!.Message,
@@ -70,9 +78,32 @@ public sealed class QuizTests
         var undefined = (QuizMode)42;
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
-            quiz.SetTakingSettings(undefined, QuizLimits.DefaultTimeLimitMinutes, null, time.UtcNow));
+            quiz.SetTakingSettings(
+                undefined,
+                QuizLimits.DefaultTimeLimitMinutes,
+                null,
+                QuestionShuffle.All,
+                time.UtcNow));
 
         Assert.That(ex!.Message, Is.EqualTo($"Неизвестный режим теста «{undefined}»."));
+    }
+
+    [Test]
+    public void SetTakingSettings_RejectsUndefinedQuestionShuffle()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var undefined = (QuestionShuffle)42;
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            quiz.SetTakingSettings(
+                QuizMode.Control,
+                QuizLimits.DefaultTimeLimitMinutes,
+                null,
+                undefined,
+                time.UtcNow));
+
+        Assert.That(ex!.Message, Is.EqualTo($"Неизвестный порядок вопросов «{undefined}»."));
     }
 
     [Test]
@@ -85,6 +116,18 @@ public sealed class QuizTests
             QuizAggregate.Create(time, mode: undefined));
 
         Assert.That(ex!.Message, Is.EqualTo($"Неизвестный режим теста «{undefined}»."));
+    }
+
+    [Test]
+    public void Create_RejectsUndefinedQuestionShuffle()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+        var undefined = (QuestionShuffle)99;
+
+        var ex = Assert.Throws<InvalidQuizException>(() =>
+            QuizAggregate.Create(time, questionShuffle: undefined));
+
+        Assert.That(ex!.Message, Is.EqualTo($"Неизвестный порядок вопросов «{undefined}»."));
     }
 
     [Test]

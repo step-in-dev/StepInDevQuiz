@@ -48,6 +48,77 @@ describe('shufflePresentation', () => {
     expect(presentation.choiceIdsByQuestion['q-sum']).toEqual(['b', 'c', 'a']);
   });
 
+  it('keeps question order when questionShuffle is none', () => {
+    const document = parseTestDocument({ ...sampleJson, questionShuffle: 'none' });
+    const presentation = shufflePresentation(document, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q-sum', 'q-product']);
+    expect(presentation.choiceIdsByQuestion['q-sum']).toEqual(['b', 'c', 'a']);
+  });
+
+  it('shuffles only within equal point groups', () => {
+    const document = parseTestDocument({
+      id: 'points-quiz',
+      title: 'Points',
+      questionShuffle: 'byPoints',
+      questions: [
+        {
+          id: 'q1a',
+          prompt: '1a',
+          type: 'single-choice',
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q1b',
+          prompt: '1b',
+          type: 'single-choice',
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q2',
+          prompt: '2',
+          type: 'single-choice',
+          points: 2,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q3a',
+          prompt: '3a',
+          type: 'single-choice',
+          points: 3,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q3b',
+          prompt: '3b',
+          type: 'single-choice',
+          points: 3,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+      ],
+    });
+    const presentation = shufflePresentation(document, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q1b', 'q1a', 'q2', 'q3b', 'q3a']);
+  });
+
   it('shuffles matching meanings and leaves terms in document order', () => {
     const presentation = shufflePresentation(matching, () => 0);
     const presented = presentQuestions(matching, presentation);
@@ -131,6 +202,59 @@ describe('resolvePresentation', () => {
       throw new Error('must not shuffle again');
     });
     expect(presentation).toEqual(stored);
+  });
+
+  it('rejects a stored full shuffle after switching to none', () => {
+    const shuffled = {
+      questionIds: ['q-product', 'q-sum'],
+      choiceIdsByQuestion: identityPresentation(sample).choiceIdsByQuestion,
+    };
+    sessionStorage.setItem(orderStorageKey(sample), JSON.stringify(shuffled));
+
+    const noneDocument = parseTestDocument({ ...sampleJson, questionShuffle: 'none' });
+    const presentation = resolvePresentation(noneDocument, sessionStorage, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q-sum', 'q-product']);
+  });
+
+  it('rejects a stored full shuffle that breaks by-points slots', () => {
+    const document = parseTestDocument({
+      id: 'points-quiz',
+      title: 'Points',
+      questionShuffle: 'byPoints',
+      questions: [
+        {
+          id: 'q1',
+          prompt: '1',
+          type: 'single-choice',
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q2',
+          prompt: '2',
+          type: 'single-choice',
+          points: 2,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+      ],
+    });
+    sessionStorage.setItem(
+      orderStorageKey(document),
+      JSON.stringify({
+        questionIds: ['q2', 'q1'],
+        choiceIdsByQuestion: identityPresentation(document).choiceIdsByQuestion,
+      }),
+    );
+
+    const presentation = resolvePresentation(document, sessionStorage, () => 0);
+    expect(presentation.questionIds).toEqual(['q1', 'q2']);
   });
 });
 

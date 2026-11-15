@@ -270,6 +270,27 @@ public sealed class QuizEditorViewModelTests
     }
 
     [Test]
+    public void SetQuestionShuffleCommand_MapsToContent()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+
+        Assert.That(host.Editor.QuestionShuffleText, Is.EqualTo("Все"));
+        Assert.That(host.Editor.ToContent().QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+
+        host.Editor.SetQuestionShuffleCommand.Execute(QuestionShuffle.ByPoints);
+
+        Assert.That(host.Editor.QuestionShuffleText, Is.EqualTo("По баллам"));
+        Assert.That(host.Editor.IsQuestionShuffleByPoints, Is.True);
+        Assert.That(host.Editor.ToContent().QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
+        Assert.That(host.Editor.IsDirty, Is.True);
+
+        host.Editor.SetQuestionShuffleCommand.Execute(QuestionShuffle.None);
+
+        Assert.That(host.Editor.QuestionShuffleText, Is.EqualTo("Как есть"));
+        Assert.That(host.Editor.ToContent().QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
+    }
+
+    [Test]
     public void Mode_WhenChanged_MarksDirtyAndNotifiesModeText()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());

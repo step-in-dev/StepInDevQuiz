@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Desktop;
+using QuestionShuffleMode = StepInDev.Quiz.Domain.Quizzes.QuestionShuffle;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -46,6 +47,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         TimeLimitMinutes = content.TimeLimitMinutes;
         _committedTimeLimitMinutes = TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes;
         MarkScaleId = content.MarkScaleId;
+        QuestionShuffle = content.QuestionShuffle;
         RebuildMarkScaleMenuItems();
 
         Questions.CollectionChanged += OnQuestionsCollectionChanged;
@@ -110,6 +112,13 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial Guid? MarkScaleId { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuestionShuffleText))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleNone))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleByPoints))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleAll))]
+    public partial QuestionShuffleMode QuestionShuffle { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReady))]
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
@@ -171,6 +180,19 @@ public partial class QuizEditorViewModel : ViewModelBase
     }
 
     public string MarkScaleTooltip => $"Шкала отметок: {MarkScaleText}";
+
+    public string QuestionShuffleText => QuestionShuffle switch
+    {
+        QuestionShuffleMode.None => "Как есть",
+        QuestionShuffleMode.ByPoints => "По баллам",
+        _ => "Все"
+    };
+
+    public bool IsQuestionShuffleNone => QuestionShuffle == QuestionShuffleMode.None;
+
+    public bool IsQuestionShuffleByPoints => QuestionShuffle == QuestionShuffleMode.ByPoints;
+
+    public bool IsQuestionShuffleAll => QuestionShuffle == QuestionShuffleMode.All;
 
     public bool IsNoMarkScale =>
         MarkScaleId is null || _shell.MarkScales.All(scale => scale.Id != MarkScaleId);
@@ -253,10 +275,21 @@ public partial class QuizEditorViewModel : ViewModelBase
         _workspace.AttemptsPanel.NotifyMarkScaleChanged();
     }
 
+    partial void OnQuestionShuffleChanged(QuestionShuffleMode value)
+    {
+        NotifyEdited();
+    }
+
     [RelayCommand]
     private void SetMode(QuizMode mode)
     {
         Mode = mode;
+    }
+
+    [RelayCommand]
+    private void SetQuestionShuffle(QuestionShuffleMode questionShuffle)
+    {
+        QuestionShuffle = questionShuffle;
     }
 
     [RelayCommand]
@@ -814,7 +847,8 @@ public partial class QuizEditorViewModel : ViewModelBase
             Questions.Select(question => question.ToContent()).ToList(),
             Mode,
             NormalizeTimeLimitMinutes(TimeLimitMinutes),
-            IsNoMarkScale ? null : MarkScaleId);
+            IsNoMarkScale ? null : MarkScaleId,
+            QuestionShuffle);
     }
 
     private static int NormalizeTimeLimitMinutes(decimal? minutes)

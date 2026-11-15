@@ -56,7 +56,8 @@ internal static class StudentContent
             ToStudentType(question.Type),
             choices,
             Terms(question.Type, orderedChoices),
-            ToStudentImage(question.ImageId, images));
+            ToStudentImage(question.ImageId, images),
+            question.Points);
     }
 
     private static StudentImage? ToStudentImage(

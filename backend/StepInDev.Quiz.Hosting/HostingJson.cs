@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Hosting;
 
@@ -23,4 +24,5 @@ public sealed record QuizNotReadyErrorResponse(string Error, IReadOnlyList<QuizN
 [JsonSerializable(typeof(HealthStatusResponse))]
 [JsonSerializable(typeof(ApiErrorResponse))]
 [JsonSerializable(typeof(QuizNotReadyErrorResponse))]
+[JsonSerializable(typeof(QuestionShuffle))]
 internal sealed partial class HostingJsonSerializerContext : JsonSerializerContext;

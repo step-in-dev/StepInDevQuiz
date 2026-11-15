@@ -17,7 +17,8 @@ public sealed record QuizContent(
     IReadOnlyList<QuestionContent> Questions,
     QuizMode Mode = QuizMode.Control,
     int TimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
-    Guid? MarkScaleId = null);
+    Guid? MarkScaleId = null,
+    QuestionShuffle QuestionShuffle = QuestionShuffle.All);
 
 public sealed record QuestionContent(
     Guid Id,

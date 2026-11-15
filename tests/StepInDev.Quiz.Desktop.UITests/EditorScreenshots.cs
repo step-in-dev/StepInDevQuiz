@@ -65,6 +65,7 @@ public sealed class EditorScreenshots
         Assert.That(host.Editor.IsControlMode, Is.True);
         Assert.That(host.Editor.ModeText, Is.EqualTo("Контроль"));
         Assert.That(host.Editor.TimeLimitText, Is.EqualTo("15 мин"));
+        Assert.That(host.Editor.QuestionShuffleText, Is.EqualTo("Все"));
         Assert.That(host.Editor.MarkScaleText, Is.EqualTo("Десятибалльная"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-control"));
     }

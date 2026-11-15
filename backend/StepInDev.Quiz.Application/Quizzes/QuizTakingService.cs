@@ -71,7 +71,8 @@ public sealed class QuizTakingService : IQuizTakingService
             StudentContent.ForDelivery(canonical, quiz),
             settings.TimeLimitMinutes,
             settings.ForwardOnly,
-            settings.Practice);
+            settings.Practice,
+            settings.Practice ? null : quiz.QuestionShuffle);
     }
 
     public async Task<QuizImageData> GetImage(

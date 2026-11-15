@@ -14,7 +14,8 @@ public sealed class QuizTakingApiTests
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
     };
 
     private static readonly string[] MatchingTerms =
@@ -354,6 +355,8 @@ public sealed class QuizTakingApiTests
         Assert.That(document!.TimeLimitMinutes, Is.EqualTo(25));
         Assert.That(document.ForwardOnly, Is.True);
         Assert.That(document.Practice, Is.False);
+        Assert.That(document.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+        Assert.That(document.Questions, Has.All.Property("Points").EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
     [Test]
@@ -369,6 +372,7 @@ public sealed class QuizTakingApiTests
         Assert.That(json.RootElement.TryGetProperty("forwardOnly", out var forwardOnly), Is.True);
         Assert.That(forwardOnly.ValueKind, Is.EqualTo(JsonValueKind.False));
         Assert.That(json.RootElement.GetProperty("practice").GetBoolean(), Is.True);
+        Assert.That(json.RootElement.TryGetProperty("questionShuffle", out _), Is.False);
     }
 
     [Test]

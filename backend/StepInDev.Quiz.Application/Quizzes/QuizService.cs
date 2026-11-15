@@ -62,7 +62,12 @@ public sealed class QuizService : IQuizService
 
         var now = _timeProvider.GetUtcNow();
         quiz.ReplaceContent(content.Title, ToQuestions(content.Questions), now);
-        quiz.SetTakingSettings(content.Mode, content.TimeLimitMinutes, markScaleId, now);
+        quiz.SetTakingSettings(
+            content.Mode,
+            content.TimeLimitMinutes,
+            markScaleId,
+            content.QuestionShuffle,
+            now);
         await _repository.SaveChanges(cancellationToken);
     }
 
@@ -162,7 +167,8 @@ public sealed class QuizService : IQuizService
             quiz.Questions.OrderBy(question => question.Order).Select(ToQuestionContent).ToList(),
             quiz.Mode,
             quiz.TimeLimitMinutes,
-            quiz.MarkScaleId);
+            quiz.MarkScaleId,
+            quiz.QuestionShuffle);
     }
 
     private static QuestionContent ToQuestionContent(Question question)

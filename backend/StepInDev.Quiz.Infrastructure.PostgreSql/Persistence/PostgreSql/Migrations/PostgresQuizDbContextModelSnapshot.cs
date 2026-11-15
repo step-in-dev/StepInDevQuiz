@@ -209,6 +209,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.PostgreSql.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("QuestionShuffle")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("TimeLimitMinutes")
                         .HasColumnType("integer");
 

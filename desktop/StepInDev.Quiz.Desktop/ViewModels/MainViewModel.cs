@@ -458,7 +458,8 @@ public partial class MainViewModel : ViewModelBase
             Questions = result.Quiz.Questions,
             Mode = source.Mode,
             TimeLimitMinutes = source.TimeLimitMinutes,
-            MarkScaleId = source.MarkScaleId
+            MarkScaleId = source.MarkScaleId,
+            QuestionShuffle = source.QuestionShuffle
         }, cancellationToken);
 
         if (CurrentPage is QuizWorkspaceViewModel openWorkspace)

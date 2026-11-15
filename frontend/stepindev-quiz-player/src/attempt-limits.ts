@@ -5,3 +5,5 @@ export const minMatchingPairs = 3;
 export const maxMatchingPairs = 6;
 export const minTimeLimitMinutes = 1;
 export const maxTimeLimitMinutes = 60;
+export const minQuestionPoints = 1;
+export const maxQuestionPoints = 5;
