@@ -2,15 +2,19 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record NewQuizDefaults(QuizMode Mode, int TimeLimitMinutes)
+public sealed record NewQuizDefaults(
+    QuizMode Mode,
+    int TimeLimitMinutes,
+    QuestionShuffle QuestionShuffle = QuestionShuffle.All)
 {
     public static NewQuizDefaults Empty { get; } =
-        new(QuizMode.Control, QuizLimits.DefaultTimeLimitMinutes);
+        new(QuizMode.Control, QuizLimits.DefaultTimeLimitMinutes, QuestionShuffle.All);
 
     public NewQuizDefaults Normalized()
     {
         var mode = Enum.IsDefined(Mode) ? Mode : QuizMode.Control;
-        return new(mode, NormalizeTimeLimit(TimeLimitMinutes));
+        var questionShuffle = Enum.IsDefined(QuestionShuffle) ? QuestionShuffle : QuestionShuffle.All;
+        return new(mode, NormalizeTimeLimit(TimeLimitMinutes), questionShuffle);
     }
 
     internal static int NormalizeTimeLimit(int timeLimitMinutes)

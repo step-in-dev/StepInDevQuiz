@@ -566,11 +566,12 @@ public sealed class FileAppSettingsStoreTests
 
         try
         {
-            await store.Save(new NewQuizDefaults(QuizMode.Control, 25));
+            await store.Save(new NewQuizDefaults(QuizMode.Control, 25, QuestionShuffle.ByPoints));
             var loaded = await newQuiz.Load();
 
             Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Control));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(25));
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
         }
         finally
         {
@@ -587,11 +588,69 @@ public sealed class FileAppSettingsStoreTests
 
         try
         {
-            await store.Save(new NewQuizDefaults(QuizMode.Practice, 30));
+            await store.Save(new NewQuizDefaults(QuizMode.Practice, 30, QuestionShuffle.None));
             var loaded = await newQuiz.Load();
 
             Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(30));
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingQuestionShuffle_FallsBackToAll()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "newQuiz": {
+                "mode": "Control",
+                "timeLimitMinutes": 15
+              }
+            }
+            """);
+        INewQuizDefaultsStore newQuiz = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await newQuiz.Load();
+
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_UnknownQuestionShuffle_FallsBackToAll()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "newQuiz": {
+                "mode": "Control",
+                "timeLimitMinutes": 12,
+                "questionShuffle": "Random"
+              }
+            }
+            """);
+        INewQuizDefaultsStore newQuiz = new FileAppSettingsStore(path);
+
+        try
+        {
+            var loaded = await newQuiz.Load();
+
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+            Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(12));
         }
         finally
         {
@@ -647,6 +706,7 @@ public sealed class FileAppSettingsStoreTests
 
             Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Control));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
         }
         finally
         {
@@ -668,13 +728,14 @@ public sealed class FileAppSettingsStoreTests
                 QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
                 8,
                 true));
-            await store.Save(new NewQuizDefaults(QuizMode.Practice, 20));
+            await store.Save(new NewQuizDefaults(QuizMode.Practice, 20, QuestionShuffle.ByPoints));
 
             var json = await File.ReadAllTextAsync(path);
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
 
             Assert.That(root.GetProperty("newQuiz").GetProperty("mode").GetString(), Is.EqualTo("Practice"));
+            Assert.That(root.GetProperty("newQuiz").GetProperty("questionShuffle").GetString(), Is.EqualTo("ByPoints"));
             Assert.That(root.GetProperty("generation").GetProperty("difficulty").GetInt32(), Is.EqualTo((int)QuizGenerationDifficulty.Challenge));
             Assert.That(
                 root.GetProperty("generation").GetProperty("questionTypes").GetInt32(),

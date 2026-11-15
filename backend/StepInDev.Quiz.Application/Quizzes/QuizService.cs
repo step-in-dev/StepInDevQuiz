@@ -40,7 +40,8 @@ public sealed class QuizService : IQuizService
             folderId,
             defaults.Mode,
             defaults.TimeLimitMinutes,
-            markScaleId);
+            markScaleId,
+            defaults.QuestionShuffle);
         await _repository.Add(quiz, cancellationToken);
         return quiz.Id;
     }

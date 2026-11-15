@@ -213,7 +213,8 @@ public sealed class QuizPackageServiceTests
             }
             """;
         var repository = new FakeQuizRepository();
-        var defaults = new FakeNewQuizDefaultsStore(new NewQuizDefaults(QuizMode.Practice, 18));
+        var defaults = new FakeNewQuizDefaultsStore(
+            new NewQuizDefaults(QuizMode.Practice, 18, QuestionShuffle.None));
         var scaleId = Guid.Parse("a1111111-1111-4111-8111-111111111111");
         var markScales = new FakeMarkScaleRepository(
             MarkScale.Create(
@@ -231,6 +232,7 @@ public sealed class QuizPackageServiceTests
         var loaded = await quizService.GetById(imported.QuizIds[0]);
         Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(18));
+        Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
         Assert.That(loaded.MarkScaleId, Is.EqualTo(scaleId));
     }
 

@@ -13,15 +13,17 @@ public sealed class NewQuizDefaultsTests
     {
         Assert.That(NewQuizDefaults.Empty.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(NewQuizDefaults.Empty.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+        Assert.That(NewQuizDefaults.Empty.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
     }
 
     [Test]
     public void Normalized_KeepsValidTimeLimit()
     {
-        var normalized = new NewQuizDefaults(QuizMode.Control, 20).Normalized();
+        var normalized = new NewQuizDefaults(QuizMode.Control, 20, QuestionShuffle.ByPoints).Normalized();
 
         Assert.That(normalized.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(normalized.TimeLimitMinutes, Is.EqualTo(20));
+        Assert.That(normalized.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
     }
 
     [TestCase(0)]
@@ -33,6 +35,14 @@ public sealed class NewQuizDefaultsTests
         var normalized = new NewQuizDefaults(QuizMode.Control, minutes).Normalized();
 
         Assert.That(normalized.TimeLimitMinutes, Is.EqualTo(QuizLimits.DefaultTimeLimitMinutes));
+    }
+
+    [Test]
+    public void Normalized_UndefinedQuestionShuffle_FallsBackToAll()
+    {
+        var normalized = new NewQuizDefaults(QuizMode.Control, 15, (QuestionShuffle)42).Normalized();
+
+        Assert.That(normalized.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
     }
 
     [Test]

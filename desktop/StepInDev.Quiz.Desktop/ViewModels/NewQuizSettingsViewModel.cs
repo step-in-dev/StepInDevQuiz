@@ -24,6 +24,7 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsControlMode))]
     [NotifyPropertyChangedFor(nameof(IsTimeLimitMinutesEnabled))]
     [NotifyPropertyChangedFor(nameof(IsMarkScaleEnabled))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleEnabled))]
     public partial bool IsPracticeMode { get; set; }
 
     public bool IsControlMode
@@ -42,6 +43,12 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
     public partial decimal? TimeLimitMinutes { get; set; } = QuizLimits.DefaultTimeLimitMinutes;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleNone))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleByPoints))]
+    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleAll))]
+    public partial QuestionShuffle QuestionShuffle { get; set; } = QuestionShuffle.All;
+
+    [ObservableProperty]
     public partial MarkScaleChoice? SelectedScale { get; set; }
 
     [ObservableProperty]
@@ -50,6 +57,44 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
     public bool IsTimeLimitMinutesEnabled => IsControlMode;
 
     public bool IsMarkScaleEnabled => IsControlMode;
+
+    public bool IsQuestionShuffleEnabled => IsControlMode;
+
+    public bool IsQuestionShuffleNone
+    {
+        get => QuestionShuffle == QuestionShuffle.None;
+        set
+        {
+            if (value)
+            {
+                QuestionShuffle = QuestionShuffle.None;
+            }
+        }
+    }
+
+    public bool IsQuestionShuffleByPoints
+    {
+        get => QuestionShuffle == QuestionShuffle.ByPoints;
+        set
+        {
+            if (value)
+            {
+                QuestionShuffle = QuestionShuffle.ByPoints;
+            }
+        }
+    }
+
+    public bool IsQuestionShuffleAll
+    {
+        get => QuestionShuffle == QuestionShuffle.All;
+        set
+        {
+            if (value)
+            {
+                QuestionShuffle = QuestionShuffle.All;
+            }
+        }
+    }
 
     public async Task LoadAsync()
     {
@@ -84,7 +129,10 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
         try
         {
             var mode = IsPracticeMode ? QuizMode.Practice : QuizMode.Control;
-            var defaults = new NewQuizDefaults(mode, NormalizeTimeLimitMinutes(TimeLimitMinutes))
+            var defaults = new NewQuizDefaults(
+                    mode,
+                    NormalizeTimeLimitMinutes(TimeLimitMinutes),
+                    QuestionShuffle)
                 .Normalized();
             await _shell.UseNewQuizDefaultsStoreAsync(store => store.Save(defaults));
             await _shell.UseMarkScaleServiceAsync(service =>
@@ -108,6 +156,7 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
     {
         IsPracticeMode = defaults.Mode == QuizMode.Practice;
         TimeLimitMinutes = defaults.TimeLimitMinutes;
+        QuestionShuffle = defaults.QuestionShuffle;
     }
 
     private static int NormalizeTimeLimitMinutes(decimal? minutes)

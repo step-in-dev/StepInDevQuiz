@@ -44,7 +44,8 @@ public sealed class QuizServiceTests
     public async Task Create_AppliesNewQuizDefaults()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
-        var defaults = new FakeNewQuizDefaultsStore(new NewQuizDefaults(QuizMode.Practice, 22));
+        var defaults = new FakeNewQuizDefaultsStore(
+            new NewQuizDefaults(QuizMode.Practice, 22, QuestionShuffle.ByPoints));
         var service = new QuizService(
             new FakeQuizRepository(),
             new FakeQuizImageRepository(),
@@ -55,6 +56,7 @@ public sealed class QuizServiceTests
 
         Assert.That(content.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(content.TimeLimitMinutes, Is.EqualTo(22));
+        Assert.That(content.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
     }
 
     [Test]

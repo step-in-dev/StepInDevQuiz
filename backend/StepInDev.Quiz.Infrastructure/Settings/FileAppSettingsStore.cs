@@ -234,9 +234,15 @@ public sealed partial class FileAppSettingsStore :
         var mode = Enum.TryParse(stored.Mode, ignoreCase: true, out QuizMode parsed) && Enum.IsDefined(parsed)
             ? parsed
             : QuizMode.Control;
+        var questionShuffle =
+            Enum.TryParse(stored.QuestionShuffle, ignoreCase: true, out QuestionShuffle parsedShuffle)
+            && Enum.IsDefined(parsedShuffle)
+                ? parsedShuffle
+                : QuestionShuffle.All;
         return new NewQuizDefaults(
             mode,
-            stored.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes).Normalized();
+            stored.TimeLimitMinutes ?? QuizLimits.DefaultTimeLimitMinutes,
+            questionShuffle).Normalized();
     }
 
     private void WriteNewQuizDefaults(NewQuizDefaults defaults)
@@ -245,7 +251,8 @@ public sealed partial class FileAppSettingsStore :
         document.NewQuiz = new StoredNewQuizDefaults
         {
             Mode = defaults.Mode.ToString(),
-            TimeLimitMinutes = defaults.TimeLimitMinutes
+            TimeLimitMinutes = defaults.TimeLimitMinutes,
+            QuestionShuffle = defaults.QuestionShuffle.ToString()
         };
         WriteDocument(document);
     }
@@ -335,6 +342,8 @@ public sealed partial class FileAppSettingsStore :
         public string? Mode { get; set; }
 
         public int? TimeLimitMinutes { get; set; }
+
+        public string? QuestionShuffle { get; set; }
     }
 
     [JsonSourceGenerationOptions(

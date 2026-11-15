@@ -187,7 +187,8 @@ public sealed class QuizPackageService : IQuizPackageService
                 folderId,
                 defaults.Mode,
                 defaults.TimeLimitMinutes,
-                markScaleId);
+                markScaleId,
+                defaults.QuestionShuffle);
             quiz.ReplaceContent(
                 entry.Title ?? string.Empty,
                 questions,

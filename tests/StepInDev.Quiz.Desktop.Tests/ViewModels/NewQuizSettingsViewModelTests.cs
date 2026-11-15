@@ -28,7 +28,7 @@ public sealed class NewQuizSettingsViewModelTests
     [Test]
     public async Task LoadAsync_ReadsStoredDefaults()
     {
-        var stored = new NewQuizDefaults(QuizMode.Practice, 30);
+        var stored = new NewQuizDefaults(QuizMode.Practice, 30, QuestionShuffle.ByPoints);
         using var host = CreateHost(stored);
         var vm = new NewQuizSettingsViewModel(host.Shell);
 
@@ -36,7 +36,9 @@ public sealed class NewQuizSettingsViewModelTests
 
         Assert.That(vm.IsPracticeMode, Is.True);
         Assert.That(vm.TimeLimitMinutes, Is.EqualTo(30));
+        Assert.That(vm.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
         Assert.That(vm.IsTimeLimitMinutesEnabled, Is.False);
+        Assert.That(vm.IsQuestionShuffleEnabled, Is.False);
     }
 
     [Test]
@@ -46,7 +48,8 @@ public sealed class NewQuizSettingsViewModelTests
         var vm = new NewQuizSettingsViewModel(host.Shell)
         {
             IsPracticeMode = false,
-            TimeLimitMinutes = 18
+            TimeLimitMinutes = 18,
+            QuestionShuffle = QuestionShuffle.None
         };
         var closed = false;
         vm.CloseRequested = () => closed = true;
@@ -56,6 +59,25 @@ public sealed class NewQuizSettingsViewModelTests
         Assert.That(closed, Is.True);
         Assert.That(host.Store.Current.Mode, Is.EqualTo(QuizMode.Control));
         Assert.That(host.Store.Current.TimeLimitMinutes, Is.EqualTo(18));
+        Assert.That(host.Store.Current.QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
+    }
+
+    [Test]
+    public async Task SaveAsync_PracticeMode_KeepsQuestionShuffleValue()
+    {
+        using var host = CreateHost(NewQuizDefaults.Empty);
+        var vm = new NewQuizSettingsViewModel(host.Shell)
+        {
+            IsPracticeMode = true,
+            TimeLimitMinutes = 20,
+            QuestionShuffle = QuestionShuffle.ByPoints
+        };
+
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(vm.IsQuestionShuffleEnabled, Is.False);
+        Assert.That(host.Store.Current.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(host.Store.Current.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
     }
 
     private static Host CreateHost(NewQuizDefaults defaults) => new(defaults);
