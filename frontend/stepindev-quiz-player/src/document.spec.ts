@@ -223,6 +223,13 @@ describe('parseTestDocument', () => {
         questions: [{ ...firstSampleQuestion, points: 0 }, sample.questions[1]],
       }),
     ).toThrow(/баллы/);
+
+    expect(() =>
+      parseTestDocument({
+        ...sample,
+        questions: [{ ...firstSampleQuestion, points: 6 }, sample.questions[1]],
+      }),
+    ).toThrow(/баллы/);
   });
 
   it('rejects answerKey without practice', () => {

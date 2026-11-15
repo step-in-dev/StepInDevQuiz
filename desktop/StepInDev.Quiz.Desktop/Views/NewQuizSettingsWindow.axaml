@@ -24,7 +24,7 @@
         <RadioButton Content="Контроль"
                      IsChecked="{Binding IsControlMode}"
                      GroupName="NewQuizMode" />
-        <TextBlock Text="Сбор результатов, вопросы перемешаны, без возврата назад."
+        <TextBlock Text="Сбор результатов, без возврата назад."
                    TextWrapping="Wrap"
                    Margin="24,0,0,0"
                    Opacity="0.75" />

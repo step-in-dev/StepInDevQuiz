@@ -1,10 +1,17 @@
-import { type Question, questionPoints, type TestDocument } from '../document';
+import {
+  type Question,
+  type QuestionShuffle,
+  questionPoints,
+  type TestDocument,
+} from '../document';
 
 export type RandomFn = () => number;
 
 export interface Presentation {
   questionIds: string[];
   choiceIdsByQuestion: Record<string, string[]>;
+  /** Mode that produced this order; required when reading from sessionStorage. */
+  questionShuffle?: QuestionShuffle;
 }
 
 export function orderStorageKey(document: Pick<TestDocument, 'id'>): string {
@@ -76,6 +83,14 @@ export function clearStartedAt(
   }
 }
 
+export function effectiveQuestionShuffle(document: TestDocument): QuestionShuffle {
+  if (document.practice === true) {
+    return 'none';
+  }
+
+  return document.questionShuffle ?? 'all';
+}
+
 export function identityPresentation(document: TestDocument): Presentation {
   return {
     questionIds: document.questions.map((question) => question.id),
@@ -85,6 +100,7 @@ export function identityPresentation(document: TestDocument): Presentation {
         question.choices.map((choice) => choice.id),
       ]),
     ),
+    questionShuffle: effectiveQuestionShuffle(document),
   };
 }
 
@@ -122,16 +138,18 @@ export function shufflePresentation(
             ),
       ]),
     ),
+    questionShuffle: effectiveQuestionShuffle(document),
   };
 }
 
 function shuffleQuestionIds(document: TestDocument, random: RandomFn): string[] {
   const editorOrder = document.questions.map((question) => question.id);
-  if (document.practice === true || document.questionShuffle === 'none') {
+  const mode = effectiveQuestionShuffle(document);
+  if (mode === 'none') {
     return editorOrder;
   }
 
-  if (document.questionShuffle === 'byPoints') {
+  if (mode === 'byPoints') {
     return shuffleQuestionIdsByPoints(document.questions, random);
   }
 
@@ -182,32 +200,34 @@ export function isValidPresentation(document: TestDocument, presentation: Presen
   return true;
 }
 
-/** Stored order must still match the document's question-shuffle mode. */
+/**
+ * Stored order must have been built for this document's shuffle mode.
+ * For byPoints, also require that point slots still match after point edits.
+ */
 export function matchesQuestionShuffle(
   document: TestDocument,
   presentation: Presentation,
 ): boolean {
-  if (document.practice === true || document.questionShuffle === 'none') {
-    return presentation.questionIds.every(
-      (questionId, index) => questionId === document.questions[index]?.id,
-    );
+  const mode = effectiveQuestionShuffle(document);
+  if (presentation.questionShuffle !== mode) {
+    return false;
   }
 
-  if (document.questionShuffle === 'byPoints') {
-    const pointsById = new Map(
-      document.questions.map((question) => [question.id, questionPoints(question)]),
-    );
-    return presentation.questionIds.every((questionId, index) => {
-      const slot = document.questions[index];
-      if (!slot) {
-        return false;
-      }
-
-      return pointsById.get(questionId) === questionPoints(slot);
-    });
+  if (mode !== 'byPoints') {
+    return true;
   }
 
-  return true;
+  const pointsById = new Map(
+    document.questions.map((question) => [question.id, questionPoints(question)]),
+  );
+  return presentation.questionIds.every((questionId, index) => {
+    const slot = document.questions[index];
+    if (!slot) {
+      return false;
+    }
+
+    return pointsById.get(questionId) === questionPoints(slot);
+  });
 }
 
 export function presentQuestions(document: TestDocument, presentation: Presentation): Question[] {
@@ -265,13 +285,24 @@ function readPresentation(storage: Storage | null, key: string): Presentation | 
       choiceIdsByQuestion[questionId] = value;
     }
 
+    const questionShuffle = parseStoredQuestionShuffle(parsed.questionShuffle);
+
     return {
       questionIds: parsed.questionIds,
       choiceIdsByQuestion,
+      ...(questionShuffle === undefined ? {} : { questionShuffle }),
     };
   } catch {
     return undefined;
   }
+}
+
+function parseStoredQuestionShuffle(value: unknown): QuestionShuffle | undefined {
+  if (value === 'all' || value === 'none' || value === 'byPoints') {
+    return value;
+  }
+
+  return undefined;
 }
 
 function writePresentation(storage: Storage | null, key: string, presentation: Presentation): void {

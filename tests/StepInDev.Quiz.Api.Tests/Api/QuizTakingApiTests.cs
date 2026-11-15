@@ -359,6 +359,34 @@ public sealed class QuizTakingApiTests
         Assert.That(document.Questions, Has.All.Property("Points").EqualTo(QuizLimits.DefaultQuestionPoints));
     }
 
+    [TestCase(QuestionShuffle.None, "none")]
+    [TestCase(QuestionShuffle.ByPoints, "byPoints")]
+    [TestCase(QuestionShuffle.All, "all")]
+    public async Task GetStudentDocument_SerializesQuestionShuffleAsCamelCaseMember(
+        QuestionShuffle questionShuffle,
+        string expectedJson)
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetQuizMode(seeded.Code, QuizMode.Control, questionShuffle: questionShuffle);
+
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Ann"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(created, Is.Not.Null);
+
+        var response = await _client.GetAsync(
+            $"/api/quizzes/{seeded.Code}?attemptId={created!.AttemptId}");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.That(json.RootElement.GetProperty("questionShuffle").GetString(), Is.EqualTo(expectedJson));
+        Assert.That(
+            json.RootElement.GetProperty("questions")[0].GetProperty("points").GetInt32(),
+            Is.EqualTo(QuizLimits.DefaultQuestionPoints));
+    }
+
     [Test]
     public async Task GetStudentDocument_PracticeMode_DisablesForwardOnly()
     {
@@ -511,7 +539,8 @@ public sealed class QuizTakingApiTests
     private async Task SetQuizMode(
         string code,
         QuizMode mode,
-        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes)
+        int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
+        QuestionShuffle questionShuffle = QuestionShuffle.All)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
@@ -522,7 +551,8 @@ public sealed class QuizTakingApiTests
         await quizService.Save(content with
         {
             Mode = mode,
-            TimeLimitMinutes = timeLimitMinutes
+            TimeLimitMinutes = timeLimitMinutes,
+            QuestionShuffle = questionShuffle
         });
     }
 

@@ -49,6 +49,7 @@ public sealed class QuizVariantSqliteTests
                 Title = "Урок 01. Первые шаги",
                 Mode = QuizMode.Practice,
                 TimeLimitMinutes = 15,
+                QuestionShuffle = QuestionShuffle.ByPoints,
                 Questions =
                 [
                     new QuestionContent(
@@ -141,7 +142,8 @@ public sealed class QuizVariantSqliteTests
                 Title = title,
                 Questions = result.Quiz.Questions,
                 Mode = source.Mode,
-                TimeLimitMinutes = source.TimeLimitMinutes
+                TimeLimitMinutes = source.TimeLimitMinutes,
+                QuestionShuffle = source.QuestionShuffle
             });
         }
 
@@ -155,6 +157,8 @@ public sealed class QuizVariantSqliteTests
             Assert.That(loaded.Code, Is.Not.EqualTo(sourceCode));
             Assert.That(loaded.Mode, Is.EqualTo(QuizMode.Practice));
             Assert.That(loaded.TimeLimitMinutes, Is.EqualTo(15));
+            Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
+            Assert.That(source.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
             Assert.That(loaded.Questions, Has.Count.EqualTo(3));
             Assert.That(loaded.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
             Assert.That(loaded.Questions[0].AcceptedAnswer, Is.EqualTo("6"));

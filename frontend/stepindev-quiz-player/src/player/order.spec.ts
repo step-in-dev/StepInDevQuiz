@@ -184,6 +184,7 @@ describe('resolvePresentation', () => {
     const stored = {
       questionIds: ['q-order'],
       choiceIdsByQuestion: { 'q-order': ['c', 'a', 'b'] },
+      questionShuffle: 'all' as const,
     };
     sessionStorage.setItem(orderStorageKey(orderDocument), JSON.stringify(stored));
 
@@ -208,6 +209,7 @@ describe('resolvePresentation', () => {
     const shuffled = {
       questionIds: ['q-product', 'q-sum'],
       choiceIdsByQuestion: identityPresentation(sample).choiceIdsByQuestion,
+      questionShuffle: 'all' as const,
     };
     sessionStorage.setItem(orderStorageKey(sample), JSON.stringify(shuffled));
 
@@ -215,6 +217,101 @@ describe('resolvePresentation', () => {
     const presentation = resolvePresentation(noneDocument, sessionStorage, () => 0);
 
     expect(presentation.questionIds).toEqual(['q-sum', 'q-product']);
+    expect(presentation.questionShuffle).toBe('none');
+  });
+
+  it('rebuilds after switching from none to all', () => {
+    const noneDocument = parseTestDocument({ ...sampleJson, questionShuffle: 'none' });
+    resolvePresentation(noneDocument, sessionStorage, () => 0);
+
+    const allDocument = parseTestDocument({ ...sampleJson, questionShuffle: 'all' });
+    const presentation = resolvePresentation(allDocument, sessionStorage, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q-product', 'q-sum']);
+    expect(presentation.questionShuffle).toBe('all');
+  });
+
+  it('rebuilds after switching from none to byPoints', () => {
+    const documentBase = {
+      id: 'points-quiz',
+      title: 'Points',
+      questions: [
+        {
+          id: 'q1a',
+          prompt: '1a',
+          type: 'single-choice' as const,
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q1b',
+          prompt: '1b',
+          type: 'single-choice' as const,
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+      ],
+    };
+    const noneDocument = parseTestDocument({ ...documentBase, questionShuffle: 'none' });
+    resolvePresentation(noneDocument, sessionStorage, () => 0);
+
+    const byPointsDocument = parseTestDocument({ ...documentBase, questionShuffle: 'byPoints' });
+    const presentation = resolvePresentation(byPointsDocument, sessionStorage, () => 0);
+
+    expect(presentation.questionIds).toEqual(['q1b', 'q1a']);
+    expect(presentation.questionShuffle).toBe('byPoints');
+  });
+
+  it('rejects a stored byPoints order that breaks after point edits', () => {
+    const document = parseTestDocument({
+      id: 'points-quiz',
+      title: 'Points',
+      questionShuffle: 'byPoints',
+      questions: [
+        {
+          id: 'q1a',
+          prompt: '1a',
+          type: 'single-choice',
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+        {
+          id: 'q1b',
+          prompt: '1b',
+          type: 'single-choice',
+          points: 1,
+          choices: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+        },
+      ],
+    });
+    sessionStorage.setItem(
+      orderStorageKey(document),
+      JSON.stringify({
+        questionIds: ['q1b', 'q1a'],
+        choiceIdsByQuestion: identityPresentation(document).choiceIdsByQuestion,
+        questionShuffle: 'byPoints',
+      }),
+    );
+
+    const edited = withQuestions(document, [
+      { ...document.questions[0]!, points: 2 },
+      document.questions[1]!,
+    ]);
+    const presentation = resolvePresentation(edited, sessionStorage, () => 0);
+    expect(presentation.questionIds).toEqual(['q1a', 'q1b']);
+    expect(presentation.questionShuffle).toBe('byPoints');
   });
 
   it('rejects a stored full shuffle that breaks by-points slots', () => {
@@ -250,11 +347,26 @@ describe('resolvePresentation', () => {
       JSON.stringify({
         questionIds: ['q2', 'q1'],
         choiceIdsByQuestion: identityPresentation(document).choiceIdsByQuestion,
+        questionShuffle: 'byPoints',
       }),
     );
 
     const presentation = resolvePresentation(document, sessionStorage, () => 0);
     expect(presentation.questionIds).toEqual(['q1', 'q2']);
+  });
+
+  it('rebuilds a legacy stored order that omits questionShuffle', () => {
+    sessionStorage.setItem(
+      orderStorageKey(sample),
+      JSON.stringify({
+        questionIds: ['q-sum', 'q-product'],
+        choiceIdsByQuestion: identityPresentation(sample).choiceIdsByQuestion,
+      }),
+    );
+
+    const presentation = resolvePresentation(sample, sessionStorage, () => 0);
+    expect(presentation.questionIds).toEqual(['q-product', 'q-sum']);
+    expect(presentation.questionShuffle).toBe('all');
   });
 });
 

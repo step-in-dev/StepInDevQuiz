@@ -72,6 +72,31 @@ public sealed class QuizServiceTests
         Assert.That(loaded.Title, Is.Empty);
         Assert.That(loaded.Questions, Is.Empty);
         Assert.That(loaded.UpdatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.All));
+    }
+
+    [Test]
+    public async Task SaveAndGet_RoundTripsQuestionShuffle()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var service = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var id = await service.Create();
+        var existing = await service.GetById(id);
+
+        await service.Save(existing with
+        {
+            Title = "Shuffle",
+            QuestionShuffle = QuestionShuffle.ByPoints,
+            Questions =
+            [
+                new QuestionContent(Guid.NewGuid(), "Prompt", QuestionType.OpenText, "A", [])
+            ]
+        });
+
+        var loaded = await service.GetById(id);
+
+        Assert.That(loaded.QuestionShuffle, Is.EqualTo(QuestionShuffle.ByPoints));
     }
 
     [Test]

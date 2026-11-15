@@ -230,6 +230,7 @@ export function seedOpenTextFirst(): void {
         ...identity.questionIds.filter((id) => id !== openTextQuestion.id),
       ],
       choiceIdsByQuestion: identity.choiceIdsByQuestion,
+      questionShuffle: identity.questionShuffle,
     }),
   );
 }
