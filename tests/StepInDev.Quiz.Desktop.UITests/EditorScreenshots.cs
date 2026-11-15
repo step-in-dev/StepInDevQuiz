@@ -308,12 +308,12 @@ public sealed class EditorScreenshots
         await using var host = await NewQuizSettingsScreenshotHost.CreateAsync();
         var window = new NewQuizSettingsWindow
         {
-            Width = 480,
             DataContext = host.ViewModel
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
+        Assert.That(window.Width, Is.EqualTo(560));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-dialog"));
     }
 
@@ -354,7 +354,6 @@ public sealed class EditorScreenshots
                 ]));
         var window = new NewQuizSettingsWindow
         {
-            Width = 480,
             DataContext = host.ViewModel
         };
         window.Show();
@@ -365,6 +364,7 @@ public sealed class EditorScreenshots
         combo.IsDropDownOpen = true;
         Dispatcher.UIThread.RunJobs();
 
+        Assert.That(window.Width, Is.EqualTo(560));
         Assert.That(host.ViewModel.SelectedScale?.Name, Is.EqualTo(longName));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-long-scale-dropdown"));
     }

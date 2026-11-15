@@ -42,6 +42,23 @@ public sealed class NewQuizSettingsViewModelTests
     }
 
     [Test]
+    public async Task LoadAsync_ControlMode_EnablesQuestionShuffle()
+    {
+        var stored = new NewQuizDefaults(QuizMode.Control, 25, QuestionShuffle.None);
+        using var host = CreateHost(stored);
+        var vm = new NewQuizSettingsViewModel(host.Shell);
+
+        await vm.LoadAsync();
+
+        Assert.That(vm.IsControlMode, Is.True);
+        Assert.That(vm.QuestionShuffle, Is.EqualTo(QuestionShuffle.None));
+        Assert.That(vm.IsQuestionShuffleNone, Is.True);
+        Assert.That(vm.IsQuestionShuffleEnabled, Is.True);
+        Assert.That(vm.IsTimeLimitMinutesEnabled, Is.True);
+        Assert.That(vm.IsMarkScaleEnabled, Is.True);
+    }
+
+    [Test]
     public async Task SaveAsync_PersistsControlModeWithTimeLimit()
     {
         using var host = CreateHost(NewQuizDefaults.Empty);
