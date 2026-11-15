@@ -124,8 +124,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSaving))]
-    [NotifyPropertyChangedFor(nameof(IsSaved))]
     [NotifyPropertyChangedFor(nameof(IsSaveFailed))]
     [NotifyPropertyChangedFor(nameof(IsSaveStatusHidden))]
     [NotifyPropertyChangedFor(nameof(SaveStatusText))]
@@ -137,10 +135,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
-
-    public bool IsSaving => SaveState == SaveState.Saving;
-
-    public bool IsSaved => SaveState == SaveState.Saved;
 
     public bool IsSaveFailed => SaveState == SaveState.Failed;
 

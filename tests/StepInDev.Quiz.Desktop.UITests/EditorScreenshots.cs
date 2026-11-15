@@ -47,6 +47,11 @@ public sealed class EditorScreenshots
         Assert.That(host.Editor.SaveStatusText, Is.EqualTo("Сохранение…"));
         Assert.That(host.Editor.IsSaveStatusHidden, Is.False);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-save-status-after-title"));
+
+        host.Editor.SaveError = "Не удалось сохранить тест.";
+        host.Editor.SaveState = SaveState.Failed;
+        Assert.That(host.Editor.SaveStatusText, Is.EqualTo("Не сохранено"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-save-status-failed"));
     }
 
     [AvaloniaTest]

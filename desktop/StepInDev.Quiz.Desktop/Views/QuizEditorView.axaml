@@ -69,7 +69,7 @@
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Center" />
                         <Border Grid.Column="2"
-                                Width="140"
+                                Width="110"
                                 Height="32"
                                 Padding="6,0"
                                 VerticalAlignment="Center"
@@ -83,29 +83,9 @@
                                                       Duration="0:0:0.25" />
                                 </Transitions>
                             </Border.Transitions>
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="6"
-                                        VerticalAlignment="Center">
-                                <Panel Width="16"
-                                       Height="16"
-                                       VerticalAlignment="Center">
-                                    <PathIcon Data="{StaticResource ArrowClockwiseIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaving}" />
-                                    <PathIcon Data="{StaticResource CheckmarkCircleIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaved}" />
-                                    <PathIcon Data="{StaticResource WarningIcon}"
-                                              Width="16"
-                                              Height="16"
-                                              IsVisible="{Binding IsSaveFailed}" />
-                                </Panel>
-                                <TextBlock Text="{Binding SaveStatusText}"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                            <TextBlock Text="{Binding SaveStatusText}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
                         </Border>
                     </Grid>
                     <StackPanel Orientation="Horizontal"
