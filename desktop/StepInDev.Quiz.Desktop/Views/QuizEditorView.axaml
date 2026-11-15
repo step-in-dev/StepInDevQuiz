@@ -286,23 +286,35 @@
                         IsVisible="{Binding IsControlMode}" />
                 <Button x:Name="QuestionShuffleBadge"
                         Classes="setting-badge"
-                        ToolTip.Tip="Порядок вопросов для ученика"
                         IsVisible="{Binding IsControlMode}">
+                    <ToolTip.Tip>
+                        <StackPanel MaxWidth="320" Spacing="12">
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Как есть»</Bold>: вопросы в исходном порядке
+                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «По баллам»</Bold>: перемешивание только внутри групп с одинаковыми баллами
+                            </TextBlock>
+                            <TextBlock TextWrapping="Wrap">
+                                <Bold>Режим «Все»</Bold>: перемешивание всех вопросов
+                            </TextBlock>
+                        </StackPanel>
+                    </ToolTip.Tip>
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuItem Header="Не перемешивать"
+                            <MenuItem Header="Как есть"
                                       Command="{Binding SetQuestionShuffleCommand}"
                                       CommandParameter="{x:Static domain:QuestionShuffle.None}"
                                       ToggleType="Radio"
                                       GroupName="QuestionShuffle"
                                       IsChecked="{Binding IsQuestionShuffleNone, Mode=OneWay}" />
-                            <MenuItem Header="Внутри одинаковых баллов"
+                            <MenuItem Header="По баллам"
                                       Command="{Binding SetQuestionShuffleCommand}"
                                       CommandParameter="{x:Static domain:QuestionShuffle.ByPoints}"
                                       ToggleType="Radio"
                                       GroupName="QuestionShuffle"
                                       IsChecked="{Binding IsQuestionShuffleByPoints, Mode=OneWay}" />
-                            <MenuItem Header="Перемешать все"
+                            <MenuItem Header="Все"
                                       Command="{Binding SetQuestionShuffleCommand}"
                                       CommandParameter="{x:Static domain:QuestionShuffle.All}"
                                       ToggleType="Radio"

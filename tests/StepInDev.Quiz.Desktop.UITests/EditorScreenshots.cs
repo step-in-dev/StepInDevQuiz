@@ -225,6 +225,56 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_TakingModeChips_QuestionShuffleTooltipShowsAllOptions()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Подсказка перемешивания", prompt: "Проверка")
+            with
+            {
+                Mode = QuizMode.Control
+            });
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 960,
+            Height = 720,
+            Content = editor,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var shuffleBadge = editor.FindControl<Button>("QuestionShuffleBadge")
+            ?? throw new AssertionException("QuestionShuffleBadge should be present");
+        Assert.That(shuffleBadge.IsVisible, Is.True);
+
+        var flyout = shuffleBadge.Flyout as MenuFlyout
+            ?? throw new AssertionException("QuestionShuffleBadge flyout should be a MenuFlyout");
+        var menuHeaders = flyout.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToArray();
+        Assert.That(menuHeaders, Is.EqualTo(ExpectedQuestionShuffleMenuHeaders));
+        Assert.That(host.Editor.QuestionShuffleText, Is.EqualTo("Все"));
+
+        var tip = ToolTip.GetTip(shuffleBadge) as StackPanel
+            ?? throw new AssertionException("QuestionShuffleBadge tip should be a StackPanel");
+        var tipText = string.Join(
+            "\n\n",
+            tip.Children.OfType<TextBlock>().Select(InlineText));
+        Assert.That(
+            tipText,
+            Does.Contain("Режим «Как есть»")
+                .And.Contain("Режим «По баллам»")
+                .And.Contain("Режим «Все»")
+                .And.Contain("вопросы в исходном порядке")
+                .And.Contain("внутри групп с одинаковыми баллами")
+                .And.Contain("перемешивание всех вопросов"));
+
+        ToolTip.SetPlacement(shuffleBadge, PlacementMode.Bottom);
+        ToolTip.SetIsOpen(shuffleBadge, true);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(ToolTip.GetIsOpen(shuffleBadge), Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-shuffle-tooltip"));
+    }
+
+    [AvaloniaTest]
     public void Editor_TakingModeChips_TimeFlyoutOpen()
     {
         using var host = new EditorTestHost(
@@ -806,6 +856,9 @@ public sealed class EditorScreenshots
         Assert.That(restored.IsJustMoved, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-restored-flash"));
     }
+
+    private static readonly string[] ExpectedQuestionShuffleMenuHeaders =
+        ["Как есть", "По баллам", "Все"];
 
     private static string InlineText(TextBlock block)
     {
