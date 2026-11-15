@@ -41,8 +41,7 @@
                                     BorderThickness="0"
                                     Padding="0"
                                     Width="22"
-                                    Height="22"
-                                    ToolTip.Tip="Не готов к прохождению">
+                                    Height="22">
                                 <Ellipse Width="22"
                                          Height="22"
                                          Fill="{StaticResource AppErrorBrush}" />
