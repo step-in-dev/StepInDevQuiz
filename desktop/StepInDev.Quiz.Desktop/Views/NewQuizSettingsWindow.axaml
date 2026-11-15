@@ -47,7 +47,7 @@
         <StackPanel Spacing="6"
                     Margin="24,0,0,0"
                     IsEnabled="{Binding IsQuestionShuffleEnabled}">
-            <TextBlock Text="Порядок вопросов" />
+            <TextBlock Text="Перемешивание вопросов" />
             <RadioButton Content="Как есть"
                          IsChecked="{Binding IsQuestionShuffleNone}"
                          GroupName="NewQuizQuestionShuffle" />
