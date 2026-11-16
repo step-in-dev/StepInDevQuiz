@@ -480,6 +480,24 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Workspace_TreeLongNamesEllipsis()
+    {
+        using var host = new EditorTestHost();
+        QuizTreeTrimmedToolTipTests.SeedTree(host.Workspace);
+
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-long-names-ellipsis"));
+    }
+
+    [AvaloniaTest]
     public void Results_NameColumnSplitter()
     {
         using var host = new EditorTestHost();
