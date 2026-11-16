@@ -15,6 +15,8 @@ public sealed class QuizTreeTrimmedToolTipTests
     private const string ShortTitle = "Короткий";
     private const string LongQuizTitle =
         "Очень длинное название теста которое не помещается даже в максимально открытую панель дерева";
+    private const string LongNestedQuizTitle =
+        "Длинное название вложенного теста которое обрезается из-за отступа уровня в папке";
     private const string LongFolderName =
         "Очень длинное название папки которое не помещается даже в максимально открытую панель дерева";
 
@@ -35,10 +37,12 @@ public sealed class QuizTreeTrimmedToolTipTests
 
         var shortLabel = FindLabel(window, ShortTitle);
         var longQuizLabel = FindLabel(window, LongQuizTitle);
+        var longNestedQuizLabel = FindLabel(window, LongNestedQuizTitle);
         var longFolderLabel = FindLabel(window, LongFolderName);
 
         Assert.That(ToolTip.GetTip(shortLabel), Is.Null);
         Assert.That(ToolTip.GetTip(longQuizLabel), Is.EqualTo(LongQuizTitle));
+        Assert.That(ToolTip.GetTip(longNestedQuizLabel), Is.EqualTo(LongNestedQuizTitle));
         Assert.That(ToolTip.GetTip(longFolderLabel), Is.EqualTo(LongFolderName));
     }
 
@@ -48,11 +52,16 @@ public sealed class QuizTreeTrimmedToolTipTests
         workspace.TreeRoots.Clear();
 
         var now = DateTimeOffset.UtcNow;
+        var folderId = Guid.NewGuid();
+        var folder = new FolderNodeViewModel(folderId, LongFolderName);
+        folder.Quizzes.Add(new QuizNodeViewModel(
+            new QuizLibraryEntry(Guid.NewGuid(), LongNestedQuizTitle, now, folderId)));
+
         workspace.TreeRoots.Add(new QuizNodeViewModel(
             new QuizLibraryEntry(Guid.NewGuid(), ShortTitle, now, FolderId: null)));
         workspace.TreeRoots.Add(new QuizNodeViewModel(
             new QuizLibraryEntry(Guid.NewGuid(), LongQuizTitle, now, FolderId: null)));
-        workspace.TreeRoots.Add(new FolderNodeViewModel(Guid.NewGuid(), LongFolderName));
+        workspace.TreeRoots.Add(folder);
     }
 
     private static TextBlock FindLabel(Window window, string text) =>
