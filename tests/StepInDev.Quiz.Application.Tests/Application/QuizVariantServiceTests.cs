@@ -43,6 +43,7 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the source questions"));
         Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write that answer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
     }
 
     [Test]

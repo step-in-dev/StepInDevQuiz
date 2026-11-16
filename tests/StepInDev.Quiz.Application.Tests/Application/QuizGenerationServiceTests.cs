@@ -95,7 +95,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("For Predict and Fill the gap, prefer an outcome"));
         Assert.That(client.LastSystemPrompt, Does.Contain("For What changed, the outcome is the effect of the one change"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("more than one line is wrapped in a fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not join statements with `;`"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Order steps and matching terms stay one line each"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
         Assert.That(client.LastSystemPrompt, Does.Contain("order steps"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Wrap the whole fragment"));
@@ -103,6 +105,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("a[i] mod x = 0"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not wrap a whole sentence"));
         Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("for i in range(4):"));
         Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
         Assert.That(client.LastSystemPrompt, Does.Contain("does not appear in the prompt's own sentences"));
@@ -132,6 +135,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Apply"));
         Assert.That(client.LastSystemPrompt, Does.Contain("the rule, tool, or method that fits"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("the same program except for one token"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
         Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Write both short versions in the prompt"));

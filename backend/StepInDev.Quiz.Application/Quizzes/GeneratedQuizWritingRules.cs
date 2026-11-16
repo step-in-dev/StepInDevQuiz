@@ -11,11 +11,19 @@ internal static class GeneratedQuizWritingRules
     public const string SharedStyle = """
         - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
         - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
-        - Prompt and choice text stay plain sentences.
-        - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings.
+        - Prompt and choice text are plain sentences; code inside them is marked as below.
+        - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings. One statement or expression only; a program goes in a fence.
         - Do not leave those fragments unmarked. Bad: "увеличивать счётчик, когда a[i] mod x = 0". Good: "увеличивать счётчик, когда `a[i] mod x = 0`".
         - Do not wrap a whole sentence or a menu name.
-        - A program of more than one line is wrapped in a fence: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters.
+        - Code with two or more statements, or a loop or condition with a body, is a program. Write it in a fence, one statement per line, with the body indented: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters. This applies to choice text too. Do not join statements with `;` on one line to fit single backticks. Order steps and matching terms stay one line each.
+          Bad choice: `max := a[1]; for var i := 2 to n do if a[i] > max then max := a[i];`
+          Good choice:
+          ```
+          max := a[1];
+          for var i := 2 to n do
+            if a[i] > max then
+              max := a[i];
+          ```
         - Those two marks are the only markdown. Do not wrap the JSON reply in a fence.
         """;
 
@@ -96,7 +104,7 @@ internal static class GeneratedQuizWritingRules
                   "type": "multiple-choice",
                   "choices": [
                     { "text": "`print(2 * 3)`", "isCorrect": true },
-                    { "text": "`print(1 + 5)`", "isCorrect": true },
+                    { "text": "```\ns = 0\nfor i in range(4):\n    s += i\nprint(s)\n```", "isCorrect": true },
                     { "text": "`print(2 + 3)`", "isCorrect": false },
                     { "text": "`print(6 - 1)`", "isCorrect": false }
                   ]{{pointsJson3}}
