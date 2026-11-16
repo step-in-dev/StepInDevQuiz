@@ -6,7 +6,7 @@
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
              x:DataType="vm:QuizWorkspaceViewModel">
-    <DockPanel Margin="16,4,16,16"
+    <DockPanel Margin="8,4,8,8"
                Background="{StaticResource AppCanvasBrush}">
         <Panel x:Name="DragOverlayHost">
             <Grid>
