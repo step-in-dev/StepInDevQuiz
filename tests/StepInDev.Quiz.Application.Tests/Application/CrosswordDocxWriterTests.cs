@@ -1,0 +1,102 @@
+using System.IO.Compression;
+using System.Text;
+using System.Xml.Linq;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+using StepInDev.Quiz.Application.Crosswords;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class CrosswordDocxWriterTests
+{
+    [Test]
+    public void Write_IncludesBlankGridCluesPageBreakAndAnswerGrid()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("КОТ", "домашнее животное"),
+            new CrosswordEntry("ТОК", "движение зарядов")
+        };
+        var layout = CrosswordGenerator.Generate(entries, new Random(1));
+        Assert.That(layout.PlacedCount, Is.EqualTo(2));
+
+        var bytes = CrosswordDocxWriter.Write(layout, "Тестовый кроссворд");
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        var text = body.InnerText;
+
+        Assert.That(text, Does.Contain("Тестовый кроссворд"));
+        Assert.That(text, Does.Contain("По горизонтали"));
+        Assert.That(text, Does.Contain("По вертикали"));
+        Assert.That(text, Does.Contain("Ответы"));
+        Assert.That(text, Does.Contain("домашнее животное"));
+        Assert.That(text, Does.Contain("движение зарядов"));
+
+        var tables = body.Elements<Table>().ToList();
+        Assert.That(tables, Has.Count.EqualTo(2));
+
+        var blankLetters = ExtractLetterRuns(tables[0]);
+        var answerLetters = ExtractLetterRuns(tables[1]);
+        Assert.That(blankLetters, Is.Empty);
+        Assert.That(answerLetters, Does.Contain("К"));
+        Assert.That(answerLetters, Does.Contain("О"));
+        Assert.That(answerLetters, Does.Contain("Т"));
+
+        Assert.That(body.Descendants<Break>().Any(b => b.Type?.Value == BreakValues.Page), Is.True);
+    }
+
+    [Test]
+    public void Write_ListsUnplacedWordsOnAnswerPage()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("КОТ", "животное"),
+            new CrosswordEntry("ТОК", "ток"),
+            new CrosswordEntry("МИР", "вселенная")
+        };
+        var layout = CrosswordGenerator.Generate(entries, new Random(7));
+        Assert.That(layout.Unplaced, Does.Contain("МИР"));
+
+        var bytes = CrosswordDocxWriter.Write(layout, "Кроссворд");
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var text = word.MainDocumentPart!.Document!.Body!.InnerText;
+
+        Assert.That(text, Does.Contain("Не удалось разместить: МИР"));
+    }
+
+    [Test]
+    public void Write_ProducesValidOpenXmlPackage()
+    {
+        var layout = CrosswordGenerator.Generate(
+            [new CrosswordEntry("КОТ", "животное")],
+            new Random(1));
+        var bytes = CrosswordDocxWriter.Write(layout, "Один");
+
+        using var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        Assert.That(archive.GetEntry("word/document.xml"), Is.Not.Null);
+        var documentXml = archive.GetEntry("word/document.xml")!;
+        using var entryStream = documentXml.Open();
+        var xml = XDocument.Load(entryStream);
+        Assert.That(xml.Root, Is.Not.Null);
+        Assert.That(Encoding.UTF8.GetString(bytes.AsSpan(0, 2).ToArray()), Is.EqualTo("PK"));
+    }
+
+    private static List<string> ExtractLetterRuns(Table table)
+    {
+        var letters = new List<string>();
+        foreach (var text in table.Descendants<Text>())
+        {
+            var value = text.Text?.Trim() ?? string.Empty;
+            if (value.Length == 1 && char.IsLetter(value[0]))
+            {
+                letters.Add(value);
+            }
+        }
+
+        return letters;
+    }
+}

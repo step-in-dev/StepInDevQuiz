@@ -1,0 +1,318 @@
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
+
+namespace StepInDev.Quiz.Application.Crosswords;
+
+public static class CrosswordDocxWriter
+{
+    private const string BodyFont = "Calibri";
+    private const string BodyFontSize = "24";
+    private const string TitleFontSize = "28";
+    private const string ClueNumberFontSize = "14";
+    private const string LetterFontSize = "20";
+    private const string DocumentLanguage = "ru-RU";
+    // ~0.85 cm square cells in twips (1 cm ≈ 567 twips).
+    private const int CellSizeTwips = 482;
+    private const string CellSizeTwipsText = "482";
+
+    public static byte[] Write(CrosswordLayout layout, string title)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(title);
+
+        using var stream = new MemoryStream();
+        using (var word = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
+        {
+            var main = word.AddMainDocumentPart();
+            var body = new Body();
+            var wordDocument = new Document();
+            wordDocument.AppendChild(body);
+            main.Document = wordDocument;
+
+            var displayTitle = string.IsNullOrWhiteSpace(title) ? "Кроссворд" : title.Trim();
+            body.AppendChild(CreateTextParagraph(displayTitle, bold: true, fontSize: TitleFontSize));
+            body.AppendChild(CreateEmptyParagraph());
+
+            if (layout.Rows > 0 && layout.Columns > 0)
+            {
+                body.AppendChild(CreateGridTable(layout, fillLetters: false));
+                body.AppendChild(CreateEmptyParagraph());
+            }
+
+            AppendClueSection(body, "По горизонтали", layout.Across);
+            AppendClueSection(body, "По вертикали", layout.Down);
+
+            body.AppendChild(CreatePageBreakParagraph());
+            body.AppendChild(CreateTextParagraph("Ответы", bold: true, fontSize: TitleFontSize));
+            body.AppendChild(CreateEmptyParagraph());
+
+            if (layout.Rows > 0 && layout.Columns > 0)
+            {
+                body.AppendChild(CreateGridTable(layout, fillLetters: true));
+                body.AppendChild(CreateEmptyParagraph());
+            }
+
+            if (layout.Unplaced.Count > 0)
+            {
+                body.AppendChild(CreateTextParagraph(
+                    "Не удалось разместить: " + string.Join(", ", layout.Unplaced),
+                    bold: false,
+                    fontSize: BodyFontSize));
+            }
+
+            main.Document.Save();
+        }
+
+        return stream.ToArray();
+    }
+
+    private static void AppendClueSection(
+        Body body,
+        string heading,
+        IReadOnlyList<CrosswordPlacement> placements)
+    {
+        body.AppendChild(CreateTextParagraph(heading, bold: true, fontSize: BodyFontSize));
+        if (placements.Count == 0)
+        {
+            body.AppendChild(CreateTextParagraph("—", bold: false, fontSize: BodyFontSize));
+            body.AppendChild(CreateEmptyParagraph());
+            return;
+        }
+
+        foreach (var placement in placements)
+        {
+            body.AppendChild(CreateTextParagraph(
+                $"{placement.Number}. {placement.Clue}",
+                bold: false,
+                fontSize: BodyFontSize));
+        }
+
+        body.AppendChild(CreateEmptyParagraph());
+    }
+
+    private static Table CreateGridTable(CrosswordLayout layout, bool fillLetters)
+    {
+        var startNumbers = BuildStartNumbers(layout);
+        var table = new Table();
+        var properties = new TableProperties();
+        properties.AppendChild(new TableWidth
+        {
+            Width = (layout.Columns * CellSizeTwips).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Type = TableWidthUnitValues.Dxa
+        });
+        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
+        var borders = new TableBorders();
+        borders.AppendChild(new TopBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new LeftBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new BottomBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new RightBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new InsideHorizontalBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new InsideVerticalBorder { Val = BorderValues.Nil });
+        properties.AppendChild(borders);
+        table.AppendChild(properties);
+
+        var grid = new TableGrid();
+        for (var column = 0; column < layout.Columns; column++)
+        {
+            grid.AppendChild(new GridColumn { Width = CellSizeTwipsText });
+        }
+
+        table.AppendChild(grid);
+
+        for (var row = 0; row < layout.Rows; row++)
+        {
+            var tableRow = new TableRow();
+            var rowProperties = new TableRowProperties();
+            rowProperties.AppendChild(new TableRowHeight
+            {
+                Val = (uint)CellSizeTwips,
+                HeightType = HeightRuleValues.Exact
+            });
+            tableRow.AppendChild(rowProperties);
+
+            for (var column = 0; column < layout.Columns; column++)
+            {
+                var letter = layout.GetCell(row, column);
+                startNumbers.TryGetValue((row, column), out var number);
+                tableRow.AppendChild(CreateCell(letter, number, fillLetters));
+            }
+
+            table.AppendChild(tableRow);
+        }
+
+        return table;
+    }
+
+    private static Dictionary<(int Row, int Column), int> BuildStartNumbers(CrosswordLayout layout)
+    {
+        var numbers = new Dictionary<(int Row, int Column), int>();
+        foreach (var placement in layout.Across.Concat(layout.Down))
+        {
+            numbers[(placement.Row, placement.Column)] = placement.Number;
+        }
+
+        return numbers;
+    }
+
+    private static TableCell CreateCell(char? letter, int number, bool fillLetters)
+    {
+        var cell = new TableCell();
+        var properties = new TableCellProperties();
+        properties.AppendChild(new TableCellWidth
+        {
+            Type = TableWidthUnitValues.Dxa,
+            Width = CellSizeTwipsText
+        });
+        properties.AppendChild(new TableCellVerticalAlignment
+        {
+            Val = TableVerticalAlignmentValues.Center
+        });
+
+        if (letter is null)
+        {
+            var emptyBorders = new TableCellBorders();
+            emptyBorders.AppendChild(new TopBorder { Val = BorderValues.Nil });
+            emptyBorders.AppendChild(new LeftBorder { Val = BorderValues.Nil });
+            emptyBorders.AppendChild(new BottomBorder { Val = BorderValues.Nil });
+            emptyBorders.AppendChild(new RightBorder { Val = BorderValues.Nil });
+            properties.AppendChild(emptyBorders);
+            cell.AppendChild(properties);
+            cell.AppendChild(CreateParagraph(new List<Run>()));
+            return cell;
+        }
+
+        var letterBorders = new TableCellBorders();
+        letterBorders.AppendChild(CreateSingleBorder<TopBorder>());
+        letterBorders.AppendChild(CreateSingleBorder<LeftBorder>());
+        letterBorders.AppendChild(CreateSingleBorder<BottomBorder>());
+        letterBorders.AppendChild(CreateSingleBorder<RightBorder>());
+        properties.AppendChild(letterBorders);
+        cell.AppendChild(properties);
+
+        var runs = new List<Run>();
+        if (number > 0)
+        {
+            runs.Add(CreateRun(
+                number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ClueNumberFontSize,
+                bold: true,
+                vertAlign: true));
+        }
+
+        if (fillLetters)
+        {
+            runs.Add(CreateRun(letter.Value.ToString(), LetterFontSize, bold: true, vertAlign: false));
+        }
+        else if (number == 0)
+        {
+            runs.Add(CreateRun(" ", LetterFontSize, bold: false, vertAlign: false));
+        }
+
+        cell.AppendChild(CreateParagraph(runs, center: true));
+        return cell;
+    }
+
+    private static TBorder CreateSingleBorder<TBorder>()
+        where TBorder : BorderType, new() =>
+        new()
+        {
+            Val = BorderValues.Single,
+            Size = 4U,
+            Space = 0U,
+            Color = "000000"
+        };
+
+    private static Paragraph CreatePageBreakParagraph()
+    {
+        var paragraph = new Paragraph();
+        var run = new Run();
+        run.AppendChild(new Break { Type = BreakValues.Page });
+        paragraph.AppendChild(run);
+        return paragraph;
+    }
+
+    private static Paragraph CreateEmptyParagraph() =>
+        CreateTextParagraph(string.Empty, bold: false, fontSize: BodyFontSize);
+
+    private static Paragraph CreateTextParagraph(string text, bool bold, string fontSize)
+    {
+        var paragraph = new Paragraph();
+        paragraph.AppendChild(CreateRun(text, fontSize, bold, vertAlign: false));
+        return paragraph;
+    }
+
+    private static Paragraph CreateParagraph(List<Run> runs, bool center = false)
+    {
+        var paragraph = new Paragraph();
+        if (center)
+        {
+            var properties = new ParagraphProperties();
+            properties.AppendChild(new Justification { Val = JustificationValues.Center });
+            properties.AppendChild(new SpacingBetweenLines
+            {
+                Before = "0",
+                After = "0",
+                Line = "200",
+                LineRule = LineSpacingRuleValues.Exact
+            });
+            paragraph.AppendChild(properties);
+        }
+
+        if (runs.Count == 0)
+        {
+            paragraph.AppendChild(CreateRun(string.Empty, BodyFontSize, bold: false, vertAlign: false));
+            return paragraph;
+        }
+
+        foreach (var run in runs)
+        {
+            paragraph.AppendChild(run);
+        }
+
+        return paragraph;
+    }
+
+    private static Run CreateRun(string text, string fontSize, bool bold, bool vertAlign)
+    {
+        var run = new Run();
+        var runProperties = new RunProperties();
+        runProperties.AppendChild(new RunFonts
+        {
+            Ascii = BodyFont,
+            HighAnsi = BodyFont,
+            ComplexScript = BodyFont,
+            EastAsia = BodyFont
+        });
+        runProperties.AppendChild(new FontSize { Val = fontSize });
+        runProperties.AppendChild(new FontSizeComplexScript { Val = fontSize });
+        runProperties.AppendChild(new Languages
+        {
+            Val = DocumentLanguage,
+            EastAsia = DocumentLanguage,
+            Bidi = DocumentLanguage
+        });
+        if (bold)
+        {
+            runProperties.AppendChild(new Bold());
+        }
+
+        if (vertAlign)
+        {
+            runProperties.AppendChild(new VerticalTextAlignment
+            {
+                Val = VerticalPositionValues.Superscript
+            });
+        }
+
+        run.AppendChild(runProperties);
+        var textElement = new Text(text);
+        if (text.Length > 0 && (text[0] == ' ' || text[^1] == ' ' || text.Contains(' ', StringComparison.Ordinal)))
+        {
+            textElement.Space = SpaceProcessingModeValues.Preserve;
+        }
+
+        run.AppendChild(textElement);
+        return run;
+    }
+}

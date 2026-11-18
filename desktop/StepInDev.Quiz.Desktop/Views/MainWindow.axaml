@@ -36,6 +36,10 @@
                               Command="{Binding ConfigureFirewallCommand}"
                               IsVisible="{Binding IsWindowsFirewallAvailable}" />
                 </MenuItem>
+                <MenuItem Header="Инструменты">
+                    <MenuItem Header="Кроссворд…"
+                              Command="{Binding ShowCrosswordCommand}" />
+                </MenuItem>
             </Menu>
 
             <StackPanel DockPanel.Dock="Top"

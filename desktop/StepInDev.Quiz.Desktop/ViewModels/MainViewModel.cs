@@ -197,6 +197,32 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task ShowCrosswordAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        await ShowCrosswordAsync(owner);
+    }
+
+    public async Task ShowCrosswordAsync(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var viewModel = new CrosswordViewModel(this);
+        var window = new CrosswordWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        viewModel.PickSaveDocxPathAsync = PickSaveDocxPathAsync;
+        await window.ShowDialog(owner);
+    }
+
+    [RelayCommand]
     private async Task ShowNewQuizSettingsAsync()
     {
         var owner = GetOwnerWindow();

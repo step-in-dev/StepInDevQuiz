@@ -998,6 +998,42 @@ public sealed class EditorScreenshots
         }
     }
 
+    [AvaloniaTest]
+    public void CrosswordDialog_Generated()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42))
+        {
+            Title = "Информатика",
+            InputText = string.Join(
+                Environment.NewLine,
+                "ПРОЦЕССОР — главная микросхема компьютера",
+                "ПАМЯТЬ — устройство хранения данных",
+                "ПРОГРАММА — набор инструкций",
+                "МОНИТОР — устройство вывода изображения",
+                "МЫШЬ — устройство ввода",
+                "КЛАВИАТУРА — устройство ввода текста",
+                "ФАЙЛ — именованная область данных",
+                "СЕТЬ — связь между компьютерами",
+                "БАЙТ — единица информации",
+                "ЖЖЖ — слово без общих букв")
+        };
+        viewModel.GenerateCommand.Execute(null);
+
+        var window = new CrosswordWindow
+        {
+            Width = 900,
+            Height = 720,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.Status, Does.Contain("Размещено"));
+        Assert.That(viewModel.Status, Does.Contain("Не удалось разместить: ЖЖЖ"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-generated"));
+    }
+
     private sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable
     {
         private readonly ServiceProvider _provider;

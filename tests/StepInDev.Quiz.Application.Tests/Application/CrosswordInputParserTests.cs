@@ -1,0 +1,140 @@
+using StepInDev.Quiz.Application.Crosswords;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class CrosswordInputParserTests
+{
+    [Test]
+    public void Parse_AcceptsEmDashEnDashHyphenAndTabSeparators()
+    {
+        var text = string.Join(
+            '\n',
+            "кот — домашнее животное",
+            "пёс – друг человека",
+            "лось - лесной житель",
+            "рысь\tхищник");
+
+        var result = CrosswordInputParser.Parse(text);
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries, Has.Count.EqualTo(4));
+        Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
+        Assert.That(result.Entries[1], Is.EqualTo(new CrosswordEntry("ПЕС", "друг человека")));
+        Assert.That(result.Entries[2], Is.EqualTo(new CrosswordEntry("ЛОСЬ", "лесной житель")));
+        Assert.That(result.Entries[3], Is.EqualTo(new CrosswordEntry("РЫСЬ", "хищник")));
+    }
+
+    [Test]
+    public void Parse_NormalizesYoToYeAndSkipsBlankLines()
+    {
+        var result = CrosswordInputParser.Parse("ёжик — колючий\n\n\nмедведь — бурый");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.Entries[0].Answer, Is.EqualTo("ЕЖИК"));
+        Assert.That(result.Entries[1].Answer, Is.EqualTo("МЕДВЕДЬ"));
+    }
+
+    [Test]
+    public void Parse_MissingDescription_ReportsLineError()
+    {
+        var result = CrosswordInputParser.Parse("кот");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: нет описания — используйте формат «слово — описание»."));
+    }
+
+    [Test]
+    public void Parse_MultiWordAnswer_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("белый кот — животное");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: ответ должен быть одним словом без пробелов."));
+    }
+
+    [Test]
+    public void Parse_DigitsInWord_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("кот2 — животное");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: слово может содержать только буквы."));
+    }
+
+    [Test]
+    public void Parse_TooShortWord_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("я — местоимение");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo($"Строка 1: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы."));
+    }
+
+    [Test]
+    public void Parse_TooLongWord_ReportsError()
+    {
+        var word = new string('а', CrosswordLimits.MaxWordLength + 1);
+        var result = CrosswordInputParser.Parse($"{word} — длинное");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo($"Строка 1: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв."));
+    }
+
+    [Test]
+    public void Parse_TooManyWords_ReportsError()
+    {
+        var lines = Enumerable.Range(1, CrosswordLimits.MaxWords + 1)
+            .Select(i => $"слово{ToLetters(i)} — описание {i}");
+        var result = CrosswordInputParser.Parse(string.Join('\n', lines));
+
+        Assert.That(result.Errors, Does.Contain($"Слишком много слов — максимум {CrosswordLimits.MaxWords}."));
+    }
+
+    [Test]
+    public void Parse_DuplicateAnswers_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("кот — один\nКОТ — два");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(result.Errors[0], Is.EqualTo("Строка 2: слово «КОТ» уже указано."));
+    }
+
+    [Test]
+    public void Parse_EmptyInput_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("  \n  ");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Введите хотя бы одно слово в формате «слово — описание»."));
+    }
+
+    private static string ToLetters(int value)
+    {
+        // Produce a unique alphabetic suffix without digits.
+        var chars = new List<char>();
+        var n = value;
+        while (n > 0)
+        {
+            n--;
+            chars.Add((char)('а' + (n % 26)));
+            n /= 26;
+        }
+
+        chars.Reverse();
+        return new string(chars.ToArray());
+    }
+}

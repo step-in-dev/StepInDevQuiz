@@ -1,0 +1,119 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.CrosswordWindow"
+        x:DataType="vm:CrosswordViewModel"
+        Title="Кроссворд"
+        Width="900"
+        Height="720"
+        MinWidth="720"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8"
+                    Margin="0,12,0,0">
+            <Button Content="Закрыть"
+                    IsCancel="True"
+                    Command="{Binding CloseCommand}" />
+            <Button Content="Сгенерировать"
+                    Classes="primary"
+                    Command="{Binding GenerateCommand}" />
+            <Button Content="Экспорт в Word…"
+                    Command="{Binding ExportDocxCommand}" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,16,*"
+              RowDefinitions="Auto,Auto,*,Auto">
+            <TextBlock Text="Название" />
+            <TextBox Grid.Row="1"
+                     Text="{Binding Title}"
+                     PlaceholderText="Кроссворд" />
+
+            <TextBlock Grid.Column="2"
+                       Text="Слова и описания" />
+            <TextBlock Grid.Row="1"
+                       Grid.Column="2"
+                       Text="{Binding LimitsHint}"
+                       Opacity="0.7"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Bottom" />
+
+            <DockPanel Grid.Row="2"
+                       Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="Предпросмотр"
+                           Margin="0,0,0,4" />
+                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                        BorderThickness="1"
+                        Padding="8"
+                        Background="{DynamicResource SystemRegionBrush}">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="PreviewGrid"
+                                      ItemsSource="{Binding Cells}"
+                                      IsVisible="{Binding HasLayout}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="{Binding #PreviewGrid.((vm:CrosswordViewModel)DataContext).GridColumns}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CrosswordCellViewModel">
+                                    <Panel Width="28"
+                                           Height="28"
+                                           Margin="1">
+                                        <Border BorderThickness="1"
+                                                BorderBrush="#333333"
+                                                Background="#FFFFFF"
+                                                IsVisible="{Binding IsLetter}">
+                                            <Grid>
+                                                <TextBlock Text="{Binding NumberText}"
+                                                           FontSize="8"
+                                                           Margin="2,1,0,0"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Top" />
+                                                <TextBlock Text="{Binding LetterText}"
+                                                           FontSize="14"
+                                                           FontWeight="SemiBold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </Panel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </DockPanel>
+
+            <DockPanel Grid.Row="2"
+                       Grid.Column="2"
+                       Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Bottom"
+                           Text="{Binding Status}"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap"
+                           Classes.error="{Binding IsStatusError}">
+                    <TextBlock.Styles>
+                        <Style Selector="TextBlock.error">
+                            <Setter Property="Foreground" Value="#C42B1C" />
+                        </Style>
+                    </TextBlock.Styles>
+                </TextBlock>
+                <TextBox Text="{Binding InputText}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalAlignment="Stretch"
+                         VerticalContentAlignment="Top"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         PlaceholderText="Пример: ПРОЦЕССОР — главная микросхема компьютера" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>
