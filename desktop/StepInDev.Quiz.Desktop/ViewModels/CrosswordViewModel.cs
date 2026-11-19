@@ -25,6 +25,7 @@ public partial class CrosswordViewModel : ViewModelBase
         : this(static () => Random.Shared)
     {
         ArgumentNullException.ThrowIfNull(shell);
+        PickSaveDocxPathAsync = MainViewModel.PickSaveDocxPathAsync;
     }
 
     public CrosswordViewModel(Func<Random> randomFactory)
@@ -93,15 +94,6 @@ public partial class CrosswordViewModel : ViewModelBase
                 return;
             }
 
-            if (parsed.Entries.Count > CrosswordLimits.MaxWords)
-            {
-                ClearLayout();
-                SetStatus(
-                    $"Слишком много слов — максимум {CrosswordLimits.MaxWords}.",
-                    isError: true);
-                return;
-            }
-
             var layout = CrosswordGenerator.Generate(parsed.Entries, _randomFactory());
             ApplyLayout(layout);
             SetStatus(FormatStatus(layout, parsed.Entries.Count), isError: false);
@@ -144,6 +136,18 @@ public partial class CrosswordViewModel : ViewModelBase
         {
             SetStatus(ExceptionText.Format(ex), isError: true);
         }
+    }
+
+    partial void OnInputTextChanged(string value)
+    {
+        if (_layout is null)
+        {
+            return;
+        }
+
+        ClearLayout();
+        Status = string.Empty;
+        IsStatusError = false;
     }
 
     private void ApplyLayout(CrosswordLayout layout)

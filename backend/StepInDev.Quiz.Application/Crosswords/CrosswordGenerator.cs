@@ -241,6 +241,17 @@ public static class CrosswordGenerator
             return;
         }
 
+        for (var index = 0; index < candidates.Count; index++)
+        {
+            var existing = candidates[index];
+            if (existing.Row == row
+                && existing.Column == column
+                && existing.Direction == direction)
+            {
+                return;
+            }
+        }
+
         candidates.Add(new Candidate(row, column, direction, crossings, area, squareness));
     }
 

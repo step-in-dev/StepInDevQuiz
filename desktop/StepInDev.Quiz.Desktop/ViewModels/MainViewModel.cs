@@ -218,7 +218,6 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickSaveDocxPathAsync = PickSaveDocxPathAsync;
         await window.ShowDialog(owner);
     }
 

@@ -47,6 +47,51 @@ public sealed class CrosswordInputParserTests
             Is.EqualTo("Строка 1: нет описания — используйте формат «слово — описание»."));
     }
 
+    [TestCase("кот — ")]
+    [TestCase("кот - ")]
+    [TestCase("кот\t")]
+    [TestCase("кот —")]
+    [TestCase("кот -")]
+    public void Parse_EmptyClue_ReportsEmptyDescription(string line)
+    {
+        var result = CrosswordInputParser.Parse(line);
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(result.Errors[0], Is.EqualTo("Строка 1: пустое описание."));
+    }
+
+    [Test]
+    public void Parse_FormatOnlyClue_ReportsEmptyDescription()
+    {
+        var result = CrosswordInputParser.Parse("кот — \u200B");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(result.Errors[0], Is.EqualTo("Строка 1: пустое описание."));
+    }
+
+    [Test]
+    public void Parse_TooLongClue_ReportsError()
+    {
+        var clue = new string('а', CrosswordLimits.MaxClueLength + 1);
+        var result = CrosswordInputParser.Parse($"кот — {clue}");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo(
+                $"Строка 1: описание слишком длинное — максимум {CrosswordLimits.MaxClueLength} символов."));
+    }
+
+    [Test]
+    public void Parse_AcceptsGreekLetters()
+    {
+        var result = CrosswordInputParser.Parse("ΑΒΓΔ — греческие буквы");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries, Has.Count.EqualTo(1));
+        Assert.That(result.Entries[0].Answer, Is.EqualTo("ΑΒΓΔ"));
+    }
+
     [Test]
     public void Parse_MultiWordAnswer_ReportsError()
     {

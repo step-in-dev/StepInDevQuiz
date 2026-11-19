@@ -1,10 +1,22 @@
 using System.Globalization;
+using System.Text;
 
 namespace StepInDev.Quiz.Application.Crosswords;
 
 public static class CrosswordInputParser
 {
-    private static readonly string[] Separators = [" — ", " – ", " - ", "\t"];
+    // Longer separators first. Trailing-space variants are optional so
+    // "слово —" / "слово\t" still split and surface «пустое описание».
+    private static readonly string[] Separators =
+    [
+        " — ",
+        " – ",
+        " - ",
+        " —",
+        " –",
+        " -",
+        "\t"
+    ];
 
     public sealed record ParseResult(
         IReadOnlyList<CrosswordEntry> Entries,
@@ -24,8 +36,11 @@ public static class CrosswordInputParser
         for (var index = 0; index < lines.Length; index++)
         {
             var lineNumber = index + 1;
-            var line = lines[index].Trim();
-            if (line.Length == 0)
+            var rawLine = lines[index];
+            // TrimStart only: TrimEnd would swallow a trailing tab / dash separator
+            // and turn "кот\t" / "кот —" into a false «нет описания» format error.
+            var line = rawLine.TrimStart();
+            if (line.TrimEnd().Length == 0)
             {
                 continue;
             }
@@ -38,7 +53,7 @@ public static class CrosswordInputParser
             }
 
             var answer = NormalizeAnswer(rawAnswer);
-            var clue = rawClue.Trim();
+            var clue = NormalizeClue(rawClue);
 
             if (answer.Length == 0)
             {
@@ -134,6 +149,28 @@ public static class CrosswordInputParser
     {
         var upper = raw.Trim().ToUpper(CultureInfo.GetCultureInfo("ru-RU"));
         return upper.Replace('Ё', 'Е').Replace('ё', 'Е');
+    }
+
+    internal static string NormalizeClue(string raw)
+    {
+        var trimmed = raw.Trim();
+        if (trimmed.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(trimmed.Length);
+        foreach (var ch in trimmed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format)
+            {
+                continue;
+            }
+
+            builder.Append(ch);
+        }
+
+        return builder.ToString().Trim();
     }
 
     private static bool IsLettersOnly(string text) => text.All(char.IsLetter);
