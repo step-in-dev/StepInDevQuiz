@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Views.CrosswordDetailsView"
+             x:DataType="vm:CrosswordDetailsViewModel">
+    <DockPanel>
+        <TextBox DockPanel.Dock="Top"
+                 Text="{Binding Title}"
+                 PlaceholderText="Кроссворд"
+                 Margin="0,0,0,8" />
+        <controls:CrosswordPreview DataContext="{Binding Preview}" />
+    </DockPanel>
+</UserControl>

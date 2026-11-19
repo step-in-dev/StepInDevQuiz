@@ -1,0 +1,87 @@
+using Microsoft.EntityFrameworkCore;
+using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Infrastructure.Persistence;
+
+namespace StepInDev.Quiz.Infrastructure.Repositories;
+
+public sealed class EfCrosswordRepository : ICrosswordRepository
+{
+    private readonly QuizDbContext _db;
+
+    public EfCrosswordRepository(QuizDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task Add(Crossword crossword, CancellationToken cancellationToken = default)
+    {
+        _db.Crosswords.Add(crossword);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<Crossword?> GetById(Guid id, CancellationToken cancellationToken = default) =>
+        _db.Crosswords.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
+    {
+        var items = await _db.Crosswords
+            .AsNoTracking()
+            .Select(item => new CrosswordLibraryEntry(item.Id, item.Title, item.UpdatedAt, item.FolderId))
+            .ToListAsync(cancellationToken);
+
+        return items
+            .OrderByDescending(item => item.UpdatedAt)
+            .ToList();
+    }
+
+    public async Task AddFolder(CrosswordFolder folder, CancellationToken cancellationToken = default)
+    {
+        _db.CrosswordFolders.Add(folder);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<CrosswordFolder?> GetFolderById(Guid id, CancellationToken cancellationToken = default) =>
+        _db.CrosswordFolders.FirstOrDefaultAsync(folder => folder.Id == id, cancellationToken);
+
+    public Task<CrosswordFolder?> FindFolderByName(string name, CancellationToken cancellationToken = default) =>
+        _db.CrosswordFolders.FirstOrDefaultAsync(folder => folder.Name == name, cancellationToken);
+
+    public async Task<IReadOnlyList<CrosswordFolderSummary>> ListFolders(CancellationToken cancellationToken = default)
+    {
+        var folders = await _db.CrosswordFolders
+            .AsNoTracking()
+            .Select(folder => new CrosswordFolderSummary(folder.Id, folder.Name, folder.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        return folders
+            .OrderBy(folder => folder.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    public async Task Remove(Crossword crossword, CancellationToken cancellationToken = default)
+    {
+        _db.Crosswords.Remove(crossword);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveCrosswordsInFolder(Guid folderId, CancellationToken cancellationToken = default)
+    {
+        var items = await _db.Crosswords
+            .Where(item => item.FolderId == folderId)
+            .ToListAsync(cancellationToken);
+
+        _db.Crosswords.RemoveRange(items);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RemoveFolder(CrosswordFolder folder, CancellationToken cancellationToken = default)
+    {
+        _db.CrosswordFolders.Remove(folder);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task SaveChanges(CancellationToken cancellationToken = default) =>
+        _db.SaveChangesAsync(cancellationToken);
+}

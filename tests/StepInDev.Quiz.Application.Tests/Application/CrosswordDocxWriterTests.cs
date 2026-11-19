@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -18,10 +19,10 @@ public sealed class CrosswordDocxWriterTests
             new CrosswordEntry("КОТ", "домашнее животное"),
             new CrosswordEntry("ТОК", "движение зарядов")
         };
-        var layout = CrosswordGenerator.Generate(entries, new Random(1));
-        Assert.That(layout.PlacedCount, Is.EqualTo(2));
+        var generated = CrosswordGenerator.Generate(entries, new Random(1));
+        Assert.That(generated.Layout.PlacedCount, Is.EqualTo(2));
 
-        var bytes = CrosswordDocxWriter.Write(layout, "Тестовый кроссворд");
+        var bytes = CrosswordDocxWriter.Write(generated, "Тестовый кроссворд");
 
         using var stream = new MemoryStream(bytes);
         using var word = WordprocessingDocument.Open(stream, false);
@@ -57,10 +58,10 @@ public sealed class CrosswordDocxWriterTests
             new CrosswordEntry("ТОК", "ток"),
             new CrosswordEntry("МИР", "вселенная")
         };
-        var layout = CrosswordGenerator.Generate(entries, new Random(7));
-        Assert.That(layout.Unplaced, Does.Contain("МИР"));
+        var generated = CrosswordGenerator.Generate(entries, new Random(7));
+        Assert.That(generated.Unplaced, Does.Contain("МИР"));
 
-        var bytes = CrosswordDocxWriter.Write(layout, "Кроссворд");
+        var bytes = CrosswordDocxWriter.Write(generated, "Кроссворд");
         using var stream = new MemoryStream(bytes);
         using var word = WordprocessingDocument.Open(stream, false);
         var text = word.MainDocumentPart!.Document!.Body!.InnerText;
@@ -71,10 +72,10 @@ public sealed class CrosswordDocxWriterTests
     [Test]
     public void Write_ProducesValidOpenXmlPackage()
     {
-        var layout = CrosswordGenerator.Generate(
+        var generated = CrosswordGenerator.Generate(
             [new CrosswordEntry("КОТ", "животное")],
             new Random(1));
-        var bytes = CrosswordDocxWriter.Write(layout, "Один");
+        var bytes = CrosswordDocxWriter.Write(generated, "Один");
 
         using var archive = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         Assert.That(archive.GetEntry("word/document.xml"), Is.Not.Null);
@@ -88,13 +89,13 @@ public sealed class CrosswordDocxWriterTests
     [Test]
     public void Write_PlacesClueNumbersTopLeftWithoutSuperscript()
     {
-        var layout = CrosswordGenerator.Generate(
+        var generated = CrosswordGenerator.Generate(
             [
                 new CrosswordEntry("КОТ", "животное"),
                 new CrosswordEntry("ТОК", "ток")
             ],
             new Random(1));
-        var bytes = CrosswordDocxWriter.Write(layout, "Кроссворд");
+        var bytes = CrosswordDocxWriter.Write(generated, "Кроссворд");
 
         using var stream = new MemoryStream(bytes);
         using var word = WordprocessingDocument.Open(stream, false);

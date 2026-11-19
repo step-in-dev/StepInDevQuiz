@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Crosswords;
 
@@ -52,8 +51,8 @@ public static class CrosswordInputParser
                 continue;
             }
 
-            var answer = NormalizeAnswer(rawAnswer);
-            var clue = NormalizeClue(rawClue);
+            var answer = CrosswordText.NormalizeAnswer(rawAnswer);
+            var clue = CrosswordText.NormalizeClue(rawClue);
 
             if (answer.Length == 0)
             {
@@ -145,33 +144,9 @@ public static class CrosswordInputParser
         return false;
     }
 
-    internal static string NormalizeAnswer(string raw)
-    {
-        var upper = raw.Trim().ToUpper(CultureInfo.GetCultureInfo("ru-RU"));
-        return upper.Replace('Ё', 'Е').Replace('ё', 'Е');
-    }
+    internal static string NormalizeAnswer(string raw) => CrosswordText.NormalizeAnswer(raw);
 
-    internal static string NormalizeClue(string raw)
-    {
-        var trimmed = raw.Trim();
-        if (trimmed.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var builder = new StringBuilder(trimmed.Length);
-        foreach (var ch in trimmed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format)
-            {
-                continue;
-            }
-
-            builder.Append(ch);
-        }
-
-        return builder.ToString().Trim();
-    }
+    internal static string NormalizeClue(string raw) => CrosswordText.NormalizeClue(raw);
 
     private static bool IsLettersOnly(string text) => text.All(char.IsLetter);
 }

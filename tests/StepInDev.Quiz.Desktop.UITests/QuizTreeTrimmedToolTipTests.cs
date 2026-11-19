@@ -53,8 +53,8 @@ public sealed class QuizTreeTrimmedToolTipTests
 
         var now = DateTimeOffset.UtcNow;
         var folderId = Guid.NewGuid();
-        var folder = new FolderNodeViewModel(folderId, LongFolderName);
-        folder.Quizzes.Add(new QuizNodeViewModel(
+        var folder = new LibraryFolderNodeViewModel(folderId, LongFolderName);
+        folder.Items.Add(new QuizNodeViewModel(
             new QuizLibraryEntry(Guid.NewGuid(), LongNestedQuizTitle, now, folderId)));
 
         workspace.TreeRoots.Add(new QuizNodeViewModel(

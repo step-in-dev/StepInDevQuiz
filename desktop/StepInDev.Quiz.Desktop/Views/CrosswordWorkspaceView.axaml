@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
+             x:Class="StepInDev.Quiz.Desktop.Views.CrosswordWorkspaceView"
+             x:DataType="vm:CrosswordWorkspaceViewModel">
+    <DockPanel Margin="8,4,8,8"
+               Background="{StaticResource AppCanvasBrush}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                  MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
+                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+
+            <views:LibraryTreeView ItemIcon="{StaticResource GridIcon}"
+                                   DragFormat="x-stepindev-crossword-id">
+                <views:LibraryTreeView.Toolbar>
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Spacing="4">
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Создать"
+                                Command="{Binding NewCrosswordCommand}">
+                            <PathIcon Data="{StaticResource DocumentAddIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Новая папка"
+                                Command="{Binding NewFolderCommand}">
+                            <PathIcon Data="{StaticResource FolderAddIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Импорт"
+                                Command="{Binding ImportPackageCommand}">
+                            <PathIcon Data="{StaticResource ArrowImportIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                    </StackPanel>
+                </views:LibraryTreeView.Toolbar>
+                <views:LibraryTreeView.TreeContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Переименовать…"
+                                  Command="{Binding RenameFolderCommand}"
+                                  IsVisible="{Binding IsSingleFolderSelected}" />
+                        <MenuItem Header="Экспорт…"
+                                  Command="{Binding ExportPackageCommand}" />
+                        <MenuItem Header="Экспорт в Word…"
+                                  Command="{Binding ExportDocxCommand}"
+                                  IsVisible="{Binding IsSingleCrosswordSelected}" />
+                        <MenuItem Header="Копировать слова и описания"
+                                  Command="{Binding CopyWordsCommand}"
+                                  IsVisible="{Binding IsSingleCrosswordSelected}" />
+                        <MenuItem Header="Удалить…"
+                                  Command="{Binding DeleteSelectedCommand}" />
+                    </ContextMenu>
+                </views:LibraryTreeView.TreeContextMenu>
+            </views:LibraryTreeView>
+
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          Width="12"
+                          Background="{StaticResource AppCanvasBrush}"
+                          HorizontalAlignment="Stretch">
+                <GridSplitter.Template>
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}"
+                                Cursor="SizeWestEast">
+                            <PathIcon Data="{StaticResource MoreVerticalIcon}"
+                                      Width="12"
+                                      Height="12"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Foreground="{StaticResource AppIconDisabledForegroundBrush}"
+                                      IsHitTestVisible="False" />
+                        </Border>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
+
+            <Panel Grid.Column="2">
+                <TextBlock Text="Выберите кроссворд слева"
+                           IsVisible="{Binding SelectedDetails, Converter={x:Static ObjectConverters.IsNull}}"
+                           Opacity="0.7"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center" />
+                <ContentControl Content="{Binding SelectedDetails}"
+                                IsVisible="{Binding SelectedDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+        </Grid>
+    </DockPanel>
+</UserControl>

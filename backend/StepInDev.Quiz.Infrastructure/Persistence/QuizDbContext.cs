@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Infrastructure.Persistence;
@@ -14,6 +15,8 @@ public class QuizDbContext : DbContext
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MarkScale))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizImage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizAttempt))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Crossword))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(CrosswordFolder))]
     public QuizDbContext(DbContextOptions options)
         : base(options)
     {
@@ -33,6 +36,10 @@ public class QuizDbContext : DbContext
 
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
 
+    public DbSet<Crossword> Crosswords => Set<Crossword>();
+
+    public DbSet<CrosswordFolder> CrosswordFolders => Set<CrosswordFolder>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new QuizFolderConfiguration());
@@ -42,6 +49,8 @@ public class QuizDbContext : DbContext
         modelBuilder.ApplyConfiguration(new MarkScaleConfiguration());
         modelBuilder.ApplyConfiguration(new QuizImageConfiguration());
         modelBuilder.ApplyConfiguration(new QuizAttemptConfiguration());
+        modelBuilder.ApplyConfiguration(new CrosswordFolderConfiguration());
+        modelBuilder.ApplyConfiguration(new CrosswordConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

@@ -86,7 +86,7 @@ public sealed class QuizWorkspaceViewModelTests
     public async Task NewQuiz_AfterStaleDeletedFolderSelection_CreatesAtRoot()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
-        var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
+        var staleFolder = new LibraryFolderNodeViewModel(Guid.NewGuid(), "Удалённая");
         host.Workspace.SetSelectedNodes([staleFolder]);
         host.Workspace.SelectedNode = null;
 
@@ -118,7 +118,7 @@ public sealed class QuizWorkspaceViewModelTests
     public void ResolveTargetFolderId_IgnoresSelectedNodesNotInTree()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
-        var staleFolder = new FolderNodeViewModel(Guid.NewGuid(), "Удалённая");
+        var staleFolder = new LibraryFolderNodeViewModel(Guid.NewGuid(), "Удалённая");
         host.Workspace.SetSelectedNodes([staleFolder]);
 
         Assert.That(host.Workspace.GetTargetFolderId(), Is.Null);
@@ -128,7 +128,7 @@ public sealed class QuizWorkspaceViewModelTests
     public void ResolveTargetFolderId_UsesFolderStillPresentInTree()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
-        var folder = new FolderNodeViewModel(Guid.NewGuid(), "Папка");
+        var folder = new LibraryFolderNodeViewModel(Guid.NewGuid(), "Папка");
         host.Workspace.TreeRoots.Add(folder);
         host.Workspace.SetSelectedNodes([folder]);
 
@@ -155,7 +155,7 @@ public sealed class QuizWorkspaceViewModelTests
         Assert.That(host.Workspace.IsSingleQuizSelected, Is.False);
         Assert.That(host.Workspace.CreateVariantCommand.CanExecute(null), Is.False);
 
-        var folder = new FolderNodeViewModel(Guid.NewGuid(), "Папка");
+        var folder = new LibraryFolderNodeViewModel(Guid.NewGuid(), "Папка");
         host.Workspace.TreeRoots.Insert(0, folder);
         host.Workspace.SetSelectedNodes([folder]);
         Assert.That(host.Workspace.IsSingleQuizSelected, Is.False);
@@ -206,12 +206,12 @@ public sealed class QuizWorkspaceViewModelTests
 
         await host.Workspace.LoadAsync();
 
-        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<FolderNodeViewModel>());
+        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<LibraryFolderNodeViewModel>());
         Assert.That(RootQuizTitles(host), Is.EqualTo(["Alpha", "Beta"]));
 
         host.Editor.Title = "Zebra";
 
-        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<FolderNodeViewModel>());
+        Assert.That(host.Workspace.TreeRoots[0], Is.InstanceOf<LibraryFolderNodeViewModel>());
         Assert.That(RootQuizTitles(host), Is.EqualTo(["Beta", "Zebra"]));
         Assert.That(SelectedQuizId(host), Is.EqualTo(alpha.Id));
     }
@@ -229,12 +229,12 @@ public sealed class QuizWorkspaceViewModelTests
 
         await host.Workspace.LoadAsync();
 
-        var folder = host.Workspace.TreeRoots.OfType<FolderNodeViewModel>().Single();
-        Assert.That(folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Alpha", "Beta"]));
+        var folder = host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
+        Assert.That(folder.Items.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Alpha", "Beta"]));
 
         host.Editor.Title = "Zebra";
 
-        Assert.That(folder.Quizzes.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Beta", "Zebra"]));
+        Assert.That(folder.Items.Select(quiz => quiz.DisplayTitle).ToList(), Is.EqualTo(["Beta", "Zebra"]));
         Assert.That(SelectedQuizId(host), Is.EqualTo(alpha.Id));
     }
 

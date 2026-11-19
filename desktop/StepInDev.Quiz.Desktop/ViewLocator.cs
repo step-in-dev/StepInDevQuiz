@@ -14,11 +14,17 @@ public class ViewLocator : IDataTemplate
     {
         null => null,
         QuizWorkspaceViewModel => new QuizWorkspaceView(),
+        CrosswordWorkspaceViewModel => new CrosswordWorkspaceView(),
         QuizEditorViewModel => new QuizEditorView(),
+        CrosswordDetailsViewModel => new CrosswordDetailsView(),
         QuizAttemptsPanelViewModel => new QuizAttemptsPanelView(),
         _ => new TextBlock { Text = "Не найдено: " + param.GetType().Name }
     };
 
     public bool Match(object? data) =>
-        data is QuizWorkspaceViewModel or QuizEditorViewModel or QuizAttemptsPanelViewModel;
+        data is QuizWorkspaceViewModel
+            or CrosswordWorkspaceViewModel
+            or QuizEditorViewModel
+            or CrosswordDetailsViewModel
+            or QuizAttemptsPanelViewModel;
 }

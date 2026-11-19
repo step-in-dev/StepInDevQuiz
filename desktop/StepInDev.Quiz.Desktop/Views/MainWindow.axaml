@@ -36,10 +36,6 @@
                               Command="{Binding ConfigureFirewallCommand}"
                               IsVisible="{Binding IsWindowsFirewallAvailable}" />
                 </MenuItem>
-                <MenuItem Header="Инструменты">
-                    <MenuItem Header="Кроссворд…"
-                              Command="{Binding ShowCrosswordCommand}" />
-                </MenuItem>
             </Menu>
 
             <StackPanel DockPanel.Dock="Top"
@@ -100,7 +96,54 @@
                            IsVisible="{Binding HasHostError}" />
             </StackPanel>
 
-            <ContentControl Content="{Binding CurrentPage}" />
+            <DockPanel>
+                <Border DockPanel.Dock="Left"
+                        Width="120"
+                        Margin="8,4,0,8"
+                        Background="{StaticResource AppCardBrush}"
+                        BorderBrush="{StaticResource AppBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="4">
+                    <StackPanel Spacing="4">
+                        <Button Classes="section-tab"
+                                Classes.active="{Binding IsQuizzesSection}"
+                                Command="{Binding ShowQuizzesSectionCommand}"
+                                ToolTip.Tip="Тесты">
+                            <StackPanel Spacing="4"
+                                        HorizontalAlignment="Center">
+                                <PathIcon Data="{StaticResource DocumentIcon}"
+                                          Width="20"
+                                          Height="20"
+                                          HorizontalAlignment="Center" />
+                                <TextBlock Text="Тесты"
+                                           HorizontalAlignment="Center"
+                                           TextWrapping="NoWrap"
+                                           TextAlignment="Center"
+                                           FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="section-tab"
+                                Classes.active="{Binding IsCrosswordsSection}"
+                                Command="{Binding ShowCrosswordsSectionCommand}"
+                                ToolTip.Tip="Кроссворды">
+                            <StackPanel Spacing="4"
+                                        HorizontalAlignment="Center">
+                                <PathIcon Data="{StaticResource GridIcon}"
+                                          Width="20"
+                                          Height="20"
+                                          HorizontalAlignment="Center" />
+                                <TextBlock Text="Кроссворды"
+                                           HorizontalAlignment="Center"
+                                           TextWrapping="NoWrap"
+                                           TextAlignment="Center"
+                                           FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <ContentControl Content="{Binding CurrentPage}" />
+            </DockPanel>
         </DockPanel>
 
         <Border IsVisible="{Binding IsInitializing}"

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -12,6 +13,9 @@ internal sealed class EditorTestHost : IDisposable
     {
         QuizService = new FakeQuizService();
         Folders = new FakeQuizFolderService();
+        CrosswordService = new FakeCrosswordService();
+        CrosswordFolders = new FakeCrosswordFolderService();
+        CrosswordPackage = new FakeCrosswordPackageService();
         UiPreferences = new FakeUiPreferencesStore();
         Images = new FakeQuizImageService();
         MarkScales = new FakeMarkScaleService(FakeMarkScaleService.Starter());
@@ -22,6 +26,9 @@ internal sealed class EditorTestHost : IDisposable
         var services = new ServiceCollection();
         services.AddScoped<IQuizService>(_ => QuizService);
         services.AddScoped<IQuizFolderService>(_ => Folders);
+        services.AddScoped<ICrosswordService>(_ => CrosswordService);
+        services.AddScoped<ICrosswordFolderService>(_ => CrosswordFolders);
+        services.AddScoped<ICrosswordPackageService>(_ => CrosswordPackage);
         services.AddScoped<IQuizImageService>(_ => Images);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
         services.AddSingleton<IMarkScaleService>(_ => MarkScales);
@@ -41,6 +48,12 @@ internal sealed class EditorTestHost : IDisposable
     public FakeQuizService QuizService { get; }
 
     public FakeQuizFolderService Folders { get; }
+
+    public FakeCrosswordService CrosswordService { get; }
+
+    public FakeCrosswordFolderService CrosswordFolders { get; }
+
+    public FakeCrosswordPackageService CrosswordPackage { get; }
 
     public FakeQuizImageService Images { get; }
 

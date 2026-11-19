@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Crosswords;
 
@@ -17,10 +18,20 @@ public static class CrosswordDocxWriter
     private const int CellSizeTwips = 482;
     private const string CellSizeTwipsText = "482";
 
-    public static byte[] Write(CrosswordLayout layout, string title)
+    public static byte[] Write(CrosswordGenerationResult result, string title)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return Write(result.Layout, title, result.Unplaced);
+    }
+
+    public static byte[] Write(
+        CrosswordLayout layout,
+        string title,
+        IReadOnlyList<string>? unplaced = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(title);
+        unplaced ??= [];
 
         using var stream = new MemoryStream();
         using (var word = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
@@ -54,10 +65,10 @@ public static class CrosswordDocxWriter
                 body.AppendChild(CreateEmptyParagraph());
             }
 
-            if (layout.Unplaced.Count > 0)
+            if (unplaced.Count > 0)
             {
                 body.AppendChild(CreateTextParagraph(
-                    "Не удалось разместить: " + string.Join(", ", layout.Unplaced),
+                    "Не удалось разместить: " + string.Join(", ", unplaced),
                     bold: false,
                     fontSize: BodyFontSize));
             }

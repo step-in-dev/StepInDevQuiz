@@ -1,4 +1,4 @@
-namespace StepInDev.Quiz.Application.Crosswords;
+namespace StepInDev.Quiz.Domain.Crosswords;
 
 public static class CrosswordLimits
 {
@@ -8,4 +8,5 @@ public static class CrosswordLimits
     public const int MaxClueLength = 200;
     public const int MaxGridSize = 20;
     public const int GenerationAttempts = 100;
+    public const int MaxPackageBytes = 2 * 1024 * 1024;
 }

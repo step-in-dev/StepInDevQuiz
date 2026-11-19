@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
@@ -39,8 +40,15 @@ public partial class MainViewModel : ViewModelBase
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
+        QuizWorkspace = new QuizWorkspaceViewModel(this);
+        CrosswordWorkspace = new CrosswordWorkspaceViewModel(this);
+        CurrentPage = QuizWorkspace;
         RebuildUrls();
     }
+
+    public QuizWorkspaceViewModel QuizWorkspace { get; }
+
+    public CrosswordWorkspaceViewModel CrosswordWorkspace { get; }
 
     public IUserNotifier Notifier { get; set; } = NullUserNotifier.Instance;
 
@@ -92,7 +100,16 @@ public partial class MainViewModel : ViewModelBase
     public partial string? SelectedUrl { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsQuizzesSection))]
+    [NotifyPropertyChangedFor(nameof(IsCrosswordsSection))]
+    public partial WorkspaceSection SelectedSection { get; set; } = WorkspaceSection.Quizzes;
+
+    [ObservableProperty]
     public partial ViewModelBase? CurrentPage { get; set; }
+
+    public bool IsQuizzesSection => SelectedSection == WorkspaceSection.Quizzes;
+
+    public bool IsCrosswordsSection => SelectedSection == WorkspaceSection.Crosswords;
 
     public ObservableCollection<string> Urls { get; } = [];
 
@@ -159,27 +176,14 @@ public partial class MainViewModel : ViewModelBase
 
     public async Task ShowWorkspaceAsync()
     {
-        if (CurrentPage is QuizWorkspaceViewModel existing)
-        {
-            await existing.LoadAsync();
-            return;
-        }
-
-        var workspace = new QuizWorkspaceViewModel(this);
-        CurrentPage = workspace;
-        await workspace.LoadAsync();
+        await SelectSectionAsync(WorkspaceSection.Quizzes);
+        await QuizWorkspace.LoadAsync();
     }
 
     public async Task SelectQuizInWorkspaceAsync(Guid quizId)
     {
-        if (CurrentPage is not QuizWorkspaceViewModel workspace)
-        {
-            workspace = new QuizWorkspaceViewModel(this);
-            CurrentPage = workspace;
-            await workspace.LoadAsync();
-        }
-
-        await workspace.SelectQuizAsync(quizId);
+        await SelectSectionAsync(WorkspaceSection.Quizzes);
+        await QuizWorkspace.SelectQuizAsync(quizId);
     }
 
     public async Task ShowLlmSettingsAsync(Window owner)
@@ -197,28 +201,61 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task ShowCrosswordAsync()
+    private Task ShowQuizzesSectionAsync() => SelectSectionAsync(WorkspaceSection.Quizzes);
+
+    [RelayCommand]
+    private Task ShowCrosswordsSectionAsync() => SelectSectionAsync(WorkspaceSection.Crosswords);
+
+    public async Task SelectSectionAsync(WorkspaceSection section)
     {
-        var owner = GetOwnerWindow();
-        if (owner is null)
+        if (SelectedSection == section && ReferenceEquals(CurrentPage, PageFor(section)))
         {
             return;
         }
 
-        await ShowCrosswordAsync(owner);
+        await FlushSectionAsync(SelectedSection);
+        SelectedSection = section;
+        CurrentPage = PageFor(section);
+        if (section == WorkspaceSection.Crosswords)
+        {
+            await CrosswordWorkspace.LoadAsync();
+        }
+        else
+        {
+            await QuizWorkspace.LoadAsync();
+        }
     }
 
-    public async Task ShowCrosswordAsync(Window owner)
+    public async Task FlushOpenWorkspacesAsync()
     {
-        ArgumentNullException.ThrowIfNull(owner);
+        await QuizWorkspace.EnsureCurrentSavedAsync();
+        await CrosswordWorkspace.EnsureCurrentSavedAsync();
+    }
 
-        var viewModel = new CrosswordViewModel(this);
+    private ViewModelBase PageFor(WorkspaceSection section) =>
+        section == WorkspaceSection.Crosswords ? CrosswordWorkspace : QuizWorkspace;
+
+    private Task FlushSectionAsync(WorkspaceSection section) =>
+        section == WorkspaceSection.Crosswords
+            ? CrosswordWorkspace.EnsureCurrentSavedAsync()
+            : QuizWorkspace.EnsureCurrentSavedAsync();
+
+    public async Task<Guid?> ShowCrosswordGeneratorAsync(Guid? folderId)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var viewModel = new CrosswordViewModel(this, folderId);
         var window = new CrosswordWindow
         {
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
         await window.ShowDialog(owner);
+        return viewModel.SavedId;
     }
 
     [RelayCommand]
@@ -278,11 +315,8 @@ public partial class MainViewModel : ViewModelBase
     {
         var scales = await UseMarkScaleServiceAsync(service => service.List());
         MarkScales = scales;
-        if (CurrentPage is QuizWorkspaceViewModel workspace)
-        {
-            workspace.SelectedEditor?.SyncMarkScaleAfterLibraryReload(scales);
-            workspace.AttemptsPanel.NotifyMarkScaleChanged();
-        }
+        QuizWorkspace.SelectedEditor?.SyncMarkScaleAfterLibraryReload(scales);
+        QuizWorkspace.AttemptsPanel.NotifyMarkScaleChanged();
     }
 
     public async Task ShowGenerateQuizAsync()
@@ -356,6 +390,32 @@ public partial class MainViewModel : ViewModelBase
         return selection;
     }
 
+    public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
+        CrosswordPackageDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var viewModel = new ImportCrosswordPackageViewModel(document);
+        var window = new ImportCrosswordPackageWindow
+        {
+            DataContext = viewModel
+        };
+        CrosswordPackageImportSelection? selection = null;
+        viewModel.CloseRequested = result =>
+        {
+            selection = result;
+            window.Close();
+        };
+        await window.ShowDialog(owner);
+        return selection;
+    }
+
     public async Task GenerateQuizAndOpenAsync(
         QuizGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null,
@@ -363,12 +423,8 @@ public partial class MainViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Guid? folderId = null;
-        if (CurrentPage is QuizWorkspaceViewModel workspace)
-        {
-            await workspace.EnsureCurrentSavedAsync();
-            folderId = workspace.GetTargetFolderId();
-        }
+        await QuizWorkspace.EnsureCurrentSavedAsync();
+        var folderId = QuizWorkspace.GetTargetFolderId();
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -388,10 +444,7 @@ public partial class MainViewModel : ViewModelBase
             Questions = generated.Questions
         }, cancellationToken);
 
-        if (CurrentPage is QuizWorkspaceViewModel openWorkspace)
-        {
-            openWorkspace.ShowQuestionsTab();
-        }
+        QuizWorkspace.ShowQuestionsTab();
 
         await SelectQuizInWorkspaceAsync(id);
     }
@@ -487,10 +540,7 @@ public partial class MainViewModel : ViewModelBase
             QuestionShuffle = source.QuestionShuffle
         }, cancellationToken);
 
-        if (CurrentPage is QuizWorkspaceViewModel openWorkspace)
-        {
-            openWorkspace.ShowQuestionsTab();
-        }
+        QuizWorkspace.ShowQuestionsTab();
 
         await SelectQuizInWorkspaceAsync(id);
 
@@ -551,6 +601,55 @@ public partial class MainViewModel : ViewModelBase
             await action(service);
             return 0;
         });
+    }
+
+    public async Task<T> UseCrosswordServiceAsync<T>(Func<ICrosswordService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrosswordService>();
+        return await action(service);
+    }
+
+    public Task UseCrosswordServiceAsync(Func<ICrosswordService, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseCrosswordServiceAsync(async service =>
+        {
+            await action(service);
+            return 0;
+        });
+    }
+
+    public async Task<T> UseCrosswordFolderServiceAsync<T>(Func<ICrosswordFolderService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrosswordFolderService>();
+        return await action(service);
+    }
+
+    public Task UseCrosswordFolderServiceAsync(Func<ICrosswordFolderService, Task> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        return UseCrosswordFolderServiceAsync(async service =>
+        {
+            await action(service);
+            return 0;
+        });
+    }
+
+    public async Task<T> UseCrosswordPackageServiceAsync<T>(Func<ICrosswordPackageService, Task<T>> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        using var scope = CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrosswordPackageService>();
+        return await action(service);
     }
 
     public async Task<T> UsePackageServiceAsync<T>(Func<IQuizPackageService, Task<T>> action)
@@ -687,6 +786,69 @@ public partial class MainViewModel : ViewModelBase
         });
 
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PickSaveCrosswordPackagePathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт кроссвордов",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "sidcross",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Пакет StepInDev кроссвордов")
+                {
+                    Patterns = ["*.sidcross"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public static async Task<string?> PickOpenCrosswordPackagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Импорт кроссвордов",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Пакет StepInDev кроссвордов")
+                {
+                    Patterns = ["*.sidcross"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task CopyTextToClipboardAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var owner = GetOwnerWindow();
+        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(text);
     }
 
     public async Task<T> UseLlmSettingsStoreAsync<T>(Func<ILlmSettingsStore, Task<T>> action)
@@ -1198,23 +1360,5 @@ public partial class MainViewModel : ViewModelBase
         return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
             ? desktop.MainWindow
             : null;
-    }
-
-    private sealed class DebounceGate
-    {
-        private CancellationTokenSource? _cts;
-
-        public async Task RunAsync(Func<CancellationToken, Task> action)
-        {
-            if (_cts is not null)
-            {
-                await _cts.CancelAsync();
-                _cts.Dispose();
-            }
-
-            var cts = new CancellationTokenSource();
-            _cts = cts;
-            await action(cts.Token);
-        }
     }
 }

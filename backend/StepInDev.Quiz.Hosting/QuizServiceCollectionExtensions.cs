@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Infrastructure.Llm;
@@ -24,11 +25,15 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();
+        services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
         services.AddScoped<IQuizAttemptRepository, EfQuizAttemptRepository>();
         services.AddScoped<IQuizImageRepository, EfQuizImageRepository>();
         services.AddScoped<IMarkScaleRepository, EfMarkScaleRepository>();
         services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
+        services.AddScoped<ICrosswordService, CrosswordService>();
+        services.AddScoped<ICrosswordFolderService, CrosswordFolderService>();
+        services.AddScoped<ICrosswordPackageService, CrosswordPackageService>();
         services.AddScoped<IMarkScaleService, MarkScaleService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
         services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();

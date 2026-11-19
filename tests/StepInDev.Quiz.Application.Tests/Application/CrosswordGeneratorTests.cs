@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -15,7 +16,7 @@ public sealed class CrosswordGeneratorTests
             new CrosswordEntry("ОКНО", "в стене")
         };
 
-        var layout = CrosswordGenerator.Generate(entries, new Random(1));
+        var layout = CrosswordGenerator.Generate(entries, new Random(1)).Layout;
 
         Assert.That(layout.PlacedCount, Is.GreaterThanOrEqualTo(2));
         Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize));
@@ -37,7 +38,7 @@ public sealed class CrosswordGeneratorTests
             new CrosswordEntry("РАМА", "для картины")
         };
 
-        var layout = CrosswordGenerator.Generate(entries, new Random(42));
+        var layout = CrosswordGenerator.Generate(entries, new Random(42)).Layout;
 
         AssertNoSideBySideAdjacency(layout);
     }
@@ -53,10 +54,10 @@ public sealed class CrosswordGeneratorTests
             new CrosswordEntry("МИР", "вселенная")
         };
 
-        var layout = CrosswordGenerator.Generate(entries, new Random(7));
+        var generated = CrosswordGenerator.Generate(entries, new Random(7));
 
-        Assert.That(layout.Unplaced, Does.Contain("МИР"));
-        Assert.That(layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(generated.Unplaced, Does.Contain("МИР"));
+        Assert.That(generated.Layout.PlacedCount, Is.EqualTo(2));
     }
 
     [Test]
@@ -74,11 +75,11 @@ public sealed class CrosswordGeneratorTests
         var first = CrosswordGenerator.Generate(entries, new Random(99));
         var second = CrosswordGenerator.Generate(entries, new Random(99));
 
-        Assert.That(second.Rows, Is.EqualTo(first.Rows));
-        Assert.That(second.Columns, Is.EqualTo(first.Columns));
-        Assert.That(second.Cells, Is.EqualTo(first.Cells));
-        Assert.That(second.Across, Is.EqualTo(first.Across));
-        Assert.That(second.Down, Is.EqualTo(first.Down));
+        Assert.That(second.Layout.Rows, Is.EqualTo(first.Layout.Rows));
+        Assert.That(second.Layout.Columns, Is.EqualTo(first.Layout.Columns));
+        Assert.That(second.Layout.Cells, Is.EqualTo(first.Layout.Cells));
+        Assert.That(second.Layout.Across, Is.EqualTo(first.Layout.Across));
+        Assert.That(second.Layout.Down, Is.EqualTo(first.Layout.Down));
         Assert.That(second.Unplaced, Is.EqualTo(first.Unplaced));
     }
 
@@ -91,7 +92,7 @@ public sealed class CrosswordGeneratorTests
             new CrosswordEntry("ТОК", "ток")
         };
 
-        var layout = CrosswordGenerator.Generate(entries, new Random(3));
+        var layout = CrosswordGenerator.Generate(entries, new Random(3)).Layout;
         var starts = layout.Across.Concat(layout.Down)
             .Select(placement => (placement.Number, placement.Row, placement.Column))
             .Distinct()
@@ -123,7 +124,7 @@ public sealed class CrosswordGeneratorTests
             entries.Add(new CrosswordEntry(answer, $"описание {index}"));
         }
 
-        var layout = CrosswordGenerator.Generate(entries, new Random(11));
+        var layout = CrosswordGenerator.Generate(entries, new Random(11)).Layout;
 
         Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize));
         Assert.That(layout.Columns, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize));

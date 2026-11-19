@@ -9,12 +9,14 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests;
@@ -1001,7 +1003,8 @@ public sealed class EditorScreenshots
     [AvaloniaTest]
     public void CrosswordDialog_Generated()
     {
-        var viewModel = new CrosswordViewModel(() => new Random(42))
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
         {
             Title = "Информатика",
             InputText = string.Join(
@@ -1032,6 +1035,78 @@ public sealed class EditorScreenshots
         Assert.That(viewModel.Status, Does.Contain("Размещено"));
         Assert.That(viewModel.Status, Does.Contain("Не удалось разместить: ЖЖЖ"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-generated"));
+    }
+
+    [AvaloniaTest]
+    public void Shell_CrosswordSectionTabs()
+    {
+        using var host = new EditorTestHost();
+        host.Shell.SelectedSection = WorkspaceSection.Crosswords;
+        host.Shell.CurrentPage = host.Shell.CrosswordWorkspace;
+        var window = new MainWindow
+        {
+            Width = 1100,
+            Height = 720,
+            DataContext = host.Shell
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.IsCrosswordsSection, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-crossword-section-tabs"));
+    }
+
+    [AvaloniaTest]
+    public void CrosswordWorkspace_TreeLongNamesEllipsis()
+    {
+        using var host = new EditorTestHost();
+        CrosswordTreeTrimmedToolTipTests.SeedTree(host.Shell.CrosswordWorkspace);
+
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new CrosswordWorkspaceView { DataContext = host.Shell.CrosswordWorkspace }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-tree-long-names-ellipsis"));
+    }
+
+    [AvaloniaTest]
+    public void CrosswordDetails_PreviewWithLetters()
+    {
+        using var host = new EditorTestHost();
+        var generated = CrosswordGenerator.Generate(
+            [
+                new CrosswordEntry("КОТ", "животное"),
+                new CrosswordEntry("ТОК", "электричество")
+            ],
+            new Random(1));
+        var now = DateTimeOffset.UtcNow;
+        var details = new CrosswordDetailsViewModel(
+            host.Shell,
+            host.Shell.CrosswordWorkspace,
+            new CrosswordDetails(
+                Guid.NewGuid(),
+                "Информатика",
+                FolderId: null,
+                generated.Layout,
+                now,
+                now));
+
+        var window = new Window
+        {
+            Width = 640,
+            Height = 480,
+            Content = new CrosswordDetailsView { DataContext = details }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(details.Preview.HasLayout, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-details-preview"));
     }
 
     private sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable

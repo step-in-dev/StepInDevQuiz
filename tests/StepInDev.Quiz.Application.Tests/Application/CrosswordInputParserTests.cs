@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 

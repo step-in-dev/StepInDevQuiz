@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Domain.Crosswords;
+
 namespace StepInDev.Quiz.Application.Crosswords;
 
 public static class CrosswordGenerator
@@ -76,14 +78,14 @@ public static class CrosswordGenerator
         int Area,
         int Squareness);
 
-    public static CrosswordLayout Generate(IReadOnlyList<CrosswordEntry> entries, Random random)
+    public static CrosswordGenerationResult Generate(IReadOnlyList<CrosswordEntry> entries, Random random)
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(random);
 
         if (entries.Count == 0)
         {
-            return new CrosswordLayout(0, 0, [], [], [], []);
+            return new CrosswordGenerationResult(CrosswordLayout.FromPlacements(0, 0, []), []);
         }
 
         IReadOnlyList<WordSlot> bestSlots = Array.Empty<WordSlot>();
@@ -405,15 +407,25 @@ public static class CrosswordGenerator
         return area < bestArea;
     }
 
-    private static CrosswordLayout BuildLayout(
+    private static CrosswordGenerationResult BuildLayout(
         IReadOnlyList<WordSlot> slots,
         GridState grid,
         IReadOnlyList<CrosswordEntry> originalEntries)
     {
+        var unplaced = slots
+            .Where(slot => !slot.Placed)
+            .Select(slot => slot.Answer)
+            .OrderBy(answer => answer, StringComparer.Ordinal)
+            .ToList();
+
         if (grid.Count == 0)
         {
-            var allUnplaced = originalEntries.Select(entry => entry.Answer).ToList();
-            return new CrosswordLayout(0, 0, [], [], [], allUnplaced);
+            if (unplaced.Count == 0)
+            {
+                unplaced = originalEntries.Select(entry => entry.Answer).ToList();
+            }
+
+            return new CrosswordGenerationResult(CrosswordLayout.FromPlacements(0, 0, []), unplaced);
         }
 
         grid.GetBounds(out var minRow, out var maxRow, out var minCol, out var maxCol);
@@ -432,8 +444,7 @@ public static class CrosswordGenerator
         }
 
         var starts = new Dictionary<(int Row, int Column), int>();
-        var across = new List<CrosswordPlacement>();
-        var down = new List<CrosswordPlacement>();
+        var placements = new List<CrosswordPlacement>();
         var nextNumber = 1;
 
         // Number starts in reading order.
@@ -462,33 +473,17 @@ public static class CrosswordGenerator
             var row = slot.Row - minRow;
             var column = slot.Column - minCol;
             var number = starts[(row, column)];
-            var placement = new CrosswordPlacement(
+            placements.Add(new CrosswordPlacement(
                 number,
                 row,
                 column,
                 slot.Direction,
                 slot.Answer,
-                slot.Clue);
-            if (slot.Direction == CrosswordDirection.Across)
-            {
-                across.Add(placement);
-            }
-            else
-            {
-                down.Add(placement);
-            }
+                slot.Clue));
         }
 
-        across.Sort(static (left, right) => left.Number.CompareTo(right.Number));
-        down.Sort(static (left, right) => left.Number.CompareTo(right.Number));
-
-        var unplaced = slots
-            .Where(slot => !slot.Placed)
-            .Select(slot => slot.Answer)
-            .OrderBy(answer => answer, StringComparer.Ordinal)
-            .ToList();
-
-        return new CrosswordLayout(rows, columns, cells, across, down, unplaced);
+        var layout = CrosswordLayout.FromPlacements(rows, columns, placements);
+        return new CrosswordGenerationResult(layout, unplaced);
     }
 
     private static bool IsWordStart(

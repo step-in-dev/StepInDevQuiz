@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Windowing;
 using StepInDev.Quiz.Hosting;
 using StepInDev.Quiz.Infrastructure.Settings;
@@ -41,6 +42,18 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        try
+        {
+            if (DataContext is MainViewModel shell)
+            {
+                shell.FlushOpenWorkspacesAsync().GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+
         try
         {
             SavePlacement();

@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             xmlns:local="using:StepInDev.Quiz.Desktop.Views"
+             x:Class="StepInDev.Quiz.Desktop.Views.LibraryTreeView"
+             x:DataType="vm:LibraryWorkspaceViewModel">
+    <Panel x:Name="DragOverlayHost">
+        <Border x:Name="DropHost"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="4"
+                DragDrop.AllowDrop="True">
+            <DockPanel>
+                <ContentControl DockPanel.Dock="Top"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,0,4"
+                                Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}" />
+                <Border x:Name="RootDropZone"
+                        DockPanel.Dock="Bottom"
+                        IsVisible="False"
+                        Height="30"
+                        Margin="0,4,0,0"
+                        CornerRadius="4"
+                        Background="{StaticResource AppSelectionBrush}">
+                    <TextBlock Text="Переместить в корень"
+                               Opacity="0.75"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Border>
+                <TreeView x:Name="LibraryTree"
+                          ItemsSource="{Binding TreeRoots}"
+                          SelectedItem="{Binding SelectedNode}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          ContextMenu="{Binding TreeContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
+                    <TreeView.Styles>
+                        <Style Selector="TreeViewItem" x:DataType="vm:IExpandableTreeNode">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="CornerRadius" Value="4" />
+                            <Setter Property="Padding" Value="4,4" />
+                            <Setter Property="Margin" Value="0,1" />
+                        </Style>
+                        <Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
+                            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                        <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+                            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                        <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+                            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                        <Style Selector="TreeViewItem:pressed:selected /template/ Border#PART_LayoutRoot:pointerover">
+                            <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                        </Style>
+                    </TreeView.Styles>
+                    <TreeView.DataTemplates>
+                        <TreeDataTemplate DataType="vm:LibraryFolderNodeViewModel"
+                                          ItemsSource="{Binding Items}">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Grid.Column="0"
+                                          Data="{StaticResource FolderIcon}"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="0,0,8,0"
+                                          VerticalAlignment="Center"
+                                          Foreground="#3D4F5F" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           FontWeight="SemiBold"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                            </Grid>
+                        </TreeDataTemplate>
+                        <DataTemplate DataType="vm:LibraryItemNodeViewModel">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Grid.Column="0"
+                                          Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="0,0,8,0"
+                                          VerticalAlignment="Center"
+                                          Foreground="#3D4F5F" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding DisplayTitle}"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                            </Grid>
+                        </DataTemplate>
+                    </TreeView.DataTemplates>
+                </TreeView>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="DragTooltip"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="#E6222222"
+                CornerRadius="6"
+                Padding="10,8"
+                BoxShadow="0 2 8 0 #40000000"
+                MinWidth="200"
+                MaxWidth="280">
+            <Border.RenderTransform>
+                <TranslateTransform />
+            </Border.RenderTransform>
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="DragTooltipTitle"
+                           FontWeight="SemiBold"
+                           Foreground="White"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="DragTooltipSubtitle"
+                           Opacity="0.75"
+                           Foreground="White"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </Panel>
+</UserControl>

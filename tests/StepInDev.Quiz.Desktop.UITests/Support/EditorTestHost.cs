@@ -20,6 +20,7 @@ internal sealed class EditorTestHost : IDisposable
         services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
         services.AddScoped<IQuizImageService>(_ => new FakeQuizImageService());
         services.AddScoped<IGenerationPreferencesStore>(_ => new StubGenerationPreferencesStore());
+        services.AddSingleton<IUiPreferencesStore>(_ => new StubUiPreferencesStore());
         services.AddSingleton<IMarkScaleService>(_ => new FakeMarkScaleService(FakeMarkScaleService.Starter()));
         _provider = services.BuildServiceProvider();
 
@@ -59,5 +60,19 @@ internal sealed class EditorTestHost : IDisposable
 
         public Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+    }
+
+    private sealed class StubUiPreferencesStore : IUiPreferencesStore
+    {
+        public Task<UiPreferences> Load(CancellationToken cancellationToken = default) =>
+            Task.FromResult(UiPreferences.Empty);
+
+        public Task Save(UiPreferences preferences, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<UiPreferences> Update(
+            Func<UiPreferences, UiPreferences> update,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(update(UiPreferences.Empty));
     }
 }

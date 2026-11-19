@@ -1,0 +1,25 @@
+using StepInDev.Quiz.Domain.Crosswords;
+
+namespace StepInDev.Quiz.Application.Crosswords;
+
+public sealed record CrosswordPackageDocument(
+    string Format,
+    int Version,
+    DateTimeOffset ExportedAt,
+    IReadOnlyList<string> Folders,
+    IReadOnlyList<CrosswordPackageEntry> Crosswords);
+
+public sealed record CrosswordPackageEntry(
+    string? FolderName,
+    string Title,
+    int Rows,
+    int Columns,
+    IReadOnlyList<CrosswordPlacement> Placements);
+
+public sealed record CrosswordPackageImportResult(
+    IReadOnlyList<Guid> CrosswordIds,
+    IReadOnlyList<string> FolderNames);
+
+public sealed record CrosswordPackageImportSelection(
+    IReadOnlyList<int> CrosswordIndexes,
+    IReadOnlyList<string> FolderNames);

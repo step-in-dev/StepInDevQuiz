@@ -3,9 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class FolderNodeViewModel : ViewModelBase, IExpandableTreeNode
+public partial class LibraryFolderNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
-    public FolderNodeViewModel(Guid id, string name)
+    public LibraryFolderNodeViewModel(Guid id, string name)
     {
         Id = id;
         Name = name;
@@ -19,5 +19,5 @@ public partial class FolderNodeViewModel : ViewModelBase, IExpandableTreeNode
     [ObservableProperty]
     public partial bool IsExpanded { get; set; } = true;
 
-    public ObservableCollection<QuizNodeViewModel> Quizzes { get; } = [];
+    public ObservableCollection<LibraryItemNodeViewModel> Items { get; } = [];
 }

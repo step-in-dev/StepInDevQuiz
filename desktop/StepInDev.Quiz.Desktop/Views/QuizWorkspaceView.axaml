@@ -2,226 +2,107 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
-             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
              x:DataType="vm:QuizWorkspaceViewModel">
     <DockPanel Margin="8,4,8,8"
                Background="{StaticResource AppCanvasBrush}">
-        <Panel x:Name="DragOverlayHost">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
-                                      MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
-                                      MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="*" MinWidth="240" />
-                </Grid.ColumnDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                  MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
+                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
 
-                <Border x:Name="QuizTreeDropHost"
-                        Background="{StaticResource AppCardBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="4"
-                        DragDrop.AllowDrop="True">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Top"
-                                    Orientation="Horizontal"
-                                    HorizontalAlignment="Center"
-                                    Spacing="4"
-                                    Margin="0,0,0,4">
-                            <Button Classes="icon quiet"
-                                    ToolTip.Tip="Создать"
-                                    Command="{Binding NewQuizCommand}">
-                                <PathIcon Data="{StaticResource DocumentAddIcon}"
-                                          Width="16"
-                                          Height="16" />
-                            </Button>
-                            <Button Classes="icon quiet"
-                                    ToolTip.Tip="Сгенерировать"
-                                    Command="{Binding GenerateQuizCommand}">
-                                <PathIcon Data="{StaticResource SparkleIcon}"
-                                          Width="16"
-                                          Height="16" />
-                            </Button>
-                            <Button Classes="icon quiet"
-                                    ToolTip.Tip="Новая папка"
-                                    Command="{Binding NewFolderCommand}">
-                                <PathIcon Data="{StaticResource FolderAddIcon}"
-                                          Width="16"
-                                          Height="16" />
-                            </Button>
-                            <Button Classes="icon quiet"
-                                    ToolTip.Tip="Импорт"
-                                    Command="{Binding ImportPackageCommand}">
-                                <PathIcon Data="{StaticResource ArrowImportIcon}"
-                                          Width="16"
-                                          Height="16" />
-                            </Button>
-                        </StackPanel>
-                        <Border x:Name="RootDropZone"
-                                DockPanel.Dock="Bottom"
-                                IsVisible="False"
-                                Height="30"
-                                Margin="0,4,0,0"
-                                CornerRadius="4"
-                                Background="{StaticResource AppSelectionBrush}">
-                            <TextBlock Text="Переместить в корень"
-                                       Opacity="0.75"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
+            <views:LibraryTreeView ItemIcon="{StaticResource DocumentIcon}"
+                                   DragFormat="x-stepindev-quiz-id">
+                <views:LibraryTreeView.Toolbar>
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                Spacing="4">
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Создать"
+                                Command="{Binding NewQuizCommand}">
+                            <PathIcon Data="{StaticResource DocumentAddIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Сгенерировать"
+                                Command="{Binding GenerateQuizCommand}">
+                            <PathIcon Data="{StaticResource SparkleIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Новая папка"
+                                Command="{Binding NewFolderCommand}">
+                            <PathIcon Data="{StaticResource FolderAddIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Импорт"
+                                Command="{Binding ImportPackageCommand}">
+                            <PathIcon Data="{StaticResource ArrowImportIcon}"
+                                      Width="16"
+                                      Height="16" />
+                        </Button>
+                    </StackPanel>
+                </views:LibraryTreeView.Toolbar>
+                <views:LibraryTreeView.TreeContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Переименовать…"
+                                  Command="{Binding RenameFolderCommand}"
+                                  IsVisible="{Binding IsSingleFolderSelected}" />
+                        <MenuItem Header="Экспорт…"
+                                  Command="{Binding ExportPackageCommand}" />
+                        <MenuItem Header="Экспорт в Word…"
+                                  Command="{Binding ExportDocxCommand}"
+                                  IsVisible="{Binding IsSingleQuizSelected}" />
+                        <MenuItem Header="Создать вариант…"
+                                  Command="{Binding CreateVariantCommand}"
+                                  IsVisible="{Binding IsSingleQuizSelected}" />
+                        <MenuItem Header="Удалить…"
+                                  Command="{Binding DeleteSelectedCommand}" />
+                    </ContextMenu>
+                </views:LibraryTreeView.TreeContextMenu>
+            </views:LibraryTreeView>
+
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext"
+                          Width="12"
+                          Background="{StaticResource AppCanvasBrush}"
+                          HorizontalAlignment="Stretch">
+                <GridSplitter.Template>
+                    <ControlTemplate>
+                        <Border Background="{TemplateBinding Background}"
+                                Cursor="SizeWestEast">
+                            <PathIcon Data="{StaticResource MoreVerticalIcon}"
+                                      Width="12"
+                                      Height="12"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      Foreground="{StaticResource AppIconDisabledForegroundBrush}"
+                                      IsHitTestVisible="False" />
                         </Border>
-                        <TreeView x:Name="QuizTree"
-                                  ItemsSource="{Binding TreeRoots}"
-                                  SelectedItem="{Binding SelectedNode}"
-                                  Background="Transparent"
-                                  BorderThickness="0"
-                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <TreeView.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Переименовать…"
-                                              Command="{Binding RenameFolderCommand}"
-                                              IsVisible="{Binding IsSingleFolderSelected}" />
-                                    <MenuItem Header="Экспорт…"
-                                              Command="{Binding ExportPackageCommand}" />
-                                    <MenuItem Header="Экспорт в Word…"
-                                              Command="{Binding ExportDocxCommand}"
-                                              IsVisible="{Binding IsSingleQuizSelected}" />
-                                    <MenuItem Header="Создать вариант…"
-                                              Command="{Binding CreateVariantCommand}"
-                                              IsVisible="{Binding IsSingleQuizSelected}" />
-                                    <MenuItem Header="Удалить…"
-                                              Command="{Binding DeleteSelectedCommand}" />
-                                </ContextMenu>
-                            </TreeView.ContextMenu>
-                            <TreeView.Styles>
-                                <Style Selector="TreeViewItem" x:DataType="vm:IExpandableTreeNode">
-                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                    <Setter Property="CornerRadius" Value="4" />
-                                    <Setter Property="Padding" Value="4,4" />
-                                    <Setter Property="Margin" Value="0,1" />
-                                </Style>
-                                <Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
-                                    <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
-                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                </Style>
-                                <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
-                                    <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                </Style>
-                                <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
-                                    <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                </Style>
-                                <Style Selector="TreeViewItem:pressed:selected /template/ Border#PART_LayoutRoot:pointerover">
-                                    <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-                                    <Setter Property="BorderBrush" Value="Transparent" />
-                                </Style>
-                            </TreeView.Styles>
-                            <TreeView.DataTemplates>
-                                <TreeDataTemplate DataType="vm:FolderNodeViewModel"
-                                                  ItemsSource="{Binding Quizzes}">
-                                    <Grid ColumnDefinitions="Auto,*">
-                                        <PathIcon Grid.Column="0"
-                                                  Data="{StaticResource FolderIcon}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  Margin="0,0,8,0"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="#3D4F5F" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding Name}"
-                                                   FontWeight="SemiBold"
-                                                   TextWrapping="NoWrap"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"
-                                                   controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                    </Grid>
-                                </TreeDataTemplate>
-                                <DataTemplate DataType="vm:QuizNodeViewModel">
-                                    <Grid ColumnDefinitions="Auto,*">
-                                        <PathIcon Grid.Column="0"
-                                                  Data="{StaticResource DocumentIcon}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  Margin="0,0,8,0"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="#3D4F5F" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding DisplayTitle}"
-                                                   TextWrapping="NoWrap"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center"
-                                                   controls:TrimmedToolTipAssist.IsEnabled="True" />
-                                    </Grid>
-                                </DataTemplate>
-                            </TreeView.DataTemplates>
-                        </TreeView>
-                    </DockPanel>
-                </Border>
+                    </ControlTemplate>
+                </GridSplitter.Template>
+            </GridSplitter>
 
-                <GridSplitter Grid.Column="1"
-                              ResizeDirection="Columns"
-                              ResizeBehavior="PreviousAndNext"
-                              Width="12"
-                              Background="{StaticResource AppCanvasBrush}"
-                              HorizontalAlignment="Stretch">
-                    <GridSplitter.Template>
-                        <ControlTemplate>
-                            <Border Background="{TemplateBinding Background}"
-                                    Cursor="SizeWestEast">
-                                <PathIcon Data="{StaticResource MoreVerticalIcon}"
-                                          Width="12"
-                                          Height="12"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"
-                                          Foreground="{StaticResource AppIconDisabledForegroundBrush}"
-                                          IsHitTestVisible="False" />
-                            </Border>
-                        </ControlTemplate>
-                    </GridSplitter.Template>
-                </GridSplitter>
-
-                <Panel Grid.Column="2">
-                    <TextBlock Text="Выберите тест слева"
-                               IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
-                               Opacity="0.7"
-                               VerticalAlignment="Center"
-                               HorizontalAlignment="Center" />
-                    <ContentControl Content="{Binding SelectedEditor}"
-                                    IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                </Panel>
-            </Grid>
-
-            <Border x:Name="DragTooltip"
-                    IsVisible="False"
-                    IsHitTestVisible="False"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    Background="#E6222222"
-                    CornerRadius="6"
-                    Padding="10,8"
-                    BoxShadow="0 2 8 0 #40000000"
-                    MinWidth="200"
-                    MaxWidth="280">
-                <Border.RenderTransform>
-                    <TranslateTransform />
-                </Border.RenderTransform>
-                <StackPanel Spacing="2">
-                    <TextBlock x:Name="DragTooltipTitle"
-                               FontWeight="SemiBold"
-                               Foreground="White"
-                               TextWrapping="NoWrap"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="DragTooltipSubtitle"
-                               Opacity="0.75"
-                               Foreground="White"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-        </Panel>
+            <Panel Grid.Column="2">
+                <TextBlock Text="Выберите тест слева"
+                           IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNull}}"
+                           Opacity="0.7"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center" />
+                <ContentControl Content="{Binding SelectedEditor}"
+                                IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+        </Grid>
     </DockPanel>
 </UserControl>

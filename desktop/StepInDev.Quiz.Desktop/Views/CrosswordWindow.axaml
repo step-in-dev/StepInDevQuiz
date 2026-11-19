@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         x:Class="StepInDev.Quiz.Desktop.Views.CrosswordWindow"
         x:DataType="vm:CrosswordViewModel"
         Title="Кроссворд"
@@ -20,6 +21,8 @@
             <Button Content="Закрыть"
                     IsCancel="True"
                     Command="{Binding CloseCommand}" />
+            <Button Content="Сохранить"
+                    Command="{Binding SaveCommand}" />
             <Button Content="Сгенерировать"
                     Classes="primary"
                     Command="{Binding GenerateCommand}" />
@@ -48,63 +51,7 @@
                 <TextBlock DockPanel.Dock="Top"
                            Text="Предпросмотр"
                            Margin="0,0,0,4" />
-                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                        BorderThickness="1"
-                        Padding="8"
-                        Background="{DynamicResource SystemRegionBrush}">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Auto">
-                        <Canvas Width="{Binding PreviewWidth}"
-                                Height="{Binding PreviewHeight}"
-                                IsVisible="{Binding HasLayout}"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Top"
-                                UseLayoutRounding="True">
-                            <Path Fill="#FFFFFF"
-                                  Data="{Binding CellFillGeometry}" />
-                            <ItemsControl ItemsSource="{Binding Cells}"
-                                          Width="{Binding PreviewWidth}"
-                                          Height="{Binding PreviewHeight}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <Canvas />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.Styles>
-                                    <Style Selector="ContentPresenter" x:DataType="vm:CrosswordCellViewModel">
-                                        <Setter Property="Canvas.Left" Value="{Binding Left}" />
-                                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
-                                        <Setter Property="Width" Value="{x:Static vm:CrosswordViewModel.PreviewCellSize}" />
-                                        <Setter Property="Height" Value="{x:Static vm:CrosswordViewModel.PreviewCellSize}" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-                                </ItemsControl.Styles>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:CrosswordCellViewModel">
-                                        <Grid Width="{x:Static vm:CrosswordViewModel.PreviewCellSize}"
-                                              Height="{x:Static vm:CrosswordViewModel.PreviewCellSize}"
-                                              Background="Transparent">
-                                            <TextBlock Text="{Binding NumberText}"
-                                                       FontSize="11"
-                                                       Margin="2,1,0,0"
-                                                       HorizontalAlignment="Left"
-                                                       VerticalAlignment="Top" />
-                                            <TextBlock Text="{Binding LetterText}"
-                                                       FontSize="14"
-                                                       FontWeight="SemiBold"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <!-- Stroke last so grid lines stay straight above cell chrome. -->
-                            <Path Stroke="#000000"
-                                  StrokeThickness="1"
-                                  Data="{Binding CellStrokeGeometry}" />
-                        </Canvas>
-                    </ScrollViewer>
-                </Border>
+                <controls:CrosswordPreview DataContext="{Binding Preview}" />
             </DockPanel>
 
             <DockPanel Grid.Row="2"

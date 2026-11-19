@@ -73,7 +73,8 @@ assert doc["llm"]["model"] == "smoke-model"
 assert doc["ui"]["port"] == $PORT
 tables = {row[0] for row in sqlite3.connect("$DATA/quiz.db").execute(
     "select name from sqlite_master where type='table'")}
-for name in ("Quizzes", "Questions", "Choices", "MarkScales", "QuizAttempts"):
+for name in ("Quizzes", "Questions", "Choices", "MarkScales", "QuizAttempts",
+             "Crosswords", "CrosswordFolders"):
     assert name in tables, name
 print("smoke-trimmed: ok")
 PY
