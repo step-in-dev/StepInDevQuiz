@@ -5,18 +5,19 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed class CrosswordCellViewModel : ViewModelBase
 {
-    public CrosswordCellViewModel(char? letter, int? number, bool showLetter)
+    public CrosswordCellViewModel(char letter, int? number, double left, double top)
     {
-        IsLetter = letter is not null;
+        LetterText = letter.ToString();
         NumberText = number is > 0
             ? number.Value.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
-        LetterText = showLetter && letter is not null ? letter.Value.ToString() : string.Empty;
+        Left = left;
+        Top = top;
     }
 
-    public bool IsLetter { get; }
+    public double Left { get; }
 
-    public bool IsEmpty => !IsLetter;
+    public double Top { get; }
 
     public string NumberText { get; }
 

@@ -54,40 +54,55 @@
                         Background="{DynamicResource SystemRegionBrush}">
                     <ScrollViewer HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="PreviewGrid"
-                                      ItemsSource="{Binding Cells}"
-                                      IsVisible="{Binding HasLayout}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="{Binding #PreviewGrid.((vm:CrosswordViewModel)DataContext).GridColumns}" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CrosswordCellViewModel">
-                                    <Panel Width="28"
-                                           Height="28"
-                                           Margin="1">
-                                        <Border BorderThickness="1"
-                                                BorderBrush="#333333"
-                                                Background="#FFFFFF"
-                                                IsVisible="{Binding IsLetter}">
-                                            <Grid>
-                                                <TextBlock Text="{Binding NumberText}"
-                                                           FontSize="8"
-                                                           Margin="2,1,0,0"
-                                                           HorizontalAlignment="Left"
-                                                           VerticalAlignment="Top" />
-                                                <TextBlock Text="{Binding LetterText}"
-                                                           FontSize="14"
-                                                           FontWeight="SemiBold"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center" />
-                                            </Grid>
-                                        </Border>
-                                    </Panel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <Canvas Width="{Binding PreviewWidth}"
+                                Height="{Binding PreviewHeight}"
+                                IsVisible="{Binding HasLayout}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                UseLayoutRounding="True">
+                            <Path Fill="#FFFFFF"
+                                  Data="{Binding CellFillGeometry}" />
+                            <ItemsControl ItemsSource="{Binding Cells}"
+                                          Width="{Binding PreviewWidth}"
+                                          Height="{Binding PreviewHeight}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.Styles>
+                                    <Style Selector="ContentPresenter" x:DataType="vm:CrosswordCellViewModel">
+                                        <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                        <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                        <Setter Property="Width" Value="{x:Static vm:CrosswordViewModel.PreviewCellSize}" />
+                                        <Setter Property="Height" Value="{x:Static vm:CrosswordViewModel.PreviewCellSize}" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                    </Style>
+                                </ItemsControl.Styles>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CrosswordCellViewModel">
+                                        <Grid Width="{x:Static vm:CrosswordViewModel.PreviewCellSize}"
+                                              Height="{x:Static vm:CrosswordViewModel.PreviewCellSize}"
+                                              Background="Transparent">
+                                            <TextBlock Text="{Binding NumberText}"
+                                                       FontSize="8"
+                                                       Margin="3,2,0,0"
+                                                       HorizontalAlignment="Left"
+                                                       VerticalAlignment="Top" />
+                                            <TextBlock Text="{Binding LetterText}"
+                                                       FontSize="14"
+                                                       FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- Stroke last so grid lines stay straight above cell chrome. -->
+                            <Path Stroke="#000000"
+                                  StrokeThickness="1"
+                                  Data="{Binding CellStrokeGeometry}" />
+                        </Canvas>
                     </ScrollViewer>
                 </Border>
             </DockPanel>
