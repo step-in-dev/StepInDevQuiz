@@ -85,8 +85,8 @@
                                               Height="{x:Static vm:CrosswordViewModel.PreviewCellSize}"
                                               Background="Transparent">
                                             <TextBlock Text="{Binding NumberText}"
-                                                       FontSize="8"
-                                                       Margin="3,2,0,0"
+                                                       FontSize="11"
+                                                       Margin="2,1,0,0"
                                                        HorizontalAlignment="Left"
                                                        VerticalAlignment="Top" />
                                             <TextBlock Text="{Binding LetterText}"
