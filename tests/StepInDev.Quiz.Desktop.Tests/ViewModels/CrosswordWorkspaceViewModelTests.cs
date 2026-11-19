@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -119,5 +120,128 @@ public sealed class CrosswordWorkspaceViewModelTests
         Assert.That(host.CrosswordService.RenameCallCount, Is.EqualTo(1));
         Assert.That(host.CrosswordService.LastRenamedTitle, Is.EqualTo("Новое"));
         Assert.That(host.Shell.CurrentPage, Is.SameAs(host.Shell.QuizWorkspace));
+    }
+
+    [Test]
+    public async Task FailedTitleSave_DoesNotSwitchSection()
+    {
+        var crossword = CrosswordFixtures.Details("Старое");
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(crossword);
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var details = new CrosswordDetailsViewModel(host.Shell, workspace, crossword);
+        workspace.AttachDetailsForTests(details);
+        host.Shell.SelectedSection = WorkspaceSection.Crosswords;
+        host.Shell.CurrentPage = workspace;
+        host.CrosswordService.FailNextRenameCount = 1;
+
+        details.Title = "Новое";
+        await host.Shell.SelectSectionAsync(WorkspaceSection.Quizzes);
+
+        Assert.That(host.Shell.CurrentPage, Is.SameAs(workspace));
+        Assert.That(host.Shell.SelectedSection, Is.EqualTo(WorkspaceSection.Crosswords));
+        Assert.That(
+            workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single().DisplayTitle,
+            Is.EqualTo("Старое"));
+    }
+
+    [Test]
+    public async Task TypingDuringInFlightRename_FlushKeepsLatestTitle()
+    {
+        var crossword = CrosswordFixtures.Details("Старое");
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(crossword);
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var details = new CrosswordDetailsViewModel(host.Shell, workspace, crossword);
+        workspace.AttachDetailsForTests(details);
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.CrosswordService.RenameEntered = entered;
+        host.CrosswordService.HoldRename = hold;
+
+        details.Title = "Алгебра";
+        await entered.Task;
+        host.CrosswordService.RenameEntered = null;
+        host.CrosswordService.HoldRename = null;
+        details.Title = "Алгебра 7";
+        hold.SetResult(true);
+
+        await workspace.EnsureCurrentSavedAsync();
+
+        Assert.That(host.CrosswordService.Items[crossword.Id].Title, Is.EqualTo("Алгебра 7"));
+        Assert.That(host.CrosswordService.LastRenamedTitle, Is.EqualTo("Алгебра 7"));
+    }
+
+    [Test]
+    public async Task FailedRename_RevertsTreeTitle()
+    {
+        var crossword = CrosswordFixtures.Details("Старое");
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(crossword);
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        var details = new CrosswordDetailsViewModel(host.Shell, workspace, crossword);
+        workspace.AttachDetailsForTests(details);
+        host.CrosswordService.FailNextRenameCount = 1;
+
+        details.Title = "Новое";
+        var ex = Assert.ThrowsAsync<QuizSaveException>(() => workspace.EnsureCurrentSavedAsync());
+
+        Assert.That(ex, Is.Not.Null);
+        Assert.That(
+            workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single().DisplayTitle,
+            Is.EqualTo("Старое"));
+        Assert.That(host.CrosswordService.Items[crossword.Id].Title, Is.EqualTo("Старое"));
+    }
+
+    [Test]
+    public async Task SlowGetById_DoesNotReplaceNewerSelection()
+    {
+        var first = CrosswordFixtures.Details("Первый");
+        var second = CrosswordFixtures.Details("Второй");
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(first);
+        host.CrosswordService.Seed(second);
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        var nodeFirst = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single(node => node.Id == first.Id);
+        var nodeSecond = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single(node => node.Id == second.Id);
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.CrosswordService.GetByIdEntered = entered;
+        host.CrosswordService.GetByIdGates[first.Id] = gate;
+
+        workspace.SelectedNode = nodeFirst;
+        await entered.Task;
+        host.CrosswordService.GetByIdEntered = null;
+
+        workspace.SelectedNode = nodeSecond;
+        await WaitUntil(() => workspace.SelectedDetails?.Id == second.Id);
+
+        gate.SetResult(true);
+        await Task.Delay(50);
+
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.Id, Is.EqualTo(second.Id));
+        Assert.That(workspace.SelectedDetails.Title, Is.EqualTo("Второй"));
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        var start = Environment.TickCount64;
+        while (!condition())
+        {
+            if (Environment.TickCount64 - start > 2000)
+            {
+                throw new TimeoutException("Condition was not met.");
+            }
+
+            await Task.Delay(10);
+        }
     }
 }

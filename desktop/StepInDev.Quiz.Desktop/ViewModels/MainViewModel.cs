@@ -213,7 +213,16 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        await FlushSectionAsync(SelectedSection);
+        try
+        {
+            await FlushSectionAsync(SelectedSection);
+        }
+        catch (Exception ex)
+        {
+            NotifyLeavingSectionError(ex);
+            return;
+        }
+
         SelectedSection = section;
         CurrentPage = PageFor(section);
         if (section == WorkspaceSection.Crosswords)
@@ -228,8 +237,34 @@ public partial class MainViewModel : ViewModelBase
 
     public async Task FlushOpenWorkspacesAsync()
     {
-        await QuizWorkspace.EnsureCurrentSavedAsync();
-        await CrosswordWorkspace.EnsureCurrentSavedAsync();
+        try
+        {
+            await QuizWorkspace.EnsureCurrentSavedAsync();
+        }
+        catch (Exception ex)
+        {
+            QuizWorkspace.NotifyCaughtError(ex);
+        }
+
+        try
+        {
+            await CrosswordWorkspace.EnsureCurrentSavedAsync();
+        }
+        catch (Exception ex)
+        {
+            CrosswordWorkspace.NotifyCaughtError(ex);
+        }
+    }
+
+    private void NotifyLeavingSectionError(Exception ex)
+    {
+        if (SelectedSection == WorkspaceSection.Crosswords)
+        {
+            CrosswordWorkspace.NotifyCaughtError(ex);
+            return;
+        }
+
+        QuizWorkspace.NotifyCaughtError(ex);
     }
 
     private ViewModelBase PageFor(WorkspaceSection section) =>

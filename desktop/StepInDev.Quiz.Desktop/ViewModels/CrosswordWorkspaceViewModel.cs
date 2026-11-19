@@ -110,6 +110,11 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     private async Task OpenCrosswordAsync(Guid crosswordId)
     {
         var details = await Shell.UseCrosswordServiceAsync(service => service.GetById(crosswordId));
+        if (!IsSelectedItem(crosswordId))
+        {
+            return;
+        }
+
         SelectedDetails = new CrosswordDetailsViewModel(Shell, this, details);
     }
 

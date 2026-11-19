@@ -123,4 +123,48 @@ public sealed class CrosswordPackageServiceTests
             ex!.Message,
             Is.EqualTo("Не удалось импортировать кроссворд «Сломанный»: Слово «КОТ» выходит за пределы сетки."));
     }
+
+    [Test]
+    public void Import_EmptyGrid_NamesTheCrossword()
+    {
+        const string json = """
+            {
+              "format": "stepindev.crossword.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00Z",
+              "folders": [],
+              "crosswords": [
+                {
+                  "title": "Пустой",
+                  "rows": 0,
+                  "columns": 0,
+                  "placements": []
+                }
+              ]
+            }
+            """;
+        var package = new CrosswordPackageService(
+            new FakeCrosswordRepository(),
+            new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero)));
+
+        var document = package.Read(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(async () =>
+            await package.Import(document, new CrosswordPackageImportSelection([0], [])));
+
+        Assert.That(
+            ex!.Message,
+            Is.EqualTo("Не удалось импортировать кроссворд «Пустой»: Нужно хотя бы одно слово."));
+    }
+
+    [Test]
+    public void Read_OverSizeCap_Throws()
+    {
+        var oversized = new MemoryStream(new byte[CrosswordLimits.MaxPackageBytes + 1]);
+        var service = new CrosswordPackageService(
+            new FakeCrosswordRepository(),
+            new StubTimeProvider(DateTimeOffset.UtcNow));
+
+        var ex = Assert.Throws<InvalidCrosswordException>(() => service.Read(oversized));
+        Assert.That(ex!.Message, Is.EqualTo("Файл пакета слишком большой."));
+    }
 }

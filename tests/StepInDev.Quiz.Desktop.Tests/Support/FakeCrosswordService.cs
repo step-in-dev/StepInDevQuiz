@@ -15,6 +15,18 @@ internal sealed class FakeCrosswordService : ICrosswordService
 
     public Guid? LastCreatedFolderId { get; private set; }
 
+    public int FailNextRenameCount { get; set; }
+
+    public string RenameFailureMessage { get; set; } = "Ошибка сохранения";
+
+    public TaskCompletionSource<bool>? RenameEntered { get; set; }
+
+    public TaskCompletionSource<bool>? HoldRename { get; set; }
+
+    public TaskCompletionSource<bool>? GetByIdEntered { get; set; }
+
+    public Dictionary<Guid, TaskCompletionSource<bool>> GetByIdGates { get; } = [];
+
     public void Seed(CrosswordDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
@@ -35,15 +47,21 @@ internal sealed class FakeCrosswordService : ICrosswordService
         return Task.FromResult(id);
     }
 
-    public Task<CrosswordDetails> GetById(Guid id, CancellationToken cancellationToken = default)
+    public async Task<CrosswordDetails> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        GetByIdEntered?.TrySetResult(true);
+        if (GetByIdGates.TryGetValue(id, out var gate))
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
         if (!_items.TryGetValue(id, out var details))
         {
             throw new CrosswordNotFoundException(id);
         }
 
-        return Task.FromResult(details);
+        return details;
     }
 
     public Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
@@ -55,9 +73,22 @@ internal sealed class FakeCrosswordService : ICrosswordService
         return Task.FromResult(list);
     }
 
-    public Task Rename(Guid id, string title, CancellationToken cancellationToken = default)
+    public async Task Rename(Guid id, string title, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        RenameEntered?.TrySetResult(true);
+        if (HoldRename is not null)
+        {
+            await HoldRename.Task;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextRenameCount > 0)
+        {
+            FailNextRenameCount--;
+            throw new InvalidOperationException(RenameFailureMessage);
+        }
+
         if (!_items.TryGetValue(id, out var details))
         {
             throw new CrosswordNotFoundException(id);
@@ -70,7 +101,6 @@ internal sealed class FakeCrosswordService : ICrosswordService
             Title = title?.Trim() ?? string.Empty,
             UpdatedAt = DateTimeOffset.UtcNow
         };
-        return Task.CompletedTask;
     }
 
     public Task MoveToFolder(Guid crosswordId, Guid? folderId, CancellationToken cancellationToken = default)

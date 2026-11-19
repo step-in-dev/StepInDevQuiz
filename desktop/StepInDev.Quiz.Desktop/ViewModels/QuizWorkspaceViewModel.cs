@@ -179,6 +179,11 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     private async Task OpenQuizAsync(Guid quizId)
     {
         var content = await Shell.UseQuizServiceAsync(service => service.GetById(quizId));
+        if (!IsSelectedItem(quizId))
+        {
+            return;
+        }
+
         SelectedEditor = new QuizEditorViewModel(Shell, this, content);
     }
 

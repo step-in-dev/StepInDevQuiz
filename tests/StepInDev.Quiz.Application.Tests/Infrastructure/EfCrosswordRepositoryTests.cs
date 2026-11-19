@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
 
@@ -82,6 +83,58 @@ public sealed class EfCrosswordRepositoryTests
             var repository = new EfCrosswordRepository(db);
             var details = await new CrosswordService(repository, time).GetById(crosswordId);
             Assert.That(details.Title, Is.EqualTo("Новое"));
+        }
+    }
+
+    [Test]
+    public async Task DuplicateFolderName_MapsToInvalidCrosswordException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var repository = new EfCrosswordRepository(db);
+        await repository.AddFolder(CrosswordFolder.Create("Алгебра", time));
+
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() =>
+            repository.AddFolder(CrosswordFolder.Create("Алгебра", time)));
+        Assert.That(ex!.Message, Is.EqualTo("Папка «Алгебра» уже существует."));
+    }
+
+    [Test]
+    public async Task CorruptLayoutJson_GetById_ThrowsInvalidCrosswordException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid crosswordId;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            crosswordId = await service.Create("Кот", folderId: null, SampleLayouts.Cat());
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE Crosswords SET LayoutJson = {0} WHERE Id = {1}",
+                "{not json",
+                crosswordId);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() => service.GetById(crosswordId));
+            Assert.That(ex!.Message, Is.EqualTo("Не удалось прочитать сетку кроссворда."));
         }
     }
 }

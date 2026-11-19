@@ -150,10 +150,14 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                 folderId = folderIdsByName[folderName];
             }
 
-            CrosswordLayout layout;
+            Crossword crossword;
             try
             {
-                layout = CrosswordLayout.FromPlacements(entry.Rows, entry.Columns, entry.Placements ?? []);
+                var layout = CrosswordLayout.FromPlacements(
+                    entry.Rows,
+                    entry.Columns,
+                    entry.Placements ?? []);
+                crossword = Crossword.Create(entry.Title ?? string.Empty, folderId, layout, _timeProvider);
             }
             catch (InvalidCrosswordException ex)
             {
@@ -163,7 +167,6 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                     ex);
             }
 
-            var crossword = Crossword.Create(entry.Title ?? string.Empty, folderId, layout, _timeProvider);
             await _repository.Add(crossword, cancellationToken);
             importedIds.Add(crossword.Id);
         }

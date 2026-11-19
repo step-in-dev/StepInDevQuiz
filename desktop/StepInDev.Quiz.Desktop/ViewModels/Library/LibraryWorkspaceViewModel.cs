@@ -235,6 +235,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 }
 
                 await EnsureCurrentSavedAsync();
+                if (!IsSelectedItem(itemNode.Id))
+                {
+                    return;
+                }
+
                 await OpenItemAsync(itemNode.Id);
                 return;
             }
@@ -247,6 +252,35 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
+            RestoreSelectionToOpenedItem();
+        }
+    }
+
+    protected bool IsSelectedItem(Guid itemId) =>
+        SelectedNode is LibraryItemNodeViewModel item && item.Id == itemId;
+
+    private void RestoreSelectionToOpenedItem()
+    {
+        if (OpenedItemId is not Guid openId)
+        {
+            return;
+        }
+
+        var node = FindItemNode(openId);
+        if (node is null || ReferenceEquals(SelectedNode, node))
+        {
+            return;
+        }
+
+        SuppressSelectionHandler = true;
+        try
+        {
+            SelectedNode = node;
+            SetSelectedNodes([node]);
+        }
+        finally
+        {
+            SuppressSelectionHandler = false;
         }
     }
 

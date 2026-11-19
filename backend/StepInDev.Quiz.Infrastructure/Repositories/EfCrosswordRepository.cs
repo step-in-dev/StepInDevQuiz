@@ -18,7 +18,7 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     public async Task Add(Crossword crossword, CancellationToken cancellationToken = default)
     {
         _db.Crosswords.Add(crossword);
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveChanges(cancellationToken);
     }
 
     public Task<Crossword?> GetById(Guid id, CancellationToken cancellationToken = default) =>
@@ -39,7 +39,7 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     public async Task AddFolder(CrosswordFolder folder, CancellationToken cancellationToken = default)
     {
         _db.CrosswordFolders.Add(folder);
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveChanges(cancellationToken);
     }
 
     public Task<CrosswordFolder?> GetFolderById(Guid id, CancellationToken cancellationToken = default) =>
@@ -63,7 +63,7 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     public async Task Remove(Crossword crossword, CancellationToken cancellationToken = default)
     {
         _db.Crosswords.Remove(crossword);
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveChanges(cancellationToken);
     }
 
     public async Task RemoveCrosswordsInFolder(Guid folderId, CancellationToken cancellationToken = default)
@@ -73,15 +73,43 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
             .ToListAsync(cancellationToken);
 
         _db.Crosswords.RemoveRange(items);
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveChanges(cancellationToken);
     }
 
     public async Task RemoveFolder(CrosswordFolder folder, CancellationToken cancellationToken = default)
     {
         _db.CrosswordFolders.Remove(folder);
-        await _db.SaveChangesAsync(cancellationToken);
+        await SaveChanges(cancellationToken);
     }
 
-    public Task SaveChanges(CancellationToken cancellationToken = default) =>
-        _db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChanges(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            var pending = _db.ChangeTracker.Entries<CrosswordFolder>()
+                .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+                .Select(entry => entry.Entity)
+                .ToList();
+
+            var existingFolders = await _db.CrosswordFolders
+                .AsNoTracking()
+                .ToListAsync(CancellationToken.None);
+
+            foreach (var folder in pending)
+            {
+                var conflict = existingFolders.FirstOrDefault(existing =>
+                    existing.Id != folder.Id && existing.Name == folder.Name);
+                if (conflict is not null)
+                {
+                    throw new InvalidCrosswordException($"Папка «{folder.Name}» уже существует.");
+                }
+            }
+
+            throw;
+        }
+    }
 }

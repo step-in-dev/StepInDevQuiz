@@ -69,8 +69,20 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
             throw new InvalidCrosswordException("Сетка кроссворда пуста.");
         }
 
-        var storage = JsonSerializer.Deserialize(json, CrosswordLayoutJsonContext.Default.CrosswordLayoutStorage)
-            ?? throw new InvalidCrosswordException("Не удалось прочитать сетку кроссворда.");
+        CrosswordLayoutStorage storage;
+        try
+        {
+            storage = JsonSerializer.Deserialize(json, CrosswordLayoutJsonContext.Default.CrosswordLayoutStorage)
+                ?? throw new InvalidCrosswordException("Не удалось прочитать сетку кроссворда.");
+        }
+        catch (InvalidCrosswordException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new InvalidCrosswordException("Не удалось прочитать сетку кроссворда.", ex);
+        }
 
         return CrosswordLayout.FromPlacements(
             storage.Rows,
