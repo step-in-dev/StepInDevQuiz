@@ -9,7 +9,8 @@ public static class CrosswordDocxWriter
     private const string BodyFont = "Calibri";
     private const string BodyFontSize = "24";
     private const string TitleFontSize = "28";
-    private const string ClueNumberFontSize = "14";
+    // Half-points: 20 = 10pt clue numbers in the top-left of each start cell.
+    private const string ClueNumberFontSize = "20";
     private const string LetterFontSize = "20";
     private const string DocumentLanguage = "ru-RU";
     // ~0.85 cm square cells in twips (1 cm ≈ 567 twips).
@@ -166,7 +167,15 @@ public static class CrosswordDocxWriter
         });
         properties.AppendChild(new TableCellVerticalAlignment
         {
-            Val = TableVerticalAlignmentValues.Center
+            Val = TableVerticalAlignmentValues.Top
+        });
+        // Keep clue numbers snug in the top-left corner.
+        properties.AppendChild(new TableCellMargin
+        {
+            TopMargin = new TopMargin { Width = "20", Type = TableWidthUnitValues.Dxa },
+            LeftMargin = new LeftMargin { Width = "20", Type = TableWidthUnitValues.Dxa },
+            BottomMargin = new BottomMargin { Width = "0", Type = TableWidthUnitValues.Dxa },
+            RightMargin = new RightMargin { Width = "0", Type = TableWidthUnitValues.Dxa }
         });
 
         if (letter is null)
@@ -178,7 +187,7 @@ public static class CrosswordDocxWriter
             emptyBorders.AppendChild(new RightBorder { Val = BorderValues.Nil });
             properties.AppendChild(emptyBorders);
             cell.AppendChild(properties);
-            cell.AppendChild(CreateParagraph(new List<Run>()));
+            cell.AppendChild(CreateCellParagraph(new List<Run>(), JustificationValues.Left));
             return cell;
         }
 
@@ -190,26 +199,31 @@ public static class CrosswordDocxWriter
         properties.AppendChild(letterBorders);
         cell.AppendChild(properties);
 
-        var runs = new List<Run>();
         if (number > 0)
         {
-            runs.Add(CreateRun(
-                number.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ClueNumberFontSize,
-                bold: true,
-                vertAlign: true));
+            cell.AppendChild(CreateCellParagraph(
+                [
+                    CreateRun(
+                        number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        ClueNumberFontSize,
+                        bold: true)
+                ],
+                JustificationValues.Left));
         }
 
         if (fillLetters)
         {
-            runs.Add(CreateRun(letter.Value.ToString(), LetterFontSize, bold: true, vertAlign: false));
+            cell.AppendChild(CreateCellParagraph(
+                [CreateRun(letter.Value.ToString(), LetterFontSize, bold: true)],
+                JustificationValues.Center));
         }
         else if (number == 0)
         {
-            runs.Add(CreateRun(" ", LetterFontSize, bold: false, vertAlign: false));
+            cell.AppendChild(CreateCellParagraph(
+                [CreateRun(" ", LetterFontSize, bold: false)],
+                JustificationValues.Left));
         }
 
-        cell.AppendChild(CreateParagraph(runs, center: true));
         return cell;
     }
 
@@ -238,30 +252,27 @@ public static class CrosswordDocxWriter
     private static Paragraph CreateTextParagraph(string text, bool bold, string fontSize)
     {
         var paragraph = new Paragraph();
-        paragraph.AppendChild(CreateRun(text, fontSize, bold, vertAlign: false));
+        paragraph.AppendChild(CreateRun(text, fontSize, bold));
         return paragraph;
     }
 
-    private static Paragraph CreateParagraph(List<Run> runs, bool center = false)
+    private static Paragraph CreateCellParagraph(List<Run> runs, JustificationValues alignment)
     {
         var paragraph = new Paragraph();
-        if (center)
+        var properties = new ParagraphProperties();
+        properties.AppendChild(new Justification { Val = alignment });
+        properties.AppendChild(new SpacingBetweenLines
         {
-            var properties = new ParagraphProperties();
-            properties.AppendChild(new Justification { Val = JustificationValues.Center });
-            properties.AppendChild(new SpacingBetweenLines
-            {
-                Before = "0",
-                After = "0",
-                Line = "200",
-                LineRule = LineSpacingRuleValues.Exact
-            });
-            paragraph.AppendChild(properties);
-        }
+            Before = "0",
+            After = "0",
+            Line = "200",
+            LineRule = LineSpacingRuleValues.Exact
+        });
+        paragraph.AppendChild(properties);
 
         if (runs.Count == 0)
         {
-            paragraph.AppendChild(CreateRun(string.Empty, BodyFontSize, bold: false, vertAlign: false));
+            paragraph.AppendChild(CreateRun(string.Empty, BodyFontSize, bold: false));
             return paragraph;
         }
 
@@ -273,7 +284,7 @@ public static class CrosswordDocxWriter
         return paragraph;
     }
 
-    private static Run CreateRun(string text, string fontSize, bool bold, bool vertAlign)
+    private static Run CreateRun(string text, string fontSize, bool bold)
     {
         var run = new Run();
         var runProperties = new RunProperties();
@@ -295,14 +306,6 @@ public static class CrosswordDocxWriter
         if (bold)
         {
             runProperties.AppendChild(new Bold());
-        }
-
-        if (vertAlign)
-        {
-            runProperties.AppendChild(new VerticalTextAlignment
-            {
-                Val = VerticalPositionValues.Superscript
-            });
         }
 
         run.AppendChild(runProperties);

@@ -85,6 +85,42 @@ public sealed class CrosswordDocxWriterTests
         Assert.That(Encoding.UTF8.GetString(bytes.AsSpan(0, 2).ToArray()), Is.EqualTo("PK"));
     }
 
+    [Test]
+    public void Write_PlacesClueNumbersTopLeftWithoutSuperscript()
+    {
+        var layout = CrosswordGenerator.Generate(
+            [
+                new CrosswordEntry("КОТ", "животное"),
+                new CrosswordEntry("ТОК", "ток")
+            ],
+            new Random(1));
+        var bytes = CrosswordDocxWriter.Write(layout, "Кроссворд");
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var blankGrid = word.MainDocumentPart!.Document!.Body!.Elements<Table>().First();
+        var numberedCell = blankGrid.Descendants<TableCell>()
+            .First(cell =>
+            {
+                var text = cell.InnerText.Trim();
+                return text.Length > 0 && text.All(char.IsDigit);
+            });
+
+        Assert.That(
+            numberedCell.TableCellProperties?.TableCellVerticalAlignment?.Val?.Value,
+            Is.EqualTo(TableVerticalAlignmentValues.Top));
+
+        var numberParagraph = numberedCell.Elements<Paragraph>().First();
+        Assert.That(
+            numberParagraph.ParagraphProperties?.Justification?.Val?.Value,
+            Is.EqualTo(JustificationValues.Left));
+
+        var numberRun = numberParagraph.Elements<Run>().First();
+        Assert.That(numberRun.RunProperties?.VerticalTextAlignment, Is.Null);
+        Assert.That(numberRun.RunProperties?.FontSize?.Val?.Value, Is.EqualTo("20"));
+        Assert.That(numberRun.InnerText, Does.Match(@"^\d+$"));
+    }
+
     private static List<string> ExtractLetterRuns(Table table)
     {
         var letters = new List<string>();
