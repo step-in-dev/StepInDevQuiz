@@ -87,13 +87,6 @@
                         </Button>
                     </StackPanel>
                 </StackPanel>
-                <TextBlock Text="{Binding HostError}"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           MaxWidth="360"
-                           Foreground="#C42B1C"
-                           ToolTip.Tip="{Binding HostError}"
-                           IsVisible="{Binding HasHostError}" />
             </StackPanel>
 
             <DockPanel>

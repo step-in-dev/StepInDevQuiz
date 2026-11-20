@@ -77,10 +77,6 @@ public partial class MainViewModel : ViewModelBase
     public partial string? InitializationError { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasHostError))]
-    public partial string? HostError { get; set; }
-
-    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConfigureFirewallCommand))]
     public partial bool IsConfiguringFirewall { get; set; }
 
@@ -117,8 +113,6 @@ public partial class MainViewModel : ViewModelBase
 
     public bool ShowInitializationError =>
         !IsInitializing && !string.IsNullOrWhiteSpace(InitializationError);
-
-    public bool HasHostError => !string.IsNullOrWhiteSpace(HostError);
 
     public bool IsWindowsFirewallAvailable { get; } = OperatingSystem.IsWindows();
 
@@ -1121,17 +1115,15 @@ public partial class MainViewModel : ViewModelBase
             Port = port;
             RebuildUrls();
             IsServerRunning = true;
-            HostError = null;
         }
         catch (OperationCanceledException)
         {
             IsServerRunning = false;
-            HostError = null;
         }
         catch (Exception ex)
         {
             IsServerRunning = false;
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
         finally
         {
@@ -1154,11 +1146,10 @@ public partial class MainViewModel : ViewModelBase
         {
             await _webServer.StopAsync();
             IsServerRunning = false;
-            HostError = null;
         }
         catch (Exception ex)
         {
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
         finally
         {
@@ -1199,7 +1190,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
     }
 
@@ -1279,7 +1270,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
     }
 
@@ -1299,7 +1290,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
     }
 
@@ -1315,9 +1306,12 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            HostError = ex.Message;
+            NotifyCaughtError(ex);
         }
     }
+
+    private void NotifyCaughtError(Exception ex) =>
+        Notifier.Show(ExceptionText.Format(ex), NotificationType.Error);
 
     private Task<UiPreferences> PersistPortCoreAsync(int port, CancellationToken cancellationToken) =>
         UseUiPreferencesStoreAsync(store =>
