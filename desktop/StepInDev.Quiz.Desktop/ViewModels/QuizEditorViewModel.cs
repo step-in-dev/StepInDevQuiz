@@ -741,7 +741,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         try
         {
-            await MainViewModel.OpenUriAsync(url);
+            await ShellDialogs.OpenUriAsync(url);
         }
         catch (Exception ex)
         {
@@ -752,7 +752,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     [RelayCommand]
     private async Task RegenerateCodeAsync()
     {
-        var confirmed = await MainViewModel.ConfirmAsync(
+        var confirmed = await ShellDialogs.ConfirmAsync(
             "Сменить код",
             "Адрес теста изменится. Старая ссылка перестанет работать. Продолжить?");
         if (!confirmed)
@@ -763,7 +763,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         try
         {
             await SaveQuietAsync();
-            var code = await _shell.UseQuizServiceAsync(service => service.RegenerateCode(_id));
+            var code = await _shell.Services.For<IQuizService>().UseAsync(service => service.RegenerateCode(_id));
             Code = code;
             _workspace.NotifySuccess("Код обновлён");
         }
@@ -868,7 +868,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         var editVersion = _editVersion;
         var content = ToContent();
-        await _shell.UseQuizServiceAsync(service => service.Save(content, cancellationToken));
+        await _shell.Services.For<IQuizService>().UseAsync(service => service.Save(content, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         if (editVersion == _editVersion)
         {

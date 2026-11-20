@@ -280,11 +280,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
         catch (InvalidQuizException ex)
         {
-            await MainViewModel.ShowMessageAsync("Изображение", ex.Message);
+            await ShellDialogs.ShowMessageAsync("Изображение", ex.Message);
         }
         catch (IOException)
         {
-            await MainViewModel.ShowMessageAsync("Изображение", "Не удалось открыть изображение.");
+            await ShellDialogs.ShowMessageAsync("Изображение", "Не удалось открыть изображение.");
         }
     }
 
@@ -302,14 +302,14 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
         catch (InvalidQuizException ex)
         {
-            await MainViewModel.ShowMessageAsync("Изображение", ex.Message);
+            await ShellDialogs.ShowMessageAsync("Изображение", ex.Message);
         }
     }
 
     private async Task SetImageFromBytesAsync(byte[] raw)
     {
         var normalized = ImageNormalizer.Normalize(raw);
-        var info = await Editor.Shell.UseImageServiceAsync(
+        var info = await Editor.Shell.Services.For<IQuizImageService>().UseAsync(
             service => service.Store(normalized));
         ImageId = info.Id;
         using var stream = new MemoryStream(normalized);
@@ -319,7 +319,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     private async Task PickAndSetImageAsync()
     {
-        var path = await MainViewModel.PickOpenImagePathAsync();
+        var path = await ShellDialogs.PickOpenImagePathAsync();
         if (path is null)
         {
             return;
@@ -333,7 +333,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         var generation = Interlocked.Increment(ref _imagePreviewGeneration);
         try
         {
-            var data = await Editor.Shell.UseImageServiceAsync(service => service.GetById(imageId));
+            var data = await Editor.Shell.Services.For<IQuizImageService>().UseAsync(service => service.GetById(imageId));
             if (generation != _imagePreviewGeneration)
             {
                 return;

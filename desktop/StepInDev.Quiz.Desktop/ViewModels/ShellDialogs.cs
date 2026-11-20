@@ -1,0 +1,320 @@
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Views;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public static class ShellDialogs
+{
+    public static async Task OpenUriAsync(string url)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            throw new InvalidOperationException("Некорректный адрес.");
+        }
+
+        var owner = GetOwnerWindow();
+        var launcher = TopLevel.GetTopLevel(owner)?.Launcher
+            ?? throw new InvalidOperationException("Не удалось открыть браузер.");
+        await launcher.LaunchUriAsync(uri);
+    }
+
+    public static async Task CopyTextToClipboardAsync(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var owner = GetOwnerWindow();
+        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
+        if (clipboard is null)
+        {
+            return;
+        }
+
+        await clipboard.SetTextAsync(text);
+    }
+
+    public static async Task<string?> PickOpenImagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Выбор изображения",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Изображения")
+                {
+                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт тестов",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "sidquiz",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Пакет StepInDev Quiz")
+                {
+                    Patterns = ["*.sidquiz"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public static async Task<string?> PickSaveDocxPathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт в Word",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "docx",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Документ Word")
+                {
+                    Patterns = ["*.docx"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public static async Task<string?> PickOpenPackagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Импорт тестов",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Пакет StepInDev Quiz")
+                {
+                    Patterns = ["*.sidquiz"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PickSaveCrosswordPackagePathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт кроссвордов",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "sidcross",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Пакет StepInDev кроссвордов")
+                {
+                    Patterns = ["*.sidcross"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
+    public static async Task<string?> PickOpenCrosswordPackagePathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Импорт кроссвордов",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Пакет StepInDev кроссвордов")
+                {
+                    Patterns = ["*.sidcross"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PickFolderAsync(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Папка с материалами",
+            AllowMultiple = false
+        });
+
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PromptTextAsync(
+        string title,
+        string message,
+        string initialText,
+        string placeholder)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var window = new TextPromptWindow
+        {
+            Title = title,
+            Message = message,
+            Text = initialText,
+            Placeholder = placeholder
+        };
+        return await window.ShowDialog<string?>(owner);
+    }
+
+    public static async Task<bool> ConfirmAsync(string title, string message)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return false;
+        }
+
+        return await ConfirmAsync(owner, title, message);
+    }
+
+    public static async Task<bool> ConfirmAsync(Window owner, string title, string message)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var window = new ConfirmWindow
+        {
+            Title = title,
+            Message = message
+        };
+        return await window.ShowDialog<bool>(owner);
+    }
+
+    public static async Task ShowMessageAsync(string title, string message)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return;
+        }
+
+        var window = new MessageWindow
+        {
+            Title = title,
+            Message = message
+        };
+        await window.ShowDialog(owner);
+    }
+
+    public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var viewModel = new ImportPackageViewModel(document);
+        var window = new ImportPackageWindow
+        {
+            DataContext = viewModel
+        };
+        QuizPackageImportSelection? selection = null;
+        viewModel.CloseRequested = result =>
+        {
+            selection = result;
+            window.Close();
+        };
+        await window.ShowDialog(owner);
+        return selection;
+    }
+
+    public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
+        CrosswordPackageDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var viewModel = new ImportCrosswordPackageViewModel(document);
+        var window = new ImportCrosswordPackageWindow
+        {
+            DataContext = viewModel
+        };
+        CrosswordPackageImportSelection? selection = null;
+        viewModel.CloseRequested = result =>
+        {
+            selection = result;
+            window.Close();
+        };
+        await window.ShowDialog(owner);
+        return selection;
+    }
+
+    public static Window? GetOwnerWindow()
+    {
+        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
+            ? desktop.MainWindow
+            : null;
+    }
+}

@@ -34,9 +34,9 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     public partial double NameColumnWidth { get; set; } = UiPreferences.DefaultAttemptsNameColumnWidth;
 
     /// <summary>
-    /// Test seam for confirmation dialogs (defaults to <see cref="MainViewModel.ConfirmAsync"/>).
+    /// Test seam for confirmation dialogs (defaults to <see cref="ShellDialogs.ConfirmAsync"/>).
     /// </summary>
-    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = MainViewModel.ConfirmAsync;
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
 
@@ -140,7 +140,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         try
         {
-            await _shell.UseAttemptServiceAsync(service =>
+            await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.DeleteAttempt(row.Id, _lifetime.Token));
             await SyncFromEditorAsync(_lifetime.Token);
         }
@@ -186,7 +186,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         try
         {
-            await _shell.UseAttemptServiceAsync(service =>
+            await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.DeleteByQuizId(quizId, _lifetime.Token));
             await SyncFromEditorAsync(_lifetime.Token);
         }
@@ -280,7 +280,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         try
         {
             // Match student host/API: persisted quiz mode, not the unsaved editor draft.
-            var taking = await _shell.UseAttemptServiceAsync(service =>
+            var taking = await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.GetTakingSettings(editor.Code, cancellationToken));
             if (IsStale(generation))
             {
@@ -359,7 +359,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         try
         {
-            var summaries = await _shell.UseAttemptServiceAsync(service =>
+            var summaries = await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.ListByQuizId(activeQuizId, cancellationToken));
             SyncAttempts(summaries, generation, activeQuizId);
         }
@@ -404,7 +404,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
         Guid attemptId,
         CancellationToken _) =>
-        _shell.UseAttemptServiceAsync(service => service.GetDetail(attemptId, _lifetime.Token));
+        _shell.Services.For<IQuizAttemptService>().UseAsync(service => service.GetDetail(attemptId, _lifetime.Token));
 
     private void SyncAttempts(
         IReadOnlyList<QuizAttemptSummary> summaries,
@@ -518,7 +518,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     {
         try
         {
-            var preferences = await _shell.UseUiPreferencesStoreAsync(
+            var preferences = await _shell.Services.For<IUiPreferencesStore>().UseAsync(
                 store => store.Load(_lifetime.Token));
             if (_disposed)
             {
@@ -571,7 +571,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             await _nameColumnWidthSave.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(300, cancellationToken);
-                await _shell.UseUiPreferencesStoreAsync(store =>
+                await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
                     store.Update(
                         current => current with { AttemptsNameColumnWidth = width },
                         cancellationToken));

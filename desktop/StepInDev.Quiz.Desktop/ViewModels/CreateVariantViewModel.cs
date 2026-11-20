@@ -34,7 +34,7 @@ public partial class CreateVariantViewModel : ViewModelBase
     {
         try
         {
-            var preferences = await _shell.UseGenerationPreferencesStoreAsync(
+            var preferences = await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(
                 store => store.Load(CancellationToken.None));
             MaterialsFolderPath = preferences.Normalized().MaterialsFolderPath;
         }
@@ -155,7 +155,7 @@ public partial class CreateVariantViewModel : ViewModelBase
     {
         try
         {
-            await _shell.UseGenerationPreferencesStoreAsync(async store =>
+            await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(async store =>
             {
                 var current = (await store.Load(CancellationToken.None)).Normalized();
                 await store.Save(

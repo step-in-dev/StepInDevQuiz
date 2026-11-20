@@ -100,7 +100,7 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
     {
         try
         {
-            var defaults = await _shell.UseNewQuizDefaultsStoreAsync(store => store.Load());
+            var defaults = await _shell.Services.For<INewQuizDefaultsStore>().UseAsync(store => store.Load());
             ApplyDefaults(defaults.Normalized());
 
             ScaleChoices.Clear();
@@ -134,8 +134,8 @@ public partial class NewQuizSettingsViewModel : ViewModelBase
                     NormalizeTimeLimitMinutes(TimeLimitMinutes),
                     QuestionShuffle)
                 .Normalized();
-            await _shell.UseNewQuizDefaultsStoreAsync(store => store.Save(defaults));
-            await _shell.UseMarkScaleServiceAsync(service =>
+            await _shell.Services.For<INewQuizDefaultsStore>().UseAsync(store => store.Save(defaults));
+            await _shell.Services.For<IMarkScaleService>().UseAsync(service =>
                 service.SetDefaultForNewQuizzes(SelectedScale?.Id));
             await _shell.ReloadMarkScalesAsync();
             CloseRequested?.Invoke();

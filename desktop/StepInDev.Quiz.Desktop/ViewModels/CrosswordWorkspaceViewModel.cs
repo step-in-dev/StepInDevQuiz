@@ -69,30 +69,30 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override async Task<IReadOnlyList<(Guid Id, string Name)>> ListFoldersAsync()
     {
-        var folders = await Shell.UseCrosswordFolderServiceAsync(service => service.List());
+        var folders = await Shell.Services.For<ICrosswordFolderService>().UseAsync(service => service.List());
         return folders.Select(folder => (folder.Id, folder.Name)).ToList();
     }
 
     protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
     {
-        var items = await Shell.UseCrosswordServiceAsync(service => service.ListLibrary());
+        var items = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.ListLibrary());
         return items.Select(item => (LibraryItemNodeViewModel)new CrosswordNodeViewModel(item)).ToList();
     }
 
     protected override Task MoveItemCoreAsync(Guid itemId, Guid? folderId) =>
-        Shell.UseCrosswordServiceAsync(service => service.MoveToFolder(itemId, folderId));
+        Shell.Services.For<ICrosswordService>().UseAsync(service => service.MoveToFolder(itemId, folderId));
 
     protected override Task<Guid> CreateFolderCoreAsync(string name) =>
-        Shell.UseCrosswordFolderServiceAsync(service => service.Create(name));
+        Shell.Services.For<ICrosswordFolderService>().UseAsync(service => service.Create(name));
 
     protected override Task RenameFolderCoreAsync(Guid folderId, string name) =>
-        Shell.UseCrosswordFolderServiceAsync(service => service.Rename(folderId, name));
+        Shell.Services.For<ICrosswordFolderService>().UseAsync(service => service.Rename(folderId, name));
 
     protected override Task DeleteFolderCoreAsync(Guid folderId) =>
-        Shell.UseCrosswordFolderServiceAsync(service => service.Delete(folderId));
+        Shell.Services.For<ICrosswordFolderService>().UseAsync(service => service.Delete(folderId));
 
     protected override Task DeleteItemCoreAsync(Guid itemId) =>
-        Shell.UseCrosswordServiceAsync(service => service.Delete(itemId));
+        Shell.Services.For<ICrosswordService>().UseAsync(service => service.Delete(itemId));
 
     protected override Task OpenItemAsync(Guid itemId) => OpenCrosswordAsync(itemId);
 
@@ -109,7 +109,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private async Task OpenCrosswordAsync(Guid crosswordId)
     {
-        var details = await Shell.UseCrosswordServiceAsync(service => service.GetById(crosswordId));
+        var details = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crosswordId));
         if (!IsSelectedItem(crosswordId))
         {
             return;
@@ -146,22 +146,22 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
-            var path = await MainViewModel.PickOpenCrosswordPackagePathAsync();
+            var path = await ShellDialogs.PickOpenCrosswordPackagePathAsync();
             if (path is null)
             {
                 return;
             }
 
             await using var stream = File.OpenRead(path);
-            var document = await Shell.UseCrosswordPackageServiceAsync(service =>
+            var document = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
                 Task.FromResult(service.Read(stream)));
-            var selection = await MainViewModel.ShowImportCrosswordPackageAsync(document);
+            var selection = await ShellDialogs.ShowImportCrosswordPackageAsync(document);
             if (selection is null)
             {
                 return;
             }
 
-            var result = await Shell.UseCrosswordPackageServiceAsync(service =>
+            var result = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
                 service.Import(document, selection));
             var firstId = result.CrosswordIds.Count > 0 ? result.CrosswordIds[0] : (Guid?)null;
             await RebuildTreeAsync(selectItemId: firstId);
@@ -190,13 +190,13 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var path = await MainViewModel.PickSaveCrosswordPackagePathAsync(SuggestExportFileName());
+            var path = await ShellDialogs.PickSaveCrosswordPackagePathAsync(SuggestExportFileName());
             if (path is null)
             {
                 return;
             }
 
-            var bytes = await Shell.UseCrosswordPackageServiceAsync(service =>
+            var bytes = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
                 service.Export(crosswordIds, folderNames));
             await File.WriteAllBytesAsync(path, bytes);
             NotifySuccess($"Экспортировано: {crosswordIds.Count}");
@@ -219,8 +219,8 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var details = await Shell.UseCrosswordServiceAsync(service => service.GetById(crossword.Id));
-            var path = await MainViewModel.PickSaveDocxPathAsync(
+            var details = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crossword.Id));
+            var path = await ShellDialogs.PickSaveDocxPathAsync(
                 SanitizeFileName(crossword.DisplayTitle, "crossword") + ".docx");
             if (path is null)
             {
@@ -251,9 +251,9 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var layout = SelectedDetails?.Id == crossword.Id
                 ? SelectedDetails.Layout
-                : (await Shell.UseCrosswordServiceAsync(service => service.GetById(crossword.Id))).Layout;
+                : (await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crossword.Id))).Layout;
             var text = FormatWordsAndClues(layout);
-            var copy = CopyTextAsync ?? MainViewModel.CopyTextToClipboardAsync;
+            var copy = CopyTextAsync ?? ShellDialogs.CopyTextToClipboardAsync;
             await copy(text);
             NotifySuccess("Слова и описания скопированы.");
         }

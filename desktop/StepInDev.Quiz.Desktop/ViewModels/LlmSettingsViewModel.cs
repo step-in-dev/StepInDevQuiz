@@ -31,7 +31,7 @@ public partial class LlmSettingsViewModel : ViewModelBase
     {
         try
         {
-            var settings = await _shell.UseLlmSettingsStoreAsync(store => store.Load());
+            var settings = await _shell.Services.For<ILlmSettingsStore>().UseAsync(store => store.Load());
             BaseUrl = settings.BaseUrl;
             ApiKey = settings.ApiKey;
             Model = settings.Model;
@@ -49,7 +49,7 @@ public partial class LlmSettingsViewModel : ViewModelBase
         try
         {
             var settings = new LlmSettings(BaseUrl, ApiKey, Model).Normalized();
-            await _shell.UseLlmSettingsStoreAsync(store => store.Save(settings));
+            await _shell.Services.For<ILlmSettingsStore>().UseAsync(store => store.Save(settings));
             BaseUrl = settings.BaseUrl;
             ApiKey = settings.ApiKey;
             Model = settings.Model;

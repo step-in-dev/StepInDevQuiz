@@ -21,7 +21,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     public Action? CloseRequested { get; set; }
 
     /// <summary>Test seam for confirmation dialogs.</summary>
-    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = MainViewModel.ConfirmAsync;
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     public ObservableCollection<MarkScaleEditorViewModel> Scales { get; } = [];
 
@@ -42,7 +42,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
     {
         try
         {
-            var scales = await _shell.UseMarkScaleServiceAsync(service => service.List());
+            var scales = await _shell.Services.For<IMarkScaleService>().UseAsync(service => service.List());
             ApplyScales(scales);
             Status = string.Empty;
         }
@@ -76,7 +76,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         {
             try
             {
-                var usage = await _shell.UseMarkScaleServiceAsync(
+                var usage = await _shell.Services.For<IMarkScaleService>().UseAsync(
                     service => service.CountQuizzesUsing(scale.Id));
                 if (usage > 0)
                 {
@@ -122,7 +122,7 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             }
 
             var contents = Scales.Select(scale => scale.ToContent()).ToList();
-            await _shell.UseMarkScaleServiceAsync(service => service.SaveLibrary(contents));
+            await _shell.Services.For<IMarkScaleService>().UseAsync(service => service.SaveLibrary(contents));
             await _shell.ReloadMarkScalesAsync();
             CloseRequested?.Invoke();
         }

@@ -34,7 +34,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     {
         try
         {
-            var preferences = await _shell.UseGenerationPreferencesStoreAsync(
+            var preferences = await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(
                 store => store.Load(CancellationToken.None));
             ApplyPreferences(preferences);
         }
@@ -242,7 +242,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
     {
         try
         {
-            await _shell.UseGenerationPreferencesStoreAsync(store =>
+            await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(store =>
                 store.Save(CurrentPreferences(), CancellationToken.None));
             return true;
         }

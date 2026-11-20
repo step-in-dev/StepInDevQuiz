@@ -31,7 +31,7 @@ public partial class CrosswordViewModel : ViewModelBase
         ArgumentNullException.ThrowIfNull(shell);
         _shell = shell;
         _folderId = folderId;
-        PickSaveDocxPathAsync = MainViewModel.PickSaveDocxPathAsync;
+        PickSaveDocxPathAsync = ShellDialogs.PickSaveDocxPathAsync;
     }
 
     public CrosswordViewModel(Func<Random> randomFactory)
@@ -108,7 +108,7 @@ public partial class CrosswordViewModel : ViewModelBase
 
         try
         {
-            var id = await _shell.UseCrosswordServiceAsync(service =>
+            var id = await _shell.Services.For<ICrosswordService>().UseAsync(service =>
                 service.Create(Title, _folderId, _layout));
             SavedId = id;
             CloseRequested?.Invoke();

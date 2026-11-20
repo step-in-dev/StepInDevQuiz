@@ -160,7 +160,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     private async Task LoadTreePaneWidthAsync()
     {
-        var preferences = await Shell.UseUiPreferencesStoreAsync(store => store.Load());
+        var preferences = await Shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load());
         _suppressTreePaneWidthSave = true;
         try
         {
@@ -196,7 +196,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             await _treePaneWidthSave.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(300, cancellationToken);
-                await Shell.UseUiPreferencesStoreAsync(store =>
+                await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
                     store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
             });
         }
@@ -365,7 +365,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         try
         {
-            var name = await MainViewModel.PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
+            var name = await ShellDialogs.PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
             if (name is null)
             {
                 return;
@@ -390,7 +390,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var name = await MainViewModel.PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
+            var name = await ShellDialogs.PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
             if (name is null)
             {
                 return;
@@ -416,7 +416,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await MainViewModel.ConfirmAsync("Удалить", BuildDeleteConfirmMessage());
+            var confirmed = await ShellDialogs.ConfirmAsync("Удалить", BuildDeleteConfirmMessage());
             if (!confirmed)
             {
                 return;

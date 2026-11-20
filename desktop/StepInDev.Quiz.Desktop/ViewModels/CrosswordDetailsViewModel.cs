@@ -116,7 +116,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         var title = Title;
         try
         {
-            await _shell.UseCrosswordServiceAsync(service => service.Rename(Id, title, cancellationToken));
+            await _shell.Services.For<ICrosswordService>().UseAsync(service => service.Rename(Id, title, cancellationToken));
             cancellationToken.ThrowIfCancellationRequested();
             if (editVersion == _editVersion)
             {

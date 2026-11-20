@@ -2,14 +2,10 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Notifications;
-using Avalonia.Input.Platform;
-using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
@@ -23,7 +19,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
-    private IServiceProvider? _services;
     private readonly DesktopWebServer? _webServer;
     private readonly DebounceGate _portSave = new();
     private readonly DebounceGate _savedFadeGate = new();
@@ -46,6 +41,8 @@ public partial class MainViewModel : ViewModelBase
         CurrentPage = QuizWorkspace;
         RebuildUrls();
     }
+
+    public DesktopServices Services { get; } = new();
 
     public QuizWorkspaceViewModel QuizWorkspace { get; }
 
@@ -171,7 +168,7 @@ public partial class MainViewModel : ViewModelBase
         {
             var services = await Task.Run(DesktopComposition.BuildServiceProvider).ConfigureAwait(true);
             onServicesBuilt(services);
-            _services = services;
+            Services.Attach(services);
             await LoadUiPreferencesAsync().ConfigureAwait(true);
             await ReloadMarkScalesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
@@ -189,21 +186,6 @@ public partial class MainViewModel : ViewModelBase
         {
             IsInitializing = false;
         }
-    }
-
-    public static async Task OpenUriAsync(string url)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(url);
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            throw new InvalidOperationException("Некорректный адрес.");
-        }
-
-        var owner = GetOwnerWindow();
-        var launcher = TopLevel.GetTopLevel(owner)?.Launcher
-            ?? throw new InvalidOperationException("Не удалось открыть браузер.");
-        await launcher.LaunchUriAsync(uri);
     }
 
     public async Task ShowWorkspaceAsync()
@@ -231,6 +213,8 @@ public partial class MainViewModel : ViewModelBase
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
     }
+
+    private static Window? GetOwnerWindow() => ShellDialogs.GetOwnerWindow();
 
     [RelayCommand]
     private Task ShowQuizzesSectionAsync() => SelectSectionAsync(WorkspaceSection.Quizzes);
@@ -373,14 +357,14 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.ConfirmAsync = (title, message) => ConfirmAsync(window, title, message);
+        viewModel.ConfirmAsync = (title, message) => ShellDialogs.ConfirmAsync(window, title, message);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
     }
 
     public async Task ReloadMarkScalesAsync()
     {
-        var scales = await UseMarkScaleServiceAsync(service => service.List());
+        var scales = await Services.For<IMarkScaleService>().UseAsync(service => service.List());
         MarkScales = scales;
         QuizWorkspace.SelectedEditor?.SyncMarkScaleAfterLibraryReload(scales);
         QuizWorkspace.AttemptsPanel.NotifyMarkScaleChanged();
@@ -400,7 +384,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
+        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         window.Closing += (_, e) =>
         {
@@ -432,57 +416,6 @@ public partial class MainViewModel : ViewModelBase
             TaskScheduler.Default);
     }
 
-    public static async Task<QuizPackageImportSelection?> ShowImportPackageAsync(QuizPackageDocument document)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var viewModel = new ImportPackageViewModel(document);
-        var window = new ImportPackageWindow
-        {
-            DataContext = viewModel
-        };
-        QuizPackageImportSelection? selection = null;
-        viewModel.CloseRequested = result =>
-        {
-            selection = result;
-            window.Close();
-        };
-        await window.ShowDialog(owner);
-        return selection;
-    }
-
-    public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
-        CrosswordPackageDocument document)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var viewModel = new ImportCrosswordPackageViewModel(document);
-        var window = new ImportCrosswordPackageWindow
-        {
-            DataContext = viewModel
-        };
-        CrosswordPackageImportSelection? selection = null;
-        viewModel.CloseRequested = result =>
-        {
-            selection = result;
-            window.Close();
-        };
-        await window.ShowDialog(owner);
-        return selection;
-    }
-
     public async Task GenerateQuizAndOpenAsync(
         QuizGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null,
@@ -495,7 +428,7 @@ public partial class MainViewModel : ViewModelBase
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var scope = CreateScope();
+        using var scope = Services.CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
         var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
@@ -530,7 +463,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickFolderAsync = () => PickMaterialsFolderAsync(owner);
+        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         window.Closing += (_, e) =>
         {
@@ -569,7 +502,7 @@ public partial class MainViewModel : ViewModelBase
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var scope = CreateScope();
+        using var scope = Services.CreateScope();
         var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
         var variantService = scope.ServiceProvider.GetRequiredService<IQuizVariantService>();
         var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
@@ -630,471 +563,6 @@ public partial class MainViewModel : ViewModelBase
         return null;
     }
 
-    public async Task<T> UseQuizServiceAsync<T>(Func<IQuizService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizService>();
-        return await action(service);
-    }
-
-    public Task UseQuizServiceAsync(Func<IQuizService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseQuizServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseFolderServiceAsync<T>(Func<IQuizFolderService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizFolderService>();
-        return await action(service);
-    }
-
-    public Task UseFolderServiceAsync(Func<IQuizFolderService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseFolderServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseCrosswordServiceAsync<T>(Func<ICrosswordService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<ICrosswordService>();
-        return await action(service);
-    }
-
-    public Task UseCrosswordServiceAsync(Func<ICrosswordService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseCrosswordServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseCrosswordFolderServiceAsync<T>(Func<ICrosswordFolderService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<ICrosswordFolderService>();
-        return await action(service);
-    }
-
-    public Task UseCrosswordFolderServiceAsync(Func<ICrosswordFolderService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseCrosswordFolderServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseCrosswordPackageServiceAsync<T>(Func<ICrosswordPackageService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<ICrosswordPackageService>();
-        return await action(service);
-    }
-
-    public async Task<T> UsePackageServiceAsync<T>(Func<IQuizPackageService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizPackageService>();
-        return await action(service);
-    }
-
-    public async Task<T> UseDocxExportServiceAsync<T>(Func<IQuizDocxExportService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizDocxExportService>();
-        return await action(service);
-    }
-
-    public async Task<T> UseImageServiceAsync<T>(Func<IQuizImageService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizImageService>();
-        return await action(service);
-    }
-
-    public Task UseImageServiceAsync(Func<IQuizImageService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseImageServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public static async Task<string?> PickOpenImagePathAsync()
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Выбор изображения",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Изображения")
-                {
-                    Patterns = ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"]
-                }
-            ]
-        });
-
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
-    }
-
-    public static async Task<string?> PickSavePackagePathAsync(string suggestedFileName)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Экспорт тестов",
-            SuggestedFileName = suggestedFileName,
-            DefaultExtension = "sidquiz",
-            FileTypeChoices =
-            [
-                new FilePickerFileType("Пакет StepInDev Quiz")
-                {
-                    Patterns = ["*.sidquiz"]
-                }
-            ]
-        });
-
-        return file?.TryGetLocalPath();
-    }
-
-    public static async Task<string?> PickSaveDocxPathAsync(string suggestedFileName)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Экспорт в Word",
-            SuggestedFileName = suggestedFileName,
-            DefaultExtension = "docx",
-            FileTypeChoices =
-            [
-                new FilePickerFileType("Документ Word")
-                {
-                    Patterns = ["*.docx"]
-                }
-            ]
-        });
-
-        return file?.TryGetLocalPath();
-    }
-
-    public static async Task<string?> PickOpenPackagePathAsync()
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Импорт тестов",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Пакет StepInDev Quiz")
-                {
-                    Patterns = ["*.sidquiz"]
-                }
-            ]
-        });
-
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
-    }
-
-    public static async Task<string?> PickSaveCrosswordPackagePathAsync(string suggestedFileName)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Экспорт кроссвордов",
-            SuggestedFileName = suggestedFileName,
-            DefaultExtension = "sidcross",
-            FileTypeChoices =
-            [
-                new FilePickerFileType("Пакет StepInDev кроссвордов")
-                {
-                    Patterns = ["*.sidcross"]
-                }
-            ]
-        });
-
-        return file?.TryGetLocalPath();
-    }
-
-    public static async Task<string?> PickOpenCrosswordPackagePathAsync()
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Импорт кроссвордов",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Пакет StepInDev кроссвордов")
-                {
-                    Patterns = ["*.sidcross"]
-                }
-            ]
-        });
-
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
-    }
-
-    public static async Task CopyTextToClipboardAsync(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        var owner = GetOwnerWindow();
-        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
-        if (clipboard is null)
-        {
-            return;
-        }
-
-        await clipboard.SetTextAsync(text);
-    }
-
-    public async Task<T> UseLlmSettingsStoreAsync<T>(Func<ILlmSettingsStore, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
-        return await action(store);
-    }
-
-    public Task UseLlmSettingsStoreAsync(Func<ILlmSettingsStore, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseLlmSettingsStoreAsync(async store =>
-        {
-            await action(store);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseGenerationPreferencesStoreAsync<T>(Func<IGenerationPreferencesStore, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IGenerationPreferencesStore>();
-        return await action(store);
-    }
-
-    public Task UseGenerationPreferencesStoreAsync(Func<IGenerationPreferencesStore, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseGenerationPreferencesStoreAsync(async store =>
-        {
-            await action(store);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseUiPreferencesStoreAsync<T>(Func<IUiPreferencesStore, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<IUiPreferencesStore>();
-        return await action(store);
-    }
-
-    public Task UseUiPreferencesStoreAsync(Func<IUiPreferencesStore, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseUiPreferencesStoreAsync(async store =>
-        {
-            await action(store);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseNewQuizDefaultsStoreAsync<T>(Func<INewQuizDefaultsStore, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var store = scope.ServiceProvider.GetRequiredService<INewQuizDefaultsStore>();
-        return await action(store);
-    }
-
-    public Task UseNewQuizDefaultsStoreAsync(Func<INewQuizDefaultsStore, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseNewQuizDefaultsStoreAsync(async store =>
-        {
-            await action(store);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseMarkScaleServiceAsync<T>(Func<IMarkScaleService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IMarkScaleService>();
-        return await action(service);
-    }
-
-    public Task UseMarkScaleServiceAsync(Func<IMarkScaleService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseMarkScaleServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public async Task<T> UseAttemptServiceAsync<T>(Func<IQuizAttemptService, Task<T>> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        using var scope = CreateScope();
-        var service = scope.ServiceProvider.GetRequiredService<IQuizAttemptService>();
-        return await action(service);
-    }
-
-    public Task UseAttemptServiceAsync(Func<IQuizAttemptService, Task> action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-
-        return UseAttemptServiceAsync(async service =>
-        {
-            await action(service);
-            return 0;
-        });
-    }
-
-    public static async Task<string?> PromptTextAsync(string title, string message, string initialText, string placeholder)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var window = new TextPromptWindow
-        {
-            Title = title,
-            Message = message,
-            Text = initialText,
-            Placeholder = placeholder
-        };
-        return await window.ShowDialog<string?>(owner);
-    }
-
-    public static async Task<bool> ConfirmAsync(string title, string message)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return false;
-        }
-
-        return await ConfirmAsync(owner, title, message);
-    }
-
-    public static async Task<bool> ConfirmAsync(Window owner, string title, string message)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var window = new ConfirmWindow
-        {
-            Title = title,
-            Message = message
-        };
-        return await window.ShowDialog<bool>(owner);
-    }
-
-    public static async Task ShowMessageAsync(string title, string message)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return;
-        }
-
-        var window = new MessageWindow
-        {
-            Title = title,
-            Message = message
-        };
-        await window.ShowDialog(owner);
-    }
-
     [RelayCommand(CanExecute = nameof(CanConfigureFirewall))]
     private async Task ConfigureFirewallAsync()
     {
@@ -1127,7 +595,7 @@ public partial class MainViewModel : ViewModelBase
                 _ => "Не удалось обновить правила брандмауэра."
             };
 
-            await ShowMessageAsync("Брандмауэр Windows", message);
+            await ShellDialogs.ShowMessageAsync("Брандмауэр Windows", message);
         }
         finally
         {
@@ -1204,14 +672,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var owner = GetOwnerWindow();
-        var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
-        if (clipboard is null)
-        {
-            return;
-        }
-
-        await clipboard.SetTextAsync(SelectedUrl);
+        await ShellDialogs.CopyTextToClipboardAsync(SelectedUrl);
     }
 
     [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
@@ -1224,7 +685,7 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            await OpenUriAsync(SelectedUrl);
+            await ShellDialogs.OpenUriAsync(SelectedUrl);
         }
         catch (Exception ex)
         {
@@ -1241,7 +702,7 @@ public partial class MainViewModel : ViewModelBase
         }
 
         RebuildUrls();
-        if (_suppressPortSave || _services is null)
+        if (_suppressPortSave || !Services.IsReady)
         {
             return;
         }
@@ -1257,7 +718,7 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnStartWebServerOnLaunchChanged(bool value)
     {
-        if (_suppressStartWebServerOnLaunchSave || _services is null)
+        if (_suppressStartWebServerOnLaunchSave || !Services.IsReady)
         {
             return;
         }
@@ -1281,7 +742,7 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task LoadUiPreferencesAsync()
     {
-        var preferences = await UseUiPreferencesStoreAsync(store => store.Load());
+        var preferences = await Services.For<IUiPreferencesStore>().UseAsync(store => store.Load());
         var normalized = preferences.Normalized();
         _suppressPortSave = true;
         _suppressStartWebServerOnLaunchSave = true;
@@ -1303,7 +764,7 @@ public partial class MainViewModel : ViewModelBase
     {
         try
         {
-            await UseUiPreferencesStoreAsync(store =>
+            await Services.For<IUiPreferencesStore>().UseAsync(store =>
                 store.Update(current => current with { StartWebServerOnLaunch = startWebServerOnLaunch }));
         }
         catch (Exception ex)
@@ -1371,7 +832,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     private Task<UiPreferences> PersistPortCoreAsync(int port, CancellationToken cancellationToken) =>
-        UseUiPreferencesStoreAsync(store =>
+        Services.For<IUiPreferencesStore>().UseAsync(store =>
             store.Update(current => current with { Port = port }, cancellationToken));
 
     private void RebuildUrls()
@@ -1414,37 +875,5 @@ public partial class MainViewModel : ViewModelBase
     /// Test seam (pair with <see cref="QuizWorkspaceViewModel.AttachEditorForTests"/>):
     /// attach a DI container so quiz/folder/UI preference helpers work without BootstrapAsync.
     /// </summary>
-    internal void AttachServicesForTests(IServiceProvider services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        _services = services;
-    }
-
-    private IServiceScope CreateScope()
-    {
-        if (_services is null)
-        {
-            throw new InvalidOperationException("Приложение не инициализировано.");
-        }
-
-        return _services.CreateScope();
-    }
-
-    private static async Task<string?> PickMaterialsFolderAsync(Window owner)
-    {
-        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Папка с материалами",
-            AllowMultiple = false
-        });
-
-        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
-    }
-
-    private static Window? GetOwnerWindow()
-    {
-        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            ? desktop.MainWindow
-            : null;
-    }
+    internal void AttachServicesForTests(IServiceProvider services) => Services.Attach(services);
 }

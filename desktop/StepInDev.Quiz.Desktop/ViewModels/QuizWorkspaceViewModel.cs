@@ -135,30 +135,30 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override async Task<IReadOnlyList<(Guid Id, string Name)>> ListFoldersAsync()
     {
-        var folders = await Shell.UseFolderServiceAsync(service => service.List());
+        var folders = await Shell.Services.For<IQuizFolderService>().UseAsync(service => service.List());
         return folders.Select(folder => (folder.Id, folder.Name)).ToList();
     }
 
     protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
     {
-        var quizzes = await Shell.UseQuizServiceAsync(service => service.ListLibrary());
+        var quizzes = await Shell.Services.For<IQuizService>().UseAsync(service => service.ListLibrary());
         return quizzes.Select(quiz => (LibraryItemNodeViewModel)new QuizNodeViewModel(quiz)).ToList();
     }
 
     protected override Task MoveItemCoreAsync(Guid itemId, Guid? folderId) =>
-        Shell.UseQuizServiceAsync(service => service.MoveToFolder(itemId, folderId));
+        Shell.Services.For<IQuizService>().UseAsync(service => service.MoveToFolder(itemId, folderId));
 
     protected override Task<Guid> CreateFolderCoreAsync(string name) =>
-        Shell.UseFolderServiceAsync(service => service.Create(name));
+        Shell.Services.For<IQuizFolderService>().UseAsync(service => service.Create(name));
 
     protected override Task RenameFolderCoreAsync(Guid folderId, string name) =>
-        Shell.UseFolderServiceAsync(service => service.Rename(folderId, name));
+        Shell.Services.For<IQuizFolderService>().UseAsync(service => service.Rename(folderId, name));
 
     protected override Task DeleteFolderCoreAsync(Guid folderId) =>
-        Shell.UseFolderServiceAsync(service => service.Delete(folderId));
+        Shell.Services.For<IQuizFolderService>().UseAsync(service => service.Delete(folderId));
 
     protected override Task DeleteItemCoreAsync(Guid itemId) =>
-        Shell.UseQuizServiceAsync(service => service.Delete(itemId));
+        Shell.Services.For<IQuizService>().UseAsync(service => service.Delete(itemId));
 
     protected override Task OpenItemAsync(Guid itemId) => OpenQuizAsync(itemId);
 
@@ -178,7 +178,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private async Task OpenQuizAsync(Guid quizId)
     {
-        var content = await Shell.UseQuizServiceAsync(service => service.GetById(quizId));
+        var content = await Shell.Services.For<IQuizService>().UseAsync(service => service.GetById(quizId));
         if (!IsSelectedItem(quizId))
         {
             return;
@@ -211,7 +211,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         {
             await EnsureCurrentSavedAsync();
             var folderId = ResolveTargetFolderId();
-            var id = await Shell.UseQuizServiceAsync(service => service.Create(folderId));
+            var id = await Shell.Services.For<IQuizService>().UseAsync(service => service.Create(folderId));
             ShowQuestionsTab();
             await RebuildTreeAsync(selectItemId: id);
             await OpenQuizAsync(id);
@@ -248,13 +248,13 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var path = await MainViewModel.PickSavePackagePathAsync(SuggestExportFileName());
+            var path = await ShellDialogs.PickSavePackagePathAsync(SuggestExportFileName());
             if (path is null)
             {
                 return;
             }
 
-            var bytes = await Shell.UsePackageServiceAsync(service => service.Export(quizIds, folderNames));
+            var bytes = await Shell.Services.For<IQuizPackageService>().UseAsync(service => service.Export(quizIds, folderNames));
             await File.WriteAllBytesAsync(path, bytes);
             NotifySuccess($"Экспортировано: {quizIds.Count}");
         }
@@ -276,13 +276,13 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var path = await MainViewModel.PickSaveDocxPathAsync(SuggestDocxFileName(quiz));
+            var path = await ShellDialogs.PickSaveDocxPathAsync(SuggestDocxFileName(quiz));
             if (path is null)
             {
                 return;
             }
 
-            var bytes = await Shell.UseDocxExportServiceAsync(service => service.Export(quiz.Id));
+            var bytes = await Shell.Services.For<IQuizDocxExportService>().UseAsync(service => service.Export(quiz.Id));
             await File.WriteAllBytesAsync(path, bytes);
             NotifySuccess($"Экспортировано в Word: «{quiz.DisplayTitle}»");
         }
@@ -318,22 +318,22 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
-            var path = await MainViewModel.PickOpenPackagePathAsync();
+            var path = await ShellDialogs.PickOpenPackagePathAsync();
             if (path is null)
             {
                 return;
             }
 
             await using var stream = File.OpenRead(path);
-            var document = await Shell.UsePackageServiceAsync(service =>
+            var document = await Shell.Services.For<IQuizPackageService>().UseAsync(service =>
                 Task.FromResult(service.Read(stream)));
-            var selection = await MainViewModel.ShowImportPackageAsync(document);
+            var selection = await ShellDialogs.ShowImportPackageAsync(document);
             if (selection is null)
             {
                 return;
             }
 
-            var result = await Shell.UsePackageServiceAsync(service => service.Import(document, selection));
+            var result = await Shell.Services.For<IQuizPackageService>().UseAsync(service => service.Import(document, selection));
             var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
             await RebuildTreeAsync(selectItemId: firstQuizId);
             if (firstQuizId is Guid quizId)
