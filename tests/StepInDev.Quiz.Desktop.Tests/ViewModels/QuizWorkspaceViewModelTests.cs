@@ -299,7 +299,7 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task LoadAsync_OpenQuiz_ExpandsCollapsedParentButKeepsSavedCollapse()
+    public async Task LoadAsync_OpenQuiz_KeepsCollapsedParentAndSavedCollapse()
     {
         var folderId = Guid.NewGuid();
         var quiz = QuizContentFixtures.EmptyQuiz("Вложенный");
@@ -310,13 +310,14 @@ public sealed class QuizWorkspaceViewModelTests
 
         await host.Workspace.LoadAsync();
 
-        Assert.That(Folder(host, folderId).IsExpanded, Is.True);
+        Assert.That(Folder(host, folderId).IsExpanded, Is.False);
         Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
 
         await host.Workspace.LoadAsync();
 
-        Assert.That(Folder(host, folderId).IsExpanded, Is.True);
+        Assert.That(Folder(host, folderId).IsExpanded, Is.False);
         Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(quiz.Id));
     }
 
     [Test]
@@ -334,8 +335,38 @@ public sealed class QuizWorkspaceViewModelTests
 
         await host.Workspace.LoadAsync();
 
-        Assert.That(Folder(host, folderId).IsExpanded, Is.True);
+        Assert.That(Folder(host, folderId).IsExpanded, Is.False);
         Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+        Assert.That(SelectedQuizId(host), Is.EqualTo(quiz.Id));
+    }
+
+    [Test]
+    public async Task SelectQuizAsync_ExpandsCollapsedParentAndDropsSavedCollapse()
+    {
+        var parentId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+        var crosswordId = Guid.NewGuid();
+        var quiz = QuizContentFixtures.EmptyQuiz("Вложенный");
+        using var host = new EditorTestHost(quiz);
+        host.Folders.Seed(new QuizFolderSummary(parentId, "Родитель", QuizContentFixtures.CreatedAt));
+        host.Folders.Seed(new QuizFolderSummary(otherId, "Другая", QuizContentFixtures.CreatedAt));
+        host.QuizService.Seed(quiz, parentId);
+        await host.UiPreferences.Save(UiPreferences.Empty with
+        {
+            QuizCollapsedFolderIds = [parentId, otherId],
+            CrosswordCollapsedFolderIds = [crosswordId]
+        });
+        await host.Workspace.LoadAsync();
+        Assert.That(Folder(host, parentId).IsExpanded, Is.False);
+
+        await host.Workspace.SelectQuizAsync(quiz.Id);
+
+        Assert.That(Folder(host, parentId).IsExpanded, Is.True);
+        Assert.That(Folder(host, otherId).IsExpanded, Is.False);
+        Assert.That(SelectedQuizId(host), Is.EqualTo(quiz.Id));
+        var preferences = await host.UiPreferences.Load();
+        Assert.That(preferences.QuizCollapsedFolderIds, Is.EqualTo(new[] { otherId }));
+        Assert.That(preferences.CrosswordCollapsedFolderIds, Is.EqualTo(new[] { crosswordId }));
     }
 
     [Test]

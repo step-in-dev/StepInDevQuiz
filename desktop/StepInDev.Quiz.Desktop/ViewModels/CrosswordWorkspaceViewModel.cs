@@ -138,7 +138,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            await RebuildTreeAsync(selectItemId: crosswordId);
+            await RebuildTreeAsync(selectItemId: crosswordId, expandSelectedParent: true);
             await OpenCrosswordAsync(crosswordId);
         }
         catch (Exception ex)
@@ -171,7 +171,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
             var result = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
                 service.Import(document, selection));
             var firstId = result.CrosswordIds.Count > 0 ? result.CrosswordIds[0] : (Guid?)null;
-            await RebuildTreeAsync(selectItemId: firstId);
+            await RebuildTreeAsync(selectItemId: firstId, expandSelectedParent: true);
             if (firstId is Guid crosswordId)
             {
                 await OpenCrosswordAsync(crosswordId);

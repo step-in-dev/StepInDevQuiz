@@ -118,7 +118,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     public async Task SelectQuizAsync(Guid quizId)
     {
         await EnsureCurrentSavedAsync();
-        await RebuildTreeAsync(selectItemId: quizId);
+        await RebuildTreeAsync(selectItemId: quizId, expandSelectedParent: true);
         await OpenQuizAsync(quizId);
     }
 
@@ -219,7 +219,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<IQuizService>().UseAsync(service => service.Create(folderId));
             ShowQuestionsTab();
-            await RebuildTreeAsync(selectItemId: id);
+            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
             await OpenQuizAsync(id);
         }
         catch (Exception ex)
@@ -341,7 +341,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var result = await Shell.Services.For<IQuizPackageService>().UseAsync(service => service.Import(document, selection));
             var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
-            await RebuildTreeAsync(selectItemId: firstQuizId);
+            await RebuildTreeAsync(selectItemId: firstQuizId, expandSelectedParent: true);
             if (firstQuizId is Guid quizId)
             {
                 await OpenQuizAsync(quizId);

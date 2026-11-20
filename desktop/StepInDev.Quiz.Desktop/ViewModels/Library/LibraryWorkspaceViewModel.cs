@@ -120,7 +120,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             await MoveItemCoreAsync(itemId, folderId);
-            await RebuildTreeAsync(selectItemId: itemId);
+            await RebuildTreeAsync(selectItemId: itemId, expandSelectedParent: true);
             if (OpenedItemId != itemId)
             {
                 await OpenItemAsync(itemId);
@@ -627,7 +627,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
     }
 
-    protected async Task RebuildTreeAsync(Guid? selectItemId = null, Guid? selectFolderId = null)
+    protected async Task RebuildTreeAsync(
+        Guid? selectItemId = null,
+        Guid? selectFolderId = null,
+        bool expandSelectedParent = false)
     {
         var folders = await ListFoldersAsync();
         var items = await ListItemNodesAsync();
@@ -666,6 +669,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 .Where(item => item.FolderId is null)
                 .OrderBy(item => item, Comparer<LibraryItemNodeViewModel>.Create(CompareItemNodes)));
 
+        var droppedCollapsedParent = false;
         _suppressCollapsedFolderSave = true;
         SuppressSelectionHandler = true;
         try
@@ -682,13 +686,18 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             if (selectItemId is Guid itemId)
             {
                 target = FindItemNode(itemId);
-                if (target is LibraryItemNodeViewModel item && item.FolderId is Guid parentFolderId)
+                if (expandSelectedParent &&
+                    target is LibraryItemNodeViewModel item &&
+                    item.FolderId is Guid parentFolderId)
                 {
                     var folder = TreeRoots.OfType<LibraryFolderNodeViewModel>()
                         .FirstOrDefault(node => node.Id == parentFolderId);
                     if (folder is not null)
                     {
                         folder.IsExpanded = true;
+                        // Drop before persist: CollapsedFolderIdsAfterRebuild unions saved ids
+                        // back in, which would keep the expand from sticking.
+                        droppedCollapsedParent = _collapsedFolderIds.Remove(parentFolderId);
                     }
                 }
             }
@@ -706,7 +715,15 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             _suppressCollapsedFolderSave = false;
         }
 
-        await PersistCollapsedFoldersIfChangedAsync();
+        if (droppedCollapsedParent)
+        {
+            // In-memory set already matches the tree; IfChanged would skip the disk write.
+            await PersistCollapsedFoldersAsync(CollapsedFolderIdsAfterRebuild());
+        }
+        else
+        {
+            await PersistCollapsedFoldersIfChangedAsync();
+        }
     }
 
     private void OnFolderNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
