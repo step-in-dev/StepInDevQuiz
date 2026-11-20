@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -41,6 +42,7 @@ public partial class LibraryTreeView : UserControl
         LibraryTree.AddHandler(InputElement.PointerPressedEvent, OnTreePointerPressed, handledEventsToo: true);
         LibraryTree.AddHandler(InputElement.PointerMovedEvent, OnTreePointerMoved, handledEventsToo: true);
         LibraryTree.AddHandler(InputElement.PointerReleasedEvent, OnTreePointerReleased, handledEventsToo: true);
+        LibraryTree.AddHandler(InputElement.DoubleTappedEvent, OnTreeDoubleTapped);
         // Gaps between items hit this host, not a TreeViewItem; handle enter too (target changes).
         DropHost.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
         DropHost.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
@@ -190,6 +192,50 @@ public partial class LibraryTreeView : UserControl
     }
 
     private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e) => ClearDragState();
+
+    private static void OnTreeDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        // Avalonia only toggles on PART_HeaderPresenter. Double-tap on the rest of the
+        // selected row (padding, chevron column) still selects, but would not expand.
+        if (FindOwningTreeViewItem(e.Source) is not TreeViewItem item
+            || item.DataContext is not LibraryFolderNodeViewModel folder
+            || folder.Items.Count == 0
+            || IsExpandCollapseChevron(e.Source))
+        {
+            return;
+        }
+
+        folder.IsExpanded = !folder.IsExpanded;
+        e.Handled = true;
+    }
+
+    private static TreeViewItem? FindOwningTreeViewItem(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is TreeViewItem item)
+            {
+                return item;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsExpandCollapseChevron(object? source)
+    {
+        for (var visual = source as Visual;
+             visual is not null && visual is not TreeViewItem;
+             visual = visual.GetVisualParent())
+        {
+            if (visual is ToggleButton { Name: "PART_ExpandCollapseChevron" })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void ClearDragState()
     {
