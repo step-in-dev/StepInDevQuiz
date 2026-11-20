@@ -629,12 +629,13 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected async Task RebuildTreeAsync(Guid? selectItemId = null, Guid? selectFolderId = null)
     {
+        var folders = await ListFoldersAsync();
+        var items = await ListItemNodesAsync();
+
+        // Snapshot after the queries so a fold click during the await is not overwritten.
         var expanded = TreeRoots
             .OfType<LibraryFolderNodeViewModel>()
             .ToDictionary(folder => folder.Id, folder => folder.IsExpanded);
-
-        var folders = await ListFoldersAsync();
-        var items = await ListItemNodesAsync();
 
         var folderNodes = folders
             .OrderBy(folder => folder.Name, TitleComparer)
@@ -726,9 +727,20 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             .Select(folder => folder.Id)
             .ToArray();
 
+    private Guid[] CollapsedFolderIdsAfterRebuild()
+    {
+        var treeFolders = TreeRoots.OfType<LibraryFolderNodeViewModel>().ToList();
+        var presentIds = treeFolders.Select(folder => folder.Id).ToHashSet();
+        return treeFolders
+            .Where(folder => !folder.IsExpanded)
+            .Select(folder => folder.Id)
+            .Union(_collapsedFolderIds.Where(presentIds.Contains))
+            .ToArray();
+    }
+
     private async Task PersistCollapsedFoldersIfChangedAsync()
     {
-        var collapsed = CollectCollapsedFolderIds();
+        var collapsed = CollapsedFolderIdsAfterRebuild();
         if (_collapsedFolderIds.SetEquals(collapsed))
         {
             return;
@@ -741,11 +753,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
     {
-        _collapsedFolderIds = [.. collapsed];
         try
         {
             await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
                 store.Update(current => WithCollapsedFolderIds(current, collapsed)));
+            _collapsedFolderIds = [.. collapsed];
         }
         catch (Exception ex)
         {

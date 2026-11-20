@@ -299,7 +299,7 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task LoadAsync_OpenQuiz_ExpandsCollapsedParentAndDropsItFromSavedList()
+    public async Task LoadAsync_OpenQuiz_ExpandsCollapsedParentButKeepsSavedCollapse()
     {
         var folderId = Guid.NewGuid();
         var quiz = QuizContentFixtures.EmptyQuiz("Вложенный");
@@ -311,8 +311,81 @@ public sealed class QuizWorkspaceViewModelTests
         await host.Workspace.LoadAsync();
 
         Assert.That(Folder(host, folderId).IsExpanded, Is.True);
-        var preferences = await host.UiPreferences.Load();
-        Assert.That(preferences.QuizCollapsedFolderIds, Is.Empty);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(Folder(host, folderId).IsExpanded, Is.True);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+    }
+
+    [Test]
+    public async Task LoadAsync_KeepsUserCollapseOfOpenItemFolder()
+    {
+        var folderId = Guid.NewGuid();
+        var quiz = QuizContentFixtures.EmptyQuiz("Вложенный");
+        using var host = new EditorTestHost(quiz);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizContentFixtures.CreatedAt));
+        host.QuizService.Seed(quiz, folderId);
+        await host.Workspace.LoadAsync();
+
+        Folder(host, folderId).IsExpanded = false;
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(Folder(host, folderId).IsExpanded, Is.True);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+    }
+
+    [Test]
+    public async Task ToggleFolder_DuringRebuild_KeepsTheClick()
+    {
+        var folderId = Guid.NewGuid();
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizContentFixtures.CreatedAt));
+        await host.Workspace.LoadAsync();
+        var folder = Folder(host, folderId);
+        Assert.That(folder.IsExpanded, Is.True);
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Folders.ListEntered = entered;
+        host.Folders.HoldList = hold;
+
+        var rebuild = host.Workspace.NewQuizCommand.ExecuteAsync(null);
+        await entered.Task;
+        host.Folders.ListEntered = null;
+        host.Folders.HoldList = null;
+        folder.IsExpanded = false;
+        hold.SetResult(true);
+        await rebuild;
+
+        Assert.That(Folder(host, folderId).IsExpanded, Is.False);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+    }
+
+    [Test]
+    public async Task ToggleFolder_FailedSave_RetriesOnNextRebuild()
+    {
+        var folderId = Guid.NewGuid();
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Папка", QuizContentFixtures.CreatedAt));
+        await host.Workspace.LoadAsync();
+        host.UiPreferences.FailNextUpdateCount = 1;
+        host.UiPreferences.UpdateFailureMessage = "Диск недоступен";
+
+        Folder(host, folderId).IsExpanded = false;
+
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.Empty);
+
+        host.Notifier.Clear();
+        await host.Workspace.NewQuizCommand.ExecuteAsync(null);
+
+        Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(Folder(host, folderId).IsExpanded, Is.False);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
     }
 
     private static LibraryFolderNodeViewModel Folder(EditorTestHost host, Guid id) =>

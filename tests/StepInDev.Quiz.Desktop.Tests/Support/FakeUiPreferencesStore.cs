@@ -6,6 +6,10 @@ internal sealed class FakeUiPreferencesStore : IUiPreferencesStore
 {
     private UiPreferences _preferences = UiPreferences.Empty;
 
+    public int FailNextUpdateCount { get; set; }
+
+    public string UpdateFailureMessage { get; set; } = "Ошибка сохранения";
+
     public Task<UiPreferences> Load(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -25,6 +29,13 @@ internal sealed class FakeUiPreferencesStore : IUiPreferencesStore
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextUpdateCount > 0)
+        {
+            FailNextUpdateCount--;
+            throw new InvalidOperationException(UpdateFailureMessage);
+        }
+
         var next = update(_preferences);
         await Save(next, cancellationToken);
         return next;
