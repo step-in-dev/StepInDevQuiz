@@ -23,7 +23,7 @@
             <StackPanel Spacing="8">
                 <controls:PairWrapPanel Spacing="12"
                                         StretchFirstChild="True">
-                    <Grid ColumnDefinitions="Auto,*,Auto"
+                    <Grid ColumnDefinitions="Auto,*"
                           ColumnSpacing="12"
                           MinWidth="220"
                           VerticalAlignment="Center">
@@ -68,25 +68,6 @@
                                  PlaceholderText="Название теста"
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Center" />
-                        <Border Grid.Column="2"
-                                Width="110"
-                                Height="32"
-                                Padding="6,0"
-                                VerticalAlignment="Center"
-                                Classes="save-status"
-                                Classes.hidden="{Binding IsSaveStatusHidden}"
-                                Classes.failed="{Binding IsSaveFailed}"
-                                ToolTip.Tip="{Binding SaveError}">
-                            <Border.Transitions>
-                                <Transitions>
-                                    <DoubleTransition Property="Opacity"
-                                                      Duration="0:0:0.25" />
-                                </Transitions>
-                            </Border.Transitions>
-                            <TextBlock Text="{Binding SaveStatusText}"
-                                       VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                        </Border>
                     </Grid>
                     <StackPanel Orientation="Horizontal"
                                 Spacing="4"

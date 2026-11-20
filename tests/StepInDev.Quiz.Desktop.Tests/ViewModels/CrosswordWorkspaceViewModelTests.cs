@@ -25,6 +25,7 @@ public sealed class CrosswordWorkspaceViewModelTests
         workspace.AttachDetailsForTests(details);
         details.Title = "Zebra";
 
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saving));
         Assert.That(
             workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Select(node => node.DisplayTitle).ToList(),
             Is.EqualTo(ExpectedReorderedTitles));
@@ -34,6 +35,8 @@ public sealed class CrosswordWorkspaceViewModelTests
         await workspace.EnsureCurrentSavedAsync();
         Assert.That(host.CrosswordService.RenameCallCount, Is.EqualTo(1));
         Assert.That(host.CrosswordService.LastRenamedTitle, Is.EqualTo("Zebra"));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Сохранено"));
     }
 
     [Test]
@@ -144,6 +147,7 @@ public sealed class CrosswordWorkspaceViewModelTests
         Assert.That(
             workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single().DisplayTitle,
             Is.EqualTo("Старое"));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
     }
 
     [Test]
@@ -195,6 +199,8 @@ public sealed class CrosswordWorkspaceViewModelTests
             workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single().DisplayTitle,
             Is.EqualTo("Старое"));
         Assert.That(host.CrosswordService.Items[crossword.Id].Title, Is.EqualTo("Старое"));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Shell.IsSaveFailed, Is.True);
     }
 
     [Test]

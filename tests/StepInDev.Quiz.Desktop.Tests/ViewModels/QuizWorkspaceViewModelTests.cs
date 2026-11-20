@@ -109,7 +109,7 @@ public sealed class QuizWorkspaceViewModelTests
 
         await host.Workspace.NewQuizCommand.ExecuteAsync(null);
 
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
         Assert.That(host.Workspace.SelectedEditor?.Id, Is.EqualTo(host.Editor.Id));
     }

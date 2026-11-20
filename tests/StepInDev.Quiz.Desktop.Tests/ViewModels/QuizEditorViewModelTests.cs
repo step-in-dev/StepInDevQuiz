@@ -394,7 +394,7 @@ public sealed class QuizEditorViewModelTests
         Assert.That(host.Editor.IsDirty, Is.False);
         Assert.That(host.QuizService.SaveCallCount, Is.GreaterThanOrEqualTo(1));
         Assert.That(host.QuizService.LastSaved!.Title, Is.EqualTo("Saved title"));
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
     }
 
     [Test]
@@ -530,8 +530,8 @@ public sealed class QuizEditorViewModelTests
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
 
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Idle));
-        Assert.That(host.Editor.IsSaveStatusHidden, Is.True);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
+        Assert.That(host.Shell.IsSaveStatusHidden, Is.True);
     }
 
     [Test]
@@ -641,20 +641,20 @@ public sealed class QuizEditorViewModelTests
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),
             Throws.TypeOf<QuizSaveException>());
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
-        Assert.That(host.Editor.SaveError, Is.EqualTo("Диск недоступен"));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Shell.SaveError, Is.EqualTo("Диск недоступен"));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
 
         host.Editor.Title = "Dirty twice";
         await Assert.ThatAsync(
             async () => await host.Editor.SaveQuietAsync(),
             Throws.TypeOf<QuizSaveException>());
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
 
         host.Editor.Title = "Dirty after recovery";
         await host.Editor.SaveQuietAsync();
-        Assert.That(host.Editor.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
 
         host.QuizService.FailNextSaveCount = 1;
         host.Editor.Title = "Dirty again";

@@ -25,7 +25,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly DateTimeOffset _createdAt;
     private readonly DebounceGate _saveGate = new();
     private readonly DebounceGate _historyGate = new();
-    private readonly DebounceGate _savedFadeGate = new();
     private readonly DebounceGate _movedFlashGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
@@ -123,30 +122,9 @@ public partial class QuizEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSaveFailed))]
-    [NotifyPropertyChangedFor(nameof(IsSaveStatusHidden))]
-    [NotifyPropertyChangedFor(nameof(SaveStatusText))]
-    public partial SaveState SaveState { get; set; } = SaveState.Idle;
-
-    [ObservableProperty]
-    public partial string SaveError { get; set; } = string.Empty;
-
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
-
-    public bool IsSaveFailed => SaveState == SaveState.Failed;
-
-    public bool IsSaveStatusHidden => SaveState == SaveState.Idle;
-
-    public string SaveStatusText => SaveState switch
-    {
-        SaveState.Saving => "Сохранение…",
-        SaveState.Saved => "Сохранено",
-        SaveState.Failed => "Не сохранено",
-        _ => string.Empty
-    };
 
     public bool IsPracticeMode => Mode == QuizMode.Practice;
 
@@ -402,7 +380,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         try
         {
-            SaveState = SaveState.Saving;
+            _shell.BeginSaving();
             await _saveGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(400, cancellationToken);
@@ -872,7 +850,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         try
         {
-            SaveState = SaveState.Saving;
+            _shell.BeginSaving();
             await _saveGate.RunAsync(PersistNowAsync);
         }
         catch (OperationCanceledException ex)
@@ -897,41 +875,14 @@ public partial class QuizEditorViewModel : ViewModelBase
             IsDirty = false;
         }
 
-        MarkSaved();
-        _workspace.AttemptsPanel.RefreshNow();
-    }
-
-    private void MarkSaved()
-    {
-        SaveState = SaveState.Saved;
-        SaveError = string.Empty;
         _saveFailureNotified = false;
-        _ = FadeSavedStatusAsync();
-    }
-
-    private async Task FadeSavedStatusAsync()
-    {
-        try
-        {
-            await _savedFadeGate.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(2500, cancellationToken);
-                if (SaveState == SaveState.Saved)
-                {
-                    SaveState = SaveState.Idle;
-                }
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
+        _shell.MarkSaved();
+        _workspace.AttemptsPanel.RefreshNow();
     }
 
     private void OnSaveFailed(Exception ex)
     {
-        SaveState = SaveState.Failed;
-        SaveError = ex.Message;
+        _shell.MarkSaveFailed(ex);
         if (_saveFailureNotified)
         {
             return;

@@ -39,21 +39,27 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
-    public void Editor_SaveStatusAfterTitle()
+    public void Shell_SaveStatusOnServerToolbar()
     {
         using var host = new EditorTestHost(
-            QuizContentFixtures.SingleChoiceQuiz(title: "Сохранение рядом с названием", prompt: "Проверка индикатора"));
-        host.Editor.SaveState = SaveState.Saving;
-        var window = ShowEditor(host);
+            QuizContentFixtures.SingleChoiceQuiz(title: "Сохранение в панели сервера", prompt: "Проверка индикатора"));
+        host.Shell.BeginSaving();
+        var window = new MainWindow
+        {
+            Width = 1100,
+            Height = 720,
+            DataContext = host.Shell
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
 
-        Assert.That(host.Editor.SaveStatusText, Is.EqualTo("Сохранение…"));
-        Assert.That(host.Editor.IsSaveStatusHidden, Is.False);
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-save-status-after-title"));
+        Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Сохранение…"));
+        Assert.That(host.Shell.IsSaveStatusHidden, Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-saving"));
 
-        host.Editor.SaveError = "Не удалось сохранить тест.";
-        host.Editor.SaveState = SaveState.Failed;
-        Assert.That(host.Editor.SaveStatusText, Is.EqualTo("Не сохранено"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-save-status-failed"));
+        host.Shell.MarkSaveFailed(new InvalidOperationException("Не удалось сохранить тест."));
+        Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Не сохранено"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-failed"));
     }
 
     [AvaloniaTest]

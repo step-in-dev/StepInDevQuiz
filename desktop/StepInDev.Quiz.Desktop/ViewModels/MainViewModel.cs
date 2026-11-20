@@ -26,6 +26,7 @@ public partial class MainViewModel : ViewModelBase
     private IServiceProvider? _services;
     private readonly DesktopWebServer? _webServer;
     private readonly DebounceGate _portSave = new();
+    private readonly DebounceGate _savedFadeGate = new();
     private bool _suppressPortSave;
     private bool _suppressStartWebServerOnLaunchSave;
 
@@ -103,6 +104,15 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial ViewModelBase? CurrentPage { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSaveFailed))]
+    [NotifyPropertyChangedFor(nameof(IsSaveStatusHidden))]
+    [NotifyPropertyChangedFor(nameof(SaveStatusText))]
+    public partial SaveState SaveState { get; set; } = SaveState.Idle;
+
+    [ObservableProperty]
+    public partial string SaveError { get; set; } = string.Empty;
+
     public bool IsQuizzesSection => SelectedSection == WorkspaceSection.Quizzes;
 
     public bool IsCrosswordsSection => SelectedSection == WorkspaceSection.Crosswords;
@@ -113,6 +123,34 @@ public partial class MainViewModel : ViewModelBase
 
     public bool ShowInitializationError =>
         !IsInitializing && !string.IsNullOrWhiteSpace(InitializationError);
+
+    public bool IsSaveFailed => SaveState == SaveState.Failed;
+
+    public bool IsSaveStatusHidden => SaveState == SaveState.Idle;
+
+    public string SaveStatusText => SaveState switch
+    {
+        SaveState.Saving => "Сохранение…",
+        SaveState.Saved => "Сохранено",
+        SaveState.Failed => "Не сохранено",
+        _ => string.Empty
+    };
+
+    public void BeginSaving() => SaveState = SaveState.Saving;
+
+    public void MarkSaved()
+    {
+        SaveState = SaveState.Saved;
+        SaveError = string.Empty;
+        _ = FadeSavedStatusAsync();
+    }
+
+    public void MarkSaveFailed(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        SaveState = SaveState.Failed;
+        SaveError = ex.Message;
+    }
 
     public bool IsWindowsFirewallAvailable { get; } = OperatingSystem.IsWindows();
 
@@ -1312,6 +1350,25 @@ public partial class MainViewModel : ViewModelBase
 
     private void NotifyCaughtError(Exception ex) =>
         Notifier.Show(ExceptionText.Format(ex), NotificationType.Error);
+
+    private async Task FadeSavedStatusAsync()
+    {
+        try
+        {
+            await _savedFadeGate.RunAsync(async cancellationToken =>
+            {
+                await Task.Delay(2500, cancellationToken);
+                if (SaveState == SaveState.Saved)
+                {
+                    SaveState = SaveState.Idle;
+                }
+            });
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
 
     private Task<UiPreferences> PersistPortCoreAsync(int port, CancellationToken cancellationToken) =>
         UseUiPreferencesStoreAsync(store =>

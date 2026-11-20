@@ -68,6 +68,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
         try
         {
+            _shell.BeginSaving();
             await _saveGate.RunAsync(PersistNowAsync);
         }
         catch (OperationCanceledException ex)
@@ -76,6 +77,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            _shell.MarkSaveFailed(ex);
             _workspace.NotifyCaughtError(ex);
             throw new QuizSaveException(ex);
         }
@@ -90,6 +92,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
     {
         try
         {
+            _shell.BeginSaving();
             await _saveGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(300, cancellationToken);
@@ -102,6 +105,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
+            _shell.MarkSaveFailed(ex);
             _workspace.NotifyCaughtError(ex);
         }
     }
@@ -119,6 +123,8 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
                 _dirty = false;
                 _savedTitle = title.Trim();
             }
+
+            _shell.MarkSaved();
         }
         catch (OperationCanceledException)
         {

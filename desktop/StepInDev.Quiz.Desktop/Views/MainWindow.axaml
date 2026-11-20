@@ -87,6 +87,24 @@
                         </Button>
                     </StackPanel>
                 </StackPanel>
+                <Border Width="110"
+                        Height="32"
+                        Padding="6,0"
+                        VerticalAlignment="Center"
+                        Classes="save-status"
+                        Classes.hidden="{Binding IsSaveStatusHidden}"
+                        Classes.failed="{Binding IsSaveFailed}"
+                        ToolTip.Tip="{Binding SaveError}">
+                    <Border.Transitions>
+                        <Transitions>
+                            <DoubleTransition Property="Opacity"
+                                              Duration="0:0:0.25" />
+                        </Transitions>
+                    </Border.Transitions>
+                    <TextBlock Text="{Binding SaveStatusText}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
             </StackPanel>
 
             <DockPanel>
