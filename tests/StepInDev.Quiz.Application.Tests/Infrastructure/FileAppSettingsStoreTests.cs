@@ -400,6 +400,121 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task SaveAndLoad_RoundTripsCollapsedFolderIds()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+        var quizA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var quizB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var crosswordA = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                UiPreferences.DefaultTreePaneWidth,
+                QuizCollapsedFolderIds: [quizA, quizB],
+                CrosswordCollapsedFolderIds: [crosswordA]));
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.QuizCollapsedFolderIds, Is.EqualTo(new[] { quizA, quizB }));
+            Assert.That(loaded.CrosswordCollapsedFolderIds, Is.EqualTo(new[] { crosswordA }));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Update_PortOrTreeWidth_LeavesCollapsedFolderIdsInPlace()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+        var quizId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var crosswordId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                360,
+                12345,
+                QuizCollapsedFolderIds: [quizId],
+                CrosswordCollapsedFolderIds: [crosswordId]));
+            await store.Update(current => current with { Port = 22222 });
+            await store.Update(current => current with { TreePaneWidth = 400 });
+
+            var loaded = await ui.Load();
+            Assert.That(loaded.Port, Is.EqualTo(22222));
+            Assert.That(loaded.TreePaneWidth, Is.EqualTo(400));
+            Assert.That(loaded.QuizCollapsedFolderIds, Is.EqualTo(new[] { quizId }));
+            Assert.That(loaded.CrosswordCollapsedFolderIds, Is.EqualTo(new[] { crosswordId }));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Load_MissingCollapsedFolderIds_UsesEmptyLists()
+    {
+        var path = SettingsPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """
+            {
+              "ui": {
+                "treePaneWidth": 300,
+                "port": 12345
+              }
+            }
+            """);
+        var store = new FileAppSettingsStore(path);
+        IUiPreferencesStore ui = store;
+
+        try
+        {
+            var loaded = await ui.Load();
+
+            Assert.That(loaded.QuizCollapsedFolderIds, Is.Empty);
+            Assert.That(loaded.CrosswordCollapsedFolderIds, Is.Empty);
+            Assert.That(loaded, Is.EqualTo(new UiPreferences(300, 12345).Normalized()));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
+    public async Task Save_EmptyCollapsedFolderIds_OmitsProperties()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+
+        try
+        {
+            await store.Save(new UiPreferences(
+                UiPreferences.DefaultTreePaneWidth,
+                QuizCollapsedFolderIds: [Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")],
+                CrosswordCollapsedFolderIds: [Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc")]));
+            await store.Save(UiPreferences.Empty);
+
+            var json = await File.ReadAllTextAsync(path);
+            using var document = JsonDocument.Parse(json);
+            var ui = document.RootElement.GetProperty("ui");
+
+            Assert.That(ui.TryGetProperty("quizCollapsedFolderIds", out _), Is.False);
+            Assert.That(ui.TryGetProperty("crosswordCollapsedFolderIds", out _), Is.False);
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task SaveAndLoad_RoundTripsWindowGeometry()
     {
         var path = SettingsPath();

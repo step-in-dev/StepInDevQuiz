@@ -202,7 +202,9 @@ public sealed partial class FileAppSettingsStore :
             stored.WindowWidth,
             stored.WindowHeight,
             stored.WindowMaximized ?? false,
-            stored.AttemptsNameColumnWidth ?? UiPreferences.DefaultAttemptsNameColumnWidth).Normalized();
+            stored.AttemptsNameColumnWidth ?? UiPreferences.DefaultAttemptsNameColumnWidth,
+            stored.QuizCollapsedFolderIds,
+            stored.CrosswordCollapsedFolderIds).Normalized();
     }
 
     private void WriteUiPreferences(UiPreferences preferences)
@@ -218,10 +220,15 @@ public sealed partial class FileAppSettingsStore :
             WindowWidth = preferences.WindowWidth,
             WindowHeight = preferences.WindowHeight,
             WindowMaximized = preferences.WindowMaximized,
-            AttemptsNameColumnWidth = preferences.AttemptsNameColumnWidth
+            AttemptsNameColumnWidth = preferences.AttemptsNameColumnWidth,
+            QuizCollapsedFolderIds = ToStoredFolderIds(preferences.QuizCollapsedFolderIds),
+            CrosswordCollapsedFolderIds = ToStoredFolderIds(preferences.CrosswordCollapsedFolderIds)
         };
         WriteDocument(document);
     }
+
+    private static List<Guid>? ToStoredFolderIds(IReadOnlyList<Guid>? ids) =>
+        ids is { Count: > 0 } ? ids.ToList() : null;
 
     private NewQuizDefaults ReadNewQuizDefaults()
     {
@@ -335,6 +342,10 @@ public sealed partial class FileAppSettingsStore :
         public bool? WindowMaximized { get; set; }
 
         public double? AttemptsNameColumnWidth { get; set; }
+
+        public List<Guid>? QuizCollapsedFolderIds { get; set; }
+
+        public List<Guid>? CrosswordCollapsedFolderIds { get; set; }
     }
 
     internal sealed class StoredNewQuizDefaults

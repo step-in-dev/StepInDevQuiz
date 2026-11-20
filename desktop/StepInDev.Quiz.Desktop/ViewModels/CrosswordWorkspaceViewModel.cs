@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -97,6 +98,12 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task OpenItemAsync(Guid itemId) => OpenCrosswordAsync(itemId);
 
     protected override void ClearOpenedItem() => SelectedDetails = null;
+
+    protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
+        preferences.CrosswordCollapsedFolderIds ?? [];
+
+    protected override UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids) =>
+        current with { CrosswordCollapsedFolderIds = ids };
 
     protected override void NotifySelectionDependentCommandsChanged()
     {

@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -235,6 +236,33 @@ public sealed class CrosswordWorkspaceViewModelTests
         Assert.That(workspace.SelectedDetails, Is.Not.Null);
         Assert.That(workspace.SelectedDetails!.Id, Is.EqualTo(second.Id));
         Assert.That(workspace.SelectedDetails.Title, Is.EqualTo("Второй"));
+    }
+
+    [Test]
+    public async Task ToggleFolder_WritesOnlyCrosswordCollapsedFolderIds()
+    {
+        var collapsedId = Guid.NewGuid();
+        var expandedId = Guid.NewGuid();
+        var quizId = Guid.NewGuid();
+        using var host = new EditorTestHost();
+        host.CrosswordFolders.Seed(new CrosswordFolderSummary(collapsedId, "Свёрнутая", DateTimeOffset.UtcNow));
+        host.CrosswordFolders.Seed(new CrosswordFolderSummary(expandedId, "Открытая", DateTimeOffset.UtcNow));
+        await host.UiPreferences.Save(UiPreferences.Empty with
+        {
+            Port = 12345,
+            QuizCollapsedFolderIds = [quizId],
+            CrosswordCollapsedFolderIds = [collapsedId]
+        });
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single(folder => folder.Id == expandedId)
+            .IsExpanded = false;
+
+        var preferences = await host.UiPreferences.Load();
+        Assert.That(preferences.CrosswordCollapsedFolderIds, Is.EquivalentTo(new[] { collapsedId, expandedId }));
+        Assert.That(preferences.QuizCollapsedFolderIds, Is.EqualTo(new[] { quizId }));
+        Assert.That(preferences.Port, Is.EqualTo(12345));
     }
 
     private static async Task WaitUntil(Func<bool> condition)

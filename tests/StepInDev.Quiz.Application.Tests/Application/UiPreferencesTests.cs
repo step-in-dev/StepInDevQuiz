@@ -155,4 +155,79 @@ public sealed class UiPreferencesTests
             normalized.AttemptsNameColumnWidth,
             Is.EqualTo(UiPreferences.DefaultAttemptsNameColumnWidth));
     }
+
+    [Test]
+    public void Empty_UsesSharedEmptyCollapsedFolderLists()
+    {
+        Assert.That(UiPreferences.Empty.QuizCollapsedFolderIds, Is.Empty);
+        Assert.That(UiPreferences.Empty.CrosswordCollapsedFolderIds, Is.Empty);
+        Assert.That(
+            UiPreferences.Empty.Normalized().QuizCollapsedFolderIds,
+            Is.SameAs(UiPreferences.Empty.QuizCollapsedFolderIds));
+        Assert.That(
+            UiPreferences.Empty.Normalized().CrosswordCollapsedFolderIds,
+            Is.SameAs(UiPreferences.Empty.CrosswordCollapsedFolderIds));
+    }
+
+    [Test]
+    public void Normalized_FolderIds_NullEmptyAndInvalidBecomeSharedEmpty()
+    {
+        var fromNull = new UiPreferences(UiPreferences.DefaultTreePaneWidth).Normalized();
+        var fromEmpty = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizCollapsedFolderIds: [],
+            CrosswordCollapsedFolderIds: []).Normalized();
+        var fromInvalid = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizCollapsedFolderIds: [Guid.Empty, Guid.Empty],
+            CrosswordCollapsedFolderIds: [Guid.Empty]).Normalized();
+
+        Assert.That(fromNull.QuizCollapsedFolderIds, Is.SameAs(fromEmpty.QuizCollapsedFolderIds));
+        Assert.That(fromNull.CrosswordCollapsedFolderIds, Is.SameAs(fromEmpty.CrosswordCollapsedFolderIds));
+        Assert.That(fromInvalid.QuizCollapsedFolderIds, Is.SameAs(fromEmpty.QuizCollapsedFolderIds));
+        Assert.That(fromInvalid.CrosswordCollapsedFolderIds, Is.SameAs(fromEmpty.CrosswordCollapsedFolderIds));
+        Assert.That(fromNull, Is.EqualTo(UiPreferences.Empty));
+        Assert.That(fromEmpty, Is.EqualTo(UiPreferences.Empty));
+        Assert.That(fromInvalid, Is.EqualTo(UiPreferences.Empty));
+    }
+
+    [Test]
+    public void Normalized_FolderIds_DropsEmptyAndDuplicatesAndKeepsOtherFields()
+    {
+        var first = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var second = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            Port: 12345,
+            StartWebServerOnLaunch: false,
+            WindowX: 40,
+            AttemptsNameColumnWidth: 260,
+            QuizCollapsedFolderIds: [Guid.Empty, first, first, second],
+            CrosswordCollapsedFolderIds: [second, Guid.Empty, second]).Normalized();
+
+        Assert.That(normalized.QuizCollapsedFolderIds, Is.EqualTo(new[] { first, second }));
+        Assert.That(normalized.CrosswordCollapsedFolderIds, Is.EqualTo(new[] { second }));
+        Assert.That(normalized.Port, Is.EqualTo(12345));
+        Assert.That(normalized.StartWebServerOnLaunch, Is.False);
+        Assert.That(normalized.WindowX, Is.EqualTo(40));
+        Assert.That(normalized.AttemptsNameColumnWidth, Is.EqualTo(260));
+    }
+
+    [Test]
+    public void Equals_FolderIds_BySequenceNotReference()
+    {
+        var id = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
+        var left = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizCollapsedFolderIds: [id],
+            CrosswordCollapsedFolderIds: [id]).Normalized();
+        var right = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizCollapsedFolderIds: [id],
+            CrosswordCollapsedFolderIds: [id]).Normalized();
+
+        Assert.That(left, Is.EqualTo(right));
+        Assert.That(left.GetHashCode(), Is.EqualTo(right.GetHashCode()));
+        Assert.That(ReferenceEquals(left.QuizCollapsedFolderIds, right.QuizCollapsedFolderIds), Is.False);
+    }
 }

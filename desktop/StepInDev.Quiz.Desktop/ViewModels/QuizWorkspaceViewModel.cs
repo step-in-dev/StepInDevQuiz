@@ -164,6 +164,12 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override void ClearOpenedItem() => SelectedEditor = null;
 
+    protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
+        preferences.QuizCollapsedFolderIds ?? [];
+
+    protected override UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids) =>
+        current with { QuizCollapsedFolderIds = ids };
+
     protected override void OnItemsDeleted(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> folderIds) =>
         DiscardEditHistories(itemIds);
 

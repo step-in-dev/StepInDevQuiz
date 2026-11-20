@@ -9,8 +9,12 @@ public sealed record UiPreferences(
     double? WindowWidth = null,
     double? WindowHeight = null,
     bool WindowMaximized = false,
-    double AttemptsNameColumnWidth = 200)
+    double AttemptsNameColumnWidth = 200,
+    IReadOnlyList<Guid>? QuizCollapsedFolderIds = null,
+    IReadOnlyList<Guid>? CrosswordCollapsedFolderIds = null)
 {
+    private static readonly IReadOnlyList<Guid> NoCollapsedFolders = [];
+
     public const double DefaultTreePaneWidth = 280;
 
     public const double MinTreePaneWidth = 200;
@@ -42,7 +46,9 @@ public sealed record UiPreferences(
     public static UiPreferences Empty { get; } = new(
         DefaultTreePaneWidth,
         DefaultPort,
-        DefaultStartWebServerOnLaunch);
+        DefaultStartWebServerOnLaunch,
+        QuizCollapsedFolderIds: NoCollapsedFolders,
+        CrosswordCollapsedFolderIds: NoCollapsedFolders);
 
     public UiPreferences Normalized()
     {
@@ -69,7 +75,46 @@ public sealed record UiPreferences(
             NormalizeSize(WindowWidth, MinWindowWidth, MaxWindowWidth),
             NormalizeSize(WindowHeight, MinWindowHeight, MaxWindowHeight),
             WindowMaximized,
-            Math.Clamp(nameWidth, MinAttemptsNameColumnWidth, MaxAttemptsNameColumnWidth));
+            Math.Clamp(nameWidth, MinAttemptsNameColumnWidth, MaxAttemptsNameColumnWidth),
+            NormalizeFolderIds(QuizCollapsedFolderIds),
+            NormalizeFolderIds(CrosswordCollapsedFolderIds));
+    }
+
+    public bool Equals(UiPreferences? other)
+    {
+        if (other is null)
+        {
+            return false;
+        }
+
+        return EqualityComparer<double>.Default.Equals(TreePaneWidth, other.TreePaneWidth)
+            && Port == other.Port
+            && StartWebServerOnLaunch == other.StartWebServerOnLaunch
+            && Nullable.Equals(WindowX, other.WindowX)
+            && Nullable.Equals(WindowY, other.WindowY)
+            && Nullable.Equals(WindowWidth, other.WindowWidth)
+            && Nullable.Equals(WindowHeight, other.WindowHeight)
+            && WindowMaximized == other.WindowMaximized
+            && EqualityComparer<double>.Default.Equals(AttemptsNameColumnWidth, other.AttemptsNameColumnWidth)
+            && FolderIdsEqual(QuizCollapsedFolderIds, other.QuizCollapsedFolderIds)
+            && FolderIdsEqual(CrosswordCollapsedFolderIds, other.CrosswordCollapsedFolderIds);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(TreePaneWidth);
+        hash.Add(Port);
+        hash.Add(StartWebServerOnLaunch);
+        hash.Add(WindowX);
+        hash.Add(WindowY);
+        hash.Add(WindowWidth);
+        hash.Add(WindowHeight);
+        hash.Add(WindowMaximized);
+        hash.Add(AttemptsNameColumnWidth);
+        AddFolderIds(ref hash, QuizCollapsedFolderIds);
+        AddFolderIds(ref hash, CrosswordCollapsedFolderIds);
+        return hash.ToHashCode();
     }
 
     private static double? NormalizeCoordinate(double? value)
@@ -102,5 +147,49 @@ public sealed record UiPreferences(
         }
 
         return Math.Clamp(number, min, max);
+    }
+
+    private static IReadOnlyList<Guid> NormalizeFolderIds(IReadOnlyList<Guid>? ids)
+    {
+        if (ids is null || ids.Count == 0)
+        {
+            return NoCollapsedFolders;
+        }
+
+        var normalized = ids.Where(id => id != Guid.Empty).Distinct().ToArray();
+        return normalized.Length == 0 ? NoCollapsedFolders : normalized;
+    }
+
+    private static bool FolderIdsEqual(IReadOnlyList<Guid>? left, IReadOnlyList<Guid>? right)
+    {
+        var leftCount = left?.Count ?? 0;
+        var rightCount = right?.Count ?? 0;
+        if (leftCount != rightCount)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < leftCount; i++)
+        {
+            if (left![i] != right![i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void AddFolderIds(ref HashCode hash, IReadOnlyList<Guid>? ids)
+    {
+        if (ids is null)
+        {
+            return;
+        }
+
+        foreach (var id in ids)
+        {
+            hash.Add(id);
+        }
     }
 }

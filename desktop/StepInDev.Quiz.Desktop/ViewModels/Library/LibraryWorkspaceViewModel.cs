@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,6 +14,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     private static readonly StringComparer TitleComparer = StringComparer.CurrentCultureIgnoreCase;
 
     private bool _suppressTreePaneWidthSave;
+    private bool _suppressCollapsedFolderSave;
+    private HashSet<Guid> _collapsedFolderIds = [];
     private readonly DebounceGate _treePaneWidthSave = new();
 
     protected LibraryWorkspaceViewModel(MainViewModel shell)
@@ -74,7 +77,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         try
         {
-            await LoadTreePaneWidthAsync();
+            await LoadWorkspacePreferencesAsync();
             await RebuildTreeAsync(selectItemId: OpenedItemId);
         }
         catch (Exception ex)
@@ -147,6 +150,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected abstract void ClearOpenedItem();
 
+    protected abstract IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences);
+
+    protected abstract UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids);
+
     protected virtual void OnItemsDeleted(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> folderIds)
     {
     }
@@ -158,18 +165,21 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         RenameFolderCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task LoadTreePaneWidthAsync()
+    private async Task LoadWorkspacePreferencesAsync()
     {
-        var preferences = await Shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load());
+        var preferences = (await Shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load()))
+            .Normalized();
         _suppressTreePaneWidthSave = true;
         try
         {
-            TreePaneWidth = preferences.Normalized().TreePaneWidth;
+            TreePaneWidth = preferences.TreePaneWidth;
         }
         finally
         {
             _suppressTreePaneWidthSave = false;
         }
+
+        _collapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
     }
 
     partial void OnTreePaneWidthChanged(double value)
@@ -632,8 +642,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             {
                 var node = new LibraryFolderNodeViewModel(folder.Id, folder.Name)
                 {
-                    IsExpanded = expanded.GetValueOrDefault(folder.Id, true)
+                    IsExpanded = expanded.TryGetValue(folder.Id, out var wasExpanded)
+                        ? wasExpanded
+                        : !_collapsedFolderIds.Contains(folder.Id)
                 };
+                node.PropertyChanged += OnFolderNodePropertyChanged;
                 return node;
             })
             .ToDictionary(folder => folder.Id);
@@ -652,6 +665,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                 .Where(item => item.FolderId is null)
                 .OrderBy(item => item, Comparer<LibraryItemNodeViewModel>.Create(CompareItemNodes)));
 
+        _suppressCollapsedFolderSave = true;
         SuppressSelectionHandler = true;
         try
         {
@@ -688,6 +702,54 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         finally
         {
             SuppressSelectionHandler = false;
+            _suppressCollapsedFolderSave = false;
+        }
+
+        await PersistCollapsedFoldersIfChangedAsync();
+    }
+
+    private void OnFolderNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(LibraryFolderNodeViewModel.IsExpanded)
+            || _suppressCollapsedFolderSave)
+        {
+            return;
+        }
+
+        _ = PersistCollapsedFoldersAsync();
+    }
+
+    private Guid[] CollectCollapsedFolderIds() =>
+        TreeRoots
+            .OfType<LibraryFolderNodeViewModel>()
+            .Where(folder => !folder.IsExpanded)
+            .Select(folder => folder.Id)
+            .ToArray();
+
+    private async Task PersistCollapsedFoldersIfChangedAsync()
+    {
+        var collapsed = CollectCollapsedFolderIds();
+        if (_collapsedFolderIds.SetEquals(collapsed))
+        {
+            return;
+        }
+
+        await PersistCollapsedFoldersAsync(collapsed);
+    }
+
+    private Task PersistCollapsedFoldersAsync() => PersistCollapsedFoldersAsync(CollectCollapsedFolderIds());
+
+    private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
+    {
+        _collapsedFolderIds = [.. collapsed];
+        try
+        {
+            await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
+                store.Update(current => WithCollapsedFolderIds(current, collapsed)));
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
         }
     }
 
