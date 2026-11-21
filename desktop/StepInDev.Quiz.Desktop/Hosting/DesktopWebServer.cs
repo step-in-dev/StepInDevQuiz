@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Logging;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting;
 
@@ -53,7 +54,11 @@ public sealed class DesktopWebServer : IAsyncDisposable
         var aborted = false;
         try
         {
-            host = QuizWebHost.Create(_args, QuizHostKind.Desktop, listenPort: port);
+            host = QuizWebHost.Create(
+                _args,
+                QuizHostKind.Desktop,
+                builder => builder.Logging.SetMinimumLevel(LogLevel.Warning),
+                listenPort: port);
             await host.StartAsync(cancellationToken).ConfigureAwait(false);
 
             lock (_gate)
