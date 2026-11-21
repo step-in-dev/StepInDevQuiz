@@ -530,7 +530,8 @@ public sealed class EditorScreenshots
             SubmittedAt: null,
             Correct: 0,
             Total: 5,
-            FocusLossCount: 2)));
+            FocusLossCount: 2,
+            ClientIpAddress: "192.168.1.20")));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Сидоров Пётр",

@@ -49,6 +49,52 @@ public sealed class QuizAttemptTests
     }
 
     [Test]
+    public void SaveProgress_StoresClientIpAddress()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
+
+        attempt.SaveProgress(
+            1,
+            2,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            focusLossCount: 1,
+            clientIpAddress: "10.0.0.8");
+
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+        Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Opened));
+    }
+
+    [Test]
+    public void SaveProgress_BlankIpLeavesExisting()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
+        attempt.SaveProgress(
+            0,
+            1,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            clientIpAddress: "10.0.0.8");
+
+        attempt.SaveProgress(
+            1,
+            1,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(2),
+            clientIpAddress: "  ");
+
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+    }
+
+    [Test]
     public void Submit_AfterSaveProgress_MarksSubmitted()
     {
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);

@@ -157,6 +157,7 @@ public sealed class QuizTakingService : IQuizTakingService
     public async Task SaveProgress(
         string code,
         QuizSubmission submission,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(submission);
@@ -187,6 +188,7 @@ public sealed class QuizTakingService : IQuizTakingService
             attemptId!.Value,
             submission,
             grade,
+            clientIpAddress,
             cancellationToken);
     }
 

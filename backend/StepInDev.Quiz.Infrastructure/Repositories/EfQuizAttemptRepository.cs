@@ -99,6 +99,7 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         string quizSnapshotJson,
         int? focusLossCount,
         DateTimeOffset progressUpdatedAt,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default)
     {
         var updated = await _db.QuizAttempts
@@ -111,7 +112,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                     .SetProperty(attempt => attempt.GradeJson, gradeJson)
                     .SetProperty(attempt => attempt.QuizSnapshotJson, quizSnapshotJson)
                     .SetProperty(attempt => attempt.FocusLossCount, focusLossCount)
-                    .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt),
+                    .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt)
+                    .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress),
                 cancellationToken);
 
         var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);

@@ -96,6 +96,7 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         string quizSnapshotJson,
         int? focusLossCount,
         DateTimeOffset progressUpdatedAt,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default)
     {
         if (BeforeUpdateProgressIfOpened is not null)
@@ -116,7 +117,8 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
             gradeJson,
             quizSnapshotJson,
             progressUpdatedAt,
-            focusLossCount);
+            focusLossCount,
+            clientIpAddress);
         return true;
     }
 }

@@ -31,5 +31,6 @@ public interface IQuizAttemptRepository
         string quizSnapshotJson,
         int? focusLossCount,
         DateTimeOffset progressUpdatedAt,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default);
 }

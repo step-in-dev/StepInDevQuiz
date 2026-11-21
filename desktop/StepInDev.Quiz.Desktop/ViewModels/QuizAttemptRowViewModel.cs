@@ -45,7 +45,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public int? FocusLossCount { get; private set; }
 
-    public string? ClientIpAddress { get; }
+    public string? ClientIpAddress { get; private set; }
 
     /// <summary>
     /// Odd rows (1-based index 2, 4, …) get a light stripe for readability.
@@ -80,8 +80,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             || Id != summary.Id
             || FullName != summary.FullName
             || OpenedAt != summary.OpenedAt
-            || SubmittedAt != summary.SubmittedAt
-            || ClientIpAddress != summary.ClientIpAddress)
+            || SubmittedAt != summary.SubmittedAt)
         {
             return false;
         }
@@ -90,7 +89,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             || Total != summary.Total
             || FocusLossCount != summary.FocusLossCount;
         var revisionChanged = ProgressUpdatedAt != summary.ProgressUpdatedAt;
-        if (!scoreChanged && !revisionChanged)
+        var ipChanged = ClientIpAddress != summary.ClientIpAddress;
+        if (!scoreChanged && !revisionChanged && !ipChanged)
         {
             return true;
         }
@@ -114,6 +114,13 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         if (revisionChanged)
         {
             ProgressUpdatedAt = summary.ProgressUpdatedAt;
+        }
+
+        if (ipChanged)
+        {
+            ClientIpAddress = summary.ClientIpAddress;
+            OnPropertyChanged(nameof(ClientIpAddress));
+            OnPropertyChanged(nameof(ClientIpText));
         }
 
         return true;

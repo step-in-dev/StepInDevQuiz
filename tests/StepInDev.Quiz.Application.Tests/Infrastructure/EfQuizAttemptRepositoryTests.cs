@@ -237,7 +237,8 @@ public sealed class EfQuizAttemptRepositoryTests
             gradeJson: ProgressGrade,
             quizSnapshotJson: SnapshotJson,
             focusLossCount: 2,
-            progressUpdatedAt);
+            progressUpdatedAt,
+            clientIpAddress: "10.0.0.8");
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);
@@ -246,6 +247,7 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(loaded.Correct, Is.EqualTo(0));
         Assert.That(loaded.Total, Is.EqualTo(1));
         Assert.That(loaded.FocusLossCount, Is.EqualTo(2));
+        Assert.That(loaded.ClientIpAddress, Is.EqualTo("10.0.0.8"));
         Assert.That(loaded.AnswersJson, Is.EqualTo(ProgressAnswers));
         Assert.That(loaded.ProgressUpdatedAt, Is.EqualTo(progressUpdatedAt));
         Assert.That(loaded.SubmittedAt, Is.Null);
@@ -254,6 +256,7 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(listed, Has.Count.EqualTo(1));
         Assert.That(listed[0].ProgressUpdatedAt, Is.EqualTo(progressUpdatedAt));
         Assert.That(listed[0].Correct, Is.EqualTo(0));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
     }
 
     [Test]

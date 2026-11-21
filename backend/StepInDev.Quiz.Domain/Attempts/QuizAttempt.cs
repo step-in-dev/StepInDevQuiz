@@ -61,7 +61,8 @@ public sealed class QuizAttempt
         string gradeJson,
         string quizSnapshotJson,
         DateTimeOffset progressUpdatedAt,
-        int? focusLossCount = null)
+        int? focusLossCount = null,
+        string? clientIpAddress = null)
     {
         if (Status != QuizAttemptStatus.Opened)
         {
@@ -91,6 +92,10 @@ public sealed class QuizAttempt
         GradeJson = gradeJson;
         QuizSnapshotJson = quizSnapshotJson;
         ProgressUpdatedAt = progressUpdatedAt;
+        if (!string.IsNullOrWhiteSpace(clientIpAddress))
+        {
+            ClientIpAddress = clientIpAddress.Trim();
+        }
     }
 
     public void Submit(
@@ -110,7 +115,8 @@ public sealed class QuizAttempt
             gradeJson,
             quizSnapshotJson,
             submittedAt,
-            focusLossCount);
+            focusLossCount,
+            clientIpAddress);
 
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = submittedAt;

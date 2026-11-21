@@ -70,10 +70,11 @@ public static class QuizEndpoints
     private static async Task<IResult> SaveProgress(
         string code,
         QuizSubmission submission,
+        HttpContext httpContext,
         IQuizTakingService taking,
         CancellationToken cancellationToken)
     {
-        await taking.SaveProgress(code, submission, cancellationToken);
+        await taking.SaveProgress(code, submission, ClientIp.From(httpContext), cancellationToken);
         return Results.NoContent();
     }
 

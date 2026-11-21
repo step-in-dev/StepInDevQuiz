@@ -1046,6 +1046,90 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task SaveProgress_PersistsClientIpAddress()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId),
+            clientIpAddress: "192.168.1.42");
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("192.168.1.42"));
+    }
+
+    [Test]
+    public async Task SaveProgress_SecondSave_UpdatesClientIpAddress()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Lyon")],
+                fixture.AttemptId),
+            clientIpAddress: "10.0.0.1");
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId),
+            clientIpAddress: "10.0.0.2");
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.2"));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task SaveProgress_MissingIp_KeepsExisting()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId),
+            clientIpAddress: "10.0.0.8");
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
+    }
+
+    [Test]
+    public async Task SaveProgress_OversizedClientIp_LeavesExisting()
+    {
+        var fixture = await CreateControlOpenText();
+        var oversized = new string('1', QuizAttemptLimits.ClientIpAddressMaxLength + 1);
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId),
+            clientIpAddress: "10.0.0.8");
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId),
+            clientIpAddress: oversized);
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
+    }
+
+    [Test]
     public async Task SaveProgress_Unanswered_PersistsZeroScore()
     {
         var fixture = await CreateControlOpenText();

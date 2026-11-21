@@ -223,6 +223,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         Guid attemptId,
         QuizSubmission submission,
         QuizGrade grade,
+        string? clientIpAddress,
         CancellationToken cancellationToken)
     {
         var answersJson = JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission);
@@ -242,6 +243,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         }
 
         var progressUpdatedAt = _timeProvider.GetUtcNow();
+        var normalizedIp = NormalizeClientIpAddress(clientIpAddress);
         attempt.SaveProgress(
             grade.Correct,
             grade.Total,
@@ -249,7 +251,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
             gradeJson,
             snapshotJson,
             progressUpdatedAt,
-            submission.FocusLossCount);
+            submission.FocusLossCount,
+            normalizedIp);
 
         var saved = await _attempts.TryUpdateProgressIfOpened(
             attempt.Id,
@@ -260,6 +263,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             attempt.QuizSnapshotJson!,
             attempt.FocusLossCount,
             progressUpdatedAt,
+            attempt.ClientIpAddress,
             cancellationToken);
         if (!saved)
         {

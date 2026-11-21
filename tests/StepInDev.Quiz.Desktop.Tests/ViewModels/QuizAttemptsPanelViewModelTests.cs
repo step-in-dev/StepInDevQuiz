@@ -181,6 +181,36 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public void TryApplyOpenedProgress_AppliesClientIpChange()
+    {
+        var id = Guid.NewGuid();
+        var opened = QuizContentFixtures.CreatedAt;
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ClientIpAddress: "10.0.0.1"));
+
+        Assert.That(
+            row.TryApplyOpenedProgress(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 1,
+                ClientIpAddress: "10.0.0.2")),
+            Is.True);
+        Assert.That(row.ClientIpAddress, Is.EqualTo("10.0.0.2"));
+        Assert.That(row.ClientIpText, Is.EqualTo("10.0.0.2"));
+    }
+
+    [Test]
     public void Matches_IncludesProgressUpdatedAt()
     {
         var id = Guid.NewGuid();
@@ -637,7 +667,13 @@ public sealed class QuizAttemptsPanelViewModelTests
             Assert.That(aliceRow.CanViewAnswers, Is.False);
             Assert.That(aliceRow.ScoreText, Is.EqualTo("—"));
 
-            var live = alice with { Correct = 1, Total = 5, FocusLossCount = 3 };
+            var live = alice with
+            {
+                Correct = 1,
+                Total = 5,
+                FocusLossCount = 3,
+                ClientIpAddress = "10.0.0.8"
+            };
             attempts.Seed(quiz.Id, live);
             var syncsBefore = panel.AttemptSyncCount;
             panel.NotifySelectedEditorChanged();
@@ -652,6 +688,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             Assert.That(updated.CanViewAnswers, Is.True);
             Assert.That(updated.StatusText, Is.EqualTo("В процессе"));
             Assert.That(updated.FocusLossText, Is.EqualTo("3"));
+            Assert.That(updated.ClientIpText, Is.EqualTo("10.0.0.8"));
         }
         finally
         {

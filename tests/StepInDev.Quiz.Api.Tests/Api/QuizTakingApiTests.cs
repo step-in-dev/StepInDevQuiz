@@ -519,7 +519,7 @@ public sealed class QuizTakingApiTests
             Assert.That(listed[0].Total, Is.EqualTo(1));
             Assert.That(listed[0].FocusLossCount, Is.EqualTo(2));
             Assert.That(listed[0].SubmittedAt, Is.Null);
-            Assert.That(listed[0].ClientIpAddress, Is.Null);
+            Assert.That(listed[0].ClientIpAddress, Is.EqualTo("127.0.0.1"));
         }
 
         var submit = await _client.PostAsJsonAsync(
