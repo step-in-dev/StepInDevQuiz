@@ -37,6 +37,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
     public async Task<CreateAttemptResponse> CreateAttempt(
         string code,
         CreateAttemptRequest request,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -53,7 +54,11 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var fullName = NormalizeFullName(request.FullName)
             ?? throw new QuizAttemptInvalidException("Укажите ФИО.");
 
-        var attempt = QuizAttempt.Open(quiz.Id, fullName, _timeProvider.GetUtcNow());
+        var attempt = QuizAttempt.Open(
+            quiz.Id,
+            fullName,
+            _timeProvider.GetUtcNow(),
+            clientIpAddress: NormalizeClientIpAddress(clientIpAddress));
         await _attempts.Add(attempt, cancellationToken);
         return new CreateAttemptResponse(attempt.Id, attempt.OpenedAt);
     }

@@ -61,6 +61,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     public Task<CreateAttemptResponse> CreateAttempt(
         string code,
         CreateAttemptRequest request,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

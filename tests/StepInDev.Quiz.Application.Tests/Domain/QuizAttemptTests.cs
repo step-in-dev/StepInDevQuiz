@@ -17,6 +17,22 @@ public sealed class QuizAttemptTests
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
 
         Assert.That(attempt.ProgressUpdatedAt, Is.Null);
+        Assert.That(attempt.ClientIpAddress, Is.Null);
+    }
+
+    [Test]
+    public void Open_StoresClientIpAddress()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            clientIpAddress: "10.0.0.8");
+
+        Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
+        Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(attempt.ProgressUpdatedAt, Is.Null);
     }
 
     [Test]

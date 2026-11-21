@@ -435,6 +435,33 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
+    public async Task CreateAttempt_PersistsClientIpBeforeProgress()
+    {
+        var seeded = await SeedArithmeticQuiz();
+        await SetQuizMode(seeded.Code, QuizMode.Control);
+
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Иван Иванов"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+
+        Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(created, Is.Not.Null);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptService>();
+        var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var quiz = await repository.GetByCode(seeded.Code);
+        var listed = await attempts.ListByQuizId(quiz!.Id);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Id, Is.EqualTo(created!.AttemptId));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("127.0.0.1"));
+        Assert.That(listed[0].Correct, Is.Null);
+    }
+
+    [Test]
     public async Task AttemptFlow_WithCollectionEnabled_PersistsSubmission()
     {
         var seeded = await SeedArithmeticQuiz();

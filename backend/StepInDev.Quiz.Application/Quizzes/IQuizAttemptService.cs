@@ -7,6 +7,7 @@ public interface IQuizAttemptService
     Task<CreateAttemptResponse> CreateAttempt(
         string code,
         CreateAttemptRequest request,
+        string? clientIpAddress = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(

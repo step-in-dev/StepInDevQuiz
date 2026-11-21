@@ -40,7 +40,8 @@ public sealed class QuizAttempt
         Guid quizId,
         string fullName,
         DateTimeOffset openedAt,
-        Guid? id = null)
+        Guid? id = null,
+        string? clientIpAddress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
 
@@ -50,7 +51,10 @@ public sealed class QuizAttempt
             QuizId = quizId,
             FullName = fullName.Trim(),
             Status = QuizAttemptStatus.Opened,
-            OpenedAt = openedAt
+            OpenedAt = openedAt,
+            ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
+                ? null
+                : clientIpAddress.Trim()
         };
     }
 

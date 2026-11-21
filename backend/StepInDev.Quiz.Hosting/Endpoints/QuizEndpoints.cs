@@ -91,10 +91,12 @@ public static class QuizEndpoints
     private static async Task<IResult> CreateAttempt(
         string code,
         CreateAttemptRequest request,
+        HttpContext httpContext,
         IQuizAttemptService attempts,
         CancellationToken cancellationToken)
     {
-        return Results.Ok(await attempts.CreateAttempt(code, request, cancellationToken));
+        return Results.Ok(
+            await attempts.CreateAttempt(code, request, ClientIp.From(httpContext), cancellationToken));
     }
 
     private static IResult Index(HttpContext httpContext, IWebHostEnvironment environment)

@@ -106,6 +106,73 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task CreateAttempt_PersistsClientIpAddress()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        await attemptService.CreateAttempt(
+            content.Code,
+            new CreateAttemptRequest("Ann"),
+            clientIpAddress: "192.168.1.42");
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("192.168.1.42"));
+        Assert.That(listed[0].Correct, Is.Null);
+    }
+
+    [Test]
+    public async Task CreateAttempt_OversizedClientIp_PersistsWithoutIp()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var oversized = new string('1', QuizAttemptLimits.ClientIpAddressMaxLength + 1);
+        await attemptService.CreateAttempt(
+            content.Code,
+            new CreateAttemptRequest("Ann"),
+            clientIpAddress: oversized);
+
+        var listed = await attemptService.ListByQuizId(quizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].ClientIpAddress, Is.Null);
+    }
+
+    [Test]
     public async Task Grade_RejectsAnswerTextOverLimit()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
