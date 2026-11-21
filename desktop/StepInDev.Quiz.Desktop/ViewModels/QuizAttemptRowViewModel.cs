@@ -147,7 +147,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public bool HasDetail => DetailText.Length > 0;
 
-    public bool CanExpand => Status == QuizAttemptStatus.Submitted;
+    public bool CanExpand => Correct is not null && Total is not null;
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }

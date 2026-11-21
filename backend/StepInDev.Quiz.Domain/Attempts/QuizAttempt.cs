@@ -52,15 +52,13 @@ public sealed class QuizAttempt
         };
     }
 
-    public void Submit(
+    public void SaveProgress(
         int correct,
         int total,
         string answersJson,
         string gradeJson,
         string quizSnapshotJson,
-        DateTimeOffset submittedAt,
-        int? focusLossCount = null,
-        string? clientIpAddress = null)
+        int? focusLossCount = null)
     {
         if (Status != QuizAttemptStatus.Opened)
         {
@@ -81,18 +79,32 @@ public sealed class QuizAttempt
             throw new ArgumentOutOfRangeException(nameof(focusLossCount));
         }
 
-        Status = QuizAttemptStatus.Submitted;
-        SubmittedAt = submittedAt;
         Correct = correct;
         Total = total;
         FocusLossCount = focusLossCount is int value
             ? Math.Min(value, MaxFocusLossCount)
             : null;
-        ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
-            ? null
-            : clientIpAddress.Trim();
         AnswersJson = answersJson;
         GradeJson = gradeJson;
         QuizSnapshotJson = quizSnapshotJson;
+    }
+
+    public void Submit(
+        int correct,
+        int total,
+        string answersJson,
+        string gradeJson,
+        string quizSnapshotJson,
+        DateTimeOffset submittedAt,
+        int? focusLossCount = null,
+        string? clientIpAddress = null)
+    {
+        SaveProgress(correct, total, answersJson, gradeJson, quizSnapshotJson, focusLossCount);
+
+        Status = QuizAttemptStatus.Submitted;
+        SubmittedAt = submittedAt;
+        ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
+            ? null
+            : clientIpAddress.Trim();
     }
 }

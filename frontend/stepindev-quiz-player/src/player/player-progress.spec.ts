@@ -1,0 +1,296 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PLAYER_TAG } from '../constants';
+import {
+  clearPlayerDom,
+  confirmAndSubmit,
+  firstSampleChoice,
+  mountEmbedded,
+  sample,
+  seedOrder,
+  waitFor,
+} from '../test/player-harness';
+import { definePlayerElement } from './player-element';
+import { createProgressSync, PROGRESS_DEBOUNCE_MS } from './progress-sync';
+
+definePlayerElement();
+
+afterEach(() => {
+  clearPlayerDom();
+  vi.useRealTimers();
+});
+
+describe('createProgressSync', () => {
+  it('debounces and coalesces to one in-flight request, then sends the latest pending', async () => {
+    vi.useFakeTimers();
+    const bodies: unknown[] = [];
+    let latest = 1;
+    let releaseFirst: (() => void) | undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let calls = 0;
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      calls += 1;
+      bodies.push(JSON.parse(String(init?.body)));
+      if (calls === 1) {
+        await firstGate;
+      }
+
+      return new Response(null, { status: 204 });
+    };
+
+    const sync = createProgressSync({
+      url: '/api/quizzes/sample/progress',
+      getBody: () => ({ n: latest }),
+      fetchImpl,
+    });
+
+    sync.schedule();
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS - 1);
+    expect(calls).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toBe(1);
+    expect(bodies[0]).toEqual({ n: 1 });
+
+    latest = 2;
+    sync.schedule();
+    latest = 3;
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    expect(calls).toBe(1);
+
+    releaseFirst?.();
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
+    expect(bodies[1]).toEqual({ n: 3 });
+  });
+
+  it('stops further posts after 409', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      return new Response(null, { status: 409 });
+    };
+
+    const sync = createProgressSync({
+      url: '/progress',
+      getBody: () => ({}),
+      fetchImpl,
+    });
+
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    await vi.waitFor(() => {
+      expect(calls).toBe(1);
+    });
+
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    await Promise.resolve();
+    expect(calls).toBe(1);
+  });
+
+  it('ignores network errors without stopping later posts', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const fetchImpl: typeof fetch = async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error('offline');
+      }
+
+      return new Response(null, { status: 204 });
+    };
+
+    const sync = createProgressSync({
+      url: '/progress',
+      getBody: () => ({}),
+      fetchImpl,
+    });
+
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    await vi.waitFor(() => {
+      expect(calls).toBe(1);
+    });
+
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
+  });
+});
+
+describe('stepindev-player progress', () => {
+  const attemptId = '11111111-1111-1111-1111-111111111111';
+
+  it('posts /progress, not /submit, after an answer change', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+    player.setAttribute('full-name', 'Иванов Иван');
+
+    const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+        if (url.endsWith('/progress')) {
+          return new Response(null, { status: 204 });
+        }
+
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const firstChoice = player.shadowRoot?.querySelector(
+        `input[value="${firstSampleChoice.id}"]`,
+      ) as HTMLInputElement;
+      firstChoice.checked = true;
+      firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+
+      await waitFor(() => posts.some((post) => post.url.endsWith('/progress')));
+      expect(posts.map((post) => post.url)).toEqual(['/api/quizzes/sample/progress']);
+      expect(posts[0]?.body.attemptId).toBe(attemptId);
+      expect(posts[0]?.body.fullName).toBe('Иванов Иван');
+      expect(typeof posts[0]?.body.focusLossCount).toBe('number');
+      expect(posts[0]?.body.focusLossCount).toBeGreaterThanOrEqual(0);
+      expect(posts[0]?.body).not.toHaveProperty('correct');
+
+      await confirmAndSubmit(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      expect(posts.map((post) => post.url)).toEqual([
+        '/api/quizzes/sample/progress',
+        '/api/quizzes/sample/submit',
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('skips progress posts for practice, embedded, and untracked mounts', async () => {
+    const originalFetch = globalThis.fetch;
+    const posts: string[] = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        posts.push(url);
+        return new Response(null, { status: 204 });
+      }
+
+      const body = url.includes('/practice') ? { ...sample, practice: true } : sample;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      seedOrder(sample);
+      const practice = document.createElement(PLAYER_TAG);
+      practice.setAttribute('src', '/api/quizzes/practice');
+      practice.setAttribute('attempt-id', attemptId);
+      document.body.append(practice);
+      await waitFor(() => practice.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+      checkFirstChoice(practice);
+
+      const untracked = document.createElement(PLAYER_TAG);
+      untracked.setAttribute('src', '/api/quizzes/sample');
+      document.body.append(untracked);
+      await waitFor(() => untracked.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+      checkFirstChoice(untracked);
+
+      seedOrder(sample);
+      const embedded = mountEmbedded(sample);
+      await waitFor(() => embedded.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+      checkFirstChoice(embedded);
+
+      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      expect(posts).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('stops further progress posts after HTTP 409', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    let posts = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') {
+        posts += 1;
+        return new Response(null, { status: 409 });
+      }
+
+      expect(String(input)).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      checkFirstChoice(player);
+      await waitFor(() => posts === 1);
+
+      const other = player.shadowRoot?.querySelector(
+        `input[value="${sample.questions[0]!.choices[0]!.id}"]`,
+      ) as HTMLInputElement;
+      other.checked = true;
+      other.dispatchEvent(new Event('change', { bubbles: true }));
+      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      expect(posts).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+function checkFirstChoice(player: HTMLElement): void {
+  const firstChoice = player.shadowRoot?.querySelector(
+    `input[value="${firstSampleChoice.id}"]`,
+  ) as HTMLInputElement;
+  firstChoice.checked = true;
+  firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}

@@ -19,6 +19,7 @@ public static class QuizEndpoints
         api.MapGet("/{code}", GetStudentDocument);
         api.MapGet("/{code}/images/{imageId}", GetImage);
         api.MapPost("/{code}/submit", Submit);
+        api.MapPost("/{code}/progress", SaveProgress);
         api.MapGet("/{code}/taking", GetTakingSettings);
         api.MapPost("/{code}/attempts", CreateAttempt);
 
@@ -64,6 +65,16 @@ public static class QuizEndpoints
         CancellationToken cancellationToken)
     {
         return Results.Ok(await taking.Grade(code, submission, ClientIp.From(httpContext), cancellationToken));
+    }
+
+    private static async Task<IResult> SaveProgress(
+        string code,
+        QuizSubmission submission,
+        IQuizTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        await taking.SaveProgress(code, submission, cancellationToken);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> GetTakingSettings(

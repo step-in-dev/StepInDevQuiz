@@ -38,6 +38,29 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(row.ScoreText, Is.EqualTo("—"));
         Assert.That(row.PercentageText, Is.EqualTo("—"));
         Assert.That(row.Percentage, Is.Null);
+        Assert.That(row.CanExpand, Is.False);
+        Assert.That(row.StatusText, Is.EqualTo("В процессе"));
+    }
+
+    [Test]
+    public void CanExpand_OpenedWithScore_ShowsLiveScore()
+    {
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            QuizContentFixtures.CreatedAt,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 5,
+            FocusLossCount: 2));
+
+        Assert.That(row.CanExpand, Is.True);
+        Assert.That(row.ScoreText, Is.EqualTo("0 из 5"));
+        Assert.That(row.PercentageText, Is.EqualTo("0%"));
+        Assert.That(row.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(row.FocusLossText, Is.EqualTo("2"));
+        Assert.That(row.SubmittedAtText, Is.EqualTo("—"));
     }
 
     [Test]
@@ -509,6 +532,67 @@ public sealed class QuizAttemptsPanelViewModelTests
             Assert.That(panel.Attempts.Single(row => row.Id == bobId), Is.SameAs(bobRow));
             Assert.That(panel.Attempts.Single(row => row.Id == aliceId), Is.Not.SameAs(aliceRow));
             Assert.That(panel.Attempts.Single(row => row.Id == aliceId).PercentageText, Is.EqualTo("75%"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task Poll_ReplacesOpenedRowWhenLiveScoreChanges()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var aliceOpened = QuizContentFixtures.CreatedAt;
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            aliceOpened,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null);
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+            var aliceRow = panel.Attempts[0];
+            Assert.That(aliceRow.CanExpand, Is.False);
+            Assert.That(aliceRow.ScoreText, Is.EqualTo("—"));
+
+            var live = alice with { Correct = 1, Total = 5, FocusLossCount = 3 };
+            attempts.Seed(quiz.Id, live);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.Attempts.Count == 1
+                && panel.Attempts[0].ScoreText == "1 из 5");
+
+            var updated = panel.Attempts[0];
+            Assert.That(updated, Is.Not.SameAs(aliceRow));
+            Assert.That(updated.Status, Is.EqualTo(QuizAttemptStatus.Opened));
+            Assert.That(updated.CanExpand, Is.True);
+            Assert.That(updated.StatusText, Is.EqualTo("В процессе"));
+            Assert.That(updated.FocusLossText, Is.EqualTo("3"));
         }
         finally
         {

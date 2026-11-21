@@ -12,6 +12,7 @@ import {
   type SessionSource,
   sessionSubmittedStorageKey,
 } from '../session-source';
+import { toSubmission } from './answers';
 import {
   answersStorageKey,
   attemptStorageKey,
@@ -23,6 +24,7 @@ import {
   resolveStartedAt,
   submittedStorageKey,
 } from './order';
+import { createProgressSync, type ProgressSync } from './progress-sync';
 import {
   type AnswerMap,
   type AnswerValue,
@@ -40,6 +42,7 @@ export class StepindevPlayerElement extends HTMLElement {
   #syncedFullName: string | null | undefined;
   #bootId = 0;
   #renderHandle: RenderPlayerHandle | null = null;
+  #progressSync: ProgressSync | null = null;
 
   constructor() {
     super();
@@ -65,6 +68,8 @@ export class StepindevPlayerElement extends HTMLElement {
   }
 
   #disposeRender(): void {
+    this.#progressSync?.dispose();
+    this.#progressSync = null;
     this.#renderHandle?.dispose();
     this.#renderHandle = null;
   }
@@ -103,13 +108,31 @@ export class StepindevPlayerElement extends HTMLElement {
       const presentation = resolvePresentation(document);
       const initialQuestionId = readStoredPosition(document);
       const src = this.getAttribute('src');
-      const submitUrl = src ? `${src.split('?')[0]!.replace(/\/$/, '')}/submit` : null;
+      const srcBase = src ? src.split('?')[0]!.replace(/\/$/, '') : null;
+      const submitUrl = srcBase ? `${srcBase}/submit` : null;
       const alreadySubmitted = document.practice === true ? false : readSubmitted(document);
       const startedAt = resolveStartedAt(document, alreadySubmitted);
+      let latestAnswers = answers;
+      this.#progressSync =
+        srcBase && attemptId && document.practice !== true && !alreadySubmitted
+          ? createProgressSync({
+              url: `${srcBase}/progress`,
+              getBody: () =>
+                toSubmission(
+                  document,
+                  latestAnswers,
+                  attemptId,
+                  fullName,
+                  this.#renderHandle?.getFocusLossCount() ?? 0,
+                ),
+            })
+          : null;
       this.#renderHandle = renderPlayer(this.#shadow, document, {
         answers,
         onAnswersChange: (next) => {
+          latestAnswers = next;
           writeStoredAnswers(storageKey, document, next);
+          this.#progressSync?.schedule();
         },
         initialQuestionId,
         onPositionChange: (questionId) => {
@@ -119,7 +142,10 @@ export class StepindevPlayerElement extends HTMLElement {
         presentation,
         attemptId,
         alreadySubmitted,
-        onSubmitted: () => writeSubmitted(document, src),
+        onSubmitted: () => {
+          this.#progressSync?.stop();
+          writeSubmitted(document, src);
+        },
         fullName,
         startedAt,
       });

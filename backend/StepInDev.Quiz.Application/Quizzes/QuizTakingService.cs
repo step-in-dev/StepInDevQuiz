@@ -154,6 +154,42 @@ public sealed class QuizTakingService : IQuizTakingService
         return grade;
     }
 
+    public async Task SaveProgress(
+        string code,
+        QuizSubmission submission,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(submission);
+
+        submission = NormalizeAnswerTexts(submission);
+        EnsureSubmissionShape(submission);
+
+        var quiz = await LoadQuiz(code, cancellationToken);
+        EnsureReady(quiz);
+
+        var settings = QuizAttemptService.ResolveSettings(quiz);
+        var attemptId = submission.AttemptId;
+        var hasAttempt = attemptId is Guid id && id != Guid.Empty;
+
+        if (!hasAttempt)
+        {
+            throw new QuizAttemptInvalidException("Нужна попытка с ФИО.");
+        }
+
+        if (!settings.CollectStudentInfo)
+        {
+            throw new QuizAttemptInvalidException("Сбор сведений об ученике для этого теста выключен.");
+        }
+
+        var grade = GradeQuiz(quiz, submission);
+        await _attempts.SaveProgress(
+            quiz,
+            attemptId!.Value,
+            submission,
+            grade,
+            cancellationToken);
+    }
+
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
         var normalized = QuizCode.TryNormalize(code)

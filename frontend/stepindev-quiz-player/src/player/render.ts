@@ -37,6 +37,7 @@ export interface RenderPlayerOptions {
 
 export interface RenderPlayerHandle {
   dispose: () => void;
+  getFocusLossCount: () => number;
 }
 
 export function renderPlayer(
@@ -637,6 +638,7 @@ export function renderPlayer(
       root.ownerDocument.removeEventListener('keydown', onConfirmKeydown);
       focusLoss?.dispose();
     },
+    getFocusLossCount: () => focusLoss?.getCount() ?? 0,
   };
 }
 

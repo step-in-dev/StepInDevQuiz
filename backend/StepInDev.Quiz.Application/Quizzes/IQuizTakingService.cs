@@ -19,4 +19,9 @@ public interface IQuizTakingService
         QuizSubmission submission,
         string? clientIpAddress = null,
         CancellationToken cancellationToken = default);
+
+    Task SaveProgress(
+        string code,
+        QuizSubmission submission,
+        CancellationToken cancellationToken = default);
 }

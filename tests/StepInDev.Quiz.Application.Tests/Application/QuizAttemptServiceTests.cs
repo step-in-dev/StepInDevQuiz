@@ -1013,4 +1013,228 @@ public sealed class QuizAttemptServiceTests
         Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(listed[0].Correct, Is.EqualTo(1));
     }
+
+    [Test]
+    public async Task SaveProgress_PersistsTrimmedAnswersSnapshotScoreAndFocusLoss()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "  Paris  ")],
+                fixture.AttemptId,
+                FocusLossCount: 4));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].SubmittedAt, Is.Null);
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+        Assert.That(listed[0].Total, Is.EqualTo(1));
+        Assert.That(listed[0].FocusLossCount, Is.EqualTo(4));
+        Assert.That(listed[0].ClientIpAddress, Is.Null);
+
+        var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Contain("\"text\":\"Paris\""));
+        Assert.That(detail.AnswersJson, Does.Not.Contain("  Paris  "));
+        Assert.That(detail.AnswersJson, Does.Contain("\"focusLossCount\":4"));
+        Assert.That(detail.GradeJson, Does.Contain("\"correct\":1"));
+        Assert.That(detail.QuizSnapshotJson, Does.Contain("Open"));
+        Assert.That(detail.QuizSnapshotJson, Does.Contain(fixture.QuestionId.ToString()));
+    }
+
+    [Test]
+    public async Task SaveProgress_Unanswered_PersistsZeroScore()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission([], fixture.AttemptId));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].Correct, Is.EqualTo(0));
+        Assert.That(listed[0].Total, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task SaveProgress_SecondSave_UpdatesAnswersAndScore()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Lyon")],
+                fixture.AttemptId,
+                FocusLossCount: 1));
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                FocusLossCount: 2));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+        Assert.That(listed[0].FocusLossCount, Is.EqualTo(2));
+
+        var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Contain("\"text\":\"Paris\""));
+        Assert.That(detail.AnswersJson, Does.Not.Contain("Lyon"));
+    }
+
+    [Test]
+    public async Task SaveProgress_AfterSubmit_ThrowsConflict()
+    {
+        var fixture = await CreateControlOpenText();
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+            fixture.AttemptId);
+
+        await fixture.Taking.Grade(fixture.Code, submission);
+
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
+            fixture.Taking.SaveProgress(fixture.Code, submission));
+    }
+
+    [Test]
+    public async Task SaveProgress_MissingAttempt_ThrowsInvalid()
+    {
+        var fixture = await CreateControlOpenText();
+        await fixture.Attempts.DeleteAttempt(fixture.AttemptId);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            fixture.Taking.SaveProgress(
+                fixture.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                    fixture.AttemptId,
+                    "Ann")));
+
+        Assert.That(ex!.Message, Is.EqualTo("Попытка не найдена."));
+        Assert.That(await fixture.Attempts.ListByQuizId(fixture.QuizId), Is.Empty);
+    }
+
+    [Test]
+    public async Task SaveProgress_WithoutAttemptId_ThrowsInvalid()
+    {
+        var fixture = await CreateControlOpenText();
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            fixture.Taking.SaveProgress(
+                fixture.Code,
+                new QuizSubmission([new SubmittedAnswer(fixture.QuestionId, null, "Paris")])));
+
+        Assert.That(ex!.Message, Is.EqualTo("Нужна попытка с ФИО."));
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(listed[0].Correct, Is.Null);
+    }
+
+    [Test]
+    public async Task SaveProgress_PracticeMode_ThrowsInvalid()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Practice",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ],
+            Mode: QuizMode.Practice));
+
+        var content = await quizService.GetById(quizId);
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.SaveProgress(
+                content.Code,
+                new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")])));
+
+        Assert.That(ex!.Message, Is.EqualTo("Нужна попытка с ФИО."));
+        Assert.That(await attempts.ListByQuizId(quizId), Is.Empty);
+    }
+
+    [Test]
+    public async Task Grade_AfterSaveProgress_SubmitsAttempt()
+    {
+        var fixture = await CreateControlOpenText();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                FocusLossCount: 2));
+
+        var grade = await fixture.Taking.Grade(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                FocusLossCount: 2),
+            clientIpAddress: "10.0.0.8");
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+        Assert.That(listed[0].FocusLossCount, Is.EqualTo(2));
+        Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
+        Assert.That(listed[0].SubmittedAt, Is.Not.Null);
+    }
+
+    private static async Task<ProgressFixture> CreateControlOpenText()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+
+        var content = await quizService.GetById(quizId);
+        var created = await attemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        return new ProgressFixture(
+            taking,
+            attemptService,
+            content.Code,
+            quizId,
+            questionId,
+            created.AttemptId);
+    }
+
+    private sealed record ProgressFixture(
+        QuizTakingService Taking,
+        QuizAttemptService Attempts,
+        string Code,
+        Guid QuizId,
+        Guid QuestionId,
+        Guid AttemptId);
 }

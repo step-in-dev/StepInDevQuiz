@@ -217,6 +217,39 @@ public sealed class QuizAttemptService : IQuizAttemptService
         await _attempts.Add(recreated, cancellationToken);
     }
 
+    internal async Task SaveProgress(
+        QuizAggregate quiz,
+        Guid attemptId,
+        QuizSubmission submission,
+        QuizGrade grade,
+        CancellationToken cancellationToken)
+    {
+        var answersJson = JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission);
+        var gradeJson = JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade);
+        var snapshotJson = JsonSerializer.Serialize(
+            QuizSnapshotBuilder.FromQuiz(quiz),
+            QuizSnapshotJsonContext.Default.QuizSnapshot);
+
+        var attempt = await _attempts.GetById(attemptId, cancellationToken)
+            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+
+        EnsureAttemptBelongsToQuiz(quiz, attempt);
+
+        if (attempt.Status == QuizAttemptStatus.Submitted)
+        {
+            throw new QuizAttemptConflictException();
+        }
+
+        attempt.SaveProgress(
+            grade.Correct,
+            grade.Total,
+            answersJson,
+            gradeJson,
+            snapshotJson,
+            submission.FocusLossCount);
+        await _attempts.SaveChanges(cancellationToken);
+    }
+
     internal static string? NormalizeFullName(string? fullName)
     {
         var trimmed = (fullName ?? string.Empty).Trim();
