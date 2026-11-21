@@ -895,6 +895,126 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task SubmittedAnswers_DeleteWhileOpen_ShowsDeletedBanner()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var aliceOpened = QuizContentFixtures.CreatedAt;
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Submitted,
+            aliceOpened,
+            aliceOpened.AddMinutes(5),
+            Correct: 1,
+            Total: 1,
+            ProgressUpdatedAt: aliceOpened.AddMinutes(5));
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        var (answersJson, gradeJson, snapshotJson) = CreateDetailJson(questionId);
+        attempts.SeedDetail(
+            aliceId,
+            new QuizAttemptDetail(aliceId, answersJson, gradeJson, snapshotJson));
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            var window = panel.OpenAnswersViewModel;
+            Assert.That(window, Is.Not.Null);
+            Assert.That(window!.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+
+            attempts.Seed(quiz.Id);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.OpenAnswersViewModel is { IsDeleted: true });
+
+            Assert.That(window.StaleMessage, Is.EqualTo("Результат удалён."));
+            Assert.That(window.CanRefresh, Is.False);
+            Assert.That(window.RefreshCommand.CanExecute(null), Is.False);
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Paris"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task OpenAnswers_ShowsLoadingWindowBeforeGetDetailReturns()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        SeedOpenedDetail(attempts, alice.Id);
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            var shown = 0;
+            panel.ShowAnswers = vm =>
+            {
+                shown++;
+                Assert.That(vm.ShowLoading, Is.True);
+                Assert.That(vm.Items, Is.Empty);
+            };
+            panel.ActivateAnswers = () => { };
+            panel.CloseAnswers = () => { };
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            attempts.DetailDelay = gate.Task;
+            var openTask = panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            await WaitForAsync(() => shown == 1 && panel.OpenAnswersViewModel is { ShowLoading: true });
+
+            gate.TrySetResult();
+            await openTask;
+
+            Assert.That(shown, Is.EqualTo(1));
+            Assert.That(panel.OpenAnswersViewModel!.ShowLoading, Is.False);
+            Assert.That(panel.OpenAnswersViewModel.Items, Has.Count.EqualTo(1));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchingQuiz_ClosesAnswersWindow()
     {
         var quizA = QuizContentFixtures.EmptyQuiz("A");
@@ -1051,7 +1171,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task OpenAnswers_CloseDuringInFlightOpen_DoesNotShowWindow()
+    public async Task OpenAnswers_CloseDuringInFlightOpen_DoesNotReshowAfterLoad()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = ScoredOpened("Alice");
@@ -1084,13 +1204,15 @@ public sealed class QuizAttemptsPanelViewModelTests
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             attempts.DetailDelay = gate.Task;
             var openTask = panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
-            await WaitForAsync(() => attempts.DetailCallCount >= 1);
+            await WaitForAsync(() =>
+                attempts.DetailCallCount >= 1
+                && panel.OpenAnswersViewModel is { ShowLoading: true });
 
             panel.NotifyAnswersWindowClosed();
             gate.TrySetResult();
             await openTask;
 
-            Assert.That(shown, Is.EqualTo(0));
+            Assert.That(shown, Is.EqualTo(1));
             Assert.That(panel.OpenAnswersViewModel, Is.Null);
         }
         finally
@@ -1807,6 +1929,53 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].Verdict, Is.EqualTo("верно"));
         Assert.That(items[0].AnswerText, Does.Contain(answerLeft));
         Assert.That(items[0].AnswerText, Does.Contain(answerRight));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_MatchingShowsChosenMeaningsNotCanonicalPairs()
+    {
+        var questionId = Guid.NewGuid();
+        var photosynthesisId = Guid.NewGuid();
+        var respirationId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Соотнесите термины",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(
+                            photosynthesisId,
+                            "photosynthesis",
+                            false,
+                            "plants make food from light"),
+                        new QuizSnapshotChoice(
+                            respirationId,
+                            "respiration",
+                            false,
+                            "cells release energy")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [respirationId, photosynthesisId], null)]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].AnswerText, Does.Contain("photosynthesis → cells release energy"));
+        Assert.That(items[0].AnswerText, Does.Contain("respiration → plants make food from light"));
+        Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis → plants make food from light"));
+        Assert.That(items[0].AnswerText, Does.Not.Contain("respiration → cells release energy"));
     }
 
     private static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)

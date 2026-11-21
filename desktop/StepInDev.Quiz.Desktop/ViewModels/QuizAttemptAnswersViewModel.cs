@@ -101,6 +101,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     {
         IsLoading = true;
         ErrorText = string.Empty;
+        var pendingAtStart = _pendingSummary;
         try
         {
             var detail = await _loadDetail(AttemptId, _cancellationToken);
@@ -109,14 +110,41 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             if (items.Count == 0)
             {
                 ErrorText = "Не удалось загрузить ответы.";
+                return;
             }
-            else
+
+            if (IsDeleted)
             {
-                ClearStale();
-                if (Status == QuizAttemptStatus.Submitted)
+                return;
+            }
+
+            if (_pendingSummary != pendingAtStart)
+            {
+                if (pendingAtStart is not null)
                 {
-                    _frozen = true;
+                    ApplySnapshotMeta(
+                        pendingAtStart.Status,
+                        pendingAtStart.Correct,
+                        pendingAtStart.Total,
+                        pendingAtStart.ProgressUpdatedAt);
                 }
+
+                return;
+            }
+
+            if (pendingAtStart is not null)
+            {
+                ApplySnapshotMeta(
+                    pendingAtStart.Status,
+                    pendingAtStart.Correct,
+                    pendingAtStart.Total,
+                    pendingAtStart.ProgressUpdatedAt);
+            }
+
+            ClearStale();
+            if (Status == QuizAttemptStatus.Submitted)
+            {
+                _frozen = true;
             }
         }
         catch (OperationCanceledException)
@@ -135,37 +163,33 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     internal void NotifyListRevision(QuizAttemptSummary? summary)
     {
-        if (_frozen || IsDeleted)
+        if (summary is null)
         {
+            MarkDeleted();
             return;
         }
 
-        if (summary is null)
+        if (IsDeleted)
         {
-            IsDeleted = true;
-            IsStale = true;
-            StaleMessage = "Результат удалён.";
-            CanRefresh = false;
-            RefreshCommand.NotifyCanExecuteChanged();
+            RecoverFromDeleted(summary);
+            return;
+        }
+
+        if (_frozen)
+        {
             return;
         }
 
         if (summary.Status == QuizAttemptStatus.Submitted && Status != QuizAttemptStatus.Submitted)
         {
-            _pendingSummary = summary;
-            IsStale = true;
-            StaleMessage = "Попытка отправлена.";
-            CanRefresh = true;
+            MarkPending(summary, "Попытка отправлена.");
             return;
         }
 
         if (summary.Status == QuizAttemptStatus.Opened
             && IsNewer(summary.ProgressUpdatedAt, ProgressUpdatedAt))
         {
-            _pendingSummary = summary;
-            IsStale = true;
-            StaleMessage = "Ученик обновил ответы.";
-            CanRefresh = true;
+            MarkPending(summary, "Ученик обновил ответы.");
         }
     }
 
@@ -177,16 +201,6 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         if (!CanExecuteRefresh())
         {
             return;
-        }
-
-        if (_pendingSummary is { } pending)
-        {
-            ApplySnapshotMeta(
-                pending.Status,
-                pending.Correct,
-                pending.Total,
-                pending.ProgressUpdatedAt);
-            _pendingSummary = null;
         }
 
         try
@@ -214,6 +228,35 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         SnapshotTimeText = progressUpdatedAt is DateTimeOffset stamp
             ? $"Снимок: {stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}"
             : "—";
+    }
+
+    private void MarkDeleted()
+    {
+        IsDeleted = true;
+        IsStale = true;
+        StaleMessage = "Результат удалён.";
+        CanRefresh = false;
+        _pendingSummary = null;
+        RefreshCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RecoverFromDeleted(QuizAttemptSummary summary)
+    {
+        IsDeleted = false;
+        _frozen = false;
+        var message = summary.Status == QuizAttemptStatus.Submitted
+            ? "Попытка отправлена."
+            : "Ученик обновил ответы.";
+        MarkPending(summary, message);
+    }
+
+    private void MarkPending(QuizAttemptSummary summary, string message)
+    {
+        _pendingSummary = summary;
+        IsStale = true;
+        StaleMessage = message;
+        CanRefresh = true;
+        RefreshCommand.NotifyCanExecuteChanged();
     }
 
     private void ClearStale()

@@ -90,19 +90,48 @@ internal static class AttemptAnswersReview
             return "—";
         }
 
+        if (question.Type == QuestionType.Matching)
+        {
+            return FormatMatchingAnswer(question, answer.ChoiceIds);
+        }
+
         var byId = question.Choices.ToDictionary(choice => choice.Id);
         var parts = new List<string>();
         foreach (var choiceId in answer.ChoiceIds)
         {
             if (byId.TryGetValue(choiceId, out var choice))
             {
-                parts.Add(string.IsNullOrWhiteSpace(choice.Match)
-                    ? choice.Text
-                    : $"{choice.Text} → {choice.Match}");
+                parts.Add(choice.Text);
             }
             else
             {
                 parts.Add(choiceId.ToString());
+            }
+        }
+
+        return parts.Count == 0
+            ? "—"
+            : string.Join(Environment.NewLine, parts);
+    }
+
+    private static string FormatMatchingAnswer(
+        QuizSnapshotQuestion question,
+        IReadOnlyList<Guid> submittedIds)
+    {
+        var byId = question.Choices.ToDictionary(choice => choice.Id);
+        var parts = new List<string>(question.Choices.Count);
+        var count = Math.Min(question.Choices.Count, submittedIds.Count);
+        for (var i = 0; i < count; i++)
+        {
+            var term = question.Choices[i].Text;
+            if (byId.TryGetValue(submittedIds[i], out var meaning)
+                && !string.IsNullOrWhiteSpace(meaning.Match))
+            {
+                parts.Add($"{term} → {meaning.Match}");
+            }
+            else
+            {
+                parts.Add($"{term} → {submittedIds[i]}");
             }
         }
 

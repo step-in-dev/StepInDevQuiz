@@ -187,6 +187,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             _answersLoadCts = loadCts;
             _loadingAttemptId = row.Id;
             viewModel = new QuizAttemptAnswersViewModel(row, LoadAttemptDetailAsync, loadCts.Token);
+            if (_openAnswers is null || _openAnswers.HasError)
+            {
+                viewModel.IsLoading = true;
+                _openAnswers = viewModel;
+                ShowAnswers(viewModel);
+            }
         }
 
         try
@@ -209,6 +215,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             _answersSnapshotCts = _answersLoadCts;
             _answersLoadCts = null;
             _loadingAttemptId = null;
+            if (ReferenceEquals(_openAnswers, viewModel))
+            {
+                return;
+            }
+
             _openAnswers = viewModel;
             ShowAnswers(viewModel);
         }
