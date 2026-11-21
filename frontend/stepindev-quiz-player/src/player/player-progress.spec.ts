@@ -94,6 +94,40 @@ describe('createProgressSync', () => {
     expect(calls).toBe(1);
   });
 
+  it('aborts an in-flight request on stop', async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetchImpl: typeof fetch = async (_input, init) => {
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+      });
+      await gate;
+      if (init?.signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      return new Response(null, { status: 204 });
+    };
+
+    const sync = createProgressSync({
+      url: '/progress',
+      getBody: () => ({}),
+      fetchImpl,
+    });
+
+    sync.schedule();
+    await vi.advanceTimersByTimeAsync(PROGRESS_DEBOUNCE_MS);
+    await Promise.resolve();
+    sync.stop();
+    expect(aborted).toBe(true);
+    release?.();
+    await Promise.resolve();
+  });
+
   it('ignores network errors without stopping later posts', async () => {
     vi.useFakeTimers();
     let calls = 0;
@@ -235,6 +269,57 @@ describe('stepindev-player progress', () => {
 
       await delay(PROGRESS_DEBOUNCE_MS + 50);
       expect(posts).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('does not post /progress after Закончить тест', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    const posts: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        posts.push(url);
+        if (url.endsWith('/progress')) {
+          return new Response(null, { status: 204 });
+        }
+
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+      checkFirstChoice(player);
+      await confirmAndSubmit(player);
+      await waitFor(
+        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+      );
+      await delay(PROGRESS_DEBOUNCE_MS + 50);
+      expect(posts.filter((url) => url.endsWith('/progress'))).toEqual([]);
+      expect(posts).toEqual(['/api/quizzes/sample/submit']);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -540,7 +540,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task Poll_ReplacesOpenedRowWhenLiveScoreChanges()
+    public async Task Poll_UpdatesOpenedRowWhenLiveScoreChanges()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var aliceId = Guid.NewGuid();
@@ -588,11 +588,94 @@ public sealed class QuizAttemptsPanelViewModelTests
                 && panel.Attempts[0].ScoreText == "1 из 5");
 
             var updated = panel.Attempts[0];
-            Assert.That(updated, Is.Not.SameAs(aliceRow));
+            Assert.That(updated, Is.SameAs(aliceRow));
             Assert.That(updated.Status, Is.EqualTo(QuizAttemptStatus.Opened));
             Assert.That(updated.CanExpand, Is.True);
             Assert.That(updated.StatusText, Is.EqualTo("В процессе"));
             Assert.That(updated.FocusLossText, Is.EqualTo("3"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task Poll_ExpandedOpenedRow_KeepsDetailWithoutLoadingFlash()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var aliceOpened = QuizContentFixtures.CreatedAt;
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            aliceOpened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1);
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        var (firstAnswers, firstGrade, snapshotJson) = CreateDetailJson(questionId);
+        attempts.SeedDetail(
+            aliceId,
+            new QuizAttemptDetail(aliceId, firstAnswers, firstGrade, snapshotJson));
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            var aliceRow = panel.Attempts[0];
+            aliceRow.IsExpanded = true;
+            await WaitForAsync(() => aliceRow.DetailText.Contains("Paris", StringComparison.Ordinal));
+
+            var sawLoading = false;
+            aliceRow.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(QuizAttemptRowViewModel.DetailText)
+                    && aliceRow.DetailText == "Загрузка…")
+                {
+                    sawLoading = true;
+                }
+            };
+
+            var liveSubmission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Lyon")]);
+            var liveGrade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+            attempts.SeedDetail(
+                aliceId,
+                new QuizAttemptDetail(
+                    aliceId,
+                    JsonSerializer.Serialize(liveSubmission, QuizSnapshotJsonContext.Default.QuizSubmission),
+                    JsonSerializer.Serialize(liveGrade, QuizSnapshotJsonContext.Default.QuizGrade),
+                    snapshotJson));
+            attempts.Seed(quiz.Id, alice with { Correct = 0, Total = 1, FocusLossCount = 4 });
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.Attempts[0].FocusLossText == "4"
+                && panel.Attempts[0].DetailText.Contains("Lyon", StringComparison.Ordinal));
+
+            Assert.That(panel.Attempts[0], Is.SameAs(aliceRow));
+            Assert.That(aliceRow.IsExpanded, Is.True);
+            Assert.That(sawLoading, Is.False);
+            Assert.That(aliceRow.DetailText, Does.Not.Contain("Загрузка"));
         }
         finally
         {

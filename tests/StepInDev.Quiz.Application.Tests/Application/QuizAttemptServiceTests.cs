@@ -1137,6 +1137,78 @@ public sealed class QuizAttemptServiceTests
     }
 
     [Test]
+    public async Task SaveProgress_ForeignAttempt_ThrowsInvalid()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
+
+        var firstQuestion = Guid.NewGuid();
+        var firstId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            firstId,
+            "First",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(firstQuestion, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+        var first = await quizService.GetById(firstId);
+        var created = await attemptService.CreateAttempt(first.Code, new CreateAttemptRequest("Ann"));
+
+        var secondQuestion = Guid.NewGuid();
+        var secondId = await quizService.Create();
+        var secondExisting = await quizService.GetById(secondId);
+        await quizService.Save(new QuizContent(
+            secondId,
+            "Second",
+            secondExisting.Code,
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(secondQuestion, "Capital?", QuestionType.OpenText, "Paris", [])
+            ]));
+        var second = await quizService.GetById(secondId);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.SaveProgress(
+                second.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(secondQuestion, null, "Paris")],
+                    created.AttemptId)));
+
+        Assert.That(ex!.Message, Is.EqualTo("Попытка относится к другому тесту."));
+    }
+
+    [Test]
+    public async Task SaveProgress_WhenSubmittedBetweenGetAndPersist_ThrowsConflict()
+    {
+        var fixture = await CreateControlOpenText();
+        var progress = new QuizSubmission(
+            [new SubmittedAnswer(fixture.QuestionId, null, "Lyon")],
+            fixture.AttemptId);
+        var submit = new QuizSubmission(
+            [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+            fixture.AttemptId);
+
+        fixture.Store.BeforeUpdateProgressIfOpened = () => fixture.Taking.Grade(fixture.Code, submit);
+
+        Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
+            fixture.Taking.SaveProgress(fixture.Code, progress));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+        var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Contain("\"text\":\"Paris\""));
+        Assert.That(detail.AnswersJson, Does.Not.Contain("Lyon"));
+    }
+
+    [Test]
     public async Task SaveProgress_PracticeMode_ThrowsInvalid()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
@@ -1166,6 +1238,40 @@ public sealed class QuizAttemptServiceTests
                 new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")])));
 
         Assert.That(ex!.Message, Is.EqualTo("Нужна попытка с ФИО."));
+        Assert.That(await attempts.ListByQuizId(quizId), Is.Empty);
+    }
+
+    [Test]
+    public async Task SaveProgress_PracticeModeWithAttemptId_ThrowsInvalid()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var quizService = new QuizService(quizzes, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
+        var taking = new QuizTakingService(quizzes, new FakeQuizImageRepository(), new QuizAttemptService(quizzes, attempts, time));
+
+        var questionId = Guid.NewGuid();
+        var quizId = await quizService.Create();
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Practice",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])
+            ],
+            Mode: QuizMode.Practice));
+
+        var content = await quizService.GetById(quizId);
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            taking.SaveProgress(
+                content.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(questionId, null, "Paris")],
+                    Guid.NewGuid())));
+
+        Assert.That(ex!.Message, Is.EqualTo("Сбор сведений об ученике для этого теста выключен."));
         Assert.That(await attempts.ListByQuizId(quizId), Is.Empty);
     }
 
@@ -1224,6 +1330,7 @@ public sealed class QuizAttemptServiceTests
         return new ProgressFixture(
             taking,
             attemptService,
+            attempts,
             content.Code,
             quizId,
             questionId,
@@ -1233,6 +1340,7 @@ public sealed class QuizAttemptServiceTests
     private sealed record ProgressFixture(
         QuizTakingService Taking,
         QuizAttemptService Attempts,
+        FakeQuizAttemptRepository Store,
         string Code,
         Guid QuizId,
         Guid QuestionId,

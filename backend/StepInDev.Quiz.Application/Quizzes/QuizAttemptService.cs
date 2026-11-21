@@ -247,7 +247,20 @@ public sealed class QuizAttemptService : IQuizAttemptService
             gradeJson,
             snapshotJson,
             submission.FocusLossCount);
-        await _attempts.SaveChanges(cancellationToken);
+
+        var saved = await _attempts.TryUpdateProgressIfOpened(
+            attempt.Id,
+            attempt.Correct!.Value,
+            attempt.Total!.Value,
+            attempt.AnswersJson!,
+            attempt.GradeJson!,
+            attempt.QuizSnapshotJson!,
+            attempt.FocusLossCount,
+            cancellationToken);
+        if (!saved)
+        {
+            throw new QuizAttemptConflictException();
+        }
     }
 
     internal static string? NormalizeFullName(string? fullName)

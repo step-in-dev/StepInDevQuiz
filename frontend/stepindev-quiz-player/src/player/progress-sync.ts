@@ -20,8 +20,9 @@ export function createProgressSync(options: {
   let inFlight = false;
   let pending = false;
   let stopped = false;
+  let abort: AbortController | null = null;
 
-  const post = async (): Promise<ProgressPostResult> => {
+  const post = async (signal: AbortSignal): Promise<ProgressPostResult> => {
     try {
       const response = await fetchImpl(options.url, {
         method: 'POST',
@@ -31,6 +32,7 @@ export function createProgressSync(options: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(options.getBody()),
+        signal,
       });
       if (response.status === 409) {
         return 'conflict';
@@ -53,11 +55,16 @@ export function createProgressSync(options: {
 
     inFlight = true;
     pending = false;
+    abort = new AbortController();
+    const signal = abort.signal;
     let result: ProgressPostResult = 'error';
     try {
-      result = await post();
+      result = await post(signal);
     } finally {
       inFlight = false;
+      if (abort?.signal === signal) {
+        abort = null;
+      }
     }
 
     if (stopped) {
@@ -101,6 +108,9 @@ export function createProgressSync(options: {
       clearTimeout(timer);
       timer = null;
     }
+
+    abort?.abort();
+    abort = null;
   };
 
   return { schedule, stop, dispose: stop };

@@ -142,6 +142,12 @@ export class StepindevPlayerElement extends HTMLElement {
         presentation,
         attemptId,
         alreadySubmitted,
+        onBeforeSubmit: () => {
+          this.#progressSync?.stop();
+        },
+        onFocusLoss: () => {
+          this.#progressSync?.schedule();
+        },
         onSubmitted: () => {
           this.#progressSync?.stop();
           writeSubmitted(document, src);

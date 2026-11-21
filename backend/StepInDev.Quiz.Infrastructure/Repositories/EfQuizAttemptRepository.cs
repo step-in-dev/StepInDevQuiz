@@ -88,4 +88,35 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
     {
         return _db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<bool> TryUpdateProgressIfOpened(
+        Guid id,
+        int correct,
+        int total,
+        string answersJson,
+        string gradeJson,
+        string quizSnapshotJson,
+        int? focusLossCount,
+        CancellationToken cancellationToken = default)
+    {
+        var updated = await _db.QuizAttempts
+            .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(attempt => attempt.Correct, correct)
+                    .SetProperty(attempt => attempt.Total, total)
+                    .SetProperty(attempt => attempt.AnswersJson, answersJson)
+                    .SetProperty(attempt => attempt.GradeJson, gradeJson)
+                    .SetProperty(attempt => attempt.QuizSnapshotJson, quizSnapshotJson)
+                    .SetProperty(attempt => attempt.FocusLossCount, focusLossCount),
+                cancellationToken);
+
+        var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);
+        if (tracked is not null)
+        {
+            _db.Entry(tracked).State = EntityState.Detached;
+        }
+
+        return updated > 0;
+    }
 }

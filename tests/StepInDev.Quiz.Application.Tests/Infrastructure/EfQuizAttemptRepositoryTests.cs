@@ -203,4 +203,114 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(await repository.ListByQuizId(quizA.Id), Is.Empty);
         Assert.That(await repository.ListByQuizId(quizB.Id), Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public async Task TryUpdateProgressIfOpened_WritesWhileOpened()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+
+        var attempt = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
+        db.QuizAttempts.Add(attempt);
+        await db.SaveChangesAsync();
+
+        var repository = new EfQuizAttemptRepository(db);
+        var saved = await repository.TryUpdateProgressIfOpened(
+            attempt.Id,
+            correct: 0,
+            total: 1,
+            answersJson: ProgressAnswers,
+            gradeJson: ProgressGrade,
+            quizSnapshotJson: SnapshotJson,
+            focusLossCount: 2);
+
+        Assert.That(saved, Is.True);
+        var loaded = await repository.GetById(attempt.Id);
+        Assert.That(loaded, Is.Not.Null);
+        Assert.That(loaded!.Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(loaded.Correct, Is.EqualTo(0));
+        Assert.That(loaded.Total, Is.EqualTo(1));
+        Assert.That(loaded.FocusLossCount, Is.EqualTo(2));
+        Assert.That(loaded.AnswersJson, Is.EqualTo(ProgressAnswers));
+        Assert.That(loaded.SubmittedAt, Is.Null);
+    }
+
+    [Test]
+    public async Task TryUpdateProgressIfOpened_AfterSubmitOnAnotherContext_ReturnsFalse()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        Guid attemptId;
+        await using (var setup = new SqliteQuizDbContext(options))
+        {
+            await setup.Database.EnsureCreatedAsync();
+            var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+            var quiz = QuizAggregate.Create(time);
+            setup.Quizzes.Add(quiz);
+            await setup.SaveChangesAsync();
+
+            var attempt = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
+            setup.QuizAttempts.Add(attempt);
+            await setup.SaveChangesAsync();
+            attemptId = attempt.Id;
+        }
+
+        await using (var submitDb = new SqliteQuizDbContext(options))
+        {
+            var submitRepo = new EfQuizAttemptRepository(submitDb);
+            var loaded = await submitRepo.GetById(attemptId);
+            Assert.That(loaded, Is.Not.Null);
+            loaded!.Submit(
+                correct: 1,
+                total: 1,
+                answersJson: SubmitAnswers,
+                gradeJson: SubmitGrade,
+                quizSnapshotJson: SnapshotJson,
+                submittedAt: DateTimeOffset.UtcNow);
+            await submitRepo.SaveChanges();
+        }
+
+        await using var progressDb = new SqliteQuizDbContext(options);
+        var progressRepo = new EfQuizAttemptRepository(progressDb);
+        var saved = await progressRepo.TryUpdateProgressIfOpened(
+            attemptId,
+            correct: 0,
+            total: 1,
+            answersJson: ProgressAnswers,
+            gradeJson: ProgressGrade,
+            quizSnapshotJson: SnapshotJson,
+            focusLossCount: 9);
+
+        Assert.That(saved, Is.False);
+        var final = await progressRepo.GetById(attemptId);
+        Assert.That(final, Is.Not.Null);
+        Assert.That(final!.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(final.Correct, Is.EqualTo(1));
+        Assert.That(final.AnswersJson, Is.EqualTo(SubmitAnswers));
+        Assert.That(final.FocusLossCount, Is.Null);
+    }
+
+    private const string ProgressAnswers = """{"answers":[{"text":"Lyon"}]}""";
+    private const string ProgressGrade = """{"correct":0,"total":1,"questions":[]}""";
+    private const string SubmitAnswers = """{"answers":[{"text":"Paris"}]}""";
+    private const string SubmitGrade = """{"correct":1,"total":1,"questions":[]}""";
+    private const string SnapshotJson =
+        """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""";
 }

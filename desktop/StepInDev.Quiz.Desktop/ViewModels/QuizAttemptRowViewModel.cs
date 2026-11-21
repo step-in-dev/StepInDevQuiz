@@ -46,11 +46,11 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public DateTimeOffset? SubmittedAt { get; }
 
-    public int? Correct { get; }
+    public int? Correct { get; private set; }
 
-    public int? Total { get; }
+    public int? Total { get; private set; }
 
-    public int? FocusLossCount { get; }
+    public int? FocusLossCount { get; private set; }
 
     public string? ClientIpAddress { get; }
 
@@ -75,6 +75,53 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             && Total == summary.Total
             && FocusLossCount == summary.FocusLossCount
             && ClientIpAddress == summary.ClientIpAddress;
+    }
+
+    /// <summary>
+    /// Applies a live score/focus-loss update onto this row while it stays opened.
+    /// Returns <see langword="false"/> when identity or status changed and the row must be replaced.
+    /// </summary>
+    public bool TryApplyOpenedProgress(QuizAttemptSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        if (Status != QuizAttemptStatus.Opened
+            || summary.Status != QuizAttemptStatus.Opened
+            || Id != summary.Id
+            || FullName != summary.FullName
+            || OpenedAt != summary.OpenedAt
+            || SubmittedAt != summary.SubmittedAt
+            || ClientIpAddress != summary.ClientIpAddress)
+        {
+            return false;
+        }
+
+        if (Correct == summary.Correct
+            && Total == summary.Total
+            && FocusLossCount == summary.FocusLossCount)
+        {
+            return true;
+        }
+
+        Correct = summary.Correct;
+        Total = summary.Total;
+        FocusLossCount = summary.FocusLossCount;
+        OnPropertyChanged(nameof(Correct));
+        OnPropertyChanged(nameof(Total));
+        OnPropertyChanged(nameof(FocusLossCount));
+        OnPropertyChanged(nameof(ScoreText));
+        OnPropertyChanged(nameof(Percentage));
+        OnPropertyChanged(nameof(PercentageText));
+        OnPropertyChanged(nameof(MarkText));
+        OnPropertyChanged(nameof(FocusLossText));
+        OnPropertyChanged(nameof(CanExpand));
+
+        if (IsExpanded && CanExpand)
+        {
+            _detailLoaded = false;
+            _ = EnsureDetailLoadedAsync(showLoading: false);
+        }
+
+        return true;
     }
 
     public string StatusText =>
@@ -171,7 +218,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         }
     }
 
-    private async Task EnsureDetailLoadedAsync()
+    private Task EnsureDetailLoadedAsync() => EnsureDetailLoadedAsync(showLoading: true);
+
+    private async Task EnsureDetailLoadedAsync(bool showLoading)
     {
         if (_detailLoaded || _loadDetail is null || !CanExpand)
         {
@@ -179,8 +228,11 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         }
 
         var generation = Interlocked.Increment(ref _detailLoadGeneration);
-        DetailText = "Загрузка…";
-        OnPropertyChanged(nameof(HasDetail));
+        if (showLoading)
+        {
+            DetailText = "Загрузка…";
+            OnPropertyChanged(nameof(HasDetail));
+        }
 
         try
         {

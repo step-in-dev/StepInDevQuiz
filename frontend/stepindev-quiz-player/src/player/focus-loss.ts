@@ -24,6 +24,7 @@ export interface FocusLossTrackerOptions {
   graceMs?: number;
   /** Injected for tests; defaults to window.setTimeout. */
   schedule?: (callback: () => void, ms: number) => { clear: () => void };
+  onIncrement?: (count: number) => void;
 }
 
 export function createFocusLossTracker(options: FocusLossTrackerOptions = {}): FocusLossTracker {
@@ -34,6 +35,7 @@ export function createFocusLossTracker(options: FocusLossTrackerOptions = {}): F
     win = window,
     graceMs = FOCUS_LOSS_GRACE_MS,
     schedule = defaultSchedule(win),
+    onIncrement,
   } = options;
 
   const key = focusLossStorageKey(attemptId);
@@ -58,6 +60,7 @@ export function createFocusLossTracker(options: FocusLossTrackerOptions = {}): F
     if (nextAway && !away) {
       count += 1;
       writeStoredCount(storage, key, count);
+      onIncrement?.(count);
     }
 
     away = nextAway;
@@ -79,6 +82,7 @@ export function createFocusLossTracker(options: FocusLossTrackerOptions = {}): F
     if (away && !readSettled(storage, settledKey)) {
       count += 1;
       writeStoredCount(storage, key, count);
+      onIncrement?.(count);
     }
 
     writeSettled(storage, settledKey);

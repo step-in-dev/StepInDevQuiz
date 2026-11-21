@@ -436,7 +436,8 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             var next = new List<QuizAttemptRowViewModel>(ordered.Count);
             foreach (var summary in ordered)
             {
-                if (existingById.TryGetValue(summary.Id, out var existing) && existing.Matches(summary))
+                if (existingById.TryGetValue(summary.Id, out var existing)
+                    && (existing.Matches(summary) || existing.TryApplyOpenedProgress(summary)))
                 {
                     next.Add(existing);
                     continue;

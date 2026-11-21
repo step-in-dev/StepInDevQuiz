@@ -79,4 +79,35 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
     {
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Runs after <see cref="GetById"/> has already returned an opened attempt, so tests can
+    /// submit on another path before the progress UPDATE.
+    /// </summary>
+    public Func<Task>? BeforeUpdateProgressIfOpened { get; set; }
+
+    public async Task<bool> TryUpdateProgressIfOpened(
+        Guid id,
+        int correct,
+        int total,
+        string answersJson,
+        string gradeJson,
+        string quizSnapshotJson,
+        int? focusLossCount,
+        CancellationToken cancellationToken = default)
+    {
+        if (BeforeUpdateProgressIfOpened is not null)
+        {
+            await BeforeUpdateProgressIfOpened();
+        }
+
+        if (!_items.TryGetValue(id, out var attempt)
+            || attempt.Status != QuizAttemptStatus.Opened)
+        {
+            return false;
+        }
+
+        attempt.SaveProgress(correct, total, answersJson, gradeJson, quizSnapshotJson, focusLossCount);
+        return true;
+    }
 }

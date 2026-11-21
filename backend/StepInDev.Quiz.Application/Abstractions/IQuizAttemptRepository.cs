@@ -17,4 +17,18 @@ public interface IQuizAttemptRepository
     Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
 
     Task SaveChanges(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Writes live progress only while the row is still <see cref="QuizAttemptStatus.Opened"/>.
+    /// Returns <see langword="false"/> when no row matched (submitted, missing, or foreign).
+    /// </summary>
+    Task<bool> TryUpdateProgressIfOpened(
+        Guid id,
+        int correct,
+        int total,
+        string answersJson,
+        string gradeJson,
+        string quizSnapshotJson,
+        int? focusLossCount,
+        CancellationToken cancellationToken = default);
 }

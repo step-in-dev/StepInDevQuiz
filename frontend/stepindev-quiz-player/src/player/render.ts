@@ -31,6 +31,8 @@ export interface RenderPlayerOptions {
   attemptId?: string | null;
   alreadySubmitted?: boolean;
   onSubmitted?: (() => void) | null;
+  onBeforeSubmit?: (() => void) | null;
+  onFocusLoss?: ((count: number) => void) | null;
   fullName?: string | null;
   startedAt?: number | null;
 }
@@ -55,6 +57,8 @@ export function renderPlayer(
     attemptId = null,
     alreadySubmitted = false,
     onSubmitted = null,
+    onBeforeSubmit = null,
+    onFocusLoss = null,
     fullName = null,
     startedAt = null,
   } = options;
@@ -88,7 +92,13 @@ export function renderPlayer(
   let timerId: ReturnType<typeof setInterval> | null = null;
   const practiceMarks = new Map<string, boolean>();
   let checking = false;
-  const focusLoss = practice || submitted ? null : createFocusLossTracker({ attemptId });
+  const focusLoss =
+    practice || submitted
+      ? null
+      : createFocusLossTracker({
+          attemptId,
+          onIncrement: onFocusLoss ?? undefined,
+        });
 
   const progressHeader = root.ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
@@ -293,6 +303,7 @@ export function renderPlayer(
     }
 
     persist();
+    onBeforeSubmit?.();
     void handleSubmit(
       form,
       document,
