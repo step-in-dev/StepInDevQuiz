@@ -11,4 +11,5 @@ public sealed record QuizAttemptListRow(
     int? Correct,
     int? Total,
     int? FocusLossCount = null,
-    string? ClientIpAddress = null);
+    string? ClientIpAddress = null,
+    DateTimeOffset? ProgressUpdatedAt = null);

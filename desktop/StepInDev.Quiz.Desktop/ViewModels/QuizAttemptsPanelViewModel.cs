@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -21,11 +23,17 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private int _syncGeneration;
     private bool _suppressNameColumnWidthSave;
     private bool _disposed;
+    private int _answersLoadGeneration;
+    private QuizAttemptAnswersViewModel? _openAnswers;
+    private QuizAttemptAnswersWindow? _answersWindow;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
     {
         _shell = shell;
         _selectedEditor = selectedEditor;
+        ShowAnswers = ShowAnswersCore;
+        ActivateAnswers = ActivateAnswersCore;
+        CloseAnswers = CloseAnswersCore;
         _ = LoadNameColumnWidthAsync();
         _ = PollLoopAsync(_lifetime.Token);
     }
@@ -37,6 +45,17 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// Test seam for confirmation dialogs (defaults to <see cref="ShellDialogs.ConfirmAsync"/>).
     /// </summary>
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
+
+    /// <summary>
+    /// Test seam for the answers snapshot window (defaults to a real owned window).
+    /// </summary>
+    internal Action<QuizAttemptAnswersViewModel> ShowAnswers { get; set; }
+
+    internal Action ActivateAnswers { get; set; }
+
+    internal Action CloseAnswers { get; set; }
+
+    internal QuizAttemptAnswersViewModel? OpenAnswersViewModel => _openAnswers;
 
     public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
 
@@ -121,6 +140,32 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// Re-read taking settings and attempts for the current quiz without waiting for the poll tick.
     /// </summary>
     public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
+
+    [RelayCommand]
+    private async Task OpenAnswersAsync(QuizAttemptRowViewModel? row)
+    {
+        if (row is null || !row.CanViewAnswers || _disposed)
+        {
+            return;
+        }
+
+        if (_openAnswers is not null && _openAnswers.AttemptId == row.Id)
+        {
+            ActivateAnswers();
+            return;
+        }
+
+        var generation = Interlocked.Increment(ref _answersLoadGeneration);
+        var viewModel = new QuizAttemptAnswersViewModel(row, LoadAttemptDetailAsync, _lifetime.Token);
+        await viewModel.LoadSnapshotAsync();
+        if (_disposed || generation != _answersLoadGeneration)
+        {
+            return;
+        }
+
+        _openAnswers = viewModel;
+        ShowAnswers(viewModel);
+    }
 
     [RelayCommand]
     private async Task DeleteAttemptAsync(QuizAttemptRowViewModel? row)
@@ -217,14 +262,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         _disposed = true;
         _lifetime.Cancel();
-        lock (_gate)
-        {
-            foreach (var row in Attempts)
-            {
-                row.CancelDetailLoads();
-            }
-        }
-
+        CloseOpenAnswers();
         _lifetime.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -390,11 +428,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
-        foreach (var row in Attempts)
-        {
-            row.CancelDetailLoads();
-        }
-
+        CloseOpenAnswers();
         Attempts.Clear();
         HasAttempts = false;
         NotifyTabHeaderChanged();
@@ -428,10 +462,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             {
                 existingById[row.Id] = row;
             }
-            var expanded = Attempts
-                .Where(row => row.IsExpanded)
-                .Select(row => row.Id)
-                .ToHashSet();
 
             var next = new List<QuizAttemptRowViewModel>(ordered.Count);
             foreach (var summary in ordered)
@@ -443,24 +473,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     continue;
                 }
 
-                if (existingById.TryGetValue(summary.Id, out var replaced))
-                {
-                    replaced.CancelDetailLoads();
-                }
-
-                var row = new QuizAttemptRowViewModel(
-                    summary,
-                    LoadAttemptDetailAsync,
-                    ResolveSelectedMarkScale);
-                if (expanded.Contains(row.Id) && row.CanExpand)
-                {
-                    row.IsExpanded = true;
-                }
-
-                next.Add(row);
+                next.Add(new QuizAttemptRowViewModel(summary, ResolveSelectedMarkScale));
             }
 
             AttemptSyncCount++;
+            NotifyOpenAnswersUnlocked(ordered);
 
             for (var i = 0; i < next.Count; i++)
             {
@@ -489,13 +506,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
             while (Attempts.Count > next.Count)
             {
-                Attempts[^1].CancelDetailLoads();
                 Attempts.RemoveAt(Attempts.Count - 1);
-            }
-
-            foreach (var row in existingById.Values.Where(row => !next.Contains(row)))
-            {
-                row.CancelDetailLoads();
             }
 
             HasAttempts = Attempts.Count > 0;
@@ -505,6 +516,82 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 EmptyMessage = "Пока нет попыток.";
             }
         }
+    }
+
+    private void NotifyOpenAnswersUnlocked(IReadOnlyList<QuizAttemptSummary> summaries)
+    {
+        if (_openAnswers is null)
+        {
+            return;
+        }
+
+        var matching = summaries.FirstOrDefault(item => item.Id == _openAnswers.AttemptId);
+        _openAnswers.NotifyListRevision(matching);
+    }
+
+    private void CloseOpenAnswers()
+    {
+        Interlocked.Increment(ref _answersLoadGeneration);
+        if (_openAnswers is null && _answersWindow is null)
+        {
+            return;
+        }
+
+        _openAnswers = null;
+        CloseAnswers();
+    }
+
+    private void ShowAnswersCore(QuizAttemptAnswersViewModel viewModel)
+    {
+        if (_answersWindow is null)
+        {
+            var window = new QuizAttemptAnswersWindow
+            {
+                DataContext = viewModel
+            };
+            window.Closed += OnAnswersWindowClosed;
+            _answersWindow = window;
+            var owner = ShellDialogs.GetOwnerWindow();
+            if (owner is not null)
+            {
+                window.Show(owner);
+            }
+            else
+            {
+                window.Show();
+            }
+
+            return;
+        }
+
+        _answersWindow.DataContext = viewModel;
+        _answersWindow.Activate();
+    }
+
+    private void ActivateAnswersCore() => _answersWindow?.Activate();
+
+    private void CloseAnswersCore()
+    {
+        var window = _answersWindow;
+        if (window is null)
+        {
+            return;
+        }
+
+        _answersWindow = null;
+        window.Closed -= OnAnswersWindowClosed;
+        window.Close();
+    }
+
+    private void OnAnswersWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is Window window)
+        {
+            window.Closed -= OnAnswersWindowClosed;
+        }
+
+        _answersWindow = null;
+        _openAnswers = null;
     }
 
     private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));

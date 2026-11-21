@@ -16,6 +16,7 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.Property(attempt => attempt.Status).HasConversion<string>().IsRequired();
         builder.Property(attempt => attempt.OpenedAt).IsRequired();
         builder.Property(attempt => attempt.SubmittedAt);
+        builder.Property(attempt => attempt.ProgressUpdatedAt);
         builder.Property(attempt => attempt.Correct);
         builder.Property(attempt => attempt.Total);
         builder.Property(attempt => attempt.FocusLossCount);

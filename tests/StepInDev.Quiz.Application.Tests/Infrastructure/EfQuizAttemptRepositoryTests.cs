@@ -83,6 +83,7 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(list[0].FullName, Is.EqualTo("Ann"));
         Assert.That(list[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(list[0].Correct, Is.EqualTo(1));
+        Assert.That(list[0].ProgressUpdatedAt, Is.EqualTo(time.UtcNow.AddMinutes(1)));
 
         var loaded = await repository.GetById(attempt.Id);
         Assert.That(loaded, Is.Not.Null);
@@ -227,6 +228,7 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
+        var progressUpdatedAt = time.UtcNow.AddMinutes(1);
         var saved = await repository.TryUpdateProgressIfOpened(
             attempt.Id,
             correct: 0,
@@ -234,7 +236,8 @@ public sealed class EfQuizAttemptRepositoryTests
             answersJson: ProgressAnswers,
             gradeJson: ProgressGrade,
             quizSnapshotJson: SnapshotJson,
-            focusLossCount: 2);
+            focusLossCount: 2,
+            progressUpdatedAt);
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);
@@ -244,7 +247,13 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(loaded.Total, Is.EqualTo(1));
         Assert.That(loaded.FocusLossCount, Is.EqualTo(2));
         Assert.That(loaded.AnswersJson, Is.EqualTo(ProgressAnswers));
+        Assert.That(loaded.ProgressUpdatedAt, Is.EqualTo(progressUpdatedAt));
         Assert.That(loaded.SubmittedAt, Is.Null);
+
+        var listed = await repository.ListByQuizId(quiz.Id);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].ProgressUpdatedAt, Is.EqualTo(progressUpdatedAt));
+        Assert.That(listed[0].Correct, Is.EqualTo(0));
     }
 
     [Test]
@@ -296,7 +305,8 @@ public sealed class EfQuizAttemptRepositoryTests
             answersJson: ProgressAnswers,
             gradeJson: ProgressGrade,
             quizSnapshotJson: SnapshotJson,
-            focusLossCount: 9);
+            focusLossCount: 9,
+            progressUpdatedAt: DateTimeOffset.UtcNow);
 
         Assert.That(saved, Is.False);
         var final = await progressRepo.GetById(attemptId);

@@ -148,44 +148,43 @@
                                                 BorderBrush="{StaticResource AppBorderBrush}"
                                                 BorderThickness="0,0,0,1"
                                                 Padding="8,4">
-                                            <StackPanel Spacing="0">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).NameColumnWidth, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
-                                                                          MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
-                                                                          MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
-                                                        <ColumnDefinition Width="12" />
-                                                        <ColumnDefinition Width="*"
-                                                                          MinWidth="640" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Classes="attempt-row"
-                                                            Classes.expandable="{Binding CanExpand}"
-                                                            Tapped="OnAttemptRowTapped"
-                                                            Margin="0,0,4,0">
-                                                        <Grid ColumnDefinitions="16,*"
-                                                              ColumnSpacing="6">
-                                                            <Panel Width="16"
-                                                                   Height="16"
-                                                                   VerticalAlignment="Center"
-                                                                   IsVisible="{Binding CanExpand}">
-                                                                <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                                          Width="12"
-                                                                          Height="12"
-                                                                          Opacity="0.7"
-                                                                          IsVisible="{Binding !IsExpanded}" />
-                                                                <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                                          Width="12"
-                                                                          Height="12"
-                                                                          Opacity="0.7"
-                                                                          IsVisible="{Binding IsExpanded}" />
-                                                            </Panel>
-                                                            <TextBlock Grid.Column="1"
-                                                                       Text="{Binding FullName}"
-                                                                       FontWeight="SemiBold"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       VerticalAlignment="Center" />
-                                                        </Grid>
-                                                    </Border>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).NameColumnWidth, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                                                      MinWidth="{x:Static quizzes:UiPreferences.MinAttemptsNameColumnWidth}"
+                                                                      MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*"
+                                                                      MinWidth="640" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Classes="attempt-row"
+                                                        Classes.viewable="{Binding CanViewAnswers}"
+                                                        Tapped="OnAttemptRowTapped"
+                                                        Margin="0,0,4,0">
+                                                    <Grid ColumnDefinitions="Auto,*"
+                                                          ColumnSpacing="6">
+                                                        <Button Classes="icon quiet"
+                                                                Width="24"
+                                                                Height="24"
+                                                                MinWidth="24"
+                                                                Padding="2"
+                                                                VerticalAlignment="Center"
+                                                                ToolTip.Tip="Ответы"
+                                                                IsVisible="{Binding CanViewAnswers}"
+                                                                IsEnabled="{Binding CanViewAnswers}"
+                                                                Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).OpenAnswersCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <PathIcon Data="{StaticResource EyeIcon}"
+                                                                      Width="16"
+                                                                      Height="16" />
+                                                        </Button>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding FullName}"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Border>
                                                     <Grid Grid.Column="2">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="110" />
@@ -247,18 +246,7 @@
                                                                       Height="16" />
                                                         </Button>
                                                     </Grid>
-                                                </Grid>
-                                                <Border Background="{StaticResource AppCanvasBrush}"
-                                                        CornerRadius="6"
-                                                        Padding="12,8"
-                                                        Margin="24,2,0,8"
-                                                        IsVisible="{Binding IsExpanded}">
-                                                    <TextBlock Text="{Binding DetailText}"
-                                                               TextWrapping="Wrap"
-                                                               FontFamily="Consolas, Cascadia Mono, monospace"
-                                                               FontSize="12" />
-                                                </Border>
-                                            </StackPanel>
+                                            </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

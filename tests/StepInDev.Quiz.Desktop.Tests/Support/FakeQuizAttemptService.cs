@@ -11,6 +11,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     private readonly Dictionary<string, QuizMode> _modeByCode = new(StringComparer.Ordinal);
 
     private int _listCallCount;
+    private int _detailCallCount;
 
     /// <summary>
     /// When set, every <see cref="ListByQuizId"/> awaits this task before returning.
@@ -23,6 +24,8 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     public FakeQuizService? QuizService { get; set; }
 
     public int ListCallCount => Volatile.Read(ref _listCallCount);
+
+    public int DetailCallCount => Volatile.Read(ref _detailCallCount);
 
     public void SetQuizMode(string code, QuizMode mode) => _modeByCode[code] = mode;
 
@@ -77,6 +80,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         Guid attemptId,
         CancellationToken cancellationToken = default)
     {
+        Interlocked.Increment(ref _detailCallCount);
         if (!_detailsById.TryGetValue(attemptId, out var detail))
         {
             throw new QuizAttemptInvalidException("Попытка не найдена.");

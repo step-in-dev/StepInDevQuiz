@@ -38,12 +38,12 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(row.ScoreText, Is.EqualTo("—"));
         Assert.That(row.PercentageText, Is.EqualTo("—"));
         Assert.That(row.Percentage, Is.Null);
-        Assert.That(row.CanExpand, Is.False);
+        Assert.That(row.CanViewAnswers, Is.False);
         Assert.That(row.StatusText, Is.EqualTo("В процессе"));
     }
 
     [Test]
-    public void CanExpand_OpenedWithScore_ShowsLiveScore()
+    public void CanViewAnswers_OpenedWithScore_ShowsLiveScore()
     {
         var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
@@ -55,7 +55,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             Total: 5,
             FocusLossCount: 2));
 
-        Assert.That(row.CanExpand, Is.True);
+        Assert.That(row.CanViewAnswers, Is.True);
         Assert.That(row.ScoreText, Is.EqualTo("0 из 5"));
         Assert.That(row.PercentageText, Is.EqualTo("0%"));
         Assert.That(row.StatusText, Is.EqualTo("В процессе"));
@@ -170,6 +170,59 @@ public sealed class QuizAttemptsPanelViewModelTests
                 Total: 1,
                 ClientIpAddress: "192.168.0.11")),
             Is.False);
+    }
+
+    [Test]
+    public void Matches_IncludesProgressUpdatedAt()
+    {
+        var id = Guid.NewGuid();
+        var opened = QuizContentFixtures.CreatedAt;
+        var first = opened.AddMinutes(1);
+        var second = opened.AddMinutes(2);
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: first));
+
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 1,
+                ProgressUpdatedAt: first)),
+            Is.True);
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 1,
+                ProgressUpdatedAt: second)),
+            Is.False);
+
+        Assert.That(row.TryApplyOpenedProgress(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: second)), Is.True);
+        Assert.That(row.ProgressUpdatedAt, Is.EqualTo(second));
+        Assert.That(row.ScoreText, Is.EqualTo("0 из 1"));
     }
 
     [Test]
@@ -425,7 +478,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task UnchangedResync_KeepsSameRowInstanceAndExpandedState()
+    public async Task UnchangedResync_KeepsSameRowInstance()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var summary = FakeQuizAttemptService.Summary("Alice");
@@ -451,14 +504,12 @@ public sealed class QuizAttemptsPanelViewModelTests
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
             var row = panel.Attempts[0];
-            row.IsExpanded = true;
 
             var syncsBefore = panel.AttemptSyncCount;
             panel.NotifySelectedEditorChanged();
             await WaitForAsync(() => panel.AttemptSyncCount > syncsBefore);
 
             Assert.That(panel.Attempts[0], Is.SameAs(row));
-            Assert.That(panel.Attempts[0].IsExpanded, Is.True);
         }
         finally
         {
@@ -575,7 +626,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             var panel = workspace.AttemptsPanel;
             await WaitForAsync(() => panel.Attempts.Count == 1);
             var aliceRow = panel.Attempts[0];
-            Assert.That(aliceRow.CanExpand, Is.False);
+            Assert.That(aliceRow.CanViewAnswers, Is.False);
             Assert.That(aliceRow.ScoreText, Is.EqualTo("—"));
 
             var live = alice with { Correct = 1, Total = 5, FocusLossCount = 3 };
@@ -590,7 +641,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             var updated = panel.Attempts[0];
             Assert.That(updated, Is.SameAs(aliceRow));
             Assert.That(updated.Status, Is.EqualTo(QuizAttemptStatus.Opened));
-            Assert.That(updated.CanExpand, Is.True);
+            Assert.That(updated.CanViewAnswers, Is.True);
             Assert.That(updated.StatusText, Is.EqualTo("В процессе"));
             Assert.That(updated.FocusLossText, Is.EqualTo("3"));
         }
@@ -601,12 +652,13 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task Poll_ExpandedOpenedRow_KeepsDetailWithoutLoadingFlash()
+    public async Task OpenedAnswers_SameScoreNewerRevision_MarksWindowStaleUntilRefresh()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var aliceId = Guid.NewGuid();
         var questionId = Guid.NewGuid();
         var aliceOpened = QuizContentFixtures.CreatedAt;
+        var firstRevision = aliceOpened.AddMinutes(1);
         var alice = new QuizAttemptSummary(
             aliceId,
             "Alice",
@@ -614,12 +666,13 @@ public sealed class QuizAttemptsPanelViewModelTests
             aliceOpened,
             SubmittedAt: null,
             Correct: 0,
-            Total: 1);
+            Total: 1,
+            ProgressUpdatedAt: firstRevision);
 
         var attempts = new FakeQuizAttemptService();
         attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice);
-        var (firstAnswers, firstGrade, snapshotJson) = CreateDetailJson(questionId);
+        var (firstAnswers, firstGrade, snapshotJson) = CreateDetailJson(questionId, "Paris", isCorrect: false);
         attempts.SeedDetail(
             aliceId,
             new QuizAttemptDetail(aliceId, firstAnswers, firstGrade, snapshotJson));
@@ -639,21 +692,16 @@ public sealed class QuizAttemptsPanelViewModelTests
         {
             workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
             var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
             var aliceRow = panel.Attempts[0];
-            aliceRow.IsExpanded = true;
-            await WaitForAsync(() => aliceRow.DetailText.Contains("Paris", StringComparison.Ordinal));
-
-            var sawLoading = false;
-            aliceRow.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(QuizAttemptRowViewModel.DetailText)
-                    && aliceRow.DetailText == "Загрузка…")
-                {
-                    sawLoading = true;
-                }
-            };
+            await panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            var window = panel.OpenAnswersViewModel;
+            Assert.That(window, Is.Not.Null);
+            Assert.That(window!.Items[0].AnswerText, Is.EqualTo("Paris"));
+            Assert.That(window.IsStale, Is.False);
+            Assert.That(attempts.DetailCallCount, Is.EqualTo(1));
 
             var liveSubmission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Lyon")]);
             var liveGrade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
@@ -664,18 +712,25 @@ public sealed class QuizAttemptsPanelViewModelTests
                     JsonSerializer.Serialize(liveSubmission, QuizSnapshotJsonContext.Default.QuizSubmission),
                     JsonSerializer.Serialize(liveGrade, QuizSnapshotJsonContext.Default.QuizGrade),
                     snapshotJson));
-            attempts.Seed(quiz.Id, alice with { Correct = 0, Total = 1, FocusLossCount = 4 });
+            attempts.Seed(
+                quiz.Id,
+                alice with { ProgressUpdatedAt = firstRevision.AddMinutes(1) });
             var syncsBefore = panel.AttemptSyncCount;
             panel.NotifySelectedEditorChanged();
             await WaitForAsync(() =>
                 panel.AttemptSyncCount > syncsBefore
-                && panel.Attempts[0].FocusLossText == "4"
-                && panel.Attempts[0].DetailText.Contains("Lyon", StringComparison.Ordinal));
+                && panel.OpenAnswersViewModel is { IsStale: true });
 
             Assert.That(panel.Attempts[0], Is.SameAs(aliceRow));
-            Assert.That(aliceRow.IsExpanded, Is.True);
-            Assert.That(sawLoading, Is.False);
-            Assert.That(aliceRow.DetailText, Does.Not.Contain("Загрузка"));
+            Assert.That(window.StaleMessage, Is.EqualTo("Ученик обновил ответы."));
+            Assert.That(window.CanRefresh, Is.True);
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Paris"));
+            Assert.That(attempts.DetailCallCount, Is.EqualTo(1));
+
+            await window.RefreshCommand.ExecuteAsync(null);
+            Assert.That(window.IsStale, Is.False);
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Lyon"));
+            Assert.That(attempts.DetailCallCount, Is.EqualTo(2));
         }
         finally
         {
@@ -684,7 +739,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task ChangedAttemptWithDetail_RestoresExpandedState()
+    public async Task OpenedAnswers_SubmitWhileOpen_ShowsSubmittedBannerThenFreezes()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var aliceId = Guid.NewGuid();
@@ -696,12 +751,17 @@ public sealed class QuizAttemptsPanelViewModelTests
             QuizAttemptStatus.Opened,
             aliceOpened,
             SubmittedAt: null,
-            Correct: null,
-            Total: null);
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: aliceOpened.AddMinutes(1));
 
         var attempts = new FakeQuizAttemptService();
         attempts.SetQuizMode(quiz.Code, QuizMode.Control);
         attempts.Seed(quiz.Id, alice);
+        var (openedAnswers, openedGrade, snapshotJson) = CreateDetailJson(questionId, "Lyon", isCorrect: false);
+        attempts.SeedDetail(
+            aliceId,
+            new QuizAttemptDetail(aliceId, openedAnswers, openedGrade, snapshotJson));
 
         var quizService = new FakeQuizService();
         quizService.Seed(quiz);
@@ -718,36 +778,174 @@ public sealed class QuizAttemptsPanelViewModelTests
         {
             workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
             var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
             await WaitForAsync(() => panel.Attempts.Count == 1);
 
-            var aliceRow = panel.Attempts[0];
-            aliceRow.IsExpanded = true;
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            var window = panel.OpenAnswersViewModel;
+            Assert.That(window, Is.Not.Null);
+            Assert.That(window!.Items[0].AnswerText, Is.EqualTo("Lyon"));
 
-            var (answersJson, gradeJson, snapshotJson) = CreateDetailJson(questionId);
+            var (submittedAnswers, submittedGrade, _) = CreateDetailJson(questionId, "Paris", isCorrect: true);
             var aliceSubmitted = alice with
             {
                 Status = QuizAttemptStatus.Submitted,
                 SubmittedAt = aliceOpened.AddMinutes(5),
                 Correct = 1,
-                Total = 1
+                Total = 1,
+                ProgressUpdatedAt = aliceOpened.AddMinutes(5)
             };
             attempts.Seed(quiz.Id, aliceSubmitted);
             attempts.SeedDetail(
                 aliceId,
-                new QuizAttemptDetail(aliceId, answersJson, gradeJson, snapshotJson));
+                new QuizAttemptDetail(aliceId, submittedAnswers, submittedGrade, snapshotJson));
             var syncsBefore = panel.AttemptSyncCount;
             panel.NotifySelectedEditorChanged();
             await WaitForAsync(() =>
                 panel.AttemptSyncCount > syncsBefore
-                && panel.Attempts.Count == 1
-                && panel.Attempts[0].IsExpanded
-                && panel.Attempts[0].DetailText.Contains("верно", StringComparison.Ordinal));
+                && panel.OpenAnswersViewModel is { StaleMessage: "Попытка отправлена." });
 
-            var updated = panel.Attempts[0];
-            Assert.That(updated, Is.Not.SameAs(aliceRow));
-            Assert.That(updated.CanExpand, Is.True);
-            Assert.That(updated.IsExpanded, Is.True);
-            Assert.That(updated.DetailText, Does.Contain("Paris"));
+            Assert.That(window.CanRefresh, Is.True);
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Lyon"));
+
+            await window.RefreshCommand.ExecuteAsync(null);
+            Assert.That(window.IsStale, Is.False);
+            Assert.That(window.CanRefresh, Is.False);
+            Assert.That(window.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Paris"));
+            Assert.That(window.Items[0].Verdict, Is.EqualTo("верно"));
+
+            attempts.Seed(
+                quiz.Id,
+                aliceSubmitted with { ProgressUpdatedAt = aliceOpened.AddMinutes(6) });
+            syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() => panel.AttemptSyncCount > syncsBefore);
+            Assert.That(window.IsStale, Is.False);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task OpenedAnswers_DeleteWhileOpen_DisablesRefresh()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var aliceId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var aliceOpened = QuizContentFixtures.CreatedAt;
+        var alice = new QuizAttemptSummary(
+            aliceId,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            aliceOpened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: aliceOpened.AddMinutes(1));
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        var (answersJson, gradeJson, snapshotJson) = CreateDetailJson(questionId);
+        attempts.SeedDetail(
+            aliceId,
+            new QuizAttemptDetail(aliceId, answersJson, gradeJson, snapshotJson));
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            var window = panel.OpenAnswersViewModel;
+            Assert.That(window, Is.Not.Null);
+
+            attempts.Seed(quiz.Id);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && panel.OpenAnswersViewModel is { IsDeleted: true });
+
+            Assert.That(window!.StaleMessage, Is.EqualTo("Результат удалён."));
+            Assert.That(window.CanRefresh, Is.False);
+            Assert.That(window.RefreshCommand.CanExecute(null), Is.False);
+            Assert.That(window.Items[0].AnswerText, Is.EqualTo("Paris"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task SwitchingQuiz_ClosesAnswersWindow()
+    {
+        var quizA = QuizContentFixtures.EmptyQuiz("A");
+        var quizB = QuizContentFixtures.EmptyQuiz("B");
+        var questionId = Guid.NewGuid();
+        var alice = new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            QuizContentFixtures.CreatedAt,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: QuizContentFixtures.CreatedAt.AddMinutes(1));
+
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quizA.Code, QuizMode.Control);
+        attempts.SetQuizMode(quizB.Code, QuizMode.Control);
+        attempts.Seed(quizA.Id, alice);
+        var (answersJson, gradeJson, snapshotJson) = CreateDetailJson(questionId);
+        attempts.SeedDetail(
+            alice.Id,
+            new QuizAttemptDetail(alice.Id, answersJson, gradeJson, snapshotJson));
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quizA);
+        quizService.Seed(quizB);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quizA));
+            var panel = workspace.AttemptsPanel;
+            var closed = false;
+            panel.ShowAnswers = _ => { };
+            panel.CloseAnswers = () => closed = true;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            Assert.That(panel.OpenAnswersViewModel, Is.Not.Null);
+
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quizB));
+            await WaitForAsync(() => closed && panel.OpenAnswersViewModel is null);
+            Assert.That(closed, Is.True);
         }
         finally
         {
@@ -1160,7 +1358,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             total));
 
     [Test]
-    public async Task ExpandingSubmittedAttempt_ShowsFullAnswerAndCapsLongPrompt()
+    public void AttemptAnswersReview_IncludesFullPromptAndMatchingPairs()
     {
         var questionId = Guid.NewGuid();
         var leftId = Guid.NewGuid();
@@ -1200,29 +1398,28 @@ public sealed class QuizAttemptsPanelViewModelTests
             JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
             JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
 
-        var openedAt = QuizContentFixtures.CreatedAt;
-        var row = new QuizAttemptRowViewModel(
-            new QuizAttemptSummary(
-                detail.Id,
-                "hhh",
-                QuizAttemptStatus.Submitted,
-                openedAt,
-                openedAt.AddMinutes(1),
-                Correct: 1,
-                Total: 1),
-            loadDetail: (_, _) => Task.FromResult(detail));
+        var items = AttemptAnswersReview.Build(detail);
 
-        row.IsExpanded = true;
-        await WaitForAsync(() => row.DetailText.Contains(answerRight, StringComparison.Ordinal));
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].Prompt, Is.EqualTo(prompt));
+        Assert.That(items[0].HeaderText, Does.Contain(prompt));
+        Assert.That(items[0].HeaderText, Does.Not.Contain("…"));
+        Assert.That(items[0].Verdict, Is.EqualTo("верно"));
+        Assert.That(items[0].AnswerText, Does.Contain(answerLeft));
+        Assert.That(items[0].AnswerText, Does.Contain(answerRight));
+    }
 
-        Assert.That(row.DetailText, Does.Contain(prompt[..119] + "…"));
-        Assert.That(row.DetailText, Does.Not.Contain(prompt));
-        Assert.That(row.DetailText, Does.Contain(answerLeft));
-        Assert.That(row.DetailText, Does.Contain(answerRight));
+    private static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)
+    {
+        panel.ShowAnswers = _ => { };
+        panel.ActivateAnswers = () => { };
+        panel.CloseAnswers = () => { };
     }
 
     private static (string AnswersJson, string GradeJson, string SnapshotJson) CreateDetailJson(
-        Guid questionId)
+        Guid questionId,
+        string answerText = "Paris",
+        bool isCorrect = true)
     {
         var snapshot = new QuizSnapshot(
             Guid.NewGuid(),
@@ -1236,8 +1433,8 @@ public sealed class QuizAttemptsPanelViewModelTests
                     "Paris",
                     [])
             ]);
-        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]);
-        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, answerText)]);
+        var grade = new QuizGrade(isCorrect ? 1 : 0, 1, [new QuestionGrade(questionId, isCorrect)]);
         return (
             JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
             JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),

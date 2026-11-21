@@ -20,6 +20,8 @@ public sealed class QuizAttempt
 
     public DateTimeOffset? SubmittedAt { get; private set; }
 
+    public DateTimeOffset? ProgressUpdatedAt { get; private set; }
+
     public int? Correct { get; private set; }
 
     public int? Total { get; private set; }
@@ -58,6 +60,7 @@ public sealed class QuizAttempt
         string answersJson,
         string gradeJson,
         string quizSnapshotJson,
+        DateTimeOffset progressUpdatedAt,
         int? focusLossCount = null)
     {
         if (Status != QuizAttemptStatus.Opened)
@@ -87,6 +90,7 @@ public sealed class QuizAttempt
         AnswersJson = answersJson;
         GradeJson = gradeJson;
         QuizSnapshotJson = quizSnapshotJson;
+        ProgressUpdatedAt = progressUpdatedAt;
     }
 
     public void Submit(
@@ -99,7 +103,14 @@ public sealed class QuizAttempt
         int? focusLossCount = null,
         string? clientIpAddress = null)
     {
-        SaveProgress(correct, total, answersJson, gradeJson, quizSnapshotJson, focusLossCount);
+        SaveProgress(
+            correct,
+            total,
+            answersJson,
+            gradeJson,
+            quizSnapshotJson,
+            submittedAt,
+            focusLossCount);
 
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = submittedAt;

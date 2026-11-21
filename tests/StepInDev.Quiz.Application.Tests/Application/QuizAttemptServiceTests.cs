@@ -1034,6 +1034,7 @@ public sealed class QuizAttemptServiceTests
         Assert.That(listed[0].Total, Is.EqualTo(1));
         Assert.That(listed[0].FocusLossCount, Is.EqualTo(4));
         Assert.That(listed[0].ClientIpAddress, Is.Null);
+        Assert.That(listed[0].ProgressUpdatedAt, Is.Not.Null);
 
         var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
         Assert.That(detail.AnswersJson, Does.Contain("\"text\":\"Paris\""));

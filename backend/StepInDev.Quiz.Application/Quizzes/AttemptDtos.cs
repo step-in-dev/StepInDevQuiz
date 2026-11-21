@@ -20,7 +20,8 @@ public sealed record QuizAttemptSummary(
     int? Correct,
     int? Total,
     int? FocusLossCount = null,
-    string? ClientIpAddress = null);
+    string? ClientIpAddress = null,
+    DateTimeOffset? ProgressUpdatedAt = null);
 
 public sealed record QuizAttemptDetail(
     Guid Id,

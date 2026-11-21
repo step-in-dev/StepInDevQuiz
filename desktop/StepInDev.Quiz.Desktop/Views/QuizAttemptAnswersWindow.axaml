@@ -1,0 +1,86 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptAnswersWindow"
+        x:DataType="vm:QuizAttemptAnswersViewModel"
+        Title="{Binding FullName}"
+        Width="720"
+        Height="640"
+        MinWidth="480"
+        MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <Border DockPanel.Dock="Top"
+                Background="#FFF8E8"
+                BorderBrush="{StaticResource AppWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,12"
+                IsVisible="{Binding IsStale}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="Обновить"
+                        Classes="primary"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding RefreshCommand}"
+                        IsVisible="{Binding CanRefresh}" />
+                <TextBlock Text="{Binding StaleMessage}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <StackPanel DockPanel.Dock="Top"
+                    Spacing="4"
+                    Margin="0,0,0,12">
+            <TextBlock Text="{Binding SnapshotTimeText}"
+                       Opacity="0.75" />
+            <StackPanel Orientation="Horizontal"
+                        Spacing="16">
+                <TextBlock Text="{Binding ScoreText}"
+                           FontWeight="SemiBold" />
+                <TextBlock Text="{Binding StatusText}"
+                           Opacity="0.8" />
+            </StackPanel>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding ErrorText}"
+                   Foreground="{StaticResource AppErrorBrush}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"
+                   IsVisible="{Binding HasError}" />
+        <TextBlock DockPanel.Dock="Top"
+                   Text="Загрузка…"
+                   Opacity="0.7"
+                   Margin="0,0,0,8"
+                   IsVisible="{Binding ShowLoading}" />
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AttemptAnswerReviewItem">
+                        <StackPanel Margin="0,0,0,16"
+                                    Spacing="4">
+                            <TextBlock Text="{Binding NumberedPrompt}"
+                                       TextWrapping="Wrap"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Verdict}"
+                                       Opacity="0.8" />
+                            <TextBlock Text="Ответ:"
+                                       Opacity="0.7" />
+                            <TextBlock Text="{Binding AnswerText}"
+                                       TextWrapping="Wrap"
+                                       Margin="16,0,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

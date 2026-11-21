@@ -1,0 +1,229 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Attempts;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
+{
+    private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
+    private readonly CancellationToken _cancellationToken;
+    private QuizAttemptSummary? _pendingSummary;
+    private bool _frozen;
+
+    public QuizAttemptAnswersViewModel(
+        QuizAttemptRowViewModel row,
+        Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
+        CancellationToken cancellationToken = default)
+        : this(
+            row.Id,
+            row.FullName,
+            row.Status,
+            row.Correct,
+            row.Total,
+            row.ProgressUpdatedAt,
+            loadDetail,
+            cancellationToken)
+    {
+    }
+
+    public QuizAttemptAnswersViewModel(
+        Guid attemptId,
+        string fullName,
+        QuizAttemptStatus status,
+        int? correct,
+        int? total,
+        DateTimeOffset? progressUpdatedAt,
+        Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        ArgumentNullException.ThrowIfNull(loadDetail);
+        AttemptId = attemptId;
+        FullName = fullName;
+        _loadDetail = loadDetail;
+        _cancellationToken = cancellationToken;
+        Items = [];
+        ErrorText = string.Empty;
+        StaleMessage = string.Empty;
+        ApplySnapshotMeta(status, correct, total, progressUpdatedAt);
+    }
+
+    public Guid AttemptId { get; }
+
+    public string FullName { get; }
+
+    public QuizAttemptStatus Status { get; private set; }
+
+    public DateTimeOffset? ProgressUpdatedAt { get; private set; }
+
+    [ObservableProperty]
+    public partial string SnapshotTimeText { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string ScoreText { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = "В процессе";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLoading))]
+    public partial IReadOnlyList<AttemptAnswerReviewItem> Items { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string ErrorText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLoading))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsStale { get; set; }
+
+    [ObservableProperty]
+    public partial string StaleMessage { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    public partial bool CanRefresh { get; set; }
+
+    public bool HasError => ErrorText.Length > 0;
+
+    public bool ShowLoading => IsLoading && Items.Count == 0;
+
+    public bool IsDeleted { get; private set; }
+
+    public async Task LoadSnapshotAsync()
+    {
+        IsLoading = true;
+        ErrorText = string.Empty;
+        OnPropertyChanged(nameof(ShowLoading));
+        try
+        {
+            var detail = await _loadDetail(AttemptId, _cancellationToken);
+            var items = AttemptAnswersReview.Build(detail);
+            Items = items;
+            if (items.Count == 0)
+            {
+                ErrorText = "Не удалось загрузить ответы.";
+            }
+            else
+            {
+                ClearStale();
+                if (Status == QuizAttemptStatus.Submitted)
+                {
+                    _frozen = true;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            ErrorText = "Не удалось загрузить ответы.";
+        }
+        finally
+        {
+            IsLoading = false;
+            OnPropertyChanged(nameof(ShowLoading));
+        }
+    }
+
+    internal void NotifyListRevision(QuizAttemptSummary? summary)
+    {
+        if (_frozen || IsDeleted)
+        {
+            return;
+        }
+
+        if (summary is null)
+        {
+            IsDeleted = true;
+            IsStale = true;
+            StaleMessage = "Результат удалён.";
+            CanRefresh = false;
+            return;
+        }
+
+        if (summary.Status == QuizAttemptStatus.Submitted && Status != QuizAttemptStatus.Submitted)
+        {
+            _pendingSummary = summary;
+            IsStale = true;
+            StaleMessage = "Попытка отправлена.";
+            CanRefresh = true;
+            return;
+        }
+
+        if (summary.Status == QuizAttemptStatus.Opened
+            && IsNewer(summary.ProgressUpdatedAt, ProgressUpdatedAt))
+        {
+            _pendingSummary = summary;
+            IsStale = true;
+            StaleMessage = "Ученик обновил ответы.";
+            CanRefresh = true;
+        }
+    }
+
+    private bool CanExecuteRefresh() => CanRefresh && !IsDeleted;
+
+    [RelayCommand(CanExecute = nameof(CanExecuteRefresh))]
+    private async Task RefreshAsync()
+    {
+        if (!CanExecuteRefresh())
+        {
+            return;
+        }
+
+        if (_pendingSummary is { } pending)
+        {
+            ApplySnapshotMeta(
+                pending.Status,
+                pending.Correct,
+                pending.Total,
+                pending.ProgressUpdatedAt);
+            _pendingSummary = null;
+        }
+
+        await LoadSnapshotAsync();
+    }
+
+    private void ApplySnapshotMeta(
+        QuizAttemptStatus status,
+        int? correct,
+        int? total,
+        DateTimeOffset? progressUpdatedAt)
+    {
+        Status = status;
+        ProgressUpdatedAt = progressUpdatedAt;
+        StatusText = status == QuizAttemptStatus.Submitted ? "Отправлено" : "В процессе";
+        ScoreText = correct is int score && total is int max
+            ? $"{score} из {max}"
+            : "—";
+        SnapshotTimeText = progressUpdatedAt is DateTimeOffset stamp
+            ? $"Снимок: {stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}"
+            : "—";
+    }
+
+    private void ClearStale()
+    {
+        IsStale = false;
+        StaleMessage = string.Empty;
+        CanRefresh = false;
+        _pendingSummary = null;
+    }
+
+    private static bool IsNewer(DateTimeOffset? listed, DateTimeOffset? snapshot)
+    {
+        if (listed is null)
+        {
+            return false;
+        }
+
+        return snapshot is null || listed > snapshot;
+    }
+}

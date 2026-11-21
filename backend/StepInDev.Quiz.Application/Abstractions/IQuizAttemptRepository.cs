@@ -30,5 +30,6 @@ public interface IQuizAttemptRepository
         string gradeJson,
         string quizSnapshotJson,
         int? focusLossCount,
+        DateTimeOffset progressUpdatedAt,
         CancellationToken cancellationToken = default);
 }

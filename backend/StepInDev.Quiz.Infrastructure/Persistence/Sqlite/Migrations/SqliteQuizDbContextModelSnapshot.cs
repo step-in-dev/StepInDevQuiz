@@ -46,6 +46,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<DateTimeOffset>("OpenedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("ProgressUpdatedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("QuizId")
                         .HasColumnType("TEXT");
 

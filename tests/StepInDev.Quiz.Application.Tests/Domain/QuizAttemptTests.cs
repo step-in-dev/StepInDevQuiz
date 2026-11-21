@@ -11,15 +11,33 @@ public sealed class QuizAttemptTests
         """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""";
 
     [Test]
+    public void Open_LeavesProgressUpdatedAtNull()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
+
+        Assert.That(attempt.ProgressUpdatedAt, Is.Null);
+    }
+
+    [Test]
     public void SaveProgress_LeavesAttemptOpened()
     {
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
 
-        attempt.SaveProgress(1, 2, AnswersJson, GradeJson, SnapshotJson, focusLossCount: 3);
+        var progressUpdatedAt = openedAt.AddMinutes(2);
+        attempt.SaveProgress(
+            1,
+            2,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            progressUpdatedAt,
+            focusLossCount: 3);
 
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Opened));
         Assert.That(attempt.SubmittedAt, Is.Null);
+        Assert.That(attempt.ProgressUpdatedAt, Is.EqualTo(progressUpdatedAt));
         Assert.That(attempt.ClientIpAddress, Is.Null);
         Assert.That(attempt.Correct, Is.EqualTo(1));
         Assert.That(attempt.Total, Is.EqualTo(2));
@@ -36,7 +54,14 @@ public sealed class QuizAttemptTests
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var submittedAt = openedAt.AddMinutes(5);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
-        attempt.SaveProgress(0, 1, AnswersJson, GradeJson, SnapshotJson, focusLossCount: 1);
+        attempt.SaveProgress(
+            0,
+            1,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            focusLossCount: 1);
 
         const string submittedAnswers = """{"answers":[{"questionId":"q"}]}""";
         const string submittedGrade = """{"correct":1,"total":1,"questions":[]}""";
@@ -52,6 +77,7 @@ public sealed class QuizAttemptTests
 
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(attempt.SubmittedAt, Is.EqualTo(submittedAt));
+        Assert.That(attempt.ProgressUpdatedAt, Is.EqualTo(submittedAt));
         Assert.That(attempt.Correct, Is.EqualTo(1));
         Assert.That(attempt.Total, Is.EqualTo(1));
         Assert.That(attempt.FocusLossCount, Is.EqualTo(2));
@@ -67,7 +93,7 @@ public sealed class QuizAttemptTests
         attempt.Submit(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(1));
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            attempt.SaveProgress(0, 1, AnswersJson, GradeJson, SnapshotJson));
+            attempt.SaveProgress(0, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2)));
 
         Assert.That(ex!.Message, Is.EqualTo("Попытка уже отправлена."));
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));

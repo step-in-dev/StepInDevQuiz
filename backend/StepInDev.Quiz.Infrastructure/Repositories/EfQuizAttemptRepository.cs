@@ -62,7 +62,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                 attempt.Correct,
                 attempt.Total,
                 attempt.FocusLossCount,
-                attempt.ClientIpAddress))
+                attempt.ClientIpAddress,
+                attempt.ProgressUpdatedAt))
             .ToListAsync(cancellationToken);
         return rows
             .OrderByDescending(attempt => attempt.OpenedAt)
@@ -97,6 +98,7 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         string gradeJson,
         string quizSnapshotJson,
         int? focusLossCount,
+        DateTimeOffset progressUpdatedAt,
         CancellationToken cancellationToken = default)
     {
         var updated = await _db.QuizAttempts
@@ -108,7 +110,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                     .SetProperty(attempt => attempt.AnswersJson, answersJson)
                     .SetProperty(attempt => attempt.GradeJson, gradeJson)
                     .SetProperty(attempt => attempt.QuizSnapshotJson, quizSnapshotJson)
-                    .SetProperty(attempt => attempt.FocusLossCount, focusLossCount),
+                    .SetProperty(attempt => attempt.FocusLossCount, focusLossCount)
+                    .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt),
                 cancellationToken);
 
         var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);

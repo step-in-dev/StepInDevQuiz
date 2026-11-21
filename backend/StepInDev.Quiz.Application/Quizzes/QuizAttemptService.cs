@@ -73,7 +73,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.Correct,
                 attempt.Total,
                 attempt.FocusLossCount,
-                attempt.ClientIpAddress))
+                attempt.ClientIpAddress,
+                attempt.ProgressUpdatedAt))
             .ToList();
     }
 
@@ -240,12 +241,14 @@ public sealed class QuizAttemptService : IQuizAttemptService
             throw new QuizAttemptConflictException();
         }
 
+        var progressUpdatedAt = _timeProvider.GetUtcNow();
         attempt.SaveProgress(
             grade.Correct,
             grade.Total,
             answersJson,
             gradeJson,
             snapshotJson,
+            progressUpdatedAt,
             submission.FocusLossCount);
 
         var saved = await _attempts.TryUpdateProgressIfOpened(
@@ -256,6 +259,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             attempt.GradeJson!,
             attempt.QuizSnapshotJson!,
             attempt.FocusLossCount,
+            progressUpdatedAt,
             cancellationToken);
         if (!saved)
         {

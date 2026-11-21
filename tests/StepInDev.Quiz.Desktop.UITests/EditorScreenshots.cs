@@ -557,10 +557,9 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
-    public void Results_ExpandedLongMatchingAnswerWraps()
+    public void Results_AnswersWindowLongMatchingWraps()
     {
         using var host = new EditorTestHost();
-        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
         var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
         var questionId = Guid.NewGuid();
         var pairA = Guid.NewGuid();
@@ -594,40 +593,34 @@ public sealed class EditorScreenshots
             System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
             System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
 
-        var row = new QuizAttemptRowViewModel(
-            new QuizAttemptSummary(
-                detail.Id,
-                "hhh",
-                QuizAttemptStatus.Submitted,
-                openedAt,
-                openedAt.AddMinutes(1),
-                Correct: 1,
-                Total: 24,
-                FocusLossCount: 0,
-                ClientIpAddress: "10.0.0.5"),
-            loadDetail: (_, _) => Task.FromResult(detail));
-        panel.Attempts.Add(row);
-        panel.HasAttempts = true;
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "hhh",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 24,
+            FocusLossCount: 0,
+            ClientIpAddress: "10.0.0.5",
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
 
-        var window = new Window
+        var window = new QuizAttemptAnswersWindow
         {
-            Width = 960,
-            Height = 520,
-            Content = new QuizAttemptsPanelView { DataContext = panel },
+            Width = 720,
+            Height = 640,
+            DataContext = viewModel
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        row.IsExpanded = true;
-        var deadline = DateTime.UtcNow.AddSeconds(2);
-        while (DateTime.UtcNow < deadline
-               && !row.DetailText.Contains("приходит Робот", StringComparison.Ordinal))
-        {
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        Assert.That(row.DetailText, Does.Contain("приходит Робот"));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-expanded-long-answer"));
+        Assert.That(viewModel.Items, Has.Count.EqualTo(1));
+        Assert.That(viewModel.Items[0].AnswerText, Does.Contain("приходит Робот"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-long-matching"));
     }
 
     [AvaloniaTest]

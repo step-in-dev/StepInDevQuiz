@@ -49,6 +49,22 @@ public sealed class ReplaceTakingSettingsWithModeMigrationTests
                     "TimeLimitMinutes" INTEGER NULL,
                     CONSTRAINT "FK_Quizzes_QuizFolders_FolderId" FOREIGN KEY ("FolderId") REFERENCES "QuizFolders" ("Id") ON DELETE SET NULL
                 );
+                CREATE TABLE "QuizAttempts" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_QuizAttempts" PRIMARY KEY,
+                    "QuizId" TEXT NOT NULL,
+                    "FullName" TEXT NOT NULL,
+                    "Status" TEXT NOT NULL,
+                    "OpenedAt" TEXT NOT NULL,
+                    "SubmittedAt" TEXT NULL,
+                    "Correct" INTEGER NULL,
+                    "Total" INTEGER NULL,
+                    "FocusLossCount" INTEGER NULL,
+                    "ClientIpAddress" TEXT NULL,
+                    "AnswersJson" TEXT NULL,
+                    "GradeJson" TEXT NULL,
+                    "QuizSnapshotJson" TEXT NULL,
+                    CONSTRAINT "FK_QuizAttempts_Quizzes_QuizId" FOREIGN KEY ("QuizId") REFERENCES "Quizzes" ("Id") ON DELETE CASCADE
+                );
                 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion") VALUES
                     ('20261018143617_InitialQuizzes', '10.0.0'),
                     ('20261026160537_AddQuestionImages', '10.0.0'),

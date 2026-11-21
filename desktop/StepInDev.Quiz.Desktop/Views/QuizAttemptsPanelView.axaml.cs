@@ -23,11 +23,14 @@ public partial class QuizAttemptsPanelView : UserControl
             return;
         }
 
-        if (sender is not Border { DataContext: QuizAttemptRowViewModel row } || !row.CanExpand)
+        if (sender is not Border { DataContext: QuizAttemptRowViewModel row } || !row.CanViewAnswers)
         {
             return;
         }
 
-        row.ToggleExpandedCommand.Execute(null);
+        if (DataContext is QuizAttemptsPanelViewModel panel)
+        {
+            panel.OpenAnswersCommand.Execute(row);
+        }
     }
 }
