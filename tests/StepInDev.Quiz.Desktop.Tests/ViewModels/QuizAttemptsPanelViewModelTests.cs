@@ -40,6 +40,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(row.Percentage, Is.Null);
         Assert.That(row.CanViewAnswers, Is.False);
         Assert.That(row.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(row.IsSubmitted, Is.False);
     }
 
     [Test]
@@ -59,6 +60,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(row.ScoreText, Is.EqualTo("0 из 5"));
         Assert.That(row.PercentageText, Is.EqualTo("0%"));
         Assert.That(row.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(row.IsSubmitted, Is.False);
         Assert.That(row.FocusLossText, Is.EqualTo("2"));
         Assert.That(row.SubmittedAtText, Is.EqualTo("—"));
     }
@@ -69,6 +71,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         var row = CreateSubmittedRow(9, 12);
 
         Assert.That(row.StatusText, Is.EqualTo("Завершено"));
+        Assert.That(row.IsSubmitted, Is.True);
     }
 
     [Test]

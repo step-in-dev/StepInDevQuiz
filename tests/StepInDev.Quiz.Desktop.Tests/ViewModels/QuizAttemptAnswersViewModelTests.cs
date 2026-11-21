@@ -230,12 +230,13 @@ public sealed class QuizAttemptAnswersViewModelTests
 
         Assert.That(vm.ScoreText, Is.EqualTo("1 из 1"));
         Assert.That(vm.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(vm.IsSubmitted, Is.False);
         var expectedStamp = summary.ProgressUpdatedAt!.Value
             .ToLocalTime()
             .ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
         Assert.That(
             vm.SnapshotTimeText,
-            Is.EqualTo($"Получено: {expectedStamp} | Статус: В процессе"));
+            Is.EqualTo($"Получено: {expectedStamp}"));
         Assert.That(vm.IsStale, Is.False);
         Assert.That(vm.Items[0].Verdict, Is.EqualTo("верно"));
     }
@@ -246,12 +247,13 @@ public sealed class QuizAttemptAnswersViewModelTests
         var (vm, summary) = await LoadSubmittedAsync();
 
         Assert.That(vm.StatusText, Is.EqualTo("Завершено"));
+        Assert.That(vm.IsSubmitted, Is.True);
         var expectedStamp = summary.ProgressUpdatedAt!.Value
             .ToLocalTime()
             .ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
         Assert.That(
             vm.SnapshotTimeText,
-            Is.EqualTo($"Получено: {expectedStamp} | Статус: Завершено"));
+            Is.EqualTo($"Получено: {expectedStamp}"));
     }
 
     private static QuizAttemptSummary OpenedSummary(

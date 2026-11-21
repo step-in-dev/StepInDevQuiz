@@ -21,7 +21,7 @@
     </Window.Styles>
     <DockPanel Margin="16">
         <Border DockPanel.Dock="Top"
-                Background="#FFF8E8"
+                Background="{StaticResource AppWarningWashBrush}"
                 BorderBrush="{StaticResource AppWarningBrush}"
                 BorderThickness="1"
                 CornerRadius="6"
@@ -42,11 +42,19 @@
             </DockPanel>
         </Border>
 
-        <TextBlock DockPanel.Dock="Top"
-                   Text="{Binding SnapshotTimeText}"
-                   Opacity="0.75"
-                   TextWrapping="Wrap"
-                   Margin="0,0,0,12" />
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,0,0,12">
+            <TextBlock Text="{Binding SnapshotTimeText}"
+                       Opacity="0.75"
+                       VerticalAlignment="Center" />
+            <Border Classes="attempt-status"
+                    Classes.submitted="{Binding IsSubmitted}">
+                <TextBlock Text="{Binding StatusText}"
+                           VerticalAlignment="Center" />
+            </Border>
+        </StackPanel>
 
         <DockPanel DockPanel.Dock="Top"
                    Margin="0,0,0,8"

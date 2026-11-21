@@ -58,6 +58,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     public QuizAttemptStatus Status { get; private set; }
 
+    public bool IsSubmitted => Status == QuizAttemptStatus.Submitted;
+
     public DateTimeOffset? ProgressUpdatedAt { get; private set; }
 
     [ObservableProperty]
@@ -234,10 +236,11 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         Status = status;
         ProgressUpdatedAt = progressUpdatedAt;
         StatusText = status == QuizAttemptStatus.Submitted ? "Завершено" : "В процессе";
+        OnPropertyChanged(nameof(IsSubmitted));
         var stampText = progressUpdatedAt is DateTimeOffset stamp
             ? stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)
             : "—";
-        SnapshotTimeText = $"Получено: {stampText} | Статус: {StatusText}";
+        SnapshotTimeText = $"Получено: {stampText}";
     }
 
     private void ApplyGrade(int? correct, int? total)
