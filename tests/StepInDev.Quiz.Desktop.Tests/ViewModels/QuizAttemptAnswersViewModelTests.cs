@@ -116,7 +116,7 @@ public sealed class QuizAttemptAnswersViewModelTests
         Assert.That(vm.IsStale, Is.True);
         Assert.That(vm.StaleMessage, Is.EqualTo("Ученик обновил ответы."));
         Assert.That(vm.CanRefresh, Is.True);
-        Assert.That(vm.ScoreText, Is.EqualTo("0 из 1"));
+        Assert.That(vm.ScoreText, Is.EqualTo("1 из 1"));
     }
 
     [Test]
@@ -144,7 +144,7 @@ public sealed class QuizAttemptAnswersViewModelTests
         await vm.RefreshCommand.ExecuteAsync(null);
         Assert.That(vm.IsStale, Is.False);
         Assert.That(vm.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
-        Assert.That(vm.ScoreText, Is.EqualTo("1 из 1"));
+        Assert.That(vm.ScoreText, Is.EqualTo("0 из 1"));
         vm.NotifyListRevision(submitted with { ProgressUpdatedAt = submitted.OpenedAt.AddMinutes(6) });
         Assert.That(vm.IsStale, Is.False);
     }
@@ -194,10 +194,43 @@ public sealed class QuizAttemptAnswersViewModelTests
         await vm.RefreshCommand.ExecuteAsync(null);
 
         Assert.That(vm.HasError, Is.True);
+        Assert.That(vm.ShowErrorRetry, Is.False);
+        Assert.That(vm.CanRefresh, Is.True);
         Assert.That(vm.ScoreText, Is.EqualTo("0 из 1"));
         Assert.That(vm.StatusText, Is.EqualTo("В процессе"));
         Assert.That(vm.StaleMessage, Is.EqualTo("Попытка отправлена."));
         Assert.That(vm.Items[0].AnswerText, Is.EqualTo("Lyon"));
+    }
+
+    [Test]
+    public async Task LoadSnapshotAsync_HeaderScoreFollowsGradeNotListRow()
+    {
+        var opened = QuizContentFixtures.CreatedAt;
+        var summary = new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: opened.AddMinutes(1));
+        var vm = new QuizAttemptAnswersViewModel(
+            summary.Id,
+            summary.FullName,
+            summary.Status,
+            summary.Correct,
+            summary.Total,
+            summary.ProgressUpdatedAt,
+            (id, _) => Task.FromResult(Detail(id, "Paris", isCorrect: true)));
+
+        Assert.That(vm.ScoreText, Is.EqualTo("0 из 1"));
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.ScoreText, Is.EqualTo("1 из 1"));
+        Assert.That(vm.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(vm.IsStale, Is.False);
+        Assert.That(vm.Items[0].Verdict, Is.EqualTo("верно"));
     }
 
     private static QuizAttemptSummary OpenedSummary(

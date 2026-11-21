@@ -1015,7 +1015,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task OpenAnswers_OpenBWhileAliceLoading_KeepsAliceLoadingUntilBobFinishes()
+    public async Task OpenAnswers_OpenBWhileAliceLoading_ShowsBobLoadingImmediately()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = ScoredOpened("Alice");
@@ -1059,12 +1059,15 @@ public sealed class QuizAttemptsPanelViewModelTests
 
             var bobTask = panel.OpenAnswersCommand.ExecuteAsync(bobRow);
             await aliceTask;
-            await WaitForAsync(() => attempts.DetailCallCount >= 2);
+            await WaitForAsync(() =>
+                attempts.DetailCallCount >= 2
+                && panel.OpenAnswersViewModel is { AttemptId: var id }
+                && id == bob.Id);
 
-            Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(alice.Id));
+            Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(bob.Id));
             Assert.That(panel.OpenAnswersViewModel.ShowLoading, Is.True);
             Assert.That(panel.OpenAnswersViewModel.Items, Is.Empty);
-            Assert.That(shown, Is.EqualTo(new[] { alice.Id }));
+            Assert.That(shown, Is.EqualTo(new[] { alice.Id, bob.Id }));
 
             gate.TrySetResult();
             await bobTask;
@@ -1075,6 +1078,63 @@ public sealed class QuizAttemptsPanelViewModelTests
             Assert.That(bobWindow.ShowLoading, Is.False);
             Assert.That(bobWindow.Items[0].AnswerText, Is.EqualTo("Lyon"));
             Assert.That(shown, Is.EqualTo(new[] { alice.Id, bob.Id }));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task OpenAnswers_OpenBWhileAliceLoading_ClickAlice_RetriesAlice()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var bob = ScoredOpened("Bob");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice, bob);
+        SeedOpenedDetail(attempts, alice.Id, "Paris");
+        SeedOpenedDetail(attempts, bob.Id, "Lyon");
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            var aliceRow = panel.Attempts.Single(row => row.FullName == "Alice");
+            var bobRow = panel.Attempts.Single(row => row.FullName == "Bob");
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            attempts.DetailDelay = gate.Task;
+
+            var aliceTask = panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            await WaitForAsync(() => panel.OpenAnswersViewModel is { AttemptId: var id } && id == alice.Id);
+            var bobTask = panel.OpenAnswersCommand.ExecuteAsync(bobRow);
+            await aliceTask;
+            await WaitForAsync(() => panel.OpenAnswersViewModel is { AttemptId: var id } && id == bob.Id);
+
+            var aliceRetry = panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            await WaitForAsync(() => attempts.DetailCallCount >= 3);
+            gate.TrySetResult();
+            await aliceRetry;
+            await bobTask;
+
+            Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(alice.Id));
+            Assert.That(panel.OpenAnswersViewModel.HasError, Is.False);
+            Assert.That(panel.OpenAnswersViewModel.Items[0].AnswerText, Is.EqualTo("Paris"));
         }
         finally
         {
@@ -1336,7 +1396,7 @@ public sealed class QuizAttemptsPanelViewModelTests
             gate.TrySetResult();
             await bobTask;
 
-            Assert.That(shown, Is.EqualTo(new[] { alice.Id }));
+            Assert.That(shown, Is.EqualTo(new[] { alice.Id, bob.Id }));
             Assert.That(panel.OpenAnswersViewModel, Is.Null);
         }
         finally
@@ -1346,7 +1406,7 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
-    public async Task OpenAnswers_OpenBThenClickA_KeepsAlice()
+    public async Task OpenAnswers_OpenBThenClickA_ReloadsAlice()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
         var alice = ScoredOpened("Alice");
@@ -1373,9 +1433,8 @@ public sealed class QuizAttemptsPanelViewModelTests
             workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
             var panel = workspace.AttemptsPanel;
             var shown = new List<Guid>();
-            var activated = 0;
             panel.ShowAnswers = vm => shown.Add(vm.AttemptId);
-            panel.ActivateAnswers = () => activated++;
+            panel.ActivateAnswers = () => { };
             panel.CloseAnswers = () => { };
             await WaitForAsync(() => panel.Attempts.Count == 2);
 
@@ -1386,17 +1445,21 @@ public sealed class QuizAttemptsPanelViewModelTests
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             attempts.DetailDelay = gate.Task;
             var bobTask = panel.OpenAnswersCommand.ExecuteAsync(bobRow);
-            await WaitForAsync(() => attempts.DetailCallCount >= 2);
+            await WaitForAsync(() =>
+                attempts.DetailCallCount >= 2
+                && panel.OpenAnswersViewModel is { AttemptId: var id }
+                && id == bob.Id);
 
-            await panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            var aliceRetry = panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            await WaitForAsync(() => attempts.DetailCallCount >= 3);
             gate.TrySetResult();
+            await aliceRetry;
             await bobTask;
 
             Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(alice.Id));
             Assert.That(panel.OpenAnswersViewModel.Items[0].AnswerText, Is.EqualTo("Paris"));
-            Assert.That(shown, Is.EqualTo(new[] { alice.Id }));
-            Assert.That(activated, Is.GreaterThanOrEqualTo(1));
-            Assert.That(attempts.DetailCallCount, Is.EqualTo(2));
+            Assert.That(shown, Is.EqualTo(new[] { alice.Id, bob.Id, alice.Id }));
+            Assert.That(attempts.DetailCallCount, Is.EqualTo(3));
         }
         finally
         {
@@ -2044,6 +2107,114 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].AnswerText, Does.Contain("respiration → plants make food from light"));
         Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis → plants make food from light"));
         Assert.That(items[0].AnswerText, Does.Not.Contain("respiration → cells release energy"));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_MatchingHolesStayOnTheEmptyTerm()
+    {
+        var questionId = Guid.NewGuid();
+        var photosynthesisId = Guid.NewGuid();
+        var respirationId = Guid.NewGuid();
+        var transpirationId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Соотнесите термины",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(
+                            photosynthesisId,
+                            "photosynthesis",
+                            false,
+                            "plants make food from light"),
+                        new QuizSnapshotChoice(
+                            respirationId,
+                            "respiration",
+                            false,
+                            "cells release energy"),
+                        new QuizSnapshotChoice(
+                            transpirationId,
+                            "transpiration",
+                            false,
+                            "water leaves the plant")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(
+                questionId,
+                [Guid.Empty, respirationId, photosynthesisId],
+                null)]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].AnswerText, Does.Contain("photosynthesis → —"));
+        Assert.That(items[0].AnswerText, Does.Contain("respiration → cells release energy"));
+        Assert.That(items[0].AnswerText, Does.Contain("transpiration → plants make food from light"));
+        Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis → cells release energy"));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_CompactedMatchingDoesNotZipOntoTerms()
+    {
+        var questionId = Guid.NewGuid();
+        var photosynthesisId = Guid.NewGuid();
+        var respirationId = Guid.NewGuid();
+        var transpirationId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Соотнесите термины",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(
+                            photosynthesisId,
+                            "photosynthesis",
+                            false,
+                            "plants make food from light"),
+                        new QuizSnapshotChoice(
+                            respirationId,
+                            "respiration",
+                            false,
+                            "cells release energy"),
+                        new QuizSnapshotChoice(
+                            transpirationId,
+                            "transpiration",
+                            false,
+                            "water leaves the plant")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [respirationId, photosynthesisId], null)]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].AnswerText, Does.Contain("cells release energy"));
+        Assert.That(items[0].AnswerText, Does.Contain("plants make food from light"));
+        Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis →"));
+        Assert.That(items[0].AnswerText, Does.Not.Contain("respiration →"));
     }
 
     private static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)

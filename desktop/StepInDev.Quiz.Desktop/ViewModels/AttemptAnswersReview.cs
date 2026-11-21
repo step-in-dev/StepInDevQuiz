@@ -20,14 +20,24 @@ public sealed record AttemptAnswerReviewItem(
 
 internal static class AttemptAnswersReview
 {
-    public static IReadOnlyList<AttemptAnswerReviewItem> Build(QuizAttemptDetail detail)
+    public static IReadOnlyList<AttemptAnswerReviewItem> Build(QuizAttemptDetail detail) =>
+        TryParse(detail, out var items, out _, out _) ? items : [];
+
+    public static bool TryParse(
+        QuizAttemptDetail detail,
+        out IReadOnlyList<AttemptAnswerReviewItem> items,
+        out int correct,
+        out int total)
     {
         ArgumentNullException.ThrowIfNull(detail);
+        items = [];
+        correct = 0;
+        total = 0;
         if (string.IsNullOrWhiteSpace(detail.AnswersJson)
             || string.IsNullOrWhiteSpace(detail.QuizSnapshotJson)
             || string.IsNullOrWhiteSpace(detail.GradeJson))
         {
-            return [];
+            return false;
         }
 
         try
@@ -44,12 +54,12 @@ internal static class AttemptAnswersReview
                 QuizSnapshotJsonContext.Default.QuizGrade);
             if (snapshot is null || submission is null || grade is null)
             {
-                return [];
+                return false;
             }
 
             var answersByQuestion = submission.Answers.ToDictionary(answer => answer.QuestionId);
             var gradesByQuestion = grade.Questions.ToDictionary(item => item.QuestionId);
-            var items = new List<AttemptAnswerReviewItem>(snapshot.Questions.Count);
+            var built = new List<AttemptAnswerReviewItem>(snapshot.Questions.Count);
             var number = 1;
             foreach (var question in snapshot.Questions)
             {
@@ -57,7 +67,7 @@ internal static class AttemptAnswersReview
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
                 var verdict = questionGrade?.IsCorrect == true ? "верно" : "неверно";
                 var prompt = question.Prompt.Replace('\n', ' ').Trim();
-                items.Add(new AttemptAnswerReviewItem(
+                built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
                     verdict,
@@ -65,11 +75,19 @@ internal static class AttemptAnswersReview
                 number++;
             }
 
-            return items;
+            if (built.Count == 0)
+            {
+                return false;
+            }
+
+            items = built;
+            correct = grade.Correct;
+            total = grade.Total;
+            return true;
         }
         catch (JsonException)
         {
-            return [];
+            return false;
         }
     }
 
@@ -119,19 +137,58 @@ internal static class AttemptAnswersReview
         IReadOnlyList<Guid> submittedIds)
     {
         var byId = question.Choices.ToDictionary(choice => choice.Id);
+        if (submittedIds.Count != question.Choices.Count)
+        {
+            return FormatUnalignedMatchingMeanings(submittedIds, byId);
+        }
+
         var parts = new List<string>(question.Choices.Count);
-        var count = Math.Min(question.Choices.Count, submittedIds.Count);
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < question.Choices.Count; i++)
         {
             var term = question.Choices[i].Text;
-            if (byId.TryGetValue(submittedIds[i], out var meaning)
+            var submittedId = submittedIds[i];
+            if (submittedId == Guid.Empty)
+            {
+                parts.Add($"{term} → —");
+                continue;
+            }
+
+            if (byId.TryGetValue(submittedId, out var meaning)
                 && !string.IsNullOrWhiteSpace(meaning.Match))
             {
                 parts.Add($"{term} → {meaning.Match}");
             }
             else
             {
-                parts.Add($"{term} → {submittedIds[i]}");
+                parts.Add($"{term} → {submittedId}");
+            }
+        }
+
+        return parts.Count == 0
+            ? "—"
+            : string.Join(Environment.NewLine, parts);
+    }
+
+    private static string FormatUnalignedMatchingMeanings(
+        IReadOnlyList<Guid> submittedIds,
+        Dictionary<Guid, QuizSnapshotChoice> byId)
+    {
+        var parts = new List<string>();
+        foreach (var submittedId in submittedIds)
+        {
+            if (submittedId == Guid.Empty)
+            {
+                continue;
+            }
+
+            if (byId.TryGetValue(submittedId, out var meaning)
+                && !string.IsNullOrWhiteSpace(meaning.Match))
+            {
+                parts.Add(meaning.Match);
+            }
+            else
+            {
+                parts.Add(submittedId.ToString());
             }
         }
 

@@ -12,7 +12,7 @@ import {
   type SessionSource,
   sessionSubmittedStorageKey,
 } from '../session-source';
-import { toSubmission } from './answers';
+import { emptyMatchingChoiceId, toSubmission } from './answers';
 import {
   answersStorageKey,
   attemptStorageKey,
@@ -469,7 +469,7 @@ function restoreMatchingAnswer(question: Question, value: AnswerValue): AnswerVa
       return undefined;
     }
 
-    if (id.length === 0) {
+    if (id.length === 0 || id === emptyMatchingChoiceId) {
       continue;
     }
 

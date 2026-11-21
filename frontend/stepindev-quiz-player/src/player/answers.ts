@@ -14,6 +14,9 @@ export interface GradeResult {
   questions: QuestionGrade[];
 }
 
+/** Empty matching slot in a slot-aligned ChoiceIds payload (`Guid.Empty`). */
+export const emptyMatchingChoiceId = '00000000-0000-0000-0000-000000000000';
+
 export function fieldName(question: { id: string; type: string }): string {
   return `${question.id}::${question.type}`;
 }
@@ -193,7 +196,9 @@ export function toSubmission(
 
       const rawIds = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
       const choiceIds =
-        question.type === 'matching' ? rawIds.filter((id) => id.length > 0) : rawIds;
+        question.type === 'matching'
+          ? rawIds.map((id) => (id.length > 0 ? id : emptyMatchingChoiceId))
+          : rawIds;
       return { questionId: question.id, choiceIds };
     }),
     focusLossCount: Math.max(0, Math.floor(focusLossCount)),

@@ -10,6 +10,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 {
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
     private readonly CancellationToken _cancellationToken;
+    private readonly object _revisionGate = new();
     private QuizAttemptSummary? _pendingSummary;
     private bool _frozen;
 
@@ -73,6 +74,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
+    [NotifyPropertyChangedFor(nameof(ShowErrorRetry))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial string ErrorText { get; set; }
 
@@ -88,10 +90,13 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     public partial string StaleMessage { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowErrorRetry))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool CanRefresh { get; set; }
 
     public bool HasError => ErrorText.Length > 0;
+
+    public bool ShowErrorRetry => HasError && !CanRefresh;
 
     public bool ShowLoading => IsLoading;
 
@@ -106,46 +111,36 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         try
         {
             var detail = await _loadDetail(AttemptId, _cancellationToken);
-            var items = AttemptAnswersReview.Build(detail);
-            Items = items;
-            if (items.Count == 0)
+            if (!AttemptAnswersReview.TryParse(detail, out var items, out var correct, out var total))
             {
                 ErrorText = "Не удалось загрузить ответы.";
                 return;
             }
 
-            if (IsDeleted)
+            Items = items;
+            lock (_revisionGate)
             {
-                return;
-            }
-
-            if (_pendingSummary != pendingAtStart)
-            {
-                if (pendingAtStart is not null)
+                ApplyGrade(correct, total);
+                if (IsDeleted)
                 {
-                    ApplySnapshotMeta(
-                        pendingAtStart.Status,
-                        pendingAtStart.Correct,
-                        pendingAtStart.Total,
-                        pendingAtStart.ProgressUpdatedAt);
+                    return;
                 }
 
-                return;
-            }
+                if (_pendingSummary != pendingAtStart)
+                {
+                    return;
+                }
 
-            if (pendingAtStart is not null)
-            {
-                ApplySnapshotMeta(
-                    pendingAtStart.Status,
-                    pendingAtStart.Correct,
-                    pendingAtStart.Total,
-                    pendingAtStart.ProgressUpdatedAt);
-            }
+                if (pendingAtStart is not null)
+                {
+                    ApplyListRevision(pendingAtStart);
+                }
 
-            ClearStale();
-            if (Status == QuizAttemptStatus.Submitted)
-            {
-                _frozen = true;
+                ClearStale();
+                if (Status == QuizAttemptStatus.Submitted)
+                {
+                    _frozen = true;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -168,33 +163,36 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     internal void NotifyListRevision(QuizAttemptSummary? summary)
     {
-        if (summary is null)
+        lock (_revisionGate)
         {
-            MarkDeleted();
-            return;
-        }
+            if (summary is null)
+            {
+                MarkDeleted();
+                return;
+            }
 
-        if (IsDeleted)
-        {
-            RecoverFromDeleted(summary);
-            return;
-        }
+            if (IsDeleted)
+            {
+                RecoverFromDeleted(summary);
+                return;
+            }
 
-        if (_frozen)
-        {
-            return;
-        }
+            if (_frozen)
+            {
+                return;
+            }
 
-        if (summary.Status == QuizAttemptStatus.Submitted && Status != QuizAttemptStatus.Submitted)
-        {
-            MarkPending(summary, "Попытка отправлена.");
-            return;
-        }
+            if (summary.Status == QuizAttemptStatus.Submitted && Status != QuizAttemptStatus.Submitted)
+            {
+                MarkPending(summary, "Попытка отправлена.");
+                return;
+            }
 
-        if (summary.Status == QuizAttemptStatus.Opened
-            && IsNewer(summary.ProgressUpdatedAt, ProgressUpdatedAt))
-        {
-            MarkPending(summary, "Ученик обновил ответы.");
+            if (summary.Status == QuizAttemptStatus.Opened
+                && IsNewer(summary.ProgressUpdatedAt, ProgressUpdatedAt))
+            {
+                MarkPending(summary, "Ученик обновил ответы.");
+            }
         }
     }
 
@@ -224,14 +222,27 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         int? total,
         DateTimeOffset? progressUpdatedAt)
     {
+        ApplyListRevision(status, progressUpdatedAt);
+        ApplyGrade(correct, total);
+    }
+
+    private void ApplyListRevision(QuizAttemptSummary summary) =>
+        ApplyListRevision(summary.Status, summary.ProgressUpdatedAt);
+
+    private void ApplyListRevision(QuizAttemptStatus status, DateTimeOffset? progressUpdatedAt)
+    {
         Status = status;
         ProgressUpdatedAt = progressUpdatedAt;
         StatusText = status == QuizAttemptStatus.Submitted ? "Отправлено" : "В процессе";
-        ScoreText = correct is int score && total is int max
-            ? $"{score} из {max}"
-            : "—";
         SnapshotTimeText = progressUpdatedAt is DateTimeOffset stamp
             ? $"Снимок: {stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}"
+            : "—";
+    }
+
+    private void ApplyGrade(int? correct, int? total)
+    {
+        ScoreText = correct is int score && total is int max
+            ? $"{score} из {max}"
             : "—";
     }
 
