@@ -681,6 +681,89 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_AnswersWindowVerdictColors()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var correctId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Столицы",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    correctId,
+                    "Столица Франции?",
+                    QuestionType.OpenText,
+                    "Париж",
+                    []),
+                new QuizSnapshotQuestion(
+                    wrongId,
+                    "Столица Германии?",
+                    QuestionType.OpenText,
+                    "Берлин",
+                    []),
+                new QuizSnapshotQuestion(
+                    missingId,
+                    "Столица Италии?",
+                    QuestionType.OpenText,
+                    "Рим",
+                    [])
+            ]);
+        var submission = new QuizSubmission(
+            [
+                new SubmittedAnswer(correctId, null, "Париж"),
+                new SubmittedAnswer(wrongId, null, "Мюнхен")
+            ]);
+        var grade = new QuizGrade(
+            1,
+            3,
+            [
+                new QuestionGrade(correctId, true),
+                new QuestionGrade(wrongId, false),
+                new QuestionGrade(missingId, false)
+            ]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "Иванов Иван",
+            QuizAttemptStatus.Opened,
+            openedAt,
+            SubmittedAt: null,
+            Correct: 1,
+            Total: 3,
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items, Has.Count.EqualTo(3));
+        Assert.That(viewModel.Items[0].Verdict, Is.EqualTo("верно"));
+        Assert.That(viewModel.Items[1].Verdict, Is.EqualTo("неверно"));
+        Assert.That(viewModel.Items[2].Verdict, Is.EqualTo(string.Empty));
+        Assert.That(viewModel.StatusText, Is.EqualTo("В процессе"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-verdicts"));
+    }
+
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(

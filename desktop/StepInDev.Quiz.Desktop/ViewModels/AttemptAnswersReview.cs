@@ -15,7 +15,15 @@ public sealed record AttemptAnswerReviewItem(
         string.Create(CultureInfo.CurrentCulture, $"{Number}. {Prompt}");
 
     public string HeaderText =>
-        string.Create(CultureInfo.CurrentCulture, $"{NumberedPrompt} — {Verdict}");
+        string.IsNullOrEmpty(Verdict)
+            ? NumberedPrompt
+            : string.Create(CultureInfo.CurrentCulture, $"{NumberedPrompt} — {Verdict}");
+
+    public bool HasVerdict => Verdict.Length > 0;
+
+    public bool IsCorrect => Verdict == "верно";
+
+    public bool IsIncorrect => Verdict == "неверно";
 }
 
 internal static class AttemptAnswersReview
@@ -65,13 +73,14 @@ internal static class AttemptAnswersReview
             {
                 answersByQuestion.TryGetValue(question.Id, out var answer);
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
-                var verdict = questionGrade?.IsCorrect == true ? "верно" : "неверно";
+                var answerText = FormatAnswer(question, answer);
+                var verdict = FormatVerdict(questionGrade?.IsCorrect == true, HasReceivedAnswer(question, answer));
                 var prompt = question.Prompt.Trim();
                 built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
                     verdict,
-                    FormatAnswer(question, answer)));
+                    answerText));
                 number++;
             }
 
@@ -89,6 +98,32 @@ internal static class AttemptAnswersReview
         {
             return false;
         }
+    }
+
+    private static string FormatVerdict(bool isCorrect, bool hasAnswer)
+    {
+        if (isCorrect)
+        {
+            return "верно";
+        }
+
+        return hasAnswer ? "неверно" : string.Empty;
+    }
+
+    private static bool HasReceivedAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)
+    {
+        if (answer is null)
+        {
+            return false;
+        }
+
+        if (question.Type == QuestionType.OpenText)
+        {
+            return !string.IsNullOrWhiteSpace(answer.Text);
+        }
+
+        return answer.ChoiceIds is { Count: > 0 }
+            && answer.ChoiceIds.Any(id => id != Guid.Empty);
     }
 
     internal static string FormatAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)

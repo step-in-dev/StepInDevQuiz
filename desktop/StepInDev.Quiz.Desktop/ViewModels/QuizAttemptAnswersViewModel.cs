@@ -233,10 +233,11 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     {
         Status = status;
         ProgressUpdatedAt = progressUpdatedAt;
-        StatusText = status == QuizAttemptStatus.Submitted ? "Отправлено" : "В процессе";
-        SnapshotTimeText = progressUpdatedAt is DateTimeOffset stamp
-            ? $"Снимок: {stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)}"
+        StatusText = status == QuizAttemptStatus.Submitted ? "Завершено" : "В процессе";
+        var stampText = progressUpdatedAt is DateTimeOffset stamp
+            ? stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)
             : "—";
+        SnapshotTimeText = $"Получено: {stampText} | Статус: {StatusText}";
     }
 
     private void ApplyGrade(int? correct, int? total)

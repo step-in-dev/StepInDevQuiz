@@ -64,6 +64,14 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public void StatusText_Submitted_ShowsCompleted()
+    {
+        var row = CreateSubmittedRow(9, 12);
+
+        Assert.That(row.StatusText, Is.EqualTo("Завершено"));
+    }
+
+    [Test]
     public void FocusLossText_WithoutCount_ShowsEmDash()
     {
         var row = CreateRow("Alice");
@@ -2231,8 +2239,122 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].HeaderText, Does.Contain(prompt));
         Assert.That(items[0].HeaderText, Does.Not.Contain("…"));
         Assert.That(items[0].Verdict, Is.EqualTo("верно"));
+        Assert.That(items[0].IsCorrect, Is.True);
+        Assert.That(items[0].IsIncorrect, Is.False);
+        Assert.That(items[0].HasVerdict, Is.True);
         Assert.That(items[0].AnswerText, Does.Contain(answerLeft));
         Assert.That(items[0].AnswerText, Does.Contain(answerRight));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_WrongAnswerShowsIncorrect()
+    {
+        var questionId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Capital?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Lyon")]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].Verdict, Is.EqualTo("неверно"));
+        Assert.That(items[0].IsIncorrect, Is.True);
+        Assert.That(items[0].IsCorrect, Is.False);
+        Assert.That(items[0].HasVerdict, Is.True);
+        Assert.That(items[0].AnswerText, Is.EqualTo("Lyon"));
+        Assert.That(items[0].HeaderText, Does.Contain("неверно"));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_MissingAnswerHidesVerdict()
+    {
+        var answeredId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    answeredId,
+                    "Capital?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    []),
+                new QuizSnapshotQuestion(
+                    missingId,
+                    "River?",
+                    QuestionType.OpenText,
+                    "Seine",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(answeredId, null, "Paris")]);
+        var grade = new QuizGrade(
+            1,
+            2,
+            [new QuestionGrade(answeredId, true), new QuestionGrade(missingId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].Verdict, Is.EqualTo("верно"));
+        Assert.That(items[1].Verdict, Is.EqualTo(string.Empty));
+        Assert.That(items[1].HasVerdict, Is.False);
+        Assert.That(items[1].IsCorrect, Is.False);
+        Assert.That(items[1].IsIncorrect, Is.False);
+        Assert.That(items[1].AnswerText, Is.EqualTo("—"));
+        Assert.That(items[1].HeaderText, Does.Not.Contain("—"));
+        Assert.That(items[1].HeaderText, Does.Not.Contain("неверно"));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_BlankOpenTextHidesVerdict()
+    {
+        var questionId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Capital?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "   ")]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].Verdict, Is.EqualTo(string.Empty));
+        Assert.That(items[0].HasVerdict, Is.False);
+        Assert.That(items[0].AnswerText, Is.EqualTo("—"));
     }
 
     [Test]
@@ -2368,6 +2490,7 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].AnswerText, Does.Contain("respiration → cells release energy"));
         Assert.That(items[0].AnswerText, Does.Contain("transpiration → plants make food from light"));
         Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis → cells release energy"));
+        Assert.That(items[0].Verdict, Is.EqualTo("неверно"));
     }
 
     [Test]

@@ -121,7 +121,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public string StatusText =>
         Status == QuizAttemptStatus.Submitted
-            ? "Отправлено"
+            ? "Завершено"
             : "В процессе";
 
     public string OpenedAtText =>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -229,8 +230,28 @@ public sealed class QuizAttemptAnswersViewModelTests
 
         Assert.That(vm.ScoreText, Is.EqualTo("1 из 1"));
         Assert.That(vm.StatusText, Is.EqualTo("В процессе"));
+        var expectedStamp = summary.ProgressUpdatedAt!.Value
+            .ToLocalTime()
+            .ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        Assert.That(
+            vm.SnapshotTimeText,
+            Is.EqualTo($"Получено: {expectedStamp} | Статус: В процессе"));
         Assert.That(vm.IsStale, Is.False);
         Assert.That(vm.Items[0].Verdict, Is.EqualTo("верно"));
+    }
+
+    [Test]
+    public async Task LoadSnapshotAsync_SubmittedHeaderShowsCompletedStatus()
+    {
+        var (vm, summary) = await LoadSubmittedAsync();
+
+        Assert.That(vm.StatusText, Is.EqualTo("Завершено"));
+        var expectedStamp = summary.ProgressUpdatedAt!.Value
+            .ToLocalTime()
+            .ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        Assert.That(
+            vm.SnapshotTimeText,
+            Is.EqualTo($"Получено: {expectedStamp} | Статус: Завершено"));
     }
 
     private static QuizAttemptSummary OpenedSummary(
