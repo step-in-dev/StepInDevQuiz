@@ -69,15 +69,16 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     public partial string StatusText { get; set; } = "В процессе";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowLoading))]
     public partial IReadOnlyList<AttemptAnswerReviewItem> Items { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial string ErrorText { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowLoading))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
@@ -92,7 +93,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     public bool HasError => ErrorText.Length > 0;
 
-    public bool ShowLoading => IsLoading && Items.Count == 0;
+    public bool ShowLoading => IsLoading;
 
     public bool IsDeleted { get; private set; }
 
@@ -100,7 +101,6 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     {
         IsLoading = true;
         ErrorText = string.Empty;
-        OnPropertyChanged(nameof(ShowLoading));
         try
         {
             var detail = await _loadDetail(AttemptId, _cancellationToken);
@@ -121,7 +121,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            throw;
+            // panel disposed, window closed, or a newer open replaced this load
         }
         catch (Exception)
         {
@@ -130,7 +130,6 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
-            OnPropertyChanged(nameof(ShowLoading));
         }
     }
 
@@ -147,6 +146,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             IsStale = true;
             StaleMessage = "Результат удалён.";
             CanRefresh = false;
+            RefreshCommand.NotifyCanExecuteChanged();
             return;
         }
 
@@ -169,7 +169,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         }
     }
 
-    private bool CanExecuteRefresh() => CanRefresh && !IsDeleted;
+    private bool CanExecuteRefresh() => !IsDeleted && !IsLoading && (CanRefresh || HasError);
 
     [RelayCommand(CanExecute = nameof(CanExecuteRefresh))]
     private async Task RefreshAsync()
@@ -189,7 +189,14 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             _pendingSummary = null;
         }
 
-        await LoadSnapshotAsync();
+        try
+        {
+            await LoadSnapshotAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // panel disposed / window closed
+        }
     }
 
     private void ApplySnapshotMeta(

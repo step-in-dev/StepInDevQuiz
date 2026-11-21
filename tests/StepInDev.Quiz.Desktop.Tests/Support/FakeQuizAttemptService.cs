@@ -19,6 +19,11 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     public Task? ListDelay { get; set; }
 
     /// <summary>
+    /// When set, every <see cref="GetDetail"/> awaits this task before returning.
+    /// </summary>
+    public Task? DetailDelay { get; set; }
+
+    /// <summary>
     /// When set, taking settings are resolved from the latest saved quiz in this service.
     /// </summary>
     public FakeQuizService? QuizService { get; set; }
@@ -76,17 +81,22 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return list;
     }
 
-    public Task<QuizAttemptDetail> GetDetail(
+    public async Task<QuizAttemptDetail> GetDetail(
         Guid attemptId,
         CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _detailCallCount);
+        if (DetailDelay is not null)
+        {
+            await DetailDelay.WaitAsync(cancellationToken);
+        }
+
         if (!_detailsById.TryGetValue(attemptId, out var detail))
         {
             throw new QuizAttemptInvalidException("Попытка не найдена.");
         }
 
-        return Task.FromResult(detail);
+        return detail;
     }
 
     public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default)
