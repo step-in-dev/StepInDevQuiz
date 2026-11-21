@@ -1015,6 +1015,74 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task OpenAnswers_OpenBWhileAliceLoading_KeepsAliceLoadingUntilBobFinishes()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var bob = ScoredOpened("Bob");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice, bob);
+        SeedOpenedDetail(attempts, alice.Id, "Paris");
+        SeedOpenedDetail(attempts, bob.Id, "Lyon");
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            var shown = new List<Guid>();
+            panel.ShowAnswers = vm => shown.Add(vm.AttemptId);
+            panel.ActivateAnswers = () => { };
+            panel.CloseAnswers = () => { };
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            var aliceRow = panel.Attempts.Single(row => row.FullName == "Alice");
+            var bobRow = panel.Attempts.Single(row => row.FullName == "Bob");
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            attempts.DetailDelay = gate.Task;
+
+            var aliceTask = panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            await WaitForAsync(() =>
+                shown.Count == 1
+                && panel.OpenAnswersViewModel is { ShowLoading: true });
+
+            var bobTask = panel.OpenAnswersCommand.ExecuteAsync(bobRow);
+            await aliceTask;
+            await WaitForAsync(() => attempts.DetailCallCount >= 2);
+
+            Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(alice.Id));
+            Assert.That(panel.OpenAnswersViewModel.ShowLoading, Is.True);
+            Assert.That(panel.OpenAnswersViewModel.Items, Is.Empty);
+            Assert.That(shown, Is.EqualTo(new[] { alice.Id }));
+
+            gate.TrySetResult();
+            await bobTask;
+
+            var bobWindow = panel.OpenAnswersViewModel;
+            Assert.That(bobWindow, Is.Not.Null);
+            Assert.That(bobWindow.AttemptId, Is.EqualTo(bob.Id));
+            Assert.That(bobWindow.ShowLoading, Is.False);
+            Assert.That(bobWindow.Items[0].AnswerText, Is.EqualTo("Lyon"));
+            Assert.That(shown, Is.EqualTo(new[] { alice.Id, bob.Id }));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task SwitchingQuiz_ClosesAnswersWindow()
     {
         var quizA = QuizContentFixtures.EmptyQuiz("A");

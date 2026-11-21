@@ -102,6 +102,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         IsLoading = true;
         ErrorText = string.Empty;
         var pendingAtStart = _pendingSummary;
+        var keepLoadingOnCancel = false;
         try
         {
             var detail = await _loadDetail(AttemptId, _cancellationToken);
@@ -149,7 +150,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            // panel disposed, window closed, or a newer open replaced this load
+            // Still on screen with an empty body (e.g. Alice while Bob loads).
+            keepLoadingOnCancel = Items.Count == 0;
         }
         catch (Exception)
         {
@@ -157,7 +159,10 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         }
         finally
         {
-            IsLoading = false;
+            if (!keepLoadingOnCancel)
+            {
+                IsLoading = false;
+            }
         }
     }
 

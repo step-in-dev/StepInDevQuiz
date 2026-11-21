@@ -56,6 +56,36 @@ public sealed class QuizAttemptAnswersViewModelTests
     }
 
     [Test]
+    public async Task LoadSnapshotAsync_CancelWhileEmpty_KeepsLoading()
+    {
+        using var cts = new CancellationTokenSource();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var summary = OpenedSummary();
+        var vm = new QuizAttemptAnswersViewModel(
+            summary.Id,
+            summary.FullName,
+            summary.Status,
+            summary.Correct,
+            summary.Total,
+            summary.ProgressUpdatedAt,
+            async (id, ct) =>
+            {
+                await gate.Task.WaitAsync(ct);
+                return Detail(id, "Paris");
+            },
+            cts.Token);
+
+        var load = vm.LoadSnapshotAsync();
+        await WaitForAsync(() => vm.IsLoading);
+        await cts.CancelAsync();
+        await load;
+
+        Assert.That(vm.ShowLoading, Is.True);
+        Assert.That(vm.Items, Is.Empty);
+        Assert.That(vm.HasError, Is.False);
+    }
+
+    [Test]
     public async Task LoadSnapshotAsync_NewerRevisionDuringRefresh_KeepsUpdatedBanner()
     {
         var opened = QuizContentFixtures.CreatedAt;
