@@ -1468,6 +1468,76 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task OpenAnswers_OpenBWhileAliceRefreshInFlight_CancelsAliceGetDetail()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var bob = ScoredOpened("Bob");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice, bob);
+        SeedOpenedDetail(attempts, alice.Id, "Paris");
+        SeedOpenedDetail(attempts, bob.Id, "Lyon");
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            SilenceAnswersWindow(panel);
+            await WaitForAsync(() => panel.Attempts.Count == 2);
+
+            var aliceRow = panel.Attempts.Single(row => row.FullName == "Alice");
+            var bobRow = panel.Attempts.Single(row => row.FullName == "Bob");
+            await panel.OpenAnswersCommand.ExecuteAsync(aliceRow);
+            var aliceWindow = panel.OpenAnswersViewModel;
+            Assert.That(aliceWindow, Is.Not.Null);
+            Assert.That(attempts.DetailCallCount, Is.EqualTo(1));
+
+            attempts.Seed(
+                quiz.Id,
+                alice with { ProgressUpdatedAt = QuizContentFixtures.CreatedAt.AddMinutes(2) },
+                bob);
+            var syncsBefore = panel.AttemptSyncCount;
+            panel.NotifySelectedEditorChanged();
+            await WaitForAsync(() =>
+                panel.AttemptSyncCount > syncsBefore
+                && aliceWindow is { CanRefresh: true });
+
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            attempts.DetailDelay = gate.Task;
+            var refresh = aliceWindow!.RefreshCommand.ExecuteAsync(null);
+            await WaitForAsync(() => attempts.DetailCallCount >= 2 && aliceWindow.IsLoading);
+
+            var bobTask = panel.OpenAnswersCommand.ExecuteAsync(bobRow);
+            await WaitForAsync(() => !aliceWindow.IsLoading);
+            await refresh;
+
+            Assert.That(aliceWindow.Items[0].AnswerText, Is.EqualTo("Paris"));
+            Assert.That(panel.OpenAnswersViewModel!.AttemptId, Is.EqualTo(bob.Id));
+            Assert.That(panel.OpenAnswersViewModel.ShowLoading, Is.True);
+
+            gate.TrySetResult();
+            await bobTask;
+            Assert.That(panel.OpenAnswersViewModel.Items[0].AnswerText, Is.EqualTo("Lyon"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task OpenAnswers_FailedGetDetail_RetryFromSameRow()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
@@ -1778,6 +1848,58 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task SavingQuizPracticeMode_WhileAnswersOpen_ClosesWindow()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        SeedOpenedDetail(attempts, alice.Id);
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+        attempts.QuizService = quizService;
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            var panel = workspace.AttemptsPanel;
+            var closed = false;
+            panel.ShowAnswers = _ => { };
+            panel.CloseAnswers = () => closed = true;
+            var editor = new QuizEditorViewModel(shell, workspace, quiz);
+            workspace.AttachEditorForTests(editor);
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            Assert.That(panel.OpenAnswersViewModel, Is.Not.Null);
+
+            editor.SetModeCommand.Execute(QuizMode.Practice);
+            await editor.SaveQuietAsync();
+
+            await WaitForAsync(() =>
+                closed
+                && panel.OpenAnswersViewModel is null
+                && panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage);
+
+            Assert.That(closed, Is.True);
+            Assert.That(panel.OpenAnswersViewModel, Is.Null);
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task DeleteAttemptCommand_WhenConfirmed_RemovesRow()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("A");
@@ -1892,6 +2014,57 @@ public sealed class QuizAttemptsPanelViewModelTests
             Assert.That(panel.HasAttempts, Is.False);
             Assert.That(panel.ClearAttemptsCommand.CanExecute(null), Is.False);
             Assert.That(panel.TabHeader, Is.EqualTo("Результаты"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ClearAttemptsCommand_WhileAnswersOpen_ShowsDeletedBanner()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("A");
+        var alice = ScoredOpened("Alice");
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, alice);
+        SeedOpenedDetail(attempts, alice.Id);
+
+        var quizService = new FakeQuizService();
+        quizService.Seed(quiz);
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => quizService)
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            panel.ConfirmAsync = (_, _) => Task.FromResult(true);
+            var closed = false;
+            panel.ShowAnswers = _ => { };
+            panel.CloseAnswers = () => closed = true;
+            await WaitForAsync(() => panel.Attempts.Count == 1);
+
+            await panel.OpenAnswersCommand.ExecuteAsync(panel.Attempts[0]);
+            var window = panel.OpenAnswersViewModel;
+            Assert.That(window, Is.Not.Null);
+
+            await panel.ClearAttemptsCommand.ExecuteAsync(null);
+            await WaitForAsync(() =>
+                panel.Attempts.Count == 0
+                && panel.OpenAnswersViewModel is { IsDeleted: true });
+
+            Assert.That(closed, Is.False);
+            Assert.That(window!.StaleMessage, Is.EqualTo("Результат удалён."));
+            Assert.That(window.RefreshCommand.CanExecute(null), Is.False);
+            Assert.That(panel.OpenAnswersViewModel, Is.SameAs(window));
         }
         finally
         {
@@ -2060,6 +2233,38 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].Verdict, Is.EqualTo("верно"));
         Assert.That(items[0].AnswerText, Does.Contain(answerLeft));
         Assert.That(items[0].AnswerText, Does.Contain(answerRight));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_KeepsPromptNewlines()
+    {
+        var questionId = Guid.NewGuid();
+        var prompt = "Что выведет программа?\n\n```\nprint(1)\n```";
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    prompt,
+                    QuestionType.OpenText,
+                    "1",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "1")]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].Prompt, Is.EqualTo(prompt));
+        Assert.That(items[0].Prompt, Does.Contain('\n'));
+        Assert.That(items[0].HeaderText, Does.Contain("print(1)"));
     }
 
     [Test]

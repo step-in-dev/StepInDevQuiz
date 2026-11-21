@@ -184,6 +184,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             }
 
             generation = CancelAnswersLoad();
+            ReleaseAnswersSnapshot();
             var loadCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             _answersLoadCts = loadCts;
             _loadingAttemptId = row.Id;

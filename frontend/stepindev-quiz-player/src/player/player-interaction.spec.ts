@@ -18,6 +18,7 @@ import {
   stubStackedRects,
   waitFor,
 } from '../test/player-harness';
+import { emptyMatchingChoiceId } from './answers';
 import { answersStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 
@@ -222,6 +223,21 @@ describe('stepindev-player interaction', () => {
     await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
     expect(matchingSlotIds(player)).toEqual(['a', '', 'c']);
     expect(matchingPoolIds(player)).toEqual(['b']);
+  });
+
+  it('restores matching Guid.Empty holes as empty slots', async () => {
+    seedOrder(matching);
+    sessionStorage.setItem(
+      answersStorageKey(matching),
+      JSON.stringify({
+        'q-match': { type: 'matching', value: [emptyMatchingChoiceId, 'b', 'a'] },
+      }),
+    );
+
+    const player = mountEmbedded(matching);
+    await waitFor(() => player.shadowRoot?.querySelector('.match-slot') instanceof HTMLElement);
+    expect(matchingSlotIds(player)).toEqual(['', 'b', 'a']);
+    expect(matchingPoolIds(player)).toEqual(['c']);
   });
 
   it('drops a pool meaning onto the first term', async () => {

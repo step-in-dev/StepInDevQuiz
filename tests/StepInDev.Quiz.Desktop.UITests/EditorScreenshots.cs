@@ -624,6 +624,63 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_AnswersWindowKeepsPromptNewlines()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var questionId = Guid.NewGuid();
+        var prompt = "Что выведет программа?\n\n```\nprint(1)\nprint(2)\n```";
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Вывод",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    prompt,
+                    QuestionType.OpenText,
+                    "1\n2",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "1\n2")]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "hhh",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1,
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 480,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items, Has.Count.EqualTo(1));
+        Assert.That(viewModel.Items[0].Prompt, Is.EqualTo(prompt));
+        Assert.That(viewModel.Items[0].Prompt, Does.Contain('\n'));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-prompt-newlines"));
+    }
+
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(

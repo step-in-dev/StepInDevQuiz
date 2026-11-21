@@ -66,7 +66,7 @@ internal static class AttemptAnswersReview
                 answersByQuestion.TryGetValue(question.Id, out var answer);
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
                 var verdict = questionGrade?.IsCorrect == true ? "верно" : "неверно";
-                var prompt = question.Prompt.Replace('\n', ' ').Trim();
+                var prompt = question.Prompt.Trim();
                 built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
