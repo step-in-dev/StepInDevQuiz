@@ -27,6 +27,7 @@ public sealed class EfQuizRepository : IQuizRepository
     public async Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         var quiz = await _db.Quizzes
+            .AsSingleQuery()
             .Include(item => item.Questions)
             .ThenInclude(question => question.Choices)
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
@@ -38,6 +39,7 @@ public sealed class EfQuizRepository : IQuizRepository
     public async Task<QuizAggregate?> GetByCode(string code, CancellationToken cancellationToken = default)
     {
         var quiz = await _db.Quizzes
+            .AsSingleQuery()
             .Include(item => item.Questions)
             .ThenInclude(question => question.Choices)
             .FirstOrDefaultAsync(item => item.Code == code, cancellationToken);
