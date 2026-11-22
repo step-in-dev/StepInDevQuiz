@@ -1263,6 +1263,7 @@ public sealed class EditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.TitleBox));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-placeholder"));
     }
 
