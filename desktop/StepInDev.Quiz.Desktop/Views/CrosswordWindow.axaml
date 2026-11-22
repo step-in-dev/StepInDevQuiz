@@ -31,32 +31,22 @@
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*"
-              RowDefinitions="Auto,Auto,*,Auto">
+              RowDefinitions="Auto,Auto,*">
             <TextBlock Text="Название" />
             <TextBox Grid.Row="1"
                      Text="{Binding Title}"
                      PlaceholderText="Кроссворд" />
 
-            <TextBlock Grid.Column="2"
-                       Text="Слова и описания" />
-            <TextBlock Grid.Row="1"
-                       Grid.Column="2"
-                       Text="{Binding LimitsHint}"
-                       Opacity="0.7"
-                       TextWrapping="Wrap"
-                       VerticalAlignment="Bottom" />
-
             <DockPanel Grid.Row="2"
                        Margin="0,8,0,0">
                 <TextBlock DockPanel.Dock="Top"
-                           Text="Предпросмотр"
+                           Text="Слова и описания"
                            Margin="0,0,0,4" />
-                <controls:CrosswordPreview DataContext="{Binding Preview}" />
-            </DockPanel>
-
-            <DockPanel Grid.Row="2"
-                       Grid.Column="2"
-                       Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="{Binding LimitsHint}"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,4" />
                 <TextBlock DockPanel.Dock="Bottom"
                            Text="{Binding Status}"
                            Margin="0,8,0,0"
@@ -75,6 +65,14 @@
                          VerticalContentAlignment="Top"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          PlaceholderText="Пример: ПРОЦЕССОР — главная микросхема компьютера" />
+            </DockPanel>
+
+            <DockPanel Grid.Column="2"
+                       Grid.RowSpan="3">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="Предпросмотр"
+                           Margin="0,0,0,4" />
+                <controls:CrosswordPreview DataContext="{Binding Preview}" />
             </DockPanel>
         </Grid>
     </DockPanel>
