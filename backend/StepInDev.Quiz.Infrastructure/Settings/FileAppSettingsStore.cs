@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -60,7 +61,8 @@ public sealed partial class FileAppSettingsStore :
                     stored.Difficulty ?? QuizGenerationService.DefaultDifficulty,
                     stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
                     stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
-                    stored.AssignPoints ?? true).Normalized());
+                    stored.AssignPoints ?? true,
+                    stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount).Normalized());
         }
     }
 
@@ -119,7 +121,8 @@ public sealed partial class FileAppSettingsStore :
                 Difficulty = normalized.Difficulty,
                 QuestionTypes = normalized.QuestionTypes,
                 QuestionCount = normalized.QuestionCount,
-                AssignPoints = normalized.AssignPoints
+                AssignPoints = normalized.AssignPoints,
+                CrosswordWordCount = normalized.CrosswordWordCount
             };
             WriteDocument(document);
         }
@@ -321,6 +324,8 @@ public sealed partial class FileAppSettingsStore :
         public int? QuestionCount { get; set; }
 
         public bool? AssignPoints { get; set; }
+
+        public int? CrosswordWordCount { get; set; }
     }
 
     internal sealed class StoredUiPreferences

@@ -51,6 +51,27 @@ public sealed class OpenAiCompatibleChatClientProgressTests
     }
 
     [Test]
+    public async Task CompleteJsonAsync_WithoutTools_ReportsCustomWritingStatus()
+    {
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("""{"title":"T","entries":[]}"""));
+        var reported = new List<LlmToolActivity>();
+        var client = CreateClient(handler);
+
+        await client.CompleteJsonAsync(
+            "You generate crossword words. Reply with a json object only.",
+            "Topic: computers",
+            Settings,
+            tools: null,
+            progress: new CollectingProgress(reported),
+            writingStatus: LlmGenerationStatuses.WritingCrosswordWords);
+
+        Assert.That(
+            reported.Select(item => item.DisplayText),
+            Is.EqualTo(new[] { LlmGenerationStatuses.WritingCrosswordWords }));
+    }
+
+    [Test]
     public async Task CompleteJsonAsync_WithToolRoundThenAnswer_ReportsStudyStatuses()
     {
         var handler = new QueueHttpHandler(

@@ -21,6 +21,11 @@ public static class CrosswordInputParser
         IReadOnlyList<CrosswordEntry> Entries,
         IReadOnlyList<string> Errors);
 
+    public sealed record ClueFillInspection(
+        IReadOnlyList<CrosswordEntry> FilledEntries,
+        IReadOnlyList<string> WordsNeedingClue,
+        IReadOnlyList<string> Errors);
+
     public static ParseResult Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -28,18 +33,12 @@ public static class CrosswordInputParser
         var entries = new List<CrosswordEntry>();
         var errors = new List<string>();
         var seenAnswers = new HashSet<string>(StringComparer.Ordinal);
-        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n')
-            .Split('\n');
+        var lines = SplitLines(text);
 
         for (var index = 0; index < lines.Length; index++)
         {
             var lineNumber = index + 1;
-            var rawLine = lines[index];
-            // TrimStart only: TrimEnd would swallow a trailing tab / dash separator
-            // and turn "кот\t" / "кот —" into a false «нет описания» format error.
-            var line = rawLine.TrimStart();
-            if (line.TrimEnd().Length == 0)
+            if (!TryReadContentLine(lines[index], out var line))
             {
                 continue;
             }
@@ -51,40 +50,9 @@ public static class CrosswordInputParser
                 continue;
             }
 
-            var answer = CrosswordText.NormalizeAnswer(rawAnswer);
             var clue = CrosswordText.NormalizeClue(rawClue);
-
-            if (answer.Length == 0)
+            if (!TryValidateAnswer(rawAnswer, lineNumber, seenAnswers, errors, out var answer))
             {
-                errors.Add($"Строка {lineNumber}: пустое слово.");
-                continue;
-            }
-
-            if (answer.Contains(' ', StringComparison.Ordinal))
-            {
-                errors.Add(
-                    $"Строка {lineNumber}: ответ должен быть одним словом без пробелов.");
-                continue;
-            }
-
-            if (!answer.All(CrosswordText.IsAllowedAnswerChar))
-            {
-                errors.Add(
-                    $"Строка {lineNumber}: слово может содержать только буквы, цифры и дефис.");
-                continue;
-            }
-
-            if (answer.Length < CrosswordLimits.MinWordLength)
-            {
-                errors.Add(
-                    $"Строка {lineNumber}: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.");
-                continue;
-            }
-
-            if (answer.Length > CrosswordLimits.MaxWordLength)
-            {
-                errors.Add(
-                    $"Строка {lineNumber}: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.");
                 continue;
             }
 
@@ -98,12 +66,6 @@ public static class CrosswordInputParser
             {
                 errors.Add(
                     $"Строка {lineNumber}: описание слишком длинное — максимум {CrosswordLimits.MaxClueLength} символов.");
-                continue;
-            }
-
-            if (!seenAnswers.Add(answer))
-            {
-                errors.Add($"Строка {lineNumber}: слово «{answer}» уже указано.");
                 continue;
             }
 
@@ -122,6 +84,202 @@ public static class CrosswordInputParser
         }
 
         return new ParseResult(entries, errors);
+    }
+
+    public static bool HasWordsWithoutClue(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        foreach (var rawLine in SplitLines(text))
+        {
+            if (!TryReadContentLine(rawLine, out var line))
+            {
+                continue;
+            }
+
+            if (!TrySplit(line, out _, out var rawClue)
+                || CrosswordText.NormalizeClue(rawClue).Length == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static ClueFillInspection InspectForClueFill(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var filled = new List<CrosswordEntry>();
+        var needing = new List<string>();
+        var errors = new List<string>();
+        var seenAnswers = new HashSet<string>(StringComparer.Ordinal);
+        var lines = SplitLines(text);
+
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var lineNumber = index + 1;
+            if (!TryReadContentLine(lines[index], out var line))
+            {
+                continue;
+            }
+
+            var hasSeparator = TrySplit(line, out var rawAnswer, out var rawClue);
+            if (!hasSeparator)
+            {
+                rawAnswer = line;
+            }
+
+            var clue = hasSeparator ? CrosswordText.NormalizeClue(rawClue) : string.Empty;
+            var needsClue = !hasSeparator || clue.Length == 0;
+            if (!TryValidateAnswer(rawAnswer, lineNumber, seenAnswers, errors, out var answer))
+            {
+                continue;
+            }
+
+            if (needsClue)
+            {
+                needing.Add(answer);
+                continue;
+            }
+
+            if (clue.Length > CrosswordLimits.MaxClueLength)
+            {
+                errors.Add(
+                    $"Строка {lineNumber}: описание слишком длинное — максимум {CrosswordLimits.MaxClueLength} символов.");
+                continue;
+            }
+
+            filled.Add(new CrosswordEntry(answer, clue));
+        }
+
+        if (filled.Count + needing.Count > CrosswordLimits.MaxWords)
+        {
+            errors.Add($"Слишком много слов — максимум {CrosswordLimits.MaxWords}.");
+        }
+
+        return new ClueFillInspection(filled, needing, errors);
+    }
+
+    public static string FormatEntries(IReadOnlyList<CrosswordEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return string.Join(Environment.NewLine, entries.Select(FormatEntry));
+    }
+
+    public static string FormatEntry(CrosswordEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return $"{entry.Answer} — {entry.Clue}";
+    }
+
+    public static string MergeGeneratedClues(
+        string text,
+        IReadOnlyList<CrosswordEntry> generatedClues)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(generatedClues);
+
+        var clues = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in generatedClues)
+        {
+            clues[entry.Answer] = entry.Clue;
+        }
+
+        var lines = SplitLines(text);
+        var rewritten = new string[lines.Length];
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var rawLine = lines[index];
+            if (!TryReadContentLine(rawLine, out var line))
+            {
+                rewritten[index] = rawLine;
+                continue;
+            }
+
+            var hasSeparator = TrySplit(line, out var rawAnswer, out var rawClue);
+            var existingClue = hasSeparator ? CrosswordText.NormalizeClue(rawClue) : string.Empty;
+            if (hasSeparator && existingClue.Length > 0)
+            {
+                rewritten[index] = rawLine;
+                continue;
+            }
+
+            if (!hasSeparator)
+            {
+                rawAnswer = line;
+            }
+
+            var answer = CrosswordText.NormalizeAnswer(rawAnswer);
+            rewritten[index] = clues.TryGetValue(answer, out var clue)
+                ? FormatEntry(new CrosswordEntry(answer, clue))
+                : rawLine;
+        }
+
+        return string.Join('\n', rewritten);
+    }
+
+    private static string[] SplitLines(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n')
+            .Split('\n');
+
+    private static bool TryReadContentLine(string rawLine, out string line)
+    {
+        // TrimStart only: TrimEnd would swallow a trailing tab / dash separator
+        // and turn "кот\t" / "кот —" into a false «нет описания» format error.
+        line = rawLine.TrimStart();
+        return line.TrimEnd().Length > 0;
+    }
+
+    private static bool TryValidateAnswer(
+        string rawAnswer,
+        int lineNumber,
+        HashSet<string> seenAnswers,
+        List<string> errors,
+        out string answer)
+    {
+        answer = CrosswordText.NormalizeAnswer(rawAnswer);
+        if (answer.Length == 0)
+        {
+            errors.Add($"Строка {lineNumber}: пустое слово.");
+            return false;
+        }
+
+        if (answer.Contains(' ', StringComparison.Ordinal))
+        {
+            errors.Add($"Строка {lineNumber}: ответ должен быть одним словом без пробелов.");
+            return false;
+        }
+
+        if (!answer.All(CrosswordText.IsAllowedAnswerChar))
+        {
+            errors.Add($"Строка {lineNumber}: слово может содержать только буквы, цифры и дефис.");
+            return false;
+        }
+
+        if (answer.Length < CrosswordLimits.MinWordLength)
+        {
+            errors.Add(
+                $"Строка {lineNumber}: слово слишком короткое — минимум {CrosswordLimits.MinWordLength} буквы.");
+            return false;
+        }
+
+        if (answer.Length > CrosswordLimits.MaxWordLength)
+        {
+            errors.Add(
+                $"Строка {lineNumber}: слово слишком длинное — максимум {CrosswordLimits.MaxWordLength} букв.");
+            return false;
+        }
+
+        if (!seenAnswers.Add(answer))
+        {
+            errors.Add($"Строка {lineNumber}: слово «{answer}» уже указано.");
+            return false;
+        }
+
+        return true;
     }
 
     private static bool TrySplit(string line, out string answer, out string clue)

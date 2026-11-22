@@ -45,6 +45,10 @@ public partial class CrosswordViewModel : ViewModelBase
 
     public Func<string, Task<string?>>? PickSaveDocxPathAsync { get; set; }
 
+    public Func<bool, Task<GeneratedCrosswordWords?>>? ShowGenerateWordsDialogAsync { get; set; }
+
+    public Func<IReadOnlyList<string>, IReadOnlyList<CrosswordEntry>, Task<GeneratedCrosswordWords?>>? ShowGenerateCluesDialogAsync { get; set; }
+
     public Guid? SavedId { get; private set; }
 
     public CrosswordPreviewViewModel Preview { get; }
@@ -53,6 +57,7 @@ public partial class CrosswordViewModel : ViewModelBase
     public partial string Title { get; set; } = "Кроссворд";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCluesCommand))]
     public partial string InputText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -76,6 +81,68 @@ public partial class CrosswordViewModel : ViewModelBase
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();
+
+    [RelayCommand]
+    private async Task GenerateWordsAndCluesAsync()
+    {
+        var show = ShowGenerateWordsDialogAsync;
+        if (show is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var generated = await show(!string.IsNullOrWhiteSpace(InputText));
+            if (generated is null)
+            {
+                return;
+            }
+
+            ApplyGeneratedWords(generated);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ExceptionText.Format(ex), isError: true);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanGenerateClues))]
+    private async Task GenerateCluesAsync()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill(InputText);
+        if (inspection.Errors.Count > 0)
+        {
+            SetStatus(string.Join(Environment.NewLine, inspection.Errors), isError: true);
+            return;
+        }
+
+        if (inspection.WordsNeedingClue.Count == 0)
+        {
+            return;
+        }
+
+        var show = ShowGenerateCluesDialogAsync;
+        if (show is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var generated = await show(inspection.WordsNeedingClue, inspection.FilledEntries);
+            if (generated is null)
+            {
+                return;
+            }
+
+            ApplyGeneratedClues(generated.Entries);
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ExceptionText.Format(ex), isError: true);
+        }
+    }
 
     [RelayCommand]
     private void Generate()
@@ -168,6 +235,25 @@ public partial class CrosswordViewModel : ViewModelBase
     }
 
     private bool CanSave() => HasLayout && _shell is not null;
+
+    private bool CanGenerateClues() => CrosswordInputParser.HasWordsWithoutClue(InputText);
+
+    private void ApplyGeneratedWords(GeneratedCrosswordWords generated)
+    {
+        InputText = CrosswordInputParser.FormatEntries(generated.Entries);
+        if (CrosswordText.IsDefaultTitle(Title) && !string.IsNullOrWhiteSpace(generated.Title))
+        {
+            Title = generated.Title.Trim();
+        }
+
+        Generate();
+    }
+
+    private void ApplyGeneratedClues(IReadOnlyList<CrosswordEntry> clues)
+    {
+        InputText = CrosswordInputParser.MergeGeneratedClues(InputText, clues);
+        Generate();
+    }
 
     private void ApplyLayout(CrosswordLayout layout, IReadOnlyList<string> unplaced)
     {

@@ -54,7 +54,8 @@ public sealed class GenerateQuizViewModelTests
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.Matching,
             7,
-            AssignPoints: false);
+            AssignPoints: false,
+            CrosswordWordCount: 14);
 
         await host.ViewModel.LoadAsync();
 
@@ -66,6 +67,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(7));
         Assert.That(host.ViewModel.AssignPoints, Is.False);
         Assert.That(host.ViewModel.Prompt, Is.Empty);
+        Assert.That(host.ViewModel.CurrentPreferences().CrosswordWordCount, Is.EqualTo(14));
     }
 
     [Test]

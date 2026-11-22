@@ -39,6 +39,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         LlmSettings settings,
         ILlmToolSession? tools = null,
         IProgress<LlmToolActivity>? progress = null,
+        string? writingStatus = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(systemPrompt);
@@ -77,7 +78,11 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new ApiKeyCredential(configured.ApiKey),
             clientOptions);
 
-        var call = new CallState(progress);
+        var call = new CallState(
+            progress,
+            string.IsNullOrWhiteSpace(writingStatus)
+                ? LlmGenerationStatuses.WritingQuestions
+                : writingStatus);
         _requestLog.BeginSession(
             configured.Model,
             configured.BaseUrl,
@@ -119,7 +124,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new UserChatMessage(userPrompt)
         ];
 
-        ReportStatus(call, LlmGenerationStatuses.WritingQuestions);
+        ReportStatus(call, call.WritingStatus);
         try
         {
             return ExtractRequiredText(
@@ -226,8 +231,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 messages.Add(new AssistantChatMessage(completion));
             }
 
-            messages.Add(new UserChatMessage("Return the quiz as a json object only. Do not call tools."));
-            ReportStatus(call, LlmGenerationStatuses.WritingQuestions);
+            messages.Add(new UserChatMessage("Return a json object only. Do not call tools."));
+            ReportStatus(call, call.WritingStatus);
             return ExtractRequiredText(
                 await CompleteTurnWithRetryAsync(
                     client,
@@ -238,7 +243,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                     cancellationToken));
         }
 
-        throw new QuizGenerationException("Модель сделала слишком много вызовов инструментов и не вернула тест.");
+        throw new QuizGenerationException("Модель сделала слишком много вызовов инструментов и не вернула ответ.");
     }
 
     private async Task<ChatCompletion> CompleteTurnWithRetryAsync(
@@ -322,7 +327,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
         if (completion.FinishReason == ChatFinishReason.Length)
         {
-            throw new QuizGenerationException("Ответ модели оборвался до полного JSON теста.");
+            throw new QuizGenerationException("Ответ модели оборвался до полного JSON.");
         }
 
         _requestLog.RecordTurn(
@@ -515,10 +520,11 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                     || message.Contains("unrecognized", StringComparison.OrdinalIgnoreCase)));
     }
 
-    private sealed class CallState(IProgress<LlmToolActivity>? progress)
+    private sealed class CallState(IProgress<LlmToolActivity>? progress, string writingStatus)
     {
         public int Turn;
         public IProgress<LlmToolActivity>? Progress { get; } = progress;
+        public string WritingStatus { get; } = writingStatus;
     }
 
     private sealed class RequestHeaderPolicy : PipelinePolicy

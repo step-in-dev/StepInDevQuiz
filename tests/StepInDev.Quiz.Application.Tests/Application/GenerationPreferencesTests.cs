@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -13,6 +14,9 @@ public sealed class GenerationPreferencesTests
         Assert.That(GenerationPreferences.Empty.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
         Assert.That(GenerationPreferences.Empty.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
         Assert.That(GenerationPreferences.Empty.AssignPoints, Is.True);
+        Assert.That(
+            GenerationPreferences.Empty.CrosswordWordCount,
+            Is.EqualTo(CrosswordLlmService.DefaultWordCount));
     }
 
     [Test]
@@ -23,13 +27,15 @@ public sealed class GenerationPreferencesTests
             QuizGenerationDifficulty.Easy,
             QuizGenerationQuestionTypes.All | (QuizGenerationQuestionTypes)1024,
             99,
-            AssignPoints: false).Normalized();
+            AssignPoints: false,
+            CrosswordWordCount: 99).Normalized();
 
         Assert.That(normalized.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
         Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Easy));
         Assert.That(normalized.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.All));
         Assert.That(normalized.QuestionCount, Is.EqualTo(QuizGenerationService.MaxQuestionCount));
         Assert.That(normalized.AssignPoints, Is.False);
+        Assert.That(normalized.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.MaxWordCount));
     }
 
     [Test]
@@ -40,6 +46,17 @@ public sealed class GenerationPreferencesTests
             QuestionCount: 0).Normalized();
 
         Assert.That(normalized.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
+        Assert.That(normalized.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
+    }
+
+    [Test]
+    public void Normalized_NonPositiveCrosswordWordCount_UsesDefault()
+    {
+        var normalized = new GenerationPreferences(
+            string.Empty,
+            CrosswordWordCount: 0).Normalized();
+
+        Assert.That(normalized.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
     }
 
     [Test]

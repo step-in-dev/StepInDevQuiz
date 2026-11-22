@@ -189,6 +189,117 @@ public sealed class CrosswordInputParserTests
             Is.EqualTo("Введите хотя бы одно слово в формате «слово — описание»."));
     }
 
+    [Test]
+    public void HasWordsWithoutClue_Empty_IsFalse()
+    {
+        Assert.That(CrosswordInputParser.HasWordsWithoutClue("  \n  "), Is.False);
+    }
+
+    [Test]
+    public void HasWordsWithoutClue_AllFilled_IsFalse()
+    {
+        Assert.That(
+            CrosswordInputParser.HasWordsWithoutClue("кот — домашнее животное\nпёс - друг"),
+            Is.False);
+    }
+
+    [TestCase("процессор")]
+    [TestCase("процессор —")]
+    [TestCase("процессор - ")]
+    [TestCase("процессор\t")]
+    [TestCase("кот — животное\nмонитор")]
+    public void HasWordsWithoutClue_MissingClue_IsTrue(string text)
+    {
+        Assert.That(CrosswordInputParser.HasWordsWithoutClue(text), Is.True);
+    }
+
+    [Test]
+    public void InspectForClueFill_CollectsBareWordsAndEmptyClues()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill(
+            "кот — домашнее животное\nпроцессор\nмонитор —\n");
+
+        Assert.That(inspection.Errors, Is.Empty);
+        Assert.That(inspection.FilledEntries, Has.Count.EqualTo(1));
+        Assert.That(inspection.FilledEntries[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
+        Assert.That(inspection.WordsNeedingClue, Has.Count.EqualTo(2));
+        Assert.That(inspection.WordsNeedingClue[0], Is.EqualTo("ПРОЦЕССОР"));
+        Assert.That(inspection.WordsNeedingClue[1], Is.EqualTo("МОНИТОР"));
+    }
+
+    [Test]
+    public void InspectForClueFill_InvalidWordWithoutClue_ReportsError()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("белый кот");
+
+        Assert.That(inspection.WordsNeedingClue, Is.Empty);
+        Assert.That(inspection.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            inspection.Errors[0],
+            Is.EqualTo("Строка 1: ответ должен быть одним словом без пробелов."));
+    }
+
+    [Test]
+    public void InspectForClueFill_DuplicateOfFilledWord_ReportsError()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("кот — животное\nКОТ");
+
+        Assert.That(inspection.FilledEntries, Has.Count.EqualTo(1));
+        Assert.That(inspection.WordsNeedingClue, Is.Empty);
+        Assert.That(inspection.Errors[0], Is.EqualTo("Строка 2: слово «КОТ» уже указано."));
+    }
+
+    [Test]
+    public void InspectForClueFill_TooManyWords_ReportsError()
+    {
+        var filled = Enumerable.Range(1, CrosswordLimits.MaxWords)
+            .Select(i => $"слово{ToLetters(i)} — описание {i}");
+        var text = string.Join('\n', filled) + "\nещё";
+
+        var inspection = CrosswordInputParser.InspectForClueFill(text);
+
+        Assert.That(inspection.Errors, Does.Contain($"Слишком много слов — максимум {CrosswordLimits.MaxWords}."));
+    }
+
+    [Test]
+    public void MergeGeneratedClues_FillsMissingAndKeepsExisting()
+    {
+        var original = "кот — домашнее животное\nпроцессор\nмонитор —\n";
+        var merged = CrosswordInputParser.MergeGeneratedClues(
+            original,
+            [
+                new CrosswordEntry("ПРОЦЕССОР", "главная микросхема"),
+                new CrosswordEntry("МОНИТОР", "устройство вывода")
+            ]);
+
+        Assert.That(
+            merged,
+            Is.EqualTo(
+                "кот — домашнее животное\nПРОЦЕССОР — главная микросхема\nМОНИТОР — устройство вывода\n"));
+    }
+
+    [Test]
+    public void MergeGeneratedClues_UnknownWord_KeepsOriginalLine()
+    {
+        var merged = CrosswordInputParser.MergeGeneratedClues(
+            "процессор",
+            [new CrosswordEntry("МОНИТОР", "экран")]);
+
+        Assert.That(merged, Is.EqualTo("процессор"));
+    }
+
+    [Test]
+    public void FormatEntries_UsesEmDash()
+    {
+        var text = CrosswordInputParser.FormatEntries(
+        [
+            new CrosswordEntry("КОТ", "животное"),
+            new CrosswordEntry("ПЕС", "друг")
+        ]);
+
+        Assert.That(text, Is.EqualTo($"КОТ — животное{Environment.NewLine}ПЕС — друг"));
+    }
+
     private static string ToLetters(int value)
     {
         // Produce a unique alphabetic suffix without digits.

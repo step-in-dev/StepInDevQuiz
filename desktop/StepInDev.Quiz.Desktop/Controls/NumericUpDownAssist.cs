@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -23,6 +24,8 @@ public static class NumericUpDownAssist
     public static decimal DefaultTimeLimitMinutes { get; } = QuizLimits.DefaultTimeLimitMinutes;
 
     public static decimal DefaultQuestionCount { get; } = QuizGenerationService.DefaultQuestionCount;
+
+    public static decimal DefaultCrosswordWordCount { get; } = CrosswordLlmService.DefaultWordCount;
 
     public static readonly AttachedProperty<decimal?> EmptyValueProperty =
         AvaloniaProperty.RegisterAttached<NumericUpDown, decimal?>(

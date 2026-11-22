@@ -103,7 +103,7 @@ public sealed class QuizVariantService : IQuizVariantService
             configured,
             tools,
             toolProgress,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         GeneratedQuiz variant;
         try
@@ -119,7 +119,7 @@ public sealed class QuizVariantService : IQuizVariantService
                 configured,
                 tools: null,
                 progress: null,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
         }
 

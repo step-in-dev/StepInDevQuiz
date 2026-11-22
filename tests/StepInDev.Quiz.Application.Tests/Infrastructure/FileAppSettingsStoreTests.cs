@@ -1,4 +1,5 @@
 using System.Text.Json;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -51,6 +52,7 @@ public sealed class FileAppSettingsStoreTests
             Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
             Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
             Assert.That(loaded.AssignPoints, Is.True);
+            Assert.That(loaded.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
         }
         finally
         {
@@ -72,7 +74,8 @@ public sealed class FileAppSettingsStoreTests
                 QuizGenerationDifficulty.Challenge,
                 QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
                 7,
-                AssignPoints: false));
+                AssignPoints: false,
+                CrosswordWordCount: 12));
             var loaded = await generation.Load();
 
             Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
@@ -82,6 +85,7 @@ public sealed class FileAppSettingsStoreTests
                 Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText));
             Assert.That(loaded.QuestionCount, Is.EqualTo(7));
             Assert.That(loaded.AssignPoints, Is.False);
+            Assert.That(loaded.CrosswordWordCount, Is.EqualTo(12));
         }
         finally
         {
@@ -114,6 +118,7 @@ public sealed class FileAppSettingsStoreTests
             Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
             Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
             Assert.That(loaded.AssignPoints, Is.True);
+            Assert.That(loaded.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
         }
         finally
         {

@@ -135,44 +135,8 @@
                             Command="{Binding ClearMaterialsFolderCommand}" />
                 </Grid>
             </StackPanel>
-            <StackPanel Grid.Row="4"
-                        Spacing="4">
-                <TextBlock Text="{Binding Status}"
-                           Margin="0,4,0,0"
-                           TextWrapping="Wrap"
-                           Classes.error="{Binding IsStatusError}">
-                    <TextBlock.Styles>
-                        <Style Selector="TextBlock.error">
-                            <Setter Property="Foreground" Value="#C42B1C" />
-                        </Style>
-                    </TextBlock.Styles>
-                </TextBlock>
-                <StackPanel IsVisible="{Binding IsBusy}"
-                            Spacing="4">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <ProgressBar IsIndeterminate="True"
-                                     VerticalAlignment="Center"
-                                     Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding Elapsed.Text}"
-                                   VerticalAlignment="Center"
-                                   Opacity="0.7" />
-                    </Grid>
-                    <TextBlock Text="Обычно занимает 1–3 минуты"
-                               TextWrapping="Wrap"
-                               Opacity="0.7" />
-                </StackPanel>
-                <TextBlock Text="{Binding CurrentActivity}"
-                           TextWrapping="Wrap"
-                           MaxLines="2"
-                           TextTrimming="CharacterEllipsis"
-                           Opacity="0.7" />
-                <TextBlock Text="{Binding CurrentToolCall}"
-                           TextWrapping="Wrap"
-                           MaxLines="2"
-                           TextTrimming="CharacterEllipsis"
-                           Opacity="0.7" />
-            </StackPanel>
+            <controls:LlmGenerationProgress Grid.Row="4"
+                                            Hint="Обычно занимает 1–3 минуты" />
         </Grid>
     </DockPanel>
 </Window>

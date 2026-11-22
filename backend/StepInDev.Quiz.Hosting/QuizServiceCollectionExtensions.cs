@@ -43,6 +43,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IQuizTakingService, QuizTakingService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();
         services.AddScoped<IQuizVariantService, QuizVariantService>();
+        services.AddScoped<ICrosswordLlmService, CrosswordLlmService>();
         return services;
     }
 

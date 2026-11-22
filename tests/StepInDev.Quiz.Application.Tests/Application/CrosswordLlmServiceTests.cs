@@ -1,0 +1,319 @@
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Crosswords;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class CrosswordLlmServiceTests
+{
+    private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
+    private static readonly string[] RepairStatusOnly = [LlmGenerationStatuses.Repairing];
+
+    [Test]
+    public async Task GenerateWords_MapsTitleAndEntries()
+    {
+        var service = new CrosswordLlmService(new FakeLlmChatClient(TwoWordsJson()));
+
+        var generated = await service.GenerateWords(WordsRequest("Информатика", 2), Settings);
+
+        Assert.That(generated.Title, Is.EqualTo("Компьютер"));
+        Assert.That(generated.Entries, Has.Count.EqualTo(2));
+        Assert.That(generated.Entries[0], Is.EqualTo(new CrosswordEntry("ПРОЦЕССОР", "главная микросхема компьютера")));
+        Assert.That(generated.Entries[1], Is.EqualTo(new CrosswordEntry("МОНИТОР", "устройство вывода изображения")));
+    }
+
+    [Test]
+    public async Task GenerateWords_SendsCountLanguageAndWritingStatus()
+    {
+        var client = new FakeLlmChatClient(TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        await service.GenerateWords(WordsRequest("Информатика, 5 класс", 2), Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("Number of words: 2"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Информатика, 5 класс"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Return exactly 2 entries"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the teacher's topic text"));
+        Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordWords));
+        Assert.That(client.LastTools, Is.Null);
+    }
+
+    [Test]
+    public void GenerateWords_EmptyPrompt_DoesNotCallLlm()
+    {
+        var client = new FakeLlmChatClient(TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.GenerateWords(WordsRequest("  ", 2), Settings));
+        Assert.That(ex!.Message, Does.Contain("тему кроссворда"));
+        Assert.That(client.CallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GenerateWords_RejectsMissingSettings()
+    {
+        var service = new CrosswordLlmService(new FakeLlmChatClient(TwoWordsJson()));
+
+        Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.GenerateWords(WordsRequest("Тема", 2), LlmSettings.Empty));
+    }
+
+    [Test]
+    public async Task GenerateWords_RetriesOnceAfterInvalidJsonAndSucceeds()
+    {
+        const string badJson = "{ not json";
+        var client = new FakeLlmChatClient(badJson, TwoWordsJson());
+        var reported = new List<LlmToolActivity>();
+        var service = new CrosswordLlmService(client);
+
+        var generated = await service.GenerateWords(
+            WordsRequest("Информатика", 2),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
+
+        Assert.That(generated.Entries, Has.Count.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
+        Assert.That(client.UserPrompts[1], Does.Contain("некорректный JSON"));
+        Assert.That(client.ToolsPerCall[1], Is.Null);
+        Assert.That(
+            reported.Select(activity => activity.DisplayText),
+            Is.EqualTo(RepairStatusOnly));
+    }
+
+    [Test]
+    public async Task GenerateWords_RetriesWhenClueContainsAnswer()
+    {
+        const string revealing = """
+            {
+              "title": "Компьютер",
+              "entries": [
+                { "word": "ПРОЦЕССОР", "clue": "процессор компьютера" },
+                { "word": "МОНИТОР", "clue": "устройство вывода изображения" }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(revealing, TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        var generated = await service.GenerateWords(WordsRequest("Информатика", 2), Settings);
+
+        Assert.That(generated.Entries[0].Clue, Is.EqualTo("главная микросхема компьютера"));
+        Assert.That(client.UserPrompts[1], Does.Contain("не должно содержать это слово"));
+    }
+
+    [Test]
+    public async Task GenerateWords_WithMaterialsFolder_AttachesTools()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "notes.md"), "Процессор\n");
+        await File.WriteAllTextAsync(Path.Combine(folder, "AGENTS.md"), "Use short clues.");
+        var client = new FakeLlmChatClient(TwoWordsJson()) { ExecuteListFiles = true };
+        try
+        {
+            var reported = new List<LlmToolActivity>();
+            await new CrosswordLlmService(client).GenerateWords(
+                WordsRequest("Информатика", 2, folder),
+                Settings,
+                toolProgress: new CollectingProgress(reported));
+
+            Assert.That(client.LastTools, Is.Not.Null);
+            Assert.That(client.LastSystemPrompt, Does.Contain("list_files"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("----- AGENTS.md -----"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("Use short clues."));
+            Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
+            Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task GenerateClues_FillsRequestedWordsAndIgnoresExtras()
+    {
+        var json = """
+            {
+              "entries": [
+                { "word": "ПРОЦЕССОР", "clue": "главная микросхема компьютера" },
+                { "word": "ЛИШНЕЕ", "clue": "не нужно" },
+                { "word": "монитор", "clue": "устройство вывода изображения" }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(json);
+        var service = new CrosswordLlmService(client);
+
+        var clues = await service.GenerateClues(
+            new CrosswordCluesGenerationRequest(
+                ["процессор", "монитор"],
+                [new CrosswordEntry("КОТ", "домашнее животное")],
+                "5 класс"),
+            Settings);
+
+        Assert.That(clues, Has.Count.EqualTo(2));
+        Assert.That(clues[0], Is.EqualTo(new CrosswordEntry("ПРОЦЕССОР", "главная микросхема компьютера")));
+        Assert.That(clues[1], Is.EqualTo(new CrosswordEntry("МОНИТОР", "устройство вывода изображения")));
+        Assert.That(client.LastUserPrompt, Does.Contain("процессор"));
+        Assert.That(client.LastUserPrompt, Does.Contain("монитор"));
+        Assert.That(client.LastUserPrompt, Does.Contain("КОТ — домашнее животное"));
+        Assert.That(client.LastUserPrompt, Does.Contain("5 класс"));
+        Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordClues));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not add, drop, or rename words"));
+    }
+
+    [Test]
+    public void GenerateClues_MissingWord_RetriesThenThrows()
+    {
+        const string missing = """
+            {
+              "entries": [
+                { "word": "ПРОЦЕССОР", "clue": "главная микросхема компьютера" }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(missing, missing);
+        var service = new CrosswordLlmService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.GenerateClues(
+                new CrosswordCluesGenerationRequest(["ПРОЦЕССОР", "МОНИТОР"], []),
+                Settings));
+        Assert.That(ex!.Message, Does.Contain("МОНИТОР"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void GenerateClues_EmptyWords_DoesNotCallLlm()
+    {
+        var client = new FakeLlmChatClient(TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.GenerateClues(new CrosswordCluesGenerationRequest([], []), Settings));
+        Assert.That(ex!.Message, Does.Contain("Нет слов без описания"));
+        Assert.That(client.CallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GenerateClues_AllowsEmptyPrompt()
+    {
+        var client = new FakeLlmChatClient("""
+            {
+              "entries": [
+                { "word": "КОТ", "clue": "домашнее животное" }
+              ]
+            }
+            """);
+        var service = new CrosswordLlmService(client);
+
+        Assert.DoesNotThrowAsync(() =>
+            service.GenerateClues(new CrosswordCluesGenerationRequest(["КОТ"], []), Settings));
+        Assert.That(client.LastUserPrompt, Does.Not.Contain("Topic and focus:"));
+    }
+
+    [Test]
+    public void ClampWordCount_NonPositive_UsesDefault()
+    {
+        Assert.That(CrosswordLlmService.ClampWordCount(0), Is.EqualTo(CrosswordLlmService.DefaultWordCount));
+        Assert.That(CrosswordLlmService.ClampWordCount(99), Is.EqualTo(CrosswordLimits.MaxWords));
+        Assert.That(CrosswordLlmService.ClampWordCount(4), Is.EqualTo(4));
+    }
+
+    [Test]
+    public void ClueContainsAnswer_WholeWordOnly()
+    {
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "это кот дома"), Is.True);
+        Assert.That(CrosswordLlmService.ClueContainsAnswer("КОТ", "который живёт дома"), Is.False);
+    }
+
+    private static CrosswordWordsGenerationRequest WordsRequest(
+        string prompt,
+        int wordCount,
+        string? materialsFolderPath = null) =>
+        new(prompt, wordCount, materialsFolderPath);
+
+    private static string TwoWordsJson() =>
+        """
+        {
+          "title": "Компьютер",
+          "entries": [
+            { "word": "процессор", "clue": "главная микросхема компьютера" },
+            { "word": "монитор", "clue": "устройство вывода изображения" }
+          ]
+        }
+        """;
+
+    private sealed class FakeLlmChatClient : ILlmChatClient
+    {
+        private readonly Queue<string> _responses;
+
+        public FakeLlmChatClient(params string[] responses)
+        {
+            Assert.That(responses, Is.Not.Empty);
+            _responses = new Queue<string>(responses);
+        }
+
+        public bool ExecuteListFiles { get; init; }
+
+        public int CallCount { get; private set; }
+
+        public string LastSystemPrompt { get; private set; } = string.Empty;
+
+        public string LastUserPrompt { get; private set; } = string.Empty;
+
+        public string? LastWritingStatus { get; private set; }
+
+        public ILlmToolSession? LastTools { get; private set; }
+
+        public List<string> UserPrompts { get; } = [];
+
+        public List<ILlmToolSession?> ToolsPerCall { get; } = [];
+
+        public async Task<string> CompleteJsonAsync(
+            string systemPrompt,
+            string userPrompt,
+            LlmSettings settings,
+            ILlmToolSession? tools = null,
+            IProgress<LlmToolActivity>? progress = null,
+            string? writingStatus = null,
+            CancellationToken cancellationToken = default)
+        {
+            CallCount++;
+            LastSystemPrompt = systemPrompt;
+            LastUserPrompt = userPrompt;
+            LastWritingStatus = writingStatus;
+            LastTools = tools;
+            UserPrompts.Add(userPrompt);
+            ToolsPerCall.Add(tools);
+            Assert.That(systemPrompt, Does.Contain("json"));
+            if (ExecuteListFiles && tools is not null)
+            {
+                await tools.ExecuteAsync("list_files", "{}", cancellationToken);
+            }
+
+            if (_responses.Count == 0)
+            {
+                Assert.Fail("FakeLlmChatClient has no more responses.");
+            }
+
+            var content = _responses.Dequeue();
+            if (_responses.Count == 0)
+            {
+                _responses.Enqueue(content);
+            }
+
+            return content;
+        }
+    }
+
+    private sealed class CollectingProgress(List<LlmToolActivity> items) : IProgress<LlmToolActivity>
+    {
+        public void Report(LlmToolActivity value) => items.Add(value);
+    }
+}

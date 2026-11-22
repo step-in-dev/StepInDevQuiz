@@ -189,6 +189,7 @@ public sealed class QuizVariantSqliteTests
             LlmSettings settings,
             ILlmToolSession? tools = null,
             IProgress<LlmToolActivity>? progress = null,
+            string? writingStatus = null,
             CancellationToken cancellationToken = default)
         {
             if (_responses.Count == 0)

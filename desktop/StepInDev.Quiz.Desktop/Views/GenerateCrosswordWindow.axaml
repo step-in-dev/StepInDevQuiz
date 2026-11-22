@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+        x:Class="StepInDev.Quiz.Desktop.Views.GenerateCrosswordWindow"
+        x:DataType="vm:GenerateCrosswordViewModel"
+        Title="{Binding WindowTitle}"
+        Width="640"
+        Height="560"
+        MinWidth="520"
+        MinHeight="440"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Bottom"
+                   LastChildFill="False"
+                   Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left"
+                    Classes="icon quiet"
+                    Command="{Binding OpenSettingsCommand}"
+                    ToolTip.Tip="Настройки">
+                <PathIcon Data="{StaticResource SettingsIcon}"
+                          Width="16"
+                          Height="16" />
+            </Button>
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <Button Content="Отмена"
+                        IsCancel="True"
+                        Command="{Binding CancelCommand}" />
+                <Button Content="Сгенерировать"
+                        Classes="primary"
+                        Command="{Binding GenerateCommand}" />
+            </StackPanel>
+        </DockPanel>
+        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
+              RowSpacing="8">
+            <StackPanel Spacing="8">
+                <Border Background="{StaticResource AppWarningWashBrush}"
+                        CornerRadius="4"
+                        Padding="8,6"
+                        IsVisible="{Binding ShowReplaceWarning}">
+                    <TextBlock Text="Текущий список слов будет заменён сгенерированным."
+                               TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding CluesSummary}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding !IsWordsAndCluesMode}" />
+                <StackPanel Spacing="4"
+                            IsVisible="{Binding IsWordsAndCluesMode}">
+                    <TextBlock Text="Число слов" />
+                    <NumericUpDown Value="{Binding WordCount}"
+                                   controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultCrosswordWordCount}"
+                                   Minimum="1"
+                                   Maximum="30"
+                                   Increment="1"
+                                   FormatString="0"
+                                   MinWidth="110"
+                                   HorizontalAlignment="Left"
+                                   IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+            </StackPanel>
+            <TextBlock Grid.Row="1"
+                       Text="Тема и акцент"
+                       TextWrapping="Wrap" />
+            <TextBox x:Name="PromptBox"
+                     Grid.Row="2"
+                     Text="{Binding Prompt}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="120"
+                     VerticalAlignment="Stretch"
+                     VerticalContentAlignment="Top"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     IsReadOnly="{Binding IsBusy}"
+                     PlaceholderText="{Binding PromptPlaceholder}" />
+            <StackPanel Grid.Row="3"
+                        Spacing="8">
+                <TextBlock Text="Папка с материалами (необязательно)"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
+                           TextWrapping="Wrap"
+                           Opacity="0.7" />
+                <Grid ColumnDefinitions="*,Auto,Auto"
+                      ColumnSpacing="8">
+                    <TextBox Grid.Column="0"
+                             Text="{Binding MaterialsFolderPath}"
+                             IsReadOnly="True"
+                             PlaceholderText="Нет" />
+                    <Button Grid.Column="1"
+                            Content="Обзор"
+                            Command="{Binding BrowseMaterialsFolderCommand}" />
+                    <Button Grid.Column="2"
+                            Content="Очистить"
+                            Command="{Binding ClearMaterialsFolderCommand}" />
+                </Grid>
+            </StackPanel>
+            <controls:LlmGenerationProgress Grid.Row="4"
+                                            Hint="Обычно занимает до минуты" />
+        </Grid>
+    </DockPanel>
+</Window>

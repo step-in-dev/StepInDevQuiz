@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Application.Crosswords;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record GenerationPreferences(
@@ -5,7 +7,8 @@ public sealed record GenerationPreferences(
     QuizGenerationDifficulty Difficulty = QuizGenerationService.DefaultDifficulty,
     QuizGenerationQuestionTypes QuestionTypes = QuizGenerationService.DefaultQuestionTypes,
     int QuestionCount = QuizGenerationService.DefaultQuestionCount,
-    bool AssignPoints = true)
+    bool AssignPoints = true,
+    int CrosswordWordCount = CrosswordLlmService.DefaultWordCount)
 {
     public static GenerationPreferences Empty { get; } = new(string.Empty);
 
@@ -16,7 +19,8 @@ public sealed record GenerationPreferences(
             NormalizeDifficulty(Difficulty),
             QuestionTypes & QuizGenerationQuestionTypes.All,
             QuizGenerationService.ClampQuestionCount(QuestionCount),
-            AssignPoints);
+            AssignPoints,
+            CrosswordLlmService.ClampWordCount(CrosswordWordCount));
     }
 
     private static QuizGenerationDifficulty NormalizeDifficulty(QuizGenerationDifficulty difficulty) =>

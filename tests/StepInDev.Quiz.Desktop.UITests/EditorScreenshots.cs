@@ -1004,6 +1004,88 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void GenerateCrosswordDialog_WordsAndCluesIdle()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(
+            host.Shell,
+            CrosswordGenerationMode.WordsAndClues,
+            hasExistingText: true)
+        {
+            Prompt = "Информатика, 5 класс"
+        };
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-words"));
+    }
+
+    [AvaloniaTest]
+    public void GenerateCrosswordDialog_CluesOnlyIdle()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(
+            host.Shell,
+            CrosswordGenerationMode.CluesOnly,
+            wordsNeedingClue: ["ПРОЦЕССОР", "МОНИТОР"]);
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-clues"));
+    }
+
+    [AvaloniaTest]
+    public void GenerateCrosswordDialog_Busy()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(host.Shell, CrosswordGenerationMode.WordsAndClues)
+        {
+            Prompt = "Информатика"
+        };
+        viewModel.GenerateWordsOverride = async (_, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.FromCall("read_file", """{"path":"notes.md"}"""));
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingFindings));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new GeneratedCrosswordWords("Информатика", []);
+        };
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.GenerateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy
+                && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingFindings
+                && viewModel.CurrentToolCall == "Вызов read_file notes.md",
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-busy"));
+
+        _ = viewModel.RequestCloseAsync();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+
+    [AvaloniaTest]
     public void Editor_QuestionRemovalMidFade()
     {
         using var host = new EditorTestHost(RemovalScreenshotQuiz());

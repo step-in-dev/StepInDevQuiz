@@ -49,4 +49,11 @@ public static class CrosswordText
         var trimmed = title?.Trim() ?? string.Empty;
         return string.IsNullOrWhiteSpace(trimmed) ? "Кроссворд" : trimmed;
     }
+
+    public static bool IsDefaultTitle(string? title)
+    {
+        var trimmed = title?.Trim() ?? string.Empty;
+        return trimmed.Length == 0
+            || trimmed.Equals("Кроссворд", StringComparison.OrdinalIgnoreCase);
+    }
 }

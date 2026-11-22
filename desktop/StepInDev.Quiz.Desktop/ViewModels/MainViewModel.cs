@@ -6,8 +6,10 @@ using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.Network;
 using StepInDev.Quiz.Desktop.Notifications;
@@ -305,8 +307,102 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
+        viewModel.ShowGenerateWordsDialogAsync = hasExistingText =>
+            ShowGenerateCrosswordDialogAsync(
+                window,
+                CrosswordGenerationMode.WordsAndClues,
+                hasExistingText,
+                [],
+                []);
+        viewModel.ShowGenerateCluesDialogAsync = (words, filled) =>
+            ShowGenerateCrosswordDialogAsync(
+                window,
+                CrosswordGenerationMode.CluesOnly,
+                hasExistingText: false,
+                words,
+                filled);
         await window.ShowDialog(owner);
         return viewModel.SavedId;
+    }
+
+    public async Task<GeneratedCrosswordWords?> ShowGenerateCrosswordDialogAsync(
+        Window owner,
+        CrosswordGenerationMode mode,
+        bool hasExistingText,
+        IReadOnlyList<string> wordsNeedingClue,
+        IReadOnlyList<CrosswordEntry> filledEntries)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var viewModel = new GenerateCrosswordViewModel(
+            this,
+            mode,
+            hasExistingText,
+            wordsNeedingClue,
+            filledEntries);
+        var window = new GenerateCrosswordWindow
+        {
+            DataContext = viewModel
+        };
+        viewModel.CloseRequested = window.Close;
+        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
+        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
+        window.Closing += (_, e) =>
+        {
+            if (viewModel.AllowClose)
+            {
+                return;
+            }
+
+            e.Cancel = true;
+            RequestGenerateCrosswordClose(viewModel);
+        };
+        await viewModel.LoadAsync();
+        await window.ShowDialog(owner);
+        return viewModel.Result;
+    }
+
+    private static void RequestGenerateCrosswordClose(GenerateCrosswordViewModel viewModel)
+    {
+        viewModel.RequestCloseAsync().ContinueWith(
+            static task =>
+            {
+                if (task.Exception is not null)
+                {
+                    Trace.WriteLine(task.Exception);
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
+    }
+
+    public async Task<GeneratedCrosswordWords> GenerateCrosswordWordsAsync(
+        CrosswordWordsGenerationRequest request,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var scope = Services.CreateScope();
+        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
+        var generation = scope.ServiceProvider.GetRequiredService<ICrosswordLlmService>();
+        var settings = await settingsStore.Load(cancellationToken);
+        return await generation.GenerateWords(request, settings, toolProgress, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CrosswordEntry>> GenerateCrosswordCluesAsync(
+        CrosswordCluesGenerationRequest request,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        using var scope = Services.CreateScope();
+        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
+        var generation = scope.ServiceProvider.GetRequiredService<ICrosswordLlmService>();
+        var settings = await settingsStore.Load(cancellationToken);
+        return await generation.GenerateClues(request, settings, toolProgress, cancellationToken);
     }
 
     [RelayCommand]

@@ -96,7 +96,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             configured,
             tools,
             toolProgress,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         try
         {
@@ -111,7 +111,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 configured,
                 tools: null,
                 progress: null,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             return ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
         }
     }

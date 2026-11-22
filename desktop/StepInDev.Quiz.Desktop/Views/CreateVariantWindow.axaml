@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         x:Class="StepInDev.Quiz.Desktop.Views.CreateVariantWindow"
         x:DataType="vm:CreateVariantViewModel"
         Title="Создать вариант"
@@ -63,38 +64,7 @@
                             Content="Очистить"
                             Command="{Binding ClearMaterialsFolderCommand}" />
                 </Grid>
-                <TextBlock Text="{Binding Status}"
-                           Margin="0,8,0,0"
-                           TextWrapping="Wrap"
-                           Classes.error="{Binding IsStatusError}">
-                    <TextBlock.Styles>
-                        <Style Selector="TextBlock.error">
-                            <Setter Property="Foreground" Value="#C42B1C" />
-                        </Style>
-                    </TextBlock.Styles>
-                </TextBlock>
-                <StackPanel IsVisible="{Binding IsBusy}"
-                            Spacing="4"
-                            Margin="0,4,0,0">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <ProgressBar IsIndeterminate="True"
-                                     VerticalAlignment="Center"
-                                     Margin="0,0,12,0" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding Elapsed.Text}"
-                                   VerticalAlignment="Center"
-                                   Opacity="0.7" />
-                    </Grid>
-                    <TextBlock Text="Обычно занимает до минуты"
-                               TextWrapping="Wrap"
-                               Opacity="0.7" />
-                </StackPanel>
-                <TextBlock Text="{Binding CurrentActivity}"
-                           TextWrapping="Wrap"
-                           Opacity="0.7" />
-                <TextBlock Text="{Binding CurrentToolCall}"
-                           TextWrapping="Wrap"
-                           Opacity="0.7" />
+                <controls:LlmGenerationProgress Hint="Обычно занимает до минуты" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

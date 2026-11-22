@@ -31,15 +31,33 @@
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*"
-              RowDefinitions="Auto,Auto,*">
-            <TextBlock Text="Название"
-                       Margin="0,0,0,4" />
+              RowDefinitions="Auto,Auto,Auto,*">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="4">
+                <Button Classes="icon quiet"
+                        ToolTip.Tip="Сгенерировать слова и описания…"
+                        Command="{Binding GenerateWordsAndCluesCommand}">
+                    <PathIcon Data="{StaticResource SparkleIcon}"
+                              Width="16"
+                              Height="16" />
+                </Button>
+                <Button Classes="icon quiet"
+                        ToolTip.Tip="Сгенерировать описания для слов…"
+                        Command="{Binding GenerateCluesCommand}">
+                    <PathIcon Data="{StaticResource TextDescriptionIcon}"
+                              Width="16"
+                              Height="16" />
+                </Button>
+            </StackPanel>
+            <TextBlock Grid.Row="1"
+                       Text="Название"
+                       Margin="0,8,0,4" />
             <TextBox x:Name="TitleBox"
-                     Grid.Row="1"
+                     Grid.Row="2"
                      Text="{Binding Title}"
                      PlaceholderText="Кроссворд" />
 
-            <DockPanel Grid.Row="2"
+            <DockPanel Grid.Row="3"
                        Margin="0,8,0,0">
                 <TextBlock DockPanel.Dock="Top"
                            Text="Слова и описания"
@@ -76,7 +94,7 @@
             </DockPanel>
 
             <DockPanel Grid.Column="2"
-                       Grid.RowSpan="3">
+                       Grid.RowSpan="4">
                 <TextBlock DockPanel.Dock="Top"
                            Text="Предпросмотр"
                            Margin="0,0,0,4" />

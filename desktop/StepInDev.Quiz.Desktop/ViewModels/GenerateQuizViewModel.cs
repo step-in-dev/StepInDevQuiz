@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop;
@@ -8,11 +9,12 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed record GenerationDifficultyOption(QuizGenerationDifficulty Value, string Label);
 
-public partial class GenerateQuizViewModel : ViewModelBase
+public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgress
 {
     private readonly MainViewModel _shell;
     private CancellationTokenSource? _generateCts;
     private bool _closeInProgress;
+    private int _crosswordWordCount = CrosswordLlmService.DefaultWordCount;
 
     public GenerateQuizViewModel(MainViewModel shell)
     {
@@ -259,7 +261,8 @@ public partial class GenerateQuizViewModel : ViewModelBase
             SelectedDifficultyOption.Value,
             SelectedQuestionTypes(),
             ResolvedQuestionCount(),
-            AssignPoints);
+            AssignPoints,
+            _crosswordWordCount);
 
     // NumericUpDown clears to null while editing; treat that as the default count.
     private int ResolvedQuestionCount() =>
@@ -273,6 +276,7 @@ public partial class GenerateQuizViewModel : ViewModelBase
             ?? DifficultyOptions.First(option => option.Value == QuizGenerationService.DefaultDifficulty);
         QuestionCount = normalized.QuestionCount;
         AssignPoints = normalized.AssignPoints;
+        _crosswordWordCount = normalized.CrosswordWordCount;
         ApplyQuestionTypes(normalized.QuestionTypes);
     }
 

@@ -6,7 +6,7 @@ using StepInDev.Quiz.Desktop;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class CreateVariantViewModel : ViewModelBase
+public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgress
 {
     private readonly MainViewModel _shell;
     private readonly Guid _quizId;
