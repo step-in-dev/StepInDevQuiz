@@ -37,8 +37,10 @@ describe('stepindev-crossword', () => {
       await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
 
       expect(element.shadowRoot?.querySelector('.crossword')).toBeInstanceOf(HTMLElement);
-      const board = element.shadowRoot?.querySelector('.board');
+      const board = element.shadowRoot?.querySelector('.board') as HTMLElement | null;
       expect(board?.querySelectorAll('.cell:not(.block)')).toHaveLength(3);
+      expect(board?.style.getPropertyValue('--cols')).toBe('3');
+      expect(board?.style.gridTemplateColumns).toBe('');
 
       for (const key of ['к', 'о', 'т']) {
         const host = element.shadowRoot?.querySelector('.crossword');

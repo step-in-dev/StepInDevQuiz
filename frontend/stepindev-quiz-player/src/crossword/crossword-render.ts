@@ -167,7 +167,6 @@ function renderBoard(
   const board = ownerDocument.createElement('div');
   board.className = 'board';
   board.style.setProperty('--cols', String(state.document.columns));
-  board.style.gridTemplateColumns = `repeat(${state.document.columns}, minmax(0, 1fr))`;
   const current = activeWord(state);
   const activeCells = new Set(current?.cells.map((cell) => `${cell.row},${cell.column}`) ?? []);
 
