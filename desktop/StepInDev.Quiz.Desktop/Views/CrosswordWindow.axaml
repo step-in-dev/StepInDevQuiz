@@ -36,7 +36,7 @@
                         Spacing="4">
                 <Button x:Name="GenerateWordsAndCluesButton"
                         Classes="icon quiet"
-                        ToolTip.Tip="Сгенерировать слова и описания…"
+                        ToolTip.Tip="Сгенерировать слова и описания"
                         ToolTip.ShowOnDisabled="True"
                         Command="{Binding GenerateWordsAndCluesCommand}">
                     <PathIcon Data="{StaticResource SparkleIcon}"
@@ -45,7 +45,7 @@
                 </Button>
                 <Button x:Name="GenerateCluesButton"
                         Classes="icon quiet"
-                        ToolTip.Tip="Сгенерировать описания для слов…"
+                        ToolTip.Tip="Сгенерировать описания для слов"
                         ToolTip.ShowOnDisabled="True"
                         Command="{Binding GenerateCluesCommand}">
                     <PathIcon Data="{StaticResource TextDescriptionIcon}"

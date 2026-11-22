@@ -46,6 +46,6 @@ public sealed class CrosswordWindowFocusTests
         Assert.That(ToolTip.GetShowOnDisabled(window.GenerateWordsAndCluesButton), Is.True);
         Assert.That(
             ToolTip.GetTip(window.GenerateCluesButton),
-            Is.EqualTo("Сгенерировать описания для слов…"));
+            Is.EqualTo("Сгенерировать описания для слов"));
     }
 }
