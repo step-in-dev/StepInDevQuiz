@@ -56,10 +56,13 @@ public partial class CrosswordViewModel : ViewModelBase
     public partial string InputText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
     public partial string Status { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsStatusError { get; set; }
+
+    public bool HasStatus => Status.Length > 0;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportDocxCommand))]

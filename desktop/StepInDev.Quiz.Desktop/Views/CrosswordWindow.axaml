@@ -52,6 +52,7 @@
                            Text="{Binding Status}"
                            Margin="0,8,0,0"
                            TextWrapping="Wrap"
+                           IsVisible="{Binding HasStatus}"
                            Classes.error="{Binding IsStatusError}">
                     <TextBlock.Styles>
                         <Style Selector="TextBlock.error">

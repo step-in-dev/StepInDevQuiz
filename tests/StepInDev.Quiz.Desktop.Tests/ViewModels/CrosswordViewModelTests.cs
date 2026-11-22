@@ -32,6 +32,28 @@ public sealed class CrosswordViewModelTests
     }
 
     [Test]
+    public void Status_HiddenUntilGenerateThenClearedOnEdit()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42))
+        {
+            InputText = "КОТ — животное\nТОК — электричество"
+        };
+
+        Assert.That(viewModel.HasStatus, Is.False);
+
+        viewModel.GenerateCommand.Execute(null);
+
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.HasStatus, Is.True);
+        Assert.That(viewModel.Status, Does.Contain("Размещено"));
+
+        viewModel.InputText += "\nМИР — планета";
+
+        Assert.That(viewModel.HasStatus, Is.False);
+        Assert.That(viewModel.Status, Is.Empty);
+    }
+
+    [Test]
     public void Save_WithoutLayout_IsDisabled()
     {
         using var host = new EditorTestHost();
