@@ -895,6 +895,23 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void GenerateQuizDialog_Idle()
+    {
+        using var host = new EditorTestHost();
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = new GenerateQuizViewModel(host.Shell)
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-idle"));
+    }
+
+    [AvaloniaTest]
     public void GenerateQuizDialog_Busy()
     {
         using var host = new EditorTestHost();

@@ -103,7 +103,8 @@
             <TextBlock Grid.Row="1"
                        Text="Тема и акцент"
                        TextWrapping="Wrap" />
-            <TextBox Grid.Row="2"
+            <TextBox x:Name="PromptBox"
+                     Grid.Row="2"
                      Text="{Binding Prompt}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
