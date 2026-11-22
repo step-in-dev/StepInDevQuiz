@@ -348,13 +348,20 @@ export function renderCrossword(
     input.style.height = `${button.offsetHeight}px`;
     const clearance = Math.ceil(banner.getBoundingClientRect().height) + 8;
     button.style.scrollMarginTop = `${clearance}px`;
-    if (!scrollCursor || typeof button.scrollIntoView !== 'function') {
+    if (!scrollCursor) {
       return;
     }
 
-    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (button.getBoundingClientRect().top < banner.getBoundingClientRect().bottom) {
-      button.scrollIntoView({ block: 'start', inline: 'nearest' });
+    if (typeof button.scrollIntoView === 'function') {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (button.getBoundingClientRect().top < banner.getBoundingClientRect().bottom) {
+        button.scrollIntoView({ block: 'start', inline: 'nearest' });
+      }
+    }
+
+    const overlap = banner.getBoundingClientRect().bottom - button.getBoundingClientRect().top;
+    if (overlap > 0) {
+      globalThis.scrollBy(0, overlap + 8);
     }
   }
 

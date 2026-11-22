@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CROSSWORD_TAG } from '../constants';
 import { waitFor } from '../test/player-harness';
 import type { CrosswordDocument } from './crossword-document';
@@ -480,6 +480,45 @@ describe('stepindev-crossword', () => {
     } finally {
       globalThis.fetch = originalFetch;
       globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
+
+  it('scrolls the cursor out from under the sticky banner when scroll-margin is ignored', async () => {
+    const originalFetch = globalThis.fetch;
+    const scrollBy = vi.spyOn(globalThis, 'scrollBy').mockImplementation(() => undefined);
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.classList.contains('clue-banner')) {
+        return new DOMRect(0, 0, 300, 80);
+      }
+
+      if (this.classList.contains('cell')) {
+        return new DOMRect(0, 20, 32, 32);
+      }
+
+      return new DOMRect();
+    });
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      typeLetters(element.shadowRoot, ['к']);
+      expect(scrollBy).toHaveBeenCalledWith(0, 68);
+    } finally {
+      globalThis.fetch = originalFetch;
+      scrollBy.mockRestore();
+      rects.mockRestore();
     }
   });
 
