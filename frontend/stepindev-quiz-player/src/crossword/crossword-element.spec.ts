@@ -220,6 +220,54 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('ignores a late input echo after the next beforeinput has already replaced the guard', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'к',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      input.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'о',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await Promise.resolve();
+      input.value = 'к';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+      input.value = 'о';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', 'О', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('types each character from a swipe beforeinput', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
@@ -426,6 +474,9 @@ describe('stepindev-crossword', () => {
       notify?.();
       expect(input.style.left).toBe(`${cell.offsetLeft}px`);
       expect(input.style.top).toBe(`${cell.offsetTop}px`);
+      const banner = element.shadowRoot?.querySelector('.clue-banner') as HTMLElement;
+      const clearance = Math.ceil(banner.getBoundingClientRect().height) + 8;
+      expect(cell.style.scrollMarginTop).toBe(`${clearance}px`);
     } finally {
       globalThis.fetch = originalFetch;
       globalThis.ResizeObserver = originalResizeObserver;

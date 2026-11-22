@@ -132,8 +132,12 @@ export function renderCrossword(
   }
 
   let ignoreNextDelete = false;
-  let pendingInsert: string | null = null;
-  let pendingInsertTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingInsertId = 0;
+  const pendingInserts: Array<{
+    id: number;
+    text: string;
+    timer: ReturnType<typeof setTimeout>;
+  }> = [];
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key.length === 1 && event.key !== ' ') {
@@ -180,12 +184,10 @@ export function renderCrossword(
       return;
     }
 
-    if (pendingInsert !== null && sameTypedText(typed, pendingInsert)) {
-      pendingInsert = null;
+    if (consumePendingInsert(typed)) {
       return;
     }
 
-    pendingInsert = null;
     commit(typeInto(current, typed));
   };
 
@@ -216,11 +218,25 @@ export function renderCrossword(
   patch();
 
   function rememberInsert(raw: string): void {
-    pendingInsert = raw;
-    globalThis.clearTimeout(pendingInsertTimer);
-    pendingInsertTimer = globalThis.setTimeout(() => {
-      pendingInsert = null;
+    const id = ++pendingInsertId;
+    const timer = globalThis.setTimeout(() => {
+      const index = pendingInserts.findIndex((item) => item.id === id);
+      if (index >= 0) {
+        pendingInserts.splice(index, 1);
+      }
     }, 50);
+    pendingInserts.push({ id, text: raw, timer });
+  }
+
+  function consumePendingInsert(raw: string): boolean {
+    const index = pendingInserts.findIndex((item) => sameTypedText(raw, item.text));
+    if (index < 0) {
+      return false;
+    }
+
+    globalThis.clearTimeout(pendingInserts[index]!.timer);
+    pendingInserts.splice(index, 1);
+    return true;
   }
 
   function commit(nextState: CrosswordPlayState): void {
@@ -330,14 +346,24 @@ export function renderCrossword(
     input.style.top = `${button.offsetTop}px`;
     input.style.width = `${button.offsetWidth}px`;
     input.style.height = `${button.offsetHeight}px`;
-    if (scrollCursor && typeof button.scrollIntoView === 'function') {
-      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const clearance = Math.ceil(banner.getBoundingClientRect().height) + 8;
+    button.style.scrollMarginTop = `${clearance}px`;
+    if (!scrollCursor || typeof button.scrollIntoView !== 'function') {
+      return;
+    }
+
+    button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (button.getBoundingClientRect().top < banner.getBoundingClientRect().bottom) {
+      button.scrollIntoView({ block: 'start', inline: 'nearest' });
     }
   }
 
   return {
     dispose() {
-      globalThis.clearTimeout(pendingInsertTimer);
+      for (const item of pendingInserts) {
+        globalThis.clearTimeout(item.timer);
+      }
+      pendingInserts.length = 0;
       resizeObserver?.disconnect();
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
