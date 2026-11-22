@@ -77,4 +77,51 @@ public sealed class AddCrosswordCodeMigrationTests
             Assert.That(count, Is.EqualTo(1));
         }
     }
+
+    [Test]
+    public async Task RollingBackRepairKeepsCrossTableJoinCodeTriggers()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.MigrateAsync("20261122190701_AddCrosswordCode");
+        }
+
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                """
+                SELECT name FROM sqlite_master
+                WHERE type = 'trigger'
+                  AND name IN (
+                    'TR_Crosswords_Insert_CodeNotInQuizzes',
+                    'TR_Crosswords_Update_CodeNotInQuizzes',
+                    'TR_Quizzes_Insert_CodeNotInCrosswords',
+                    'TR_Quizzes_Update_CodeNotInCrosswords')
+                ORDER BY name;
+                """;
+            await using var reader = await command.ExecuteReaderAsync();
+            var names = new List<string>();
+            while (await reader.ReadAsync())
+            {
+                names.Add(reader.GetString(0));
+            }
+
+            Assert.That(names, Has.Count.EqualTo(4));
+            Assert.That(names[0], Is.EqualTo("TR_Crosswords_Insert_CodeNotInQuizzes"));
+            Assert.That(names[1], Is.EqualTo("TR_Crosswords_Update_CodeNotInQuizzes"));
+            Assert.That(names[2], Is.EqualTo("TR_Quizzes_Insert_CodeNotInCrosswords"));
+            Assert.That(names[3], Is.EqualTo("TR_Quizzes_Update_CodeNotInCrosswords"));
+        }
+    }
 }

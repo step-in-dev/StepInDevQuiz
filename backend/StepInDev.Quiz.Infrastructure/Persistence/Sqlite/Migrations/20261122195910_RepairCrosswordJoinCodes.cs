@@ -67,12 +67,7 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.Sql(
-                """
-                DROP TRIGGER IF EXISTS TR_Quizzes_Update_CodeNotInCrosswords;
-                DROP TRIGGER IF EXISTS TR_Quizzes_Insert_CodeNotInCrosswords;
-                DROP TRIGGER IF EXISTS TR_Crosswords_Update_CodeNotInQuizzes;
-                DROP TRIGGER IF EXISTS TR_Crosswords_Insert_CodeNotInQuizzes;
-                """);
+                "-- join-code uniqueness triggers remain from AddCrosswordCode");
         }
     }
 }

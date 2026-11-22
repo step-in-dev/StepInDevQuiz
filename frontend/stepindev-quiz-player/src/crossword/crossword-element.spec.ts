@@ -16,6 +16,15 @@ const sample: CrosswordDocument = {
   down: [],
 };
 
+const crossing: CrosswordDocument = {
+  id: 'play-cross',
+  title: 'Пересечение',
+  rows: 3,
+  columns: 3,
+  across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: 'животное' }],
+  down: [{ number: 2, row: 0, column: 0, answer: 'КИТ', clue: 'млекопитающее' }],
+};
+
 afterEach(() => {
   document.body.innerHTML = '';
   sessionStorage.clear();
@@ -168,6 +177,140 @@ describe('stepindev-crossword', () => {
         (node) => node.textContent,
       );
       expect(letters).toEqual(['К', 'О', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('does not type twice when a delayed input carries the same beforeinput letter', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'к',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await Promise.resolve();
+      input.value = 'к';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', '', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('types each character from a swipe beforeinput', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input');
+      input?.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'кот',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', 'О', 'Т']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('does not toggle direction when the overlay is clicked to focus', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(crossing), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const checkButton = element.shadowRoot?.querySelector(
+        '[data-action="check"]',
+      ) as HTMLButtonElement;
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      checkButton.focus();
+      input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+      expect(element.shadowRoot?.querySelector('.clue-banner-meta')?.textContent).toContain(
+        'по горизонтали',
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('toggles direction when the focused overlay is clicked again', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(crossing), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.focus();
+      input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+      expect(element.shadowRoot?.querySelector('.clue-banner-meta')?.textContent).toContain(
+        'по вертикали',
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

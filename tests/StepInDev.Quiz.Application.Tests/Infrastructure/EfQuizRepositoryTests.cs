@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
@@ -398,5 +399,26 @@ public sealed class EfQuizRepositoryTests
         Assert.That(loadedSource.Questions, Has.Count.EqualTo(1));
         Assert.That(loadedSource.Questions[0].Id, Is.EqualTo(sourceQuestionId));
         Assert.That(await db.Questions.CountAsync(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task CodeTakenByCrossword_MapsToInvalidQuizException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        await new EfCrosswordRepository(db).Add(
+            Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "AAAAAA"));
+        var repository = new EfQuizRepository(db);
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(() =>
+            repository.Add(QuizAggregate.Create(time, code: "AAAAAA")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «AAAAAA» уже занят."));
     }
 }

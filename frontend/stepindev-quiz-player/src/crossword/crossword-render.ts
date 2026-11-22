@@ -13,6 +13,7 @@ import {
   moveArrow,
   nextIncompleteWord,
   nextWord,
+  normalizeTypedChar,
   selectWord,
   solvedCount,
   toggleDirection,
@@ -131,7 +132,8 @@ export function renderCrossword(
   }
 
   let ignoreNextDelete = false;
-  let typedFromBeforeInput = false;
+  let pendingInsert: string | null = null;
+  let pendingInsertTimer: ReturnType<typeof setTimeout> | undefined;
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key.length === 1 && event.key !== ' ') {
@@ -154,11 +156,8 @@ export function renderCrossword(
   const onBeforeInput = (event: InputEvent): void => {
     if (event.inputType.startsWith('insert') && event.data) {
       event.preventDefault();
-      typedFromBeforeInput = true;
-      commit(typeLetter(current, event.data));
-      queueMicrotask(() => {
-        typedFromBeforeInput = false;
-      });
+      rememberInsert(event.data);
+      commit(typeInto(current, event.data));
       return;
     }
 
@@ -174,24 +173,36 @@ export function renderCrossword(
   };
 
   const onInput = (): void => {
-    const typed = [...input.value][0];
+    const typed = input.value;
     input.value = '';
     ignoreNextDelete = false;
-    if (typed && !typedFromBeforeInput) {
-      commit(typeLetter(current, typed));
+    if (!typed) {
+      return;
     }
 
-    typedFromBeforeInput = false;
+    if (pendingInsert !== null && sameTypedText(typed, pendingInsert)) {
+      pendingInsert = null;
+      return;
+    }
+
+    pendingInsert = null;
+    commit(typeInto(current, typed));
+  };
+
+  const onInputPointerDown = (): void => {
+    if (root.activeElement === input) {
+      commit(clickCell(current, current.cursor.row, current.cursor.column));
+    }
   };
 
   const onInputClick = (event: MouseEvent): void => {
     event.preventDefault();
-    commit(clickCell(current, current.cursor.row, current.cursor.column));
   };
 
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
+  input.addEventListener('pointerdown', onInputPointerDown);
   input.addEventListener('click', onInputClick);
   const resizeObserver =
     board instanceof HTMLElement && typeof ResizeObserver === 'function'
@@ -204,17 +215,28 @@ export function renderCrossword(
   root.append(style, host);
   patch();
 
+  function rememberInsert(raw: string): void {
+    pendingInsert = raw;
+    globalThis.clearTimeout(pendingInsertTimer);
+    pendingInsertTimer = globalThis.setTimeout(() => {
+      pendingInsert = null;
+    }, 50);
+  }
+
   function commit(nextState: CrosswordPlayState): void {
     if (nextState === current) {
       return;
     }
 
+    const moved =
+      nextState.cursor.row !== current.cursor.row ||
+      nextState.cursor.column !== current.cursor.column;
     current = nextState;
-    patch();
+    patch(moved);
     onChange(nextState);
   }
 
-  function patch(): void {
+  function patch(scrollCursor = false): void {
     const { solved, total } = solvedCount(current);
     progress.textContent = `${solved} из ${total} слов`;
     fill.style.width = total === 0 ? '0%' : `${(solved / total) * 100}%`;
@@ -222,7 +244,7 @@ export function renderCrossword(
     patchBanner();
     patchBoard();
     patchClues();
-    syncLetterInput();
+    syncLetterInput(scrollCursor);
   }
 
   function patchBanner(): void {
@@ -296,7 +318,7 @@ export function renderCrossword(
     }
   }
 
-  function syncLetterInput(): void {
+  function syncLetterInput(scrollCursor = false): void {
     const button = boardWrap.querySelector<HTMLElement>(
       `.cell[data-row="${current.cursor.row}"][data-column="${current.cursor.column}"]`,
     );
@@ -308,18 +330,24 @@ export function renderCrossword(
     input.style.top = `${button.offsetTop}px`;
     input.style.width = `${button.offsetWidth}px`;
     input.style.height = `${button.offsetHeight}px`;
+    if (scrollCursor && typeof button.scrollIntoView === 'function') {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
 
   return {
     dispose() {
+      globalThis.clearTimeout(pendingInsertTimer);
       resizeObserver?.disconnect();
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);
+      input.removeEventListener('pointerdown', onInputPointerDown);
       input.removeEventListener('click', onInputClick);
     },
     focus() {
       input.focus({ preventScroll: true });
+      syncLetterInput(true);
     },
   };
 }
@@ -457,6 +485,27 @@ function actionButton(
     onClick();
   });
   return button;
+}
+
+function typeInto(state: CrosswordPlayState, raw: string): CrosswordPlayState {
+  let next = state;
+  for (const ch of raw) {
+    next = typeLetter(next, ch);
+  }
+
+  return next;
+}
+
+function sameTypedText(left: string, right: string): boolean {
+  const expected = typedText(left);
+  return expected.length > 0 && expected === typedText(right);
+}
+
+function typedText(raw: string): string {
+  return [...raw]
+    .map((ch) => normalizeTypedChar(ch))
+    .filter((ch): ch is string => ch !== null)
+    .join('');
 }
 
 function handleKey(state: CrosswordPlayState, event: KeyboardEvent): CrosswordPlayState | null {
