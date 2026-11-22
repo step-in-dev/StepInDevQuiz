@@ -225,9 +225,9 @@ h1 {
 
 .cell-number {
   position: absolute;
-  top: 0.06rem;
-  left: 0.08rem;
-  font-size: min(0.55rem, calc(var(--cell) * 0.26));
+  top: 0.05rem;
+  left: 0.07rem;
+  font-size: min(12px, calc(var(--cell) * 0.34));
   font-weight: 650;
   color: var(--muted);
   line-height: 1;
