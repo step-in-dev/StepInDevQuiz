@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
@@ -31,9 +32,11 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IMarkScaleRepository, EfMarkScaleRepository>();
         services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IQuizFolderService, QuizFolderService>();
+        services.AddScoped<IJoinCodeService, JoinCodeService>();
         services.AddScoped<ICrosswordService, CrosswordService>();
         services.AddScoped<ICrosswordFolderService, CrosswordFolderService>();
         services.AddScoped<ICrosswordPackageService, CrosswordPackageService>();
+        services.AddScoped<ICrosswordTakingService, CrosswordTakingService>();
         services.AddScoped<IMarkScaleService, MarkScaleService>();
         services.AddScoped<IQuizPackageService, QuizPackageService>();
         services.AddScoped<IQuizDocxExportService, QuizDocxExportService>();

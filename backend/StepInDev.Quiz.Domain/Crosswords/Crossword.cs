@@ -8,6 +8,8 @@ public sealed class Crossword
 
     public Guid Id { get; private set; }
 
+    public string Code { get; private set; } = string.Empty;
+
     public string Title { get; private set; } = string.Empty;
 
     public Guid? FolderId { get; private set; }
@@ -22,7 +24,8 @@ public sealed class Crossword
         string title,
         Guid? folderId,
         CrosswordLayout layout,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        string? code = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -36,6 +39,7 @@ public sealed class Crossword
         return new Crossword
         {
             Id = Guid.NewGuid(),
+            Code = ResolveCode(code),
             Title = NormalizeTitle(title),
             FolderId = folderId,
             Layout = layout,
@@ -50,6 +54,18 @@ public sealed class Crossword
         UpdatedAt = now;
     }
 
+    public void RegenerateCode(DateTimeOffset now)
+    {
+        Code = JoinCode.Generate();
+        UpdatedAt = now;
+    }
+
+    public void SetCode(string code, DateTimeOffset now)
+    {
+        Code = ResolveCode(code);
+        UpdatedAt = now;
+    }
+
     public void MoveToFolder(Guid? folderId, DateTimeOffset now)
     {
         FolderId = folderId;
@@ -57,4 +73,15 @@ public sealed class Crossword
     }
 
     private static string NormalizeTitle(string? title) => title?.Trim() ?? string.Empty;
+
+    private static string ResolveCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return JoinCode.Generate();
+        }
+
+        return JoinCode.TryNormalize(code)
+            ?? throw new InvalidCrosswordException("Некорректный код кроссворда.");
+    }
 }

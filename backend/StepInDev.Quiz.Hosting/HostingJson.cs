@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -16,6 +17,8 @@ public sealed record QuizNotReadyErrorResponse(string Error, IReadOnlyList<QuizN
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(StudentTestDocument))]
+[JsonSerializable(typeof(StudentCrosswordDocument))]
+[JsonSerializable(typeof(StudentCrosswordPlacement))]
 [JsonSerializable(typeof(QuizSubmission))]
 [JsonSerializable(typeof(QuizGrade))]
 [JsonSerializable(typeof(TakingSettingsResponse))]

@@ -79,7 +79,7 @@ internal sealed class FakeQuizService : IQuizService
             throw new KeyNotFoundException($"Quiz {id} was not found.");
         }
 
-        var code = StepInDev.Quiz.Domain.Quizzes.QuizCode.Generate();
+        var code = StepInDev.Quiz.Domain.JoinCode.Generate();
         _quizzes[id] = content with { Code = code };
         return Task.FromResult(code);
     }

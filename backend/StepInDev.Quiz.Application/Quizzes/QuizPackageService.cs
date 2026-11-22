@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -19,19 +20,22 @@ public sealed class QuizPackageService : IQuizPackageService
     private readonly IMarkScaleRepository _markScales;
     private readonly INewQuizDefaultsStore _newQuizDefaults;
     private readonly TimeProvider _timeProvider;
+    private readonly IJoinCodeService? _joinCodes;
 
     public QuizPackageService(
         IQuizRepository repository,
         IQuizImageRepository images,
         IMarkScaleRepository markScales,
         INewQuizDefaultsStore newQuizDefaults,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IJoinCodeService? joinCodes = null)
     {
         _repository = repository;
         _images = images;
         _markScales = markScales;
         _newQuizDefaults = newQuizDefaults;
         _timeProvider = timeProvider;
+        _joinCodes = joinCodes;
     }
 
     public async Task<byte[]> Export(
@@ -182,13 +186,15 @@ public sealed class QuizPackageService : IQuizPackageService
             }
 
             var questions = await ToQuestions(entry.Questions, document.Images, cancellationToken);
+            var code = await NextUniqueCode(cancellationToken);
             var quiz = Domain.Quizzes.Quiz.Create(
                 _timeProvider,
                 folderId,
                 defaults.Mode,
                 defaults.TimeLimitMinutes,
                 markScaleId,
-                defaults.QuestionShuffle);
+                defaults.QuestionShuffle,
+                code);
             quiz.ReplaceContent(
                 entry.Title ?? string.Empty,
                 questions,
@@ -202,6 +208,25 @@ public sealed class QuizPackageService : IQuizPackageService
             .ToList();
 
         return new QuizPackageImportResult(importedQuizIds, allFolderNames);
+    }
+
+    private async Task<string> NextUniqueCode(CancellationToken cancellationToken)
+    {
+        if (_joinCodes is not null)
+        {
+            return await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+        }
+
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            var code = JoinCode.Generate();
+            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
+            {
+                return code;
+            }
+        }
+
+        throw new InvalidOperationException("Не удалось подобрать уникальный код теста.");
     }
 
     private async Task<Guid> EnsureFolder(

@@ -7,6 +7,9 @@ export const PLAYER_TAG = 'stepindev-player';
  */
 export const SESSION_TAG = 'stepindev-quiz-session';
 
+/** Classroom crossword host: practice-only grid loaded from `/api/crosswords/{code}`. */
+export const CROSSWORD_TAG = 'stepindev-crossword';
+
 /** Inlined published-test payload in a compiled HTML file. */
 export const TEST_DOCUMENT_SCRIPT_ID = 'test-document';
 

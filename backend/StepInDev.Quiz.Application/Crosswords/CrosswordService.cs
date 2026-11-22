@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Crosswords;
@@ -7,11 +8,16 @@ public sealed class CrosswordService : ICrosswordService
 {
     private readonly ICrosswordRepository _repository;
     private readonly TimeProvider _timeProvider;
+    private readonly IJoinCodeService? _joinCodes;
 
-    public CrosswordService(ICrosswordRepository repository, TimeProvider timeProvider)
+    public CrosswordService(
+        ICrosswordRepository repository,
+        TimeProvider timeProvider,
+        IJoinCodeService? joinCodes = null)
     {
         _repository = repository;
         _timeProvider = timeProvider;
+        _joinCodes = joinCodes;
     }
 
     public async Task<Guid> Create(
@@ -23,7 +29,8 @@ public sealed class CrosswordService : ICrosswordService
         ArgumentNullException.ThrowIfNull(layout);
         await EnsureFolderExists(folderId, cancellationToken);
 
-        var crossword = Crossword.Create(title, folderId, layout, _timeProvider);
+        var code = await NextUniqueCode(exceptCrosswordId: null, cancellationToken);
+        var crossword = Crossword.Create(title, folderId, layout, _timeProvider, code);
         await _repository.Add(crossword, cancellationToken);
         return crossword.Id;
     }
@@ -67,6 +74,38 @@ public sealed class CrosswordService : ICrosswordService
         await _repository.Remove(crossword, cancellationToken);
     }
 
+    public async Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
+    {
+        var crossword = await _repository.GetById(id, cancellationToken)
+            ?? throw new CrosswordNotFoundException(id);
+
+        var code = await NextUniqueCode(crossword.Id, cancellationToken);
+        crossword.SetCode(code, _timeProvider.GetUtcNow());
+        await _repository.SaveChanges(cancellationToken);
+        return crossword.Code;
+    }
+
+    private async Task<string> NextUniqueCode(Guid? exceptCrosswordId, CancellationToken cancellationToken)
+    {
+        if (_joinCodes is not null)
+        {
+            return await _joinCodes.GenerateUnique(
+                exceptCrosswordId: exceptCrosswordId,
+                cancellationToken: cancellationToken);
+        }
+
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            var code = JoinCode.Generate();
+            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken))
+            {
+                return code;
+            }
+        }
+
+        throw new InvalidOperationException("Не удалось подобрать уникальный код кроссворда.");
+    }
+
     private async Task EnsureFolderExists(Guid? folderId, CancellationToken cancellationToken)
     {
         if (folderId is not Guid id)
@@ -82,6 +121,7 @@ public sealed class CrosswordService : ICrosswordService
         new(
             crossword.Id,
             crossword.Title,
+            crossword.Code,
             crossword.FolderId,
             crossword.Layout,
             crossword.CreatedAt,

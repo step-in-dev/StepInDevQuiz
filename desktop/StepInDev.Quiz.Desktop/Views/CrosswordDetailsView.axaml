@@ -5,10 +5,56 @@
              x:Class="StepInDev.Quiz.Desktop.Views.CrosswordDetailsView"
              x:DataType="vm:CrosswordDetailsViewModel">
     <DockPanel>
-        <TextBox DockPanel.Dock="Top"
-                 Text="{Binding Title}"
-                 PlaceholderText="Кроссворд"
-                 Margin="0,0,0,8" />
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,8"
+                Margin="0,0,0,8">
+            <controls:PairWrapPanel Spacing="12"
+                                    StretchFirstChild="True">
+                <TextBox Text="{Binding Title}"
+                         PlaceholderText="Кроссворд"
+                         MinWidth="220"
+                         HorizontalAlignment="Stretch"
+                         VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <Button ToolTip.Tip="Копировать код"
+                            Classes="icon quiet"
+                            Command="{Binding CopyCodeCommand}">
+                        <TextBlock Text="{Binding Code}"
+                                   FontFamily="Consolas, Cascadia Mono, monospace"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <Button ToolTip.Tip="Открыть в браузере"
+                            Classes="icon quiet"
+                            Command="{Binding TakeInBrowserCommand}">
+                        <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                                  Width="16"
+                                  Height="16" />
+                    </Button>
+                    <Button ToolTip.Tip="Ещё"
+                            Classes="icon quiet">
+                        <PathIcon Data="{StaticResource MoreHorizontalIcon}"
+                                  Width="16"
+                                  Height="16" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Копировать адрес"
+                                          Command="{Binding CopyCrosswordUrlCommand}" />
+                                <MenuItem Header="Сменить код"
+                                          Command="{Binding RegenerateCodeCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </controls:PairWrapPanel>
+        </Border>
         <controls:CrosswordPreview DataContext="{Binding Preview}" />
     </DockPanel>
 </UserControl>

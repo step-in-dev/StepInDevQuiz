@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 using QuizImage = StepInDev.Quiz.Domain.Quizzes.QuizImage;
@@ -30,7 +31,7 @@ public sealed class QuizTakingService : IQuizTakingService
 
     public async Task<bool> ExistsByCode(string code, CancellationToken cancellationToken = default)
     {
-        var normalized = QuizCode.TryNormalize(code);
+        var normalized = JoinCode.TryNormalize(code);
         if (normalized is null)
         {
             return false;
@@ -194,7 +195,7 @@ public sealed class QuizTakingService : IQuizTakingService
 
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
-        var normalized = QuizCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalize(code)
             ?? throw QuizNotFoundException.ForCode(code);
 
         return await _repository.GetByCode(normalized, cancellationToken)

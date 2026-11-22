@@ -1,0 +1,56 @@
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Crosswords;
+
+namespace StepInDev.Quiz.Application.Tests.Domain;
+
+[TestFixture]
+public sealed class CrosswordTests
+{
+    [Test]
+    public void Create_AssignsValidJoinCode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        var crossword = Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time);
+
+        Assert.That(JoinCode.IsValid(crossword.Code), Is.True);
+        Assert.That(crossword.Title, Is.EqualTo("Кот"));
+        Assert.That(crossword.CreatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(crossword.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void Create_WithExplicitCode_UsesNormalizedValue()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        var crossword = Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "  abcdef  ");
+
+        Assert.That(crossword.Code, Is.EqualTo("ABCDEF"));
+    }
+
+    [Test]
+    public void Create_WithInvalidCode_Throws()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        var ex = Assert.Throws<InvalidCrosswordException>(() =>
+            Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "ABC0OI"));
+
+        Assert.That(ex!.Message, Is.EqualTo("Некорректный код кроссворда."));
+    }
+
+    [Test]
+    public void RegenerateCode_AssignsNewValidCode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var crossword = Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "ABCDEF");
+        time.UtcNow = time.UtcNow.AddMinutes(1);
+
+        crossword.RegenerateCode(time.UtcNow);
+
+        Assert.That(crossword.Code, Is.Not.EqualTo("ABCDEF"));
+        Assert.That(JoinCode.IsValid(crossword.Code), Is.True);
+        Assert.That(crossword.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+}

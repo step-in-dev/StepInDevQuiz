@@ -1,24 +1,24 @@
-using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Domain;
 
 namespace StepInDev.Quiz.Application.Tests.Domain;
 
 [TestFixture]
-public sealed class QuizCodeTests
+public sealed class JoinCodeTests
 {
     [Test]
     public void Generate_ReturnsValidCode()
     {
-        var code = QuizCode.Generate();
+        var code = JoinCode.Generate();
 
-        Assert.That(code, Has.Length.EqualTo(QuizCode.Length));
-        Assert.That(QuizCode.IsValid(code), Is.True);
+        Assert.That(code, Has.Length.EqualTo(JoinCode.Length));
+        Assert.That(JoinCode.IsValid(code), Is.True);
     }
 
     [Test]
     public void TryNormalize_TrimsAndUppercases()
     {
-        var generated = QuizCode.Generate();
-        var normalized = QuizCode.TryNormalize($"  {generated.ToLowerInvariant()}  ");
+        var generated = JoinCode.Generate();
+        var normalized = JoinCode.TryNormalize($"  {generated.ToLowerInvariant()}  ");
 
         Assert.That(normalized, Is.EqualTo(generated));
     }
@@ -31,6 +31,6 @@ public sealed class QuizCodeTests
     [TestCase("ABC0OI")]
     public void TryNormalize_RejectsInvalid(string? value)
     {
-        Assert.That(QuizCode.TryNormalize(value), Is.Null);
+        Assert.That(JoinCode.TryNormalize(value), Is.Null);
     }
 }

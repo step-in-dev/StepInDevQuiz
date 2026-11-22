@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 
-namespace StepInDev.Quiz.Domain.Quizzes;
+namespace StepInDev.Quiz.Domain;
 
-public static class QuizCode
+public static class JoinCode
 {
     public const int Length = 6;
 
@@ -12,11 +12,9 @@ public static class QuizCode
     public static string Generate()
     {
         Span<char> chars = stackalloc char[Length];
-        Span<byte> bytes = stackalloc byte[Length];
-        RandomNumberGenerator.Fill(bytes);
         for (var index = 0; index < Length; index++)
         {
-            chars[index] = Alphabet[bytes[index] % Alphabet.Length];
+            chars[index] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
         }
 
         return new string(chars);

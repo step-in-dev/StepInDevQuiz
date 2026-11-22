@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.Tests.Support;
@@ -24,6 +25,6 @@ internal static class CrosswordFixtures
     {
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        return new CrosswordDetails(id, title, folderId, layout ?? Cat(), now, now);
+        return new CrosswordDetails(id, title, JoinCode.Generate(), folderId, layout ?? Cat(), now, now);
     }
 }

@@ -36,7 +36,8 @@ public sealed class Quiz
         QuizMode mode = QuizMode.Control,
         int timeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes,
         Guid? markScaleId = null,
-        QuestionShuffle questionShuffle = QuestionShuffle.All)
+        QuestionShuffle questionShuffle = QuestionShuffle.All,
+        string? code = null)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         EnsureValidMode(mode);
@@ -47,7 +48,7 @@ public sealed class Quiz
         return new Quiz
         {
             Id = Guid.NewGuid(),
-            Code = QuizCode.Generate(),
+            Code = ResolveCode(code),
             Title = string.Empty,
             FolderId = folderId,
             CreatedAt = now,
@@ -103,8 +104,25 @@ public sealed class Quiz
 
     public void RegenerateCode(DateTimeOffset now)
     {
-        Code = QuizCode.Generate();
+        Code = JoinCode.Generate();
         UpdatedAt = now;
+    }
+
+    public void SetCode(string code, DateTimeOffset now)
+    {
+        Code = ResolveCode(code);
+        UpdatedAt = now;
+    }
+
+    private static string ResolveCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return JoinCode.Generate();
+        }
+
+        return JoinCode.TryNormalize(code)
+            ?? throw new InvalidQuizException("Некорректный код теста.");
     }
 
     public void MoveToFolder(Guid? folderId, DateTimeOffset now)

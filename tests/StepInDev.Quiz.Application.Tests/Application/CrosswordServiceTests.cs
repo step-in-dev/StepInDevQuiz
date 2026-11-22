@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -19,6 +20,7 @@ public sealed class CrosswordServiceTests
         var library = await service.ListLibrary();
 
         Assert.That(details.Title, Is.EqualTo("Информатика"));
+        Assert.That(JoinCode.IsValid(details.Code), Is.True);
         Assert.That(details.Layout.PlacedCount, Is.EqualTo(1));
         Assert.That(library, Has.Count.EqualTo(1));
         Assert.That(library[0].Id, Is.EqualTo(id));
@@ -86,5 +88,26 @@ public sealed class CrosswordServiceTests
         Assert.DoesNotThrowAsync(() => folders.Create("Алгебра"));
         var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() => folders.Create("Алгебра"));
         Assert.That(ex!.Message, Is.EqualTo("Папка «Алгебра» уже существует."));
+    }
+
+    [Test]
+    public async Task RegenerateCode_ChangesLookupKey()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeCrosswordRepository();
+        var service = new CrosswordService(repository, time);
+        var id = await service.Create("Кот", folderId: null, SampleLayouts.Cat());
+        var original = (await service.GetById(id)).Code;
+
+        time.UtcNow = time.UtcNow.AddMinutes(1);
+        var regenerated = await service.RegenerateCode(id);
+        var details = await service.GetById(id);
+
+        Assert.That(regenerated, Is.Not.EqualTo(original));
+        Assert.That(JoinCode.IsValid(regenerated), Is.True);
+        Assert.That(details.Code, Is.EqualTo(regenerated));
+        Assert.That(details.UpdatedAt, Is.EqualTo(time.UtcNow));
+        Assert.That(await repository.GetByCode(original), Is.Null);
+        Assert.That((await repository.GetByCode(regenerated))?.Id, Is.EqualTo(id));
     }
 }

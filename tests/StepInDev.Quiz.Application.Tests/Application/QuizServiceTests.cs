@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -37,7 +38,7 @@ public sealed class QuizServiceTests
         Assert.That(list[0].Id, Is.EqualTo(id));
         Assert.That(list[0].Title, Is.Empty);
         Assert.That(list[0].UpdatedAt, Is.EqualTo(time.UtcNow));
-        Assert.That(QuizCode.IsValid(content.Code), Is.True);
+        Assert.That(JoinCode.IsValid(content.Code), Is.True);
     }
 
     [Test]

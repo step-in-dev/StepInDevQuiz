@@ -7,9 +7,11 @@ internal static class StudentPages
     // Must match LogicalName on the EmbeddedResource items in the Hosting csproj.
     private const string IndexResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.index.html";
     private const string TakeResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take.html";
+    private const string TakeCrosswordResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take-crossword.html";
 
     private static readonly string IndexTemplate = LoadTemplate(IndexResourceName);
     private static readonly string TakeTemplate = LoadTemplate(TakeResourceName);
+    private static readonly string TakeCrosswordTemplate = LoadTemplate(TakeCrosswordResourceName);
 
     public static string Index(string assetVersion, string? error = null, string? code = null)
     {
@@ -35,6 +37,16 @@ internal static class StudentPages
         var version = HtmlEncoder.Default.Encode(playerVersion);
 
         return TakeTemplate
+            .Replace("{{CODE}}", encodedCode, StringComparison.Ordinal)
+            .Replace("{{PLAYER_VERSION}}", version, StringComparison.Ordinal);
+    }
+
+    public static string TakeCrossword(string code, string playerVersion)
+    {
+        var encodedCode = HtmlEncoder.Default.Encode(code);
+        var version = HtmlEncoder.Default.Encode(playerVersion);
+
+        return TakeCrosswordTemplate
             .Replace("{{CODE}}", encodedCode, StringComparison.Ordinal)
             .Replace("{{PLAYER_VERSION}}", version, StringComparison.Ordinal);
     }

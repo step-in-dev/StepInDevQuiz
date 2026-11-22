@@ -1,0 +1,370 @@
+:host {
+  --bg: #f7f4ee;
+  --ink: #0a3d38;
+  --muted: #5a6f6c;
+  --teal: #0d5c56;
+  --mustard: #e0a825;
+  --surface: #fffefb;
+  --border: #c5d4d1;
+  --border-strong: #9bb8b3;
+  --wash: #e6f2f0;
+  --track: #e4e0d8;
+  --code-bg: #f6f9f8;
+  --code-fg: #0a3d38;
+  --shadow: rgba(10, 61, 56, 0.08);
+  --shadow-strong: rgba(10, 61, 56, 0.16);
+  --radius-card: 0.45rem;
+  --radius-control: 0.35rem;
+  --radius-code: 0.35rem;
+  --correct: #1b5e20;
+  --correct-bg: #e8f5e9;
+  --wrong: #b71c1c;
+  --wrong-bg: #fdecec;
+
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  line-height: 1.5;
+  background: var(--bg);
+}
+
+.crossword {
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.1rem 2.25rem;
+  outline: none;
+}
+
+@media (max-width: 40rem) {
+  .crossword {
+    padding-inline: 4px;
+  }
+}
+
+h1 {
+  font-size: 1.55rem;
+  font-weight: 650;
+  margin: 0 0 0.85rem;
+  letter-spacing: -0.02em;
+}
+
+.progress-header {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
+}
+
+.progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.progress {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.progress-track {
+  height: 0.4rem;
+  background: var(--track);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--mustard);
+  border-radius: inherit;
+}
+
+.clue-banner {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
+.clue-banner-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  font-size: 1.02rem;
+}
+
+.clue-banner-meta {
+  color: var(--teal);
+  font-weight: 650;
+}
+
+.clue-banner .prompt {
+  display: inline;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.clue-banner .prompt p {
+  display: inline;
+  margin: 0;
+}
+
+.clue-nav {
+  flex: 0 0 auto;
+  min-width: 2.4rem;
+  background: var(--surface);
+  color: var(--teal);
+  border: 1.5px solid var(--teal);
+}
+
+.board-and-clues {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr);
+  gap: 1.25rem 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 52rem) {
+  .board-and-clues {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.board-wrap {
+  min-width: 0;
+}
+
+.board {
+  display: grid;
+  width: min(100%, calc(var(--cols, 8) * 2.6rem), 36rem);
+  margin: 0 auto;
+  gap: 1px;
+  padding: 1px;
+  background: var(--ink);
+  border-radius: 0.25rem;
+  user-select: none;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  font-weight: 700;
+  font-size: clamp(0.7rem, 2.4vw, 1.15rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.cell.block {
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.cell.hyphen {
+  color: var(--muted);
+  background: #eef3f1;
+}
+
+.cell.active-word {
+  background: var(--wash);
+}
+
+.cell.cursor {
+  box-shadow: inset 0 0 0 2px var(--mustard);
+  z-index: 1;
+}
+
+.cell.correct {
+  background: var(--correct-bg);
+  color: var(--correct);
+}
+
+.cell.wrong {
+  background: var(--wrong-bg);
+  color: var(--wrong);
+}
+
+.cell.hinted:not(.wrong) {
+  color: var(--teal);
+}
+
+.cell-number {
+  position: absolute;
+  top: 0.08rem;
+  left: 0.12rem;
+  font-size: 0.55em;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.clue-lists {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  max-height: min(70vh, 36rem);
+  overflow: auto;
+}
+
+.clue-group h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.clue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  width: 100%;
+  margin: 0 0 0.25rem;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.clue-item:hover {
+  background: var(--wash);
+}
+
+.clue-item.is-active {
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+
+.clue-item.is-solved {
+  color: var(--correct);
+}
+
+.clue-number {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.clue-item .prompt {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.clue-item .prompt p {
+  margin: 0;
+}
+
+.clue-check {
+  flex: 0 0 auto;
+  color: var(--correct);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 1.15rem;
+}
+
+button {
+  background: var(--mustard);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-control);
+  padding: 0.6rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary {
+  background: var(--surface);
+  color: var(--teal);
+  border: 1.5px solid var(--teal);
+}
+
+button:focus-visible,
+.cell:focus-visible,
+.clue-item:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.status {
+  margin: 1rem 0 0;
+  padding: 0.9rem 1rem;
+  background: #e8f5e9;
+  border: 1px solid #c8e6c9;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+
+.status[hidden] {
+  display: none;
+}
+
+.error {
+  background: #fdecec;
+  border-color: #f5c2c0;
+}
+
+.prompt pre,
+.prompt pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 500;
+  font-size: 1em;
+  line-height: 1.5;
+  color: var(--code-fg);
+}
+
+.prompt pre {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.75rem 0 0;
+  padding: 0.9rem 1rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-code);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

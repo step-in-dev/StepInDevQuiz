@@ -9,6 +9,7 @@ public sealed record CrosswordFolderSummary(Guid Id, string Name, DateTimeOffset
 public sealed record CrosswordDetails(
     Guid Id,
     string Title,
+    string Code,
     Guid? FolderId,
     CrosswordLayout Layout,
     DateTimeOffset CreatedAt,

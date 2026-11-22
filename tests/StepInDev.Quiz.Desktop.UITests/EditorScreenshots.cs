@@ -15,6 +15,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -1468,6 +1469,7 @@ public sealed class EditorScreenshots
             new CrosswordDetails(
                 Guid.NewGuid(),
                 "Информатика",
+                JoinCode.Generate(),
                 FolderId: null,
                 generated.Layout,
                 now,

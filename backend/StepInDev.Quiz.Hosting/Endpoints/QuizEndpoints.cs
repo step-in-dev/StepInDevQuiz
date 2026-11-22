@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using StepInDev.Quiz.Application;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Hosting.StudentHost;
 
 namespace StepInDev.Quiz.Hosting.Endpoints;
@@ -31,7 +33,20 @@ public static class QuizEndpoints
         host.MapPost("/join", Join);
         host.MapGet("/take/{code}", Take);
 
+        var crosswords = endpoints.MapGroup("/api/crosswords").AddEndpointFilter(filter);
+        crosswords.MapGet("/{code}", GetStudentCrossword);
+
         return endpoints;
+    }
+
+    private static async Task<IResult> GetStudentCrossword(
+        string code,
+        HttpContext httpContext,
+        ICrosswordTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        return Results.Ok(await taking.GetStudentDocument(code, cancellationToken));
     }
 
     private static async Task<IResult> GetStudentDocument(
@@ -106,13 +121,13 @@ public static class QuizEndpoints
 
     private static async Task<IResult> Join(
         HttpRequest request,
-        IQuizTakingService taking,
+        IJoinCodeService joinCodes,
         IWebHostEnvironment environment,
         CancellationToken cancellationToken)
     {
         var form = await request.ReadFormAsync(cancellationToken);
         var entered = form["code"].ToString().Trim();
-        var normalized = QuizCode.TryNormalize(entered);
+        var normalized = JoinCode.TryNormalize(entered);
         if (normalized is null)
         {
             return Html(
@@ -120,19 +135,28 @@ public static class QuizEndpoints
                 StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", entered));
         }
 
-        if (!await taking.ExistsByCode(normalized, cancellationToken))
+        var target = await joinCodes.Resolve(normalized, cancellationToken);
+        if (target is JoinCodeTarget.None)
         {
             return Html(
                 request.HttpContext,
-                StudentPages.Index(PlayerScriptVersion(environment), "Тест с таким кодом не найден.", normalized));
+                StudentPages.Index(
+                    PlayerScriptVersion(environment),
+                    "Задание с таким кодом не найдено.",
+                    normalized));
         }
 
         return Results.Redirect($"/take/{normalized}");
     }
 
-    private static IResult Take(string code, HttpContext httpContext, IWebHostEnvironment environment)
+    private static async Task<IResult> Take(
+        string code,
+        HttpContext httpContext,
+        IJoinCodeService joinCodes,
+        IWebHostEnvironment environment,
+        CancellationToken cancellationToken)
     {
-        var normalized = QuizCode.TryNormalize(code);
+        var normalized = JoinCode.TryNormalize(code);
         if (normalized is null)
         {
             return Html(
@@ -140,7 +164,16 @@ public static class QuizEndpoints
                 StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", code?.Trim()));
         }
 
-        return Html(httpContext, StudentPages.Take(normalized, PlayerScriptVersion(environment)));
+        var target = await joinCodes.Resolve(normalized, cancellationToken);
+        var version = PlayerScriptVersion(environment);
+        return target switch
+        {
+            JoinCodeTarget.Quiz => Html(httpContext, StudentPages.Take(normalized, version)),
+            JoinCodeTarget.Crossword => Html(httpContext, StudentPages.TakeCrossword(normalized, version)),
+            _ => Html(
+                httpContext,
+                StudentPages.Index(version, "Задание с таким кодом не найдено.", normalized))
+        };
     }
 
     private static IResult Html(HttpContext httpContext, string body)

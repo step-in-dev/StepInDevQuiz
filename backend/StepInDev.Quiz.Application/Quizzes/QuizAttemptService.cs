@@ -1,5 +1,6 @@
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -324,7 +325,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
 
     private async Task<QuizAggregate> LoadQuiz(string code, CancellationToken cancellationToken)
     {
-        var normalized = QuizCode.TryNormalize(code)
+        var normalized = JoinCode.TryNormalize(code)
             ?? throw QuizNotFoundException.ForCode(code);
 
         return await _quizzes.GetByCode(normalized, cancellationToken)

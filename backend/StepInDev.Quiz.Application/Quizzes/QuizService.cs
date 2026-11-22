@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -10,19 +11,22 @@ public sealed class QuizService : IQuizService
     private readonly IMarkScaleRepository _markScales;
     private readonly INewQuizDefaultsStore _newQuizDefaults;
     private readonly TimeProvider _timeProvider;
+    private readonly IJoinCodeService? _joinCodes;
 
     public QuizService(
         IQuizRepository repository,
         IQuizImageRepository images,
         IMarkScaleRepository markScales,
         INewQuizDefaultsStore newQuizDefaults,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IJoinCodeService? joinCodes = null)
     {
         _repository = repository;
         _images = images;
         _markScales = markScales;
         _newQuizDefaults = newQuizDefaults;
         _timeProvider = timeProvider;
+        _joinCodes = joinCodes;
     }
 
     public async Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
@@ -35,13 +39,15 @@ public sealed class QuizService : IQuizService
 
         var defaults = (await _newQuizDefaults.Load(cancellationToken)).Normalized();
         var markScaleId = await _markScales.GetDefaultId(cancellationToken);
+        var code = await NextUniqueCode(exceptQuizId: null, cancellationToken);
         var quiz = Domain.Quizzes.Quiz.Create(
             _timeProvider,
             folderId,
             defaults.Mode,
             defaults.TimeLimitMinutes,
             markScaleId,
-            defaults.QuestionShuffle);
+            defaults.QuestionShuffle,
+            code);
         await _repository.Add(quiz, cancellationToken);
         return quiz.Id;
     }
@@ -144,13 +150,27 @@ public sealed class QuizService : IQuizService
         var quiz = await _repository.GetById(id, cancellationToken)
             ?? throw new QuizNotFoundException(id);
 
+        var code = await NextUniqueCode(quiz.Id, cancellationToken);
+        quiz.SetCode(code, _timeProvider.GetUtcNow());
+        await _repository.SaveChanges(cancellationToken);
+        return quiz.Code;
+    }
+
+    private async Task<string> NextUniqueCode(Guid? exceptQuizId, CancellationToken cancellationToken)
+    {
+        if (_joinCodes is not null)
+        {
+            return await _joinCodes.GenerateUnique(
+                exceptQuizId: exceptQuizId,
+                cancellationToken: cancellationToken);
+        }
+
         for (var attempt = 0; attempt < 16; attempt++)
         {
-            quiz.RegenerateCode(_timeProvider.GetUtcNow());
-            if (!await _repository.IsCodeTaken(quiz.Code, quiz.Id, cancellationToken))
+            var code = JoinCode.Generate();
+            if (!await _repository.IsCodeTaken(code, exceptQuizId, cancellationToken))
             {
-                await _repository.SaveChanges(cancellationToken);
-                return quiz.Code;
+                return code;
             }
         }
 

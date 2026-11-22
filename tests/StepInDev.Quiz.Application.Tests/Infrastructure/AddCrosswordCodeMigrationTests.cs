@@ -1,0 +1,72 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
+
+namespace StepInDev.Quiz.Application.Tests.Infrastructure;
+
+[TestFixture]
+public sealed class AddCrosswordCodeMigrationTests
+{
+    [Test]
+    public async Task BackfillsExistingCrosswordsWithValidUniqueCodes()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.MigrateAsync("20261121135952_AddAttemptProgressUpdatedAt");
+        }
+
+        var now = "2026-03-01 08:00:00+00:00";
+        var layoutJson =
+            """{"rows":1,"columns":3,"placements":[{"number":1,"row":0,"column":0,"direction":"Across","answer":"КОТ","clue":"животное"}]}""";
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                """
+                INSERT INTO "Crosswords" ("Id", "Title", "FolderId", "LayoutJson", "CreatedAt", "UpdatedAt")
+                VALUES
+                    ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Первый', NULL, $layout, $now, $now),
+                    ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Второй', NULL, $layout, $now, $now);
+                """;
+            command.Parameters.AddWithValue("$layout", layoutJson);
+            command.Parameters.AddWithValue("$now", now);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.MigrateAsync();
+        }
+
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """SELECT "Code" FROM "Crosswords" ORDER BY "Title";""";
+            await using var reader = await command.ExecuteReaderAsync();
+            Assert.That(await reader.ReadAsync(), Is.True);
+            var first = reader.GetString(0);
+            Assert.That(JoinCode.IsValid(first), Is.True);
+            Assert.That(await reader.ReadAsync(), Is.True);
+            var second = reader.GetString(0);
+            Assert.That(JoinCode.IsValid(second), Is.True);
+            Assert.That(second, Is.Not.EqualTo(first));
+            Assert.That(await reader.ReadAsync(), Is.False);
+        }
+
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText =
+                """
+                SELECT COUNT(*) FROM pragma_index_list('Crosswords') WHERE name = 'IX_Crosswords_Code'
+                """;
+            var count = Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+            Assert.That(count, Is.EqualTo(1));
+        }
+    }
+}

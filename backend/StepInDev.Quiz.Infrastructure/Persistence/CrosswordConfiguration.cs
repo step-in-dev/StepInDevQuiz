@@ -26,10 +26,12 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
     {
         builder.ToTable("Crosswords");
         builder.HasKey(crossword => crossword.Id);
+        builder.Property(crossword => crossword.Code).IsRequired();
         builder.Property(crossword => crossword.Title).IsRequired();
         builder.Property(crossword => crossword.FolderId);
         builder.Property(crossword => crossword.CreatedAt).IsRequired();
         builder.Property(crossword => crossword.UpdatedAt).IsRequired();
+        builder.HasIndex(crossword => crossword.Code).IsUnique();
         builder.HasIndex(crossword => crossword.FolderId);
 
         builder.HasOne<CrosswordFolder>()

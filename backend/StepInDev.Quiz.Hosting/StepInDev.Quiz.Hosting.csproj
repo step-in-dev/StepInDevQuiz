@@ -25,6 +25,9 @@
     <EmbeddedResource Include="StudentHost\Templates\take.html">
       <LogicalName>StepInDev.Quiz.Hosting.StudentHost.Templates.take.html</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="StudentHost\Templates\take-crossword.html">
+      <LogicalName>StepInDev.Quiz.Hosting.StudentHost.Templates.take-crossword.html</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

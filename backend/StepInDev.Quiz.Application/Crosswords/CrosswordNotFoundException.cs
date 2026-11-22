@@ -22,5 +22,18 @@ public sealed class CrosswordNotFoundException : Exception
         CrosswordId = crosswordId;
     }
 
+    private CrosswordNotFoundException(string code, string message)
+        : base(message)
+    {
+        Code = code;
+    }
+
+    public static CrosswordNotFoundException ForCode(string code)
+    {
+        return new CrosswordNotFoundException(code, $"Кроссворд с кодом «{code}» не найден.");
+    }
+
     public Guid CrosswordId { get; }
+
+    public string? Code { get; }
 }

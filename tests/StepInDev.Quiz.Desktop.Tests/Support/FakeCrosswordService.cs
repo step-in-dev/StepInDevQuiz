@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.Tests.Support;
@@ -43,7 +44,14 @@ internal sealed class FakeCrosswordService : ICrosswordService
         LastCreatedFolderId = folderId;
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
-        _items[id] = new CrosswordDetails(id, title?.Trim() ?? string.Empty, folderId, layout, now, now);
+        _items[id] = new CrosswordDetails(
+            id,
+            title?.Trim() ?? string.Empty,
+            JoinCode.Generate(),
+            folderId,
+            layout,
+            now,
+            now);
         return Task.FromResult(id);
     }
 
@@ -120,5 +128,18 @@ internal sealed class FakeCrosswordService : ICrosswordService
         cancellationToken.ThrowIfCancellationRequested();
         _items.Remove(id);
         return Task.CompletedTask;
+    }
+
+    public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_items.TryGetValue(id, out var details))
+        {
+            throw new CrosswordNotFoundException(id);
+        }
+
+        var code = JoinCode.Generate();
+        _items[id] = details with { Code = code, UpdatedAt = DateTimeOffset.UtcNow };
+        return Task.FromResult(code);
     }
 }

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Crosswords;
@@ -12,11 +13,16 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
 
     private readonly ICrosswordRepository _repository;
     private readonly TimeProvider _timeProvider;
+    private readonly IJoinCodeService? _joinCodes;
 
-    public CrosswordPackageService(ICrosswordRepository repository, TimeProvider timeProvider)
+    public CrosswordPackageService(
+        ICrosswordRepository repository,
+        TimeProvider timeProvider,
+        IJoinCodeService? joinCodes = null)
     {
         _repository = repository;
         _timeProvider = timeProvider;
+        _joinCodes = joinCodes;
     }
 
     public async Task<byte[]> Export(
@@ -157,7 +163,8 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                     entry.Rows,
                     entry.Columns,
                     entry.Placements ?? []);
-                crossword = Crossword.Create(entry.Title ?? string.Empty, folderId, layout, _timeProvider);
+                var code = await NextUniqueCode(cancellationToken);
+                crossword = Crossword.Create(entry.Title ?? string.Empty, folderId, layout, _timeProvider, code);
             }
             catch (InvalidCrosswordException ex)
             {
@@ -176,6 +183,25 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
             .ToList();
 
         return new CrosswordPackageImportResult(importedIds, allFolderNames);
+    }
+
+    private async Task<string> NextUniqueCode(CancellationToken cancellationToken)
+    {
+        if (_joinCodes is not null)
+        {
+            return await _joinCodes.GenerateUnique(cancellationToken: cancellationToken);
+        }
+
+        for (var attempt = 0; attempt < 16; attempt++)
+        {
+            var code = JoinCode.Generate();
+            if (!await _repository.IsCodeTaken(code, exceptCrosswordId: null, cancellationToken))
+            {
+                return code;
+            }
+        }
+
+        throw new InvalidOperationException("Не удалось подобрать уникальный код кроссворда.");
     }
 
     private async Task<Guid> EnsureFolder(

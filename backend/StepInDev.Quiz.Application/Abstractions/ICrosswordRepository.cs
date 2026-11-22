@@ -9,6 +9,10 @@ public interface ICrosswordRepository
 
     Task<Crossword?> GetById(Guid id, CancellationToken cancellationToken = default);
 
+    Task<Crossword?> GetByCode(string code, CancellationToken cancellationToken = default);
+
+    Task<bool> IsCodeTaken(string code, Guid? exceptCrosswordId = null, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);
 
     Task AddFolder(CrosswordFolder folder, CancellationToken cancellationToken = default);

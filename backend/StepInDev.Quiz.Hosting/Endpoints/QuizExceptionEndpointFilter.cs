@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Hosting.Endpoints;
@@ -14,6 +15,10 @@ public sealed class QuizExceptionEndpointFilter : IEndpointFilter
             return await next(context);
         }
         catch (QuizNotFoundException ex)
+        {
+            return Results.NotFound(new ApiErrorResponse(ex.Message));
+        }
+        catch (CrosswordNotFoundException ex)
         {
             return Results.NotFound(new ApiErrorResponse(ex.Message));
         }

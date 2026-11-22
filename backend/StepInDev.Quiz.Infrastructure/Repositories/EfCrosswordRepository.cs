@@ -24,6 +24,23 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     public Task<Crossword?> GetById(Guid id, CancellationToken cancellationToken = default) =>
         _db.Crosswords.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
 
+    public Task<Crossword?> GetByCode(string code, CancellationToken cancellationToken = default) =>
+        _db.Crosswords.FirstOrDefaultAsync(item => item.Code == code, cancellationToken);
+
+    public Task<bool> IsCodeTaken(
+        string code,
+        Guid? exceptCrosswordId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _db.Crosswords.AsNoTracking().Where(item => item.Code == code);
+        if (exceptCrosswordId is Guid id)
+        {
+            query = query.Where(item => item.Id != id);
+        }
+
+        return query.AnyAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
     {
         var items = await _db.Crosswords

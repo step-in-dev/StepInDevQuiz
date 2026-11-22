@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
@@ -14,7 +15,7 @@ public sealed class QuizTests
         var quiz = QuizAggregate.Create(time);
 
         Assert.That(quiz.Id, Is.Not.EqualTo(Guid.Empty));
-        Assert.That(QuizCode.IsValid(quiz.Code), Is.True);
+        Assert.That(JoinCode.IsValid(quiz.Code), Is.True);
         Assert.That(quiz.Title, Is.Empty);
         Assert.That(quiz.FolderId, Is.Null);
         Assert.That(quiz.Questions, Is.Empty);
@@ -141,7 +142,7 @@ public sealed class QuizTests
         quiz.RegenerateCode(time.UtcNow);
 
         Assert.That(quiz.Code, Is.Not.EqualTo(original));
-        Assert.That(QuizCode.IsValid(quiz.Code), Is.True);
+        Assert.That(JoinCode.IsValid(quiz.Code), Is.True);
         Assert.That(quiz.UpdatedAt, Is.EqualTo(time.UtcNow));
     }
 
