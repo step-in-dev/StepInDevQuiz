@@ -28,7 +28,7 @@ The teacher editor is Avalonia on desktop. The student interface is the TypeScri
 
 ## Later
 
-Optional cloud storage so a teacher can sync tests between their own devices, and an optional hosted LLM helper that uses the teacher’s own API keys. Neither has schema, API, or UI yet.
+Optional cloud storage so a teacher can sync tests between their own devices. Optional online LLM service: a signed-in account can generate quizzes without bringing their own API keys. Neither has schema, API, or UI yet.
 
 ## Technologies
 
