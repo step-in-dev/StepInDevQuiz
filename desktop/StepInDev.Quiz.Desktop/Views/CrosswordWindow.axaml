@@ -34,15 +34,19 @@
               RowDefinitions="Auto,Auto,Auto,*">
             <StackPanel Orientation="Horizontal"
                         Spacing="4">
-                <Button Classes="icon quiet"
+                <Button x:Name="GenerateWordsAndCluesButton"
+                        Classes="icon quiet"
                         ToolTip.Tip="Сгенерировать слова и описания…"
+                        ToolTip.ShowOnDisabled="True"
                         Command="{Binding GenerateWordsAndCluesCommand}">
                     <PathIcon Data="{StaticResource SparkleIcon}"
                               Width="16"
                               Height="16" />
                 </Button>
-                <Button Classes="icon quiet"
+                <Button x:Name="GenerateCluesButton"
+                        Classes="icon quiet"
                         ToolTip.Tip="Сгенерировать описания для слов…"
+                        ToolTip.ShowOnDisabled="True"
                         Command="{Binding GenerateCluesCommand}">
                     <PathIcon Data="{StaticResource TextDescriptionIcon}"
                               Width="16"
