@@ -5,7 +5,7 @@
         x:Class="StepInDev.Quiz.Desktop.Views.CrosswordWindow"
         x:DataType="vm:CrosswordViewModel"
         Title="Кроссворд"
-        Width="900"
+        Width="1040"
         Height="720"
         MinWidth="720"
         MinHeight="560"

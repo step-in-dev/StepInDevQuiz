@@ -1156,7 +1156,7 @@ public sealed class EditorScreenshots
 
         var window = new CrosswordWindow
         {
-            Width = 900,
+            Width = 1040,
             Height = 720,
             DataContext = viewModel
         };
@@ -1183,7 +1183,7 @@ public sealed class EditorScreenshots
 
         var window = new CrosswordWindow
         {
-            Width = 900,
+            Width = 1040,
             Height = 720,
             DataContext = viewModel
         };
@@ -1206,7 +1206,7 @@ public sealed class EditorScreenshots
 
         var window = new CrosswordWindow
         {
-            Width = 900,
+            Width = 1040,
             Height = 720,
             DataContext = viewModel
         };
@@ -1233,7 +1233,7 @@ public sealed class EditorScreenshots
 
         var window = new CrosswordWindow
         {
-            Width = 900,
+            Width = 1040,
             Height = 720,
             DataContext = viewModel
         };
@@ -1268,7 +1268,7 @@ public sealed class EditorScreenshots
 
         var window = new CrosswordWindow
         {
-            Width = 900,
+            Width = 1040,
             Height = 720,
             DataContext = viewModel
         };
