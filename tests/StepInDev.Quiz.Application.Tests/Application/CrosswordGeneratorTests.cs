@@ -29,6 +29,32 @@ public sealed class CrosswordGeneratorTests
     }
 
     [Test]
+    public void Generate_SharedPrefixWords_DoesNotLayThemOnOneLine()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("FFF", "dddd"),
+            new CrosswordEntry("FFF1", "dddd"),
+            new CrosswordEntry("FFF2", "dddd"),
+            new CrosswordEntry("FFF3", "dddd"),
+            new CrosswordEntry("FFF4", "dddd"),
+            new CrosswordEntry("FFF5", "dddd"),
+            new CrosswordEntry("FFF6", "dddd")
+        };
+
+        for (var seed = 0; seed < 40; seed++)
+        {
+            CrosswordGenerationResult generated = null!;
+            Assert.DoesNotThrow(() => generated = CrosswordGenerator.Generate(entries, new Random(seed)));
+            Assert.That(generated.Layout.PlacedCount, Is.GreaterThan(0), $"seed {seed}");
+            foreach (var placement in generated.Layout.Placements)
+            {
+                AssertWordOnGrid(generated.Layout, placement);
+            }
+        }
+    }
+
+    [Test]
     public void Generate_PlacesWordsWithDigitsAndHyphens()
     {
         var entries = new[]

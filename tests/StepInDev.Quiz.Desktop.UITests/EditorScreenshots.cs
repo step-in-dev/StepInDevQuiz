@@ -1141,6 +1141,39 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void CrosswordDialog_SharedPrefixWords()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(1))
+        {
+            Title = "Кроссворд",
+            InputText = string.Join(
+                Environment.NewLine,
+                "fff - dddd",
+                "fff1 - dddd",
+                "fff2 - dddd",
+                "fff3 - dddd",
+                "fff4 - dddd",
+                "fff5 - dddd",
+                "fff6 - dddd")
+        };
+        viewModel.GenerateCommand.Execute(null);
+
+        var window = new CrosswordWindow
+        {
+            Width = 1040,
+            Height = 720,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.IsStatusError, Is.False, () => viewModel.Status);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-shared-prefix"));
+    }
+
+    [AvaloniaTest]
     public void CrosswordDialog_DigitsAndHyphen()
     {
         using var host = new EditorTestHost();

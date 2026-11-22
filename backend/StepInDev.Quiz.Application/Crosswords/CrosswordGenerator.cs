@@ -302,6 +302,18 @@ public static class CrosswordGenerator
                     return false;
                 }
 
+                // A crossing is one shared cell. Two consecutive existing cells
+                // in this direction means we are running along another word
+                // (for example FFF then FFF1 on the same line).
+                if (index > 0)
+                {
+                    var previous = CellAt(row, column, direction, index - 1);
+                    if (grid.TryGet(previous.Row, previous.Column, out _))
+                    {
+                        return false;
+                    }
+                }
+
                 crossings++;
             }
             else
