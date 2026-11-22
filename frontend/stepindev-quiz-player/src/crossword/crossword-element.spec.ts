@@ -44,10 +44,7 @@ describe('stepindev-crossword', () => {
       expect(board?.style.getPropertyValue('--cols')).toBe('3');
       const lists = element.shadowRoot?.querySelector('.clue-lists');
 
-      for (const key of ['к', 'о', 'т']) {
-        const host = element.shadowRoot?.querySelector('.crossword');
-        host?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-      }
+      typeLetters(element.shadowRoot, ['к', 'о', 'т']);
 
       await waitFor(
         () =>
@@ -58,6 +55,82 @@ describe('stepindev-crossword', () => {
       expect(element.shadowRoot?.querySelector('.clue-lists')).toBe(lists);
       expect(sessionStorage.getItem(lettersStorageKey(sample.id))).toContain('К');
       expect(localStorage.getItem(lettersStorageKey(sample.id))).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('types a letter once when keydown bubbles from the input', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input');
+      input?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'к', bubbles: true, cancelable: true }),
+      );
+      input?.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'к',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', '', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('deletes a letter once when Backspace keydown and beforeinput both fire', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      typeLetters(element.shadowRoot, ['к', 'о']);
+      const input = element.shadowRoot?.querySelector('.letter-input');
+      input?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }),
+      );
+      input?.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'deleteContentBackward',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', '', '']);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -102,9 +175,7 @@ describe('stepindev-crossword', () => {
       first.setAttribute('src', '/api/crosswords/ABCDEF');
       document.body.append(first);
       await waitFor(() => first.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
-      first.shadowRoot
-        ?.querySelector('.crossword')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'к', bubbles: true }));
+      typeLetters(first.shadowRoot, ['к']);
       await waitFor(
         () => sessionStorage.getItem(lettersStorageKey(sample.id))?.includes('К') === true,
       );
@@ -163,3 +234,17 @@ describe('stepindev-crossword', () => {
     }
   });
 });
+
+function typeLetters(root: ShadowRoot | null | undefined, keys: string[]): void {
+  const input = root?.querySelector('.letter-input');
+  for (const key of keys) {
+    input?.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: key,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+}

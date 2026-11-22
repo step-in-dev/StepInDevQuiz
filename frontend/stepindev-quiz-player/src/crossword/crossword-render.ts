@@ -40,7 +40,7 @@ export function renderCrossword(
   host.className = 'crossword';
 
   const input = ownerDocument.createElement('input');
-  input.className = 'letter-input visually-hidden';
+  input.className = 'letter-input';
   input.type = 'text';
   input.autocomplete = 'off';
   input.setAttribute('autocapitalize', 'characters');
@@ -124,10 +124,14 @@ export function renderCrossword(
   completion.className = 'status';
   completion.textContent = 'Кроссворд разгадан!';
 
-  host.append(input, title, progressHeader, banner, layout, actions, completion);
+  host.append(title, progressHeader, banner, layout, actions, completion);
+  const board = boardWrap.querySelector('.board');
+  board?.append(input);
+
+  let ignoreNextDelete = false;
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (!isGridKeyTarget(event.target)) {
+    if (event.key.length === 1 && event.key !== ' ') {
       return;
     }
 
@@ -137,6 +141,10 @@ export function renderCrossword(
     }
 
     event.preventDefault();
+    if (event.key === 'Backspace') {
+      ignoreNextDelete = true;
+    }
+
     commit(nextState);
   };
 
@@ -149,18 +157,29 @@ export function renderCrossword(
 
     if (event.inputType.startsWith('delete')) {
       event.preventDefault();
+      if (ignoreNextDelete) {
+        ignoreNextDelete = false;
+        return;
+      }
+
       commit(backspace(current));
     }
   };
 
   const onInput = (): void => {
     input.value = '';
+    ignoreNextDelete = false;
+  };
+
+  const onInputClick = (event: MouseEvent): void => {
+    event.preventDefault();
+    commit(clickCell(current, current.cursor.row, current.cursor.column));
   };
 
   input.addEventListener('keydown', onKeyDown);
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
-  host.addEventListener('keydown', onKeyDown);
+  input.addEventListener('click', onInputClick);
   root.append(style, host);
   patch();
 
@@ -182,6 +201,7 @@ export function renderCrossword(
     patchBanner();
     patchBoard();
     patchClues();
+    syncLetterInput();
   }
 
   function patchBanner(): void {
@@ -255,12 +275,26 @@ export function renderCrossword(
     }
   }
 
+  function syncLetterInput(): void {
+    const button = boardWrap.querySelector<HTMLElement>(
+      `.cell[data-row="${current.cursor.row}"][data-column="${current.cursor.column}"]`,
+    );
+    if (!button) {
+      return;
+    }
+
+    input.style.left = `${button.offsetLeft}px`;
+    input.style.top = `${button.offsetTop}px`;
+    input.style.width = `${button.offsetWidth}px`;
+    input.style.height = `${button.offsetHeight}px`;
+  }
+
   return {
     dispose() {
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);
-      host.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('click', onInputClick);
     },
     focus() {
       input.focus({ preventScroll: true });
@@ -403,18 +437,6 @@ function actionButton(
   return button;
 }
 
-function isGridKeyTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return true;
-  }
-
-  return (
-    target.classList.contains('letter-input') ||
-    target.classList.contains('crossword') ||
-    target.classList.contains('cell')
-  );
-}
-
 function handleKey(state: CrosswordPlayState, event: KeyboardEvent): CrosswordPlayState | null {
   if (event.altKey || event.ctrlKey || event.metaKey) {
     return null;
@@ -439,11 +461,6 @@ function handleKey(state: CrosswordPlayState, event: KeyboardEvent): CrosswordPl
     event.key === 'ArrowDown'
   ) {
     return moveArrow(state, event.key);
-  }
-
-  if (event.key.length === 1) {
-    const next = typeLetter(state, event.key);
-    return next === state ? null : next;
   }
 
   return null;
