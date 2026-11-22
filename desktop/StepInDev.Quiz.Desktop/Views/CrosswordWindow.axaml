@@ -32,7 +32,8 @@
 
         <Grid ColumnDefinitions="*,16,*"
               RowDefinitions="Auto,Auto,*">
-            <TextBlock Text="Название" />
+            <TextBlock Text="Название"
+                       Margin="0,0,0,4" />
             <TextBox Grid.Row="1"
                      Text="{Binding Title}"
                      PlaceholderText="Кроссворд" />
