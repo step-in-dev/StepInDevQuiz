@@ -372,12 +372,19 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             Search the materials, then read the matching lines once.
             When that text has enough standalone single-word terms for the requested number of words, reply with the crossword json only. Do not wrap it in markdown.
             Do not call a tool again with a similar search.
-            Names, terms, and spelling come from the materials. Do not replace them with a synonym from another book.
+            Names, terms, and spelling come from the materials. Do not replace them with a synonym from another book. Skip a materials term written in another alphabet rather than using it as a crossword word.
             """
             : """
             You generate school crossword word lists. Reply with a json object only.
             """;
 
+        var languageRule = hasMaterials
+            ? """
+            - Write title, words, and clues in the language of the materials. If the teacher's topic text under "Topic and focus" explicitly asks for another language, use that language instead.
+            """
+            : """
+            - Write title, words, and clues in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
+            """;
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         return $$"""
             {{intro}}
@@ -396,7 +403,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - Return exactly {{wordCount}} entries.
             - Each word is one token: letters, digits, and hyphen only. No spaces.
             - Pick only standalone single-word terms. If a concept is a multi-word phrase whose modifier carries the meaning, skip it. Do not drop an adjective or qualifier, and do not glue the words together.
-            - Prefer the canonical base form: a singular nominative noun, or an established single-token term or abbreviation from the topic. Do not use a plural or a standalone adjective unless the term itself is only used that way.
+            - Prefer the canonical base form: a singular nominative noun, or an established single-token term or abbreviation written in the crossword's alphabet. Do not use a plural or a standalone adjective unless the term itself is only used that way.
             - Word length is {{CrosswordLimits.MinWordLength}} to {{CrosswordLimits.MaxWordLength}} characters after trimming.
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
             - Each clue is a single line: no CR or LF characters.
@@ -407,7 +414,9 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
               Bad: { "word": "EDITOR", "clue": "a program for creating web pages without knowing markup" } — that describes a visual editor, not any editor.
               Good: skip the multi-word phrase and pick another standalone term from the topic (TAG, BROWSER) whose clue uniquely identifies that word.
             - Clues are short classroom definitions, not riddles and not jokes.
-            - Write title, words, and clues in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
+            {{languageRule}}
+            - Every word must be in that language and use a single alphabet/script (for example, all Cyrillic or all Latin). Never mix scripts across words or inside one word (such as HTML-ТЕГ), because words in different alphabets cannot intersect on a crossword grid.
+            - If a term or abbreviation from the topic or materials is normally written in another alphabet (for example, HTML, CSS, URL, or HTTP in a Cyrillic crossword), skip it as a crossword word and pick another standalone term written in the crossword's alphabet instead. Do not transliterate it into a non-standard spelling (such as ХТМЛ). Foreign-script terms may still appear in clues when needed.
             - Do not wrap the JSON reply in a markdown fence.
             {{teacherBlock}}
             """;
@@ -449,6 +458,13 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             You write crossword clues for a teacher-supplied list of words. Reply with a json object only.
             """;
 
+        var languageRule = hasMaterials
+            ? """
+            - Write clues in the language of the materials. If the teacher's topic text under "Topic and focus" explicitly asks for another language, use that language instead.
+            """
+            : """
+            - Write clues in the same language as the words, existing clues, and any teacher topic text. If the topic explicitly asks for another language, use that language instead.
+            """;
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         return $$"""
             {{intro}}
@@ -470,7 +486,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - Each clue defines that exact given word: not a narrower multi-word subtype that contains it, and not a definition so vague it fits many other terms.
             - Clues are short classroom definitions, not riddles and not jokes.
             - Match the style of any existing clues in the user message.
-            - Write clues in the same language as the words, existing clues, and any teacher topic text. If the topic explicitly asks for another language, use that language instead.
+            {{languageRule}}
             - Do not wrap the JSON reply in a markdown fence.
             {{teacherBlock}}
             """;

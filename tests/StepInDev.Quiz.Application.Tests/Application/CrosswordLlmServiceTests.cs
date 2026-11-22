@@ -36,6 +36,7 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Информатика, 5 класс"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Return exactly 2 entries"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the teacher's topic text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("single alphabet/script"));
         Assert.That(client.LastSystemPrompt, Does.Contain("standalone single-word terms"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not drop an adjective or qualifier"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each clue uniquely identifies that exact single word"));
@@ -45,7 +46,22 @@ public sealed class CrosswordLlmServiceTests
     }
 
     [Test]
-    public void BuildWordsSystemPrompt_WithMaterials_AsksForStandaloneSingleWordTerms()
+    public void BuildWordsSystemPrompt_WithoutMaterials_FollowsTopicLanguageAndSingleAlphabet()
+    {
+        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(10, hasMaterials: false, teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
+        Assert.That(prompt, Does.Contain("If that topic explicitly asks for another language"));
+        Assert.That(prompt, Does.Contain("abbreviation written in the crossword's alphabet"));
+        Assert.That(prompt, Does.Contain("single alphabet/script"));
+        Assert.That(prompt, Does.Contain("HTML-ТЕГ"));
+        Assert.That(prompt, Does.Contain("skip it as a crossword word"));
+        Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Not.Contain("language of the materials"));
+    }
+
+    [Test]
+    public void BuildWordsSystemPrompt_WithMaterials_FollowsMaterialsLanguageAndSingleAlphabet()
     {
         var prompt = CrosswordLlmService.BuildWordsSystemPrompt(10, hasMaterials: true, teacherInstructions: null);
 
@@ -54,15 +70,42 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(prompt, Does.Contain("Each clue uniquely identifies that exact single word"));
         Assert.That(prompt, Does.Contain("singular nominative noun"));
         Assert.That(prompt, Does.Contain("visual editor, not any editor"));
+        Assert.That(prompt, Does.Contain("Skip a materials term written in another alphabet"));
+        Assert.That(prompt, Does.Contain("Write title, words, and clues in the language of the materials"));
+        Assert.That(
+            prompt,
+            Does.Contain("If the teacher's topic text under \"Topic and focus\" explicitly asks for another language"));
+        Assert.That(prompt, Does.Contain("single alphabet/script"));
+        Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Not.Contain("same language as the teacher's topic text under \"Topic and focus\""));
     }
 
     [Test]
-    public void BuildCluesSystemPrompt_RequiresExactWordPrecision()
+    public void BuildCluesSystemPrompt_WithoutMaterials_FollowsWordsAndTopicLanguage()
     {
         var prompt = CrosswordLlmService.BuildCluesSystemPrompt(hasMaterials: false, teacherInstructions: null);
 
         Assert.That(prompt, Does.Contain("Each clue defines that exact given word"));
         Assert.That(prompt, Does.Contain("not a narrower multi-word subtype"));
+        Assert.That(
+            prompt,
+            Does.Contain("same language as the words, existing clues, and any teacher topic text"));
+        Assert.That(prompt, Does.Contain("If the topic explicitly asks for another language"));
+        Assert.That(prompt, Does.Not.Contain("language of the materials"));
+    }
+
+    [Test]
+    public void BuildCluesSystemPrompt_WithMaterials_FollowsMaterialsLanguage()
+    {
+        var prompt = CrosswordLlmService.BuildCluesSystemPrompt(hasMaterials: true, teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("Write clues in the language of the materials"));
+        Assert.That(
+            prompt,
+            Does.Contain("If the teacher's topic text under \"Topic and focus\" explicitly asks for another language"));
+        Assert.That(
+            prompt,
+            Does.Not.Contain("same language as the words, existing clues, and any teacher topic text"));
     }
 
     [Test]
