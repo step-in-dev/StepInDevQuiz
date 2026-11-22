@@ -198,9 +198,12 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         }
 
         var entries = ParseEntries(document, wordCount);
-        if (entries.Count == 0)
+        if (entries.Count != wordCount)
         {
-            throw new QuizGenerationException("Модель не вернула ни одного слова.");
+            throw new QuizGenerationException(
+                entries.Count == 0
+                    ? "Модель не вернула ни одного слова."
+                    : $"Модель вернула {entries.Count} из {wordCount} слов.");
         }
 
         return new GeneratedCrosswordWords(title, entries);
@@ -210,10 +213,24 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         GeneratedCrosswordDocument document,
         IReadOnlyList<string> requestedWords)
     {
-        var byAnswer = new Dictionary<string, CrosswordEntry>(StringComparer.Ordinal);
-        foreach (var entry in ParseEntries(document, CrosswordLimits.MaxWords))
+        var requested = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var rawWord in requestedWords)
         {
-            byAnswer.TryAdd(entry.Answer, entry);
+            requested.Add(CrosswordText.NormalizeAnswer(rawWord));
+        }
+
+        var byAnswer = new Dictionary<string, CrosswordEntry>(StringComparer.Ordinal);
+        foreach (var item in EnumerateEntries(document))
+        {
+            var answer = CrosswordText.NormalizeAnswer(item.Word ?? string.Empty);
+            if (!requested.Contains(answer) || byAnswer.ContainsKey(answer))
+            {
+                continue;
+            }
+
+            var clue = CrosswordText.NormalizeClue(item.Clue ?? string.Empty);
+            ValidateGeneratedEntry(answer, clue, new HashSet<string>(StringComparer.Ordinal));
+            byAnswer.Add(answer, new CrosswordEntry(answer, clue));
         }
 
         var filled = new List<CrosswordEntry>(requestedWords.Count);
@@ -233,14 +250,9 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
     private static List<CrosswordEntry> ParseEntries(GeneratedCrosswordDocument document, int take)
     {
-        if (document.Entries is null || document.Entries.Count == 0)
-        {
-            return [];
-        }
-
-        var entries = new List<CrosswordEntry>(Math.Min(document.Entries.Count, take));
+        var entries = new List<CrosswordEntry>(take);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var item in document.Entries)
+        foreach (var item in EnumerateEntries(document))
         {
             if (entries.Count == take)
             {
@@ -255,6 +267,10 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
         return entries;
     }
+
+    private static IEnumerable<GeneratedCrosswordEntryDocument> EnumerateEntries(
+        GeneratedCrosswordDocument document) =>
+        document.Entries?.OfType<GeneratedCrosswordEntryDocument>() ?? [];
 
     internal static void ValidateGeneratedEntry(string answer, string clue, HashSet<string> seen)
     {
@@ -289,6 +305,11 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         if (clue.Length == 0)
         {
             throw new QuizGenerationException($"У слова «{answer}» нет описания.");
+        }
+
+        if (clue.Contains('\n', StringComparison.Ordinal) || clue.Contains('\r', StringComparison.Ordinal))
+        {
+            throw new QuizGenerationException($"Описание для «{answer}» должно быть в одну строку.");
         }
 
         if (clue.Length > CrosswordLimits.MaxClueLength)
@@ -376,6 +397,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - Each word is one token: letters, digits, and hyphen only. No spaces.
             - Word length is {{CrosswordLimits.MinWordLength}} to {{CrosswordLimits.MaxWordLength}} characters after trimming.
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
+            - Each clue is a single line: no CR or LF characters.
             - Words are unique after uppercasing and replacing Ё with Е.
             - Prefer words that share letters so they can intersect in a crossword grid.
             - A clue does not contain its own answer, neither as a whole word nor as the same letters with different case.
@@ -438,6 +460,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - Return one entry for each requested word. Do not add, drop, or rename words.
             - Copy each word exactly as given (you may uppercase it).
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
+            - Each clue is a single line: no CR or LF characters.
             - A clue does not contain its own answer, neither as a whole word nor as the same letters with different case.
             - Clues are short classroom definitions, not riddles and not jokes.
             - Match the style of any existing clues in the user message.

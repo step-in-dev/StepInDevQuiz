@@ -135,6 +135,94 @@ public sealed class CrosswordLlmServiceTests
     }
 
     [Test]
+    public void GenerateWords_MissingMaterialsFolder_DoesNotCallLlm()
+    {
+        var client = new FakeLlmChatClient(TwoWordsJson());
+        var missing = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            new CrosswordLlmService(client).GenerateWords(WordsRequest("Тема", 2, missing), Settings));
+
+        Assert.That(ex!.Message, Does.Contain("Папка с материалами"));
+        Assert.That(client.CallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void GenerateWords_FewerThanRequested_RetriesThenThrows()
+    {
+        var client = new FakeLlmChatClient(TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
+            service.GenerateWords(WordsRequest("Информатика", 3), Settings));
+        Assert.That(ex!.Message, Is.EqualTo("Модель вернула 2 из 3 слов."));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("2 из 3"));
+    }
+
+    [Test]
+    public async Task GenerateWords_TakesRequestedCountAndIgnoresExtraEntries()
+    {
+        const string extra = """
+            {
+              "title": "Компьютер",
+              "entries": [
+                { "word": "процессор", "clue": "главная микросхема компьютера" },
+                { "word": "монитор", "clue": "устройство вывода изображения" },
+                { "word": "клавиатура", "clue": "устройство ввода" }
+              ]
+            }
+            """;
+        var generated = await new CrosswordLlmService(new FakeLlmChatClient(extra))
+            .GenerateWords(WordsRequest("Информатика", 2), Settings);
+
+        Assert.That(generated.Entries, Has.Count.EqualTo(2));
+        Assert.That(generated.Entries[0].Answer, Is.EqualTo("ПРОЦЕССОР"));
+        Assert.That(generated.Entries[1].Answer, Is.EqualTo("МОНИТОР"));
+    }
+
+    [Test]
+    public async Task GenerateWords_SkipsNullEntries()
+    {
+        const string json = """
+            {
+              "title": "Компьютер",
+              "entries": [
+                null,
+                { "word": "процессор", "clue": "главная микросхема компьютера" },
+                { "word": "монитор", "clue": "устройство вывода изображения" }
+              ]
+            }
+            """;
+        var generated = await new CrosswordLlmService(new FakeLlmChatClient(json))
+            .GenerateWords(WordsRequest("Информатика", 2), Settings);
+
+        Assert.That(generated.Entries, Has.Count.EqualTo(2));
+        Assert.That(generated.Entries[0].Answer, Is.EqualTo("ПРОЦЕССОР"));
+    }
+
+    [Test]
+    public async Task GenerateWords_RetriesWhenClueContainsNewline()
+    {
+        const string broken = """
+            {
+              "title": "Компьютер",
+              "entries": [
+                { "word": "ПРОЦЕССОР", "clue": "короткое\nопределение" },
+                { "word": "МОНИТОР", "clue": "устройство вывода изображения" }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(broken, TwoWordsJson());
+        var service = new CrosswordLlmService(client);
+
+        var generated = await service.GenerateWords(WordsRequest("Информатика", 2), Settings);
+
+        Assert.That(generated.Entries[0].Clue, Is.EqualTo("главная микросхема компьютера"));
+        Assert.That(client.UserPrompts[1], Does.Contain("одну строку"));
+    }
+
+    [Test]
     public async Task GenerateClues_FillsRequestedWordsAndIgnoresExtras()
     {
         var json = """
@@ -165,6 +253,93 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("5 класс"));
         Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordClues));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not add, drop, or rename words"));
+    }
+
+    [Test]
+    public async Task GenerateClues_IgnoresInvalidExtraBeforeRequestedWord()
+    {
+        const string json = """
+            {
+              "entries": [
+                { "word": "ЛИШНЕЕ", "clue": "лишнее это не нужно" },
+                { "word": "КОТ", "clue": "домашнее животное" }
+              ]
+            }
+            """;
+        var clues = await new CrosswordLlmService(new FakeLlmChatClient(json)).GenerateClues(
+            new CrosswordCluesGenerationRequest(["КОТ"], []),
+            Settings);
+
+        Assert.That(clues, Has.Count.EqualTo(1));
+        Assert.That(clues[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
+    }
+
+    [Test]
+    public async Task GenerateClues_FindsRequestedWordAfterMaxWordsExtras()
+    {
+        var extras = string.Join(
+            ",\n",
+            Enumerable.Range(1, CrosswordLimits.MaxWords)
+                .Select(i => $$"""{ "word": "ЛИШ{{i}}", "clue": "лишнее {{i}}" }"""));
+        var json = $$"""
+            {
+              "entries": [
+                {{extras}},
+                { "word": "КОТ", "clue": "домашнее животное" }
+              ]
+            }
+            """;
+        var clues = await new CrosswordLlmService(new FakeLlmChatClient(json)).GenerateClues(
+            new CrosswordCluesGenerationRequest(["КОТ"], []),
+            Settings);
+
+        Assert.That(clues, Has.Count.EqualTo(1));
+        Assert.That(clues[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
+    }
+
+    [Test]
+    public async Task GenerateClues_SkipsNullEntries()
+    {
+        const string json = """
+            {
+              "entries": [
+                null,
+                { "word": "КОТ", "clue": "домашнее животное" }
+              ]
+            }
+            """;
+        var clues = await new CrosswordLlmService(new FakeLlmChatClient(json)).GenerateClues(
+            new CrosswordCluesGenerationRequest(["КОТ"], []),
+            Settings);
+
+        Assert.That(clues, Has.Count.EqualTo(1));
+        Assert.That(clues[0], Is.EqualTo(new CrosswordEntry("КОТ", "домашнее животное")));
+    }
+
+    [Test]
+    public async Task GenerateClues_RetriesWhenClueContainsNewline()
+    {
+        const string broken = """
+            {
+              "entries": [
+                { "word": "КОТ", "clue": "короткое\nживотное" }
+              ]
+            }
+            """;
+        const string fixedJson = """
+            {
+              "entries": [
+                { "word": "КОТ", "clue": "домашнее животное" }
+              ]
+            }
+            """;
+        var client = new FakeLlmChatClient(broken, fixedJson);
+        var clues = await new CrosswordLlmService(client).GenerateClues(
+            new CrosswordCluesGenerationRequest(["КОТ"], []),
+            Settings);
+
+        Assert.That(clues[0].Clue, Is.EqualTo("домашнее животное"));
+        Assert.That(client.UserPrompts[1], Does.Contain("одну строку"));
     }
 
     [Test]

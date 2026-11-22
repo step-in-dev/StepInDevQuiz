@@ -141,13 +141,14 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
                 text => CurrentToolCall = text));
         try
         {
+            GeneratedCrosswordWords generated;
             if (IsWordsAndCluesMode)
             {
                 var request = new CrosswordWordsGenerationRequest(
                     Prompt,
                     ResolvedWordCount(),
                     string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim());
-                Result = GenerateWordsOverride is not null
+                generated = GenerateWordsOverride is not null
                     ? await GenerateWordsOverride(request, toolProgress, cts.Token)
                     : await _shell.GenerateCrosswordWordsAsync(request, toolProgress, cts.Token);
             }
@@ -161,10 +162,10 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
                 var clues = GenerateCluesOverride is not null
                     ? await GenerateCluesOverride(request, toolProgress, cts.Token)
                     : await _shell.GenerateCrosswordCluesAsync(request, toolProgress, cts.Token);
-                Result = new GeneratedCrosswordWords(string.Empty, clues);
+                generated = new GeneratedCrosswordWords(string.Empty, clues);
             }
 
-            await CloseAfterRememberingAsync();
+            await CloseAfterRememberingAsync(generated);
         }
         catch (OperationCanceledException)
         {
@@ -264,7 +265,7 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
         await CloseAfterRememberingAsync();
     }
 
-    private async Task CloseAfterRememberingAsync()
+    private async Task CloseAfterRememberingAsync(GeneratedCrosswordWords? resultToCommit = null)
     {
         if (AllowClose || _closeInProgress)
         {
@@ -277,6 +278,11 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
             if (!await RememberPreferencesAsync())
             {
                 return;
+            }
+
+            if (resultToCommit is not null)
+            {
+                Result = resultToCommit;
             }
 
             AllowClose = true;

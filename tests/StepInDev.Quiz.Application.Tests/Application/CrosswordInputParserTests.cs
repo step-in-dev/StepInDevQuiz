@@ -126,6 +126,76 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void Parse_UnspacedEmDash_SplitsWordFromClue()
+    {
+        var result = CrosswordInputParser.Parse("процессор—чип");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries, Has.Count.EqualTo(1));
+        Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("ПРОЦЕССОР", "чип")));
+    }
+
+    [Test]
+    public void Parse_UnspacedEmDashWithSpacedClue_SplitsOnTypographicDash()
+    {
+        var result = CrosswordInputParser.Parse("процессор—главная микросхема");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(
+            result.Entries[0],
+            Is.EqualTo(new CrosswordEntry("ПРОЦЕССОР", "главная микросхема")));
+    }
+
+    [Test]
+    public void Parse_UnspacedTrailingEmDash_ReportsEmptyDescription()
+    {
+        var result = CrosswordInputParser.Parse("процессор—");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(result.Errors[0], Is.EqualTo("Строка 1: пустое описание."));
+    }
+
+    [Test]
+    public void Parse_UnspacedEmDashHyphenatedIdentifier_KeepsWord()
+    {
+        var result = CrosswordInputParser.Parse("covid—19");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: нет описания — используйте формат «слово — описание»."));
+    }
+
+    [Test]
+    public void Parse_UnspacedEmDashCompound_SplitsBecauseHyphenIsTheWordMark()
+    {
+        var result = CrosswordInputParser.Parse("юго—запад");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("ЮГО", "запад")));
+    }
+
+    [Test]
+    public void Parse_AsciiHyphen_IsNotASeparator()
+    {
+        var result = CrosswordInputParser.Parse("wifi-6");
+
+        Assert.That(result.Errors, Has.Exactly(1).Items);
+        Assert.That(
+            result.Errors[0],
+            Is.EqualTo("Строка 1: нет описания — используйте формат «слово — описание»."));
+    }
+
+    [Test]
+    public void Parse_SpacedSeparatorWinsOverUnspacedTypographicDash()
+    {
+        var result = CrosswordInputParser.Parse("covid—19 — болезнь");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("COVID-19", "болезнь")));
+    }
+
+    [Test]
     public void Parse_OtherPunctuation_ReportsError()
     {
         var result = CrosswordInputParser.Parse("кот! — животное");
@@ -214,6 +284,40 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void InspectForClueFill_UnspacedEmDashClue_IsFilled()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("процессор—чип");
+
+        Assert.That(inspection.Errors, Is.Empty);
+        Assert.That(inspection.WordsNeedingClue, Is.Empty);
+        Assert.That(inspection.FilledEntries, Has.Count.EqualTo(1));
+        Assert.That(inspection.FilledEntries[0], Is.EqualTo(new CrosswordEntry("ПРОЦЕССОР", "чип")));
+        Assert.That(CrosswordInputParser.HasWordsWithoutClue("процессор—чип"), Is.False);
+    }
+
+    [Test]
+    public void InspectForClueFill_UnspacedEmDashHyphenatedIdentifier_NeedsClue()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("covid—19");
+
+        Assert.That(inspection.Errors, Is.Empty);
+        Assert.That(inspection.FilledEntries, Is.Empty);
+        Assert.That(inspection.WordsNeedingClue, Has.Count.EqualTo(1));
+        Assert.That(inspection.WordsNeedingClue[0], Is.EqualTo("COVID-19"));
+        Assert.That(CrosswordInputParser.HasWordsWithoutClue("covid—19"), Is.True);
+    }
+
+    [Test]
+    public void InspectForClueFill_UnspacedEmDashSingleCharSuffix_NeedsClue()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill("usb—c");
+
+        Assert.That(inspection.Errors, Is.Empty);
+        Assert.That(inspection.WordsNeedingClue, Has.Count.EqualTo(1));
+        Assert.That(inspection.WordsNeedingClue[0], Is.EqualTo("USB-C"));
+    }
+
+    [Test]
     public void InspectForClueFill_CollectsBareWordsAndEmptyClues()
     {
         var inspection = CrosswordInputParser.InspectForClueFill(
@@ -286,6 +390,17 @@ public sealed class CrosswordInputParserTests
             [new CrosswordEntry("МОНИТОР", "экран")]);
 
         Assert.That(merged, Is.EqualTo("процессор"));
+    }
+
+    [Test]
+    public void FormatEntries_ClueWithNewline_ParseSeesBrokenLines()
+    {
+        var text = CrosswordInputParser.FormatEntries(
+            [new CrosswordEntry("КОТ", "короткое\nопределение")]);
+        var parsed = CrosswordInputParser.Parse(text);
+
+        Assert.That(parsed.Errors, Is.Not.Empty);
+        Assert.That(parsed.Errors, Does.Contain("Строка 2: нет описания — используйте формат «слово — описание»."));
     }
 
     [Test]

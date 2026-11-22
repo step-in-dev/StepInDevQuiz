@@ -7,7 +7,7 @@ internal sealed class GeneratedCrosswordDocument
 {
     public string? Title { get; set; }
 
-    public List<GeneratedCrosswordEntryDocument>? Entries { get; set; }
+    public List<GeneratedCrosswordEntryDocument?>? Entries { get; set; }
 }
 
 internal sealed class GeneratedCrosswordEntryDocument

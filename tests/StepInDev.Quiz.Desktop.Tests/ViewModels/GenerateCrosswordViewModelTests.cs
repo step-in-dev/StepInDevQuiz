@@ -160,6 +160,34 @@ public sealed class GenerateCrosswordViewModelTests
     }
 
     [Test]
+    public async Task Generate_WhenPreferencesSaveFails_DoesNotCommitResult()
+    {
+        using var host = new Host();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Тема";
+        host.Preferences.SaveException = new IOException("диск");
+        host.ViewModel.GenerateWordsOverride = (_, _, _) =>
+            Task.FromResult(new GeneratedCrosswordWords(
+                "Т",
+                [new CrosswordEntry("КОТ", "животное")]));
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.Result, Is.Null);
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Does.Contain("диск"));
+
+        host.Preferences.SaveException = null;
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.Result, Is.Null);
+    }
+
+    [Test]
     public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
     {
         using var host = new Host();

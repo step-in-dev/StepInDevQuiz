@@ -168,6 +168,23 @@ public sealed class CrosswordViewModelTests
     }
 
     [Test]
+    public async Task GenerateClues_Cancel_LeavesTextIntact()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42))
+        {
+            Title = "Кроссворд",
+            InputText = "процессор",
+            ShowGenerateCluesDialogAsync = (_, _) => Task.FromResult<GeneratedCrosswordWords?>(null)
+        };
+
+        await viewModel.GenerateCluesCommand.ExecuteAsync(null);
+
+        Assert.That(viewModel.InputText, Is.EqualTo("процессор"));
+        Assert.That(viewModel.Title, Is.EqualTo("Кроссворд"));
+        Assert.That(viewModel.HasLayout, Is.False);
+    }
+
+    [Test]
     public async Task GenerateWordsAndClues_Cancel_LeavesTextIntact()
     {
         var viewModel = new CrosswordViewModel(() => new Random(42))

@@ -297,9 +297,55 @@ public static class CrosswordInputParser
             return true;
         }
 
+        return TrySplitUnspacedTypographicDash(line, out answer, out clue);
+    }
+
+    private static bool TrySplitUnspacedTypographicDash(string line, out string answer, out string clue)
+    {
+        for (var i = 0; i < line.Length; i++)
+        {
+            var ch = line[i];
+            if (ch != '—' && ch != '–')
+            {
+                continue;
+            }
+
+            var left = line[..i];
+            var right = line[(i + 1)..];
+            if (IsHyphenatedIdentifier(left, right))
+            {
+                continue;
+            }
+
+            answer = left;
+            clue = right;
+            return true;
+        }
+
         answer = string.Empty;
         clue = string.Empty;
         return false;
+    }
+
+    private static bool IsHyphenatedIdentifier(string left, string right)
+    {
+        if (left.Length == 0 || right.Length == 0)
+        {
+            return false;
+        }
+
+        var joined = CrosswordText.NormalizeAnswer(left + "-" + right);
+        if (joined.Contains(' ', StringComparison.Ordinal)
+            || joined.Length < CrosswordLimits.MinWordLength
+            || joined.Length > CrosswordLimits.MaxWordLength
+            || !joined.All(CrosswordText.IsAllowedAnswerChar))
+        {
+            return false;
+        }
+
+        var suffix = CrosswordText.NormalizeAnswer(right);
+        return suffix.Length == 1
+            || (char.IsAsciiDigit(suffix[0]) && suffix.All(CrosswordText.IsAllowedAnswerChar));
     }
 
     internal static string NormalizeAnswer(string raw) => CrosswordText.NormalizeAnswer(raw);
