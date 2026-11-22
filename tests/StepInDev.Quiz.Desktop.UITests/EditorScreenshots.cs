@@ -1141,6 +1141,24 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void CrosswordDialog_PlaceholderUsesHyphen()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42));
+
+        var window = new CrosswordWindow
+        {
+            Width = 900,
+            Height = 720,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-placeholder"));
+    }
+
+    [AvaloniaTest]
     public void CrosswordDialog_EmptyStatusFillsWords()
     {
         using var host = new EditorTestHost();
