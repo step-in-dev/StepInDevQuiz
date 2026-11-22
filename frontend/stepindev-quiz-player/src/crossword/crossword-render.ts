@@ -156,6 +156,9 @@ export function renderCrossword(
       event.preventDefault();
       typedFromBeforeInput = true;
       commit(typeLetter(current, event.data));
+      queueMicrotask(() => {
+        typedFromBeforeInput = false;
+      });
       return;
     }
 

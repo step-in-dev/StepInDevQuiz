@@ -135,6 +135,44 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('accepts a later input.value insert after a canceled beforeinput with no input event', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'к',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await Promise.resolve();
+      input.value = 'о';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', 'О', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('deletes a letter once when Backspace keydown and beforeinput both fire', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
