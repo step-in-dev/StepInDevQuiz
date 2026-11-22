@@ -126,9 +126,12 @@ export function renderCrossword(
 
   host.append(title, progressHeader, banner, layout, actions, completion);
   const board = boardWrap.querySelector('.board');
-  board?.append(input);
+  if (board instanceof HTMLElement) {
+    board.append(input);
+  }
 
   let ignoreNextDelete = false;
+  let typedFromBeforeInput = false;
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key.length === 1 && event.key !== ' ') {
@@ -151,6 +154,7 @@ export function renderCrossword(
   const onBeforeInput = (event: InputEvent): void => {
     if (event.inputType.startsWith('insert') && event.data) {
       event.preventDefault();
+      typedFromBeforeInput = true;
       commit(typeLetter(current, event.data));
       return;
     }
@@ -167,8 +171,14 @@ export function renderCrossword(
   };
 
   const onInput = (): void => {
+    const typed = [...input.value][0];
     input.value = '';
     ignoreNextDelete = false;
+    if (typed && !typedFromBeforeInput) {
+      commit(typeLetter(current, typed));
+    }
+
+    typedFromBeforeInput = false;
   };
 
   const onInputClick = (event: MouseEvent): void => {
@@ -180,6 +190,14 @@ export function renderCrossword(
   input.addEventListener('beforeinput', onBeforeInput);
   input.addEventListener('input', onInput);
   input.addEventListener('click', onInputClick);
+  const resizeObserver =
+    board instanceof HTMLElement && typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => syncLetterInput())
+      : null;
+  if (board instanceof HTMLElement) {
+    resizeObserver?.observe(board);
+  }
+
   root.append(style, host);
   patch();
 
@@ -291,6 +309,7 @@ export function renderCrossword(
 
   return {
     dispose() {
+      resizeObserver?.disconnect();
       input.removeEventListener('keydown', onKeyDown);
       input.removeEventListener('beforeinput', onBeforeInput);
       input.removeEventListener('input', onInput);

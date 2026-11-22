@@ -98,6 +98,43 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('does not type twice when beforeinput data and input.value both carry the letter', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.value = 'к';
+      input.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'к',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', '', '']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('deletes a letter once when Backspace keydown and beforeinput both fire', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
@@ -133,6 +170,84 @@ describe('stepindev-crossword', () => {
       expect(letters).toEqual(['К', '', '']);
     } finally {
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('types from input.value when beforeinput has no data', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      input.value = 'к';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+      const letters = [...(element.shadowRoot?.querySelectorAll('.cell-letter') ?? [])].map(
+        (node) => node.textContent,
+      );
+      expect(letters).toEqual(['К', '', '']);
+      expect(input.value).toBe('');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('repositions the letter overlay when the board is resized', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    let notify: (() => void) | undefined;
+    class FakeResizeObserver {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+
+      observe(): void {
+        notify = () => {
+          this.callback([], this);
+        };
+      }
+
+      unobserve(): void {}
+
+      disconnect(): void {
+        notify = undefined;
+      }
+    }
+
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    globalThis.ResizeObserver = FakeResizeObserver as typeof ResizeObserver;
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input') as HTMLInputElement;
+      const cell = element.shadowRoot?.querySelector('.cell.cursor') as HTMLElement;
+      input.style.left = '40px';
+      input.style.top = '40px';
+      notify?.();
+      expect(input.style.left).toBe(`${cell.offsetLeft}px`);
+      expect(input.style.top).toBe(`${cell.offsetTop}px`);
+    } finally {
+      globalThis.fetch = originalFetch;
+      globalThis.ResizeObserver = originalResizeObserver;
     }
   });
 
