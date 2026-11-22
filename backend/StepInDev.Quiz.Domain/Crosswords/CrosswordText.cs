@@ -10,8 +10,15 @@ public static class CrosswordText
         ArgumentNullException.ThrowIfNull(raw);
 
         var upper = raw.Trim().ToUpper(CultureInfo.GetCultureInfo("ru-RU"));
-        return upper.Replace('Ё', 'Е').Replace('ё', 'Е');
+        return upper
+            .Replace('Ё', 'Е')
+            .Replace('ё', 'Е')
+            .Replace('–', '-')
+            .Replace('—', '-');
     }
+
+    public static bool IsAllowedAnswerChar(char ch) =>
+        char.IsLetter(ch) || char.IsAsciiDigit(ch) || ch == '-';
 
     public static string NormalizeClue(string raw)
     {

@@ -105,14 +105,35 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
-    public void Parse_DigitsInWord_ReportsError()
+    public void Parse_AcceptsDigitsAndHyphens()
     {
-        var result = CrosswordInputParser.Parse("кот2 — животное");
+        var result = CrosswordInputParser.Parse("wifi-6 - стандарт\ni9 - процессор");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries, Has.Count.EqualTo(2));
+        Assert.That(result.Entries[0], Is.EqualTo(new CrosswordEntry("WIFI-6", "стандарт")));
+        Assert.That(result.Entries[1], Is.EqualTo(new CrosswordEntry("I9", "процессор")));
+    }
+
+    [Test]
+    public void Parse_NormalizesEnAndEmDashesInWordToHyphen()
+    {
+        var result = CrosswordInputParser.Parse("covid—19 — болезнь\ncovid–19b - штамм");
+
+        Assert.That(result.Errors, Is.Empty);
+        Assert.That(result.Entries[0].Answer, Is.EqualTo("COVID-19"));
+        Assert.That(result.Entries[1].Answer, Is.EqualTo("COVID-19B"));
+    }
+
+    [Test]
+    public void Parse_OtherPunctuation_ReportsError()
+    {
+        var result = CrosswordInputParser.Parse("кот! — животное");
 
         Assert.That(result.Errors, Has.Exactly(1).Items);
         Assert.That(
             result.Errors[0],
-            Is.EqualTo("Строка 1: слово может содержать только буквы."));
+            Is.EqualTo("Строка 1: слово может содержать только буквы, цифры и дефис."));
     }
 
     [Test]

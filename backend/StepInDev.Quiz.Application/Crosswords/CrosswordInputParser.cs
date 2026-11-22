@@ -67,10 +67,10 @@ public static class CrosswordInputParser
                 continue;
             }
 
-            if (!IsLettersOnly(answer))
+            if (!answer.All(CrosswordText.IsAllowedAnswerChar))
             {
                 errors.Add(
-                    $"Строка {lineNumber}: слово может содержать только буквы.");
+                    $"Строка {lineNumber}: слово может содержать только буквы, цифры и дефис.");
                 continue;
             }
 
@@ -147,6 +147,4 @@ public static class CrosswordInputParser
     internal static string NormalizeAnswer(string raw) => CrosswordText.NormalizeAnswer(raw);
 
     internal static string NormalizeClue(string raw) => CrosswordText.NormalizeClue(raw);
-
-    private static bool IsLettersOnly(string text) => text.All(char.IsLetter);
 }

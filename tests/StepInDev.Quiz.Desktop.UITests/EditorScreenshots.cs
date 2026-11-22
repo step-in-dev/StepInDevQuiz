@@ -1141,6 +1141,34 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void CrosswordDialog_DigitsAndHyphen()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(4))
+        {
+            Title = "Информатика",
+            InputText = string.Join(
+                Environment.NewLine,
+                "WIFI-6 - стандарт беспроводной связи",
+                "I-9 - процессор Intel")
+        };
+        viewModel.GenerateCommand.Execute(null);
+
+        var window = new CrosswordWindow
+        {
+            Width = 900,
+            Height = 720,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.Status, Does.Contain("Размещено"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-digits-hyphen"));
+    }
+
+    [AvaloniaTest]
     public void CrosswordDialog_PlaceholderUsesHyphen()
     {
         using var host = new EditorTestHost();

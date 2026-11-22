@@ -29,6 +29,29 @@ public sealed class CrosswordGeneratorTests
     }
 
     [Test]
+    public void Generate_PlacesWordsWithDigitsAndHyphens()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("WIFI-6", "стандарт"),
+            new CrosswordEntry("I-9", "процессор")
+        };
+
+        var generated = CrosswordGenerator.Generate(entries, new Random(4));
+
+        Assert.That(generated.Layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(generated.Unplaced, Is.Empty);
+        foreach (var placement in generated.Layout.Placements)
+        {
+            AssertWordOnGrid(generated.Layout, placement);
+        }
+
+        Assert.That(generated.Layout.Cells, Does.Contain('-'));
+        Assert.That(generated.Layout.Cells, Does.Contain('6'));
+        Assert.That(generated.Layout.Cells, Does.Contain('9'));
+    }
+
+    [Test]
     public void Generate_DoesNotCreateSideBySideAdjacency()
     {
         var entries = new[]

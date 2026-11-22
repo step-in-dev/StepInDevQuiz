@@ -72,7 +72,7 @@ public partial class CrosswordViewModel : ViewModelBase
     public ObservableCollection<CrosswordCellViewModel> Cells => Preview.Cells;
 
     public string LimitsHint { get; } =
-        $"До {CrosswordLimits.MaxWords} слов, длина слова {CrosswordLimits.MinWordLength}–{CrosswordLimits.MaxWordLength} букв, описание до {CrosswordLimits.MaxClueLength} символов.";
+        $"До {CrosswordLimits.MaxWords} слов, длина слова {CrosswordLimits.MinWordLength}–{CrosswordLimits.MaxWordLength} символов (буквы, цифры и дефис), описание до {CrosswordLimits.MaxClueLength} символов.";
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();

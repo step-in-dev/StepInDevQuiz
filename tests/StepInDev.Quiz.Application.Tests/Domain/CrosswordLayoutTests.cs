@@ -74,6 +74,33 @@ public sealed class CrosswordLayoutTests
     }
 
     [Test]
+    public void FromPlacements_DigitsAndHyphen_FillCells()
+    {
+        var layout = CrosswordLayout.FromPlacements(
+            1,
+            6,
+            [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "WIFI-6", "стандарт")]);
+
+        Assert.That(layout.GetCell(0, 0), Is.EqualTo('W'));
+        Assert.That(layout.GetCell(0, 4), Is.EqualTo('-'));
+        Assert.That(layout.GetCell(0, 5), Is.EqualTo('6'));
+    }
+
+    [Test]
+    public void FromPlacements_OtherPunctuation_Throws()
+    {
+        var ex = Assert.Throws<InvalidCrosswordException>(() =>
+            CrosswordLayout.FromPlacements(
+                1,
+                4,
+                [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "КОТ!", "животное")]));
+
+        Assert.That(
+            ex!.Message,
+            Is.EqualTo("Слово «КОТ!» может содержать только буквы, цифры и дефис."));
+    }
+
+    [Test]
     public void FromPlacements_WordTooShort_Throws()
     {
         var ex = Assert.Throws<InvalidCrosswordException>(() =>

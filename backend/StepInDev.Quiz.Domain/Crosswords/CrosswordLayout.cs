@@ -171,9 +171,10 @@ public sealed class CrosswordLayout
             throw new InvalidCrosswordException($"Слово «{answer}» должно быть одним словом без пробелов.");
         }
 
-        if (!answer.All(char.IsLetter))
+        if (!answer.All(CrosswordText.IsAllowedAnswerChar))
         {
-            throw new InvalidCrosswordException($"Слово «{answer}» может содержать только буквы.");
+            throw new InvalidCrosswordException(
+                $"Слово «{answer}» может содержать только буквы, цифры и дефис.");
         }
 
         if (answer.Length < CrosswordLimits.MinWordLength)
