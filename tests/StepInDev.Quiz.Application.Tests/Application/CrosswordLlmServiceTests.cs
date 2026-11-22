@@ -36,8 +36,33 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("Информатика, 5 класс"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Return exactly 2 entries"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the teacher's topic text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("standalone single-word terms"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not drop an adjective or qualifier"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Each clue uniquely identifies that exact single word"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("singular nominative noun"));
         Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordWords));
         Assert.That(client.LastTools, Is.Null);
+    }
+
+    [Test]
+    public void BuildWordsSystemPrompt_WithMaterials_AsksForStandaloneSingleWordTerms()
+    {
+        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(10, hasMaterials: true, teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("enough standalone single-word terms for the requested number of words"));
+        Assert.That(prompt, Does.Contain("Do not drop an adjective or qualifier"));
+        Assert.That(prompt, Does.Contain("Each clue uniquely identifies that exact single word"));
+        Assert.That(prompt, Does.Contain("singular nominative noun"));
+        Assert.That(prompt, Does.Contain("visual editor, not any editor"));
+    }
+
+    [Test]
+    public void BuildCluesSystemPrompt_RequiresExactWordPrecision()
+    {
+        var prompt = CrosswordLlmService.BuildCluesSystemPrompt(hasMaterials: false, teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("Each clue defines that exact given word"));
+        Assert.That(prompt, Does.Contain("not a narrower multi-word subtype"));
     }
 
     [Test]
@@ -125,6 +150,9 @@ public sealed class CrosswordLlmServiceTests
             Assert.That(client.LastSystemPrompt, Does.Contain("list_files"));
             Assert.That(client.LastSystemPrompt, Does.Contain("----- AGENTS.md -----"));
             Assert.That(client.LastSystemPrompt, Does.Contain("Use short clues."));
+            Assert.That(
+                client.LastSystemPrompt,
+                Does.Contain("enough standalone single-word terms for the requested number of words"));
             Assert.That(client.LastUserPrompt, Does.Contain("Materials folder"));
             Assert.That(reported.Select(activity => activity.Name), Does.Contain("list_files"));
         }
@@ -253,6 +281,7 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("5 класс"));
         Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordClues));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not add, drop, or rename words"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Each clue defines that exact given word"));
     }
 
     [Test]

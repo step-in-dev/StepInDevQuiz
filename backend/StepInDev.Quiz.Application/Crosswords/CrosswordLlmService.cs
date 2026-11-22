@@ -370,7 +370,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - read_file: read a file, a range of lines, or part of a long line
 
             Search the materials, then read the matching lines once.
-            When that text is enough for the requested number of words, reply with the crossword json only. Do not wrap it in markdown.
+            When that text has enough standalone single-word terms for the requested number of words, reply with the crossword json only. Do not wrap it in markdown.
             Do not call a tool again with a similar search.
             Names, terms, and spelling come from the materials. Do not replace them with a synonym from another book.
             """
@@ -395,12 +395,17 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - title and every word and clue must be non-empty.
             - Return exactly {{wordCount}} entries.
             - Each word is one token: letters, digits, and hyphen only. No spaces.
+            - Pick only standalone single-word terms. If a concept is a multi-word phrase whose modifier carries the meaning, skip it. Do not drop an adjective or qualifier, and do not glue the words together.
+            - Prefer the canonical base form: a singular nominative noun, or an established single-token term or abbreviation from the topic. Do not use a plural or a standalone adjective unless the term itself is only used that way.
             - Word length is {{CrosswordLimits.MinWordLength}} to {{CrosswordLimits.MaxWordLength}} characters after trimming.
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
             - Each clue is a single line: no CR or LF characters.
             - Words are unique after uppercasing and replacing Ё with Е.
             - Prefer words that share letters so they can intersect in a crossword grid.
             - A clue does not contain its own answer, neither as a whole word nor as the same letters with different case.
+            - Each clue uniquely identifies that exact single word: not a narrower multi-word subtype, and not a definition that fits many other terms.
+              Bad: { "word": "EDITOR", "clue": "a program for creating web pages without knowing markup" } — that describes a visual editor, not any editor.
+              Good: skip the multi-word phrase and pick another standalone term from the topic (TAG, BROWSER) whose clue uniquely identifies that word.
             - Clues are short classroom definitions, not riddles and not jokes.
             - Write title, words, and clues in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
             - Do not wrap the JSON reply in a markdown fence.
@@ -462,6 +467,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
             - Each clue is a single line: no CR or LF characters.
             - A clue does not contain its own answer, neither as a whole word nor as the same letters with different case.
+            - Each clue defines that exact given word: not a narrower multi-word subtype that contains it, and not a definition so vague it fits many other terms.
             - Clues are short classroom definitions, not riddles and not jokes.
             - Match the style of any existing clues in the user message.
             - Write clues in the same language as the words, existing clues, and any teacher topic text. If the topic explicitly asks for another language, use that language instead.
