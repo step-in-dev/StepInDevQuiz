@@ -134,7 +134,7 @@ export function snapshotLetters(state: CrosswordPlayState): Record<string, strin
 
 export function readStoredLetters(
   id: string,
-  storage: Storage = localStorage,
+  storage: Storage = sessionStorage,
 ): Record<string, string> {
   const raw = storage.getItem(lettersStorageKey(id));
   if (!raw) {
@@ -163,11 +163,11 @@ export function readStoredLetters(
   }
 }
 
-export function persistLetters(state: CrosswordPlayState, storage: Storage = localStorage): void {
+export function persistLetters(state: CrosswordPlayState, storage: Storage = sessionStorage): void {
   storage.setItem(lettersStorageKey(state.document.id), JSON.stringify(snapshotLetters(state)));
 }
 
-export function clearStoredLetters(id: string, storage: Storage = localStorage): void {
+export function clearStoredLetters(id: string, storage: Storage = sessionStorage): void {
   storage.removeItem(lettersStorageKey(id));
 }
 
@@ -282,6 +282,21 @@ export function clickCell(
     return state;
   }
 
+  if (cell.hyphen) {
+    const direction: CrosswordDirection =
+      (state.direction === 'across' && cell.acrossNumber !== null) ||
+      (state.direction === 'down' && cell.downNumber !== null)
+        ? state.direction
+        : cell.acrossNumber !== null
+          ? 'across'
+          : 'down';
+    const word = wordAt(state, { row, column }, direction);
+    const cursor = word
+      ? (firstEmptyEditable(state, word) ?? firstEditableInWord(state, word) ?? state.cursor)
+      : state.cursor;
+    return { ...state, cursor, direction };
+  }
+
   if (state.cursor.row === row && state.cursor.column === column) {
     return toggleDirection(state);
   }
@@ -340,6 +355,18 @@ export function moveArrow(
   }
 
   return state;
+}
+
+export function nextWord(state: CrosswordPlayState, reverse = false): CrosswordPlayState {
+  const current = activeWord(state);
+  const ordered = reverse ? [...state.words].reverse() : state.words;
+  if (ordered.length === 0) {
+    return state;
+  }
+
+  const start = current ? ordered.findIndex((word) => word.key === current.key) : -1;
+  const word = ordered[(start + 1 + ordered.length) % ordered.length]!;
+  return selectWord(state, word.direction, word.number);
 }
 
 export function nextIncompleteWord(state: CrosswordPlayState, reverse = false): CrosswordPlayState {
@@ -524,7 +551,7 @@ function skipHyphensForward(state: CrosswordPlayState, cursor: CrosswordCursor):
     return cursor;
   }
 
-  return advanceInWord(state, cursor) ?? cursor;
+  return advanceInWord(state, cursor) ?? previousEditableInWord(state, cursor) ?? cursor;
 }
 
 function skipHyphensBackward(state: CrosswordPlayState, cursor: CrosswordCursor): CrosswordCursor {

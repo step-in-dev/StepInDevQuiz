@@ -12,6 +12,7 @@ import {
   isComplete,
   moveArrow,
   nextIncompleteWord,
+  nextWord,
   selectWord,
   solvedCount,
   toggleDirection,
@@ -26,9 +27,10 @@ export interface RenderCrosswordHandle {
 
 export function renderCrossword(
   root: ShadowRoot,
-  state: CrosswordPlayState,
+  initial: CrosswordPlayState,
   onChange: (next: CrosswordPlayState) => void,
 ): RenderCrosswordHandle {
+  let current = initial;
   root.innerHTML = '';
   const ownerDocument = root.ownerDocument;
   const style = ownerDocument.createElement('style');
@@ -36,10 +38,20 @@ export function renderCrossword(
 
   const host = ownerDocument.createElement('div');
   host.className = 'crossword';
-  host.tabIndex = 0;
+
+  const input = ownerDocument.createElement('input');
+  input.className = 'letter-input visually-hidden';
+  input.type = 'text';
+  input.autocomplete = 'off';
+  input.setAttribute('autocapitalize', 'characters');
+  input.setAttribute('autocorrect', 'off');
+  input.setAttribute('spellcheck', 'false');
+  input.setAttribute('inputmode', 'text');
+  input.setAttribute('aria-label', 'Буква');
+  input.setAttribute('enterkeyhint', 'done');
 
   const title = ownerDocument.createElement('h1');
-  title.textContent = state.document.title;
+  title.textContent = current.document.title;
 
   const progressHeader = ownerDocument.createElement('div');
   progressHeader.className = 'progress-header';
@@ -47,18 +59,14 @@ export function renderCrossword(
   progressRow.className = 'progress-row';
   const progress = ownerDocument.createElement('p');
   progress.className = 'progress';
-  const { solved, total } = solvedCount(state);
-  progress.textContent = `${solved} из ${total} слов`;
   progressRow.append(progress);
   const track = ownerDocument.createElement('div');
   track.className = 'progress-track';
   const fill = ownerDocument.createElement('div');
   fill.className = 'progress-fill';
-  fill.style.width = total === 0 ? '0%' : `${(solved / total) * 100}%`;
   track.append(fill);
   progressHeader.append(progressRow, track);
 
-  const current = activeWord(state);
   const banner = ownerDocument.createElement('div');
   banner.className = 'clue-banner';
   const prev = ownerDocument.createElement('button');
@@ -68,21 +76,11 @@ export function renderCrossword(
   prev.setAttribute('aria-label', 'Предыдущее слово');
   prev.addEventListener('click', (event) => {
     event.preventDefault();
-    onChange(nextIncompleteWord(state, true));
+    commit(nextWord(current, true));
+    input.focus({ preventScroll: true });
   });
   const bannerText = ownerDocument.createElement('p');
   bannerText.className = 'clue-banner-text';
-  if (current) {
-    const meta = ownerDocument.createElement('span');
-    meta.className = 'clue-banner-meta';
-    meta.textContent = `${current.number} ${directionLabel(current.direction)} · `;
-    bannerText.append(meta);
-    appendChoiceText(ownerDocument, bannerText, current.clue);
-    const length = ownerDocument.createElement('span');
-    length.className = 'clue-banner-meta';
-    length.textContent = ` (${current.answer.length})`;
-    bannerText.append(length);
-  }
   const next = ownerDocument.createElement('button');
   next.type = 'button';
   next.className = 'clue-nav';
@@ -90,56 +88,182 @@ export function renderCrossword(
   next.setAttribute('aria-label', 'Следующее слово');
   next.addEventListener('click', (event) => {
     event.preventDefault();
-    onChange(nextIncompleteWord(state, false));
+    commit(nextWord(current, false));
+    input.focus({ preventScroll: true });
   });
   banner.append(prev, bannerText, next);
 
   const layout = ownerDocument.createElement('div');
   layout.className = 'board-and-clues';
-  layout.append(
-    renderBoard(ownerDocument, state, onChange),
-    renderClues(ownerDocument, state, onChange),
-  );
+  const boardWrap = renderBoard(ownerDocument, current, (row, column) => {
+    commit(clickCell(current, row, column));
+    input.focus({ preventScroll: true });
+  });
+  const clues = renderClues(ownerDocument, current, (direction, number) => {
+    commit(selectWord(current, direction, number));
+    input.focus({ preventScroll: true });
+  });
+  layout.append(boardWrap, clues);
 
   const actions = ownerDocument.createElement('div');
   actions.className = 'actions';
   const checkButton = actionButton(ownerDocument, 'check', 'Проверить', false, () =>
-    onChange(check(state)),
+    commit(check(current)),
   );
-  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', false, () =>
-    onChange(hint(state)),
-  );
-  const clearButton = actionButton(ownerDocument, 'clear', 'Очистить', true, () =>
-    onChange(clearPlay(state)),
-  );
+  const hintButton = actionButton(ownerDocument, 'hint', 'Подсказать букву', false, () => {
+    commit(hint(current));
+    input.focus({ preventScroll: true });
+  });
+  const clearButton = actionButton(ownerDocument, 'clear', 'Очистить', true, () => {
+    commit(clearPlay(current));
+    input.focus({ preventScroll: true });
+  });
   actions.append(checkButton, hintButton, clearButton);
 
   const completion = ownerDocument.createElement('p');
   completion.className = 'status';
-  completion.hidden = !isComplete(state);
   completion.textContent = 'Кроссворд разгадан!';
 
-  host.append(title, progressHeader, banner, layout, actions, completion);
+  host.append(input, title, progressHeader, banner, layout, actions, completion);
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    const nextState = handleKey(state, event);
+    if (!isGridKeyTarget(event.target)) {
+      return;
+    }
+
+    const nextState = handleKey(current, event);
     if (!nextState) {
       return;
     }
 
     event.preventDefault();
-    onChange(nextState);
+    commit(nextState);
   };
 
+  const onBeforeInput = (event: InputEvent): void => {
+    if (event.inputType.startsWith('insert') && event.data) {
+      event.preventDefault();
+      commit(typeLetter(current, event.data));
+      return;
+    }
+
+    if (event.inputType.startsWith('delete')) {
+      event.preventDefault();
+      commit(backspace(current));
+    }
+  };
+
+  const onInput = (): void => {
+    input.value = '';
+  };
+
+  input.addEventListener('keydown', onKeyDown);
+  input.addEventListener('beforeinput', onBeforeInput);
+  input.addEventListener('input', onInput);
   host.addEventListener('keydown', onKeyDown);
   root.append(style, host);
+  patch();
+
+  function commit(nextState: CrosswordPlayState): void {
+    if (nextState === current) {
+      return;
+    }
+
+    current = nextState;
+    patch();
+    onChange(nextState);
+  }
+
+  function patch(): void {
+    const { solved, total } = solvedCount(current);
+    progress.textContent = `${solved} из ${total} слов`;
+    fill.style.width = total === 0 ? '0%' : `${(solved / total) * 100}%`;
+    completion.hidden = !isComplete(current);
+    patchBanner();
+    patchBoard();
+    patchClues();
+  }
+
+  function patchBanner(): void {
+    bannerText.replaceChildren();
+    const word = activeWord(current);
+    if (!word) {
+      return;
+    }
+
+    const meta = ownerDocument.createElement('span');
+    meta.className = 'clue-banner-meta';
+    meta.textContent = `${word.number} ${directionLabel(word.direction)} · `;
+    bannerText.append(meta);
+    appendChoiceText(ownerDocument, bannerText, word.clue);
+    const length = ownerDocument.createElement('span');
+    length.className = 'clue-banner-meta';
+    length.textContent = ` (${word.answer.length})`;
+    bannerText.append(length);
+  }
+
+  function patchBoard(): void {
+    const word = activeWord(current);
+    const activeCells = new Set(word?.cells.map((cell) => `${cell.row},${cell.column}`) ?? []);
+    const buttons = boardWrap.querySelectorAll<HTMLButtonElement>('.cell[data-row]');
+    for (const button of buttons) {
+      const row = Number(button.dataset.row);
+      const column = Number(button.dataset.column);
+      const cell = current.cells[row]?.[column];
+      if (!cell) {
+        continue;
+      }
+
+      const letter = button.querySelector('.cell-letter');
+      if (letter) {
+        letter.textContent = current.letters[row]![column]!;
+      }
+
+      button.classList.toggle('active-word', activeCells.has(`${row},${column}`));
+      button.classList.toggle(
+        'cursor',
+        current.cursor.row === row && current.cursor.column === column,
+      );
+      button.classList.toggle('correct', current.marks[row]![column] === 'correct');
+      button.classList.toggle('wrong', current.marks[row]![column] === 'wrong');
+      button.classList.toggle('hinted', current.hinted[row]![column] === true);
+    }
+  }
+
+  function patchClues(): void {
+    const word = activeWord(current);
+    for (const item of clues.querySelectorAll<HTMLButtonElement>('.clue-item')) {
+      const key = item.dataset.clue;
+      const clueWord = current.words.find((entry) => entry.key === key);
+      if (!clueWord) {
+        continue;
+      }
+
+      const solved = wordSolved(current, clueWord);
+      item.classList.toggle('is-active', word?.key === clueWord.key);
+      item.classList.toggle('is-solved', solved);
+      let mark = item.querySelector('.clue-check');
+      if (solved && !mark) {
+        mark = ownerDocument.createElement('span');
+        mark.className = 'clue-check';
+        mark.textContent = '✓';
+        mark.setAttribute('aria-hidden', 'true');
+        item.append(mark);
+      } else if (!solved && mark) {
+        mark.remove();
+      }
+    }
+  }
 
   return {
     dispose() {
+      input.removeEventListener('keydown', onKeyDown);
+      input.removeEventListener('beforeinput', onBeforeInput);
+      input.removeEventListener('input', onInput);
       host.removeEventListener('keydown', onKeyDown);
     },
     focus() {
-      host.focus({ preventScroll: true });
+      input.focus({ preventScroll: true });
     },
   };
 }
@@ -160,15 +284,13 @@ export function renderCrosswordError(root: ShadowRoot, message: string): void {
 function renderBoard(
   ownerDocument: globalThis.Document,
   state: CrosswordPlayState,
-  onChange: (next: CrosswordPlayState) => void,
+  onCell: (row: number, column: number) => void,
 ): HTMLElement {
   const wrap = ownerDocument.createElement('div');
   wrap.className = 'board-wrap';
   const board = ownerDocument.createElement('div');
   board.className = 'board';
   board.style.setProperty('--cols', String(state.document.columns));
-  const current = activeWord(state);
-  const activeCells = new Set(current?.cells.map((cell) => `${cell.row},${cell.column}`) ?? []);
 
   for (let row = 0; row < state.document.rows; row += 1) {
     for (let column = 0; column < state.document.columns; column += 1) {
@@ -176,11 +298,11 @@ function renderBoard(
       const button = ownerDocument.createElement('button');
       button.type = 'button';
       button.className = 'cell';
+      button.tabIndex = -1;
       button.dataset.row = String(row);
       button.dataset.column = String(column);
       if (!cell) {
         button.classList.add('block');
-        button.tabIndex = -1;
         button.disabled = true;
         board.append(button);
         continue;
@@ -194,33 +316,16 @@ function renderBoard(
       }
 
       const letter = ownerDocument.createElement('span');
-      letter.textContent = state.letters[row]![column]!;
+      letter.className = 'cell-letter';
       button.append(letter);
 
       if (cell.hyphen) {
         button.classList.add('hyphen');
       }
 
-      if (activeCells.has(`${row},${column}`)) {
-        button.classList.add('active-word');
-      }
-
-      if (state.cursor.row === row && state.cursor.column === column) {
-        button.classList.add('cursor');
-      }
-
-      const mark = state.marks[row]![column];
-      if (mark) {
-        button.classList.add(mark);
-      }
-
-      if (state.hinted[row]![column]) {
-        button.classList.add('hinted');
-      }
-
       button.addEventListener('click', (event) => {
         event.preventDefault();
-        onChange(clickCell(state, row, column));
+        onCell(row, column);
       });
       board.append(button);
     }
@@ -233,13 +338,13 @@ function renderBoard(
 function renderClues(
   ownerDocument: globalThis.Document,
   state: CrosswordPlayState,
-  onChange: (next: CrosswordPlayState) => void,
+  onSelect: (direction: 'across' | 'down', number: number) => void,
 ): HTMLElement {
   const lists = ownerDocument.createElement('div');
   lists.className = 'clue-lists';
   lists.append(
-    renderClueGroup(ownerDocument, state, 'across', 'По горизонтали', onChange),
-    renderClueGroup(ownerDocument, state, 'down', 'По вертикали', onChange),
+    renderClueGroup(ownerDocument, state, 'across', 'По горизонтали', onSelect),
+    renderClueGroup(ownerDocument, state, 'down', 'По вертикали', onSelect),
   );
   return lists;
 }
@@ -249,7 +354,7 @@ function renderClueGroup(
   state: CrosswordPlayState,
   direction: 'across' | 'down',
   heading: string,
-  onChange: (next: CrosswordPlayState) => void,
+  onSelect: (direction: 'across' | 'down', number: number) => void,
 ): HTMLElement {
   const group = ownerDocument.createElement('section');
   group.className = 'clue-group';
@@ -257,36 +362,18 @@ function renderClueGroup(
   title.textContent = heading;
   group.append(title);
 
-  const current = activeWord(state);
   for (const word of state.words.filter((item) => item.direction === direction)) {
     const item = ownerDocument.createElement('button');
     item.type = 'button';
     item.className = 'clue-item';
     item.dataset.clue = word.key;
-    if (current?.key === word.key) {
-      item.classList.add('is-active');
-    }
-
-    const solved = wordSolved(state, word);
-    if (solved) {
-      item.classList.add('is-solved');
-    }
-
     const number = ownerDocument.createElement('span');
     number.className = 'clue-number';
     number.textContent = String(word.number);
     item.append(number, createPrompt(ownerDocument, word.clue));
-    if (solved) {
-      const mark = ownerDocument.createElement('span');
-      mark.className = 'clue-check';
-      mark.textContent = '✓';
-      mark.setAttribute('aria-hidden', 'true');
-      item.append(mark);
-    }
-
     item.addEventListener('click', (event) => {
       event.preventDefault();
-      onChange(selectWord(state, word.direction, word.number));
+      onSelect(word.direction, word.number);
     });
     group.append(item);
   }
@@ -314,6 +401,18 @@ function actionButton(
     onClick();
   });
   return button;
+}
+
+function isGridKeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return true;
+  }
+
+  return (
+    target.classList.contains('letter-input') ||
+    target.classList.contains('crossword') ||
+    target.classList.contains('cell')
+  );
 }
 
 function handleKey(state: CrosswordPlayState, event: KeyboardEvent): CrosswordPlayState | null {

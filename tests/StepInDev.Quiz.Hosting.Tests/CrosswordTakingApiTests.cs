@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Hosting.Tests;
@@ -78,6 +79,32 @@ public sealed class CrosswordTakingApiTests
         Assert.That(take, Does.Contain("/player.iife.js"));
         Assert.That(take, Does.Contain("/page-chrome.css"));
         Assert.That(take, Does.Not.Contain("stepindev-quiz-session"));
+    }
+
+    [Test]
+    public async Task Join_QuizAndCrossword_DispatchByOwnCodes()
+    {
+        var crossword = await SeedCatCrossword();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var quizzes = scope.ServiceProvider.GetRequiredService<IQuizService>();
+        var quizId = await quizzes.Create();
+        var quiz = await quizzes.GetById(quizId);
+        Assert.That(quiz.Code, Is.Not.EqualTo(crossword.Code));
+
+        using var client = _factory.CreateClient();
+        var quizJoin = await client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", quiz.Code)]));
+        Assert.That(quizJoin.Headers.Location?.ToString(), Is.EqualTo($"/take/{quiz.Code}"));
+        var quizTake = await client.GetAsync($"/take/{quiz.Code}");
+        Assert.That(await quizTake.Content.ReadAsStringAsync(), Does.Contain("stepindev-quiz-session"));
+
+        var crosswordJoin = await client.PostAsync(
+            "/join",
+            new FormUrlEncodedContent([new KeyValuePair<string, string>("code", crossword.Code)]));
+        Assert.That(crosswordJoin.Headers.Location?.ToString(), Is.EqualTo($"/take/{crossword.Code}"));
+        var crosswordTake = await client.GetAsync($"/take/{crossword.Code}");
+        Assert.That(await crosswordTake.Content.ReadAsStringAsync(), Does.Contain("stepindev-crossword"));
     }
 
     [Test]

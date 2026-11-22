@@ -111,8 +111,6 @@ export class StepindevCrosswordElement extends HTMLElement {
       } else {
         persistLetters(next);
       }
-
-      this.#render();
     });
     this.#renderHandle.focus();
   }

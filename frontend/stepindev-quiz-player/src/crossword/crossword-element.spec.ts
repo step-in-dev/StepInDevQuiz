@@ -18,6 +18,7 @@ const sample: CrosswordDocument = {
 
 afterEach(() => {
   document.body.innerHTML = '';
+  sessionStorage.clear();
   localStorage.clear();
 });
 
@@ -37,10 +38,11 @@ describe('stepindev-crossword', () => {
       await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
 
       expect(element.shadowRoot?.querySelector('.crossword')).toBeInstanceOf(HTMLElement);
+      expect(element.shadowRoot?.querySelector('.letter-input')).toBeInstanceOf(HTMLInputElement);
       const board = element.shadowRoot?.querySelector('.board') as HTMLElement | null;
       expect(board?.querySelectorAll('.cell:not(.block)')).toHaveLength(3);
       expect(board?.style.getPropertyValue('--cols')).toBe('3');
-      expect(board?.style.gridTemplateColumns).toBe('');
+      const lists = element.shadowRoot?.querySelector('.clue-lists');
 
       for (const key of ['к', 'о', 'т']) {
         const host = element.shadowRoot?.querySelector('.crossword');
@@ -53,7 +55,93 @@ describe('stepindev-crossword', () => {
           'Кроссворд разгадан!',
       );
       expect(element.shadowRoot?.querySelector('.progress')?.textContent).toBe('1 из 1 слов');
-      expect(localStorage.getItem(lettersStorageKey(sample.id))).toContain('К');
+      expect(element.shadowRoot?.querySelector('.clue-lists')).toBe(lists);
+      expect(sessionStorage.getItem(lettersStorageKey(sample.id))).toContain('К');
+      expect(localStorage.getItem(lettersStorageKey(sample.id))).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('types from beforeinput on the hidden field', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.letter-input') instanceof HTMLInputElement,
+      );
+
+      const input = element.shadowRoot?.querySelector('.letter-input');
+      input?.dispatchEvent(
+        new InputEvent('beforeinput', { inputType: 'insertText', data: 'к', bubbles: true }),
+      );
+      await waitFor(() => element.shadowRoot?.querySelector('.cell-letter')?.textContent === 'К');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('restores letters from sessionStorage on a second mount', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const first = document.createElement(CROSSWORD_TAG);
+      first.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(first);
+      await waitFor(() => first.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+      first.shadowRoot
+        ?.querySelector('.crossword')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'к', bubbles: true }));
+      await waitFor(
+        () => sessionStorage.getItem(lettersStorageKey(sample.id))?.includes('К') === true,
+      );
+
+      first.remove();
+      const second = document.createElement(CROSSWORD_TAG);
+      second.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(second);
+      await waitFor(() => second.shadowRoot?.querySelector('.cell-letter')?.textContent === 'К');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('keeps action buttons focused after check', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () =>
+          element.shadowRoot?.querySelector('[data-action="check"]') instanceof HTMLButtonElement,
+      );
+
+      const checkButton = element.shadowRoot?.querySelector(
+        '[data-action="check"]',
+      ) as HTMLButtonElement;
+      checkButton.focus();
+      checkButton.click();
+      expect(element.shadowRoot?.activeElement).toBe(checkButton);
     } finally {
       globalThis.fetch = originalFetch;
     }

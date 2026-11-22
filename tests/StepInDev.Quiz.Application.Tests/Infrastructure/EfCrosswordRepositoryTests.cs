@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
 
@@ -136,5 +138,45 @@ public sealed class EfCrosswordRepositoryTests
             var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() => service.GetById(crosswordId));
             Assert.That(ex!.Message, Is.EqualTo("Не удалось прочитать сетку кроссворда."));
         }
+    }
+
+    [Test]
+    public async Task DuplicateCode_MapsToInvalidCrosswordException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var repository = new EfCrosswordRepository(db);
+        await repository.Add(Crossword.Create("Первый", folderId: null, SampleLayouts.Cat(), time, "AAAAAA"));
+
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() =>
+            repository.Add(Crossword.Create("Второй", folderId: null, SampleLayouts.Cat(), time, "AAAAAA")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «AAAAAA» уже занят."));
+    }
+
+    [Test]
+    public async Task CodeTakenByQuiz_MapsToInvalidCrosswordException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        await new EfQuizRepository(db).Add(QuizAggregate.Create(time, code: "AAAAAA"));
+        var repository = new EfCrosswordRepository(db);
+
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() =>
+            repository.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "AAAAAA")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «AAAAAA» уже занят."));
     }
 }

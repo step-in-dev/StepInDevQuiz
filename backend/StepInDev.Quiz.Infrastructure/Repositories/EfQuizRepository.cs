@@ -21,7 +21,7 @@ public sealed class EfQuizRepository : IQuizRepository
     public async Task Add(QuizAggregate quiz, CancellationToken cancellationToken = default)
     {
         _db.Quizzes.Add(quiz);
-        await _db.SaveChangesAsync(cancellationToken);
+        await Persist(cancellationToken);
     }
 
     public async Task<QuizAggregate?> GetById(Guid id, CancellationToken cancellationToken = default)
@@ -136,7 +136,41 @@ public sealed class EfQuizRepository : IQuizRepository
     public async Task SaveChanges(CancellationToken cancellationToken = default)
     {
         MarkNewChildrenAsAdded();
-        await _db.SaveChangesAsync(cancellationToken);
+        await Persist(cancellationToken);
+    }
+
+    private async Task Persist(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ThrowIfJoinCodeTaken(cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await ThrowIfJoinCodeTaken(CancellationToken.None);
+            throw;
+        }
+    }
+
+    private async Task ThrowIfJoinCodeTaken(CancellationToken cancellationToken)
+    {
+        var pending = _db.ChangeTracker.Entries<QuizAggregate>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToList();
+
+        foreach (var quiz in pending)
+        {
+            var quizTaken = await _db.Quizzes.AsNoTracking()
+                .AnyAsync(item => item.Code == quiz.Code && item.Id != quiz.Id, cancellationToken);
+            var crosswordTaken = await _db.Crosswords.AsNoTracking()
+                .AnyAsync(crossword => crossword.Code == quiz.Code, cancellationToken);
+            if (quizTaken || crosswordTaken)
+            {
+                throw new InvalidQuizException($"Код «{quiz.Code}» уже занят.");
+            }
+        }
     }
 
     private void RememberLoadedChildren(QuizAggregate? quiz)

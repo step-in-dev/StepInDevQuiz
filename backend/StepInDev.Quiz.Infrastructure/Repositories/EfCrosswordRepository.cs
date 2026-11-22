@@ -103,11 +103,12 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     {
         try
         {
+            await ThrowIfJoinCodeTaken(cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
-            var pending = _db.ChangeTracker.Entries<CrosswordFolder>()
+            var pendingFolders = _db.ChangeTracker.Entries<CrosswordFolder>()
                 .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
                 .Select(entry => entry.Entity)
                 .ToList();
@@ -116,7 +117,7 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
                 .AsNoTracking()
                 .ToListAsync(CancellationToken.None);
 
-            foreach (var folder in pending)
+            foreach (var folder in pendingFolders)
             {
                 var conflict = existingFolders.FirstOrDefault(existing =>
                     existing.Id != folder.Id && existing.Name == folder.Name);
@@ -126,7 +127,28 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
                 }
             }
 
+            await ThrowIfJoinCodeTaken(CancellationToken.None);
             throw;
+        }
+    }
+
+    private async Task ThrowIfJoinCodeTaken(CancellationToken cancellationToken)
+    {
+        var pending = _db.ChangeTracker.Entries<Crossword>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToList();
+
+        foreach (var crossword in pending)
+        {
+            var crosswordTaken = await _db.Crosswords.AsNoTracking()
+                .AnyAsync(item => item.Code == crossword.Code && item.Id != crossword.Id, cancellationToken);
+            var quizTaken = await _db.Quizzes.AsNoTracking()
+                .AnyAsync(quiz => quiz.Code == crossword.Code, cancellationToken);
+            if (crosswordTaken || quizTaken)
+            {
+                throw new InvalidCrosswordException($"Код «{crossword.Code}» уже занят.");
+            }
         }
     }
 }

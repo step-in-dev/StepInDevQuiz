@@ -30,6 +30,12 @@ public sealed class AddCrosswordCodeMigrationTests
         {
             command.CommandText =
                 """
+                INSERT INTO "Quizzes" (
+                    "Id", "Code", "Title", "FolderId", "CreatedAt", "UpdatedAt",
+                    "MarkScaleId", "Mode", "QuestionShuffle", "TimeLimitMinutes")
+                VALUES (
+                    '11111111-1111-1111-1111-111111111111', 'AAAAAA', 'Тест', NULL, $now, $now,
+                    NULL, 'Practice', 'All', 0);
                 INSERT INTO "Crosswords" ("Id", "Title", "FolderId", "LayoutJson", "CreatedAt", "UpdatedAt")
                 VALUES
                     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Первый', NULL, $layout, $now, $now),
@@ -52,10 +58,12 @@ public sealed class AddCrosswordCodeMigrationTests
             Assert.That(await reader.ReadAsync(), Is.True);
             var first = reader.GetString(0);
             Assert.That(JoinCode.IsValid(first), Is.True);
+            Assert.That(first, Is.Not.EqualTo("AAAAAA"));
             Assert.That(await reader.ReadAsync(), Is.True);
             var second = reader.GetString(0);
             Assert.That(JoinCode.IsValid(second), Is.True);
             Assert.That(second, Is.Not.EqualTo(first));
+            Assert.That(second, Is.Not.EqualTo("AAAAAA"));
             Assert.That(await reader.ReadAsync(), Is.False);
         }
 

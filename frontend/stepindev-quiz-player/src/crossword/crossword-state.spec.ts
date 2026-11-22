@@ -13,6 +13,7 @@ import {
   lettersStorageKey,
   moveArrow,
   nextIncompleteWord,
+  nextWord,
   normalizeTypedChar,
   persistLetters,
   readStoredLetters,
@@ -51,7 +52,7 @@ const crossing: CrosswordDocument = {
 };
 
 afterEach(() => {
-  localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('normalizeTypedChar', () => {
@@ -140,16 +141,17 @@ describe('crossword state', () => {
     expect(state.hinted[0]![1]).toBe(true);
 
     persistLetters(state);
-    expect(localStorage.getItem(lettersStorageKey(cat.id))).toContain('К');
+    expect(sessionStorage.getItem(lettersStorageKey(cat.id))).toContain('К');
+    expect(localStorage.getItem(lettersStorageKey(cat.id))).toBeNull();
 
     state = clearPlay(state);
     expect(state.letters[0]).toEqual(['', '', '']);
     expect(state.marks[0]).toEqual([null, null, null]);
     clearStoredLetters(cat.id);
-    expect(localStorage.getItem(lettersStorageKey(cat.id))).toBeNull();
+    expect(sessionStorage.getItem(lettersStorageKey(cat.id))).toBeNull();
   });
 
-  it('restores typed letters from localStorage', () => {
+  it('restores typed letters from sessionStorage', () => {
     let state = createCrosswordState(cat);
     state = typeLetter(state, 'К');
     state = typeLetter(state, 'О');
@@ -175,5 +177,33 @@ describe('crossword state', () => {
     state = typeLetter(state, 'К');
     state = selectWord(state, 'across', 1);
     expect(state.cursor).toEqual({ row: 0, column: 1 });
+  });
+
+  it('moves the cursor off a hyphen cell on click', () => {
+    const trailing: CrosswordDocument = {
+      id: 'trailing-hyphen',
+      title: 'Тире',
+      rows: 1,
+      columns: 2,
+      across: [{ number: 1, row: 0, column: 0, answer: 'А-', clue: 'диапазон' }],
+      down: [],
+    };
+    let state = createCrosswordState(trailing);
+    state = clickCell(state, 0, 1);
+    expect(state.cursor).toEqual({ row: 0, column: 0 });
+    state = typeLetter(state, 'а');
+    expect(state.letters[0]).toEqual(['А', '-']);
+  });
+
+  it('banner navigation walks every word including filled ones', () => {
+    let state = createCrosswordState(crossing);
+    state = typeLetter(state, 'К');
+    state = typeLetter(state, 'О');
+    state = typeLetter(state, 'Т');
+    expect(activeWord(state)?.key).toBe('across:1');
+    state = nextWord(state, false);
+    expect(activeWord(state)?.key).toBe('down:2');
+    state = nextWord(state, false);
+    expect(activeWord(state)?.key).toBe('across:1');
   });
 });

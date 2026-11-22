@@ -1,8 +1,10 @@
+using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -109,5 +111,23 @@ public sealed class CrosswordServiceTests
         Assert.That(details.UpdatedAt, Is.EqualTo(time.UtcNow));
         Assert.That(await repository.GetByCode(original), Is.Null);
         Assert.That((await repository.GetByCode(regenerated))?.Id, Is.EqualTo(id));
+    }
+
+    [Test]
+    public async Task Create_WithJoinCodeService_DoesNotReuseQuizCode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var quizzes = new FakeQuizRepository();
+        var crosswords = new FakeCrosswordRepository();
+        var joinCodes = new JoinCodeService(quizzes, crosswords);
+        await quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
+        var service = new CrosswordService(crosswords, time, joinCodes);
+
+        var id = await service.Create("Кот", folderId: null, SampleLayouts.Cat());
+        var details = await service.GetById(id);
+
+        Assert.That(details.Code, Is.Not.EqualTo("AAAAAA"));
+        Assert.That(JoinCode.IsValid(details.Code), Is.True);
+        Assert.That(await quizzes.IsCodeTaken(details.Code), Is.False);
     }
 }
