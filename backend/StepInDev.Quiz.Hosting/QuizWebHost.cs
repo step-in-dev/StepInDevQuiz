@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Hosting.Endpoints;
 using StepInDev.Quiz.Infrastructure.Persistence;
@@ -13,40 +14,50 @@ public static class QuizWebHost
 {
     public static WebApplication Create(
         string[] args,
-        QuizHostKind kind,
         Action<WebApplicationBuilder>? configureBuilder = null,
-        Action<WebApplication>? configureApp = null,
         int? listenPort = null)
     {
-        var builder = kind == QuizHostKind.Desktop
-            ? WebApplication.CreateBuilder(new WebApplicationOptions
-            {
-                Args = args,
-                ContentRootPath = AppContext.BaseDirectory
-            })
-            : WebApplication.CreateBuilder(args);
-
-        if (kind == QuizHostKind.Desktop)
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
-            var port = listenPort is >= UiPreferences.MinPort and <= UiPreferences.MaxPort
-                ? listenPort.Value
-                : UiPreferences.DefaultPort;
-#pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
-            builder.WebHost.UseUrls($"http://*:{port}");
-#pragma warning restore S5332
-        }
+            Args = args,
+            ContentRootPath = AppContext.BaseDirectory
+        });
 
-        AddQuizServices(builder, kind);
+        var port = listenPort is >= UiPreferences.MinPort and <= UiPreferences.MaxPort
+            ? listenPort.Value
+            : UiPreferences.DefaultPort;
+#pragma warning disable S5332 // Desktop LAN hosting for students on the local network.
+        builder.WebHost.UseUrls($"http://*:{port}");
+#pragma warning restore S5332
+
+        ConfigureServices(builder);
+        builder.Services.AddDesktopQuizCoreServices();
         configureBuilder?.Invoke(builder);
 
-        var app = builder.Build();
-        ConfigurePipeline(app, kind);
-        configureApp?.Invoke(app);
-        MigrateDatabase(app);
-        return app;
+        return Build(builder);
     }
 
-    public static void Run(string[] args, QuizHostKind kind) => Create(args, kind).Run();
+    public static WebApplication CreateForTests(
+        string sqliteConnectionString,
+        string contentRootPath,
+        Action<WebApplicationBuilder>? configureBuilder = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sqliteConnectionString);
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+            ContentRootPath = contentRootPath
+        });
+
+        ConfigureServices(builder);
+        builder.Services.AddSqliteQuizDbContext(sqliteConnectionString);
+        builder.Services.AddQuizCoreServices();
+        configureBuilder?.Invoke(builder);
+
+        return Build(builder);
+    }
 
     public static IReadOnlyCollection<string> GetListenAddresses(WebApplication app)
     {
@@ -57,32 +68,25 @@ public static class QuizWebHost
         return addresses is null ? [] : [.. addresses];
     }
 
-    private static void AddQuizServices(WebApplicationBuilder builder, QuizHostKind kind)
+    private static void ConfigureServices(WebApplicationBuilder builder)
     {
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
-
-        if (kind == QuizHostKind.Desktop)
-        {
-            builder.Services.AddDesktopQuizCoreServices();
-        }
-        else
-        {
-            builder.Services.AddQuizCoreServices();
-        }
     }
 
-    private static void ConfigurePipeline(WebApplication app, QuizHostKind kind)
+    private static WebApplication Build(WebApplicationBuilder builder)
     {
-        if (kind == QuizHostKind.Cloud)
-        {
-            app.UseHttpsRedirection();
-        }
+        var app = builder.Build();
+        ConfigurePipeline(app);
+        MigrateDatabase(app);
+        return app;
+    }
 
+    private static void ConfigurePipeline(WebApplication app)
+    {
         var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
         if (Directory.Exists(wwwroot))
         {
-            // Serve the TypeScript player (and later the teacher editor) as static files.
             app.UseDefaultFiles();
             app.UseStaticFiles();
         }

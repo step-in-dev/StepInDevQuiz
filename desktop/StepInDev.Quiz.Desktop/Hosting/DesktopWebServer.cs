@@ -56,7 +56,6 @@ public sealed class DesktopWebServer : IAsyncDisposable
         {
             host = QuizWebHost.Create(
                 _args,
-                QuizHostKind.Desktop,
                 builder => builder.Logging.SetMinimumLevel(LogLevel.Warning),
                 listenPort: port);
             await host.StartAsync(cancellationToken).ConfigureAwait(false);

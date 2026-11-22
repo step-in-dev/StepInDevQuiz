@@ -6,7 +6,6 @@
 | --- | --- |
 | Product modes / overall design | [README.md](README.md) |
 | Student player / HTML export | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
-| Online teacher editor | [frontend/stepindev-quiz-web/README.md](frontend/stepindev-quiz-web/README.md) |
 | Icons / EF conflicts / trimming / build hygiene | this file (below) |
 
 Prefer these over inventing architecture. Details live in code.
@@ -40,7 +39,7 @@ UI labels and domain/application validation messages are in Russian. Use consist
 
 ## EF insert conflicts
 
-Map duplicate-key races with catch `DbUpdateException` → existence check → app conflict. Do not sniff SQLite/Postgres error codes in shared Infrastructure.
+Map duplicate-key races with catch `DbUpdateException` → existence check → app conflict. Do not sniff SQLite error codes in shared Infrastructure.
 
 ## Desktop icons
 
@@ -69,13 +68,13 @@ Prefer fixing warnings in files you changed or that your change caused. If a pre
 
 End with evidence a reviewer can't get from the diff alone. Keep it short; name what you couldn't verify.
 
-- UI (desktop, web editor, player): screenshot(s) embedded in the reply; before/after for visual bugs.
+- UI (desktop, player): screenshot(s) embedded in the reply; before/after for visual bugs.
   - Desktop: add or adjust a scenario in `tests/StepInDev.Quiz.Desktop.UITests/EditorScreenshots.cs` (it uses `Support/Screenshot.cs`), then run
     `STEPINDEV_SCREENSHOT_DIR=/tmp/stepindev-shots dotnet test tests/StepInDev.Quiz.Desktop.UITests --filter "FullyQualifiedName~Screenshots"`.
-  - Web editor / player: run the dev server or open the exported HTML and capture via the browser tool.
+  - Player: open the exported HTML and capture via the browser tool.
 - Bug fix: a regression test that failed before and passes after — name it.
 - Domain rules: tests for accepted and rejected cases; quote the user-facing message.
-- API: `curl -i` request/response excerpt or OpenAPI diff.
-- EF: migrations for SQLite and PostgreSQL, key SQL lines, applied to an empty database.
+- Student host: `curl -i` request/response excerpt against the in-process host.
+- EF: SQLite migrations, key SQL lines, applied to an empty database.
 - Refactor: existing tests unchanged and green; build warning-free.
 - Never commit screenshots or captured output.

@@ -7,7 +7,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 
-namespace StepInDev.Quiz.Api.Tests.Api;
+namespace StepInDev.Quiz.Hosting.Tests;
 
 [TestFixture]
 public sealed class QuizTakingApiTests
@@ -26,13 +26,13 @@ public sealed class QuizTakingApiTests
         "transpiration"
     ];
 
-    private QuizApiFactory _factory = null!;
+    private StudentHostFactory _factory = null!;
     private HttpClient _client = null!;
 
     [SetUp]
     public void SetUp()
     {
-        _factory = new QuizApiFactory();
+        _factory = new StudentHostFactory();
         _client = _factory.CreateClient();
     }
 
@@ -242,10 +242,7 @@ public sealed class QuizTakingApiTests
     public async Task Join_ValidCode_RedirectsToTake()
     {
         var seeded = await SeedArithmeticQuiz();
-        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        using var client = _factory.CreateClient();
 
         var response = await client.PostAsync(
             "/join",
@@ -258,10 +255,7 @@ public sealed class QuizTakingApiTests
     [Test]
     public async Task Join_UnknownCode_ShowsError()
     {
-        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        using var client = _factory.CreateClient();
 
         var response = await client.PostAsync(
             "/join",
@@ -280,10 +274,7 @@ public sealed class QuizTakingApiTests
     [Test]
     public async Task Join_InvalidCode_KeepsEnteredValue()
     {
-        using var client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        using var client = _factory.CreateClient();
 
         var response = await client.PostAsync(
             "/join",

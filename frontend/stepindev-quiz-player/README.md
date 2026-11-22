@@ -2,7 +2,7 @@
 
 Vanilla TypeScript runtime for **taking** a test. It is the only student UI.
 
-Angular (`stepindev-quiz-web`) is the online **teacher editor**. It does not render questions for students.
+The teacher editor is the Avalonia desktop app. It does not render questions for students.
 
 Product modes and overall design: [root README](../../README.md).
 
@@ -11,7 +11,7 @@ Product modes and overall design: [root README](../../README.md).
 The same program has to run:
 
 1. From a local file (`file://`) when the classroom has no LAN and nothing can be installed
-2. Behind Kestrel / the cloud API when students join a session
+2. Behind the desktop app’s in-process Kestrel host when students join a classroom session
 3. In an iframe on a teacher’s own website
 
 ES modules fail on `file://`. A second framework would duplicate the question UI. This player is TypeScript compiled to **one classic IIFE**.
@@ -24,7 +24,6 @@ HTML is a **compiled runtime**, not a test format. The app is the source of trut
 | --- | --- |
 | Compiled `.html` (USB, disk, or uploaded page) | `<script type="application/json" id="test-document">` in the same file |
 | Classroom Take page | `<stepindev-quiz-session src="/api/quizzes/{code}">` plus `player.iife.js`. The session element collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
-| Direct online embed | `<stepindev-player src="/api/quizzes/{code}">` plus `player.iife.js`. Submit posts to `{src}/submit`. |
 | Teacher’s own web page | Host the compiled HTML, then iframe that URL |
 
 Embed snippet (after the file is on a real HTTP origin):
@@ -53,7 +52,7 @@ corepack npm run lint
 corepack npm run build
 ```
 
-`packageManager` is `npm@11.16.0` (same as the Angular editor). Use Corepack so installs match.
+`packageManager` is `npm@11.16.0`. Use Corepack so installs match.
 
 `npm run build` writes:
 
