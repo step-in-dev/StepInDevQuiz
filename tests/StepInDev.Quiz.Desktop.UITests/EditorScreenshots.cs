@@ -1169,6 +1169,36 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void CrosswordDialog_LongStatusIsCapped()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            Title = "Информатика",
+            InputText = string.Join(
+                Environment.NewLine,
+                Enumerable.Range(1, 20).Select(i => $"строка{i}"))
+        };
+        viewModel.GenerateCommand.Execute(null);
+
+        var window = new CrosswordWindow
+        {
+            Width = 900,
+            Height = 720,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.IsStatusError, Is.True);
+        var statusScroll = window.FindControl<ScrollViewer>("StatusScroll");
+        Assert.That(statusScroll, Is.Not.Null);
+        Assert.That(statusScroll!.Bounds.Height, Is.LessThanOrEqualTo(180));
+        Assert.That(statusScroll.Bounds.Height, Is.GreaterThan(40));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-long-status"));
+    }
+
+    [AvaloniaTest]
     public void CrosswordDialog_PlaceholderUsesHyphen()
     {
         using var host = new EditorTestHost();

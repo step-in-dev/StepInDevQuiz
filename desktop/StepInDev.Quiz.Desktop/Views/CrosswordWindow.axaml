@@ -48,18 +48,23 @@
                            Opacity="0.7"
                            TextWrapping="Wrap"
                            Margin="0,0,0,4" />
-                <TextBlock DockPanel.Dock="Bottom"
-                           Text="{Binding Status}"
-                           Margin="0,8,0,0"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding HasStatus}"
-                           Classes.error="{Binding IsStatusError}">
-                    <TextBlock.Styles>
-                        <Style Selector="TextBlock.error">
-                            <Setter Property="Foreground" Value="#C42B1C" />
-                        </Style>
-                    </TextBlock.Styles>
-                </TextBlock>
+                <ScrollViewer x:Name="StatusScroll"
+                              DockPanel.Dock="Bottom"
+                              Margin="0,8,0,0"
+                              MaxHeight="180"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto"
+                              IsVisible="{Binding HasStatus}">
+                    <TextBlock Text="{Binding Status}"
+                               TextWrapping="Wrap"
+                               Classes.error="{Binding IsStatusError}">
+                        <TextBlock.Styles>
+                            <Style Selector="TextBlock.error">
+                                <Setter Property="Foreground" Value="#C42B1C" />
+                            </Style>
+                        </TextBlock.Styles>
+                    </TextBlock>
+                </ScrollViewer>
                 <TextBox Text="{Binding InputText}"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
