@@ -23,11 +23,11 @@
                     Command="{Binding CloseCommand}" />
             <Button Content="Сохранить"
                     Command="{Binding SaveCommand}" />
+            <Button Content="Экспорт в Word…"
+                    Command="{Binding ExportDocxCommand}" />
             <Button Content="Сгенерировать"
                     Classes="primary"
                     Command="{Binding GenerateCommand}" />
-            <Button Content="Экспорт в Word…"
-                    Command="{Binding ExportDocxCommand}" />
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*"
