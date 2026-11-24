@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Crosswords;
@@ -122,10 +123,80 @@ public sealed class CrosswordDocxWriterTests
         Assert.That(numberRun.InnerText, Does.Match(@"^\d+$"));
     }
 
-    private static List<string> ExtractLetterRuns(Table table)
+    [Test]
+    public void Write_ReservesNumberLineInEveryAnswerLetterCell()
+    {
+        var generated = CrosswordGenerator.Generate(
+            [
+                new CrosswordEntry("КОТ", "животное"),
+                new CrosswordEntry("ТОК", "ток")
+            ],
+            new Random(1));
+        var bytes = CrosswordDocxWriter.Write(generated, "Кроссворд");
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var answerGrid = word.MainDocumentPart!.Document!.Body!.Elements<Table>().Last();
+
+        var letterCells = answerGrid.Elements<TableRow>()
+            .SelectMany(row => row.Elements<TableCell>())
+            .Where(cell => ExtractLetterRuns(cell).Count == 1)
+            .ToList();
+        Assert.That(letterCells, Has.Count.GreaterThan(1));
+
+        var numbered = 0;
+        var unnumbered = 0;
+        foreach (var cell in letterCells)
+        {
+            var paragraphs = cell.Elements<Paragraph>().ToList();
+            Assert.That(paragraphs, Has.Count.EqualTo(2));
+
+            var numberParagraph = paragraphs[0];
+            Assert.That(
+                numberParagraph.ParagraphProperties?.Justification?.Val?.Value,
+                Is.EqualTo(JustificationValues.Left));
+            AssertExactLineSpacing(numberParagraph);
+
+            var numberRun = numberParagraph.Elements<Run>().First();
+            Assert.That(numberRun.RunProperties?.FontSize?.Val?.Value, Is.EqualTo("20"));
+            var numberText = numberParagraph.InnerText;
+            if (string.IsNullOrWhiteSpace(numberText))
+            {
+                Assert.That(numberText, Is.EqualTo(" "));
+                unnumbered++;
+            }
+            else
+            {
+                Assert.That(numberText, Does.Match(@"^\d+$"));
+                numbered++;
+            }
+
+            var letterParagraph = paragraphs[1];
+            Assert.That(
+                letterParagraph.ParagraphProperties?.Justification?.Val?.Value,
+                Is.EqualTo(JustificationValues.Center));
+            AssertExactLineSpacing(letterParagraph);
+            var letter = letterParagraph.InnerText.Trim();
+            Assert.That(letter, Has.Length.EqualTo(1));
+            Assert.That(char.IsLetter(letter[0]), Is.True);
+        }
+
+        Assert.That(numbered, Is.GreaterThan(0));
+        Assert.That(unnumbered, Is.GreaterThan(0));
+    }
+
+    private static void AssertExactLineSpacing(Paragraph paragraph)
+    {
+        Assert.That(paragraph.ParagraphProperties?.SpacingBetweenLines?.Line?.Value, Is.EqualTo("200"));
+        Assert.That(
+            paragraph.ParagraphProperties?.SpacingBetweenLines?.LineRule?.Value,
+            Is.EqualTo(LineSpacingRuleValues.Exact));
+    }
+
+    private static List<string> ExtractLetterRuns(OpenXmlElement element)
     {
         var letters = new List<string>();
-        foreach (var text in table.Descendants<Text>())
+        foreach (var text in element.Descendants<Text>())
         {
             var value = text.Text?.Trim() ?? string.Empty;
             if (value.Length == 1 && char.IsLetter(value[0]))

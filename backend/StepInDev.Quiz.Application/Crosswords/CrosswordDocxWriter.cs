@@ -210,7 +210,20 @@ public static class CrosswordDocxWriter
         properties.AppendChild(letterBorders);
         cell.AppendChild(properties);
 
-        if (number > 0)
+        if (fillLetters)
+        {
+            // Reserve the number strip in every letter cell so answers share a baseline.
+            var numberText = number > 0
+                ? number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : " ";
+            cell.AppendChild(CreateCellParagraph(
+                [CreateRun(numberText, ClueNumberFontSize, bold: number > 0)],
+                JustificationValues.Left));
+            cell.AppendChild(CreateCellParagraph(
+                [CreateRun(letter.Value.ToString(), LetterFontSize, bold: true)],
+                JustificationValues.Center));
+        }
+        else if (number > 0)
         {
             cell.AppendChild(CreateCellParagraph(
                 [
@@ -221,14 +234,7 @@ public static class CrosswordDocxWriter
                 ],
                 JustificationValues.Left));
         }
-
-        if (fillLetters)
-        {
-            cell.AppendChild(CreateCellParagraph(
-                [CreateRun(letter.Value.ToString(), LetterFontSize, bold: true)],
-                JustificationValues.Center));
-        }
-        else if (number == 0)
+        else
         {
             cell.AppendChild(CreateCellParagraph(
                 [CreateRun(" ", LetterFontSize, bold: false)],
