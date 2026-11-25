@@ -1,7 +1,7 @@
 import type { AnswerKeyEntry, Question, TestDocument } from '../document';
 import type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
 
-/** Local offline grader for practice HTML. Mirrors QuizTakingService.GradeQuiz. */
+/** Local grader for practice mode when there is no submit URL. Mirrors QuizTakingService.GradeQuiz. */
 export function gradeLocally(document: TestDocument, answers: AnswerMap): GradeResult {
   const key = document.answerKey;
   if (!key || key.length === 0) {

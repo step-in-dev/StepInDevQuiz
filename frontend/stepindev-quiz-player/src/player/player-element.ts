@@ -1,9 +1,4 @@
-import {
-  PLAYER_HEIGHT_MESSAGE_TYPE,
-  PLAYER_TAG,
-  TEST_DOCUMENT_PLACEHOLDER,
-  TEST_DOCUMENT_SCRIPT_ID,
-} from '../constants';
+import { PLAYER_TAG, TEST_DOCUMENT_SCRIPT_ID } from '../constants';
 import type { Question, TestDocument } from '../document';
 import {
   embeddedSessionSource,
@@ -155,7 +150,6 @@ export class StepindevPlayerElement extends HTMLElement {
         fullName,
         startedAt,
       });
-      notifyEmbedHeight(this);
     } catch (error) {
       if (bootId !== this.#bootId) {
         return;
@@ -183,7 +177,7 @@ function resolveSessionSource(element: StepindevPlayerElement): SessionSource {
     element.ownerDocument.getElementById(TEST_DOCUMENT_SCRIPT_ID)?.textContent ??
     element.querySelector('script[type="application/json"]')?.textContent;
 
-  if (!json || json.includes(TEST_DOCUMENT_PLACEHOLDER)) {
+  if (!json) {
     throw new Error('Тест недоступен.');
   }
 
@@ -247,7 +241,7 @@ function writeAttemptId(document: TestDocument, attemptId: string): void {
   try {
     sessionStore()?.setItem(attemptStorageKey(document), attemptId);
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -255,7 +249,7 @@ function clearAttemptId(document: TestDocument): void {
   try {
     sessionStore()?.removeItem(attemptStorageKey(document));
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -271,7 +265,7 @@ function writeFullName(document: TestDocument, fullName: string): void {
   try {
     sessionStore()?.setItem(fullNameStorageKey(document), fullName);
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -279,7 +273,7 @@ function clearFullName(document: TestDocument): void {
   try {
     sessionStore()?.removeItem(fullNameStorageKey(document));
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -304,7 +298,7 @@ function writeSubmitted(document: TestDocument, src: string | null): void {
       storage.setItem(sessionSubmittedStorageKey(code), '1');
     }
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -321,7 +315,7 @@ function clearSubmitted(document: TestDocument, src: string | null): void {
       storage.removeItem(sessionSubmittedStorageKey(code));
     }
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -337,7 +331,7 @@ function writeStoredPosition(document: TestDocument, questionId: string): void {
   try {
     sessionStore()?.setItem(positionStorageKey(document), questionId);
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -391,7 +385,7 @@ function writeStoredAnswers(key: string, document: TestDocument, answers: Answer
 
     storage.setItem(key, JSON.stringify(payload));
   } catch {
-    // file:// storage can be unavailable; taking the test still works in memory.
+    // sessionStorage can be unavailable; taking the test still works in memory.
   }
 }
 
@@ -509,23 +503,4 @@ function normalizeStoredEntry(stored: unknown): { type?: string; value: AnswerVa
   }
 
   return undefined;
-}
-
-function notifyEmbedHeight(element: StepindevPlayerElement): void {
-  if (window.parent === window) {
-    return;
-  }
-
-  const send = (): void => {
-    window.parent.postMessage(
-      {
-        type: PLAYER_HEIGHT_MESSAGE_TYPE,
-        height: Math.ceil(element.getBoundingClientRect().height),
-      },
-      '*',
-    );
-  };
-
-  send();
-  new ResizeObserver(send).observe(element);
 }

@@ -65,7 +65,7 @@ export function resolveStartedAt(
 
       storage.setItem(key, String(now));
     } catch {
-      // file:// storage can be unavailable; keep the attempt in memory.
+      // sessionStorage can be unavailable; keep the attempt in memory.
     }
   }
 
@@ -79,7 +79,7 @@ export function clearStartedAt(
   try {
     storage?.removeItem(startedAtStorageKey(document));
   } catch {
-    // file:// storage can be unavailable.
+    // sessionStorage can be unavailable.
   }
 }
 
@@ -313,7 +313,7 @@ function writePresentation(storage: Storage | null, key: string, presentation: P
   try {
     storage.setItem(key, JSON.stringify(presentation));
   } catch {
-    // file:// storage can be unavailable; the attempt still works in memory.
+    // sessionStorage can be unavailable; the attempt still works in memory.
   }
 }
 

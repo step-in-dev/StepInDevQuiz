@@ -5,7 +5,7 @@
 | When working on… | Read |
 | --- | --- |
 | Product modes / overall design | [README.md](README.md) |
-| Student player / HTML export | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
+| Student player | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
 | Icons / EF conflicts / trimming / build hygiene | this file (below) |
 
 Prefer these over inventing architecture. Details live in code.
@@ -71,7 +71,7 @@ End with evidence a reviewer can't get from the diff alone. Keep it short; name 
 - UI (desktop, player): screenshot(s) embedded in the reply; before/after for visual bugs.
   - Desktop: add or adjust a scenario in `tests/StepInDev.Quiz.Desktop.UITests/EditorScreenshots.cs` (it uses `Support/Screenshot.cs`), then run
     `STEPINDEV_SCREENSHOT_DIR=/tmp/stepindev-shots dotnet test tests/StepInDev.Quiz.Desktop.UITests --filter "FullyQualifiedName~Screenshots"`.
-  - Player: open the exported HTML and capture via the browser tool.
+  - Player: open the classroom Take page and capture via the browser tool.
 - Bug fix: a regression test that failed before and passes after — name it.
 - Domain rules: tests for accepted and rejected cases; quote the user-facing message.
 - Student host: `curl -i` request/response excerpt against the in-process host.

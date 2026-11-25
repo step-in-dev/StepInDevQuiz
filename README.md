@@ -6,15 +6,13 @@ Cross-platform school knowledge-testing application.
 - Code token: `StepInDev.Quiz`
 - Application: **StepInDev Quiz Desktop**
 
-Classroom mode (desktop teacher editor + in-process student host) is implemented. Teachers can also compile a test into a single HTML file for use without a LAN.
+Classroom mode (desktop teacher editor + in-process student host) is implemented.
 
 ## Modes
 
 **Classroom mode:** The teacher runs the Avalonia desktop app, which hosts a local HTTP server in-process. Students open the URL shown in the desktop window and take the test in the vanilla TypeScript player.
 
-**Offline file / own website:** From a published version, the teacher compiles the player into a single HTML file. Students open that file from disk when there is no LAN and nothing can be installed. The same file can be uploaded as a page or iframed on the teacher’s own site. HTML is a compiled student runtime, not a test interchange format: the app is the source of truth and does not read tests back out of those files.
-
-The teacher editor is Avalonia on desktop. The student interface is the TypeScript player in every mode.
+The teacher editor is Avalonia on desktop. The student interface is the TypeScript player.
 
 ## Core features
 
@@ -24,7 +22,6 @@ The teacher editor is Avalonia on desktop. The student interface is the TypeScri
 - Quiz package import/export and printable `.docx` export
 - Optional LLM-assisted quiz generation
 - Automatic answer recovery after disconnections
-- One-way export of a published version to a self-contained HTML player (`file://`, hosted page, or iframe)
 
 ## Later
 
@@ -52,20 +49,9 @@ Kestrel
         │
         ▼
       SQLite
-
-
-Compiled HTML runtime (one-way from a published version)
-────────────────────────────────────────────────────────
-Application ExportTestAsHtml
-   │  player.template.html + test JSON (classic <script>, no type=module)
-   ▼
-single .html file
-   ├─ open from disk (no LAN / no install)
-   ├─ upload as a page on the teacher’s site
-   └─ iframe that URL on another page of theirs
 ```
 
-The player is one `<stepindev-player>` custom element. Embedded JSON is used when the file is self-contained; an HTTP `src` is used when the app hosts a session.
+The player is one `<stepindev-player>` custom element. An HTTP `src` is used when the app hosts a session.
 
 ## Repository layout
 
@@ -100,7 +86,7 @@ The player is one `<stepindev-player>` custom element. Embedded JSON is used whe
 | `StepInDev.Quiz.Application` | Use cases, independent of storage and UI |
 | `StepInDev.Quiz.Infrastructure` | EF Core model and SQLite |
 | `StepInDev.Quiz.Hosting` | In-process Kestrel student host |
-| `stepindev-quiz-player` | Student take-test UI; compiled into exported HTML |
+| `stepindev-quiz-player` | Student take-test UI served by the classroom host |
 | `StepInDev.Quiz.Desktop` | Classroom teacher app; hosts Kestrel in-process |
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
 | `StepInDev.Quiz.Hosting.Tests` | NUnit HTTP/host integration tests for the student host |
@@ -131,8 +117,6 @@ cd frontend/stepindev-quiz-player
 corepack npm test
 corepack npm run build
 ```
-
-`npm run build` writes `dist/sample.html`, which can be opened from disk (no server).
 
 Build the student player before the desktop host so `player.iife.js`, `shell.css`, and `page-chrome.css` can be copied into `wwwroot`.
 

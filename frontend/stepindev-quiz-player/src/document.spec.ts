@@ -11,6 +11,11 @@ import {
 } from './test/player-harness';
 
 describe('parseTestDocument', () => {
+  it('round-trips the sample fixture', () => {
+    const parsed = parseTestDocument(JSON.parse(serializeTestDocument(sample)));
+    expect(parsed).toEqual(sample);
+  });
+
   it('accepts multiple-choice and open-text questions', () => {
     expect(mixed.questions.map((question) => question.type)).toEqual([
       'single-choice',

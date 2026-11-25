@@ -1,18 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  PLAYER_HEIGHT_MESSAGE_TYPE,
-  PLAYER_TAG,
-  TEST_DOCUMENT_PLACEHOLDER,
-  TEST_DOCUMENT_SCRIPT_ID,
-} from '../constants';
-import {
-  clearPlayerDom,
-  mixed,
-  mountEmbedded,
-  sample,
-  seedOrder,
-  waitFor,
-} from '../test/player-harness';
+import { afterEach, describe, expect, it } from 'vitest';
+import { PLAYER_TAG } from '../constants';
+import { clearPlayerDom, mixed, sample, seedOrder, waitFor } from '../test/player-harness';
 import { submittedStorageKey } from './order';
 import { definePlayerElement, StepindevPlayerElement } from './player-element';
 
@@ -176,20 +164,6 @@ describe('stepindev-player boot', () => {
     );
   });
 
-  it('shows an error when the export placeholder was not replaced', async () => {
-    const payload = document.createElement('script');
-    payload.type = 'application/json';
-    payload.id = TEST_DOCUMENT_SCRIPT_ID;
-    payload.textContent = TEST_DOCUMENT_PLACEHOLDER;
-
-    const player = document.createElement(PLAYER_TAG);
-    document.body.append(payload, player);
-
-    await waitFor(
-      () => player.shadowRoot?.querySelector('.status.error')?.textContent === 'Тест недоступен.',
-    );
-  });
-
   it('shows an error when the src document cannot be loaded', async () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/missing');
@@ -229,95 +203,6 @@ describe('stepindev-player boot', () => {
       );
     } finally {
       globalThis.fetch = originalFetch;
-    }
-  });
-
-  it('does not post height when not iframed', async () => {
-    const postMessage = vi.fn();
-    const originalParent = window.parent;
-    Object.defineProperty(window, 'parent', {
-      configurable: true,
-      value: window,
-    });
-    const parentSpy = vi.spyOn(window, 'postMessage').mockImplementation(postMessage);
-
-    try {
-      seedOrder(sample);
-      mountEmbedded(sample);
-      await waitFor(
-        () => document.querySelector(PLAYER_TAG)?.shadowRoot?.querySelector('h1') != null,
-      );
-      expect(parentSpy).not.toHaveBeenCalled();
-      expect(postMessage).not.toHaveBeenCalled();
-    } finally {
-      parentSpy.mockRestore();
-      Object.defineProperty(window, 'parent', {
-        configurable: true,
-        value: originalParent,
-      });
-    }
-  });
-
-  it('posts embed height when iframed', async () => {
-    const postMessage = vi.fn();
-    const observed: Element[] = [];
-    const originalParent = window.parent;
-    const originalResizeObserver = globalThis.ResizeObserver;
-
-    Object.defineProperty(window, 'parent', {
-      configurable: true,
-      value: { postMessage },
-    });
-
-    class FakeResizeObserver {
-      constructor(private readonly callback: ResizeObserverCallback) {}
-
-      observe(target: Element): void {
-        observed.push(target);
-        this.callback([], this);
-      }
-
-      unobserve(): void {}
-
-      disconnect(): void {}
-    }
-
-    globalThis.ResizeObserver = FakeResizeObserver as typeof ResizeObserver;
-
-    try {
-      seedOrder(sample);
-      const player = mountEmbedded(sample);
-      Object.defineProperty(player, 'getBoundingClientRect', {
-        configurable: true,
-        value: () => ({
-          x: 0,
-          y: 0,
-          top: 0,
-          bottom: 123.4,
-          left: 0,
-          right: 100,
-          width: 100,
-          height: 123.4,
-          toJSON() {
-            return {};
-          },
-        }),
-      });
-
-      await waitFor(() => player.shadowRoot?.querySelector('h1')?.textContent === sample.title);
-      await waitFor(() => postMessage.mock.calls.length > 0);
-
-      expect(postMessage).toHaveBeenCalledWith(
-        { type: PLAYER_HEIGHT_MESSAGE_TYPE, height: 124 },
-        '*',
-      );
-      expect(observed).toContain(player);
-    } finally {
-      Object.defineProperty(window, 'parent', {
-        configurable: true,
-        value: originalParent,
-      });
-      globalThis.ResizeObserver = originalResizeObserver;
     }
   });
 });

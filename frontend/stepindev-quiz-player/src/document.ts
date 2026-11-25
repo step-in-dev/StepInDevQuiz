@@ -42,10 +42,7 @@ export interface AnswerKeyEntry {
   sequence?: string[];
 }
 
-/**
- * Portable published-test payload. This is compiled into HTML for offline/embed runtimes.
- * It is not an interchange file the app reads back.
- */
+/** Quiz payload the classroom host sends to the player. */
 export interface TestDocument {
   id: string;
   title: string;
@@ -57,7 +54,7 @@ export interface TestDocument {
   practice?: true;
   /** Контроль only: how to order questions for the student. */
   questionShuffle?: QuestionShuffle;
-  /** Present only for offline practice HTML; rejected unless practice is set. */
+  /** Present on practice documents so the player can grade locally without a host. */
   answerKey?: AnswerKeyEntry[];
 }
 

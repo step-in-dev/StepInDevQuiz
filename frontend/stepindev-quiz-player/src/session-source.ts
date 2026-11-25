@@ -4,7 +4,7 @@ export interface SessionSource {
   load(): Promise<TestDocument>;
 }
 
-/** Compiled HTML / USB: the published version is already in the page. */
+/** In-page JSON (player tests via `mountEmbedded`). */
 export function embeddedSessionSource(jsonText: string): SessionSource {
   return {
     load() {
