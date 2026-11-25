@@ -12,7 +12,6 @@ import {
   isComplete,
   moveArrow,
   nextIncompleteWord,
-  nextWord,
   normalizeTypedChar,
   selectWord,
   toggleDirection,
@@ -55,29 +54,9 @@ export function renderCrossword(
 
   const banner = ownerDocument.createElement('div');
   banner.className = 'clue-banner';
-  const prev = ownerDocument.createElement('button');
-  prev.type = 'button';
-  prev.className = 'clue-nav';
-  prev.textContent = '‹';
-  prev.setAttribute('aria-label', 'Предыдущее слово');
-  prev.addEventListener('click', (event) => {
-    event.preventDefault();
-    commit(nextWord(current, true));
-    input.focus({ preventScroll: true });
-  });
   const bannerText = ownerDocument.createElement('p');
   bannerText.className = 'clue-banner-text';
-  const next = ownerDocument.createElement('button');
-  next.type = 'button';
-  next.className = 'clue-nav';
-  next.textContent = '›';
-  next.setAttribute('aria-label', 'Следующее слово');
-  next.addEventListener('click', (event) => {
-    event.preventDefault();
-    commit(nextWord(current, false));
-    input.focus({ preventScroll: true });
-  });
-  banner.append(prev, bannerText, next);
+  banner.append(bannerText);
 
   const layout = ownerDocument.createElement('div');
   layout.className = 'board-and-clues';
