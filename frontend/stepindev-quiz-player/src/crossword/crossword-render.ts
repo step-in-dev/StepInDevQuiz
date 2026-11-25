@@ -236,10 +236,6 @@ export function renderCrossword(
     meta.textContent = `${word.number} ${directionLabel(word.direction)} · `;
     bannerText.append(meta);
     appendChoiceText(ownerDocument, bannerText, word.clue);
-    const length = ownerDocument.createElement('span');
-    length.className = 'clue-banner-meta';
-    length.textContent = ` (${word.answer.length})`;
-    bannerText.append(length);
   }
 
   function patchBoard(): void {
