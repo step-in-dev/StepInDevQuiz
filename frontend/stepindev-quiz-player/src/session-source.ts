@@ -13,7 +13,7 @@ export function embeddedSessionSource(jsonText: string): SessionSource {
   };
 }
 
-/** Classroom and online: the host page points at a session document URL. */
+/** Classroom Take page: the host points at a session document URL. */
 export function httpSessionSource(
   url: string,
   attemptId: string | null = null,

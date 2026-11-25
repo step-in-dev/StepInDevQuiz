@@ -12,11 +12,12 @@ The same program has to run behind the desktop app’s in-process Kestrel host w
 
 A second framework would duplicate the question UI. This player is TypeScript compiled to **one classic IIFE** so the Take page can load it with a classic `<script>` tag.
 
-## Host
+## Hosts
 
 | Host | How the player gets the test |
 | --- | --- |
 | Classroom Take page | `<stepindev-quiz-session src="/api/quizzes/{code}">` plus `player.iife.js`. The session element collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
+| Classroom crossword page | `<stepindev-crossword src="/api/crosswords/{code}">` plus the same `player.iife.js`. |
 
 ## Commands
 
@@ -35,6 +36,6 @@ corepack npm run build
 
 - `dist/player.iife.js` — browser bundle (`format: iife`, no `import`)
 - `dist/shell.css` — join page + session gate shell (copied into host `wwwroot`)
-- `dist/page-chrome.css` — cream page chrome for the Take page
+- `dist/page-chrome.css` — cream page chrome for the Take and crossword pages
 
-Start reading at `src/main.ts` (registers `<stepindev-player>` then `<stepindev-quiz-session>`) and `src/player/player-element.ts`.
+Start reading at `src/main.ts` (registers `<stepindev-player>`, `<stepindev-quiz-session>`, then `<stepindev-crossword>`) and `src/player/player-element.ts`.

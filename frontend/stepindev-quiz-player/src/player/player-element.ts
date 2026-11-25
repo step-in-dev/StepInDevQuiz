@@ -218,7 +218,7 @@ function resolveFullName(element: StepindevPlayerElement, document: TestDocument
     return fromAttribute;
   }
 
-  // Incomplete direct embeds may set attempt-id without full-name; restore stored FIO.
+  // Classroom resume can set attempt-id without full-name; restore stored FIO.
   const attemptId = element.getAttribute('attempt-id');
   if (attemptId && attemptId.length > 0) {
     return readFullName(document);
