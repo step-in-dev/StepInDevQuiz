@@ -188,7 +188,7 @@ h1 {
   background: var(--active-word-bg);
 }
 
-.cell.hinted:not(.wrong) {
+.cell.hinted:not(.wrong):not(.correct) {
   color: var(--teal);
 }
 

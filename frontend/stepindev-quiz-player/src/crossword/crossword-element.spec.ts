@@ -611,6 +611,46 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('marks a hinted letter correct after leaving the word', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(crossing), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () =>
+          element.shadowRoot?.querySelector('[data-action="hint"]') instanceof HTMLButtonElement,
+      );
+
+      const acrossOnly = element.shadowRoot?.querySelector(
+        '.cell[data-row="0"][data-column="1"]',
+      ) as HTMLButtonElement;
+      acrossOnly.click();
+      const hintButton = element.shadowRoot?.querySelector(
+        '[data-action="hint"]',
+      ) as HTMLButtonElement;
+      hintButton.click();
+      expect(acrossOnly.classList.contains('correct')).toBe(true);
+      expect(acrossOnly.classList.contains('active-word')).toBe(true);
+
+      const downOnly = element.shadowRoot?.querySelector(
+        '.cell[data-row="1"][data-column="0"]',
+      ) as HTMLButtonElement;
+      downOnly.click();
+      expect(acrossOnly.classList.contains('correct')).toBe(true);
+      expect(acrossOnly.classList.contains('active-word')).toBe(false);
+      expect(acrossOnly.querySelector('.cell-letter')?.textContent).toBe('О');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('keeps action buttons focused after check', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>

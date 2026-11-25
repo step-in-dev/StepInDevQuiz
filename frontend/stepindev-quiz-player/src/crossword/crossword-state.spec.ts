@@ -139,6 +139,7 @@ describe('crossword state', () => {
     state = hint(state);
     expect(state.letters[0]![1]).toBe('О');
     expect(state.hinted[0]![1]).toBe(true);
+    expect(state.marks[0]![1]).toBe('correct');
 
     persistLetters(state);
     expect(sessionStorage.getItem(lettersStorageKey(cat.id))).toContain('К');

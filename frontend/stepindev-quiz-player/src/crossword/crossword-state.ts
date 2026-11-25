@@ -416,7 +416,7 @@ export function hint(state: CrosswordPlayState): CrosswordPlayState {
 
   next.letters[cursor.row]![cursor.column] = cell.answer;
   next.hinted[cursor.row]![cursor.column] = true;
-  next.marks[cursor.row]![cursor.column] = null;
+  next.marks[cursor.row]![cursor.column] = 'correct';
   next.cursor = advanceInWord(next, cursor) ?? cursor;
   return next;
 }
