@@ -8,6 +8,7 @@
   --border: #c5d4d1;
   --border-strong: #9bb8b3;
   --wash: #e6f2f0;
+  --active-word-bg: #b7d3ea;
   --code-bg: #f6f9f8;
   --code-fg: #0a3d38;
   --shadow: rgba(10, 61, 56, 0.08);
@@ -15,8 +16,8 @@
   --radius-card: 0.45rem;
   --radius-control: 0.35rem;
   --radius-code: 0.35rem;
-  --correct: #1b5e20;
-  --correct-bg: #e8f5e9;
+  --correct: #156518;
+  --correct-bg: #b7e4bc;
   --wrong: #b71c1c;
   --wrong-bg: #fdecec;
 
@@ -161,7 +162,7 @@ h1 {
 }
 
 .cell.active-word {
-  background: var(--wash);
+  background: var(--active-word-bg);
 }
 
 .cell.cursor {
@@ -172,6 +173,10 @@ h1 {
 .cell.correct {
   background: var(--correct-bg);
   color: var(--correct);
+}
+
+.cell.active-word.correct {
+  background: var(--active-word-bg);
 }
 
 .cell.wrong {
@@ -230,7 +235,7 @@ h1 {
 }
 
 .clue-item.is-active {
-  background: var(--wash);
+  background: var(--active-word-bg);
   box-shadow: inset 0 0 0 1.5px var(--teal);
 }
 
@@ -295,8 +300,8 @@ button:focus-visible,
 .status {
   margin: 1rem 0 0;
   padding: 0.9rem 1rem;
-  background: #e8f5e9;
-  border: 1px solid #c8e6c9;
+  background: var(--correct-bg);
+  border: 1px solid #8fd196;
   border-radius: var(--radius-control);
   font-weight: 600;
 }

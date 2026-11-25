@@ -575,6 +575,39 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('keeps the current word highlighted after a cell is marked correct', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () =>
+          element.shadowRoot?.querySelector('[data-action="check"]') instanceof HTMLButtonElement,
+      );
+
+      typeLetters(element.shadowRoot, ['к']);
+      const checkButton = element.shadowRoot?.querySelector(
+        '[data-action="check"]',
+      ) as HTMLButtonElement;
+      checkButton.click();
+
+      const cells = [...(element.shadowRoot?.querySelectorAll('.cell:not(.block)') ?? [])];
+      expect(cells[0]?.classList.contains('correct')).toBe(true);
+      expect(cells[0]?.classList.contains('active-word')).toBe(true);
+      expect(cells[1]?.classList.contains('active-word')).toBe(true);
+      expect(cells[1]?.classList.contains('correct')).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('keeps action buttons focused after check', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
