@@ -15,7 +15,6 @@ import {
   nextWord,
   normalizeTypedChar,
   selectWord,
-  solvedCount,
   toggleDirection,
   typeLetter,
   wordSolved,
@@ -53,20 +52,6 @@ export function renderCrossword(
 
   const title = ownerDocument.createElement('h1');
   title.textContent = current.document.title;
-
-  const progressHeader = ownerDocument.createElement('div');
-  progressHeader.className = 'progress-header';
-  const progressRow = ownerDocument.createElement('div');
-  progressRow.className = 'progress-row';
-  const progress = ownerDocument.createElement('p');
-  progress.className = 'progress';
-  progressRow.append(progress);
-  const track = ownerDocument.createElement('div');
-  track.className = 'progress-track';
-  const fill = ownerDocument.createElement('div');
-  fill.className = 'progress-fill';
-  track.append(fill);
-  progressHeader.append(progressRow, track);
 
   const banner = ownerDocument.createElement('div');
   banner.className = 'clue-banner';
@@ -125,7 +110,7 @@ export function renderCrossword(
   completion.className = 'status';
   completion.textContent = 'Кроссворд разгадан!';
 
-  host.append(title, progressHeader, banner, layout, actions, completion);
+  host.append(title, banner, layout, actions, completion);
   const board = boardWrap.querySelector('.board');
   if (board instanceof HTMLElement) {
     board.append(input);
@@ -253,9 +238,6 @@ export function renderCrossword(
   }
 
   function patch(scrollCursor = false): void {
-    const { solved, total } = solvedCount(current);
-    progress.textContent = `${solved} из ${total} слов`;
-    fill.style.width = total === 0 ? '0%' : `${(solved / total) * 100}%`;
     completion.hidden = !isComplete(current);
     patchBanner();
     patchBoard();

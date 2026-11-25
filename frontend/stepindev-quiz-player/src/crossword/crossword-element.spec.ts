@@ -60,7 +60,6 @@ describe('stepindev-crossword', () => {
           element.shadowRoot?.querySelector('.status:not([hidden])')?.textContent ===
           'Кроссворд разгадан!',
       );
-      expect(element.shadowRoot?.querySelector('.progress')?.textContent).toBe('1 из 1 слов');
       expect(element.shadowRoot?.querySelector('.clue-lists')).toBe(lists);
       expect(sessionStorage.getItem(lettersStorageKey(sample.id))).toContain('К');
       expect(localStorage.getItem(lettersStorageKey(sample.id))).toBeNull();

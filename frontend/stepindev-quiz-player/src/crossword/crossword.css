@@ -8,7 +8,6 @@
   --border: #c5d4d1;
   --border-strong: #9bb8b3;
   --wash: #e6f2f0;
-  --track: #e4e0d8;
   --code-bg: #f6f9f8;
   --code-fg: #0a3d38;
   --shadow: rgba(10, 61, 56, 0.08);
@@ -50,40 +49,6 @@ h1 {
   font-weight: 650;
   margin: 0 0 0.85rem;
   letter-spacing: -0.02em;
-}
-
-.progress-header {
-  display: grid;
-  gap: 0.45rem;
-  margin: 0 0 1rem;
-}
-
-.progress-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
-.progress {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.progress-track {
-  height: 0.4rem;
-  background: var(--track);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  width: 0;
-  background: var(--mustard);
-  border-radius: inherit;
 }
 
 .clue-banner {
