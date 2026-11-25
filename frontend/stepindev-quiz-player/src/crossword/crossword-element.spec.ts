@@ -334,6 +334,48 @@ describe('stepindev-crossword', () => {
     }
   });
 
+  it('scrolls the selected clue into view when another word is chosen', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(crossing), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () =>
+          element.shadowRoot?.querySelector('[data-clue="down:2"]') instanceof HTMLButtonElement,
+      );
+
+      const downClue = element.shadowRoot?.querySelector(
+        '[data-clue="down:2"]',
+      ) as HTMLButtonElement;
+      const scrollIntoView = vi.fn();
+      downClue.scrollIntoView = scrollIntoView;
+      const downOnly = element.shadowRoot?.querySelector(
+        '.cell[data-row="1"][data-column="0"]',
+      ) as HTMLButtonElement;
+      downOnly.click();
+
+      expect(downClue.classList.contains('is-active')).toBe(true);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+
+      scrollIntoView.mockClear();
+      const sameWord = element.shadowRoot?.querySelector(
+        '.cell[data-row="2"][data-column="0"]',
+      ) as HTMLButtonElement;
+      sameWord.click();
+      expect(downClue.classList.contains('is-active')).toBe(true);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('toggles direction when the focused overlay is clicked again', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>

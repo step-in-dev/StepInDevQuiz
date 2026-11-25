@@ -96,6 +96,7 @@ export function renderCrossword(
   }
 
   let ignoreNextDelete = false;
+  let scrolledClueKey: string | null = null;
   let pendingInsertId = 0;
   const pendingInserts: Array<{
     id: number;
@@ -268,6 +269,7 @@ export function renderCrossword(
 
   function patchClues(): void {
     const word = activeWord(current);
+    let activeItem: HTMLButtonElement | undefined;
     for (const item of clues.querySelectorAll<HTMLButtonElement>('.clue-item')) {
       const key = item.dataset.clue;
       const clueWord = current.words.find((entry) => entry.key === key);
@@ -276,8 +278,12 @@ export function renderCrossword(
       }
 
       const solved = wordSolved(current, clueWord);
-      item.classList.toggle('is-active', word?.key === clueWord.key);
+      const isActive = word?.key === clueWord.key;
+      item.classList.toggle('is-active', isActive);
       item.classList.toggle('is-solved', solved);
+      if (isActive) {
+        activeItem = item;
+      }
       let mark = item.querySelector('.clue-check');
       if (solved && !mark) {
         mark = ownerDocument.createElement('span');
@@ -288,6 +294,19 @@ export function renderCrossword(
       } else if (!solved && mark) {
         mark.remove();
       }
+    }
+
+    scrollActiveClue(activeItem, word?.key);
+  }
+
+  function scrollActiveClue(item: HTMLButtonElement | undefined, key: string | undefined): void {
+    if (!item || !key || key === scrolledClueKey) {
+      return;
+    }
+
+    scrolledClueKey = key;
+    if (typeof item.scrollIntoView === 'function') {
+      item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }
 
