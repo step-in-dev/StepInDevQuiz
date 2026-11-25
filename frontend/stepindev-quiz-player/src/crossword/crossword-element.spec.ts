@@ -575,7 +575,7 @@ describe('stepindev-crossword', () => {
     }
   });
 
-  it('keeps the current word highlighted after a cell is marked correct', async () => {
+  it('keeps the current word highlighted after cells are marked correct or wrong', async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
       new Response(JSON.stringify(sample), {
@@ -592,7 +592,7 @@ describe('stepindev-crossword', () => {
           element.shadowRoot?.querySelector('[data-action="check"]') instanceof HTMLButtonElement,
       );
 
-      typeLetters(element.shadowRoot, ['к']);
+      typeLetters(element.shadowRoot, ['к', 'х']);
       const checkButton = element.shadowRoot?.querySelector(
         '[data-action="check"]',
       ) as HTMLButtonElement;
@@ -601,8 +601,11 @@ describe('stepindev-crossword', () => {
       const cells = [...(element.shadowRoot?.querySelectorAll('.cell:not(.block)') ?? [])];
       expect(cells[0]?.classList.contains('correct')).toBe(true);
       expect(cells[0]?.classList.contains('active-word')).toBe(true);
+      expect(cells[1]?.classList.contains('wrong')).toBe(true);
       expect(cells[1]?.classList.contains('active-word')).toBe(true);
-      expect(cells[1]?.classList.contains('correct')).toBe(false);
+      expect(cells[2]?.classList.contains('active-word')).toBe(true);
+      expect(cells[2]?.classList.contains('correct')).toBe(false);
+      expect(cells[2]?.classList.contains('wrong')).toBe(false);
     } finally {
       globalThis.fetch = originalFetch;
     }
