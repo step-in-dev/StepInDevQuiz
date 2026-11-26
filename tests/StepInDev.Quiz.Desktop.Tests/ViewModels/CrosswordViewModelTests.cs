@@ -460,4 +460,32 @@ public sealed class CrosswordViewModelTests
         Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
         Assert.That(viewModel.Unplaced, Is.Empty);
     }
+
+    [Test]
+    public void PartialGenerate_TypoThenFix_ClearsParseErrorStatus()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(7))
+        {
+            InputText = "КОТ — животное\nТОК — ток\nМИР — вселенная"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.Unplaced, Does.Contain("МИР"));
+        var generateStatus = viewModel.Status;
+
+        viewModel.InputText = "КОТ животное\nТОК — ток\nМИР — вселенная";
+        Assert.That(viewModel.IsStatusError, Is.True);
+        Assert.That(viewModel.HasLayout, Is.True);
+
+        viewModel.InputText = "КОТ — животное\nТОК — ток\nМИР — вселенная";
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.InputMatchesLayout, Is.False);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.IsStatusError, Is.False);
+        Assert.That(viewModel.Status, Is.EqualTo(generateStatus));
+        Assert.That(viewModel.Status, Does.Contain("Не удалось разместить"));
+    }
 }

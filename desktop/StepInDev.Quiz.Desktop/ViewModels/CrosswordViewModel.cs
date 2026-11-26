@@ -200,7 +200,9 @@ public partial class CrosswordViewModel : ViewModelBase
 
             var generated = CrosswordGenerator.Generate(parsed.Entries, _randomFactory());
             ApplyLayout(generated.Layout, generated.Unplaced);
-            SetStatus(FormatStatus(generated, parsed.Entries.Count), isError: false);
+            SetStatus(
+                FormatPlacementStatus(generated.Layout.PlacedCount, generated.Unplaced),
+                isError: false);
         }
         catch (Exception ex)
         {
@@ -301,6 +303,7 @@ public partial class CrosswordViewModel : ViewModelBase
         if (_layout.ContainsAnswers(parsed.Entries) && UnplacedMatchExtras(parsed.Entries))
         {
             InputMatchesLayout = false;
+            SetStatus(FormatPlacementStatus(_layout.PlacedCount, _unplaced), isError: false);
             return;
         }
 
@@ -373,13 +376,12 @@ public partial class CrosswordViewModel : ViewModelBase
         Preview.Clear();
     }
 
-    private static string FormatStatus(CrosswordGenerationResult generated, int totalWords)
+    private static string FormatPlacementStatus(int placed, IReadOnlyList<string> unplaced)
     {
-        var placed = generated.Layout.PlacedCount;
-        var status = $"Размещено {placed} из {totalWords} слов.";
-        if (generated.Unplaced.Count > 0)
+        var status = $"Размещено {placed} из {placed + unplaced.Count} слов.";
+        if (unplaced.Count > 0)
         {
-            status += " Не удалось разместить: " + string.Join(", ", generated.Unplaced) + ".";
+            status += " Не удалось разместить: " + string.Join(", ", unplaced) + ".";
         }
 
         return status;
