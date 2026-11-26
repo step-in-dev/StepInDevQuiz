@@ -80,7 +80,7 @@ export class StepindevCrosswordElement extends HTMLElement {
         return;
       }
 
-      this.#state = createCrosswordState(document, readStoredLetters(document.id));
+      this.#state = createCrosswordState(document, readStoredLetters(document));
       this.#render();
     } catch (error) {
       if (bootId !== this.#bootId) {

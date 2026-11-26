@@ -240,6 +240,24 @@ public sealed class CrosswordLayoutTests
     }
 
     [Test]
+    public void ContainsAnswers_AllowsExtraWords()
+    {
+        var layout = SampleLayouts.CatAndCurrent();
+
+        Assert.That(
+            layout.ContainsAnswers(
+            [
+                new CrosswordEntry("КОТ", "животное"),
+                new CrosswordEntry("ТОК", "электричество"),
+                new CrosswordEntry("МИР", "вселенная")
+            ]),
+            Is.True);
+        Assert.That(
+            layout.ContainsAnswers([new CrosswordEntry("КОТ", "животное")]),
+            Is.False);
+    }
+
+    [Test]
     public void WithClues_KeepsGeometryAndReplacesClues()
     {
         var layout = SampleLayouts.CatAndCurrent();

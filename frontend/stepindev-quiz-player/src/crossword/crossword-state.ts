@@ -45,6 +45,17 @@ export function lettersStorageKey(id: string): string {
   return `stepindev-crossword:${id}`;
 }
 
+export function layoutFingerprint(document: CrosswordDocument): string {
+  const encode = (placement: CrosswordPlacement, direction: string): string =>
+    `${direction}:${placement.number}:${placement.row}:${placement.column}:${placement.answer}`;
+
+  return [
+    `${document.rows}x${document.columns}`,
+    ...document.across.map((placement) => encode(placement, 'A')),
+    ...document.down.map((placement) => encode(placement, 'D')),
+  ].join('|');
+}
+
 export function normalizeTypedChar(raw: string): string | null {
   if (raw.length !== 1) {
     return null;
@@ -133,10 +144,10 @@ export function snapshotLetters(state: CrosswordPlayState): Record<string, strin
 }
 
 export function readStoredLetters(
-  id: string,
+  document: CrosswordDocument,
   storage: Storage = sessionStorage,
 ): Record<string, string> {
-  const raw = storage.getItem(lettersStorageKey(id));
+  const raw = storage.getItem(lettersStorageKey(document.id));
   if (!raw) {
     return {};
   }
@@ -147,8 +158,22 @@ export function readStoredLetters(
       return {};
     }
 
+    const record = parsed as Record<string, unknown>;
+    if (
+      typeof record.layout !== 'string' ||
+      record.letters == null ||
+      typeof record.letters !== 'object' ||
+      Array.isArray(record.letters)
+    ) {
+      return {};
+    }
+
+    if (record.layout !== layoutFingerprint(document)) {
+      return {};
+    }
+
     const stored: Record<string, string> = {};
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(record.letters as Record<string, unknown>)) {
       if (typeof value === 'string' && value.length === 1) {
         const normalized = normalizeTypedChar(value);
         if (normalized) {
@@ -164,7 +189,13 @@ export function readStoredLetters(
 }
 
 export function persistLetters(state: CrosswordPlayState, storage: Storage = sessionStorage): void {
-  storage.setItem(lettersStorageKey(state.document.id), JSON.stringify(snapshotLetters(state)));
+  storage.setItem(
+    lettersStorageKey(state.document.id),
+    JSON.stringify({
+      layout: layoutFingerprint(state.document),
+      letters: snapshotLetters(state),
+    }),
+  );
 }
 
 export function clearStoredLetters(id: string, storage: Storage = sessionStorage): void {

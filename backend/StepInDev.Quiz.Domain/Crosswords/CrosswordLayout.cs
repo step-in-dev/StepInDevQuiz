@@ -66,6 +66,18 @@ public sealed class CrosswordLayout
         return remaining.Count == 0;
     }
 
+    public bool ContainsAnswers(IReadOnlyList<CrosswordEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var answers = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            answers.Add(CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty));
+        }
+
+        return Placements.All(placement => answers.Contains(placement.Answer));
+    }
+
     public CrosswordLayout WithClues(IReadOnlyList<CrosswordEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);

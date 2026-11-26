@@ -158,9 +158,32 @@ describe('crossword state', () => {
     state = typeLetter(state, 'О');
     persistLetters(state);
 
-    const restored = createCrosswordState(cat, readStoredLetters(cat.id));
+    const restored = createCrosswordState(cat, readStoredLetters(cat));
     expect(restored.letters[0]).toEqual(['К', 'О', '']);
     expect(snapshotLetters(restored)).toEqual({ '0,0': 'К', '0,1': 'О' });
+  });
+
+  it('restores letters after a clue-only change and drops them when the grid changes', () => {
+    let state = createCrosswordState(cat);
+    state = typeLetter(state, 'К');
+    persistLetters(state);
+
+    const clueOnly: CrosswordDocument = {
+      ...cat,
+      across: [{ ...cat.across[0]!, clue: 'домашнее животное' }],
+    };
+    expect(createCrosswordState(clueOnly, readStoredLetters(clueOnly)).letters[0]![0]).toBe('К');
+
+    const rebuilt: CrosswordDocument = {
+      ...cat,
+      across: [{ number: 1, row: 0, column: 0, answer: 'ТОК', clue: 'электричество' }],
+    };
+    expect(createCrosswordState(rebuilt, readStoredLetters(rebuilt)).letters[0]![0]).toBe('');
+  });
+
+  it('ignores letters stored without a layout fingerprint', () => {
+    sessionStorage.setItem(lettersStorageKey(cat.id), JSON.stringify({ '0,0': 'К' }));
+    expect(readStoredLetters(cat)).toEqual({});
   });
 
   it('marks a word solved only when every letter matches', () => {

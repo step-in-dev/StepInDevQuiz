@@ -104,6 +104,27 @@ public sealed class CrosswordWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task EditCrossword_Cancel_DoesNotUpdate()
+    {
+        var details = CrosswordFixtures.Details("Информатика", layout: CrosswordFixtures.CatAndCurrent());
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(details);
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        workspace.AttachDetailsForTests(new CrosswordDetailsViewModel(host.Shell, workspace, details));
+        var node = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single();
+        workspace.SetSelectedNodes([node]);
+        workspace.ShowCrosswordWindowAsync = (_, _) => Task.FromResult<Guid?>(null);
+
+        await workspace.EditCrosswordCommand.ExecuteAsync(null);
+
+        Assert.That(host.CrosswordService.UpdateCallCount, Is.EqualTo(0));
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.Id, Is.EqualTo(details.Id));
+        Assert.That(workspace.SelectedDetails.Layout.Across[0].Clue, Is.EqualTo("животное"));
+    }
+
+    [Test]
     public async Task SwitchingSections_FlushesPendingTitleSave()
     {
         var crossword = CrosswordFixtures.Details("Старое");

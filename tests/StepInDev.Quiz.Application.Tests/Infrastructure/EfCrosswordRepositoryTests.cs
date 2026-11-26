@@ -124,6 +124,41 @@ public sealed class EfCrosswordRepositoryTests
     }
 
     [Test]
+    public async Task Update_PersistsClueOnlyChange()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid crosswordId;
+        string originalCode;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            crosswordId = await service.Create("Кот", folderId: null, SampleLayouts.Cat());
+            originalCode = (await service.GetById(crosswordId)).Code;
+            var patched = SampleLayouts.Cat().WithClues([new CrosswordEntry("КОТ", "домашнее животное")]);
+            await service.Update(crosswordId, "Кот", patched);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var details = await new CrosswordService(new EfCrosswordRepository(db), time).GetById(crosswordId);
+            Assert.That(details.Code, Is.EqualTo(originalCode));
+            Assert.That(details.Layout.Rows, Is.EqualTo(1));
+            Assert.That(details.Layout.Columns, Is.EqualTo(3));
+            Assert.That(details.Layout.GetCell(0, 0), Is.EqualTo('К'));
+            Assert.That(details.Layout.Across[0].Clue, Is.EqualTo("домашнее животное"));
+        }
+    }
+
+    [Test]
     public async Task DuplicateFolderName_MapsToInvalidCrosswordException()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

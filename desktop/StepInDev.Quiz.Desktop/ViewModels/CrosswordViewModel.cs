@@ -17,6 +17,7 @@ public partial class CrosswordViewModel : ViewModelBase
     private readonly MainViewModel? _shell;
     private readonly Guid? _folderId;
     private readonly Guid? _existingId;
+    private bool _suppressInputInvalidation;
 
     public CrosswordViewModel()
         : this(static () => Random.Shared)
@@ -49,10 +50,18 @@ public partial class CrosswordViewModel : ViewModelBase
             return;
         }
 
-        _existingId = existing.Id;
-        Title = existing.Title;
-        InputText = CrosswordInputParser.FormatLayout(existing.Layout);
-        ApplyLayout(existing.Layout, []);
+        _suppressInputInvalidation = true;
+        try
+        {
+            _existingId = existing.Id;
+            Title = existing.Title;
+            ApplyLayout(existing.Layout, []);
+            InputText = CrosswordInputParser.FormatLayout(existing.Layout);
+        }
+        finally
+        {
+            _suppressInputInvalidation = false;
+        }
     }
 
     public CrosswordViewModel(Func<Random> randomFactory)
@@ -101,6 +110,8 @@ public partial class CrosswordViewModel : ViewModelBase
     public partial bool InputMatchesLayout { get; set; }
 
     public ObservableCollection<CrosswordCellViewModel> Cells => Preview.Cells;
+
+    internal IReadOnlyList<string> Unplaced => _unplaced;
 
     public string LimitsHint { get; } =
         $"До {CrosswordLimits.MaxWords} слов, длина слова {CrosswordLimits.MinWordLength}–{CrosswordLimits.MaxWordLength} символов (буквы, цифры и дефис), описание до {CrosswordLimits.MaxClueLength} символов.";
@@ -178,7 +189,11 @@ public partial class CrosswordViewModel : ViewModelBase
             var parsed = CrosswordInputParser.Parse(InputText);
             if (parsed.Errors.Count > 0)
             {
-                ClearLayout();
+                if (_layout is not null)
+                {
+                    InputMatchesLayout = false;
+                }
+
                 SetStatus(string.Join(Environment.NewLine, parsed.Errors), isError: true);
                 return;
             }
@@ -260,7 +275,7 @@ public partial class CrosswordViewModel : ViewModelBase
 
     partial void OnInputTextChanged(string value)
     {
-        if (_layout is null)
+        if (_suppressInputInvalidation || _layout is null)
         {
             return;
         }
@@ -273,22 +288,50 @@ public partial class CrosswordViewModel : ViewModelBase
             return;
         }
 
-        if (!_layout.HasSameAnswers(parsed.Entries))
+        if (_layout.HasSameAnswers(parsed.Entries))
         {
-            ClearLayout();
-            SetStatus(WordsChangedStatus, isError: false);
+            _layout = _layout.WithClues(parsed.Entries);
+            _unplaced = [];
+            InputMatchesLayout = true;
+            Status = string.Empty;
+            IsStatusError = false;
             return;
         }
 
-        _layout = _layout.WithClues(parsed.Entries);
-        InputMatchesLayout = true;
-        Status = string.Empty;
-        IsStatusError = false;
+        if (_layout.ContainsAnswers(parsed.Entries) && UnplacedMatchExtras(parsed.Entries))
+        {
+            InputMatchesLayout = false;
+            return;
+        }
+
+        ClearLayout();
+        SetStatus(WordsChangedStatus, isError: false);
     }
 
     private bool CanSave() => HasLayout && InputMatchesLayout && _shell is not null;
 
     private bool CanExport() => HasLayout && InputMatchesLayout;
+
+    private bool UnplacedMatchExtras(IReadOnlyList<CrosswordEntry> entries)
+    {
+        if (_layout is null)
+        {
+            return false;
+        }
+
+        var extras = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            extras.Add(CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty));
+        }
+
+        foreach (var placement in _layout.Placements)
+        {
+            extras.Remove(placement.Answer);
+        }
+
+        return extras.SetEquals(_unplaced);
+    }
 
     private bool CanGenerateClues() => CrosswordInputParser.HasWordsWithoutClue(InputText);
 
@@ -317,7 +360,7 @@ public partial class CrosswordViewModel : ViewModelBase
         _layout = layout;
         _unplaced = unplaced;
         HasLayout = layout.Rows > 0 && layout.Columns > 0;
-        InputMatchesLayout = HasLayout;
+        InputMatchesLayout = HasLayout && unplaced.Count == 0;
         Preview.ApplyLayout(layout);
     }
 
