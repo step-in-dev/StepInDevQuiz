@@ -216,6 +216,59 @@ public sealed class CrosswordLayoutTests
     }
 
     [Test]
+    public void HasSameAnswers_IgnoresOrderAndNormalizes()
+    {
+        var layout = SampleLayouts.CatAndCurrent();
+
+        Assert.That(
+            layout.HasSameAnswers(
+            [
+                new CrosswordEntry("ток", "электричество"),
+                new CrosswordEntry("кот", "животное")
+            ]),
+            Is.True);
+        Assert.That(
+            layout.HasSameAnswers([new CrosswordEntry("КОТ", "животное")]),
+            Is.False);
+        Assert.That(
+            layout.HasSameAnswers(
+            [
+                new CrosswordEntry("КОТ", "животное"),
+                new CrosswordEntry("МИР", "вселенная")
+            ]),
+            Is.False);
+    }
+
+    [Test]
+    public void WithClues_KeepsGeometryAndReplacesClues()
+    {
+        var layout = SampleLayouts.CatAndCurrent();
+
+        var updated = layout.WithClues(
+        [
+            new CrosswordEntry("ТОК", "движение зарядов"),
+            new CrosswordEntry("КОТ", "домашнее животное")
+        ]);
+
+        Assert.That(updated.Rows, Is.EqualTo(layout.Rows));
+        Assert.That(updated.Columns, Is.EqualTo(layout.Columns));
+        Assert.That(updated.GetCell(0, 0), Is.EqualTo('К'));
+        Assert.That(updated.Across[0].Clue, Is.EqualTo("домашнее животное"));
+        Assert.That(updated.Down[0].Clue, Is.EqualTo("движение зарядов"));
+        Assert.That(updated.Across[0].Number, Is.EqualTo(1));
+        Assert.That(updated.Down[0].Number, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void WithClues_DifferentAnswers_Throws()
+    {
+        var ex = Assert.Throws<InvalidCrosswordException>(() =>
+            SampleLayouts.Cat().WithClues([new CrosswordEntry("ТОК", "электричество")]));
+
+        Assert.That(ex!.Message, Is.EqualTo("Список слов не совпадает с сеткой."));
+    }
+
+    [Test]
     public void FromPlacements_WordNotBounded_Throws()
     {
         var ex = Assert.Throws<InvalidCrosswordException>(() =>

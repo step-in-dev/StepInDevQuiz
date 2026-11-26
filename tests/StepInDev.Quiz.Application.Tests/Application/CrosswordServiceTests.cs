@@ -30,6 +30,36 @@ public sealed class CrosswordServiceTests
     }
 
     [Test]
+    public async Task Update_ReplacesLayoutAndTitle_KeepsCode()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var service = new CrosswordService(new FakeCrosswordRepository(), time);
+        var id = await service.Create("Старое", folderId: null, SampleLayouts.Cat());
+        var original = await service.GetById(id);
+
+        time.UtcNow = time.UtcNow.AddMinutes(10);
+        await service.Update(id, "  Новое  ", SampleLayouts.CatAndCurrent());
+        var details = await service.GetById(id);
+
+        Assert.That(details.Title, Is.EqualTo("Новое"));
+        Assert.That(details.Layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(details.Code, Is.EqualTo(original.Code));
+        Assert.That(details.UpdatedAt, Is.EqualTo(time.UtcNow));
+    }
+
+    [Test]
+    public void Update_UnknownId_Throws()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        var service = new CrosswordService(new FakeCrosswordRepository(), time);
+        var missing = Guid.NewGuid();
+
+        var ex = Assert.ThrowsAsync<CrosswordNotFoundException>(() =>
+            service.Update(missing, "Кот", SampleLayouts.Cat()));
+        Assert.That(ex!.CrosswordId, Is.EqualTo(missing));
+    }
+
+    [Test]
     public async Task Rename_UpdatesTitleAndTimestamp()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));

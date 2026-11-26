@@ -16,6 +16,16 @@ internal sealed class FakeCrosswordService : ICrosswordService
 
     public Guid? LastCreatedFolderId { get; private set; }
 
+    public int CreateCallCount { get; private set; }
+
+    public int UpdateCallCount { get; private set; }
+
+    public Guid? LastUpdatedId { get; private set; }
+
+    public string? LastUpdatedTitle { get; private set; }
+
+    public CrosswordLayout? LastUpdatedLayout { get; private set; }
+
     public int FailNextRenameCount { get; set; }
 
     public string RenameFailureMessage { get; set; } = "Ошибка сохранения";
@@ -42,6 +52,7 @@ internal sealed class FakeCrosswordService : ICrosswordService
     {
         cancellationToken.ThrowIfCancellationRequested();
         LastCreatedFolderId = folderId;
+        CreateCallCount++;
         var id = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;
         _items[id] = new CrosswordDetails(
@@ -70,6 +81,32 @@ internal sealed class FakeCrosswordService : ICrosswordService
         }
 
         return details;
+    }
+
+    public Task Update(
+        Guid id,
+        string title,
+        CrosswordLayout layout,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(layout);
+        if (!_items.TryGetValue(id, out var details))
+        {
+            throw new CrosswordNotFoundException(id);
+        }
+
+        UpdateCallCount++;
+        LastUpdatedId = id;
+        LastUpdatedTitle = title;
+        LastUpdatedLayout = layout;
+        _items[id] = details with
+        {
+            Title = title?.Trim() ?? string.Empty,
+            Layout = layout,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        return Task.CompletedTask;
     }
 
     public Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)

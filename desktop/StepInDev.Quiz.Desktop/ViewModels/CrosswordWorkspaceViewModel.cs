@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -38,24 +37,12 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     public bool IsSingleCrosswordSelected => IsSingleItemSelected;
 
-    internal Func<string, Task>? CopyTextAsync { get; set; }
+    internal Func<Guid?, CrosswordDetails?, Task<Guid?>>? ShowCrosswordWindowAsync { get; set; }
 
     internal void AttachDetailsForTests(CrosswordDetailsViewModel details)
     {
         ArgumentNullException.ThrowIfNull(details);
         SelectedDetails = details;
-    }
-
-    public static string FormatWordsAndClues(CrosswordLayout layout)
-    {
-        ArgumentNullException.ThrowIfNull(layout);
-
-        return string.Join(
-            Environment.NewLine,
-            layout.Across
-                .OrderBy(placement => placement.Number)
-                .Concat(layout.Down.OrderBy(placement => placement.Number))
-                .Select(placement => $"{placement.Answer} — {placement.Clue}"));
     }
 
     public override async Task EnsureCurrentSavedAsync()
@@ -111,7 +98,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         OnPropertyChanged(nameof(IsSingleCrosswordSelected));
         ExportPackageCommand.NotifyCanExecuteChanged();
         ExportDocxCommand.NotifyCanExecuteChanged();
-        CopyWordsCommand.NotifyCanExecuteChanged();
+        EditCrosswordCommand.NotifyCanExecuteChanged();
     }
 
     private async Task OpenCrosswordAsync(Guid crosswordId)
@@ -132,7 +119,7 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         {
             await EnsureCurrentSavedAsync();
             var folderId = ResolveTargetFolderId();
-            var id = await Shell.ShowCrosswordGeneratorAsync(folderId);
+            var id = await OpenCrosswordWindowAsync(folderId, existing: null);
             if (id is not Guid crosswordId)
             {
                 return;
@@ -244,8 +231,8 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanCopyWords))]
-    private async Task CopyWordsAsync()
+    [RelayCommand(CanExecute = nameof(CanEditCrossword))]
+    private async Task EditCrosswordAsync()
     {
         try
         {
@@ -256,13 +243,15 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var layout = SelectedDetails?.Id == crossword.Id
-                ? SelectedDetails.Layout
-                : (await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crossword.Id))).Layout;
-            var text = FormatWordsAndClues(layout);
-            var copy = CopyTextAsync ?? ShellDialogs.CopyTextToClipboardAsync;
-            await copy(text);
-            NotifySuccess("Слова и описания скопированы.");
+            var details = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crossword.Id));
+            var id = await OpenCrosswordWindowAsync(details.FolderId, details);
+            if (id is not Guid crosswordId)
+            {
+                return;
+            }
+
+            await RebuildTreeAsync(selectItemId: crosswordId, expandSelectedParent: true);
+            await OpenCrosswordAsync(crosswordId);
         }
         catch (Exception ex)
         {
@@ -278,7 +267,12 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private bool CanExportDocx() => GetSingleSelectedCrossword() is not null;
 
-    private bool CanCopyWords() => GetSingleSelectedCrossword() is not null;
+    private bool CanEditCrossword() => GetSingleSelectedCrossword() is not null;
+
+    private Task<Guid?> OpenCrosswordWindowAsync(Guid? folderId, CrosswordDetails? existing) =>
+        ShowCrosswordWindowAsync is not null
+            ? ShowCrosswordWindowAsync(folderId, existing)
+            : Shell.ShowCrosswordGeneratorAsync(folderId, existing);
 
     private CrosswordNodeViewModel? GetSingleSelectedCrossword() =>
         GetSingleSelectedItem() as CrosswordNodeViewModel;

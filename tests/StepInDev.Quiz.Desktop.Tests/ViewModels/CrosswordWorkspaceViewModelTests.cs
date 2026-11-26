@@ -74,35 +74,33 @@ public sealed class CrosswordWorkspaceViewModelTests
     }
 
     [Test]
-    public void FormatWordsAndClues_WritesAcrossThenDown()
-    {
-        var text = CrosswordWorkspaceViewModel.FormatWordsAndClues(CrosswordFixtures.CatAndCurrent());
-
-        Assert.That(text, Is.EqualTo("КОТ — животное" + Environment.NewLine + "ТОК — электричество"));
-    }
-
-    [Test]
-    public async Task CopyWords_UsesLayoutText()
+    public async Task EditCrossword_UpdatesExistingAndReloadsDetails()
     {
         var details = CrosswordFixtures.Details("Информатика", layout: CrosswordFixtures.CatAndCurrent());
         using var host = new EditorTestHost();
         host.CrosswordService.Seed(details);
         var workspace = host.Shell.CrosswordWorkspace;
         await workspace.LoadAsync();
-        workspace.AttachDetailsForTests(new CrosswordDetailsViewModel(host.Shell, workspace, details));
         var node = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single();
         workspace.SetSelectedNodes([node]);
 
-        string? copied = null;
-        workspace.CopyTextAsync = text =>
+        workspace.ShowCrosswordWindowAsync = async (_, existing) =>
         {
-            copied = text;
-            return Task.CompletedTask;
+            Assert.That(existing!.Id, Is.EqualTo(details.Id));
+            var editor = new CrosswordViewModel(host.Shell, existing.FolderId, () => new Random(1), existing);
+            editor.InputText = editor.InputText.Replace("животное", "домашнее животное", StringComparison.Ordinal);
+            await editor.SaveCommand.ExecuteAsync(null);
+            return editor.SavedId;
         };
 
-        await workspace.CopyWordsCommand.ExecuteAsync(null);
+        await workspace.EditCrosswordCommand.ExecuteAsync(null);
 
-        Assert.That(copied, Is.EqualTo(CrosswordWorkspaceViewModel.FormatWordsAndClues(details.Layout)));
+        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(0));
+        Assert.That(host.CrosswordService.UpdateCallCount, Is.EqualTo(1));
+        Assert.That(host.CrosswordService.LastUpdatedId, Is.EqualTo(details.Id));
+        Assert.That(workspace.SelectedDetails, Is.Not.Null);
+        Assert.That(workspace.SelectedDetails!.Id, Is.EqualTo(details.Id));
+        Assert.That(workspace.SelectedDetails.Layout.Across[0].Clue, Is.EqualTo("домашнее животное"));
     }
 
     [Test]

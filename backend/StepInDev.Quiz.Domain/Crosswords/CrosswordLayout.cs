@@ -45,6 +45,48 @@ public sealed class CrosswordLayout
 
     public int PlacedCount => Across.Count + Down.Count;
 
+    public bool HasSameAnswers(IReadOnlyList<CrosswordEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (entries.Count != PlacedCount)
+        {
+            return false;
+        }
+
+        var remaining = new HashSet<string>(Placements.Select(placement => placement.Answer), StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            var answer = CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty);
+            if (!remaining.Remove(answer))
+            {
+                return false;
+            }
+        }
+
+        return remaining.Count == 0;
+    }
+
+    public CrosswordLayout WithClues(IReadOnlyList<CrosswordEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (!HasSameAnswers(entries))
+        {
+            throw new InvalidCrosswordException("Список слов не совпадает с сеткой.");
+        }
+
+        var clues = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in entries)
+        {
+            var answer = CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty);
+            clues[answer] = CrosswordText.NormalizeClue(entry.Clue ?? string.Empty);
+        }
+
+        var placements = Placements
+            .Select(placement => placement with { Clue = clues[placement.Answer] })
+            .ToList();
+        return FromPlacements(Rows, Columns, placements);
+    }
+
     public char? GetCell(int row, int column)
     {
         if (row < 0 || row >= Rows || column < 0 || column >= Columns)

@@ -23,7 +23,7 @@ public sealed class CrosswordViewModelTests
 
         Assert.That(viewModel.HasLayout, Is.False);
         Assert.That(viewModel.Cells, Is.Empty);
-        Assert.That(viewModel.Status, Is.Empty);
+        Assert.That(viewModel.Status, Is.EqualTo(CrosswordViewModel.WordsChangedStatus));
         Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.False);
     }
 

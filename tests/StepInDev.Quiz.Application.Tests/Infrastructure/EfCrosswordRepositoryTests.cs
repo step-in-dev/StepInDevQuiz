@@ -89,6 +89,41 @@ public sealed class EfCrosswordRepositoryTests
     }
 
     [Test]
+    public async Task Update_PersistsTitleAndLayout_KeepsCode()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid crosswordId;
+        string originalCode;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            crosswordId = await service.Create("Старое", folderId: null, SampleLayouts.Cat());
+            originalCode = (await service.GetById(crosswordId)).Code;
+            time.UtcNow = time.UtcNow.AddMinutes(5);
+            await service.Update(crosswordId, "Новое", SampleLayouts.CatAndCurrent());
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var details = await new CrosswordService(new EfCrosswordRepository(db), time).GetById(crosswordId);
+            Assert.That(details.Title, Is.EqualTo("Новое"));
+            Assert.That(details.Code, Is.EqualTo(originalCode));
+            Assert.That(details.Layout.PlacedCount, Is.EqualTo(2));
+            Assert.That(details.Layout.GetCell(2, 2), Is.EqualTo('К'));
+            Assert.That(details.Layout.Down[0].Clue, Is.EqualTo("электричество"));
+        }
+    }
+
+    [Test]
     public async Task DuplicateFolderName_MapsToInvalidCrosswordException()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

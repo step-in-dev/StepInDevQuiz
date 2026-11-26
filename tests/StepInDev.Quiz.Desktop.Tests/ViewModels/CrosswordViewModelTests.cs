@@ -34,7 +34,7 @@ public sealed class CrosswordViewModelTests
     }
 
     [Test]
-    public void Status_HiddenUntilGenerateThenClearedOnEdit()
+    public void Status_AddingWord_AsksToGenerate()
     {
         var viewModel = new CrosswordViewModel(() => new Random(42))
         {
@@ -51,8 +51,9 @@ public sealed class CrosswordViewModelTests
 
         viewModel.InputText += "\nМИР — планета";
 
-        Assert.That(viewModel.HasStatus, Is.False);
-        Assert.That(viewModel.Status, Is.Empty);
+        Assert.That(viewModel.HasLayout, Is.False);
+        Assert.That(viewModel.Status, Is.EqualTo(CrosswordViewModel.WordsChangedStatus));
+        Assert.That(viewModel.IsStatusError, Is.False);
     }
 
     [Test]
@@ -208,5 +209,153 @@ public sealed class CrosswordViewModelTests
         var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(1));
 
         Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
+    public void ClueOnlyEdit_KeepsLayoutAndSave()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            InputText = "КОТ — животное\nТОК — электричество"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        var cells = viewModel.Cells.Select(cell => cell.LetterText).ToList();
+
+        viewModel.InputText = "КОТ — домашнее животное\nТОК — электричество";
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+        Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.True);
+        Assert.That(viewModel.IsStatusError, Is.False);
+        Assert.That(viewModel.Status, Is.Empty);
+        Assert.That(viewModel.Cells.Select(cell => cell.LetterText).ToList(), Is.EqualTo(cells));
+    }
+
+    [Test]
+    public void ReorderingWords_KeepsLayout()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            InputText = "КОТ — животное\nТОК — электричество"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+
+        viewModel.InputText = "ТОК — электричество\nКОТ — животное";
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public void AddingWord_ClearsLayoutAndDisablesSave()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            InputText = "КОТ — животное"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+
+        viewModel.InputText += "\nТОК — электричество";
+
+        Assert.That(viewModel.HasLayout, Is.False);
+        Assert.That(viewModel.InputMatchesLayout, Is.False);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.Status, Is.EqualTo(CrosswordViewModel.WordsChangedStatus));
+    }
+
+    [Test]
+    public void ParseError_KeepsPreviewAndDisablesSave()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            InputText = "КОТ — животное"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.Cells, Is.Not.Empty);
+
+        viewModel.InputText = "КОТ животное";
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.Cells, Is.Not.Empty);
+        Assert.That(viewModel.InputMatchesLayout, Is.False);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.IsStatusError, Is.True);
+        Assert.That(viewModel.Status, Does.Contain("нет описания"));
+    }
+
+    [Test]
+    public async Task Save_ExistingCrossword_UpdatesInsteadOfCreate()
+    {
+        var details = CrosswordFixtures.Details("Информатика", layout: CrosswordFixtures.CatAndCurrent());
+        using var host = new EditorTestHost();
+        host.CrosswordService.Seed(details);
+        var closed = false;
+        var viewModel = new CrosswordViewModel(host.Shell, details.FolderId, () => new Random(1), details)
+        {
+            CloseRequested = () => closed = true
+        };
+
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+
+        viewModel.InputText = viewModel.InputText.Replace("животное", "домашнее животное", StringComparison.Ordinal);
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(0));
+        Assert.That(host.CrosswordService.UpdateCallCount, Is.EqualTo(1));
+        Assert.That(host.CrosswordService.LastUpdatedId, Is.EqualTo(details.Id));
+        Assert.That(host.CrosswordService.LastUpdatedTitle, Is.EqualTo("Информатика"));
+        Assert.That(host.CrosswordService.LastUpdatedLayout!.Across[0].Clue, Is.EqualTo("домашнее животное"));
+        Assert.That(viewModel.SavedId, Is.EqualTo(details.Id));
+        Assert.That(closed, Is.True);
+    }
+
+    [Test]
+    public async Task GenerateClues_WithExistingGrid_DoesNotRebuild()
+    {
+        var factoryCalls = 0;
+        var viewModel = new CrosswordViewModel(() =>
+        {
+            factoryCalls++;
+            return new Random(42);
+        })
+        {
+            Title = "Кроссворд",
+            InputText = "кот — животное\nток — электричество",
+            ShowGenerateCluesDialogAsync = (words, _) =>
+            {
+                Assert.That(words, Has.Count.EqualTo(1));
+                Assert.That(words[0], Is.EqualTo("ТОК"));
+                return Task.FromResult<GeneratedCrosswordWords?>(
+                    new GeneratedCrosswordWords(string.Empty, [new CrosswordEntry("ТОК", "движение зарядов")]));
+            }
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(factoryCalls, Is.EqualTo(1));
+
+        viewModel.InputText = "кот — животное\nток";
+        await viewModel.GenerateCluesCommand.ExecuteAsync(null);
+
+        Assert.That(factoryCalls, Is.EqualTo(1));
+        Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.InputText, Does.Contain("ТОК — движение зарядов"));
     }
 }

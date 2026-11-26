@@ -293,7 +293,9 @@ public partial class MainViewModel : ViewModelBase
             ? CrosswordWorkspace.EnsureCurrentSavedAsync()
             : QuizWorkspace.EnsureCurrentSavedAsync();
 
-    public async Task<Guid?> ShowCrosswordGeneratorAsync(Guid? folderId)
+    public async Task<Guid?> ShowCrosswordGeneratorAsync(
+        Guid? folderId,
+        CrosswordDetails? existing = null)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -301,7 +303,7 @@ public partial class MainViewModel : ViewModelBase
             return null;
         }
 
-        var viewModel = new CrosswordViewModel(this, folderId);
+        var viewModel = new CrosswordViewModel(this, folderId, existing);
         var window = new CrosswordWindow
         {
             DataContext = viewModel

@@ -48,6 +48,19 @@ public sealed class Crossword
         };
     }
 
+    public void Update(string title, CrosswordLayout layout, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (layout.PlacedCount == 0)
+        {
+            throw new InvalidCrosswordException("Нужно хотя бы одно слово.");
+        }
+
+        Title = NormalizeTitle(title);
+        Layout = layout;
+        UpdatedAt = now;
+    }
+
     public void Rename(string title, DateTimeOffset now)
     {
         Title = NormalizeTitle(title);

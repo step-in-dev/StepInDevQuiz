@@ -168,6 +168,17 @@ public static class CrosswordInputParser
         return string.Join(Environment.NewLine, entries.Select(FormatEntry));
     }
 
+    public static string FormatLayout(CrosswordLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        return FormatEntries(
+            layout.Across
+                .OrderBy(placement => placement.Number)
+                .Concat(layout.Down.OrderBy(placement => placement.Number))
+                .Select(placement => new CrosswordEntry(placement.Answer, placement.Clue))
+                .ToList());
+    }
+
     public static string FormatEntry(CrosswordEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

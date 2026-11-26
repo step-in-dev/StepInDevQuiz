@@ -35,6 +35,20 @@ public sealed class CrosswordService : ICrosswordService
         return crossword.Id;
     }
 
+    public async Task Update(
+        Guid id,
+        string title,
+        CrosswordLayout layout,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        var crossword = await _repository.GetById(id, cancellationToken)
+            ?? throw new CrosswordNotFoundException(id);
+
+        crossword.Update(title, layout, _timeProvider.GetUtcNow());
+        await _repository.SaveChanges(cancellationToken);
+    }
+
     public async Task<CrosswordDetails> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         var crossword = await _repository.GetById(id, cancellationToken)

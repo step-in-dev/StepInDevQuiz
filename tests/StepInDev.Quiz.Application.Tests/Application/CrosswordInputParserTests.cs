@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -401,6 +402,14 @@ public sealed class CrosswordInputParserTests
 
         Assert.That(parsed.Errors, Is.Not.Empty);
         Assert.That(parsed.Errors, Does.Contain("Строка 2: нет описания — используйте формат «слово — описание»."));
+    }
+
+    [Test]
+    public void FormatLayout_WritesAcrossThenDown()
+    {
+        var text = CrosswordInputParser.FormatLayout(SampleLayouts.CatAndCurrent());
+
+        Assert.That(text, Is.EqualTo("КОТ — животное" + Environment.NewLine + "ТОК — электричество"));
     }
 
     [Test]

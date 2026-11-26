@@ -10,6 +10,12 @@ public interface ICrosswordService
         CrosswordLayout layout,
         CancellationToken cancellationToken = default);
 
+    Task Update(
+        Guid id,
+        string title,
+        CrosswordLayout layout,
+        CancellationToken cancellationToken = default);
+
     Task<CrosswordDetails> GetById(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CrosswordLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default);

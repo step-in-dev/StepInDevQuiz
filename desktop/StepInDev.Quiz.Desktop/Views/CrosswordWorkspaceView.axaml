@@ -56,8 +56,8 @@
                         <MenuItem Header="Экспорт в Word…"
                                   Command="{Binding ExportDocxCommand}"
                                   IsVisible="{Binding IsSingleCrosswordSelected}" />
-                        <MenuItem Header="Копировать слова и описания"
-                                  Command="{Binding CopyWordsCommand}"
+                        <MenuItem Header="Изменить…"
+                                  Command="{Binding EditCrosswordCommand}"
                                   IsVisible="{Binding IsSingleCrosswordSelected}" />
                         <MenuItem Header="Удалить…"
                                   Command="{Binding DeleteSelectedCommand}" />

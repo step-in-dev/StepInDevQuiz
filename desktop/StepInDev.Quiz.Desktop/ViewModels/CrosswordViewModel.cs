@@ -9,29 +9,50 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class CrosswordViewModel : ViewModelBase
 {
+    internal const string WordsChangedStatus = "Список слов изменился — нажмите «Сгенерировать».";
+
     private CrosswordLayout? _layout;
     private IReadOnlyList<string> _unplaced = [];
     private readonly Func<Random> _randomFactory;
     private readonly MainViewModel? _shell;
     private readonly Guid? _folderId;
+    private readonly Guid? _existingId;
 
     public CrosswordViewModel()
         : this(static () => Random.Shared)
     {
     }
 
-    public CrosswordViewModel(MainViewModel shell, Guid? folderId = null)
-        : this(shell, folderId, static () => Random.Shared)
+    public CrosswordViewModel(MainViewModel shell, Guid? folderId = null, CrosswordDetails? existing = null)
+        : this(shell, folderId, static () => Random.Shared, existing)
     {
     }
 
     public CrosswordViewModel(MainViewModel shell, Guid? folderId, Func<Random> randomFactory)
+        : this(shell, folderId, randomFactory, existing: null)
+    {
+    }
+
+    public CrosswordViewModel(
+        MainViewModel shell,
+        Guid? folderId,
+        Func<Random> randomFactory,
+        CrosswordDetails? existing)
         : this(randomFactory)
     {
         ArgumentNullException.ThrowIfNull(shell);
         _shell = shell;
         _folderId = folderId;
         PickSaveDocxPathAsync = ShellDialogs.PickSaveDocxPathAsync;
+        if (existing is null)
+        {
+            return;
+        }
+
+        _existingId = existing.Id;
+        Title = existing.Title;
+        InputText = CrosswordInputParser.FormatLayout(existing.Layout);
+        ApplyLayout(existing.Layout, []);
     }
 
     public CrosswordViewModel(Func<Random> randomFactory)
@@ -73,6 +94,11 @@ public partial class CrosswordViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(ExportDocxCommand))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial bool HasLayout { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ExportDocxCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool InputMatchesLayout { get; set; }
 
     public ObservableCollection<CrosswordCellViewModel> Cells => Preview.Cells;
 
@@ -171,16 +197,26 @@ public partial class CrosswordViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
-        if (_layout is null || _shell is null)
+        if (_layout is not { } layout || _shell is null)
         {
             return;
         }
 
         try
         {
-            var id = await _shell.Services.For<ICrosswordService>().UseAsync(service =>
-                service.Create(Title, _folderId, _layout));
-            SavedId = id;
+            if (_existingId is Guid existingId)
+            {
+                await _shell.Services.For<ICrosswordService>().UseAsync(service =>
+                    service.Update(existingId, Title, layout));
+                SavedId = existingId;
+            }
+            else
+            {
+                var id = await _shell.Services.For<ICrosswordService>().UseAsync(service =>
+                    service.Create(Title, _folderId, layout));
+                SavedId = id;
+            }
+
             CloseRequested?.Invoke();
         }
         catch (Exception ex)
@@ -189,7 +225,7 @@ public partial class CrosswordViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand(CanExecute = nameof(HasLayout))]
+    [RelayCommand(CanExecute = nameof(CanExport))]
     private async Task ExportDocxAsync()
     {
         if (_layout is null)
@@ -229,12 +265,30 @@ public partial class CrosswordViewModel : ViewModelBase
             return;
         }
 
-        ClearLayout();
+        var parsed = CrosswordInputParser.Parse(value);
+        if (parsed.Errors.Count > 0)
+        {
+            InputMatchesLayout = false;
+            SetStatus(string.Join(Environment.NewLine, parsed.Errors), isError: true);
+            return;
+        }
+
+        if (!_layout.HasSameAnswers(parsed.Entries))
+        {
+            ClearLayout();
+            SetStatus(WordsChangedStatus, isError: false);
+            return;
+        }
+
+        _layout = _layout.WithClues(parsed.Entries);
+        InputMatchesLayout = true;
         Status = string.Empty;
         IsStatusError = false;
     }
 
-    private bool CanSave() => HasLayout && _shell is not null;
+    private bool CanSave() => HasLayout && InputMatchesLayout && _shell is not null;
+
+    private bool CanExport() => HasLayout && InputMatchesLayout;
 
     private bool CanGenerateClues() => CrosswordInputParser.HasWordsWithoutClue(InputText);
 
@@ -252,7 +306,10 @@ public partial class CrosswordViewModel : ViewModelBase
     private void ApplyGeneratedClues(IReadOnlyList<CrosswordEntry> clues)
     {
         InputText = CrosswordInputParser.MergeGeneratedClues(InputText, clues);
-        Generate();
+        if (!HasLayout)
+        {
+            Generate();
+        }
     }
 
     private void ApplyLayout(CrosswordLayout layout, IReadOnlyList<string> unplaced)
@@ -260,6 +317,7 @@ public partial class CrosswordViewModel : ViewModelBase
         _layout = layout;
         _unplaced = unplaced;
         HasLayout = layout.Rows > 0 && layout.Columns > 0;
+        InputMatchesLayout = HasLayout;
         Preview.ApplyLayout(layout);
     }
 
@@ -268,6 +326,7 @@ public partial class CrosswordViewModel : ViewModelBase
         _layout = null;
         _unplaced = [];
         HasLayout = false;
+        InputMatchesLayout = false;
         Preview.Clear();
     }
 
