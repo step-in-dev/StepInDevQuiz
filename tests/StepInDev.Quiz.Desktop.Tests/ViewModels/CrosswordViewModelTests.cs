@@ -54,6 +54,44 @@ public sealed class CrosswordViewModelTests
         Assert.That(viewModel.HasLayout, Is.False);
         Assert.That(viewModel.Status, Is.EqualTo(CrosswordViewModel.WordsChangedStatus));
         Assert.That(viewModel.IsStatusError, Is.False);
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public void GenerateCommand_DisabledWhenEmpty_HasNoStatusError()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42));
+
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.HasStatus, Is.False);
+        Assert.That(viewModel.IsStatusError, Is.False);
+    }
+
+    [Test]
+    public void GenerateCommand_DisabledOnParseError_ShowsStatusWithoutLayout()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42))
+        {
+            InputText = "КОТ животное"
+        };
+
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.IsStatusError, Is.True);
+        Assert.That(viewModel.Status, Does.Contain("нет описания"));
+        Assert.That(viewModel.HasLayout, Is.False);
+    }
+
+    [Test]
+    public void GenerateCommand_EnabledForValidInput()
+    {
+        var viewModel = new CrosswordViewModel(() => new Random(42))
+        {
+            InputText = "КОТ — животное"
+        };
+
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.True);
+        Assert.That(viewModel.HasStatus, Is.False);
+        Assert.That(viewModel.IsStatusError, Is.False);
     }
 
     [Test]
@@ -84,11 +122,13 @@ public sealed class CrosswordViewModelTests
             }
         };
 
+        Assert.That(viewModel.GenerateCluesCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.IsStatusError, Is.True);
+        Assert.That(viewModel.Status, Does.Contain("нет описания"));
+
         await viewModel.GenerateCluesCommand.ExecuteAsync(null);
 
         Assert.That(opened, Is.EqualTo(0));
-        Assert.That(viewModel.IsStatusError, Is.True);
-        Assert.That(viewModel.Status, Does.Contain("одним словом без пробелов"));
         Assert.That(viewModel.InputText, Is.EqualTo("белый кот"));
     }
 
@@ -334,6 +374,7 @@ public sealed class CrosswordViewModelTests
         Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.False);
         Assert.That(viewModel.IsStatusError, Is.True);
         Assert.That(viewModel.Status, Does.Contain("нет описания"));
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
     }
 
     [Test]
@@ -350,6 +391,7 @@ public sealed class CrosswordViewModelTests
         var cells = viewModel.Cells.Select(cell => cell.LetterText).ToList();
 
         viewModel.InputText = "КОТ животное";
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
         viewModel.GenerateCommand.Execute(null);
 
         Assert.That(viewModel.HasLayout, Is.True);

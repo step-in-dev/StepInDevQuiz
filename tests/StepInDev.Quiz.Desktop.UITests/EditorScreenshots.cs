@@ -1312,7 +1312,7 @@ public sealed class EditorScreenshots
                 Environment.NewLine,
                 Enumerable.Range(1, 20).Select(i => $"строка{i}"))
         };
-        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
 
         var window = new CrosswordWindow
         {
@@ -1347,6 +1347,7 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.TitleBox));
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-placeholder"));
     }
 
@@ -1375,6 +1376,7 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.HasStatus, Is.False);
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-empty-status"));
     }
 

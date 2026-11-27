@@ -87,6 +87,7 @@ public partial class CrosswordViewModel : ViewModelBase
     public partial string Title { get; set; } = "Кроссворд";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCluesCommand))]
     public partial string InputText { get; set; } = string.Empty;
 
@@ -181,7 +182,7 @@ public partial class CrosswordViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanGenerate))]
     private void Generate()
     {
         try
@@ -277,7 +278,7 @@ public partial class CrosswordViewModel : ViewModelBase
 
     partial void OnInputTextChanged(string value)
     {
-        if (_suppressInputInvalidation || _layout is null)
+        if (_suppressInputInvalidation)
         {
             return;
         }
@@ -285,8 +286,30 @@ public partial class CrosswordViewModel : ViewModelBase
         var parsed = CrosswordInputParser.Parse(value);
         if (parsed.Errors.Count > 0)
         {
-            InputMatchesLayout = false;
+            if (_layout is not null)
+            {
+                InputMatchesLayout = false;
+            }
+
+            if (_layout is null && string.IsNullOrWhiteSpace(value))
+            {
+                Status = string.Empty;
+                IsStatusError = false;
+                return;
+            }
+
             SetStatus(string.Join(Environment.NewLine, parsed.Errors), isError: true);
+            return;
+        }
+
+        if (_layout is null)
+        {
+            if (IsStatusError)
+            {
+                Status = string.Empty;
+                IsStatusError = false;
+            }
+
             return;
         }
 
@@ -336,7 +359,13 @@ public partial class CrosswordViewModel : ViewModelBase
         return extras.SetEquals(_unplaced);
     }
 
-    private bool CanGenerateClues() => CrosswordInputParser.HasWordsWithoutClue(InputText);
+    private bool CanGenerate() => CrosswordInputParser.Parse(InputText).Errors.Count == 0;
+
+    private bool CanGenerateClues()
+    {
+        var inspection = CrosswordInputParser.InspectForClueFill(InputText);
+        return inspection.Errors.Count == 0 && inspection.WordsNeedingClue.Count > 0;
+    }
 
     private void ApplyGeneratedWords(GeneratedCrosswordWords generated)
     {
