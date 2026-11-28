@@ -7,6 +7,8 @@ public sealed class CrosswordLayoutTests
 {
     private static readonly string[] ExpectedHedgehog = ["ЕЖИК"];
 
+    private static readonly string[] MessyEntryOrder = [null!, "", "  ", "ТОК", "ток", "КОТ"];
+
     [Test]
     public void FromPlacements_SingleAcrossWord_FillsCells()
     {
@@ -294,6 +296,14 @@ public sealed class CrosswordLayoutTests
     public void FromPlacements_PartialEntryOrder_AppendsAcrossThenDown()
     {
         var layout = SampleLayouts.CatAndCurrent(["ТОК", "МИР"]);
+
+        Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+    }
+
+    [Test]
+    public void FromPlacements_SkipsNullEmptyAndDuplicateEntryOrderItems()
+    {
+        var layout = SampleLayouts.CatAndCurrent(MessyEntryOrder);
 
         Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
     }

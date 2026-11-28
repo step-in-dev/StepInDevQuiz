@@ -177,14 +177,18 @@ public static class CrosswordInputParser
             byAnswer[placement.Answer] = placement;
         }
 
-        return FormatEntries(
-            layout.EntryOrder
-                .Select(answer =>
-                {
-                    var placement = byAnswer[answer];
-                    return new CrosswordEntry(placement.Answer, placement.Clue);
-                })
-                .ToList());
+        var entries = new List<CrosswordEntry>(layout.EntryOrder.Count);
+        foreach (var answer in layout.EntryOrder)
+        {
+            if (!byAnswer.TryGetValue(answer, out var placement))
+            {
+                continue;
+            }
+
+            entries.Add(new CrosswordEntry(placement.Answer, placement.Clue));
+        }
+
+        return FormatEntries(entries);
     }
 
     public static string FormatEntry(CrosswordEntry entry)
