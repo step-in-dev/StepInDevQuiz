@@ -269,8 +269,35 @@ public sealed class CrosswordGeneratorTests
             "ЛОТ", "СОТ", "ТАК", "КАТ", "АКТ", "ТОКАТ",
             "СКОТ", "МОСТ", "СОМ", "МАК", "КОМ", "ТОМ");
 
-        AssertInvariantsAcrossSeeds(itWords, seedCount: 25);
-        AssertInvariantsAcrossSeeds(denseWords, seedCount: 25);
+        AssertInvariantsAcrossSeeds(itWords, seedCount: 25, requireCycle: false);
+        AssertInvariantsAcrossSeeds(denseWords, seedCount: 25, requireCycle: true);
+    }
+
+    [Test]
+    public void Generate_DenseWordList_FindsMultipleExtraCrossings()
+    {
+        var entries = Words(
+            "КОТ", "ТОК", "ОКО", "КТО", "КОД", "ДОК",
+            "ОСА", "СОК", "КОСА", "ТОСТ", "СТОЛ", "ЛОСК",
+            "СЛОТ", "ТОЛК", "КЛАСС", "СКАЛА", "ЛАК", "КОЛ",
+            "ЛОТ", "СОТ", "ТАК", "КАТ", "АКТ", "ТОКАТ",
+            "СКОТ", "МОСТ", "СОМ", "МАК", "КОМ", "ТОМ");
+
+        var extras = new int[20];
+        for (var seed = 0; seed < extras.Length; seed++)
+        {
+            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var layout = generated.Layout;
+            Assert.That(layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
+            Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
+            var extra = CountCrossings(layout) - (layout.PlacedCount - 1);
+            extras[seed] = extra;
+            Assert.That(extra, Is.GreaterThan(0), $"seed {seed} should form at least one cycle");
+            AssertConnected(layout);
+            AssertNoSideBySideAdjacency(layout);
+        }
+
+        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(2.0));
     }
 
     private static CrosswordEntry[] Words(params string[] answers)
@@ -284,7 +311,10 @@ public sealed class CrosswordGeneratorTests
         return entries;
     }
 
-    private static void AssertInvariantsAcrossSeeds(IReadOnlyList<CrosswordEntry> entries, int seedCount)
+    private static void AssertInvariantsAcrossSeeds(
+        IReadOnlyList<CrosswordEntry> entries,
+        int seedCount,
+        bool requireCycle)
     {
         for (var seed = 0; seed < seedCount; seed++)
         {
@@ -299,6 +329,14 @@ public sealed class CrosswordGeneratorTests
             foreach (var placement in layout.Placements)
             {
                 AssertWordOnGrid(layout, placement);
+            }
+
+            if (requireCycle && layout.PlacedCount >= 4)
+            {
+                Assert.That(
+                    CountCrossings(layout),
+                    Is.GreaterThan(layout.PlacedCount - 1),
+                    $"seed {seed} should form at least one cycle");
             }
         }
     }
