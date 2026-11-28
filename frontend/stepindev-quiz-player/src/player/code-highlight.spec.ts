@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type CodeLanguage,
+  type CodeToken,
   resolveCodeLanguage,
   tokenizeCode,
   tokenizeCodeByLine,
@@ -73,6 +74,18 @@ describe('tokenizeCode python', () => {
   it('does not highlight keywords inside identifiers or numeric prefixes', () => {
     expect(marked('format endif 123end', 'python')).toEqual([]);
   });
+
+  it('keeps indentation and operators as text tokens', () => {
+    expect(tokens('for i in range(2):\n    pass  # done', 'python')).toEqual([
+      ['keyword', 'for'],
+      ['text', ' i '],
+      ['keyword', 'in'],
+      ['text', ' range(2):\n    '],
+      ['keyword', 'pass'],
+      ['text', '  '],
+      ['comment', '# done'],
+    ]);
+  });
 });
 
 describe('tokenizeCode pascal', () => {
@@ -105,6 +118,17 @@ describe('tokenizeCode pascal', () => {
   it('does not highlight keywords inside identifiers or numeric prefixes', () => {
     expect(marked('endif format 123end', 'pascal')).toEqual([]);
   });
+
+  it('keeps indentation and operators as text tokens', () => {
+    expect(tokens("begin\n  WriteLn('hi');\nend.", 'pascal')).toEqual([
+      ['keyword', 'begin'],
+      ['text', '\n  WriteLn('],
+      ['string', "'hi'"],
+      ['text', ');\n'],
+      ['keyword', 'end'],
+      ['text', '.'],
+    ]);
+  });
 });
 
 describe('tokenizeCodeByLine', () => {
@@ -126,10 +150,40 @@ describe('tokenizeCodeByLine', () => {
     const source = 'begin\n\nend.\n';
     expect(tokenizeCodeByLine(source, 'pascal')).toHaveLength(source.split('\n').length);
   });
+
+  it('round-trips source text, including line splits', () => {
+    const samples: Array<[string, CodeLanguage]> = [
+      ['for i in range(2):\n    pass  # done', 'python'],
+      ["begin\n  WriteLn('hi');\nend.", 'pascal'],
+      ["'''a\nb'''", 'python'],
+      ['{ a\nb }', 'pascal'],
+      ['a = 1\n\nb = 2', 'python'],
+      ['begin\n\nend.\n', 'pascal'],
+      ["'hello\nworld", 'python'],
+      ['123end format endif', 'pascal'],
+    ];
+
+    for (const [source, language] of samples) {
+      expect(joined(tokenizeCode(source, language))).toBe(source);
+      expect(joinedLines(tokenizeCodeByLine(source, language))).toBe(source);
+    }
+  });
 });
 
 function marked(source: string, language: CodeLanguage): string[] {
   return tokenizeCode(source, language)
     .filter((token) => token.kind !== 'text')
     .map((token) => `${token.kind}:${token.text}`);
+}
+
+function tokens(source: string, language: CodeLanguage): Array<[CodeToken['kind'], string]> {
+  return tokenizeCode(source, language).map((token) => [token.kind, token.text]);
+}
+
+function joined(value: CodeToken[]): string {
+  return value.map((token) => token.text).join('');
+}
+
+function joinedLines(lines: CodeToken[][]): string {
+  return lines.map((line) => joined(line)).join('\n');
 }

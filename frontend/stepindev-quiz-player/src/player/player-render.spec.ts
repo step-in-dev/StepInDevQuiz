@@ -223,6 +223,7 @@ describe('stepindev-player render', () => {
     expect(styles).toMatch(/\.prompt pre[\s\S]*?overflow-x:\s*auto/);
     expect(styles).toMatch(/\.prompt pre code[\s\S]*?font-family:\s*ui-monospace/);
     expect(styles).toMatch(/\.prompt pre code[\s\S]*?font-size:\s*1em/);
+    expect(styles).toMatch(/--code-ln:\s*#4f6663/);
   });
 
   it('wraps choice text so inline code stays in one aligned block', async () => {
@@ -303,6 +304,8 @@ describe('stepindev-player render', () => {
       ),
     ).toEqual(['begin', 'end']);
     expect(promptBlocks[1]?.querySelector('.tok-string')?.textContent).toBe("'hi'");
+    expect(numberedBlockText(promptBlocks[0]!)).toBe('for i in range(2):\n    pass  # done');
+    expect(numberedBlockText(promptBlocks[1]!)).toBe("begin\n  WriteLn('hi');\nend.");
     expect(prompt?.querySelector('.prompt-ask')?.textContent).toBe('What happens?');
 
     const pythonChoice = player.shadowRoot
@@ -311,6 +314,7 @@ describe('stepindev-player render', () => {
     expect(
       [...(pythonChoice?.querySelectorAll('.tok-keyword') ?? [])].map((node) => node.textContent),
     ).toEqual(['if', 'True', 'pass']);
+    expect(pythonChoice?.querySelector('code')?.textContent).toBe('if True:\n    pass');
     expect(pythonChoice?.querySelector('pre')?.classList.contains('has-line-numbers')).toBe(false);
 
     const pascalChoice = player.shadowRoot
@@ -320,6 +324,7 @@ describe('stepindev-player render', () => {
       [...(pascalChoice?.querySelectorAll('.tok-keyword') ?? [])].map((node) => node.textContent),
     ).toEqual(['begin', 'end']);
     expect(pascalChoice?.querySelector('.tok-string')?.textContent).toBe("'hi'");
+    expect(pascalChoice?.querySelector('code')?.textContent).toBe("begin\n  WriteLn('hi');\nend.");
     expect(pascalChoice?.querySelector('pre')?.classList.contains('has-line-numbers')).toBe(false);
   });
 
@@ -367,6 +372,8 @@ describe('stepindev-player render', () => {
     expect(untagged.querySelector('.tok-keyword, .tok-string, .tok-comment')).toBeNull();
     expect(untagged.querySelectorAll('.code-line-text')[1]?.textContent).toBe('');
     expect(untagged.querySelector('.code-line-text')?.childNodes[0]).toBeInstanceOf(Text);
+    expect(numberedBlockText(untagged)).toBe('a = 1\n\nb = 2');
+    expect(numberedBlockText(unknown)).toBe('function foo() {\n  return 1;\n}');
 
     expect(single.classList.contains('has-line-numbers')).toBe(false);
     expect(single.querySelector('.code-ln')).toBeNull();
@@ -514,3 +521,9 @@ describe('stepindev-player render', () => {
     ).toBe(answerTextMaxLength);
   });
 });
+
+function numberedBlockText(pre: Element): string {
+  return [...pre.querySelectorAll('.code-line-text')]
+    .map((line) => line.textContent ?? '')
+    .join('\n');
+}
