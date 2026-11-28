@@ -15,10 +15,10 @@ internal static class GeneratedQuizWritingRules
         - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings. One statement or expression only; a program goes in a fence.
         - Do not leave those fragments unmarked. Bad: "увеличивать счётчик, когда a[i] mod x = 0". Good: "увеличивать счётчик, когда `a[i] mod x = 0`".
         - Do not wrap a whole sentence or a menu name.
-        - Code with two or more statements, or a loop or condition with a body, is a program. Write it in a fence, one statement per line, with the body indented: a line that is only ```, the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters. This applies to choice text too. Do not join statements with `;` on one line to fit single backticks. Order steps and matching terms stay one line each.
+        - Code with two or more statements, or a loop or condition with a body, is a program. Write it in a fence, one statement per line, with the body indented. Open a Python program with ```python and a Pascal or PascalABC.NET program with ```pascal; for other languages or pseudocode use a line that is only ```. Then the lines of the program, then a line that is only ```. Those lines sit inside the JSON string with newline characters. This applies to choice text too. Do not join statements with `;` on one line to fit single backticks. Order steps and matching terms stay one line each.
           Bad choice: `max := a[1]; for var i := 2 to n do if a[i] > max then max := a[i];`
           Good choice:
-          ```
+          ```pascal
           max := a[1];
           for var i := 2 to n do
             if a[i] > max then
@@ -104,13 +104,13 @@ internal static class GeneratedQuizWritingRules
                   "type": "multiple-choice",
                   "choices": [
                     { "text": "`print(2 * 3)`", "isCorrect": true },
-                    { "text": "```\ns = 0\nfor i in range(4):\n    s += i\nprint(s)\n```", "isCorrect": true },
+                    { "text": "```python\ns = 0\nfor i in range(4):\n    s += i\nprint(s)\n```", "isCorrect": true },
                     { "text": "`print(2 + 3)`", "isCorrect": false },
                     { "text": "`print(6 - 1)`", "isCorrect": false }
                   ]{{pointsJson3}}
                 },
                 {
-                  "prompt": "What does this print? Write the number only.\n```\na = 2\nprint(a + 2)\n```",
+                  "prompt": "What does this print? Write the number only.\n```python\na = 2\nprint(a + 2)\n```",
                   "type": "open-text",
                   "acceptedAnswer": "4"{{pointsJson2}}
                 },

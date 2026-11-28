@@ -1,9 +1,9 @@
 export type PromptSegment =
   | { kind: 'text'; text: string }
-  | { kind: 'code'; text: string }
+  | { kind: 'code'; text: string; language?: string }
   | { kind: 'inline'; text: string };
 
-const FENCE_LINE = /^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$/;
+const FENCE_LINE = /^[ \t]*```(?:[ \t]*([A-Za-z0-9_+-]+))?[ \t]*$/;
 
 export function splitCodeFences(source: string): PromptSegment[] {
   return splitFences(source).flatMap((segment) =>
@@ -18,7 +18,8 @@ function splitFences(source: string): PromptSegment[] {
   let index = 0;
 
   while (index < lines.length) {
-    if (!isFenceLine(lines[index]!)) {
+    const open = FENCE_LINE.exec(lines[index]!);
+    if (open === null) {
       index += 1;
       continue;
     }
@@ -29,7 +30,11 @@ function splitFences(source: string): PromptSegment[] {
     }
 
     pushText(segments, lines, from, index);
-    segments.push({ kind: 'code', text: lines.slice(index + 1, close).join('\n') });
+    const language = open[1] === undefined ? undefined : open[1].toLowerCase();
+    const text = lines.slice(index + 1, close).join('\n');
+    segments.push(
+      language === undefined ? { kind: 'code', text } : { kind: 'code', text, language },
+    );
     from = close + 1;
     index = close + 1;
   }

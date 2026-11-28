@@ -11,6 +11,9 @@
   --active-word-bg: #b7d3ea;
   --code-bg: #f6f9f8;
   --code-fg: #0a3d38;
+  --code-kw: #0b5394;
+  --code-str: #8f3f1b;
+  --code-cmt: #5c6f6c;
   --shadow: rgba(10, 61, 56, 0.08);
   --shadow-strong: rgba(10, 61, 56, 0.16);
   --radius-card: 0.45rem;
@@ -325,7 +328,6 @@ button:focus-visible,
   font-weight: 500;
   font-size: 1em;
   line-height: 1.5;
-  color: var(--code-fg);
 }
 
 .prompt pre {
@@ -339,6 +341,21 @@ button:focus-visible,
   border-radius: var(--radius-code);
   overflow-x: auto;
   white-space: pre;
+  color: var(--code-fg);
+}
+
+.tok-keyword {
+  color: var(--code-kw);
+  font-weight: 700;
+}
+
+.tok-string {
+  color: var(--code-str);
+}
+
+.tok-comment {
+  color: var(--code-cmt);
+  font-style: italic;
 }
 
 .letter-input {

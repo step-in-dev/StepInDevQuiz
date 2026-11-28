@@ -11,6 +11,11 @@
   --track: #e4e0d8;
   --code-bg: #f6f9f8;
   --code-fg: #0a3d38;
+  --code-kw: #0b5394;
+  --code-str: #8f3f1b;
+  --code-cmt: #5c6f6c;
+  --code-ln: #758985;
+  --code-ln-border: #d7e3e0;
   --inline-bg: #e6f0ee;
   --code-inline-bg: #e8efed;
   --disabled-fg: #8a9a97;
@@ -162,6 +167,7 @@ fieldset {
   border-radius: var(--radius-code);
   overflow-x: auto;
   white-space: pre;
+  color: var(--code-fg);
 }
 
 /* Include pre code so UA code { font-family: monospace } does not override the stack
@@ -178,7 +184,63 @@ fieldset {
   font-weight: 500;
   font-size: 1em;
   line-height: 1.5;
-  color: var(--code-fg);
+}
+
+.tok-keyword {
+  color: var(--code-kw);
+  font-weight: 700;
+}
+
+.tok-string {
+  color: var(--code-str);
+}
+
+.tok-comment {
+  color: var(--code-cmt);
+  font-style: italic;
+}
+
+.prompt pre.has-line-numbers,
+.choices pre.has-line-numbers,
+.steps pre.has-line-numbers,
+.matches pre.has-line-numbers {
+  padding: 0.9rem 0;
+}
+
+.prompt pre.has-line-numbers code,
+.choices pre.has-line-numbers code,
+.steps pre.has-line-numbers code,
+.matches pre.has-line-numbers code {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  width: max-content;
+  min-width: 100%;
+}
+
+.prompt pre.has-line-numbers .code-ln,
+.choices pre.has-line-numbers .code-ln,
+.steps pre.has-line-numbers .code-ln,
+.matches pre.has-line-numbers .code-ln {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 0 0.65rem 0 1rem;
+  border-right: 1px solid var(--code-ln-border);
+  background: var(--code-bg);
+  color: var(--code-ln);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+
+.prompt pre.has-line-numbers .code-line-text,
+.choices pre.has-line-numbers .code-line-text,
+.steps pre.has-line-numbers .code-line-text,
+.matches pre.has-line-numbers .code-line-text {
+  padding: 0 1rem 0 0.85rem;
+  min-height: 1.5em;
+  white-space: pre;
 }
 
 .prompt pre:first-child,
@@ -273,6 +335,13 @@ fieldset {
 .steps span,
 .matches span {
   white-space: pre-wrap;
+}
+
+.prompt pre span,
+.choices pre span,
+.steps pre span,
+.matches pre span {
+  white-space: inherit;
 }
 
 .inline {

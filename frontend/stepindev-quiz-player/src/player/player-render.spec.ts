@@ -262,6 +262,146 @@ describe('stepindev-player render', () => {
     );
   });
 
+  it('highlights python and pascal in prompts and choices', async () => {
+    const highlighted = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt:
+            "Read this:\n```python\nfor i in range(2):\n    pass  # done\n```\nAnd this:\n```pascal\nbegin\n  WriteLn('hi');\nend.\n```\nWhat happens?",
+          choices: [
+            {
+              ...firstSampleQuestion.choices[0]!,
+              text: '```python\nif True:\n    pass\n```',
+            },
+            {
+              ...firstSampleChoice,
+              text: "```pascal\nbegin\n  WriteLn('hi');\nend.\n```",
+            },
+          ],
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(highlighted);
+    const player = mountEmbedded(highlighted);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt pre') instanceof HTMLPreElement);
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    const promptBlocks = [...(prompt?.querySelectorAll('pre') ?? [])];
+    expect(
+      [...(promptBlocks[0]?.querySelectorAll('.tok-keyword') ?? [])].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual(['for', 'in', 'pass']);
+    expect(promptBlocks[0]?.querySelector('.tok-comment')?.textContent).toBe('# done');
+    expect(
+      [...(promptBlocks[1]?.querySelectorAll('.tok-keyword') ?? [])].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual(['begin', 'end']);
+    expect(promptBlocks[1]?.querySelector('.tok-string')?.textContent).toBe("'hi'");
+    expect(prompt?.querySelector('.prompt-ask')?.textContent).toBe('What happens?');
+
+    const pythonChoice = player.shadowRoot
+      ?.querySelector(`input[value="${firstSampleQuestion.choices[0]!.id}"]`)
+      ?.closest('label');
+    expect(
+      [...(pythonChoice?.querySelectorAll('.tok-keyword') ?? [])].map((node) => node.textContent),
+    ).toEqual(['if', 'True', 'pass']);
+    expect(pythonChoice?.querySelector('pre')?.classList.contains('has-line-numbers')).toBe(false);
+
+    const pascalChoice = player.shadowRoot
+      ?.querySelector(`input[value="${firstSampleChoice.id}"]`)
+      ?.closest('label');
+    expect(
+      [...(pascalChoice?.querySelectorAll('.tok-keyword') ?? [])].map((node) => node.textContent),
+    ).toEqual(['begin', 'end']);
+    expect(pascalChoice?.querySelector('.tok-string')?.textContent).toBe("'hi'");
+    expect(pascalChoice?.querySelector('pre')?.classList.contains('has-line-numbers')).toBe(false);
+  });
+
+  it('shows line numbers on multiline prompt blocks and not on single-line ones', async () => {
+    const numbered = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt:
+            'Tagged:\n```python\npass\npass\n```\nUntagged:\n```\na = 1\n\nb = 2\n```\nSingle:\n```python\npass\n```\nUnknown:\n```js\nfunction foo() {\n  return 1;\n}\n```\nWhat is printed?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(numbered);
+    const player = mountEmbedded(numbered);
+
+    await waitFor(() => player.shadowRoot?.querySelectorAll('.prompt pre').length === 4);
+
+    const blocks = [...(player.shadowRoot?.querySelectorAll('.prompt pre') ?? [])];
+    const tagged = blocks[0]!;
+    const untagged = blocks[1]!;
+    const single = blocks[2]!;
+    const unknown = blocks[3]!;
+
+    expect(tagged.classList.contains('has-line-numbers')).toBe(true);
+    expect(
+      [...tagged.querySelectorAll('.code-ln')].map((node) => ({
+        text: node.textContent,
+        hidden: node.getAttribute('aria-hidden'),
+      })),
+    ).toEqual([
+      { text: '1', hidden: 'true' },
+      { text: '2', hidden: 'true' },
+    ]);
+    expect(tagged.querySelectorAll('.tok-keyword')).toHaveLength(2);
+
+    expect(untagged.classList.contains('has-line-numbers')).toBe(true);
+    expect([...untagged.querySelectorAll('.code-ln')].map((node) => node.textContent)).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
+    expect(untagged.querySelector('.tok-keyword, .tok-string, .tok-comment')).toBeNull();
+    expect(untagged.querySelectorAll('.code-line-text')[1]?.textContent).toBe('');
+    expect(untagged.querySelector('.code-line-text')?.childNodes[0]).toBeInstanceOf(Text);
+
+    expect(single.classList.contains('has-line-numbers')).toBe(false);
+    expect(single.querySelector('.code-ln')).toBeNull();
+    expect(single.querySelector('.tok-keyword')?.textContent).toBe('pass');
+    expect(unknown.classList.contains('has-line-numbers')).toBe(true);
+    expect(unknown.querySelector('.tok-keyword, .tok-string, .tok-comment')).toBeNull();
+    expect(player.shadowRoot?.querySelector('.prompt-ask')?.textContent).toBe('What is printed?');
+    expect(player.shadowRoot?.querySelector('.prompt-ask')?.previousElementSibling).toBeInstanceOf(
+      HTMLPreElement,
+    );
+  });
+
+  it('keeps an untagged single-line fence as one text node', async () => {
+    const fenced = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: 'Read this:\n```\nprint(2 < 3)\n```\nWhat is printed?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(fenced);
+    const player = mountEmbedded(fenced);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.prompt pre') instanceof HTMLPreElement);
+
+    const code = player.shadowRoot?.querySelector('.prompt pre code');
+    expect(code?.textContent).toBe('print(2 < 3)');
+    expect(code?.childNodes).toHaveLength(1);
+    expect(code?.childNodes[0]).toBeInstanceOf(Text);
+    expect(code?.querySelector('.tok-keyword, .tok-string, .tok-comment, .code-ln')).toBeNull();
+  });
+
   it('renders inline code in the prompt paragraph', async () => {
     const inline = {
       ...sample,

@@ -26,12 +26,26 @@ describe('splitCodeFences', () => {
     ]);
   });
 
-  it('ignores a language tag on the opening fence', () => {
-    expect(splitCodeFences('```python\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
+  it('captures a language tag on the opening fence', () => {
+    expect(splitCodeFences('```python\nx = 1\n```')).toEqual([
+      { kind: 'code', text: 'x = 1', language: 'python' },
+    ]);
   });
 
-  it('ignores a language tag with spaces before it on the opening fence', () => {
-    expect(splitCodeFences('``` python\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
+  it('normalizes a language tag to lowercase', () => {
+    expect(splitCodeFences('``` Pascal\nx := 1;\n```')).toEqual([
+      { kind: 'code', text: 'x := 1;', language: 'pascal' },
+    ]);
+  });
+
+  it('captures a language tag with spaces before it on the opening fence', () => {
+    expect(splitCodeFences('``` python\nx = 1\n```')).toEqual([
+      { kind: 'code', text: 'x = 1', language: 'python' },
+    ]);
+  });
+
+  it('omits language when the opening fence has no tag', () => {
+    expect(splitCodeFences('```\nx = 1\n```')).toEqual([{ kind: 'code', text: 'x = 1' }]);
   });
 
   it('leaves an unclosed fence as plain text after earlier complete fences', () => {

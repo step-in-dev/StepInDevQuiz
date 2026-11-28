@@ -687,7 +687,7 @@ function createFieldset(
   legend.textContent = `Вопрос ${questionNumber}`;
   fieldset.append(legend);
 
-  fieldset.append(createPrompt(ownerDocument, question.prompt));
+  fieldset.append(createPrompt(ownerDocument, question.prompt, { lineNumbers: true }));
   if (question.image) {
     const img = ownerDocument.createElement('img');
     img.className = 'prompt-image';
