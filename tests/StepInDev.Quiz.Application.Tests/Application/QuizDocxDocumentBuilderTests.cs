@@ -247,7 +247,7 @@ public sealed class QuizDocxDocumentBuilderTests
         var option = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("А. ", StringComparison.Ordinal));
         Assert.That(paragraphs[paragraphs.IndexOf(promptTail) + 1], Is.SameAs(option));
         Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
-        Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+        Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("80"));
         Assert.That(option.ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("240"));
         Assert.That(promptTail.ParagraphProperties?.Indentation?.Left, Is.Null);
 

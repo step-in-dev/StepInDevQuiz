@@ -27,6 +27,8 @@ public static class QuizDocxWriter
     private const string TightSpacingTwips = "0";
     // One 12 pt em — enough to mark the choice list without crowding the prompt.
     private const string OptionIndentTwips = "240";
+    // 4 pt between А. / Б. lines — less than half of a 12 pt line.
+    private const string OptionSpacingAfterTwips = "80";
     private const int CodeBlockLeftBorderSpacePoints = 8;
     // Choice letters sit at 240 twips. The code bar is drawn `space` points
     // left of the text indent, so add that padding or the bar sits in the margin.
@@ -79,9 +81,11 @@ public static class QuizDocxWriter
                     case QuizDocxBodyKind.Options:
                         foreach (var segments in question.OptionLines.Select(line => line.Segments))
                         {
+                            var isCode = IsCodeBlockParagraph(segments);
                             body.AppendChild(CreateParagraph(
                                 segments,
-                                leftIndentTwips: IsCodeBlockParagraph(segments)
+                                spaceAfterTwips: isCode ? null : OptionSpacingAfterTwips,
+                                leftIndentTwips: isCode
                                     ? OptionCodeIndentTwips
                                     : OptionIndentTwips));
                         }
