@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
@@ -297,8 +298,119 @@ public sealed class CrosswordGeneratorTests
             AssertNoSideBySideAdjacency(layout);
         }
 
+        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(3.0));
+    }
+
+    [Test]
+    public void Generate_ItVocabulary_FindsExtraCrossings()
+    {
+        var entries = ItVocabulary();
+        var extras = new int[20];
+        for (var seed = 0; seed < extras.Length; seed++)
+        {
+            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var layout = generated.Layout;
+            Assert.That(layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
+            Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
+            var extra = CountCrossings(layout) - (layout.PlacedCount - 1);
+            extras[seed] = extra;
+            Assert.That(extra, Is.GreaterThan(0), $"seed {seed} should form at least one cycle");
+            AssertConnected(layout);
+            AssertNoSideBySideAdjacency(layout);
+        }
+
         Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(2.0));
     }
+
+    [Test]
+    public void Generate_MixedLongWordList_PlacesMostWordsWithExtraCrossings()
+    {
+        var entries = MixedLongVocabulary();
+        var placed = new int[20];
+        var extras = new int[20];
+        for (var seed = 0; seed < placed.Length; seed++)
+        {
+            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            var layout = generated.Layout;
+            Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
+            Assert.That(layout.Columns, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
+            AssertConnected(layout);
+            AssertNoSideBySideAdjacency(layout);
+            foreach (var placement in layout.Placements)
+            {
+                AssertWordOnGrid(layout, placement);
+            }
+
+            placed[seed] = layout.PlacedCount;
+            extras[seed] = CountCrossings(layout) - Math.Max(0, layout.PlacedCount - 1);
+            Assert.That(placed[seed], Is.GreaterThanOrEqualTo(23), $"seed {seed} placed {placed[seed]}");
+            Assert.That(generated.Unplaced.Count, Is.EqualTo(entries.Length - placed[seed]), $"seed {seed}");
+            if (layout.PlacedCount >= 4)
+            {
+                Assert.That(extras[seed], Is.GreaterThan(0), $"seed {seed} should form at least one cycle");
+            }
+        }
+
+        Assert.That(placed.Average(), Is.GreaterThanOrEqualTo(24.5));
+        Assert.That(extras.Average(), Is.GreaterThanOrEqualTo(7.0));
+    }
+
+    [Test]
+    public void Generate_LongRareWordAmongShortWords_PlacesTheLongWord()
+    {
+        var entries = Words(
+            "КОТ", "ТОК", "ОКО", "КТО", "КОД", "ДОК",
+            "ОСА", "СОК", "КОСА", "ТОСТ", "СТОЛ", "ЛОСК",
+            "СЛОТ", "ТОЛК", "ЛАК", "КОЛ", "ЛОТ", "СОТ",
+            "ТАК", "КАТ", "АКТ", "СКОТ", "МОСТ", "СОМ",
+            "МАК", "КОМ", "ТОМ", "ЭЛЕКТРОНИКА");
+
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            Assert.That(generated.Unplaced, Is.Empty, $"seed {seed}");
+            Assert.That(generated.Layout.PlacedCount, Is.EqualTo(entries.Length), $"seed {seed}");
+            Assert.That(
+                generated.Layout.Placements.Any(placement => placement.Answer == "ЭЛЕКТРОНИКА"),
+                Is.True,
+                $"seed {seed}");
+            AssertConnected(generated.Layout);
+            AssertNoSideBySideAdjacency(generated.Layout);
+        }
+    }
+
+    [Test]
+    public void Generate_ThirtyMixedWords_CompletesPromptly()
+    {
+        var entries = MixedLongVocabulary();
+        var worstMs = 0.0;
+        for (var seed = 0; seed < 8; seed++)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+            stopwatch.Stop();
+            worstMs = Math.Max(worstMs, stopwatch.Elapsed.TotalMilliseconds);
+            Assert.That(generated.Layout.PlacedCount, Is.GreaterThan(0), $"seed {seed}");
+        }
+
+        Assert.That(worstMs, Is.LessThan(2000), $"slowest seed took {worstMs:F0} ms");
+    }
+
+    private static CrosswordEntry[] ItVocabulary() =>
+        Words(
+            "ПРОЦЕССОР", "ПАМЯТЬ", "ПРОГРАММА", "МОНИТОР", "МЫШЬ",
+            "ФАЙЛ", "СЕТЬ", "КОД", "ДАННЫЕ", "АЛГОРИТМ",
+            "ЦИКЛ", "ФУНКЦИЯ", "МАССИВ", "СТРОКА", "ЧИСЛО",
+            "БИТ", "БАЙТ", "СЕРВЕР", "КЛИЕНТ", "БАЗА");
+
+    private static CrosswordEntry[] MixedLongVocabulary() =>
+        Words(
+            "ИНФОРМАТИКА", "ПРОГРАММИСТ", "АЛГОРИТМ", "КОМПЬЮТЕР", "ПРОЦЕССОР",
+            "МОНИТОР", "КЛАВИАТУРА", "ОПЕРАЦИЯ", "КОМПИЛЯЦИЯ", "ИНТЕРПРЕТАТОР",
+            "ИДЕНТИФИКАТОР", "ИНКАПСУЛЯЦИЯ", "ПОЛИМОРФИЗМ", "НАСЛЕДОВАНИЕ", "РЕКУРСИЯ",
+            "МАССИВ", "СТРОКА", "ФУНКЦИЯ", "ПЕРЕМЕННАЯ", "ЦИКЛ",
+            "СЕРВЕР", "КЛИЕНТ", "БАЗА", "СЕТЬ", "ФАЙЛ",
+            "КРИПТОГРАФИЯ", "ВИРТУАЛИЗАЦИЯ", "СИНХРОНИЗАЦИЯ", "МНОГОПОТОЧНОСТЬ", "АРХИТЕКТУРА");
 
     private static CrosswordEntry[] Words(params string[] answers)
     {

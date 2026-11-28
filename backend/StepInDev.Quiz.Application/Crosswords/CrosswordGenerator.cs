@@ -5,16 +5,38 @@ namespace StepInDev.Quiz.Application.Crosswords;
 
 public static class CrosswordGenerator
 {
-    private const int TopLayoutPoolSize = 2;
+    private const int TopLayoutPoolSize = 8;
     private const int SingleCrossingTopK = 4;
-    private const int LnsIterations = 16;
-    private const int LnsIdleStop = 6;
+    private const int LnsIterations = 32;
+    private const int LnsIdleStop = 12;
     private const int HillClimbMaxPasses = 6;
-    private const int RipUpFirstWordCandidates = 3;
+    private const int RipUpFirstWordCandidates = 6;
+    private const int RipUpBridgeExtra = 4;
+    private const int TopMoveCapacity = RipUpFirstWordCandidates + RipUpBridgeExtra;
+    private const int RelocateTopK = 6;
+    private const int PairSampleRetries = 48;
+    private const int ClusterCutSamples = 8;
+    private const int UnplacedRepairPasses = 12;
+    private const int WeaveAreaSlack = 12;
+    private const int WeaveSquarenessSlack = 2;
     private const int RecenterMargin = CrosswordLimits.MaxWordLength;
-    private const int MostConstrainedChance = 4;
     private const int SeedRow = CrosswordLimits.MaxGridSize;
     private const int SeedColumn = CrosswordLimits.MaxGridSize;
+
+    private enum ConstructiveStrategy
+    {
+        Deterministic,
+        HardestFirst,
+        WeaveAware,
+        Shuffled
+    }
+
+    private enum SearchMove
+    {
+        Failed,
+        Better,
+        Sideways
+    }
 
     private sealed class WordSlot(string answer, string clue)
     {
@@ -62,7 +84,7 @@ public static class CrosswordGenerator
 
     private sealed class LayoutPoolItem
     {
-        public required List<WordSlot> Slots { get; init; }
+        public required List<WordSlot> Slots { get; set; }
         public required GridState Grid { get; init; }
         public int Placed { get; set; }
         public int Crossings { get; set; }
@@ -71,32 +93,125 @@ public static class CrosswordGenerator
         public required string Signature { get; set; }
     }
 
-    private sealed class SearchWorkspace(int wordCount)
+    private sealed class LetterTable
     {
-        public GridState Original { get; } = new();
-        public GridState PostRemove { get; } = new();
-        public GridState SavedA { get; } = new();
-        public GridState Scratch { get; } = new();
-        public GridState ReinsertBest { get; } = new();
-        public SlotPlacement[] OriginalSlots { get; } = new SlotPlacement[wordCount];
-        public SlotPlacement[] PostRemoveSlots { get; } = new SlotPlacement[wordCount];
-        public SlotPlacement[] SavedASlots { get; } = new SlotPlacement[wordCount];
-        public SlotPlacement[] ScratchSlots { get; } = new SlotPlacement[wordCount];
-        public SlotPlacement[] ReinsertBestSlots { get; } = new SlotPlacement[wordCount];
-        public List<Candidate> Moves { get; } = new(32);
-        public Candidate[] TopMoves { get; } = new Candidate[RipUpFirstWordCandidates];
+        private readonly char[] _sorted;
+
+        private LetterTable(char[] sorted) => _sorted = sorted;
+
+        public int Count => _sorted.Length;
+
+        public static LetterTable FromSlots(List<WordSlot> slots)
+        {
+            var unique = new char[Math.Max(1, slots.Count * CrosswordLimits.MaxWordLength)];
+            var count = 0;
+            for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
+            {
+                var word = slots[slotIndex].Answer;
+                for (var index = 0; index < word.Length; index++)
+                {
+                    var letter = word[index];
+                    var seen = false;
+                    for (var existing = 0; existing < count; existing++)
+                    {
+                        if (unique[existing] != letter)
+                        {
+                            continue;
+                        }
+
+                        seen = true;
+                        break;
+                    }
+
+                    if (seen)
+                    {
+                        continue;
+                    }
+
+                    unique[count++] = letter;
+                }
+            }
+
+            var sorted = new char[count];
+            Array.Copy(unique, sorted, count);
+            Array.Sort(sorted);
+            return new LetterTable(sorted);
+        }
+
+        public int IdOf(char letter) => Array.BinarySearch(_sorted, letter);
+    }
+
+    private sealed class SearchWorkspace
+    {
+        public SearchWorkspace(int wordCount, LetterTable letters)
+        {
+            Letters = letters;
+            Original = new GridState(letters);
+            PostRemove = new GridState(letters);
+            SavedA = new GridState(letters);
+            Scratch = new GridState(letters);
+            ReinsertBest = new GridState(letters);
+            BestEver = new GridState(letters);
+            OriginalSlots = new SlotPlacement[wordCount];
+            PostRemoveSlots = new SlotPlacement[wordCount];
+            SavedASlots = new SlotPlacement[wordCount];
+            ScratchSlots = new SlotPlacement[wordCount];
+            ReinsertBestSlots = new SlotPlacement[wordCount];
+            BestEverSlots = new SlotPlacement[wordCount];
+            Moves = new List<Candidate>(64);
+            ExtraMoves = new List<Candidate>(64);
+            TopMoves = new Candidate[TopMoveCapacity];
+            Order = new int[wordCount];
+            SlotCounts = new int[wordCount];
+            Rarity = new int[wordCount];
+            LetterDemand = new int[letters.Count];
+            LetterFreq = new int[letters.Count];
+            Cluster = new int[4];
+            Kick = new int[2];
+        }
+
+        public LetterTable Letters { get; }
+        public GridState Original { get; }
+        public GridState PostRemove { get; }
+        public GridState SavedA { get; }
+        public GridState Scratch { get; }
+        public GridState ReinsertBest { get; }
+        public GridState BestEver { get; }
+        public SlotPlacement[] OriginalSlots { get; }
+        public SlotPlacement[] PostRemoveSlots { get; }
+        public SlotPlacement[] SavedASlots { get; }
+        public SlotPlacement[] ScratchSlots { get; }
+        public SlotPlacement[] ReinsertBestSlots { get; }
+        public SlotPlacement[] BestEverSlots { get; }
+        public List<Candidate> Moves { get; }
+        public List<Candidate> ExtraMoves { get; }
+        public Candidate[] TopMoves { get; }
+        public int[] Order { get; }
+        public int[] SlotCounts { get; }
+        public int[] Rarity { get; }
+        public int[] LetterDemand { get; }
+        public int[] LetterFreq { get; }
+        public int[] Cluster { get; }
+        public int[] Kick { get; }
+        public LayoutStats BestStats { get; set; }
     }
 
     private sealed class GridState
     {
         public const int Stride = CrosswordLimits.MaxGridSize * 3;
         private const int CellCount = Stride * Stride;
+        private const int MaxOccupied = CrosswordLimits.MaxGridSize * CrosswordLimits.MaxGridSize;
 
+        private readonly LetterTable _letters;
+        private readonly int _letterCount;
         private readonly char[] _cells = new char[CellCount];
         private readonly short[] _acrossWordAt = new short[CellCount];
         private readonly short[] _downWordAt = new short[CellCount];
-        private readonly int[] _occupiedRows = new int[CrosswordLimits.MaxGridSize * CrosswordLimits.MaxGridSize];
-        private readonly int[] _occupiedCols = new int[CrosswordLimits.MaxGridSize * CrosswordLimits.MaxGridSize];
+        private readonly int[] _occupiedRows = new int[MaxOccupied];
+        private readonly int[] _occupiedCols = new int[MaxOccupied];
+        private readonly int[] _letterCounts;
+        private readonly int[][] _letterRows;
+        private readonly int[][] _letterCols;
         private int _minRow;
         private int _maxRow;
         private int _minCol;
@@ -105,8 +220,19 @@ public static class CrosswordGenerator
         private int _crossings;
         private bool _empty = true;
 
-        public GridState()
+        public GridState(LetterTable letters)
         {
+            _letters = letters;
+            _letterCount = letters.Count;
+            _letterCounts = new int[_letterCount];
+            _letterRows = new int[_letterCount][];
+            _letterCols = new int[_letterCount][];
+            for (var letterId = 0; letterId < _letterCount; letterId++)
+            {
+                _letterRows[letterId] = new int[8];
+                _letterCols[letterId] = new int[8];
+            }
+
             Array.Fill(_acrossWordAt, (short)-1);
             Array.Fill(_downWordAt, (short)-1);
         }
@@ -117,7 +243,7 @@ public static class CrosswordGenerator
 
         public GridState Clone()
         {
-            var clone = new GridState();
+            var clone = new GridState(_letters);
             clone.CopyFrom(this);
             return clone;
         }
@@ -136,6 +262,19 @@ public static class CrosswordGenerator
             _empty = other._empty;
             Array.Copy(other._occupiedRows, _occupiedRows, other._occupiedCount);
             Array.Copy(other._occupiedCols, _occupiedCols, other._occupiedCount);
+            for (var letterId = 0; letterId < _letterCount; letterId++)
+            {
+                var count = other._letterCounts[letterId];
+                _letterCounts[letterId] = count;
+                if (count == 0)
+                {
+                    continue;
+                }
+
+                EnsureLetterCapacity(letterId, count);
+                Array.Copy(other._letterRows[letterId], _letterRows[letterId], count);
+                Array.Copy(other._letterCols[letterId], _letterCols[letterId], count);
+            }
         }
 
         public void Clear()
@@ -143,6 +282,7 @@ public static class CrosswordGenerator
             Array.Clear(_cells);
             Array.Fill(_acrossWordAt, (short)-1);
             Array.Fill(_downWordAt, (short)-1);
+            Array.Clear(_letterCounts);
             _minRow = 0;
             _maxRow = 0;
             _minCol = 0;
@@ -152,9 +292,13 @@ public static class CrosswordGenerator
             _empty = true;
         }
 
-        public int OccupiedRowAt(int index) => _occupiedRows[index];
+        public int LetterIdOf(char letter) => _letters.IdOf(letter);
 
-        public int OccupiedColumnAt(int index) => _occupiedCols[index];
+        public int OccupiedCountFor(int letterId) => _letterCounts[letterId];
+
+        public int LetterRowAt(int letterId, int index) => _letterRows[letterId][index];
+
+        public int LetterColumnAt(int letterId, int index) => _letterCols[letterId][index];
 
         public bool TryGet(int row, int column, out char letter)
         {
@@ -265,6 +409,7 @@ public static class CrosswordGenerator
                     _occupiedRows[_occupiedCount] = r;
                     _occupiedCols[_occupiedCount] = c;
                     _occupiedCount++;
+                    AddLetterCell(word[index], r, c);
                 }
 
                 ExpandBounds(r, c);
@@ -298,8 +443,10 @@ public static class CrosswordGenerator
 
                 if (_acrossWordAt[cell] < 0 && _downWordAt[cell] < 0)
                 {
+                    var letter = _cells[cell];
                     _cells[cell] = '\0';
                     RemoveOccupied(r, c);
+                    RemoveLetterCell(letter, r, c);
                 }
             }
         }
@@ -321,6 +468,70 @@ public static class CrosswordGenerator
                     ExpandBounds(r, c);
                 }
             }
+        }
+
+        private void AddLetterCell(char letter, int row, int column)
+        {
+            var letterId = _letters.IdOf(letter);
+            if (letterId < 0)
+            {
+                return;
+            }
+
+            var count = _letterCounts[letterId];
+            EnsureLetterCapacity(letterId, count + 1);
+            _letterRows[letterId][count] = row;
+            _letterCols[letterId][count] = column;
+            _letterCounts[letterId] = count + 1;
+        }
+
+        private void RemoveLetterCell(char letter, int row, int column)
+        {
+            var letterId = _letters.IdOf(letter);
+            if (letterId < 0)
+            {
+                return;
+            }
+
+            var rows = _letterRows[letterId];
+            var cols = _letterCols[letterId];
+            var count = _letterCounts[letterId];
+            for (var index = 0; index < count; index++)
+            {
+                if (rows[index] != row || cols[index] != column)
+                {
+                    continue;
+                }
+
+                var last = count - 1;
+                rows[index] = rows[last];
+                cols[index] = cols[last];
+                _letterCounts[letterId] = last;
+                return;
+            }
+        }
+
+        private void EnsureLetterCapacity(int letterId, int needed)
+        {
+            var rows = _letterRows[letterId];
+            if (rows.Length >= needed)
+            {
+                return;
+            }
+
+            var size = rows.Length;
+            while (size < needed)
+            {
+                size *= 2;
+            }
+
+            if (size > MaxOccupied)
+            {
+                size = MaxOccupied;
+            }
+
+            Array.Resize(ref _letterRows[letterId], size);
+            Array.Resize(ref _letterCols[letterId], size);
         }
 
         private void RemoveOccupied(int row, int column)
@@ -385,20 +596,23 @@ public static class CrosswordGenerator
             return new CrosswordGenerationResult(CrosswordLayout.FromPlacements(0, 0, []), []);
         }
 
-        var overlapScores = LetterOverlapScores(CreateCanonicalSlots(entries));
+        var canonical = CreateCanonicalSlots(entries);
+        var letters = LetterTable.FromSlots(canonical);
+        var overlapScores = LetterOverlapScores(canonical);
+        var workspace = new SearchWorkspace(entries.Count, letters);
         var pool = new List<LayoutPoolItem>(TopLayoutPoolSize);
-        var grid = new GridState();
+        var grid = new GridState(letters);
         for (var attempt = 0; attempt < CrosswordLimits.GenerationAttempts; attempt++)
         {
             var slots = CreateSlots(entries, random, attempt, overlapScores);
             grid.Clear();
             PlaceFirst(slots[0], grid);
-            RunConstructive(slots, grid, random, attempt);
+            RunConstructive(slots, grid, random, attempt, workspace);
             RecenterIfNeeded(slots, grid);
             ConsiderForPool(pool, slots, grid);
         }
 
-        var best = RefinePool(pool, random);
+        var best = RefinePool(pool, random, workspace);
         return BuildLayout(best.Slots, best.Grid, entries);
     }
 
@@ -481,6 +695,58 @@ public static class CrosswordGenerator
         return scores;
     }
 
+    private static void FillRarity(List<WordSlot> slots, SearchWorkspace workspace)
+    {
+        var letters = workspace.Letters;
+        var freq = workspace.LetterFreq;
+        Array.Clear(freq);
+        for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
+        {
+            var word = slots[slotIndex].Answer;
+            for (var index = 0; index < word.Length; index++)
+            {
+                var letterId = letters.IdOf(word[index]);
+                if (letterId >= 0)
+                {
+                    freq[letterId]++;
+                }
+            }
+        }
+
+        for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
+        {
+            var word = slots[slotIndex].Answer;
+            var score = word.Length * 16;
+            for (var index = 0; index < word.Length; index++)
+            {
+                var duplicate = false;
+                for (var previous = 0; previous < index; previous++)
+                {
+                    if (word[previous] != word[index])
+                    {
+                        continue;
+                    }
+
+                    duplicate = true;
+                    break;
+                }
+
+                if (duplicate)
+                {
+                    continue;
+                }
+
+                var letterId = letters.IdOf(word[index]);
+                if (letterId >= 0)
+                {
+                    score += 64 / Math.Max(1, freq[letterId]);
+                }
+            }
+
+            workspace.Rarity[slotIndex] = score;
+        }
+    }
+
     private static void PlaceFirst(WordSlot slot, GridState grid) =>
         PlaceWord(slot, SeedRow, SeedColumn, CrosswordDirection.Across, grid);
 
@@ -513,15 +779,38 @@ public static class CrosswordGenerator
         grid.RecomputeBounds(slots);
     }
 
-    private static void RunConstructive(List<WordSlot> slots, GridState grid, Random random, int attempt)
+    private static ConstructiveStrategy StrategyFor(int attempt)
     {
-        if (attempt > 0 && attempt % 3 != 0)
+        if (attempt == 0)
         {
-            RunShuffledConstructive(slots, grid, random);
+            return ConstructiveStrategy.Deterministic;
+        }
+
+        var bucket = attempt % 10;
+        if (bucket < 3)
+        {
+            return ConstructiveStrategy.HardestFirst;
+        }
+
+        return bucket < 7 ? ConstructiveStrategy.WeaveAware : ConstructiveStrategy.Shuffled;
+    }
+
+    private static void RunConstructive(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        int attempt,
+        SearchWorkspace workspace)
+    {
+        var strategy = StrategyFor(attempt);
+        if (strategy == ConstructiveStrategy.Shuffled)
+        {
+            RunShuffledConstructive(slots, grid, random, workspace);
             return;
         }
 
-        var moves = new List<Candidate>(64);
+        FillRarity(slots, workspace);
+        var moves = workspace.Moves;
         while (true)
         {
             moves.Clear();
@@ -531,15 +820,25 @@ public static class CrosswordGenerator
                 return;
             }
 
-            var chosen = PickConstructiveMove(moves, slots, random, attempt);
+            var chosen = strategy switch
+            {
+                ConstructiveStrategy.Deterministic => PickDeterministic(moves, slots),
+                ConstructiveStrategy.HardestFirst => PickHardestFirst(moves, slots, workspace, random),
+                _ => PickWeaveAware(moves, slots, grid, workspace, random)
+            };
             PlaceWord(slots[chosen.SlotIndex], chosen, grid);
         }
     }
 
-    private static void RunShuffledConstructive(List<WordSlot> slots, GridState grid, Random random)
+    private static void RunShuffledConstructive(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace)
     {
-        var moves = new List<Candidate>(32);
-        var order = new int[slots.Count];
+        var moves = workspace.Moves;
+        var order = workspace.Order;
+        var subset = workspace.ExtraMoves;
         while (true)
         {
             var remaining = 0;
@@ -586,7 +885,7 @@ public static class CrosswordGenerator
             }
             else
             {
-                var subset = new List<Candidate>(8);
+                subset.Clear();
                 for (var index = 0; index < moves.Count; index++)
                 {
                     if (moves[index].SlotIndex == firstSingleSlot)
@@ -613,6 +912,22 @@ public static class CrosswordGenerator
         }
     }
 
+    private static void CollectUnplacedMovesExcept(
+        List<WordSlot> slots,
+        GridState grid,
+        List<Candidate> moves,
+        int skipA,
+        int skipB)
+    {
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed && index != skipA && index != skipB)
+            {
+                FindCandidates(slots[index], grid, moves);
+            }
+        }
+    }
+
     private static void FindCandidates(WordSlot slot, GridState grid, List<Candidate> candidates)
     {
         if (grid.OccupiedCount == 0)
@@ -622,24 +937,21 @@ public static class CrosswordGenerator
 
         var word = slot.Answer;
         var slotStart = candidates.Count;
-        for (var cellIndex = 0; cellIndex < grid.OccupiedCount; cellIndex++)
+        for (var wordIndex = 0; wordIndex < word.Length; wordIndex++)
         {
-            var letterRow = grid.OccupiedRowAt(cellIndex);
-            var letterCol = grid.OccupiedColumnAt(cellIndex);
-            if (!grid.TryGet(letterRow, letterCol, out var letter))
+            var letterId = grid.LetterIdOf(word[wordIndex]);
+            if (letterId < 0)
             {
                 continue;
             }
 
-            var hasAcross = grid.WordAt(letterRow, letterCol, CrosswordDirection.Across) >= 0;
-            var hasDown = grid.WordAt(letterRow, letterCol, CrosswordDirection.Down) >= 0;
-            for (var wordIndex = 0; wordIndex < word.Length; wordIndex++)
+            var occupied = grid.OccupiedCountFor(letterId);
+            for (var cellIndex = 0; cellIndex < occupied; cellIndex++)
             {
-                if (word[wordIndex] != letter)
-                {
-                    continue;
-                }
-
+                var letterRow = grid.LetterRowAt(letterId, cellIndex);
+                var letterCol = grid.LetterColumnAt(letterId, cellIndex);
+                var hasAcross = grid.WordAt(letterRow, letterCol, CrosswordDirection.Across) >= 0;
+                var hasDown = grid.WordAt(letterRow, letterCol, CrosswordDirection.Down) >= 0;
                 if (!hasAcross)
                 {
                     TryAddCandidate(
@@ -823,30 +1135,6 @@ public static class CrosswordGenerator
         return true;
     }
 
-    private static Candidate PickConstructiveMove(
-        List<Candidate> moves,
-        List<WordSlot> slots,
-        Random random,
-        int attempt)
-    {
-        if (attempt == 0)
-        {
-            return PickDeterministic(moves, slots);
-        }
-
-        if (MaxCrossings(moves) >= 2)
-        {
-            return PickBestTiedRandom(moves, random);
-        }
-
-        if (random.Next(MostConstrainedChance) == 0)
-        {
-            return PickMostConstrained(moves, slots, random);
-        }
-
-        return PickTopKCompact(moves, random);
-    }
-
     private static Candidate PickDeterministic(List<Candidate> moves, List<WordSlot> slots)
     {
         var best = moves[0];
@@ -901,6 +1189,235 @@ public static class CrosswordGenerator
 
         comparison = left.Row.CompareTo(right.Row);
         return comparison != 0 ? comparison : left.Column.CompareTo(right.Column);
+    }
+
+    private static Candidate PickHardestFirst(
+        List<Candidate> moves,
+        List<WordSlot> slots,
+        SearchWorkspace workspace,
+        Random random)
+    {
+        var maxCrossings = MaxCrossings(moves);
+        var counts = workspace.SlotCounts;
+        Array.Clear(counts);
+        for (var index = 0; index < moves.Count; index++)
+        {
+            if (moves[index].Crossings == maxCrossings)
+            {
+                counts[moves[index].SlotIndex]++;
+            }
+        }
+
+        var chosenSlot = -1;
+        var bestScore = int.MinValue;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (counts[index] == 0)
+            {
+                continue;
+            }
+
+            var score = maxCrossings == 1
+                ? (slots[index].Answer.Length * 8) + (workspace.Rarity[index] / 4) - counts[index]
+                : (slots[index].Answer.Length * 8) + (workspace.Rarity[index] / 4);
+            if (chosenSlot >= 0 && score < bestScore)
+            {
+                continue;
+            }
+
+            if (chosenSlot >= 0
+                && score == bestScore
+                && CompareHardness(slots[index], workspace.Rarity[index], slots[chosenSlot], workspace.Rarity[chosenSlot]) >= 0)
+            {
+                continue;
+            }
+
+            chosenSlot = index;
+            bestScore = score;
+        }
+
+        var subset = workspace.ExtraMoves;
+        subset.Clear();
+        for (var index = 0; index < moves.Count; index++)
+        {
+            if (moves[index].SlotIndex == chosenSlot && moves[index].Crossings == maxCrossings)
+            {
+                subset.Add(moves[index]);
+            }
+        }
+
+        return maxCrossings >= 2
+            ? PickBestTiedRandom(subset, random)
+            : PickTopKCompact(subset, random);
+    }
+
+    private static Candidate PickWeaveAware(
+        List<Candidate> moves,
+        List<WordSlot> slots,
+        GridState grid,
+        SearchWorkspace workspace,
+        Random random)
+    {
+        if (MaxCrossings(moves) >= 2)
+        {
+            return PickBestTiedRandom(moves, random);
+        }
+
+        FillUnplacedLetterDemand(slots, workspace);
+        var bestArea = int.MaxValue;
+        var bestSquareness = int.MaxValue;
+        for (var index = 0; index < moves.Count; index++)
+        {
+            var move = moves[index];
+            if (move.Area < bestArea || (move.Area == bestArea && move.Squareness < bestSquareness))
+            {
+                bestArea = move.Area;
+                bestSquareness = move.Squareness;
+            }
+        }
+
+        var areaLimit = bestArea + WeaveAreaSlack;
+        var squareLimit = bestSquareness + WeaveSquarenessSlack;
+        var bestWeave = int.MinValue;
+        var subset = workspace.ExtraMoves;
+        subset.Clear();
+        for (var index = 0; index < moves.Count; index++)
+        {
+            var move = moves[index];
+            if (move.Area > areaLimit || move.Squareness > squareLimit)
+            {
+                continue;
+            }
+
+            var weave = WeaveScore(move, slots[move.SlotIndex], grid, workspace);
+            if (weave > bestWeave)
+            {
+                bestWeave = weave;
+                subset.Clear();
+                subset.Add(move);
+            }
+            else if (weave == bestWeave)
+            {
+                subset.Add(move);
+            }
+        }
+
+        return subset.Count == 0
+            ? PickTopKCompact(moves, random)
+            : subset[random.Next(subset.Count)];
+    }
+
+    private static void FillUnplacedLetterDemand(List<WordSlot> slots, SearchWorkspace workspace)
+    {
+        var demand = workspace.LetterDemand;
+        Array.Clear(demand);
+        var letters = workspace.Letters;
+        for (var slotIndex = 0; slotIndex < slots.Count; slotIndex++)
+        {
+            if (slots[slotIndex].Placed)
+            {
+                continue;
+            }
+
+            var word = slots[slotIndex].Answer;
+            for (var index = 0; index < word.Length; index++)
+            {
+                var letterId = letters.IdOf(word[index]);
+                if (letterId >= 0)
+                {
+                    demand[letterId]++;
+                }
+            }
+        }
+    }
+
+    private static int WeaveScore(Candidate move, WordSlot slot, GridState grid, SearchWorkspace workspace)
+    {
+        var score = 0;
+        var word = slot.Answer;
+        var demand = workspace.LetterDemand;
+        var letters = workspace.Letters;
+        for (var index = 0; index < word.Length; index++)
+        {
+            var (row, column) = CellAt(move.Row, move.Column, move.Direction, index);
+            if (grid.TryGet(row, column, out _))
+            {
+                continue;
+            }
+
+            var letterId = letters.IdOf(word[index]);
+            if (letterId >= 0)
+            {
+                score += demand[letterId];
+            }
+
+            score += ParallelBridgeScore(grid, row, column, move.Direction, word[index], letters, demand);
+        }
+
+        return score;
+    }
+
+    private static int ParallelBridgeScore(
+        GridState grid,
+        int row,
+        int column,
+        CrosswordDirection direction,
+        char letter,
+        LetterTable letters,
+        int[] demand)
+    {
+        var score = 0;
+        for (var distance = 2; distance <= 3; distance++)
+        {
+            score += ParallelCellScore(
+                grid,
+                Perpendicular(row, column, direction, distance),
+                letter,
+                letters,
+                demand,
+                distance);
+            score += ParallelCellScore(
+                grid,
+                Perpendicular(row, column, direction, -distance),
+                letter,
+                letters,
+                demand,
+                distance);
+        }
+
+        return score;
+    }
+
+    private static int ParallelCellScore(
+        GridState grid,
+        (int Row, int Column) cell,
+        char letter,
+        LetterTable letters,
+        int[] demand,
+        int distance)
+    {
+        if (!grid.TryGet(cell.Row, cell.Column, out var parallel))
+        {
+            return 0;
+        }
+
+        var score = 1;
+        if (parallel == letter)
+        {
+            score = 6;
+        }
+        else if (distance == 2)
+        {
+            score = 3;
+        }
+
+        var letterId = letters.IdOf(parallel);
+        if (letterId >= 0 && demand[letterId] > 0)
+        {
+            score++;
+        }
+
+        return score;
     }
 
     private static Candidate PickBestTiedRandom(List<Candidate> moves, Random random)
@@ -959,65 +1476,6 @@ public static class CrosswordGenerator
         && left.Area == right.Area
         && left.Squareness == right.Squareness;
 
-    private static Candidate PickMostConstrained(
-        List<Candidate> moves,
-        List<WordSlot> slots,
-        Random random)
-    {
-        var counts = new int[slots.Count];
-        for (var index = 0; index < moves.Count; index++)
-        {
-            counts[moves[index].SlotIndex]++;
-        }
-
-        var minCount = int.MaxValue;
-        for (var index = 0; index < counts.Length; index++)
-        {
-            if (counts[index] > 0 && counts[index] < minCount)
-            {
-                minCount = counts[index];
-            }
-        }
-
-        var tiedSlots = 0;
-        for (var index = 0; index < counts.Length; index++)
-        {
-            if (counts[index] == minCount)
-            {
-                tiedSlots++;
-            }
-        }
-
-        var pick = random.Next(tiedSlots);
-        var chosenSlot = 0;
-        for (var index = 0; index < counts.Length; index++)
-        {
-            if (counts[index] != minCount)
-            {
-                continue;
-            }
-
-            if (pick == 0)
-            {
-                chosenSlot = index;
-                break;
-            }
-
-            pick--;
-        }
-
-        var subset = new List<Candidate>(minCount);
-        for (var index = 0; index < moves.Count; index++)
-        {
-            if (moves[index].SlotIndex == chosenSlot)
-            {
-                subset.Add(moves[index]);
-            }
-        }
-
-        return PickTopKCompact(subset, random);
-    }
-
     private static Candidate PickTopKCompact(List<Candidate> moves, Random random)
     {
         moves.Sort(static (left, right) =>
@@ -1074,7 +1532,7 @@ public static class CrosswordGenerator
 
             if (IsBetter(stats.Placed, stats.Crossings, stats.Area, stats.Squareness, pool[index]))
             {
-                pool[index] = CreatePoolItem(slots, grid, stats, signature);
+                OverwritePoolItem(pool[index], slots, grid, stats, signature);
             }
 
             return;
@@ -1086,7 +1544,7 @@ public static class CrosswordGenerator
             return;
         }
 
-        pool[worstIndex] = CreatePoolItem(slots, grid, stats, signature);
+        OverwritePoolItem(pool[worstIndex], slots, grid, stats, signature);
     }
 
     private static LayoutPoolItem CreatePoolItem(
@@ -1104,6 +1562,22 @@ public static class CrosswordGenerator
             Squareness = stats.Squareness,
             Signature = signature
         };
+
+    private static void OverwritePoolItem(
+        LayoutPoolItem item,
+        List<WordSlot> slots,
+        GridState grid,
+        in LayoutStats stats,
+        string signature)
+    {
+        item.Grid.CopyFrom(grid);
+        item.Slots = CloneSlots(slots);
+        item.Placed = stats.Placed;
+        item.Crossings = stats.Crossings;
+        item.Area = stats.Area;
+        item.Squareness = stats.Squareness;
+        item.Signature = signature;
+    }
 
     private readonly record struct LayoutStats(int Placed, int Crossings, int Area, int Squareness);
 
@@ -1169,12 +1643,12 @@ public static class CrosswordGenerator
         return clone;
     }
 
-    private static LayoutPoolItem RefinePool(List<LayoutPoolItem> pool, Random random)
+    private static LayoutPoolItem RefinePool(List<LayoutPoolItem> pool, Random random, SearchWorkspace workspace)
     {
         var best = pool[0];
         for (var index = 0; index < pool.Count; index++)
         {
-            RefineLayout(pool[index], random);
+            RefineLayout(pool[index], random, workspace);
             if (index == 0 || IsBetter(pool[index], best))
             {
                 best = pool[index];
@@ -1184,22 +1658,64 @@ public static class CrosswordGenerator
         return best;
     }
 
-    private static void RefineLayout(LayoutPoolItem item, Random random)
+    private static void RefineLayout(LayoutPoolItem item, Random random, SearchWorkspace workspace)
     {
-        RunLocalSearch(item.Slots, item.Grid, random);
+        FillRarity(item.Slots, workspace);
+        RunLocalSearch(item.Slots, item.Grid, random, workspace);
         RecenterIfNeeded(item.Slots, item.Grid);
         RefreshStats(item);
     }
 
-    private static void RunLocalSearch(List<WordSlot> slots, GridState grid, Random random)
+    private static void RunLocalSearch(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace)
     {
-        var workspace = new SearchWorkspace(slots.Count);
         RelocateHillClimb(slots, grid, random, workspace);
+        CaptureBest(slots, grid, workspace, ReadStats(slots, grid));
+
+        if (CountPlaced(slots) < slots.Count)
+        {
+            var repairMisses = 0;
+            for (var repair = 0; repair < UnplacedRepairPasses; repair++)
+            {
+                if (!TryUnplacedFirstRepair(slots, grid, random, workspace))
+                {
+                    repairMisses++;
+                    if (repairMisses >= 3)
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                repairMisses = 0;
+                RelocateHillClimb(slots, grid, random, workspace);
+                ConsiderBest(slots, grid, workspace);
+            }
+        }
+
         var idle = 0;
         for (var iteration = 0; iteration < LnsIterations; iteration++)
         {
             RecenterIfNeeded(slots, grid);
-            if (!TryRipUpPair(slots, grid, random, workspace))
+            SearchMove result;
+            if (CountPlaced(slots) < slots.Count && TryUnplacedFirstRepair(slots, grid, random, workspace))
+            {
+                result = SearchMove.Better;
+            }
+            else if (iteration % 3 == 2)
+            {
+                result = TryRipUpCluster(slots, grid, random, workspace);
+            }
+            else
+            {
+                result = TryRipUpPair(slots, grid, random, workspace);
+            }
+
+            if (result == SearchMove.Failed)
             {
                 idle++;
                 if (idle >= LnsIdleStop)
@@ -1210,11 +1726,55 @@ public static class CrosswordGenerator
                 continue;
             }
 
-            idle = 0;
             RelocateHillClimb(slots, grid, random, workspace);
+            var bestImproved = ConsiderBest(slots, grid, workspace);
+            if (result == SearchMove.Better || bestImproved)
+            {
+                idle = 0;
+            }
+            else
+            {
+                idle++;
+            }
+
+            if (idle >= LnsIdleStop)
+            {
+                break;
+            }
         }
 
-        TryPlaceUnplaced(slots, grid, random);
+        RestoreBest(slots, grid, workspace);
+        TryPlaceUnplaced(slots, grid, random, workspace);
+        RecenterIfNeeded(slots, grid);
+    }
+
+    private static void CaptureBest(
+        List<WordSlot> slots,
+        GridState grid,
+        SearchWorkspace workspace,
+        in LayoutStats stats)
+    {
+        workspace.BestEver.CopyFrom(grid);
+        CapturePlacements(slots, workspace.BestEverSlots);
+        workspace.BestStats = stats;
+    }
+
+    private static bool ConsiderBest(List<WordSlot> slots, GridState grid, SearchWorkspace workspace)
+    {
+        var stats = ReadStats(slots, grid);
+        if (!IsBetter(stats, workspace.BestStats))
+        {
+            return false;
+        }
+
+        CaptureBest(slots, grid, workspace, stats);
+        return true;
+    }
+
+    private static void RestoreBest(List<WordSlot> slots, GridState grid, SearchWorkspace workspace)
+    {
+        grid.CopyFrom(workspace.BestEver);
+        RestorePlacements(slots, workspace.BestEverSlots);
     }
 
     private static void RelocateHillClimb(
@@ -1223,7 +1783,7 @@ public static class CrosswordGenerator
         Random random,
         SearchWorkspace workspace)
     {
-        var order = new int[slots.Count];
+        var order = workspace.Order;
         var passes = 0;
         bool improved;
         do
@@ -1248,7 +1808,7 @@ public static class CrosswordGenerator
         }
         while (improved && passes < HillClimbMaxPasses);
 
-        TryPlaceUnplaced(slots, grid, random);
+        TryPlaceUnplaced(slots, grid, random, workspace);
     }
 
     private static bool TryRelocateWord(
@@ -1263,12 +1823,6 @@ public static class CrosswordGenerator
         var oldRow = slot.Row;
         var oldColumn = slot.Column;
         var oldDirection = slot.Direction;
-        if (!allPlaced)
-        {
-            workspace.Scratch.CopyFrom(grid);
-            CapturePlacements(slots, workspace.ScratchSlots);
-        }
-
         RemoveWord(slot, grid, slots);
         workspace.Moves.Clear();
         FindCandidates(slot, grid, workspace.Moves);
@@ -1278,45 +1832,68 @@ public static class CrosswordGenerator
             return false;
         }
 
-        PlaceWord(slot, PickBestTiedRandom(workspace.Moves, random), grid);
-        if (!allPlaced)
-        {
-            TryPlaceUnplaced(slots, grid, random);
-        }
-
-        if (IsBetterCore(ReadStats(slots, grid), before))
-        {
-            return true;
-        }
-
         if (allPlaced)
         {
+            PlaceWord(slot, PickBestTiedRandom(workspace.Moves, random), grid);
+            if (IsBetterCore(ReadStats(slots, grid), before))
+            {
+                return true;
+            }
+
             RemoveWord(slot, grid, slots);
             PlaceWord(slot, oldRow, oldColumn, oldDirection, grid);
             return false;
         }
 
+        workspace.Scratch.CopyFrom(grid);
+        CapturePlacements(slots, workspace.ScratchSlots);
+        var topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, RelocateTopK);
+        var found = false;
+        var bestStats = before;
+        for (var index = 0; index < topCount; index++)
+        {
+            grid.CopyFrom(workspace.Scratch);
+            RestorePlacements(slots, workspace.ScratchSlots);
+            PlaceWord(slot, workspace.TopMoves[index], grid);
+            TryPlaceUnplaced(slots, grid, random, workspace);
+            var stats = ReadStats(slots, grid);
+            if (!IsBetterCore(stats, bestStats))
+            {
+                continue;
+            }
+
+            found = true;
+            bestStats = stats;
+            workspace.ReinsertBest.CopyFrom(grid);
+            CapturePlacements(slots, workspace.ReinsertBestSlots);
+            if (stats.Placed > before.Placed)
+            {
+                break;
+            }
+        }
+
+        if (found)
+        {
+            grid.CopyFrom(workspace.ReinsertBest);
+            RestorePlacements(slots, workspace.ReinsertBestSlots);
+            return true;
+        }
+
         grid.CopyFrom(workspace.Scratch);
         RestorePlacements(slots, workspace.ScratchSlots);
+        PlaceWord(slot, oldRow, oldColumn, oldDirection, grid);
         return false;
     }
 
-    private static bool TryRipUpPair(
+    private static SearchMove TryRipUpPair(
         List<WordSlot> slots,
         GridState grid,
         Random random,
         SearchWorkspace workspace)
     {
-        var first = PickLowCrossingWord(slots, grid, random, exceptIndex: -1);
-        if (first < 0)
+        if (!TryPickRemovablePair(slots, grid, random, out var first, out var second))
         {
-            return false;
-        }
-
-        var second = PickSecondWord(slots, grid, random, first);
-        if (second < 0 || second == first || !CanSafelyRemove(slots, grid, first, second))
-        {
-            return false;
+            return SearchMove.Failed;
         }
 
         var original = ReadStats(slots, grid);
@@ -1337,20 +1914,48 @@ public static class CrosswordGenerator
 
         var preferA = IsBetter(statsA, statsB);
         var chosen = preferA ? statsA : statsB;
-        if (!IsBetterCore(chosen, original))
-        {
-            grid.CopyFrom(workspace.Original);
-            RestorePlacements(slots, workspace.OriginalSlots);
-            return false;
-        }
-
         if (preferA)
         {
             grid.CopyFrom(workspace.SavedA);
             RestorePlacements(slots, workspace.SavedASlots);
         }
 
-        return true;
+        var move = ClassifyMove(chosen, original, SameLayout(slots, workspace.OriginalSlots));
+        if (move == SearchMove.Failed)
+        {
+            grid.CopyFrom(workspace.Original);
+            RestorePlacements(slots, workspace.OriginalSlots);
+            return SearchMove.Failed;
+        }
+
+        return move;
+    }
+
+    private static bool TryPickRemovablePair(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        out int first,
+        out int second)
+    {
+        first = -1;
+        second = -1;
+        for (var sample = 0; sample < PairSampleRetries; sample++)
+        {
+            first = PickLowCrossingWord(slots, grid, random, exceptIndex: -1);
+            if (first < 0)
+            {
+                return false;
+            }
+
+            second = PickSecondWord(slots, grid, random, first);
+            if (second >= 0 && second != first && CanSafelyRemove(slots, grid, first, second))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static LayoutStats ReinsertPair(
@@ -1364,6 +1969,20 @@ public static class CrosswordGenerator
         workspace.Scratch.CopyFrom(grid);
         CapturePlacements(slots, workspace.ScratchSlots);
 
+        var haveBest = false;
+        var bestIsNoOp = false;
+        var bestStats = default(LayoutStats);
+        if (CountPlaced(slots) < slots.Count - 2)
+        {
+            TryPlaceUnplacedExcept(slots, grid, random, workspace, indexA, indexB);
+            TryPlaceSlot(slots[indexA], grid, random, workspace);
+            TryPlaceSlot(slots[indexB], grid, random, workspace);
+            TryPlaceUnplaced(slots, grid, random, workspace);
+            ConsiderReinsert(slots, grid, workspace, ref haveBest, ref bestIsNoOp, ref bestStats);
+            grid.CopyFrom(workspace.Scratch);
+            RestorePlacements(slots, workspace.ScratchSlots);
+        }
+
         workspace.Moves.Clear();
         if (grid.OccupiedCount > 0)
         {
@@ -1372,22 +1991,163 @@ public static class CrosswordGenerator
 
         if (workspace.Moves.Count == 0)
         {
-            TryPlaceSlot(slots[indexA], grid, random, workspace.Moves);
-            TryPlaceSlot(slots[indexB], grid, random, workspace.Moves);
-            TryPlaceUnplaced(slots, grid, random);
-            return ReadStats(slots, grid);
+            TryPlaceSlot(slots[indexA], grid, random, workspace);
+            TryPlaceSlot(slots[indexB], grid, random, workspace);
+            TryPlaceUnplaced(slots, grid, random, workspace);
+            ConsiderReinsert(slots, grid, workspace, ref haveBest, ref bestIsNoOp, ref bestStats);
+            grid.CopyFrom(workspace.ReinsertBest);
+            RestorePlacements(slots, workspace.ReinsertBestSlots);
+            return bestStats;
         }
 
         var topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, RipUpFirstWordCandidates);
-        var haveBest = false;
-        var bestStats = default(LayoutStats);
-        for (var index = 0; index < topCount; index++)
+        var extraCount = CollectBridgeExtras(slots, grid, workspace, indexA, indexB, topCount);
+        var candidateCount = topCount + extraCount;
+        for (var index = 0; index < candidateCount; index++)
         {
             grid.CopyFrom(workspace.Scratch);
             RestorePlacements(slots, workspace.ScratchSlots);
             PlaceWord(slots[indexA], workspace.TopMoves[index], grid);
-            TryPlaceSlot(slots[indexB], grid, random, workspace.Moves);
-            TryPlaceUnplaced(slots, grid, random);
+            TryPlaceSlot(slots[indexB], grid, random, workspace);
+            TryPlaceUnplaced(slots, grid, random, workspace);
+            ConsiderReinsert(slots, grid, workspace, ref haveBest, ref bestIsNoOp, ref bestStats);
+        }
+
+        grid.CopyFrom(workspace.ReinsertBest);
+        RestorePlacements(slots, workspace.ReinsertBestSlots);
+        return bestStats;
+    }
+
+    private static void ConsiderReinsert(
+        List<WordSlot> slots,
+        GridState grid,
+        SearchWorkspace workspace,
+        ref bool haveBest,
+        ref bool bestIsNoOp,
+        ref LayoutStats bestStats)
+    {
+        var stats = ReadStats(slots, grid);
+        var noOp = SameLayout(slots, workspace.OriginalSlots);
+        if (noOp)
+        {
+            if (haveBest)
+            {
+                return;
+            }
+
+            haveBest = true;
+            bestIsNoOp = true;
+            bestStats = stats;
+            workspace.ReinsertBest.CopyFrom(grid);
+            CapturePlacements(slots, workspace.ReinsertBestSlots);
+            return;
+        }
+
+        if (haveBest
+            && !IsBetter(stats, bestStats)
+            && !(bestIsNoOp
+                && stats.Placed >= bestStats.Placed
+                && stats.Crossings >= bestStats.Crossings
+                && stats.Area <= bestStats.Area))
+        {
+            return;
+        }
+
+        haveBest = true;
+        bestIsNoOp = false;
+        bestStats = stats;
+        workspace.ReinsertBest.CopyFrom(grid);
+        CapturePlacements(slots, workspace.ReinsertBestSlots);
+    }
+
+    private static int CollectBridgeExtras(
+        List<WordSlot> slots,
+        GridState grid,
+        SearchWorkspace workspace,
+        int indexA,
+        int indexB,
+        int topCount)
+    {
+        workspace.ExtraMoves.Clear();
+        FindCandidates(slots[indexB], grid, workspace.ExtraMoves);
+        var baseline = MaxCrossings(workspace.ExtraMoves);
+        var extraCount = 0;
+        var slotA = slots[indexA];
+        for (var index = topCount;
+             index < workspace.Moves.Count && extraCount < RipUpBridgeExtra;
+             index++)
+        {
+            var move = workspace.Moves[index];
+            PlaceWord(slotA, move, grid);
+            workspace.ExtraMoves.Clear();
+            FindCandidates(slots[indexB], grid, workspace.ExtraMoves);
+            var after = MaxCrossings(workspace.ExtraMoves);
+            RemoveWord(slotA, grid, slots);
+            if (after < 2 || after <= baseline)
+            {
+                continue;
+            }
+
+            workspace.TopMoves[topCount + extraCount] = move;
+            extraCount++;
+        }
+
+        return extraCount;
+    }
+
+    private static SearchMove TryRipUpCluster(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace)
+    {
+        var clusterSize = 0;
+        if (!TryBuildCutCluster(slots, grid, random, workspace, ref clusterSize)
+            && !TryBuildLowCrossingCluster(slots, grid, random, workspace, ref clusterSize))
+        {
+            return SearchMove.Failed;
+        }
+
+        var original = ReadStats(slots, grid);
+        workspace.Original.CopyFrom(grid);
+        CapturePlacements(slots, workspace.OriginalSlots);
+        for (var index = 0; index < clusterSize; index++)
+        {
+            RemoveWord(slots[workspace.Cluster[index]], grid, slots);
+        }
+
+        workspace.PostRemove.CopyFrom(grid);
+        CapturePlacements(slots, workspace.PostRemoveSlots);
+
+        var haveBest = false;
+        var bestStats = original;
+        for (var variant = 0; variant < 3; variant++)
+        {
+            grid.CopyFrom(workspace.PostRemove);
+            RestorePlacements(slots, workspace.PostRemoveSlots);
+            if (grid.OccupiedCount == 0)
+            {
+                var seed = FirstUnplaced(slots);
+                if (seed >= 0)
+                {
+                    PlaceFirst(slots[seed], grid);
+                }
+            }
+
+            if (variant == 0)
+            {
+                TryPlaceUnplacedHardest(slots, grid, random, workspace, skipA: -1, skipB: -1);
+            }
+            else if (variant == 1)
+            {
+                TryPlaceUnplaced(slots, grid, random, workspace);
+            }
+            else
+            {
+                RunShuffledConstructive(slots, grid, random, workspace);
+            }
+
+            TryPlaceUnplaced(slots, grid, random, workspace);
             var stats = ReadStats(slots, grid);
             if (haveBest && !IsBetter(stats, bestStats))
             {
@@ -1400,9 +2160,493 @@ public static class CrosswordGenerator
             CapturePlacements(slots, workspace.ReinsertBestSlots);
         }
 
+        if (!haveBest)
+        {
+            grid.CopyFrom(workspace.Original);
+            RestorePlacements(slots, workspace.OriginalSlots);
+            return SearchMove.Failed;
+        }
+
         grid.CopyFrom(workspace.ReinsertBest);
         RestorePlacements(slots, workspace.ReinsertBestSlots);
-        return bestStats;
+        var move = ClassifyMove(bestStats, original, SameLayout(slots, workspace.OriginalSlots));
+        if (move == SearchMove.Failed)
+        {
+            grid.CopyFrom(workspace.Original);
+            RestorePlacements(slots, workspace.OriginalSlots);
+            return SearchMove.Failed;
+        }
+
+        return move;
+    }
+
+    private static bool TryBuildCutCluster(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        ref int clusterSize)
+    {
+        var placedCount = FillShuffledPlaced(slots, workspace.Order, random);
+        if (placedCount < 4)
+        {
+            return false;
+        }
+
+        var samples = Math.Min(ClusterCutSamples, placedCount);
+        for (var sample = 0; sample < samples; sample++)
+        {
+            if (TryCutClusterFrom(slots, grid, workspace.Order[sample], workspace.Cluster, out clusterSize))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryCutClusterFrom(
+        List<WordSlot> slots,
+        GridState grid,
+        int cut,
+        int[] cluster,
+        out int clusterSize)
+    {
+        clusterSize = 0;
+        Span<int> skipCut = stackalloc int[1];
+        skipCut[0] = cut;
+        if (RemainingWordsConnected(slots, grid, skipCut))
+        {
+            return false;
+        }
+
+        Span<bool> visited = stackalloc bool[slots.Count];
+        visited[cut] = true;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed)
+            {
+                visited[index] = true;
+            }
+        }
+
+        var bestCount = 0;
+        Span<int> bestMembers = stackalloc int[3];
+        Span<int> members = stackalloc int[slots.Count];
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (visited[index])
+            {
+                continue;
+            }
+
+            var count = BfsCollect(slots, grid, index, skipCut, visited, members);
+            if (count is < 1 or > 3)
+            {
+                continue;
+            }
+
+            if (bestCount != 0 && count >= bestCount)
+            {
+                continue;
+            }
+
+            bestCount = count;
+            for (var member = 0; member < count; member++)
+            {
+                bestMembers[member] = members[member];
+            }
+        }
+
+        if (bestCount == 0)
+        {
+            return false;
+        }
+
+        cluster[0] = cut;
+        for (var member = 0; member < bestCount; member++)
+        {
+            cluster[1 + member] = bestMembers[member];
+        }
+
+        clusterSize = 1 + bestCount;
+        return CanSafelyRemove(slots, grid, cluster.AsSpan(0, clusterSize));
+    }
+
+    private static int BfsCollect(
+        List<WordSlot> slots,
+        GridState grid,
+        int start,
+        ReadOnlySpan<int> skip,
+        Span<bool> visited,
+        Span<int> members)
+    {
+        Span<int> queue = stackalloc int[slots.Count];
+        var head = 0;
+        var tail = 0;
+        visited[start] = true;
+        queue[tail++] = start;
+        var count = 0;
+        while (head < tail)
+        {
+            var index = queue[head++];
+            members[count++] = index;
+            EnqueueNeighbors(slots[index], grid, skip, visited, queue, ref tail);
+        }
+
+        return count;
+    }
+
+    private static bool TryBuildLowCrossingCluster(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        ref int clusterSize)
+    {
+        if (CountPlaced(slots) < 4)
+        {
+            return false;
+        }
+
+        var seed = PickLowCrossingWord(slots, grid, random, exceptIndex: -1);
+        if (seed < 0)
+        {
+            return false;
+        }
+
+        Span<int> neighbors = stackalloc int[slots.Count];
+        var neighborCount = CollectNeighbors(slots[seed], grid, neighbors);
+        SortByCrossings(slots, grid, neighbors, neighborCount);
+
+        var cluster = workspace.Cluster;
+        cluster[0] = seed;
+        var size = 1;
+        for (var index = 0; index < neighborCount && size < 4; index++)
+        {
+            cluster[size++] = neighbors[index];
+        }
+
+        for (var sample = 0; size < 3 && sample < PairSampleRetries; sample++)
+        {
+            var extra = PickLowCrossingWord(slots, grid, random, exceptIndex: cluster[0]);
+            if (extra < 0 || ContainsIndex(cluster.AsSpan(0, size), extra))
+            {
+                continue;
+            }
+
+            cluster[size++] = extra;
+        }
+
+        if (size is < 3 or > 4)
+        {
+            return false;
+        }
+
+        if (!CanSafelyRemove(slots, grid, cluster.AsSpan(0, size)))
+        {
+            return false;
+        }
+
+        clusterSize = size;
+        return true;
+    }
+
+    private static void SortByCrossings(List<WordSlot> slots, GridState grid, Span<int> indices, int count)
+    {
+        for (var index = 1; index < count; index++)
+        {
+            var slotIndex = indices[index];
+            var crossing = CountWordCrossings(slots[slotIndex], grid);
+            var insert = index;
+            while (insert > 0 && CountWordCrossings(slots[indices[insert - 1]], grid) > crossing)
+            {
+                indices[insert] = indices[insert - 1];
+                insert--;
+            }
+
+            indices[insert] = slotIndex;
+        }
+    }
+
+    private static bool TryUnplacedFirstRepair(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace)
+    {
+        if (CountPlaced(slots) == slots.Count)
+        {
+            return false;
+        }
+
+        var original = ReadStats(slots, grid);
+        workspace.Original.CopyFrom(grid);
+        CapturePlacements(slots, workspace.OriginalSlots);
+        var found = false;
+        var bestStats = original;
+        for (var sample = 0; sample < 4; sample++)
+        {
+            grid.CopyFrom(workspace.Original);
+            RestorePlacements(slots, workspace.OriginalSlots);
+            if (!TryPickKickWords(slots, grid, random, workspace, out var kickCount))
+            {
+                break;
+            }
+
+            for (var index = 0; index < kickCount; index++)
+            {
+                RemoveWord(slots[workspace.Kick[index]], grid, slots);
+            }
+
+            workspace.PostRemove.CopyFrom(grid);
+            CapturePlacements(slots, workspace.PostRemoveSlots);
+
+            var kickA = workspace.Kick[0];
+            var kickB = kickCount > 1 ? workspace.Kick[1] : -1;
+            var hardest = HardestUnplacedWithMoves(slots, grid, workspace, kickA, kickB);
+            var topCount = 0;
+            if (hardest >= 0)
+            {
+                workspace.Moves.Clear();
+                FindCandidates(slots[hardest], grid, workspace.Moves);
+                topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, TopMoveCapacity);
+            }
+
+            var attempts = Math.Max(1, topCount);
+            for (var index = 0; index < attempts; index++)
+            {
+                grid.CopyFrom(workspace.PostRemove);
+                RestorePlacements(slots, workspace.PostRemoveSlots);
+                if (hardest >= 0 && topCount > 0)
+                {
+                    PlaceWord(slots[hardest], workspace.TopMoves[index], grid);
+                }
+
+                TryPlaceUnplacedHardest(slots, grid, random, workspace, kickA, kickB);
+                TryPlaceUnplaced(slots, grid, random, workspace);
+                var stats = ReadStats(slots, grid);
+                if (!IsBetterCore(stats, bestStats))
+                {
+                    continue;
+                }
+
+                found = true;
+                bestStats = stats;
+                workspace.ReinsertBest.CopyFrom(grid);
+                CapturePlacements(slots, workspace.ReinsertBestSlots);
+                if (stats.Placed > original.Placed)
+                {
+                    grid.CopyFrom(workspace.ReinsertBest);
+                    RestorePlacements(slots, workspace.ReinsertBestSlots);
+                    return true;
+                }
+            }
+        }
+
+        if (!found)
+        {
+            grid.CopyFrom(workspace.Original);
+            RestorePlacements(slots, workspace.OriginalSlots);
+            return false;
+        }
+
+        grid.CopyFrom(workspace.ReinsertBest);
+        RestorePlacements(slots, workspace.ReinsertBestSlots);
+        return true;
+    }
+
+    private static bool TryPickKickWords(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        out int kickCount)
+    {
+        var placed = CountPlaced(slots);
+        var longUnplaced = false;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed && slots[index].Answer.Length >= 10)
+            {
+                longUnplaced = true;
+                break;
+            }
+        }
+
+        kickCount = placed >= 4 && (longUnplaced || random.Next(2) == 0) ? 2 : 1;
+        for (var sample = 0; sample < PairSampleRetries; sample++)
+        {
+            var first = PickKickWord(slots, grid, random, workspace, exceptIndex: -1);
+            if (first < 0)
+            {
+                return false;
+            }
+
+            if (kickCount == 1)
+            {
+                if (!CanSafelyRemove(slots, grid, first, skipB: -1))
+                {
+                    continue;
+                }
+
+                workspace.Kick[0] = first;
+                return true;
+            }
+
+            var second = PickKickWord(slots, grid, random, workspace, exceptIndex: first);
+            if (second < 0 || second == first || !CanSafelyRemove(slots, grid, first, second))
+            {
+                continue;
+            }
+
+            workspace.Kick[0] = first;
+            workspace.Kick[1] = second;
+            return true;
+        }
+
+        if (kickCount == 2)
+        {
+            kickCount = 1;
+            var first = PickKickWord(slots, grid, random, workspace, exceptIndex: -1);
+            if (first >= 0 && CanSafelyRemove(slots, grid, first, skipB: -1))
+            {
+                workspace.Kick[0] = first;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int PickKickWord(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        int exceptIndex)
+    {
+        var total = 0;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (slots[index].Placed && index != exceptIndex)
+            {
+                total += KickWeight(slots[index], grid, workspace.Rarity[index]);
+            }
+        }
+
+        if (total == 0)
+        {
+            return -1;
+        }
+
+        var dart = random.Next(total);
+        var cumulative = 0;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed || index == exceptIndex)
+            {
+                continue;
+            }
+
+            cumulative += KickWeight(slots[index], grid, workspace.Rarity[index]);
+            if (dart < cumulative)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int KickWeight(WordSlot slot, GridState grid, int rarity)
+    {
+        var weight = 1 + Math.Max(0, 6 - slot.Answer.Length);
+        weight += Math.Max(0, 8 - (rarity / 16));
+        grid.GetBounds(out var minRow, out var maxRow, out var minCol, out var maxCol);
+        var rows = maxRow - minRow + 1;
+        var columns = maxCol - minCol + 1;
+        var pinRows = rows >= CrosswordLimits.MaxGridSize - 1;
+        var pinCols = columns >= CrosswordLimits.MaxGridSize - 1;
+        if (!pinRows && !pinCols)
+        {
+            return weight;
+        }
+
+        var touchesMinRow = false;
+        var touchesMaxRow = false;
+        var touchesMinCol = false;
+        var touchesMaxCol = false;
+        for (var index = 0; index < slot.Answer.Length; index++)
+        {
+            var (row, column) = CellAt(slot.Row, slot.Column, slot.Direction, index);
+            touchesMinRow |= row == minRow;
+            touchesMaxRow |= row == maxRow;
+            touchesMinCol |= column == minCol;
+            touchesMaxCol |= column == maxCol;
+        }
+
+        if (pinRows && (touchesMinRow || touchesMaxRow))
+        {
+            weight += 12;
+        }
+
+        if (pinCols && (touchesMinCol || touchesMaxCol))
+        {
+            weight += 12;
+        }
+
+        return weight;
+    }
+
+    private static int HardestUnplacedWithMoves(
+        List<WordSlot> slots,
+        GridState grid,
+        SearchWorkspace workspace,
+        int skipA,
+        int skipB)
+    {
+        workspace.Moves.Clear();
+        CollectUnplacedMovesExcept(slots, grid, workspace.Moves, skipA, skipB);
+        if (workspace.Moves.Count == 0)
+        {
+            return -1;
+        }
+
+        var counts = workspace.SlotCounts;
+        Array.Clear(counts);
+        for (var index = 0; index < workspace.Moves.Count; index++)
+        {
+            counts[workspace.Moves[index].SlotIndex] = 1;
+        }
+
+        var best = -1;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (counts[index] == 0)
+            {
+                continue;
+            }
+
+            if (best < 0 || CompareHardness(slots[index], workspace.Rarity[index], slots[best], workspace.Rarity[best]) < 0)
+            {
+                best = index;
+            }
+        }
+
+        return best;
+    }
+
+    private static int CompareHardness(WordSlot left, int leftRarity, WordSlot right, int rightRarity)
+    {
+        var comparison = right.Answer.Length.CompareTo(left.Answer.Length);
+        if (comparison != 0)
+        {
+            return comparison;
+        }
+
+        comparison = rightRarity.CompareTo(leftRarity);
+        return comparison != 0 ? comparison : string.CompareOrdinal(left.Answer, right.Answer);
     }
 
     private static int CollectTopGreedy(List<Candidate> moves, Candidate[] dest, int max)
@@ -1417,7 +2661,7 @@ public static class CrosswordGenerator
         return count;
     }
 
-    private static void TryPlaceSlot(WordSlot slot, GridState grid, Random random, List<Candidate> moves)
+    private static void TryPlaceSlot(WordSlot slot, GridState grid, Random random, SearchWorkspace workspace)
     {
         if (slot.Placed)
         {
@@ -1430,19 +2674,19 @@ public static class CrosswordGenerator
             return;
         }
 
-        moves.Clear();
-        FindCandidates(slot, grid, moves);
-        if (moves.Count == 0)
+        workspace.Moves.Clear();
+        FindCandidates(slot, grid, workspace.Moves);
+        if (workspace.Moves.Count == 0)
         {
             return;
         }
 
-        PlaceWord(slot, PickBestTiedRandom(moves, random), grid);
+        PlaceWord(slot, PickBestTiedRandom(workspace.Moves, random), grid);
     }
 
-    private static void TryPlaceUnplaced(List<WordSlot> slots, GridState grid, Random random)
+    private static void TryPlaceUnplaced(List<WordSlot> slots, GridState grid, Random random, SearchWorkspace workspace)
     {
-        var moves = new List<Candidate>(32);
+        var moves = workspace.Moves;
         while (true)
         {
             moves.Clear();
@@ -1457,18 +2701,86 @@ public static class CrosswordGenerator
         }
     }
 
+    private static void TryPlaceUnplacedExcept(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        int skipA,
+        int skipB)
+    {
+        var moves = workspace.Moves;
+        while (true)
+        {
+            moves.Clear();
+            CollectUnplacedMovesExcept(slots, grid, moves, skipA, skipB);
+            if (moves.Count == 0)
+            {
+                return;
+            }
+
+            var chosen = PickBestTiedRandom(moves, random);
+            PlaceWord(slots[chosen.SlotIndex], chosen, grid);
+        }
+    }
+
+    private static void TryPlaceUnplacedHardest(
+        List<WordSlot> slots,
+        GridState grid,
+        Random random,
+        SearchWorkspace workspace,
+        int skipA,
+        int skipB)
+    {
+        var moves = workspace.Moves;
+        var subset = workspace.ExtraMoves;
+        while (true)
+        {
+            moves.Clear();
+            CollectUnplacedMovesExcept(slots, grid, moves, skipA, skipB);
+            if (moves.Count == 0)
+            {
+                return;
+            }
+
+            var counts = workspace.SlotCounts;
+            Array.Clear(counts);
+            for (var index = 0; index < moves.Count; index++)
+            {
+                counts[moves[index].SlotIndex] = 1;
+            }
+
+            var chosenSlot = -1;
+            for (var index = 0; index < slots.Count; index++)
+            {
+                if (counts[index] == 0)
+                {
+                    continue;
+                }
+
+                if (chosenSlot < 0
+                    || CompareHardness(slots[index], workspace.Rarity[index], slots[chosenSlot], workspace.Rarity[chosenSlot]) < 0)
+                {
+                    chosenSlot = index;
+                }
+            }
+
+            subset.Clear();
+            for (var index = 0; index < moves.Count; index++)
+            {
+                if (moves[index].SlotIndex == chosenSlot)
+                {
+                    subset.Add(moves[index]);
+                }
+            }
+
+            PlaceWord(slots[chosenSlot], PickBestTiedRandom(subset, random), grid);
+        }
+    }
+
     private static int FillPlacedOrder(List<WordSlot> slots, GridState grid, int[] order, Random random)
     {
-        var count = 0;
-        for (var index = 0; index < slots.Count; index++)
-        {
-            if (slots[index].Placed)
-            {
-                order[count++] = index;
-            }
-        }
-
-        ShufflePrefix(order, count, random);
+        var count = FillShuffledPlaced(slots, order, random);
         Span<int> crossings = stackalloc int[count];
         for (var index = 0; index < count; index++)
         {
@@ -1492,6 +2804,34 @@ public static class CrosswordGenerator
         }
 
         return count;
+    }
+
+    private static int FillShuffledPlaced(List<WordSlot> slots, int[] order, Random random)
+    {
+        var count = 0;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (slots[index].Placed)
+            {
+                order[count++] = index;
+            }
+        }
+
+        ShufflePrefix(order, count, random);
+        return count;
+    }
+
+    private static int FirstUnplaced(List<WordSlot> slots)
+    {
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private static int PickLowCrossingWord(List<WordSlot> slots, GridState grid, Random random, int exceptIndex)
@@ -1545,7 +2885,13 @@ public static class CrosswordGenerator
 
     private static int PickNeighbor(WordSlot slot, GridState grid, Random random)
     {
-        var neighbors = new int[slot.Answer.Length];
+        Span<int> neighbors = stackalloc int[slot.Answer.Length];
+        var count = CollectNeighbors(slot, grid, neighbors);
+        return count == 0 ? -1 : neighbors[random.Next(count)];
+    }
+
+    private static int CollectNeighbors(WordSlot slot, GridState grid, Span<int> dest)
+    {
         var count = 0;
         for (var index = 0; index < slot.Answer.Length; index++)
         {
@@ -1559,20 +2905,24 @@ public static class CrosswordGenerator
             var seen = false;
             for (var existing = 0; existing < count; existing++)
             {
-                if (neighbors[existing] == other)
+                if (dest[existing] != other)
                 {
-                    seen = true;
-                    break;
+                    continue;
                 }
+
+                seen = true;
+                break;
             }
 
-            if (!seen)
+            if (seen)
             {
-                neighbors[count++] = other;
+                continue;
             }
+
+            dest[count++] = other;
         }
 
-        return count == 0 ? -1 : neighbors[random.Next(count)];
+        return count;
     }
 
     private static int LowCrossingWeight(int crossings) => 1 + Math.Max(0, 3 - crossings);
@@ -1594,27 +2944,40 @@ public static class CrosswordGenerator
 
     private static bool CanSafelyRemove(List<WordSlot> slots, GridState grid, int skipA, int skipB)
     {
-        if (WouldLeaveOrphanAdjacency(slots[skipA], grid, skipA, skipB))
+        if (skipB < 0)
         {
-            return false;
+            Span<int> skip = stackalloc int[1];
+            skip[0] = skipA;
+            return CanSafelyRemove(slots, grid, skip);
         }
 
-        if (skipB >= 0 && WouldLeaveOrphanAdjacency(slots[skipB], grid, skipA, skipB))
-        {
-            return false;
-        }
-
-        return RemainingWordsConnected(slots, grid, skipA, skipB);
+        Span<int> both = stackalloc int[2];
+        both[0] = skipA;
+        both[1] = skipB;
+        return CanSafelyRemove(slots, grid, both);
     }
 
-    private static bool WouldLeaveOrphanAdjacency(WordSlot slot, GridState grid, int skipA, int skipB)
+    private static bool CanSafelyRemove(List<WordSlot> slots, GridState grid, ReadOnlySpan<int> skip)
+    {
+        for (var index = 0; index < skip.Length; index++)
+        {
+            if (WouldLeaveOrphanAdjacency(slots[skip[index]], grid, skip))
+            {
+                return false;
+            }
+        }
+
+        return RemainingWordsConnected(slots, grid, skip);
+    }
+
+    private static bool WouldLeaveOrphanAdjacency(WordSlot slot, GridState grid, ReadOnlySpan<int> skip)
     {
         for (var index = 0; index < slot.Answer.Length - 1; index++)
         {
             var first = CellAt(slot.Row, slot.Column, slot.Direction, index);
             var second = CellAt(slot.Row, slot.Column, slot.Direction, index + 1);
-            if (CellOccupiedByRemaining(grid, first.Row, first.Column, skipA, skipB)
-                && CellOccupiedByRemaining(grid, second.Row, second.Column, skipA, skipB))
+            if (CellOccupiedByRemaining(grid, first.Row, first.Column, skip)
+                && CellOccupiedByRemaining(grid, second.Row, second.Column, skip))
             {
                 return true;
             }
@@ -1623,25 +2986,25 @@ public static class CrosswordGenerator
         return false;
     }
 
-    private static bool CellOccupiedByRemaining(GridState grid, int row, int column, int skipA, int skipB)
+    private static bool CellOccupiedByRemaining(GridState grid, int row, int column, ReadOnlySpan<int> skip)
     {
         var across = grid.WordAt(row, column, CrosswordDirection.Across);
-        if (across >= 0 && across != skipA && across != skipB)
+        if (across >= 0 && !ContainsIndex(skip, across))
         {
             return true;
         }
 
         var down = grid.WordAt(row, column, CrosswordDirection.Down);
-        return down >= 0 && down != skipA && down != skipB;
+        return down >= 0 && !ContainsIndex(skip, down);
     }
 
-    private static bool RemainingWordsConnected(List<WordSlot> slots, GridState grid, int skipA, int skipB)
+    private static bool RemainingWordsConnected(List<WordSlot> slots, GridState grid, ReadOnlySpan<int> skip)
     {
         var remaining = 0;
         var start = -1;
         for (var index = 0; index < slots.Count; index++)
         {
-            if (!slots[index].Placed || index == skipA || index == skipB)
+            if (!slots[index].Placed || ContainsIndex(skip, index))
             {
                 continue;
             }
@@ -1669,7 +3032,7 @@ public static class CrosswordGenerator
         {
             var index = queue[head++];
             seen++;
-            EnqueueNeighbors(slots[index], grid, skipA, skipB, visited, queue, ref tail);
+            EnqueueNeighbors(slots[index], grid, skip, visited, queue, ref tail);
         }
 
         return seen == remaining;
@@ -1678,8 +3041,7 @@ public static class CrosswordGenerator
     private static void EnqueueNeighbors(
         WordSlot slot,
         GridState grid,
-        int skipA,
-        int skipB,
+        ReadOnlySpan<int> skip,
         Span<bool> visited,
         Span<int> queue,
         ref int tail)
@@ -1688,7 +3050,7 @@ public static class CrosswordGenerator
         {
             var (row, column) = CellAt(slot.Row, slot.Column, slot.Direction, index);
             var other = grid.PerpendicularWordAt(row, column, slot.Direction);
-            if (other < 0 || other == skipA || other == skipB || visited[other])
+            if (other < 0 || ContainsIndex(skip, other) || visited[other])
             {
                 continue;
             }
@@ -1696,6 +3058,19 @@ public static class CrosswordGenerator
             visited[other] = true;
             queue[tail++] = other;
         }
+    }
+
+    private static bool ContainsIndex(ReadOnlySpan<int> skip, int index)
+    {
+        for (var item = 0; item < skip.Length; item++)
+        {
+            if (skip[item] == index)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void RecenterIfNeeded(List<WordSlot> slots, GridState grid)
@@ -1776,6 +3151,55 @@ public static class CrosswordGenerator
         }
 
         return count;
+    }
+
+    private static bool SameLayout(List<WordSlot> slots, SlotPlacement[] original)
+    {
+        for (var index = 0; index < slots.Count; index++)
+        {
+            var slot = slots[index];
+            var previous = original[index];
+            if (slot.Placed != previous.Placed)
+            {
+                return false;
+            }
+
+            if (!slot.Placed)
+            {
+                continue;
+            }
+
+            if (slot.Row != previous.Row
+                || slot.Column != previous.Column
+                || slot.Direction != previous.Direction)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static SearchMove ClassifyMove(in LayoutStats chosen, in LayoutStats original, bool sameGeometry)
+    {
+        if (IsBetterCore(chosen, original))
+        {
+            return SearchMove.Better;
+        }
+
+        if (sameGeometry)
+        {
+            return SearchMove.Failed;
+        }
+
+        if (chosen.Placed == original.Placed
+            && chosen.Crossings == original.Crossings
+            && chosen.Area <= original.Area)
+        {
+            return SearchMove.Sideways;
+        }
+
+        return SearchMove.Failed;
     }
 
     private static bool IsBetter(LayoutPoolItem left, LayoutPoolItem right) =>
