@@ -14,7 +14,8 @@ public sealed record CrosswordPackageEntry(
     string Title,
     int Rows,
     int Columns,
-    IReadOnlyList<CrosswordPlacement> Placements);
+    IReadOnlyList<CrosswordPlacement> Placements,
+    IReadOnlyList<string>? EntryOrder = null);
 
 public sealed record CrosswordPackageImportResult(
     IReadOnlyList<Guid> CrosswordIds,

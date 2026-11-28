@@ -21,7 +21,8 @@ public sealed class CrosswordLayout
         int columns,
         IReadOnlyList<char?> cells,
         IReadOnlyList<CrosswordPlacement> across,
-        IReadOnlyList<CrosswordPlacement> down)
+        IReadOnlyList<CrosswordPlacement> down,
+        IReadOnlyList<string> entryOrder)
     {
         Rows = rows;
         Columns = columns;
@@ -29,6 +30,7 @@ public sealed class CrosswordLayout
         Across = across;
         Down = down;
         Placements = [.. across, .. down];
+        EntryOrder = entryOrder;
     }
 
     public int Rows { get; }
@@ -42,6 +44,8 @@ public sealed class CrosswordLayout
     public IReadOnlyList<CrosswordPlacement> Down { get; }
 
     public IReadOnlyList<CrosswordPlacement> Placements { get; }
+
+    public IReadOnlyList<string> EntryOrder { get; }
 
     public int PlacedCount => Across.Count + Down.Count;
 
@@ -96,7 +100,11 @@ public sealed class CrosswordLayout
         var placements = Placements
             .Select(placement => placement with { Clue = clues[placement.Answer] })
             .ToList();
-        return FromPlacements(Rows, Columns, placements);
+        return FromPlacements(
+            Rows,
+            Columns,
+            placements,
+            entries.Select(entry => CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty)).ToList());
     }
 
     public char? GetCell(int row, int column)
@@ -112,7 +120,8 @@ public sealed class CrosswordLayout
     public static CrosswordLayout FromPlacements(
         int rows,
         int columns,
-        IReadOnlyList<CrosswordPlacement> placements)
+        IReadOnlyList<CrosswordPlacement> placements,
+        IReadOnlyList<string>? entryOrder = null)
     {
         ArgumentNullException.ThrowIfNull(placements);
 
@@ -123,7 +132,7 @@ public sealed class CrosswordLayout
                 throw new InvalidCrosswordException("Слово выходит за пределы сетки.");
             }
 
-            return new CrosswordLayout(0, 0, [], [], []);
+            return new CrosswordLayout(0, 0, [], [], [], []);
         }
 
         if (rows is < 1 or > CrosswordLimits.MaxGridSize
@@ -210,7 +219,48 @@ public sealed class CrosswordLayout
             .ThenBy(placement => placement.Column)
             .ToList();
 
-        return new CrosswordLayout(rows, columns, cells, across, down);
+        IReadOnlyList<CrosswordPlacement> acrossThenDown = [.. across, .. down];
+        return new CrosswordLayout(
+            rows,
+            columns,
+            cells,
+            across,
+            down,
+            NormalizeEntryOrder(acrossThenDown, entryOrder));
+    }
+
+    private static List<string> NormalizeEntryOrder(
+        IReadOnlyList<CrosswordPlacement> acrossThenDown,
+        IReadOnlyList<string>? entryOrder)
+    {
+        var remaining = new HashSet<string>(
+            acrossThenDown.Select(placement => placement.Answer),
+            StringComparer.Ordinal);
+        var order = new List<string>(remaining.Count);
+        if (entryOrder is not null)
+        {
+            foreach (var raw in entryOrder)
+            {
+                if (string.IsNullOrEmpty(raw))
+                {
+                    continue;
+                }
+
+                var answer = CrosswordText.NormalizeAnswer(raw);
+                if (answer.Length == 0 || !remaining.Remove(answer))
+                {
+                    continue;
+                }
+
+                order.Add(answer);
+            }
+        }
+
+        order.AddRange(
+            acrossThenDown
+                .Select(placement => placement.Answer)
+                .Where(remaining.Contains));
+        return order;
     }
 
     private static void ValidateAnswer(string answer)

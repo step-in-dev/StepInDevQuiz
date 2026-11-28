@@ -65,7 +65,8 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                 crossword.Title,
                 crossword.Layout.Rows,
                 crossword.Layout.Columns,
-                crossword.Layout.Placements));
+                crossword.Layout.Placements,
+                crossword.Layout.EntryOrder));
         }
 
         if (folderNameSet.Count == 0 && entries.Count == 0)
@@ -162,7 +163,8 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
                 var layout = CrosswordLayout.FromPlacements(
                     entry.Rows,
                     entry.Columns,
-                    entry.Placements ?? []);
+                    entry.Placements ?? [],
+                    entry.EntryOrder);
                 var code = await NextUniqueCode(cancellationToken);
                 crossword = Crossword.Create(entry.Title ?? string.Empty, folderId, layout, _timeProvider, code);
             }

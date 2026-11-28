@@ -494,7 +494,14 @@ public static class CrosswordGenerator
                 slot.Clue));
         }
 
-        var layout = CrosswordLayout.FromPlacements(rows, columns, placements);
+        var placed = new HashSet<string>(
+            placements.Select(placement => CrosswordText.NormalizeAnswer(placement.Answer)),
+            StringComparer.Ordinal);
+        var entryOrder = originalEntries
+            .Select(entry => CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty))
+            .Where(placed.Contains)
+            .ToList();
+        var layout = CrosswordLayout.FromPlacements(rows, columns, placements, entryOrder);
         return new CrosswordGenerationResult(layout, unplaced);
     }
 

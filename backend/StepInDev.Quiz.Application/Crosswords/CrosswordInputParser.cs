@@ -171,11 +171,19 @@ public static class CrosswordInputParser
     public static string FormatLayout(CrosswordLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        var byAnswer = new Dictionary<string, CrosswordPlacement>(StringComparer.Ordinal);
+        foreach (var placement in layout.Placements)
+        {
+            byAnswer[placement.Answer] = placement;
+        }
+
         return FormatEntries(
-            layout.Across
-                .OrderBy(placement => placement.Number)
-                .Concat(layout.Down.OrderBy(placement => placement.Number))
-                .Select(placement => new CrosswordEntry(placement.Answer, placement.Clue))
+            layout.EntryOrder
+                .Select(answer =>
+                {
+                    var placement = byAnswer[answer];
+                    return new CrosswordEntry(placement.Answer, placement.Clue);
+                })
                 .ToList());
     }
 

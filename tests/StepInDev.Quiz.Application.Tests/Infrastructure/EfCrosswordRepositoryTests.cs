@@ -159,6 +159,71 @@ public sealed class EfCrosswordRepositoryTests
     }
 
     [Test]
+    public async Task Update_PersistsEntryOrderOnlyChange()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid crosswordId;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            crosswordId = await service.Create("Кот", folderId: null, SampleLayouts.CatAndCurrent());
+            var reordered = SampleLayouts.CatAndCurrent().WithClues(
+            [
+                new CrosswordEntry("ТОК", "электричество"),
+                new CrosswordEntry("КОТ", "животное")
+            ]);
+            await service.Update(crosswordId, "Кот", reordered);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var details = await new CrosswordService(new EfCrosswordRepository(db), time).GetById(crosswordId);
+            Assert.That(details.Layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+            Assert.That(details.Layout.Across[0].Answer, Is.EqualTo("КОТ"));
+            Assert.That(details.Layout.Down[0].Answer, Is.EqualTo("ТОК"));
+        }
+    }
+
+    [Test]
+    public async Task LayoutJsonWithoutEntryOrder_FallsBackToAcrossThenDown()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+        Guid crosswordId;
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            await db.Database.EnsureCreatedAsync();
+            var service = new CrosswordService(new EfCrosswordRepository(db), time);
+            crosswordId = await service.Create("Кот", folderId: null, SampleLayouts.CatAndCurrent());
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE Crosswords SET LayoutJson = {0} WHERE Id = {1}",
+                """{"rows":3,"columns":3,"placements":[{"number":1,"row":0,"column":0,"direction":"across","answer":"КОТ","clue":"животное"},{"number":2,"row":0,"column":2,"direction":"down","answer":"ТОК","clue":"электричество"}]}""",
+                crosswordId);
+        }
+
+        await using (var db = new SqliteQuizDbContext(options))
+        {
+            var details = await new CrosswordService(new EfCrosswordRepository(db), time).GetById(crosswordId);
+            Assert.That(details.Layout.EntryOrder, Is.EqualTo(SampleLayouts.KotThenTok));
+        }
+    }
+
+    [Test]
     public async Task DuplicateFolderName_MapsToInvalidCrosswordException()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

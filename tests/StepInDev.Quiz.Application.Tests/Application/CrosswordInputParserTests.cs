@@ -413,6 +413,14 @@ public sealed class CrosswordInputParserTests
     }
 
     [Test]
+    public void FormatLayout_FollowsEntryOrderWhenItDiffersFromAcrossThenDown()
+    {
+        var text = CrosswordInputParser.FormatLayout(SampleLayouts.CatAndCurrent(SampleLayouts.TokThenKot));
+
+        Assert.That(text, Is.EqualTo("ТОК — электричество" + Environment.NewLine + "КОТ — животное"));
+    }
+
+    [Test]
     public void FormatEntries_UsesEmDash()
     {
         var text = CrosswordInputParser.FormatEntries(

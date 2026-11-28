@@ -60,7 +60,11 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
     {
         ArgumentNullException.ThrowIfNull(layout);
 
-        var storage = new CrosswordLayoutStorage(layout.Rows, layout.Columns, layout.Placements);
+        var storage = new CrosswordLayoutStorage(
+            layout.Rows,
+            layout.Columns,
+            layout.Placements,
+            layout.EntryOrder);
         return JsonSerializer.Serialize(storage, CrosswordLayoutJsonContext.Default.CrosswordLayoutStorage);
     }
 
@@ -89,7 +93,8 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
         return CrosswordLayout.FromPlacements(
             storage.Rows,
             storage.Columns,
-            storage.Placements ?? []);
+            storage.Placements ?? [],
+            storage.EntryOrder);
     }
 
     private static bool LayoutsEqual(CrosswordLayout? left, CrosswordLayout? right)
@@ -124,6 +129,21 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
             }
         }
 
+        var leftOrder = left.EntryOrder;
+        var rightOrder = right.EntryOrder;
+        if (leftOrder.Count != rightOrder.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < leftOrder.Count; index++)
+        {
+            if (!string.Equals(leftOrder[index], rightOrder[index], StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -137,9 +157,18 @@ public sealed class CrosswordConfiguration : IEntityTypeConfiguration<Crossword>
             hash.Add(placement);
         }
 
+        foreach (var answer in layout.EntryOrder)
+        {
+            hash.Add(answer, StringComparer.Ordinal);
+        }
+
         return hash.ToHashCode();
     }
 
     private static CrosswordLayout CloneLayout(CrosswordLayout layout) =>
-        CrosswordLayout.FromPlacements(layout.Rows, layout.Columns, layout.Placements.ToArray());
+        CrosswordLayout.FromPlacements(
+            layout.Rows,
+            layout.Columns,
+            layout.Placements.ToArray(),
+            layout.EntryOrder.ToArray());
 }

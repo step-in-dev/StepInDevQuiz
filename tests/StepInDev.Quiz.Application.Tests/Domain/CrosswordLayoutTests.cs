@@ -5,6 +5,8 @@ namespace StepInDev.Quiz.Application.Tests.Domain;
 [TestFixture]
 public sealed class CrosswordLayoutTests
 {
+    private static readonly string[] ExpectedHedgehog = ["ЕЖИК"];
+
     [Test]
     public void FromPlacements_SingleAcrossWord_FillsCells()
     {
@@ -40,6 +42,7 @@ public sealed class CrosswordLayoutTests
         Assert.That(layout.Rows, Is.EqualTo(0));
         Assert.That(layout.Columns, Is.EqualTo(0));
         Assert.That(layout.PlacedCount, Is.EqualTo(0));
+        Assert.That(layout.EntryOrder, Is.Empty);
     }
 
     [Test]
@@ -258,6 +261,44 @@ public sealed class CrosswordLayoutTests
     }
 
     [Test]
+    public void FromPlacements_WithoutEntryOrder_UsesAcrossThenDown()
+    {
+        var layout = SampleLayouts.CatAndCurrent();
+
+        Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.KotThenTok));
+    }
+
+    [Test]
+    public void FromPlacements_KeepsSuppliedEntryOrderAndNormalizes()
+    {
+        var layout = SampleLayouts.CatAndCurrent(["ток", "кот"]);
+
+        Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+        Assert.That(layout.Across[0].Answer, Is.EqualTo("КОТ"));
+        Assert.That(layout.Down[0].Answer, Is.EqualTo("ТОК"));
+    }
+
+    [Test]
+    public void FromPlacements_NormalizesYoInEntryOrder()
+    {
+        var layout = CrosswordLayout.FromPlacements(
+            1,
+            4,
+            [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "ЕЖИК", "зверь")],
+            ["ёжик"]);
+
+        Assert.That(layout.EntryOrder, Is.EqualTo(ExpectedHedgehog));
+    }
+
+    [Test]
+    public void FromPlacements_PartialEntryOrder_AppendsAcrossThenDown()
+    {
+        var layout = SampleLayouts.CatAndCurrent(["ТОК", "МИР"]);
+
+        Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+    }
+
+    [Test]
     public void WithClues_KeepsGeometryAndReplacesClues()
     {
         var layout = SampleLayouts.CatAndCurrent();
@@ -275,6 +316,7 @@ public sealed class CrosswordLayoutTests
         Assert.That(updated.Down[0].Clue, Is.EqualTo("движение зарядов"));
         Assert.That(updated.Across[0].Number, Is.EqualTo(1));
         Assert.That(updated.Down[0].Number, Is.EqualTo(2));
+        Assert.That(updated.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
     }
 
     [Test]
@@ -304,18 +346,23 @@ public sealed class CrosswordLayoutTests
 
 internal static class SampleLayouts
 {
+    public static readonly string[] KotThenTok = ["КОТ", "ТОК"];
+
+    public static readonly string[] TokThenKot = ["ТОК", "КОТ"];
+
     public static CrosswordLayout Cat() =>
         CrosswordLayout.FromPlacements(
             1,
             3,
             [new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "КОТ", "животное")]);
 
-    public static CrosswordLayout CatAndCurrent() =>
+    public static CrosswordLayout CatAndCurrent(IReadOnlyList<string>? entryOrder = null) =>
         CrosswordLayout.FromPlacements(
             3,
             3,
             [
                 new CrosswordPlacement(1, 0, 0, CrosswordDirection.Across, "КОТ", "животное"),
                 new CrosswordPlacement(2, 0, 2, CrosswordDirection.Down, "ТОК", "электричество")
-            ]);
+            ],
+            entryOrder);
 }

@@ -6,7 +6,8 @@ namespace StepInDev.Quiz.Infrastructure.Persistence;
 internal sealed record CrosswordLayoutStorage(
     int Rows,
     int Columns,
-    IReadOnlyList<CrosswordPlacement> Placements);
+    IReadOnlyList<CrosswordPlacement> Placements,
+    IReadOnlyList<string>? EntryOrder = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -14,4 +15,5 @@ internal sealed record CrosswordLayoutStorage(
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(CrosswordLayoutStorage))]
 [JsonSerializable(typeof(CrosswordPlacement))]
+[JsonSerializable(typeof(List<string>))]
 internal sealed partial class CrosswordLayoutJsonContext : JsonSerializerContext;

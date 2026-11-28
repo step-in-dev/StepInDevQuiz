@@ -38,7 +38,83 @@ public sealed class CrosswordPackageServiceTests
         Assert.That(loaded.Layout.Rows, Is.EqualTo(original.Layout.Rows));
         Assert.That(loaded.Layout.Columns, Is.EqualTo(original.Layout.Columns));
         Assert.That(loaded.Layout.Placements, Is.EqualTo(original.Layout.Placements));
+        Assert.That(loaded.Layout.EntryOrder, Is.EqualTo(original.Layout.EntryOrder));
         Assert.That(loaded.Id, Is.Not.EqualTo(id));
+    }
+
+    [Test]
+    public async Task ExportImport_RoundTripsEntryOrderWhenItDiffersFromAcrossThenDown()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var source = new FakeCrosswordRepository();
+        var service = new CrosswordService(source, time);
+        var package = new CrosswordPackageService(source, time);
+
+        var layout = SampleLayouts.CatAndCurrent(SampleLayouts.TokThenKot);
+        var id = await service.Create("Информатика", folderId: null, layout);
+
+        var bytes = await package.Export([id], []);
+        var document = package.Read(new MemoryStream(bytes));
+
+        var target = new FakeCrosswordRepository();
+        var imported = await new CrosswordPackageService(target, time).Import(
+            document,
+            new CrosswordPackageImportSelection([0], []));
+        var loaded = await new CrosswordService(target, time).GetById(imported.CrosswordIds[0]);
+
+        Assert.That(loaded.Layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+        Assert.That(
+            CrosswordInputParser.FormatLayout(loaded.Layout),
+            Is.EqualTo("ТОК — электричество" + Environment.NewLine + "КОТ — животное"));
+    }
+
+    [Test]
+    public async Task Import_LegacyPackageWithoutEntryOrder_FallsBackToAcrossThenDown()
+    {
+        const string json = """
+            {
+              "format": "stepindev.crossword.package",
+              "version": 1,
+              "exportedAt": "2026-10-10T12:00:00Z",
+              "folders": [],
+              "crosswords": [
+                {
+                  "title": "Кот",
+                  "rows": 3,
+                  "columns": 3,
+                  "placements": [
+                    {
+                      "number": 1,
+                      "row": 0,
+                      "column": 0,
+                      "direction": "across",
+                      "answer": "КОТ",
+                      "clue": "животное"
+                    },
+                    {
+                      "number": 2,
+                      "row": 0,
+                      "column": 2,
+                      "direction": "down",
+                      "answer": "ТОК",
+                      "clue": "электричество"
+                    }
+                  ]
+                }
+              ]
+            }
+            """;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 10, 12, 0, 0, TimeSpan.Zero));
+        var target = new FakeCrosswordRepository();
+        var package = new CrosswordPackageService(target, time);
+        var document = package.Read(new MemoryStream(Encoding.UTF8.GetBytes(json)));
+        var imported = await package.Import(document, new CrosswordPackageImportSelection([0], []));
+        var loaded = await new CrosswordService(target, time).GetById(imported.CrosswordIds[0]);
+
+        Assert.That(loaded.Layout.EntryOrder, Is.EqualTo(SampleLayouts.KotThenTok));
+        Assert.That(
+            CrosswordInputParser.FormatLayout(loaded.Layout),
+            Is.EqualTo("КОТ — животное" + Environment.NewLine + "ТОК — электричество"));
     }
 
     [Test]

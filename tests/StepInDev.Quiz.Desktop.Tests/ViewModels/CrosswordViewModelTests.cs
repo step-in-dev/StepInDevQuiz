@@ -203,8 +203,7 @@ public sealed class CrosswordViewModelTests
         await viewModel.GenerateCluesCommand.ExecuteAsync(null);
 
         Assert.That(viewModel.Title, Is.EqualTo("Кроссворд"));
-        Assert.That(viewModel.InputText, Does.Contain("кот — животное"));
-        Assert.That(viewModel.InputText, Does.Contain("ТОК — электричество"));
+        Assert.That(viewModel.InputText, Is.EqualTo("кот — животное\nТОК — электричество"));
         Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
     }
 
@@ -276,7 +275,7 @@ public sealed class CrosswordViewModelTests
     }
 
     [Test]
-    public void ReorderingWords_KeepsLayout()
+    public async Task ReorderingWords_KeepsLayout()
     {
         using var host = new EditorTestHost();
         var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
@@ -292,6 +291,42 @@ public sealed class CrosswordViewModelTests
         Assert.That(viewModel.HasLayout, Is.True);
         Assert.That(viewModel.InputMatchesLayout, Is.True);
         Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+        var saved = host.CrosswordService.Items[viewModel.SavedId!.Value];
+        Assert.That(saved.Layout.EntryOrder, Is.EqualTo(CrosswordFixtures.TokThenKot));
+        Assert.That(
+            CrosswordInputParser.FormatLayout(saved.Layout),
+            Is.EqualTo("ТОК — электричество" + Environment.NewLine + "КОТ — животное"));
+    }
+
+    [Test]
+    public async Task Save_ThenReopen_KeepsTypedOrderWhenItDiffersFromAcrossThenDown()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(3))
+        {
+            Title = "Кроссворд",
+            InputText = "ТОК — электричество\nКОТ — животное"
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.InputMatchesLayout, Is.True, () => viewModel.Status);
+        Assert.That(viewModel.InputText, Is.EqualTo("ТОК — электричество\nКОТ — животное"));
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+        var saved = host.CrosswordService.Items[viewModel.SavedId!.Value];
+        Assert.That(saved.Layout.EntryOrder, Is.EqualTo(CrosswordFixtures.TokThenKot));
+        var acrossThenDown = saved.Layout.Across.Select(placement => placement.Answer)
+            .Concat(saved.Layout.Down.Select(placement => placement.Answer))
+            .ToList();
+        Assert.That(acrossThenDown, Is.Not.EqualTo(saved.Layout.EntryOrder));
+
+        var reopened = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42), saved);
+        Assert.That(
+            reopened.InputText,
+            Is.EqualTo("ТОК — электричество" + Environment.NewLine + "КОТ — животное"));
     }
 
     [Test]

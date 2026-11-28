@@ -11,4 +11,5 @@ namespace StepInDev.Quiz.Application.Crosswords;
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(CrosswordPackageDocument))]
 [JsonSerializable(typeof(CrosswordPlacement))]
+[JsonSerializable(typeof(List<string>))]
 internal sealed partial class CrosswordPackageJsonContext : JsonSerializerContext;

@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -130,6 +131,26 @@ public sealed class CrosswordGeneratorTests
         Assert.That(second.Layout.Across, Is.EqualTo(first.Layout.Across));
         Assert.That(second.Layout.Down, Is.EqualTo(first.Layout.Down));
         Assert.That(second.Unplaced, Is.EqualTo(first.Unplaced));
+    }
+
+    [Test]
+    public void Generate_EntryOrder_MatchesInputNotGridNumbers()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("ТОК", "электричество"),
+            new CrosswordEntry("КОТ", "животное")
+        };
+
+        var layout = CrosswordGenerator.Generate(entries, new Random(3)).Layout;
+
+        Assert.That(layout.PlacedCount, Is.EqualTo(2));
+        Assert.That(layout.EntryOrder, Is.EqualTo(SampleLayouts.TokThenKot));
+        var acrossThenDown = layout.Across.Select(placement => placement.Answer)
+            .Concat(layout.Down.Select(placement => placement.Answer))
+            .ToList();
+        Assert.That(acrossThenDown, Is.EqualTo(SampleLayouts.KotThenTok));
+        Assert.That(acrossThenDown, Is.Not.EqualTo(layout.EntryOrder));
     }
 
     [Test]
