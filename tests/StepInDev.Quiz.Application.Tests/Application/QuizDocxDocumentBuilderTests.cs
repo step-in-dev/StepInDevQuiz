@@ -194,6 +194,55 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_UsesParagraphSpacingInsteadOfBlankLinesBetweenQuestions()
+    {
+        var quiz = CreateQuiz(
+            "Алгебра",
+            Question.Create(
+                Guid.NewGuid(),
+                "2 + 2?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "3", false),
+                    Choice.Create(Guid.NewGuid(), "4", true)
+                ]),
+            Question.Create(
+                Guid.NewGuid(),
+                "3 + 3?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "5", false),
+                    Choice.Create(Guid.NewGuid(), "6", true)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var paragraphs = word.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().ToList();
+
+        var title = paragraphs[0];
+        Assert.That(title.InnerText, Is.EqualTo("Алгебра"));
+        Assert.That(title.ParagraphProperties?.SpacingBetweenLines?.Before, Is.Null);
+
+        var first = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("1. ", StringComparison.Ordinal));
+        var second = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("2. ", StringComparison.Ordinal));
+        Assert.That(first.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("180"));
+        Assert.That(second.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("180"));
+        Assert.That(paragraphs.SkipWhile(paragraph => paragraph != title).Skip(1).TakeWhile(paragraph => paragraph != first), Is.Empty);
+        Assert.That(
+            paragraphs.SkipWhile(paragraph => paragraph != first).Skip(1).TakeWhile(paragraph => paragraph != second)
+                .Any(paragraph => paragraph.InnerText.Length == 0),
+            Is.False);
+
+        var answersHeading = paragraphs.First(paragraph => paragraph.InnerText == "Ответы");
+        Assert.That(answersHeading.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("180"));
+    }
+
+    [Test]
     public void Build_OpenText_AddsBlankBodyAndAcceptedAnswer()
     {
         var quiz = CreateQuiz(

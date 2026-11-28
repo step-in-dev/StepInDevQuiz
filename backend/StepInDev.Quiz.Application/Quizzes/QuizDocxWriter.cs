@@ -21,6 +21,8 @@ public static class QuizDocxWriter
     private const string CodeBlockBorderColor = "C8CCD0";
     private const string CodeLineNumberColor = "4F6663";
     private const string CodeBlockIndentTwips = "288";
+    // 9 pt — under a blank 12 pt line (240 twips).
+    private const string QuestionSpacingBeforeTwips = "180";
     private const int CourierCharTwips = 144;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
@@ -52,7 +54,6 @@ public static class QuizDocxWriter
                 [new QuizDocxSegment(QuizDocxSegmentKind.Text, document.Title)],
                 bold: true,
                 fontSize: "28"));
-            body.AppendChild(CreateParagraph([]));
 
             var showPoints = document.Questions.Any(
                 question => question.Points != QuizLimits.DefaultQuestionPoints);
@@ -81,14 +82,13 @@ public static class QuizDocxWriter
                         body.AppendChild(CreateMatchingTable(question.MatchingTerms, question.MatchingMeanings));
                         break;
                 }
-
-                body.AppendChild(CreateParagraph([]));
             }
 
             body.AppendChild(CreateParagraph(
                 [new QuizDocxSegment(QuizDocxSegmentKind.Text, "Ответы")],
                 bold: true,
-                fontSize: "28"));
+                fontSize: "28",
+                spaceBeforeTwips: QuestionSpacingBeforeTwips));
             body.AppendChild(CreateParagraph([]));
 
             foreach (var answer in document.Answers)
@@ -297,6 +297,9 @@ public static class QuizDocxWriter
         IReadOnlyList<QuizDocxSegment> segments)
     {
         var paragraph = new Paragraph();
+        var properties = new ParagraphProperties();
+        properties.AppendChild(new SpacingBetweenLines { Before = QuestionSpacingBeforeTwips });
+        paragraph.AppendChild(properties);
         paragraph.AppendChild(CreateRun(numberPrefix, QuizDocxSegmentKind.Text, bold: true, fontSize: null));
         foreach (var segment in segments)
         {
@@ -488,12 +491,19 @@ public static class QuizDocxWriter
     private static Paragraph CreateParagraph(
         IReadOnlyList<QuizDocxSegment> segments,
         bool bold = false,
-        string? fontSize = null)
+        string? fontSize = null,
+        string? spaceBeforeTwips = null)
     {
         var paragraph = new Paragraph();
         if (IsCodeBlockParagraph(segments))
         {
             paragraph.AppendChild(CreateCodeBlockParagraphProperties());
+        }
+        else if (spaceBeforeTwips is not null)
+        {
+            var properties = new ParagraphProperties();
+            properties.AppendChild(new SpacingBetweenLines { Before = spaceBeforeTwips });
+            paragraph.AppendChild(properties);
         }
 
         if (segments.Count == 0)
