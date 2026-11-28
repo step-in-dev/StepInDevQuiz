@@ -5,7 +5,7 @@ namespace StepInDev.Quiz.Application.Crosswords;
 
 public static class CrosswordGenerator
 {
-    private const int TopLayoutPoolSize = 3;
+    private const int TopLayoutPoolSize = 2;
     private const int SingleCrossingTopK = 4;
     private const int LnsIterations = 16;
     private const int LnsIdleStop = 6;
@@ -621,6 +621,7 @@ public static class CrosswordGenerator
         }
 
         var word = slot.Answer;
+        var slotStart = candidates.Count;
         for (var cellIndex = 0; cellIndex < grid.OccupiedCount; cellIndex++)
         {
             var letterRow = grid.OccupiedRowAt(cellIndex);
@@ -648,7 +649,8 @@ public static class CrosswordGenerator
                         letterRow,
                         letterCol - wordIndex,
                         CrosswordDirection.Across,
-                        wordIndex);
+                        wordIndex,
+                        slotStart);
                 }
 
                 if (!hasDown)
@@ -660,7 +662,8 @@ public static class CrosswordGenerator
                         letterRow - wordIndex,
                         letterCol,
                         CrosswordDirection.Down,
-                        wordIndex);
+                        wordIndex,
+                        slotStart);
                 }
             }
         }
@@ -673,13 +676,13 @@ public static class CrosswordGenerator
         int row,
         int column,
         CrosswordDirection direction,
-        int forcedCrossingIndex)
+        int forcedCrossingIndex,
+        int slotStart)
     {
-        for (var index = 0; index < candidates.Count; index++)
+        for (var index = slotStart; index < candidates.Count; index++)
         {
             var existing = candidates[index];
-            if (existing.SlotIndex == slot.Index
-                && existing.Row == row
+            if (existing.Row == row
                 && existing.Column == column
                 && existing.Direction == direction)
             {
@@ -1168,41 +1171,17 @@ public static class CrosswordGenerator
 
     private static LayoutPoolItem RefinePool(List<LayoutPoolItem> pool, Random random)
     {
-        var bestIndex = 0;
-        for (var index = 1; index < pool.Count; index++)
-        {
-            if (IsBetter(pool[index], pool[bestIndex]))
-            {
-                bestIndex = index;
-            }
-        }
-
-        var secondIndex = -1;
+        var best = pool[0];
         for (var index = 0; index < pool.Count; index++)
         {
-            if (index == bestIndex)
+            RefineLayout(pool[index], random);
+            if (index == 0 || IsBetter(pool[index], best))
             {
-                continue;
-            }
-
-            if (secondIndex < 0 || IsBetter(pool[index], pool[secondIndex]))
-            {
-                secondIndex = index;
+                best = pool[index];
             }
         }
 
-        RefineLayout(pool[bestIndex], random);
-        if (secondIndex >= 0)
-        {
-            RefineLayout(pool[secondIndex], random);
-        }
-
-        if (secondIndex >= 0 && IsBetter(pool[secondIndex], pool[bestIndex]))
-        {
-            return pool[secondIndex];
-        }
-
-        return pool[bestIndex];
+        return best;
     }
 
     private static void RefineLayout(LayoutPoolItem item, Random random)
@@ -1429,29 +1408,10 @@ public static class CrosswordGenerator
     private static int CollectTopGreedy(List<Candidate> moves, Candidate[] dest, int max)
     {
         moves.Sort(CompareGreedy);
-        var count = 0;
-        for (var index = 0; index < moves.Count && count < max; index++)
+        var count = Math.Min(max, moves.Count);
+        for (var index = 0; index < count; index++)
         {
-            var candidate = moves[index];
-            var duplicate = false;
-            for (var existing = 0; existing < count; existing++)
-            {
-                if (dest[existing].SlotIndex == candidate.SlotIndex
-                    && dest[existing].Row == candidate.Row
-                    && dest[existing].Column == candidate.Column
-                    && dest[existing].Direction == candidate.Direction)
-                {
-                    duplicate = true;
-                    break;
-                }
-            }
-
-            if (duplicate)
-            {
-                continue;
-            }
-
-            dest[count++] = candidate;
+            dest[index] = moves[index];
         }
 
         return count;
