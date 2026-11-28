@@ -248,6 +248,8 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(paragraphs[paragraphs.IndexOf(promptTail) + 1], Is.SameAs(option));
         Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
         Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+        Assert.That(option.ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("240"));
+        Assert.That(promptTail.ParagraphProperties?.Indentation?.Left, Is.Null);
 
         var answersHeading = paragraphs.First(paragraph => paragraph.InnerText == "Ответы");
         Assert.That(answersHeading.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("180"));
@@ -255,6 +257,7 @@ public sealed class QuizDocxDocumentBuilderTests
         var firstAnswer = paragraphs[paragraphs.IndexOf(answersHeading) + 1];
         Assert.That(firstAnswer.InnerText, Does.StartWith("1. "));
         Assert.That(firstAnswer.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+        Assert.That(firstAnswer.ParagraphProperties?.Indentation?.Left, Is.Null);
     }
 
     [Test]

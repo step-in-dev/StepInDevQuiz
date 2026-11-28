@@ -25,6 +25,8 @@ public static class QuizDocxWriter
     private const string QuestionSpacingBeforeTwips = "180";
     // Override Word/LibreOffice Normal “space after” so choices sit on single lines.
     private const string TightSpacingTwips = "0";
+    // One 12 pt em — enough to mark the choice list without crowding the prompt.
+    private const string OptionIndentTwips = "240";
     private const int CourierCharTwips = 144;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
@@ -73,7 +75,9 @@ public static class QuizDocxWriter
                     case QuizDocxBodyKind.Options:
                         foreach (var line in question.OptionLines)
                         {
-                            body.AppendChild(CreateParagraph(line.Segments));
+                            body.AppendChild(CreateParagraph(
+                                line.Segments,
+                                leftIndentTwips: OptionIndentTwips));
                         }
 
                         break;
@@ -499,7 +503,8 @@ public static class QuizDocxWriter
         bool bold = false,
         string? fontSize = null,
         string? spaceBeforeTwips = null,
-        string? spaceAfterTwips = null)
+        string? spaceAfterTwips = null,
+        string? leftIndentTwips = null)
     {
         var paragraph = new Paragraph();
         if (IsCodeBlockParagraph(segments))
@@ -514,6 +519,11 @@ public static class QuizDocxWriter
                 Before = spaceBeforeTwips ?? TightSpacingTwips,
                 After = spaceAfterTwips ?? TightSpacingTwips
             });
+            if (leftIndentTwips is not null)
+            {
+                properties.AppendChild(new Indentation { Left = leftIndentTwips });
+            }
+
             paragraph.AppendChild(properties);
         }
 
