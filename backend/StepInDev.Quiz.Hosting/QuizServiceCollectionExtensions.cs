@@ -23,7 +23,11 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<IGenerationPreferencesStore>(settings);
         services.AddSingleton<IUiPreferencesStore>(settings);
         services.AddSingleton<INewQuizDefaultsStore>(settings);
+#if DEBUG
         services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
+#else
+        services.AddSingleton<ILlmRequestLog>(_ => NullLlmRequestLog.Instance);
+#endif
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();
         services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
