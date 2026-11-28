@@ -238,8 +238,16 @@ public sealed class QuizDocxDocumentBuilderTests
                 .Any(paragraph => paragraph.InnerText.Length == 0),
             Is.False);
 
+        var option = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("А. ", StringComparison.Ordinal));
+        Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
+        Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+
         var answersHeading = paragraphs.First(paragraph => paragraph.InnerText == "Ответы");
         Assert.That(answersHeading.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("180"));
+        Assert.That(answersHeading.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+        var firstAnswer = paragraphs[paragraphs.IndexOf(answersHeading) + 1];
+        Assert.That(firstAnswer.InnerText, Does.StartWith("1. "));
+        Assert.That(firstAnswer.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
     }
 
     [Test]

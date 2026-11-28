@@ -23,6 +23,8 @@ public static class QuizDocxWriter
     private const string CodeBlockIndentTwips = "288";
     // 9 pt — under a blank 12 pt line (240 twips).
     private const string QuestionSpacingBeforeTwips = "180";
+    // Override Word/LibreOffice Normal “space after” so choices sit on single lines.
+    private const string TightSpacingTwips = "0";
     private const int CourierCharTwips = 144;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
@@ -71,7 +73,10 @@ public static class QuizDocxWriter
                     case QuizDocxBodyKind.Options:
                         foreach (var line in question.OptionLines)
                         {
-                            body.AppendChild(CreateParagraph(line.Segments));
+                            body.AppendChild(CreateParagraph(
+                                line.Segments,
+                                spaceBeforeTwips: TightSpacingTwips,
+                                spaceAfterTwips: TightSpacingTwips));
                         }
 
                         break;
@@ -88,8 +93,8 @@ public static class QuizDocxWriter
                 [new QuizDocxSegment(QuizDocxSegmentKind.Text, "Ответы")],
                 bold: true,
                 fontSize: "28",
-                spaceBeforeTwips: QuestionSpacingBeforeTwips));
-            body.AppendChild(CreateParagraph([]));
+                spaceBeforeTwips: QuestionSpacingBeforeTwips,
+                spaceAfterTwips: TightSpacingTwips));
 
             foreach (var answer in document.Answers)
             {
@@ -98,7 +103,10 @@ public static class QuizDocxWriter
                     new(QuizDocxSegmentKind.Text, $"{answer.Number}. ")
                 };
                 segments.AddRange(answer.Segments);
-                body.AppendChild(CreateParagraph(segments));
+                body.AppendChild(CreateParagraph(
+                    segments,
+                    spaceBeforeTwips: TightSpacingTwips,
+                    spaceAfterTwips: TightSpacingTwips));
             }
 
             main.Document.Save();
@@ -298,7 +306,11 @@ public static class QuizDocxWriter
     {
         var paragraph = new Paragraph();
         var properties = new ParagraphProperties();
-        properties.AppendChild(new SpacingBetweenLines { Before = QuestionSpacingBeforeTwips });
+        properties.AppendChild(new SpacingBetweenLines
+        {
+            Before = QuestionSpacingBeforeTwips,
+            After = TightSpacingTwips
+        });
         paragraph.AppendChild(properties);
         paragraph.AppendChild(CreateRun(numberPrefix, QuizDocxSegmentKind.Text, bold: true, fontSize: null));
         foreach (var segment in segments)
@@ -492,17 +504,22 @@ public static class QuizDocxWriter
         IReadOnlyList<QuizDocxSegment> segments,
         bool bold = false,
         string? fontSize = null,
-        string? spaceBeforeTwips = null)
+        string? spaceBeforeTwips = null,
+        string? spaceAfterTwips = null)
     {
         var paragraph = new Paragraph();
         if (IsCodeBlockParagraph(segments))
         {
             paragraph.AppendChild(CreateCodeBlockParagraphProperties());
         }
-        else if (spaceBeforeTwips is not null)
+        else if (spaceBeforeTwips is not null || spaceAfterTwips is not null)
         {
             var properties = new ParagraphProperties();
-            properties.AppendChild(new SpacingBetweenLines { Before = spaceBeforeTwips });
+            properties.AppendChild(new SpacingBetweenLines
+            {
+                Before = spaceBeforeTwips ?? TightSpacingTwips,
+                After = spaceAfterTwips ?? TightSpacingTwips
+            });
             paragraph.AppendChild(properties);
         }
 
