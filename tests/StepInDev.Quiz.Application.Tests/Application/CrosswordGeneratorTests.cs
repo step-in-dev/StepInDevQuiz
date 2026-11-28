@@ -200,6 +200,209 @@ public sealed class CrosswordGeneratorTests
         Assert.That(layout.Columns, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize));
     }
 
+    [Test]
+    public void Generate_ClosedLoop_HasMoreCrossingsThanSpanningTree()
+    {
+        var entries = new[]
+        {
+            new CrosswordEntry("КОД", "программа"),
+            new CrosswordEntry("КОТ", "животное"),
+            new CrosswordEntry("ДАК", "птица"),
+            new CrosswordEntry("ТАК", "утверждение")
+        };
+
+        var generated = CrosswordGenerator.Generate(entries, new Random(1));
+        var layout = generated.Layout;
+
+        Assert.That(generated.Unplaced, Is.Empty);
+        Assert.That(layout.PlacedCount, Is.EqualTo(4));
+        Assert.That(CountCrossings(layout), Is.GreaterThan(layout.PlacedCount - 1));
+        AssertConnected(layout);
+        AssertNoSideBySideAdjacency(layout);
+        foreach (var placement in layout.Placements)
+        {
+            AssertWordOnGrid(layout, placement);
+        }
+    }
+
+    [Test]
+    public void Generate_BridgeWord_PlacesAllRegardlessOfInputOrder()
+    {
+        var aaaa = new CrosswordEntry("AAAA", "первое");
+        var bbbb = new CrosswordEntry("BBBB", "второе");
+        var ab = new CrosswordEntry("AB", "мост");
+        var orders = new[]
+        {
+            new[] { aaaa, bbbb, ab },
+            new[] { aaaa, ab, bbbb },
+            new[] { bbbb, aaaa, ab },
+            new[] { bbbb, ab, aaaa },
+            new[] { ab, aaaa, bbbb },
+            new[] { ab, bbbb, aaaa }
+        };
+
+        for (var seed = 0; seed < 8; seed++)
+        {
+            foreach (var entries in orders)
+            {
+                var generated = CrosswordGenerator.Generate(entries, new Random(seed));
+                Assert.That(generated.Unplaced, Is.Empty, $"seed {seed} order {entries[0].Answer},{entries[1].Answer},{entries[2].Answer}");
+                Assert.That(generated.Layout.PlacedCount, Is.EqualTo(3), $"seed {seed}");
+                AssertConnected(generated.Layout);
+                AssertNoSideBySideAdjacency(generated.Layout);
+            }
+        }
+    }
+
+    [Test]
+    public void Generate_MultipleSeeds_PreservesInvariants()
+    {
+        var itWords = Words(
+            "ПРОЦЕССОР", "ПАМЯТЬ", "ПРОГРАММА", "МОНИТОР", "МЫШЬ",
+            "ФАЙЛ", "СЕТЬ", "КОД", "ДАННЫЕ", "АЛГОРИТМ",
+            "ЦИКЛ", "ФУНКЦИЯ", "МАССИВ", "СТРОКА", "ЧИСЛО",
+            "БИТ", "БАЙТ", "СЕРВЕР", "КЛИЕНТ", "БАЗА");
+        var denseWords = Words(
+            "КОТ", "ТОК", "ОКО", "КТО", "КОД", "ДОК",
+            "ОСА", "СОК", "КОСА", "ТОСТ", "СТОЛ", "ЛОСК",
+            "СЛОТ", "ТОЛК", "КЛАСС", "СКАЛА", "ЛАК", "КОЛ",
+            "ЛОТ", "СОТ", "ТАК", "КАТ", "АКТ", "ТОКАТ",
+            "СКОТ", "МОСТ", "СОМ", "МАК", "КОМ", "ТОМ");
+
+        AssertInvariantsAcrossSeeds(itWords, seedCount: 25);
+        AssertInvariantsAcrossSeeds(denseWords, seedCount: 25);
+    }
+
+    private static CrosswordEntry[] Words(params string[] answers)
+    {
+        var entries = new CrosswordEntry[answers.Length];
+        for (var index = 0; index < answers.Length; index++)
+        {
+            entries[index] = new CrosswordEntry(answers[index], $"описание {index + 1}");
+        }
+
+        return entries;
+    }
+
+    private static void AssertInvariantsAcrossSeeds(IReadOnlyList<CrosswordEntry> entries, int seedCount)
+    {
+        for (var seed = 0; seed < seedCount; seed++)
+        {
+            CrosswordGenerationResult generated = null!;
+            Assert.DoesNotThrow(() => generated = CrosswordGenerator.Generate(entries, new Random(seed)));
+            var layout = generated.Layout;
+            Assert.That(layout.PlacedCount, Is.GreaterThan(0), $"seed {seed}");
+            Assert.That(layout.Rows, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
+            Assert.That(layout.Columns, Is.LessThanOrEqualTo(CrosswordLimits.MaxGridSize), $"seed {seed}");
+            AssertConnected(layout);
+            AssertNoSideBySideAdjacency(layout);
+            foreach (var placement in layout.Placements)
+            {
+                AssertWordOnGrid(layout, placement);
+            }
+        }
+    }
+
+    private static int CountCrossings(CrosswordLayout layout)
+    {
+        var crossings = 0;
+        for (var row = 0; row < layout.Rows; row++)
+        {
+            for (var column = 0; column < layout.Columns; column++)
+            {
+                if (layout.GetCell(row, column) is null)
+                {
+                    continue;
+                }
+
+                if (IsCellCovered(layout, row, column, CrosswordDirection.Across)
+                    && IsCellCovered(layout, row, column, CrosswordDirection.Down))
+                {
+                    crossings++;
+                }
+            }
+        }
+
+        return crossings;
+    }
+
+    private static bool IsCellCovered(
+        CrosswordLayout layout,
+        int row,
+        int column,
+        CrosswordDirection direction)
+    {
+        var placements = direction == CrosswordDirection.Across ? layout.Across : layout.Down;
+        foreach (var placement in placements)
+        {
+            for (var index = 0; index < placement.Answer.Length; index++)
+            {
+                var r = direction == CrosswordDirection.Across ? placement.Row : placement.Row + index;
+                var c = direction == CrosswordDirection.Across ? placement.Column + index : placement.Column;
+                if (r == row && c == column)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static void AssertConnected(CrosswordLayout layout)
+    {
+        if (layout.PlacedCount <= 1)
+        {
+            return;
+        }
+
+        var placements = layout.Placements;
+        var visited = new bool[placements.Count];
+        var queue = new Queue<int>();
+        queue.Enqueue(0);
+        visited[0] = true;
+        var seen = 0;
+        while (queue.Count > 0)
+        {
+            var index = queue.Dequeue();
+            seen++;
+            for (var other = 0; other < placements.Count; other++)
+            {
+                if (visited[other] || !SharesCell(placements[index], placements[other]))
+                {
+                    continue;
+                }
+
+                visited[other] = true;
+                queue.Enqueue(other);
+            }
+        }
+
+        Assert.That(seen, Is.EqualTo(placements.Count), "Placed words must form a single connected component.");
+    }
+
+    private static bool SharesCell(CrosswordPlacement left, CrosswordPlacement right)
+    {
+        for (var leftIndex = 0; leftIndex < left.Answer.Length; leftIndex++)
+        {
+            var leftCell = CellOf(left, leftIndex);
+            for (var rightIndex = 0; rightIndex < right.Answer.Length; rightIndex++)
+            {
+                if (leftCell == CellOf(right, rightIndex))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static (int Row, int Column) CellOf(CrosswordPlacement placement, int index) =>
+        placement.Direction == CrosswordDirection.Across
+            ? (placement.Row, placement.Column + index)
+            : (placement.Row + index, placement.Column);
+
     private static void AssertWordOnGrid(CrosswordLayout layout, CrosswordPlacement placement)
     {
         for (var index = 0; index < placement.Answer.Length; index++)
