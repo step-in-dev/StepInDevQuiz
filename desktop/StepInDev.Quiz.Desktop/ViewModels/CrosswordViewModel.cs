@@ -11,6 +11,8 @@ public partial class CrosswordViewModel : ViewModelBase
 {
     internal const string WordsChangedStatus = "Список слов изменился — нажмите «Сгенерировать».";
 
+    internal const string UnplacedSaveConfirmTitle = "Сохранить";
+
     private CrosswordLayout? _layout;
     private IReadOnlyList<string> _unplaced = [];
     private readonly Func<Random> _randomFactory;
@@ -78,6 +80,8 @@ public partial class CrosswordViewModel : ViewModelBase
     public Func<bool, Task<GeneratedCrosswordWords?>>? ShowGenerateWordsDialogAsync { get; set; }
 
     public Func<IReadOnlyList<string>, IReadOnlyList<CrosswordEntry>, Task<GeneratedCrosswordWords?>>? ShowGenerateCluesDialogAsync { get; set; }
+
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     public Guid? SavedId { get; private set; }
 
@@ -220,6 +224,12 @@ public partial class CrosswordViewModel : ViewModelBase
             return;
         }
 
+        if (_unplaced.Count > 0 &&
+            !await ConfirmAsync(UnplacedSaveConfirmTitle, FormatUnplacedSaveConfirm(_unplaced)))
+        {
+            return;
+        }
+
         try
         {
             if (_existingId is Guid existingId)
@@ -266,7 +276,7 @@ public partial class CrosswordViewModel : ViewModelBase
                 return;
             }
 
-            var bytes = CrosswordDocxWriter.Write(_layout, Title, _unplaced);
+            var bytes = CrosswordDocxWriter.Write(_layout, Title);
             await File.WriteAllBytesAsync(path, bytes);
             SetStatus($"Экспортировано в Word: «{DisplayTitle()}».", isError: false);
         }
@@ -325,7 +335,8 @@ public partial class CrosswordViewModel : ViewModelBase
 
         if (_layout.ContainsAnswers(parsed.Entries) && UnplacedMatchExtras(parsed.Entries))
         {
-            InputMatchesLayout = false;
+            _layout = _layout.WithClues(PlacedEntries(parsed.Entries));
+            InputMatchesLayout = true;
             SetStatus(FormatPlacementStatus(_layout.PlacedCount, _unplaced), isError: false);
             return;
         }
@@ -392,7 +403,7 @@ public partial class CrosswordViewModel : ViewModelBase
         _layout = layout;
         _unplaced = unplaced;
         HasLayout = layout.Rows > 0 && layout.Columns > 0;
-        InputMatchesLayout = HasLayout && unplaced.Count == 0;
+        InputMatchesLayout = HasLayout;
         Preview.ApplyLayout(layout);
     }
 
@@ -405,6 +416,29 @@ public partial class CrosswordViewModel : ViewModelBase
         Preview.Clear();
     }
 
+    private List<CrosswordEntry> PlacedEntries(IReadOnlyList<CrosswordEntry> entries)
+    {
+        if (_layout is null)
+        {
+            return [];
+        }
+
+        var remaining = new HashSet<string>(
+            _layout.Placements.Select(placement => placement.Answer),
+            StringComparer.Ordinal);
+        var placed = new List<CrosswordEntry>(remaining.Count);
+        foreach (var entry in entries)
+        {
+            var answer = CrosswordText.NormalizeAnswer(entry.Answer ?? string.Empty);
+            if (remaining.Remove(answer))
+            {
+                placed.Add(entry);
+            }
+        }
+
+        return placed;
+    }
+
     private static string FormatPlacementStatus(int placed, IReadOnlyList<string> unplaced)
     {
         var status = $"Размещено {placed} из {placed + unplaced.Count} слов.";
@@ -415,6 +449,9 @@ public partial class CrosswordViewModel : ViewModelBase
 
         return status;
     }
+
+    internal static string FormatUnplacedSaveConfirm(IReadOnlyList<string> unplaced) =>
+        $"Не удалось разместить: {string.Join(", ", unplaced)}. Эти слова не будут сохранены. Продолжить?";
 
     private string DisplayTitle() => CrosswordText.DisplayTitle(Title);
 

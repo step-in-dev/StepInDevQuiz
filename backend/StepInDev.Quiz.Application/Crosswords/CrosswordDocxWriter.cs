@@ -21,17 +21,13 @@ public static class CrosswordDocxWriter
     public static byte[] Write(CrosswordGenerationResult result, string title)
     {
         ArgumentNullException.ThrowIfNull(result);
-        return Write(result.Layout, title, result.Unplaced);
+        return Write(result.Layout, title);
     }
 
-    public static byte[] Write(
-        CrosswordLayout layout,
-        string title,
-        IReadOnlyList<string>? unplaced = null)
+    public static byte[] Write(CrosswordLayout layout, string title)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(title);
-        unplaced ??= [];
 
         using var stream = new MemoryStream();
         using (var word = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
@@ -63,14 +59,6 @@ public static class CrosswordDocxWriter
             {
                 body.AppendChild(CreateGridTable(layout, fillLetters: true));
                 body.AppendChild(CreateEmptyParagraph());
-            }
-
-            if (unplaced.Count > 0)
-            {
-                body.AppendChild(CreateTextParagraph(
-                    "Не удалось разместить: " + string.Join(", ", unplaced),
-                    bold: false,
-                    fontSize: BodyFontSize));
             }
 
             main.Document.Save();

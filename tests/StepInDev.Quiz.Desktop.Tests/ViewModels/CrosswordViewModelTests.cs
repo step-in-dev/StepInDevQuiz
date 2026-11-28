@@ -508,7 +508,7 @@ public sealed class CrosswordViewModelTests
     }
 
     [Test]
-    public void PartialGenerate_ClueEditKeepsGrid_DeletingUnplacedEnablesSave()
+    public void PartialGenerate_ClueEditKeepsGrid_DeletingUnplacedClearsLeftovers()
     {
         using var host = new EditorTestHost();
         var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(7))
@@ -519,14 +519,16 @@ public sealed class CrosswordViewModelTests
         viewModel.GenerateCommand.Execute(null);
         Assert.That(viewModel.HasLayout, Is.True, () => viewModel.Status);
         Assert.That(viewModel.Unplaced, Does.Contain("МИР"));
-        Assert.That(viewModel.InputMatchesLayout, Is.False);
-        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+        Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.True);
         var cells = viewModel.Cells.Select(cell => cell.LetterText).ToList();
 
         viewModel.InputText = "КОТ — домашнее животное\nТОК — ток\nМИР — вселенная";
 
         Assert.That(viewModel.HasLayout, Is.True);
-        Assert.That(viewModel.InputMatchesLayout, Is.False);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
         Assert.That(viewModel.Cells.Select(cell => cell.LetterText).ToList(), Is.EqualTo(cells));
         Assert.That(viewModel.Unplaced, Does.Contain("МИР"));
 
@@ -536,6 +538,98 @@ public sealed class CrosswordViewModelTests
         Assert.That(viewModel.InputMatchesLayout, Is.True);
         Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
         Assert.That(viewModel.Unplaced, Is.Empty);
+    }
+
+    [Test]
+    public async Task PartialGenerate_SavePersistsOnlyPlacedWordsAndPatchedClues()
+    {
+        using var host = new EditorTestHost();
+        var confirmCalls = 0;
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(7))
+        {
+            Title = "История",
+            InputText = "КОТ — животное\nТОК — ток\nМИР — вселенная",
+            ConfirmAsync = (title, message) =>
+            {
+                confirmCalls++;
+                Assert.That(title, Is.EqualTo(CrosswordViewModel.UnplacedSaveConfirmTitle));
+                Assert.That(
+                    message,
+                    Is.EqualTo(CrosswordViewModel.FormatUnplacedSaveConfirm(["МИР"])));
+                return Task.FromResult(true);
+            }
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.Unplaced, Does.Contain("МИР"));
+
+        viewModel.InputText = "КОТ — домашнее животное\nТОК — ток\nМИР — вселенная";
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(confirmCalls, Is.EqualTo(1));
+        Assert.That(viewModel.SavedId, Is.Not.Null);
+        var saved = host.CrosswordService.Items[viewModel.SavedId!.Value];
+        Assert.That(saved.Layout.Placements.Select(placement => placement.Answer), Does.Not.Contain("МИР"));
+        Assert.That(
+            saved.Layout.Placements.Any(placement =>
+                placement.Answer == "КОТ" && placement.Clue == "домашнее животное"),
+            Is.True);
+        Assert.That(saved.Layout.PlacedCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task PartialGenerate_SaveCancel_DoesNotPersistOrClose()
+    {
+        using var host = new EditorTestHost();
+        var closed = false;
+        var confirmCalls = 0;
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(7))
+        {
+            InputText = "КОТ — животное\nТОК — ток\nМИР — вселенная",
+            CloseRequested = () => closed = true,
+            ConfirmAsync = (_, _) =>
+            {
+                confirmCalls++;
+                return Task.FromResult(false);
+            }
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(confirmCalls, Is.EqualTo(1));
+        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(0));
+        Assert.That(viewModel.SavedId, Is.Null);
+        Assert.That(closed, Is.False);
+        Assert.That(viewModel.HasLayout, Is.True);
+    }
+
+    [Test]
+    public async Task Save_FullPlacement_DoesNotAskToDropUnplaced()
+    {
+        using var host = new EditorTestHost();
+        var confirmCalls = 0;
+        var viewModel = new CrosswordViewModel(host.Shell, folderId: null, () => new Random(42))
+        {
+            InputText = "КОТ — животное",
+            ConfirmAsync = (_, _) =>
+            {
+                confirmCalls++;
+                return Task.FromResult(false);
+            }
+        };
+
+        viewModel.GenerateCommand.Execute(null);
+        Assert.That(viewModel.Unplaced, Is.Empty);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+
+        await viewModel.SaveCommand.ExecuteAsync(null);
+
+        Assert.That(confirmCalls, Is.EqualTo(0));
+        Assert.That(viewModel.SavedId, Is.Not.Null);
+        Assert.That(host.CrosswordService.CreateCallCount, Is.EqualTo(1));
     }
 
     [Test]
@@ -559,8 +653,8 @@ public sealed class CrosswordViewModelTests
         viewModel.InputText = "КОТ — животное\nТОК — ток\nМИР — вселенная";
 
         Assert.That(viewModel.HasLayout, Is.True);
-        Assert.That(viewModel.InputMatchesLayout, Is.False);
-        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.False);
+        Assert.That(viewModel.InputMatchesLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
         Assert.That(viewModel.IsStatusError, Is.False);
         Assert.That(viewModel.Status, Is.EqualTo(generateStatus));
         Assert.That(viewModel.Status, Does.Contain("Не удалось разместить"));

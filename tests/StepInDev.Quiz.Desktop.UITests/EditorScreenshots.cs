@@ -1412,9 +1412,28 @@ public sealed class EditorScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(viewModel.HasLayout, Is.True);
+        Assert.That(viewModel.SaveCommand.CanExecute(null), Is.True);
+        Assert.That(viewModel.ExportDocxCommand.CanExecute(null), Is.True);
         Assert.That(viewModel.Status, Does.Contain("Размещено"));
         Assert.That(viewModel.Status, Does.Contain("Не удалось разместить: ЖЖЖ"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-generated"));
+    }
+
+    [AvaloniaTest]
+    public void CrosswordDialog_SaveUnplacedConfirm()
+    {
+        var window = new ConfirmWindow
+        {
+            Title = CrosswordViewModel.UnplacedSaveConfirmTitle,
+            Message = CrosswordViewModel.FormatUnplacedSaveConfirm(["ЖЖЖ"])
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.Title, Is.EqualTo("Сохранить"));
+        Assert.That(window.Message, Does.Contain("ЖЖЖ"));
+        Assert.That(window.Message, Does.Contain("не будут сохранены"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-save-unplaced-confirm"));
     }
 
     [AvaloniaTest]

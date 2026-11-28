@@ -309,6 +309,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
+        viewModel.ConfirmAsync = (title, message) => ShellDialogs.ConfirmAsync(window, title, message);
         viewModel.ShowGenerateWordsDialogAsync = hasExistingText =>
             ShowGenerateCrosswordDialogAsync(
                 window,

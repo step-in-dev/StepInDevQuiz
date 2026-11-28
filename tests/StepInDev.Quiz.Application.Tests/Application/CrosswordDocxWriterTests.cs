@@ -51,7 +51,7 @@ public sealed class CrosswordDocxWriterTests
     }
 
     [Test]
-    public void Write_ListsUnplacedWordsOnAnswerPage()
+    public void Write_OmitsUnplacedWordsFromAnswerPage()
     {
         var entries = new[]
         {
@@ -67,7 +67,8 @@ public sealed class CrosswordDocxWriterTests
         using var word = WordprocessingDocument.Open(stream, false);
         var text = word.MainDocumentPart!.Document!.Body!.InnerText;
 
-        Assert.That(text, Does.Contain("Не удалось разместить: МИР"));
+        Assert.That(text, Does.Not.Contain("Не удалось разместить"));
+        Assert.That(text, Does.Not.Contain("МИР"));
     }
 
     [Test]
