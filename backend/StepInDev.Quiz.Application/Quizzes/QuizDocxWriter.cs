@@ -27,6 +27,10 @@ public static class QuizDocxWriter
     private const string TightSpacingTwips = "0";
     // One 12 pt em — enough to mark the choice list without crowding the prompt.
     private const string OptionIndentTwips = "240";
+    private const int CodeBlockLeftBorderSpacePoints = 8;
+    // Choice letters sit at 240 twips. The code bar is drawn `space` points
+    // left of the text indent, so add that padding or the bar sits in the margin.
+    private const string OptionCodeIndentTwips = "400";
     private const int CourierCharTwips = 144;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
@@ -73,11 +77,13 @@ public static class QuizDocxWriter
                 switch (question.BodyKind)
                 {
                     case QuizDocxBodyKind.Options:
-                        foreach (var line in question.OptionLines)
+                        foreach (var segments in question.OptionLines.Select(line => line.Segments))
                         {
                             body.AppendChild(CreateParagraph(
-                                line.Segments,
-                                leftIndentTwips: OptionIndentTwips));
+                                segments,
+                                leftIndentTwips: IsCodeBlockParagraph(segments)
+                                    ? OptionCodeIndentTwips
+                                    : OptionIndentTwips));
                         }
 
                         break;
@@ -509,7 +515,7 @@ public static class QuizDocxWriter
         var paragraph = new Paragraph();
         if (IsCodeBlockParagraph(segments))
         {
-            paragraph.AppendChild(CreateCodeBlockParagraphProperties());
+            paragraph.AppendChild(CreateCodeBlockParagraphProperties(leftIndentTwips));
         }
         else
         {
@@ -556,10 +562,10 @@ public static class QuizDocxWriter
         return digits * CourierCharTwips + NumberCellLeftMarginTwips + NumberCellRightMarginTwips;
     }
 
-    private static ParagraphProperties CreateCodeBlockParagraphProperties()
+    private static ParagraphProperties CreateCodeBlockParagraphProperties(string? leftIndentTwips = null)
     {
         var properties = new ParagraphProperties();
-        properties.AppendChild(new Indentation { Left = CodeBlockIndentTwips });
+        properties.AppendChild(new Indentation { Left = leftIndentTwips ?? CodeBlockIndentTwips });
         properties.AppendChild(new SpacingBetweenLines { Before = "40", After = "40" });
 
         var borders = new ParagraphBorders();
@@ -567,7 +573,7 @@ public static class QuizDocxWriter
         {
             Val = BorderValues.Single,
             Size = 12,
-            Space = 8,
+            Space = (uint)CodeBlockLeftBorderSpacePoints,
             Color = CodeBlockBorderColor
         });
         properties.AppendChild(borders);

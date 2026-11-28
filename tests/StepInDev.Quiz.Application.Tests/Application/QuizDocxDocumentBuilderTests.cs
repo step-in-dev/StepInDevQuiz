@@ -533,6 +533,37 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_ChoiceFence_IndentsCodeWithTheChoiceLabel()
+    {
+        const string fenceChoice = "```\nmin := 0;\nfor var i := 1 to n do\n  min := min + a[i];\n```";
+        var quiz = CreateQuiz(
+            "Код",
+            Question.Create(
+                Guid.NewGuid(),
+                "Какая программа?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), fenceChoice, true),
+                    Choice.Create(Guid.NewGuid(), "нет", false)
+                ]));
+
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var paragraphs = word.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().ToList();
+
+        var label = paragraphs.First(paragraph =>
+            paragraph.InnerText.Length == 3 && paragraph.InnerText.EndsWith(". ", StringComparison.Ordinal));
+        Assert.That(label.ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("240"));
+
+        var code = paragraphs.First(paragraph =>
+            paragraph.InnerText.Contains("min := 0;", StringComparison.Ordinal));
+        Assert.That(code.ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("400"));
+        Assert.That(code.ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+    }
+
+    [Test]
     public void Write_PromptStartingWithFence_KeepsNumberPrefixOffCodeBlock()
     {
         var quiz = CreateQuiz(
