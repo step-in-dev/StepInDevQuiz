@@ -19,6 +19,8 @@ public static class QuizDocxWriter
     private const string CodeBlockFill = "F7F8FA";
     private const string CodeBlockBorderColor = "C8CCD0";
     private const string CodeLineNumberColor = "4F6663";
+    private const string CodeBlockIndentTwips = "288";
+    private const string NumberColumnWidthTwips = "560";
     private const string DocumentLanguage = "ru-RU";
     // ~16 cm text width in EMUs (914400 EMUs per inch; 16 cm ≈ 6.3 in).
     private const long MaxImageWidthEmu = 5_760_000;
@@ -120,20 +122,151 @@ public static class QuizDocxWriter
         if (IsCodeBlockParagraph(promptLines[0].Segments))
         {
             body.AppendChild(CreateNumberedParagraph(numberPrefix, []));
-            foreach (var line in promptLines)
-            {
-                body.AppendChild(CreateParagraph(line.Segments));
-            }
-
+            AppendLines(body, promptLines, 0);
             return;
         }
 
         body.AppendChild(CreateNumberedParagraph(numberPrefix, promptLines[0].Segments));
+        AppendLines(body, promptLines, 1);
+    }
 
-        for (var index = 1; index < promptLines.Count; index++)
+    private static void AppendLines(Body body, IReadOnlyList<QuizDocxLine> lines, int start)
+    {
+        var index = start;
+        while (index < lines.Count)
         {
-            body.AppendChild(CreateParagraph(promptLines[index].Segments));
+            if (IsNumberedCodeLine(lines[index].Segments))
+            {
+                var from = index;
+                while (index < lines.Count && IsNumberedCodeLine(lines[index].Segments))
+                {
+                    index += 1;
+                }
+
+                body.AppendChild(CreateNumberedCodeTable(lines, from, index));
+                continue;
+            }
+
+            body.AppendChild(CreateParagraph(lines[index].Segments));
+            index += 1;
         }
+    }
+
+    private static Table CreateNumberedCodeTable(IReadOnlyList<QuizDocxLine> lines, int start, int end)
+    {
+        var table = new Table();
+        var properties = new TableProperties();
+        properties.AppendChild(new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct });
+        properties.AppendChild(new TableIndentation { Width = 288, Type = TableWidthUnitValues.Dxa });
+        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Autofit });
+
+        var borders = new TableBorders();
+        borders.AppendChild(new TopBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new LeftBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new BottomBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new RightBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new InsideHorizontalBorder { Val = BorderValues.Nil });
+        borders.AppendChild(new InsideVerticalBorder
+        {
+            Val = BorderValues.Single,
+            Size = 8,
+            Color = CodeBlockBorderColor
+        });
+        properties.AppendChild(borders);
+        properties.AppendChild(new Shading
+        {
+            Val = ShadingPatternValues.Clear,
+            Fill = CodeBlockFill,
+            Color = "auto"
+        });
+        table.AppendChild(properties);
+
+        var grid = new TableGrid();
+        grid.AppendChild(new GridColumn { Width = NumberColumnWidthTwips });
+        grid.AppendChild(new GridColumn { Width = "5000" });
+        table.AppendChild(grid);
+
+        for (var index = start; index < end; index++)
+        {
+            var numbers = new List<QuizDocxSegment>();
+            var code = new List<QuizDocxSegment>();
+            foreach (var segment in lines[index].Segments)
+            {
+                if (segment.Kind == QuizDocxSegmentKind.CodeLineNumber)
+                {
+                    numbers.Add(segment with { Text = segment.Text.Trim() });
+                }
+                else
+                {
+                    code.Add(segment);
+                }
+            }
+
+            var row = new TableRow();
+            var rowProperties = new TableRowProperties();
+            rowProperties.AppendChild(new CantSplit());
+            row.AppendChild(rowProperties);
+            row.AppendChild(CreateCodeTableCell(numbers, NumberColumnWidthTwips, rightAlign: true));
+            row.AppendChild(CreateCodeTableCell(code, null, rightAlign: false));
+            table.AppendChild(row);
+        }
+
+        return table;
+    }
+
+    private static TableCell CreateCodeTableCell(
+        List<QuizDocxSegment> segments,
+        string? widthTwips,
+        bool rightAlign)
+    {
+        var cell = new TableCell();
+        var properties = new TableCellProperties();
+        if (widthTwips is not null)
+        {
+            properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = widthTwips });
+            properties.AppendChild(new NoWrap());
+        }
+        else
+        {
+            properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Auto });
+        }
+
+        properties.AppendChild(new Shading
+        {
+            Val = ShadingPatternValues.Clear,
+            Fill = CodeBlockFill,
+            Color = "auto"
+        });
+        properties.AppendChild(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
+        var margins = new TableCellMargin();
+        margins.AppendChild(new LeftMargin { Width = rightAlign ? "80" : "120", Type = TableWidthUnitValues.Dxa });
+        margins.AppendChild(new RightMargin { Width = rightAlign ? "120" : "80", Type = TableWidthUnitValues.Dxa });
+        properties.AppendChild(margins);
+        cell.AppendChild(properties);
+
+        var paragraph = new Paragraph();
+        var paragraphProperties = new ParagraphProperties();
+        paragraphProperties.AppendChild(new SpacingBetweenLines { Before = "40", After = "40" });
+        if (rightAlign)
+        {
+            paragraphProperties.AppendChild(new Justification { Val = JustificationValues.Right });
+        }
+
+        paragraph.AppendChild(paragraphProperties);
+        if (segments.Count == 0)
+        {
+            paragraph.AppendChild(CreateRun(string.Empty, QuizDocxSegmentKind.CodeLine, bold: false, fontSize: null));
+        }
+        else
+        {
+            foreach (var segment in segments)
+            {
+                paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold: false, fontSize: null));
+            }
+        }
+
+        cell.AppendChild(paragraph);
+        return cell;
     }
 
     private static Paragraph CreateNumberedParagraph(
@@ -359,10 +492,14 @@ public static class QuizDocxWriter
         && segments.All(segment =>
             segment.Kind is QuizDocxSegmentKind.CodeLine or QuizDocxSegmentKind.CodeLineNumber);
 
+    private static bool IsNumberedCodeLine(IReadOnlyList<QuizDocxSegment> segments) =>
+        IsCodeBlockParagraph(segments)
+        && segments.Any(segment => segment.Kind == QuizDocxSegmentKind.CodeLineNumber);
+
     private static ParagraphProperties CreateCodeBlockParagraphProperties()
     {
         var properties = new ParagraphProperties();
-        properties.AppendChild(new Indentation { Left = "288" });
+        properties.AppendChild(new Indentation { Left = CodeBlockIndentTwips });
         properties.AppendChild(new SpacingBetweenLines { Before = "40", After = "40" });
 
         var borders = new ParagraphBorders();

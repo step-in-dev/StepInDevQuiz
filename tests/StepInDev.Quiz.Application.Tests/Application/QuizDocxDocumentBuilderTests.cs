@@ -492,16 +492,24 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(prefixParagraph.InnerText.Trim(), Is.EqualTo("1."));
         Assert.That(prefixParagraph.ParagraphProperties?.Shading, Is.Null);
 
-        var codeParagraphs = paragraphs
-            .Where(paragraph =>
-                paragraph.ParagraphProperties?.Shading?.Fill?.Value == "F7F8FA")
-            .ToList();
-        Assert.That(codeParagraphs, Has.Count.EqualTo(2));
-        Assert.That(codeParagraphs[0].InnerText, Is.EqualTo("1  a = 2"));
-        Assert.That(codeParagraphs[1].InnerText, Is.EqualTo("2  print(a + 2)"));
+        var table = body.Elements<Table>().Single();
+        var tableProperties = table.GetFirstChild<TableProperties>();
+        Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
+        var tableBorders = tableProperties?.GetFirstChild<TableBorders>();
+        Assert.That(tableBorders?.GetFirstChild<LeftBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Nil));
         Assert.That(
-            codeParagraphs.All(paragraph =>
-                paragraph.ParagraphProperties?.Indentation?.Left?.Value == "288"),
+            tableBorders?.GetFirstChild<InsideVerticalBorder>()?.Val?.Value,
+            Is.EqualTo(BorderValues.Single));
+
+        var rows = table.Elements<TableRow>().ToList();
+        Assert.That(rows, Has.Count.EqualTo(2));
+        Assert.That(CellText(rows[0], 0), Is.EqualTo("1"));
+        Assert.That(CellText(rows[0], 1), Is.EqualTo("a = 2"));
+        Assert.That(CellText(rows[1], 0), Is.EqualTo("2"));
+        Assert.That(CellText(rows[1], 1), Is.EqualTo("print(a + 2)"));
+        Assert.That(
+            rows.SelectMany(row => row.Elements<TableCell>()).All(cell =>
+                cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
             Is.True);
     }
 
@@ -579,4 +587,7 @@ public sealed class QuizDocxDocumentBuilderTests
 
     private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
         lines.Select(QuizDocxPlainText.Flatten).ToArray();
+
+    private static string CellText(TableRow row, int cellIndex) =>
+        row.Elements<TableCell>().ElementAt(cellIndex).InnerText;
 }
