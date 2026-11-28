@@ -341,6 +341,134 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
+    public async Task CreateVariant_WithoutTextOrderQuestions_SkipsAudit()
+    {
+        var imageOrder = Order("По рисунку", "Шаг 1", "Шаг 2", "Шаг 3") with { ImageId = ImageId };
+        var source = ReadyQuiz(
+            OpenText("Чему равно 2+2?", "4", points: 1),
+            imageOrder);
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        var reported = new List<LlmToolActivity>();
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(
+            new QuizVariantRequest(source),
+            Settings,
+            new CollectingProgress(reported));
+
+        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(result.CopiedImageQuestions, Is.EqualTo(1));
+        Assert.That(result.Quiz.Questions[1].Prompt, Is.EqualTo("По рисунку"));
+        Assert.That(reported.Select(item => item.DisplayText), Does.Not.Contain(LlmGenerationStatuses.CheckingOrder));
+    }
+
+    [Test]
+    public async Task CreateVariant_TextOrderAmbiguous_ReplacesQuestionAndSendsSource()
+    {
+        var sourceQuestion = Order(
+            "Поставь шаги по порядку.",
+            "Открыть файл",
+            "Выделить небо",
+            "Инвертировать") with { Points = 4 };
+        var source = ReadyQuiz(sourceQuestion);
+        var client = new FakeLlmChatClient(
+            OrderVariantJson(
+                "В каком порядке выполнить действия?",
+                "Открыть снимок",
+                "Выделить облака",
+                "Инвертировать"),
+            AmbiguousAuditJson(
+                1,
+                "Расставь строки так, чтобы программа напечатала удвоенный ввод плюс три.",
+                "`x = int(input())`",
+                "`y = x * 2`",
+                "`z = y + 3`",
+                "`print(z)`"));
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(
+            result.Quiz.Questions[0].Prompt,
+            Is.EqualTo("Расставь строки так, чтобы программа напечатала удвоенный ввод плюс три."));
+        Assert.That(
+            result.Quiz.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["`x = int(input())`", "`y = x * 2`", "`z = y + 3`", "`print(z)`"]));
+        Assert.That(result.Quiz.Questions[0].Points, Is.EqualTo(4));
+        Assert.That(result.Quiz.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
+        Assert.That(client.LastUserPrompt, Does.Contain("sourcePrompt"));
+        Assert.That(client.LastUserPrompt, Does.Contain("sourceSteps"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Поставь шаги по порядку."));
+        Assert.That(client.LastUserPrompt, Does.Contain("Открыть файл"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("json"));
+    }
+
+    [Test]
+    public async Task CreateVariant_AuditRewriteMatchingSource_FallsBackToVariant()
+    {
+        var source = ReadyQuiz(Order(
+            "Поставь шаги по порядку.",
+            "Открыть файл",
+            "Выделить небо",
+            "Инвертировать"));
+        const string variantPrompt = "В каком порядке выполнить действия?";
+        var client = new FakeLlmChatClient(
+            OrderVariantJson(
+                variantPrompt,
+                "Открыть снимок",
+                "Выделить облака",
+                "Инвертировать"),
+            AmbiguousAuditJson(
+                1,
+                "Поставь шаги по порядку.",
+                "Открыть файл",
+                "Выделить небо",
+                "Инвертировать"));
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo(variantPrompt));
+        Assert.That(
+            result.Quiz.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["Открыть снимок", "Выделить облака", "Инвертировать"]));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task CreateVariant_AuditRewriteMatchingSourceSteps_FallsBackToVariant()
+    {
+        var source = ReadyQuiz(Order(
+            "Поставь шаги по порядку.",
+            "Открыть файл",
+            "Выделить небо",
+            "Инвертировать"));
+        const string variantPrompt = "В каком порядке выполнить действия?";
+        var client = new FakeLlmChatClient(
+            OrderVariantJson(
+                variantPrompt,
+                "Открыть снимок",
+                "Выделить облака",
+                "Инвертировать"),
+            AmbiguousAuditJson(
+                1,
+                "Собери рабочую последовательность.",
+                "Открыть файл",
+                "Выделить небо",
+                "Инвертировать"));
+        var service = new QuizVariantService(client);
+
+        var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
+
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo(variantPrompt));
+        Assert.That(
+            result.Quiz.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["Открыть снимок", "Выделить облака", "Инвертировать"]));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task CreateVariant_MatchingSamePromptDifferentPairs_SucceedsOnFirstPass()
     {
         var source = ReadyQuiz(Matching(
@@ -586,6 +714,51 @@ public sealed class QuizVariantServiceTests
           ]
         }
         """;
+
+    private static string OrderVariantJson(string prompt, params string[] steps)
+    {
+        var choices = string.Join(
+            ",\n            ",
+            steps.Select(step => $"{{ \"text\": {System.Text.Json.JsonSerializer.Serialize(step)} }}"));
+        var escapedPrompt = System.Text.Json.JsonSerializer.Serialize(prompt);
+        return $$"""
+            {
+              "title": "Вариант",
+              "questions": [
+                {
+                  "prompt": {{escapedPrompt}},
+                  "type": "order",
+                  "choices": [
+                    {{choices}}
+                  ]
+                }
+              ]
+            }
+            """;
+    }
+
+    private static string AmbiguousAuditJson(int number, string prompt, params string[] steps)
+    {
+        var choices = string.Join(
+            ",\n        ",
+            steps.Select(step => $"{{ \"text\": {System.Text.Json.JsonSerializer.Serialize(step)} }}"));
+        var escapedPrompt = System.Text.Json.JsonSerializer.Serialize(prompt);
+        return $$"""
+            {
+              "results": [
+                {
+                  "number": {{number}},
+                  "ambiguous": true,
+                  "reason": "Steps 1 and 2 can be swapped with the same result.",
+                  "prompt": {{escapedPrompt}},
+                  "choices": [
+                    {{choices}}
+                  ]
+                }
+              ]
+            }
+            """;
+    }
 
     private static string OpenTextOnlyVariantJson() => OpenTextVariantJson("Чему равно 5+1?", "6");
 

@@ -123,7 +123,22 @@ public sealed class QuizVariantService : IQuizVariantService
             variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
         }
 
-        return new QuizVariantResult(variant, imageSlots.Count);
+        var sources = new QuestionContent?[variant.Questions.Count];
+        foreach (var (index, question) in textSlots)
+        {
+            sources[index] = question;
+        }
+
+        var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
+            variant.Questions,
+            _chatClient,
+            configured,
+            toolProgress,
+            teacherInstructions,
+            sources,
+            (index, candidate) => AcceptOrderRewrite(sources, index, candidate),
+            cancellationToken);
+        return new QuizVariantResult(variant with { Questions = audited }, imageSlots.Count);
     }
 
     internal static GeneratedQuiz ParseAndValidate(
@@ -364,6 +379,26 @@ public sealed class QuizVariantService : IQuizVariantService
                     .Select(choice => new VariantSourceChoicePayload(choice.Text, IsCorrect: choice.IsCorrect))
                     .ToList())
         };
+    }
+
+    private static bool AcceptOrderRewrite(
+        QuestionContent?[] sources,
+        int index,
+        QuestionContent candidate)
+    {
+        if ((uint)index >= (uint)sources.Length || sources[index] is not { } source)
+        {
+            return true;
+        }
+
+        if (string.Equals(source.Prompt.Trim(), candidate.Prompt.Trim(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var sourceSteps = source.Choices.Select(choice => choice.Text.Trim());
+        var candidateSteps = candidate.Choices.Select(choice => choice.Text.Trim());
+        return !sourceSteps.SequenceEqual(candidateSteps, StringComparer.OrdinalIgnoreCase);
     }
 
     private static void EnsurePromptDiffers(QuestionContent source, QuestionContent variant, int index)

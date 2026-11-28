@@ -8,6 +8,7 @@ public static class LlmGenerationStatuses
     public const string StudyingTask = "Модель изучает задание…";
     public const string StudyingFindings = "Модель изучает найденное…";
     public const string Repairing = "Просим модель исправить ответ…";
+    public const string CheckingOrder = "Проверяем вопросы на порядок…";
 
     public static bool KeepsLastToolCallVisible(string statusDetail) =>
         statusDetail is StudyingTask or StudyingFindings;

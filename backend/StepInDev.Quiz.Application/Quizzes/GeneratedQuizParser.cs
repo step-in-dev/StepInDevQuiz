@@ -248,7 +248,7 @@ internal static class GeneratedQuizParser
         return result;
     }
 
-    private static List<ChoiceContent> ToOrderSteps(
+    internal static List<ChoiceContent> ToOrderSteps(
         List<GeneratedChoiceDocument> choices,
         int index)
     {

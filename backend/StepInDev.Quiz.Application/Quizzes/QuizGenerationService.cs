@@ -98,9 +98,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             toolProgress,
             cancellationToken: cancellationToken);
 
+        GeneratedQuiz generated;
         try
         {
-            return ParseOrThrowEmpty(content, questionCount, request.AssignPoints);
+            generated = ParseOrThrowEmpty(content, questionCount, request.AssignPoints);
         }
         catch (QuizGenerationException ex)
         {
@@ -112,8 +113,17 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 tools: null,
                 progress: null,
                 cancellationToken: cancellationToken);
-            return ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
+            generated = ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
         }
+
+        var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
+            generated.Questions,
+            _chatClient,
+            configured,
+            toolProgress,
+            teacherInstructions,
+            cancellationToken: cancellationToken);
+        return generated with { Questions = audited };
     }
 
     private static GeneratedQuiz ParseOrThrowEmpty(string? content, int questionCount, bool assignPoints)
