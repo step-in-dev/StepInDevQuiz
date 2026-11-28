@@ -98,7 +98,7 @@
                 </Grid>
             </StackPanel>
             <controls:LlmGenerationProgress Grid.Row="4"
-                                            Hint="Обычно занимает до минуты" />
+                                            Hint="Обычно занимает 1–2 минуты" />
         </Grid>
     </DockPanel>
 </Window>
