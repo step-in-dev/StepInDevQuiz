@@ -73,10 +73,7 @@ public static class QuizDocxWriter
                     case QuizDocxBodyKind.Options:
                         foreach (var line in question.OptionLines)
                         {
-                            body.AppendChild(CreateParagraph(
-                                line.Segments,
-                                spaceBeforeTwips: TightSpacingTwips,
-                                spaceAfterTwips: TightSpacingTwips));
+                            body.AppendChild(CreateParagraph(line.Segments));
                         }
 
                         break;
@@ -103,10 +100,7 @@ public static class QuizDocxWriter
                     new(QuizDocxSegmentKind.Text, $"{answer.Number}. ")
                 };
                 segments.AddRange(answer.Segments);
-                body.AppendChild(CreateParagraph(
-                    segments,
-                    spaceBeforeTwips: TightSpacingTwips,
-                    spaceAfterTwips: TightSpacingTwips));
+                body.AppendChild(CreateParagraph(segments));
             }
 
             main.Document.Save();
@@ -512,7 +506,7 @@ public static class QuizDocxWriter
         {
             paragraph.AppendChild(CreateCodeBlockParagraphProperties());
         }
-        else if (spaceBeforeTwips is not null || spaceAfterTwips is not null)
+        else
         {
             var properties = new ParagraphProperties();
             properties.AppendChild(new SpacingBetweenLines

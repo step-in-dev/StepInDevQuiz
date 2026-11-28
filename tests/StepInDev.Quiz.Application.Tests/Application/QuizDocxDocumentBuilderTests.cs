@@ -200,7 +200,7 @@ public sealed class QuizDocxDocumentBuilderTests
             "Алгебра",
             Question.Create(
                 Guid.NewGuid(),
-                "2 + 2?",
+                "2 + 2?\n```\na = 2\nb = 3\n```\nКакое изменение исправит вывод?",
                 QuestionType.SingleChoice,
                 string.Empty,
                 [
@@ -226,7 +226,8 @@ public sealed class QuizDocxDocumentBuilderTests
 
         var title = paragraphs[0];
         Assert.That(title.InnerText, Is.EqualTo("Алгебра"));
-        Assert.That(title.ParagraphProperties?.SpacingBetweenLines?.Before, Is.Null);
+        Assert.That(title.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
+        Assert.That(title.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
 
         var first = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("1. ", StringComparison.Ordinal));
         var second = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("2. ", StringComparison.Ordinal));
@@ -238,7 +239,13 @@ public sealed class QuizDocxDocumentBuilderTests
                 .Any(paragraph => paragraph.InnerText.Length == 0),
             Is.False);
 
+        var promptTail = paragraphs.First(paragraph =>
+            paragraph.InnerText == "Какое изменение исправит вывод?");
+        Assert.That(promptTail.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
+        Assert.That(promptTail.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
+
         var option = paragraphs.First(paragraph => paragraph.InnerText.StartsWith("А. ", StringComparison.Ordinal));
+        Assert.That(paragraphs[paragraphs.IndexOf(promptTail) + 1], Is.SameAs(option));
         Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.Before?.Value, Is.EqualTo("0"));
         Assert.That(option.ParagraphProperties?.SpacingBetweenLines?.After?.Value, Is.EqualTo("0"));
 
