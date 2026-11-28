@@ -1,3 +1,4 @@
+using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -20,7 +21,12 @@ public static class QuizDocxWriter
     private const string CodeBlockBorderColor = "C8CCD0";
     private const string CodeLineNumberColor = "4F6663";
     private const string CodeBlockIndentTwips = "288";
-    private const string NumberColumnWidthTwips = "560";
+    private const int CourierCharTwips = 144;
+    private const int NumberCellLeftMarginTwips = 40;
+    private const int NumberCellRightMarginTwips = 80;
+    // Same ~16 cm as MaxImageWidthEmu, so the gray block stays page-wide
+    // while the number column can be a fixed Dxa gutter.
+    private const int CodeTableWidthTwips = (int)(MaxImageWidthEmu * 1440 / EmuPerInch);
     private const string DocumentLanguage = "ru-RU";
     // ~16 cm text width in EMUs (914400 EMUs per inch; 16 cm ≈ 6.3 in).
     private const long MaxImageWidthEmu = 5_760_000;
@@ -156,9 +162,17 @@ public static class QuizDocxWriter
     {
         var table = new Table();
         var properties = new TableProperties();
-        properties.AppendChild(new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct });
+        var numberWidthTwips = NumberColumnWidthTwips(end - start);
+        var codeWidthTwips = Math.Max(1, CodeTableWidthTwips - numberWidthTwips);
+        var numberWidth = numberWidthTwips.ToString(CultureInfo.InvariantCulture);
+        var codeWidth = codeWidthTwips.ToString(CultureInfo.InvariantCulture);
+        properties.AppendChild(new TableWidth
+        {
+            Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture),
+            Type = TableWidthUnitValues.Dxa
+        });
         properties.AppendChild(new TableIndentation { Width = 288, Type = TableWidthUnitValues.Dxa });
-        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Autofit });
+        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
 
         var borders = new TableBorders();
         borders.AppendChild(new TopBorder { Val = BorderValues.Nil });
@@ -182,8 +196,8 @@ public static class QuizDocxWriter
         table.AppendChild(properties);
 
         var grid = new TableGrid();
-        grid.AppendChild(new GridColumn { Width = NumberColumnWidthTwips });
-        grid.AppendChild(new GridColumn { Width = "5000" });
+        grid.AppendChild(new GridColumn { Width = numberWidth });
+        grid.AppendChild(new GridColumn { Width = codeWidth });
         table.AppendChild(grid);
 
         for (var index = start; index < end; index++)
@@ -206,8 +220,8 @@ public static class QuizDocxWriter
             var rowProperties = new TableRowProperties();
             rowProperties.AppendChild(new CantSplit());
             row.AppendChild(rowProperties);
-            row.AppendChild(CreateCodeTableCell(numbers, NumberColumnWidthTwips, rightAlign: true));
-            row.AppendChild(CreateCodeTableCell(code, null, rightAlign: false));
+            row.AppendChild(CreateCodeTableCell(numbers, numberWidth, rightAlign: true, noWrap: true));
+            row.AppendChild(CreateCodeTableCell(code, codeWidth, rightAlign: false, noWrap: false));
             table.AppendChild(row);
         }
 
@@ -216,19 +230,16 @@ public static class QuizDocxWriter
 
     private static TableCell CreateCodeTableCell(
         List<QuizDocxSegment> segments,
-        string? widthTwips,
-        bool rightAlign)
+        string widthTwips,
+        bool rightAlign,
+        bool noWrap)
     {
         var cell = new TableCell();
         var properties = new TableCellProperties();
-        if (widthTwips is not null)
+        properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = widthTwips });
+        if (noWrap)
         {
-            properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = widthTwips });
             properties.AppendChild(new NoWrap());
-        }
-        else
-        {
-            properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Auto });
         }
 
         properties.AppendChild(new Shading
@@ -239,8 +250,20 @@ public static class QuizDocxWriter
         });
         properties.AppendChild(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
         var margins = new TableCellMargin();
-        margins.AppendChild(new LeftMargin { Width = rightAlign ? "80" : "120", Type = TableWidthUnitValues.Dxa });
-        margins.AppendChild(new RightMargin { Width = rightAlign ? "120" : "80", Type = TableWidthUnitValues.Dxa });
+        margins.AppendChild(new LeftMargin
+        {
+            Width = rightAlign
+                ? NumberCellLeftMarginTwips.ToString(CultureInfo.InvariantCulture)
+                : "120",
+            Type = TableWidthUnitValues.Dxa
+        });
+        margins.AppendChild(new RightMargin
+        {
+            Width = rightAlign
+                ? NumberCellRightMarginTwips.ToString(CultureInfo.InvariantCulture)
+                : "80",
+            Type = TableWidthUnitValues.Dxa
+        });
         properties.AppendChild(margins);
         cell.AppendChild(properties);
 
@@ -495,6 +518,12 @@ public static class QuizDocxWriter
     private static bool IsNumberedCodeLine(IReadOnlyList<QuizDocxSegment> segments) =>
         IsCodeBlockParagraph(segments)
         && segments.Any(segment => segment.Kind == QuizDocxSegmentKind.CodeLineNumber);
+
+    private static int NumberColumnWidthTwips(int lineCount)
+    {
+        var digits = Math.Max(1, lineCount).ToString(CultureInfo.InvariantCulture).Length;
+        return digits * CourierCharTwips + NumberCellLeftMarginTwips + NumberCellRightMarginTwips;
+    }
 
     private static ParagraphProperties CreateCodeBlockParagraphProperties()
     {

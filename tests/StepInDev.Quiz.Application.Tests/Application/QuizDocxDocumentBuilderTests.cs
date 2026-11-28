@@ -494,12 +494,20 @@ public sealed class QuizDocxDocumentBuilderTests
 
         var table = body.Elements<Table>().Single();
         var tableProperties = table.GetFirstChild<TableProperties>();
+        Assert.That(tableProperties?.TableWidth?.Type?.Value, Is.EqualTo(TableWidthUnitValues.Dxa));
+        Assert.That(tableProperties?.TableWidth?.Width?.Value, Is.EqualTo("9070"));
+        Assert.That(tableProperties?.TableLayout?.Type?.Value, Is.EqualTo(TableLayoutValues.Fixed));
         Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
         var tableBorders = tableProperties?.GetFirstChild<TableBorders>();
         Assert.That(tableBorders?.GetFirstChild<LeftBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Nil));
         Assert.That(
             tableBorders?.GetFirstChild<InsideVerticalBorder>()?.Val?.Value,
             Is.EqualTo(BorderValues.Single));
+        var gridColumns = table.GetFirstChild<TableGrid>()?.Elements<GridColumn>().ToList();
+        Assert.That(gridColumns, Is.Not.Null);
+        Assert.That(gridColumns, Has.Count.EqualTo(2));
+        Assert.That(gridColumns![0].Width?.Value, Is.EqualTo("264"));
+        Assert.That(gridColumns[1].Width?.Value, Is.EqualTo("8806"));
 
         var rows = table.Elements<TableRow>().ToList();
         Assert.That(rows, Has.Count.EqualTo(2));
@@ -507,6 +515,12 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(CellText(rows[0], 1), Is.EqualTo("a = 2"));
         Assert.That(CellText(rows[1], 0), Is.EqualTo("2"));
         Assert.That(CellText(rows[1], 1), Is.EqualTo("print(a + 2)"));
+        var numberCellWidth = rows[0].Elements<TableCell>().First().TableCellProperties?.TableCellWidth;
+        Assert.That(numberCellWidth?.Type?.Value, Is.EqualTo(TableWidthUnitValues.Dxa));
+        Assert.That(numberCellWidth?.Width?.Value, Is.EqualTo("264"));
+        var codeCellWidth = rows[0].Elements<TableCell>().ElementAt(1).TableCellProperties?.TableCellWidth;
+        Assert.That(codeCellWidth?.Type?.Value, Is.EqualTo(TableWidthUnitValues.Dxa));
+        Assert.That(codeCellWidth?.Width?.Value, Is.EqualTo("8806"));
         Assert.That(
             rows.SelectMany(row => row.Elements<TableCell>()).All(cell =>
                 cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
