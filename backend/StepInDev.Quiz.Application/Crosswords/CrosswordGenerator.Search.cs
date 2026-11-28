@@ -364,8 +364,8 @@ public static partial class CrosswordGenerator
         RemoveWord(slots[first], grid, slots);
         RemoveWord(slots[second], grid, slots);
 
-        var statsA = ReinsertPair(slots, grid, random, workspace, indexA: first, indexB: second);
-        var move = ClassifyMove(statsA, original, SameLayout(slots, workspace.Original.Slots));
+        var stats = ReinsertPair(slots, grid, random, workspace, indexA: first, indexB: second);
+        var move = ClassifyMove(stats, original, SameLayout(slots, workspace.Original.Slots));
         if (move == SearchMove.Failed)
         {
             workspace.Original.Restore(slots, grid);
@@ -809,7 +809,7 @@ public static partial class CrosswordGenerator
             {
                 workspace.Moves.Clear();
                 FindCandidates(slots[hardest], grid, workspace.Moves);
-                topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, TopMoveCapacity);
+                topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, RepairTopMoves);
             }
 
             var attempts = Math.Max(1, topCount);

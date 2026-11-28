@@ -10,7 +10,7 @@ public static partial class CrosswordGenerator
     private const int LnsIdleStop = 12;
     private const int HillClimbMaxPasses = 6;
     private const int RipUpFirstWordCandidates = 6;
-    private const int TopMoveCapacity = 10;
+    private const int RepairTopMoves = 10; // must stay >= RipUpFirstWordCandidates
     private const int RelocateTopK = 6;
     private const int PairSampleRetries = 48;
     private const int ClusterCutSamples = 8;

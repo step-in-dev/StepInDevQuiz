@@ -62,7 +62,7 @@ public static partial class CrosswordGenerator
             BestEver = new Snapshot(wordCount, letters);
             Moves = new List<Candidate>(64);
             ExtraMoves = new List<Candidate>(64);
-            TopMoves = new Candidate[TopMoveCapacity];
+            TopMoves = new Candidate[RepairTopMoves];
             Order = new int[wordCount];
             SlotCounts = new int[wordCount];
             Rarity = new int[wordCount];
