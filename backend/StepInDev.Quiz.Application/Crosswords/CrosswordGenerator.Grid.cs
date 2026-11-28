@@ -57,7 +57,6 @@ public static partial class CrosswordGenerator
             Letters = letters;
             Original = new Snapshot(wordCount, letters);
             PostRemove = new Snapshot(wordCount, letters);
-            SavedA = new Snapshot(wordCount, letters);
             Scratch = new Snapshot(wordCount, letters);
             ReinsertBest = new Snapshot(wordCount, letters);
             BestEver = new Snapshot(wordCount, letters);
@@ -76,7 +75,6 @@ public static partial class CrosswordGenerator
         public LetterTable Letters { get; }
         public Snapshot Original { get; }
         public Snapshot PostRemove { get; }
-        public Snapshot SavedA { get; }
         public Snapshot Scratch { get; }
         public Snapshot ReinsertBest { get; }
         public Snapshot BestEver { get; }

@@ -167,28 +167,6 @@ public static partial class CrosswordGenerator
         RelocateHillClimb(slots, grid, random, workspace);
         CaptureBest(slots, grid, workspace, ReadStats(slots, grid));
 
-        if (CountPlaced(slots) < slots.Count)
-        {
-            var repairMisses = 0;
-            for (var repair = 0; repair < UnplacedRepairPasses; repair++)
-            {
-                if (!TryUnplacedFirstRepair(slots, grid, random, workspace))
-                {
-                    repairMisses++;
-                    if (repairMisses >= 3)
-                    {
-                        break;
-                    }
-
-                    continue;
-                }
-
-                repairMisses = 0;
-                RelocateHillClimb(slots, grid, random, workspace);
-                ConsiderBest(slots, grid, workspace);
-            }
-        }
-
         var idle = 0;
         for (var iteration = 0; iteration < LnsIterations; iteration++)
         {
@@ -385,22 +363,9 @@ public static partial class CrosswordGenerator
         workspace.Original.Save(slots, grid);
         RemoveWord(slots[first], grid, slots);
         RemoveWord(slots[second], grid, slots);
-        workspace.PostRemove.Save(slots, grid);
 
         var statsA = ReinsertPair(slots, grid, random, workspace, indexA: first, indexB: second);
-        workspace.SavedA.Save(slots, grid);
-
-        workspace.PostRemove.Restore(slots, grid);
-        var statsB = ReinsertPair(slots, grid, random, workspace, indexA: second, indexB: first);
-
-        var preferA = statsA.IsBetterThan(statsB);
-        var chosen = preferA ? statsA : statsB;
-        if (preferA)
-        {
-            workspace.SavedA.Restore(slots, grid);
-        }
-
-        var move = ClassifyMove(chosen, original, SameLayout(slots, workspace.Original.Slots));
+        var move = ClassifyMove(statsA, original, SameLayout(slots, workspace.Original.Slots));
         if (move == SearchMove.Failed)
         {
             workspace.Original.Restore(slots, grid);
@@ -477,9 +442,7 @@ public static partial class CrosswordGenerator
         }
 
         var topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, RipUpFirstWordCandidates);
-        var extraCount = CollectBridgeExtras(slots, grid, workspace, indexA, indexB, topCount);
-        var candidateCount = topCount + extraCount;
-        for (var index = 0; index < candidateCount; index++)
+        for (var index = 0; index < topCount; index++)
         {
             workspace.Scratch.Restore(slots, grid);
             PlaceWord(slots[indexA], workspace.TopMoves[index], grid);
@@ -530,41 +493,6 @@ public static partial class CrosswordGenerator
         bestIsNoOp = false;
         bestStats = stats;
         workspace.ReinsertBest.Save(slots, grid);
-    }
-
-    private static int CollectBridgeExtras(
-        List<WordSlot> slots,
-        GridState grid,
-        SearchWorkspace workspace,
-        int indexA,
-        int indexB,
-        int topCount)
-    {
-        workspace.ExtraMoves.Clear();
-        FindCandidates(slots[indexB], grid, workspace.ExtraMoves);
-        var baseline = MaxCrossings(workspace.ExtraMoves);
-        var extraCount = 0;
-        var slotA = slots[indexA];
-        for (var index = topCount;
-             index < workspace.Moves.Count && extraCount < RipUpBridgeExtra;
-             index++)
-        {
-            var move = workspace.Moves[index];
-            PlaceWord(slotA, move, grid);
-            workspace.ExtraMoves.Clear();
-            FindCandidates(slots[indexB], grid, workspace.ExtraMoves);
-            var after = MaxCrossings(workspace.ExtraMoves);
-            RemoveWord(slotA, grid, slots);
-            if (after < 2 || after <= baseline)
-            {
-                continue;
-            }
-
-            workspace.TopMoves[topCount + extraCount] = move;
-            extraCount++;
-        }
-
-        return extraCount;
     }
 
     private static SearchMove TryRipUpCluster(

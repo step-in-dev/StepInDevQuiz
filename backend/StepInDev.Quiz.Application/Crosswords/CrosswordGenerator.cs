@@ -10,12 +10,10 @@ public static partial class CrosswordGenerator
     private const int LnsIdleStop = 12;
     private const int HillClimbMaxPasses = 6;
     private const int RipUpFirstWordCandidates = 6;
-    private const int RipUpBridgeExtra = 4;
-    private const int TopMoveCapacity = RipUpFirstWordCandidates + RipUpBridgeExtra;
+    private const int TopMoveCapacity = 10;
     private const int RelocateTopK = 6;
     private const int PairSampleRetries = 48;
     private const int ClusterCutSamples = 8;
-    private const int UnplacedRepairPasses = 12;
     private const int WeaveAreaSlack = 12;
     private const int WeaveSquarenessSlack = 2;
     private const int RecenterMargin = CrosswordLimits.MaxWordLength;
