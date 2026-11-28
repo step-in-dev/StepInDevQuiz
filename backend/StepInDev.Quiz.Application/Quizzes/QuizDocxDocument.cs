@@ -31,7 +31,8 @@ public enum QuizDocxSegmentKind
 {
     Text = 0,
     InlineCode = 1,
-    CodeLine = 2
+    CodeLine = 2,
+    CodeLineNumber = 3
 }
 
 public enum QuizDocxBodyKind

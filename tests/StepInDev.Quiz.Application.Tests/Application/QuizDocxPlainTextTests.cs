@@ -73,6 +73,36 @@ public sealed class QuizDocxPlainTextTests
     }
 
     [Test]
+    public void Parse_LineNumbers_NumbersMultilineBlocksAndLeavesSingleLinePlain()
+    {
+        var numbered = QuizDocxPlainText.Parse("```\na = 1\n\nb = 2\n```", lineNumbers: true);
+
+        Assert.That(numbered, Has.Count.EqualTo(3));
+        Assert.That(numbered[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, "1  "),
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "a = 1")
+        }));
+        Assert.That(numbered[1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, "2  "),
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, string.Empty)
+        }));
+        Assert.That(numbered[2].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, "3  "),
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "b = 2")
+        }));
+
+        var single = QuizDocxPlainText.Parse("```\nprint(1)\n```", lineNumbers: true);
+        Assert.That(single, Has.Count.EqualTo(1));
+        Assert.That(single[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(1)")
+        }));
+    }
+
+    [Test]
     public void Parse_RemovesUnmatchedFenceMarkersFromText()
     {
         var lines = QuizDocxPlainText.Parse("broken ``` fence");

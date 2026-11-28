@@ -328,10 +328,16 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(prompt, Has.Count.EqualTo(3));
         Assert.That(prompt[0].Segments[0], Is.EqualTo(
             new QuizDocxSegment(QuizDocxSegmentKind.Text, "What does this print? Write the number only.")));
-        Assert.That(prompt[1].Segments[0], Is.EqualTo(
-            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "a = 2")));
-        Assert.That(prompt[2].Segments[0], Is.EqualTo(
-            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(a + 2)")));
+        Assert.That(prompt[1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, "1  "),
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "a = 2")
+        }));
+        Assert.That(prompt[2].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, "2  "),
+            new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, "print(a + 2)")
+        }));
 
         var codeOption = document.Questions[0].OptionLines
             .Single(line => line.Segments.Any(segment => segment.Kind == QuizDocxSegmentKind.InlineCode));
@@ -405,6 +411,7 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(xml, Does.Contain("print(x)"));
         Assert.That(xml, Does.Contain("a = 2"));
         Assert.That(xml, Does.Contain("print(a + 2)"));
+        Assert.That(xml, Does.Contain("w:val=\"4F6663\""));
         Assert.That(xml, Does.Not.Contain("`print(x)`"));
         Assert.That(xml, Does.Not.Contain("```"));
         Assert.That(xml, Does.Not.Contain("`4`"));
@@ -471,7 +478,9 @@ public sealed class QuizDocxDocumentBuilderTests
                 []));
 
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
-        Assert.That(document.Questions[0].PromptLines[0].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(
+            document.Questions[0].PromptLines[0].Segments[0].Kind,
+            Is.EqualTo(QuizDocxSegmentKind.CodeLineNumber));
 
         var bytes = QuizDocxWriter.Write(document);
         using var stream = new MemoryStream(bytes);
@@ -488,8 +497,8 @@ public sealed class QuizDocxDocumentBuilderTests
                 paragraph.ParagraphProperties?.Shading?.Fill?.Value == "F7F8FA")
             .ToList();
         Assert.That(codeParagraphs, Has.Count.EqualTo(2));
-        Assert.That(codeParagraphs[0].InnerText, Is.EqualTo("a = 2"));
-        Assert.That(codeParagraphs[1].InnerText, Is.EqualTo("print(a + 2)"));
+        Assert.That(codeParagraphs[0].InnerText, Is.EqualTo("1  a = 2"));
+        Assert.That(codeParagraphs[1].InnerText, Is.EqualTo("2  print(a + 2)"));
         Assert.That(
             codeParagraphs.All(paragraph =>
                 paragraph.ParagraphProperties?.Indentation?.Left?.Value == "288"),

@@ -18,6 +18,7 @@ public static class QuizDocxWriter
     private const string InlineCodeBorderColor = "E1E4E8";
     private const string CodeBlockFill = "F7F8FA";
     private const string CodeBlockBorderColor = "C8CCD0";
+    private const string CodeLineNumberColor = "4F6663";
     private const string DocumentLanguage = "ru-RU";
     // ~16 cm text width in EMUs (914400 EMUs per inch; 16 cm ≈ 6.3 in).
     private const long MaxImageWidthEmu = 5_760_000;
@@ -355,7 +356,8 @@ public static class QuizDocxWriter
 
     private static bool IsCodeBlockParagraph(IReadOnlyList<QuizDocxSegment> segments) =>
         segments.Count > 0
-        && segments.All(segment => segment.Kind == QuizDocxSegmentKind.CodeLine);
+        && segments.All(segment =>
+            segment.Kind is QuizDocxSegmentKind.CodeLine or QuizDocxSegmentKind.CodeLineNumber);
 
     private static ParagraphProperties CreateCodeBlockParagraphProperties()
     {
@@ -414,6 +416,13 @@ public static class QuizDocxWriter
             case QuizDocxSegmentKind.CodeLine:
                 ApplyCodeFont(runProperties);
                 ApplyFontSize(runProperties, fontSize ?? BodyFontSize);
+                runProperties.AppendChild(new NoProof());
+                break;
+
+            case QuizDocxSegmentKind.CodeLineNumber:
+                ApplyCodeFont(runProperties);
+                ApplyFontSize(runProperties, fontSize ?? BodyFontSize);
+                runProperties.AppendChild(new Color { Val = CodeLineNumberColor });
                 runProperties.AppendChild(new NoProof());
                 break;
 

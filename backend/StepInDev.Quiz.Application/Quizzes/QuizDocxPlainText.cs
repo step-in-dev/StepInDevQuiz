@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -5,7 +6,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public static partial class QuizDocxPlainText
 {
-    public static IReadOnlyList<QuizDocxLine> Parse(string? source)
+    public static IReadOnlyList<QuizDocxLine> Parse(string? source, bool lineNumbers = false)
     {
         if (string.IsNullOrEmpty(source))
         {
@@ -18,7 +19,7 @@ public static partial class QuizDocxPlainText
         {
             if (rawSegment.Kind == QuizDocxSegmentKind.CodeLine)
             {
-                AppendCodeBlockLines(lines, rawSegment.Text);
+                AppendCodeBlockLines(lines, rawSegment.Text, lineNumbers);
                 continue;
             }
 
@@ -249,7 +250,7 @@ public static partial class QuizDocxPlainText
         return segments;
     }
 
-    private static void AppendCodeBlockLines(List<QuizDocxLine> lines, string body)
+    private static void AppendCodeBlockLines(List<QuizDocxLine> lines, string body, bool lineNumbers)
     {
         if (body.Length == 0)
         {
@@ -257,9 +258,24 @@ public static partial class QuizDocxPlainText
             return;
         }
 
-        foreach (var line in body.Split('\n'))
+        var codeLines = body.Split('\n');
+        var showLineNumbers = lineNumbers && codeLines.Length >= 2;
+        var width = codeLines.Length.ToString(CultureInfo.InvariantCulture).Length;
+        for (var index = 0; index < codeLines.Length; index++)
         {
-            lines.Add(new QuizDocxLine([new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, line.TrimEnd())]));
+            var code = codeLines[index].TrimEnd();
+            if (!showLineNumbers)
+            {
+                lines.Add(new QuizDocxLine([new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, code)]));
+                continue;
+            }
+
+            var number = (index + 1).ToString(CultureInfo.InvariantCulture).PadLeft(width);
+            lines.Add(new QuizDocxLine(
+            [
+                new QuizDocxSegment(QuizDocxSegmentKind.CodeLineNumber, $"{number}  "),
+                new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, code)
+            ]));
         }
     }
 
@@ -306,7 +322,10 @@ public static partial class QuizDocxPlainText
 
     private static bool IsCodeOnlyLine(QuizDocxLine line) =>
         line.Segments.Count > 0
-        && line.Segments.All(segment => segment.Kind == QuizDocxSegmentKind.CodeLine);
+        && line.Segments.All(IsCodeSegment);
+
+    private static bool IsCodeSegment(QuizDocxSegment segment) =>
+        segment.Kind is QuizDocxSegmentKind.CodeLine or QuizDocxSegmentKind.CodeLineNumber;
 
     private static void TrimLineEnds(List<QuizDocxLine> lines)
     {

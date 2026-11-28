@@ -207,7 +207,7 @@ public sealed class QuizDocxDocumentBuilder
     }
 
     private static IReadOnlyList<QuizDocxLine> PromptLines(string prompt) =>
-        QuizDocxPlainText.Parse(prompt);
+        QuizDocxPlainText.Parse(prompt, lineNumbers: true);
 
     private void ShuffleDistinct(List<Guid> ids)
     {
