@@ -102,7 +102,33 @@ public sealed class FileLlmRequestLogTests
     }
 
     [Test]
-    public void BeginSession_OverwritesPreviousLog()
+    public void BeginSession_OnNewLog_OverwritesExistingFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "stale from previous run");
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            log.BeginSession("new-model", "https://api.deepseek.com", []);
+
+            var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("Model: new-model"));
+            Assert.That(text, Does.Not.Contain("stale from previous run"));
+        }
+        finally
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+
+    [Test]
+    public void BeginSession_FollowUp_AppendsWithSeparator()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         var log = new FileLlmRequestLog(path);
@@ -112,12 +138,17 @@ public sealed class FileLlmRequestLogTests
             log.BeginSession("old-model", "https://example.com", []);
             log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "stale")], "stale-response");
             log.BeginSession("new-model", "https://api.deepseek.com", []);
+            log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "audit")], "audit-response");
 
             var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("Model: old-model"));
+            Assert.That(text, Does.Contain("stale"));
+            Assert.That(text, Does.Contain("stale-response"));
+            Assert.That(text, Does.Contain("\n\n---\n\n"));
             Assert.That(text, Does.Contain("Model: new-model"));
-            Assert.That(text, Does.Not.Contain("old-model"));
-            Assert.That(text, Does.Not.Contain("stale"));
-            Assert.That(text, Does.Not.Contain("stale-response"));
+            Assert.That(text, Does.Contain("audit"));
+            Assert.That(text, Does.Contain("audit-response"));
+            Assert.That(text.IndexOf("stale-response", StringComparison.Ordinal), Is.LessThan(text.IndexOf("\n\n---\n\n", StringComparison.Ordinal)));
         }
         finally
         {

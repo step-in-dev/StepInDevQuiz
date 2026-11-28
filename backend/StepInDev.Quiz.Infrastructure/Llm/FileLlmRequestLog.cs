@@ -7,6 +7,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
 {
     private readonly object _gate = new();
     private readonly string _path;
+    private string _priorSessions = string.Empty;
     private string _header = string.Empty;
 
     public FileLlmRequestLog(string path)
@@ -40,8 +41,20 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
 
         lock (_gate)
         {
+            if (_header.Length > 0)
+            {
+                var current = File.Exists(_path)
+                    ? File.ReadAllText(_path)
+                    : _priorSessions + _header;
+                _priorSessions = current.TrimEnd() + "\n\n---\n\n";
+            }
+            else
+            {
+                _priorSessions = string.Empty;
+            }
+
             _header = header;
-            WriteUnlocked(header);
+            WriteUnlocked(_priorSessions + header);
         }
     }
 
@@ -57,6 +70,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         lock (_gate)
         {
             var builder = new StringBuilder();
+            builder.Append(_priorSessions);
             builder.Append(_header);
             builder.AppendLine();
             builder.Append("======== Turn ").Append(turn).AppendLine(" ========");

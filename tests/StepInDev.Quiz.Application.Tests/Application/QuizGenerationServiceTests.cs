@@ -629,7 +629,6 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(client.CallCount, Is.EqualTo(1));
         Assert.That(reported, Is.Empty);
-        Assert.That(reported.Select(item => item.DisplayText), Does.Not.Contain(LlmGenerationStatuses.CheckingOrder));
     }
 
     [Test]
@@ -653,6 +652,8 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(client.LastSystemPrompt, Does.Contain("json"));
         Assert.That(client.LastSystemPrompt, Does.Contain("linear data-dependency chain"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Keep the same topic, difficulty, language, step count"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not introduce new syntax or tools"));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
             Is.EqualTo(CheckingOrderStatusOnly));
@@ -784,6 +785,43 @@ public sealed class QuizGenerationServiceTests
             Is.EqualTo("Put these lines in order so the program prints twice the input."));
         Assert.That(
             generated.Questions[1].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["`x = int(input())`", "`y = x * 2`", "`print(y)`"]));
+    }
+
+    [Test]
+    public async Task Generate_AuditNullResultEntry_AppliesValidRewrite()
+    {
+        var client = new FakeLlmChatClient(
+            OrderQuestionJson(),
+            """
+            {
+              "results": [
+                null,
+                {
+                  "number": 1,
+                  "ambiguous": true,
+                  "reason": "Steps 1 and 2 can be swapped with the same result.",
+                  "prompt": "Put these lines in order so the program prints twice the input.",
+                  "choices": [
+                    { "text": "`x = int(input())`" },
+                    { "text": "`y = x * 2`" },
+                    { "text": "`print(y)`" }
+                  ]
+                }
+              ]
+            }
+            """);
+        var service = new QuizGenerationService(client);
+
+        var generated = await service.Generate(
+            Request("Layers", 1, QuizGenerationQuestionTypes.Order),
+            Settings);
+
+        Assert.That(
+            generated.Questions[0].Prompt,
+            Is.EqualTo("Put these lines in order so the program prints twice the input."));
+        Assert.That(
+            generated.Questions[0].Choices.Select(choice => choice.Text),
             Is.EqualTo((string[])["`x = int(input())`", "`y = x * 2`", "`print(y)`"]));
     }
 
@@ -1567,6 +1605,34 @@ public sealed class QuizGenerationServiceTests
             Assert.That(prompt, Does.Not.Contain("Nested agents must not reach the prompt."));
             Assert.That(client.LastUserPrompt, Does.Not.Contain("fill(0, 80, 255)"));
             Assert.That(client.CallCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Generate_WithRootAgentsFile_ForwardsTeacherInstructionsToOrderAudit()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, "syllabus.md"), "Program lines\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(folder, "AGENTS.md"),
+            "Avoid asking which colour fill(0, 80, 255) produces.\n");
+        var client = new FakeLlmChatClient(OrderQuestionJson(), NotAmbiguousAuditJson(1));
+        try
+        {
+            await new QuizGenerationService(client).Generate(
+                Request("Layers", 1, QuizGenerationQuestionTypes.Order, materialsFolderPath: folder),
+                Settings);
+
+            Assert.That(client.CallCount, Is.EqualTo(2));
+            Assert.That(client.LastSystemPrompt, Does.Contain("----- AGENTS.md -----"));
+            Assert.That(client.LastSystemPrompt, Does.Contain("Avoid asking which colour fill(0, 80, 255) produces."));
+            Assert.That(client.LastSystemPrompt, Does.Contain("----- end AGENTS.md -----"));
+            Assert.That(client.SystemPrompts[0], Does.Contain("Avoid asking which colour fill(0, 80, 255) produces."));
         }
         finally
         {

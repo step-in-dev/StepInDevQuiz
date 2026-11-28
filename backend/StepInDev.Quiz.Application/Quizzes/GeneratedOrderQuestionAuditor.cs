@@ -99,7 +99,7 @@ internal static class GeneratedOrderQuestionAuditor
 
             For each question, check every adjacent pair of steps (i, i + 1) and any other permutation. If swapping or reordering steps still satisfies the prompt — independent unnamed `input()` calls, commutative arithmetic, independent initializations, or unordered procedure or GUI steps — mark it ambiguous.
 
-            When ambiguous is false, return only number and ambiguous. When ambiguous is true, rewrite prompt and choices (3 to 5 single-line steps) so exactly one order is valid. Keep the same language. When sourcePrompt or sourceSteps are present, do not rewrite back to that source question.
+            When ambiguous is false, return only number and ambiguous. When ambiguous is true, rewrite prompt and choices (3 to 5 single-line steps) so exactly one order is valid. Keep the same topic, difficulty, language, step count, and constructs already used in the question; do not introduce new syntax or tools. When sourcePrompt or sourceSteps are present, do not rewrite back to that source question.
 
             JSON shape:
             {
@@ -157,7 +157,8 @@ internal static class GeneratedOrderQuestionAuditor
         QuestionContent[]? rewritten = null;
         foreach (var result in document.Results)
         {
-            if (!result.Ambiguous
+            if (result is null
+                || !result.Ambiguous
                 || result.Number < 1
                 || result.Number > orderSlots.Count)
             {
