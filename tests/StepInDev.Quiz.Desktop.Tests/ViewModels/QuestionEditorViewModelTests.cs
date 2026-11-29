@@ -519,4 +519,43 @@ public sealed class QuestionEditorViewModelTests
         Assert.That(second.IsCorrect, Is.True);
         Assert.That(question.Choices.Count(choice => choice.IsCorrect), Is.EqualTo(1));
     }
+
+    [Test]
+    public void ApplyContent_PromptOnly_DoesNotToggleCorrectChoice()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var first = question.Choices[0];
+        var isCorrectChanges = 0;
+        first.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChoiceEditorViewModel.IsCorrect))
+            {
+                isCorrectChanges++;
+            }
+        };
+
+        question.ApplyContent(question.ToContent() with { Prompt = "Changed prompt" });
+
+        Assert.That(first.IsCorrect, Is.True);
+        Assert.That(isCorrectChanges, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void ApplyContent_DoesNotMarkEditorDirty()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        Assert.That(host.Editor.IsDirty, Is.False);
+
+        host.Editor.Questions[0].ApplyContent(
+            host.Editor.Questions[0].ToContent() with
+            {
+                Prompt = "Changed prompt",
+                AcceptedAnswer = "Париж"
+            });
+
+        Assert.That(host.Editor.IsDirty, Is.False);
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Changed prompt"));
+        Assert.That(host.Editor.Questions[0].AcceptedAnswer, Is.EqualTo("Париж"));
+    }
 }

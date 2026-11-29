@@ -309,9 +309,19 @@ public partial class QuestionEditorViewModel : ViewModelBase
         NotifyChoiceAddabilityChanged();
     }
 
-    partial void OnPromptChanged(string value) => Editor.NotifyEdited();
+    partial void OnPromptChanged(string value) => NotifyEditedIfActive();
 
-    partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
+    partial void OnAcceptedAnswerChanged(string value) => NotifyEditedIfActive();
+
+    private void NotifyEditedIfActive()
+    {
+        if (_suppressSideEffects)
+        {
+            return;
+        }
+
+        Editor.NotifyEdited();
+    }
 
     partial void OnImageIdChanged(string? value)
     {
@@ -667,11 +677,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
     {
         if (Type == QuestionType.SingleChoice)
         {
-            foreach (var choice in Choices)
+            for (var i = 0; i < targets.Count; i++)
             {
-                if (choice.IsCorrect)
+                if (Choices[i].IsCorrect && !targets[i].IsCorrect)
                 {
-                    choice.ApplyContent(choice.ToContent() with { IsCorrect = false });
+                    Choices[i].ApplyContent(targets[i]);
                 }
             }
         }
