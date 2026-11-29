@@ -609,7 +609,6 @@
                                         BorderThickness="{TemplateBinding BorderThickness}"
                                         CornerRadius="{TemplateBinding CornerRadius}">
                                     <ScrollViewer Name="PART_ScrollViewer"
-                                                  BringIntoViewOnFocusChange="False"
                                                   HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
                                                   VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
                                         <ItemsPresenter Name="PART_ItemsPresenter"

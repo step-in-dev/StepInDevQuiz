@@ -442,6 +442,43 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
+    public void UndoInPlaceEdit_OffscreenCaretBeyondPrefix_DoesNotBringPromptIntoView()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
+
+        var prompt = FindPromptBox(questionsList, index: 12);
+        prompt.Focus();
+        prompt.CaretIndex = 3;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+
+        scrollViewer.Offset = default;
+        var offsetBefore = scrollViewer.Offset;
+        Assert.That(offsetBefore.Y, Is.EqualTo(0));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.Questions[10].Prompt = "Отредактированный текст";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "Undo must not rebuild every card on the calling stack");
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Question 11"));
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(0).Within(8));
+        var promptAfterUndo = FindPromptBox(questionsList, index: 12);
+        Assert.That(FocusedElement(promptAfterUndo), Is.SameAs(promptAfterUndo));
+        Assert.That(promptAfterUndo.CaretIndex, Is.EqualTo(3));
+    }
+
+    [AvaloniaTest]
     public void UndoDelete_PastInitialBatch_PinsCard_ThenInPlaceUndoRestoresOffset()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));

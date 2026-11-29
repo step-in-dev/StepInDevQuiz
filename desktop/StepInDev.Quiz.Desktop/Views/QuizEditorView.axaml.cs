@@ -27,6 +27,7 @@ public partial class QuizEditorView : UserControl
     private Guid? _restoreFocusQuestionId;
     private int _restoreFocusCaret;
     private bool _suppressPromptBringIntoView;
+    private bool _pendingOffsetRestore;
 
     public QuizEditorView()
     {
@@ -38,7 +39,6 @@ public partial class QuizEditorView : UserControl
         _navigator = new QuestionListNavigator(QuestionsList, () => DataContext, _incrementalQuestions);
         _incrementalQuestions.ItemsAboutToReset += OnIncrementalItemsAboutToReset;
         _incrementalQuestions.ItemsReplaced += OnIncrementalItemsReplaced;
-        QuestionsList.AddHandler(RequestBringIntoViewEvent, OnQuestionsRequestBringIntoView);
         QuestionsList.AttachedToVisualTree += OnQuestionsListAttached;
         QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
@@ -152,8 +152,7 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor = null;
         }
 
-        _restoreOffsetAfterReplace = false;
-        _restoreFocusQuestionId = null;
+        CancelHistoryReplaceVisuals();
         var editor = DataContext as QuizEditorViewModel;
         _incrementalQuestions.Attach(editor?.Questions);
         HookQuestionsScrollViewer();
@@ -194,7 +193,10 @@ public partial class QuizEditorView : UserControl
         _questionsScrollViewer = scrollViewer;
         if (_questionsScrollViewer is not null)
         {
-            _questionsScrollViewer.BringIntoViewOnFocusChange = false;
+            _questionsScrollViewer.AddHandler(
+                RequestBringIntoViewEvent,
+                OnQuestionsRequestBringIntoView,
+                RoutingStrategies.Tunnel);
             _questionsScrollViewer.ScrollChanged += OnQuestionsScrollChanged;
         }
     }
@@ -203,6 +205,9 @@ public partial class QuizEditorView : UserControl
     {
         if (_questionsScrollViewer is not null)
         {
+            _questionsScrollViewer.RemoveHandler(
+                RequestBringIntoViewEvent,
+                OnQuestionsRequestBringIntoView);
             _questionsScrollViewer.ScrollChanged -= OnQuestionsScrollChanged;
             _questionsScrollViewer = null;
         }
@@ -233,9 +238,9 @@ public partial class QuizEditorView : UserControl
 
     private void OnIncrementalItemsReplaced()
     {
-        var restoreOffset = _restoreOffsetAfterReplace;
+        _pendingOffsetRestore = _restoreOffsetAfterReplace;
         _restoreOffsetAfterReplace = false;
-        if (restoreOffset)
+        if (_pendingOffsetRestore)
         {
             HookQuestionsScrollViewer();
             if (_questionsScrollViewer is not null)
@@ -247,23 +252,47 @@ public partial class QuizEditorView : UserControl
 
         _suppressPromptBringIntoView = true;
         RestorePromptFocusAfterReplace();
-        if (restoreOffset)
+        if (_restoreFocusQuestionId is null)
+        {
+            FinishHistoryReplace();
+            return;
+        }
+
+        if (_pendingOffsetRestore)
         {
             ApplySavedScrollOffset();
-            var offset = _offsetBeforeReplace;
-            Dispatcher.UIThread.Post(
-                () =>
-                {
-                    _offsetBeforeReplace = offset;
-                    ApplySavedScrollOffset();
-                    _suppressPromptBringIntoView = false;
-                },
-                DispatcherPriority.Loaded);
         }
-        else
+    }
+
+    private void FinishHistoryReplace()
+    {
+        if (_pendingOffsetRestore)
         {
-            _suppressPromptBringIntoView = false;
+            ApplySavedScrollOffset();
         }
+
+        // Loaded runs before Background, so a deferred caret restore would Focus after
+        // this callback if we cleared suppression there. Idle is after both.
+        Dispatcher.UIThread.Post(CompleteHistoryReplace, DispatcherPriority.ApplicationIdle);
+    }
+
+    private void CompleteHistoryReplace()
+    {
+        if (_pendingOffsetRestore)
+        {
+            ApplySavedScrollOffset();
+            _pendingOffsetRestore = false;
+        }
+
+        _suppressPromptBringIntoView = false;
+    }
+
+    private void CancelHistoryReplaceVisuals()
+    {
+        _restoreOffsetAfterReplace = false;
+        _pendingOffsetRestore = false;
+        _restoreFocusQuestionId = null;
+        _suppressPromptBringIntoView = false;
     }
 
     private void ApplySavedScrollOffset()
@@ -335,6 +364,8 @@ public partial class QuizEditorView : UserControl
         if (_restoreFocusQuestionId is not { } id
             || DataContext is not QuizEditorViewModel editor)
         {
+            _restoreFocusQuestionId = null;
+            FinishHistoryReplace();
             return;
         }
 
@@ -351,6 +382,7 @@ public partial class QuizEditorView : UserControl
         if (index < 0)
         {
             _restoreFocusQuestionId = null;
+            FinishHistoryReplace();
             return;
         }
 
@@ -364,6 +396,7 @@ public partial class QuizEditorView : UserControl
             if (_incrementalQuestions.IsFullyLoaded)
             {
                 _restoreFocusQuestionId = null;
+                FinishHistoryReplace();
                 return;
             }
 
@@ -374,6 +407,7 @@ public partial class QuizEditorView : UserControl
         _restoreFocusQuestionId = null;
         prompt.Focus();
         prompt.CaretIndex = Math.Clamp(_restoreFocusCaret, 0, prompt.Text?.Length ?? 0);
+        FinishHistoryReplace();
     }
 
     private void OnQuestionsScrollChanged(object? sender, ScrollChangedEventArgs e)
@@ -441,8 +475,7 @@ public partial class QuizEditorView : UserControl
 
     private void OnQuestionRestored(object? sender, QuestionEditorViewModel question)
     {
-        _restoreOffsetAfterReplace = false;
-        _restoreFocusQuestionId = null;
+        CancelHistoryReplaceVisuals();
         _navigator.RevealAfterLayout(question);
     }
 }
