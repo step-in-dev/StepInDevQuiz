@@ -34,6 +34,10 @@ public static class QuizDocxWriter
     // left of the text indent, so add that padding or the bar sits in the margin.
     private const string OptionCodeIndentTwips = "400";
     private const int CourierCharTwips = 144;
+    // Calibri 12 pt average glyph (~0.5 em). Generous enough for Cyrillic headers.
+    private const int CalibriCharTwips = 130;
+    private const int PromptTableMinContentTwips = 240;
+    private const int PromptTableHorizontalMarginTwips = 160;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
     // Same ~16 cm as MaxImageWidthEmu, so the gray block stays page-wide
@@ -446,12 +450,13 @@ public static class QuizDocxWriter
 
     private static Table CreatePromptTable(QuizDocxTable table)
     {
-        var columnCount = table.Alignments.Count;
+        var columnWidths = PromptTableColumnWidths(table);
+        var tableWidth = columnWidths.Sum();
         var wordTable = new Table();
         var properties = new TableProperties();
         properties.AppendChild(new TableWidth
         {
-            Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture),
+            Width = tableWidth.ToString(CultureInfo.InvariantCulture),
             Type = TableWidthUnitValues.Dxa
         });
         properties.AppendChild(new TableIndentation
@@ -459,6 +464,7 @@ public static class QuizDocxWriter
             Width = 288,
             Type = TableWidthUnitValues.Dxa
         });
+        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
         var borders = new TableBorders();
         borders.AppendChild(new TopBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
         borders.AppendChild(new LeftBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
@@ -469,27 +475,93 @@ public static class QuizDocxWriter
         properties.AppendChild(borders);
         wordTable.AppendChild(properties);
 
-        var columnWidth = Math.Max(1, CodeTableWidthTwips / Math.Max(1, columnCount));
-        var columnWidthText = columnWidth.ToString(CultureInfo.InvariantCulture);
         var grid = new TableGrid();
-        for (var index = 0; index < columnCount; index++)
+        foreach (var width in columnWidths)
         {
-            grid.AppendChild(new GridColumn { Width = columnWidthText });
+            grid.AppendChild(new GridColumn { Width = width.ToString(CultureInfo.InvariantCulture) });
         }
 
         wordTable.AppendChild(grid);
-        wordTable.AppendChild(CreatePromptTableRow(table.Headers, table.Alignments, isHeader: true));
+        wordTable.AppendChild(CreatePromptTableRow(
+            table.Headers,
+            table.Alignments,
+            columnWidths,
+            isHeader: true));
         foreach (var row in table.Rows)
         {
-            wordTable.AppendChild(CreatePromptTableRow(row, table.Alignments, isHeader: false));
+            wordTable.AppendChild(CreatePromptTableRow(row, table.Alignments, columnWidths, isHeader: false));
         }
 
         return wordTable;
     }
 
+    private static int[] PromptTableColumnWidths(QuizDocxTable table)
+    {
+        var columnCount = Math.Max(1, table.Alignments.Count);
+        var content = new int[columnCount];
+        MeasurePromptRow(table.Headers, content);
+        foreach (var row in table.Rows)
+        {
+            MeasurePromptRow(row, content);
+        }
+
+        var widths = new int[columnCount];
+        var sum = 0;
+        for (var index = 0; index < columnCount; index++)
+        {
+            widths[index] = Math.Max(PromptTableMinContentTwips, content[index])
+                + PromptTableHorizontalMarginTwips;
+            sum += widths[index];
+        }
+
+        if (sum <= CodeTableWidthTwips)
+        {
+            return widths;
+        }
+
+        var used = 0;
+        for (var index = 0; index < columnCount - 1; index++)
+        {
+            widths[index] = Math.Max(1, widths[index] * CodeTableWidthTwips / sum);
+            used += widths[index];
+        }
+
+        widths[columnCount - 1] = Math.Max(1, CodeTableWidthTwips - used);
+        return widths;
+    }
+
+    private static void MeasurePromptRow(IReadOnlyList<QuizDocxTableCell> cells, int[] content)
+    {
+        var count = Math.Min(cells.Count, content.Length);
+        for (var index = 0; index < count; index++)
+        {
+            content[index] = Math.Max(content[index], MeasurePromptCellContent(cells[index]));
+        }
+    }
+
+    private static int MeasurePromptCellContent(QuizDocxTableCell cell)
+    {
+        var width = 0;
+        foreach (var segment in cell.Segments)
+        {
+            if (segment.Text.Length == 0)
+            {
+                continue;
+            }
+
+            var perChar = segment.Kind == QuizDocxSegmentKind.InlineCode
+                ? CourierCharTwips
+                : CalibriCharTwips;
+            width += segment.Text.Length * perChar;
+        }
+
+        return width;
+    }
+
     private static TableRow CreatePromptTableRow(
         IReadOnlyList<QuizDocxTableCell> cells,
         IReadOnlyList<QuizDocxTableAlignment> alignments,
+        int[] columnWidths,
         bool isHeader)
     {
         var row = new TableRow();
@@ -501,14 +573,15 @@ public static class QuizDocxWriter
         }
 
         row.AppendChild(rowProperties);
-        var columnWidth = Math.Max(1, CodeTableWidthTwips / Math.Max(1, alignments.Count));
-        var columnWidthText = columnWidth.ToString(CultureInfo.InvariantCulture);
         for (var index = 0; index < alignments.Count; index++)
         {
             var cell = index < cells.Count
                 ? cells[index]
                 : new QuizDocxTableCell([]);
-            row.AppendChild(CreatePromptTableCell(cell, alignments[index], isHeader, columnWidthText));
+            var widthTwips = index < columnWidths.Length
+                ? columnWidths[index].ToString(CultureInfo.InvariantCulture)
+                : "1";
+            row.AppendChild(CreatePromptTableCell(cell, alignments[index], isHeader, widthTwips));
         }
 
         return row;

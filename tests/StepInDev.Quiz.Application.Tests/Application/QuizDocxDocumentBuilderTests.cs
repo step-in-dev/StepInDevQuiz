@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
@@ -646,6 +647,11 @@ public sealed class QuizDocxDocumentBuilderTests
         var body = word.MainDocumentPart!.Document!.Body!;
         var table = body.Elements<Table>().Single();
         var tableProperties = table.GetFirstChild<TableProperties>();
+        Assert.That(tableProperties?.TableWidth?.Type?.Value, Is.EqualTo(TableWidthUnitValues.Dxa));
+        Assert.That(
+            int.Parse(tableProperties?.TableWidth?.Width?.Value ?? "0", CultureInfo.InvariantCulture),
+            Is.LessThan(9070));
+        Assert.That(tableProperties?.TableLayout?.Type?.Value, Is.EqualTo(TableLayoutValues.Fixed));
         Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
         var borders = tableProperties?.GetFirstChild<TableBorders>();
         Assert.That(borders?.GetFirstChild<TopBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Single));
@@ -679,6 +685,39 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(formulaRun.RunProperties?.Shading?.Fill?.Value, Is.EqualTo("F4F5F7"));
         Assert.That(formulaRun.RunProperties?.Bold, Is.Null);
         Assert.That(body.InnerText, Does.Contain("What is C?"));
+
+        var formulaWidth = CellWidthTwips(rows[0], 2);
+        var firstWidth = CellWidthTwips(rows[0], 0);
+        Assert.That(formulaWidth, Is.GreaterThan(firstWidth));
+    }
+
+    [Test]
+    public void Write_PromptTable_SizesColumnsToContentInsteadOfPageWidth()
+    {
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "| 1 | longer header |\n| --- | --- |\n| 3 | 4 |",
+                QuestionType.OpenText,
+                "1",
+                []));
+
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var table = word.MainDocumentPart!.Document!.Body!.Elements<Table>().Single();
+        var width = int.Parse(
+            table.GetFirstChild<TableProperties>()?.TableWidth?.Width?.Value ?? "0",
+            CultureInfo.InvariantCulture);
+        var rows = table.Elements<TableRow>().ToList();
+        var narrow = CellWidthTwips(rows[0], 0);
+        var wide = CellWidthTwips(rows[0], 1);
+
+        Assert.That(width, Is.EqualTo(narrow + wide));
+        Assert.That(width, Is.LessThan(9070));
+        Assert.That(wide, Is.GreaterThan(narrow));
+        Assert.That(table.GetFirstChild<TableProperties>()?.TableLayout?.Type?.Value, Is.EqualTo(TableLayoutValues.Fixed));
     }
 
     [Test]
@@ -825,4 +864,10 @@ public sealed class QuizDocxDocumentBuilderTests
             ?.Justification
             ?.Val
             ?.Value;
+
+    private static int CellWidthTwips(TableRow row, int cellIndex) =>
+        int.Parse(
+            row.Elements<TableCell>().ElementAt(cellIndex).TableCellProperties?.TableCellWidth?.Width?.Value
+            ?? "0",
+            CultureInfo.InvariantCulture);
 }
