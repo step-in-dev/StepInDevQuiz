@@ -24,7 +24,7 @@ internal static class GeneratedQuizWritingRules
             if a[i] > max then
               max := a[i];
           ```
-        - A pipe table in the prompt has a header row, a separator row (`---` left, `---:` right, `:---:` center), then one or more body rows. Keep the column count small and the cells short. Inline `code` is allowed inside cells; write a literal `|` outside backticks as `\|`.
+        - A pipe table in the prompt has a header row, a separator row (`---` left, `---:` right, `:---:` center), then one or more body rows. Keep the column count small and the cells short. Inline `code` is allowed inside cells; write a literal `|` outside backticks as `\|`. Leave a blank line after the table before the next sentence. If that sentence uses `|` as an operator or separator, wrap the fragment in single backticks, as in `A | B`.
         - Those three marks — single backticks, fenced programs, and prompt pipe tables — are the only markdown. Do not wrap the JSON reply in a fence.
         """;
 

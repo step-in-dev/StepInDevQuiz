@@ -142,32 +142,70 @@ internal static partial class PromptPaste
             AppendMarkdownRow(builder, rows[index]);
         }
 
+        builder.Append('\n');
         return builder.ToString();
+    }
+
+    public static string WrapMarkdownTableForInsertion(
+        string markdownTable,
+        string? existingText,
+        int selectionStart,
+        int selectionEnd)
+    {
+        ArgumentNullException.ThrowIfNull(markdownTable);
+
+        var text = existingText ?? string.Empty;
+        var start = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(selectionStart, selectionEnd), 0, text.Length);
+        var prefix = start > 0 && !IsLineBreak(text[start - 1]) ? "\n" : string.Empty;
+        var suffix = end < text.Length && !IsLineBreak(text[end]) ? "\n" : string.Empty;
+        return prefix + markdownTable + suffix;
     }
 
     public static bool IsInsideCodeFence(string? text, int caretOffset)
     {
-        if (string.IsNullOrEmpty(text) || caretOffset <= 0)
+        if (string.IsNullOrEmpty(text))
         {
             return false;
         }
 
-        var end = Math.Min(caretOffset, text.Length);
-        var prefix = text[..end]
-            .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .Replace('\r', '\n');
-        var lines = prefix.Split('\n');
-        var completeLineCount = prefix.EndsWith('\n') ? lines.Length : lines.Length - 1;
-        var fenceCount = 0;
-        for (var index = 0; index < completeLineCount; index++)
+        var caret = Math.Clamp(caretOffset, 0, text.Length);
+        var lineStart = caret;
+        while (lineStart > 0 && !IsLineBreak(text[lineStart - 1]))
         {
-            if (FenceLineRegex().IsMatch(lines[index]))
-            {
-                fenceCount += 1;
-            }
+            lineStart -= 1;
         }
 
-        return fenceCount % 2 == 1;
+        var lineEnd = caret;
+        while (lineEnd < text.Length && !IsLineBreak(text[lineEnd]))
+        {
+            lineEnd += 1;
+        }
+
+        if (FenceLineRegex().IsMatch(text[lineStart..lineEnd]))
+        {
+            return true;
+        }
+
+        if (lineStart == 0)
+        {
+            return false;
+        }
+
+        var before = text[..lineStart]
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n');
+        if (before.EndsWith('\n'))
+        {
+            before = before[..^1];
+        }
+
+        if (before.Length == 0)
+        {
+            return false;
+        }
+
+        return before.Split('\n').Count(FenceLineRegex().IsMatch) % 2 == 1;
     }
 
     public static bool IsSupportedImagePath(string? path)
@@ -193,6 +231,8 @@ internal static partial class PromptPaste
                    || uri.Scheme == Uri.UriSchemeHttps
                    || uri.Scheme == Uri.UriSchemeFile);
     }
+
+    private static bool IsLineBreak(char character) => character is '\n' or '\r';
 
     private static void AppendMarkdownRow(StringBuilder builder, string[] cells)
     {

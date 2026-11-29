@@ -217,7 +217,7 @@ public static partial class QuizDocxPlainText
         return segments;
     }
 
-    private static List<QuizDocxSegment> SplitInline(string source)
+    private static List<QuizDocxSegment> SplitInline(string source, bool stripLeftoverFences = true)
     {
         var segments = new List<QuizDocxSegment>();
         var index = 0;
@@ -242,7 +242,7 @@ public static partial class QuizDocxPlainText
             {
                 segments.Add(new QuizDocxSegment(
                     QuizDocxSegmentKind.Text,
-                    StripLeftoverFences(source[textStart..index])));
+                    MaybeStripLeftoverFences(source[textStart..index], stripLeftoverFences)));
             }
 
             segments.Add(new QuizDocxSegment(
@@ -256,12 +256,14 @@ public static partial class QuizDocxPlainText
         {
             segments.Add(new QuizDocxSegment(
                 QuizDocxSegmentKind.Text,
-                StripLeftoverFences(source[textStart..])));
+                MaybeStripLeftoverFences(source[textStart..], stripLeftoverFences)));
         }
 
         if (segments.Count == 0)
         {
-            segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, StripLeftoverFences(source)));
+            segments.Add(new QuizDocxSegment(
+                QuizDocxSegmentKind.Text,
+                MaybeStripLeftoverFences(source, stripLeftoverFences)));
         }
 
         return segments;
@@ -442,6 +444,9 @@ public static partial class QuizDocxPlainText
     }
 
     private static bool IsFenceLine(string line) => FenceLineRegex().IsMatch(line);
+
+    private static string MaybeStripLeftoverFences(string text, bool strip) =>
+        strip ? StripLeftoverFences(text) : text;
 
     private static string StripLeftoverFences(string text) =>
         text.Replace("```", string.Empty, StringComparison.Ordinal);
@@ -682,7 +687,7 @@ public static partial class QuizDocxPlainText
 
     private static QuizDocxTableCell ParseTableCell(string text)
     {
-        var segments = SplitInline(text);
+        var segments = SplitInline(text, stripLeftoverFences: false);
         for (var index = 0; index < segments.Count; index++)
         {
             var segment = segments[index];

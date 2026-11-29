@@ -315,6 +315,43 @@ public sealed class QuizDocxPlainTextTests
         Assert.That(FlattenLines(lines.Skip(1).ToList()), Is.EqualTo(TableThenProseLines));
     }
 
+    [Test]
+    public void Parse_TableCells_KeepLeftoverFenceMarkers()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| ticks | x |\n| --- | --- |\n| ``` | keep |",
+            tables: true);
+
+        Assert.That(CellText(lines[0].Table!.Rows[0][0]), Is.EqualTo("```"));
+        Assert.That(CellText(lines[0].Table!.Rows[0][1]), Is.EqualTo("keep"));
+    }
+
+    [Test]
+    public void Parse_NextSentenceWithPipe_BecomesBodyRowWithoutBlankLine()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| A | B |\n| --- | --- |\n| 0 | 0 |\nКакое значение у A | B при A=1?",
+            tables: true);
+
+        var table = lines[0].Table!;
+        Assert.That(table.Rows, Has.Count.EqualTo(2));
+        Assert.That(CellText(table.Rows[1][0]), Is.EqualTo("Какое значение у A"));
+        Assert.That(CellText(table.Rows[1][1]), Is.EqualTo("B при A=1?"));
+        Assert.That(lines, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Parse_BlankLineKeepsFollowingSentenceWithPipe()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| A | B |\n| --- | --- |\n| 0 | 0 |\n\nКакое значение у A | B при A=1?",
+            tables: true);
+
+        Assert.That(lines[0].Table!.Rows, Has.Count.EqualTo(1));
+        Assert.That(QuizDocxPlainText.Flatten(lines[1]), Is.EqualTo(string.Empty));
+        Assert.That(QuizDocxPlainText.Flatten(lines[2]), Is.EqualTo("Какое значение у A | B при A=1?"));
+    }
+
     private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
         lines.Select(QuizDocxPlainText.Flatten).ToArray();
 

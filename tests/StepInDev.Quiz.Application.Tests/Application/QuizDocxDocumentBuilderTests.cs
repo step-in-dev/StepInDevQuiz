@@ -721,6 +721,36 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_PromptTable_ScalesWideColumnsWithoutIntOverflow()
+    {
+        var longCell = new string('x', 2000);
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                $"| {longCell} | y |\n| --- | --- |\n| 1 | 2 |",
+                QuestionType.OpenText,
+                "1",
+                []));
+
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var table = word.MainDocumentPart!.Document!.Body!.Elements<Table>().Single();
+        var rows = table.Elements<TableRow>().ToList();
+        var wide = CellWidthTwips(rows[0], 0);
+        var narrow = CellWidthTwips(rows[0], 1);
+        var total = int.Parse(
+            table.GetFirstChild<TableProperties>()?.TableWidth?.Width?.Value ?? "0",
+            CultureInfo.InvariantCulture);
+
+        Assert.That(total, Is.EqualTo(9070));
+        Assert.That(wide + narrow, Is.EqualTo(9070));
+        Assert.That(wide, Is.GreaterThan(8000));
+        Assert.That(narrow, Is.GreaterThan(1));
+    }
+
+    [Test]
     public void Write_PromptStartingWithTable_KeepsNumberPrefixOffTable()
     {
         var quiz = CreateQuiz(

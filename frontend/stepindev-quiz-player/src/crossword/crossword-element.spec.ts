@@ -736,6 +736,36 @@ describe('stepindev-crossword', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('leaves a pipe table in a clue as plain text', async () => {
+    const tableClue = '| A | B |\n| --- | --- |\n| 1 | 0 |';
+    const withTableClue: CrosswordDocument = {
+      ...sample,
+      across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: tableClue }],
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(withTableClue), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () =>
+          element.shadowRoot?.querySelector('[data-clue="across:1"]') instanceof HTMLButtonElement,
+      );
+
+      const item = element.shadowRoot?.querySelector('[data-clue="across:1"]');
+      expect(item?.querySelector('table')).toBeNull();
+      expect(item?.textContent).toContain(tableClue);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 function typeLetters(root: ShadowRoot | null | undefined, keys: string[]): void {

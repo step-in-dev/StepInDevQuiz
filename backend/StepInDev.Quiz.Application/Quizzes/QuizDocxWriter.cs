@@ -522,7 +522,7 @@ public static class QuizDocxWriter
         var used = 0;
         for (var index = 0; index < columnCount - 1; index++)
         {
-            widths[index] = Math.Max(1, widths[index] * CodeTableWidthTwips / sum);
+            widths[index] = Math.Max(1, (int)((long)widths[index] * CodeTableWidthTwips / sum));
             used += widths[index];
         }
 

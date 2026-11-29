@@ -14,9 +14,9 @@ import {
 export function createPrompt(
   ownerDocument: globalThis.Document,
   prompt: string,
-  options?: { lineNumbers?: boolean },
+  options?: { lineNumbers?: boolean; tables?: boolean },
 ): HTMLElement {
-  const segments = splitCodeFences(prompt, { tables: true });
+  const segments = splitCodeFences(prompt, { tables: options?.tables !== false });
   if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
     const element = ownerDocument.createElement('p');
     element.className = 'prompt';

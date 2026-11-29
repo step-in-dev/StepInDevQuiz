@@ -87,7 +87,7 @@ public sealed class PromptPasteTests
     {
         Assert.That(
             PromptPaste.TryConvertTsvToMarkdownTable("A\tB\r\n1\t2\r\n"),
-            Is.EqualTo("| A | B |\n| --- | --- |\n| 1 | 2 |"));
+            Is.EqualTo("| A | B |\n| --- | --- |\n| 1 | 2 |\n"));
     }
 
     [Test]
@@ -95,7 +95,7 @@ public sealed class PromptPasteTests
     {
         Assert.That(
             PromptPaste.TryConvertTsvToMarkdownTable("\tA\tB\n1\t10\t20"),
-            Is.EqualTo("|  | A | B |\n| --- | --- | --- |\n| 1 | 10 | 20 |"));
+            Is.EqualTo("|  | A | B |\n| --- | --- | --- |\n| 1 | 10 | 20 |\n"));
     }
 
     [Test]
@@ -103,7 +103,7 @@ public sealed class PromptPasteTests
     {
         Assert.That(
             PromptPaste.TryConvertTsvToMarkdownTable("Op\tSample\nor\ta|b\ncode\t`a|b`"),
-            Is.EqualTo("| Op | Sample |\n| --- | --- |\n| or | a\\|b |\n| code | `a|b` |"));
+            Is.EqualTo("| Op | Sample |\n| --- | --- |\n| or | a\\|b |\n| code | `a|b` |\n"));
     }
 
     [Test]
@@ -117,14 +117,42 @@ public sealed class PromptPasteTests
     }
 
     [Test]
-    public void IsInsideCodeFence_CountsCompleteFenceLinesBeforeCaret()
+    public void WrapMarkdownTableForInsertion_PutsTableOnOwnLines()
+    {
+        const string table = "| A | B |\n| --- | --- |\n| 1 | 2 |\n";
+        const string lead = "Дана таблица:";
+        const string trail = "Какое значение у A | B?";
+
+        Assert.That(
+            PromptPaste.WrapMarkdownTableForInsertion(table, lead, lead.Length, lead.Length),
+            Is.EqualTo("\n" + table));
+        Assert.That(
+            PromptPaste.WrapMarkdownTableForInsertion(
+                table,
+                lead + trail,
+                lead.Length,
+                lead.Length),
+            Is.EqualTo("\n" + table + "\n"));
+        Assert.That(
+            PromptPaste.WrapMarkdownTableForInsertion(table, string.Empty, 0, 0),
+            Is.EqualTo(table));
+        Assert.That(
+            PromptPaste.WrapMarkdownTableForInsertion(table, "Look:\n", 6, 6),
+            Is.EqualTo(table));
+    }
+
+    [Test]
+    public void IsInsideCodeFence_TreatsFenceLinesAsInside()
     {
         const string text = "before\n```python\nx = 1\n```\nafter";
         Assert.That(PromptPaste.IsInsideCodeFence(text, 0), Is.False);
-        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n".Length), Is.False);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n".Length), Is.True);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python".Length), Is.True);
         Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python\n".Length), Is.True);
         Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python\nx = 1".Length), Is.True);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python\nx = 1\n".Length), Is.True);
         Assert.That(PromptPaste.IsInsideCodeFence(text, text.Length), Is.False);
+        Assert.That(PromptPaste.IsInsideCodeFence("```python\nx\n```", 0), Is.True);
         Assert.That(PromptPaste.IsInsideCodeFence(null, 1), Is.False);
     }
 }

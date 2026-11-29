@@ -86,11 +86,16 @@ internal sealed class PromptClipboardPaste
         if (!PromptPaste.IsInsideCodeFence(box.Text, caret)
             && PromptPaste.TryConvertTsvToMarkdownTable(text) is { } markdownTable)
         {
-            box.SelectedText = markdownTable;
+            var insertion = PromptPaste.WrapMarkdownTableForInsertion(
+                markdownTable,
+                box.Text,
+                box.SelectionStart,
+                box.SelectionEnd);
+            box.SelectedText = insertion;
             if (box.DataContext is QuestionEditorViewModel question
                 && question.Prompt != box.Text)
             {
-                question.Prompt = box.Text ?? markdownTable;
+                question.Prompt = box.Text ?? insertion;
             }
 
             return;

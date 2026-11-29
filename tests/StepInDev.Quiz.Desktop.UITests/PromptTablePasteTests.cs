@@ -26,9 +26,56 @@ public sealed class PromptTablePasteTests
             () => question.Prompt.Contains("| --- |", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2));
 
-        Assert.That(question.Prompt, Is.EqualTo("| A | B |\n| --- | --- |\n| 1 | 2 |"));
+        Assert.That(question.Prompt, Is.EqualTo("| A | B |\n| --- | --- |\n| 1 | 2 |\n"));
         Assert.That(prompt.Text, Is.EqualTo(question.Prompt));
         Assert.That(prompt.CaretIndex, Is.EqualTo(prompt.Text?.Length ?? 0));
+    }
+
+    [AvaloniaTest]
+    public void PasteTsv_AfterProseOnSameLine_InsertsLeadingNewline()
+    {
+        const string lead = "Дана таблица:";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: lead));
+        var prompt = ShowPromptBox(host);
+        var question = host.Editor.Questions[0];
+
+        SetClipboardText(prompt, "A\tB\n1\t2");
+        prompt.Focus();
+        prompt.CaretIndex = lead.Length;
+        prompt.SelectionStart = prompt.CaretIndex;
+        prompt.SelectionEnd = prompt.CaretIndex;
+        prompt.Paste();
+        UiPump.Until(
+            () => question.Prompt.Contains("| --- |", StringComparison.Ordinal),
+            TimeSpan.FromSeconds(2));
+
+        Assert.That(question.Prompt, Is.EqualTo(lead + "\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"));
+        Assert.That(prompt.Text, Is.EqualTo(question.Prompt));
+    }
+
+    [AvaloniaTest]
+    public void PasteTsv_BeforeTrailingProse_InsertsSurroundingNewlines()
+    {
+        const string lead = "Дана таблица:";
+        const string trail = "Какое значение у A | B?";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: lead + trail));
+        var prompt = ShowPromptBox(host);
+        var question = host.Editor.Questions[0];
+
+        SetClipboardText(prompt, "A\tB\n1\t2");
+        prompt.Focus();
+        prompt.CaretIndex = lead.Length;
+        prompt.SelectionStart = prompt.CaretIndex;
+        prompt.SelectionEnd = prompt.CaretIndex;
+        prompt.Paste();
+        UiPump.Until(
+            () => question.Prompt.Contains("| --- |", StringComparison.Ordinal),
+            TimeSpan.FromSeconds(2));
+
+        Assert.That(
+            question.Prompt,
+            Is.EqualTo(lead + "\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n" + trail));
+        Assert.That(prompt.Text, Is.EqualTo(question.Prompt));
     }
 
     [AvaloniaTest]

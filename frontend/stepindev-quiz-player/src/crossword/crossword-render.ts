@@ -463,7 +463,7 @@ function renderClueGroup(
     const number = ownerDocument.createElement('span');
     number.className = 'clue-number';
     number.textContent = String(word.number);
-    item.append(number, createPrompt(ownerDocument, word.clue));
+    item.append(number, createPrompt(ownerDocument, word.clue, { tables: false }));
     item.addEventListener('click', (event) => {
       event.preventDefault();
       onSelect(word.direction, word.number);

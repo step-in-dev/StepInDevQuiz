@@ -243,4 +243,51 @@ describe('splitCodeFences', () => {
       { kind: 'text', text: '\nNot a table' },
     ]);
   });
+
+  it('keeps leftover fence markers inside table cells', () => {
+    expect(
+      splitCodeFences('| ticks | x |\n| --- | --- |\n| ``` | keep |', { tables: true }),
+    ).toEqual([
+      {
+        kind: 'table',
+        alignments: ['left', 'left'],
+        headers: [[{ kind: 'text', text: 'ticks' }], [{ kind: 'text', text: 'x' }]],
+        rows: [[[{ kind: 'text', text: '```' }], [{ kind: 'text', text: 'keep' }]]],
+      },
+    ]);
+  });
+
+  it('eats the next sentence with an unmarked pipe when there is no blank line', () => {
+    expect(
+      splitCodeFences('| A | B |\n| --- | --- |\n| 0 | 0 |\nКакое значение у A | B при A=1?', {
+        tables: true,
+      }),
+    ).toEqual([
+      {
+        kind: 'table',
+        alignments: ['left', 'left'],
+        headers: [[{ kind: 'text', text: 'A' }], [{ kind: 'text', text: 'B' }]],
+        rows: [
+          [[{ kind: 'text', text: '0' }], [{ kind: 'text', text: '0' }]],
+          [[{ kind: 'text', text: 'Какое значение у A' }], [{ kind: 'text', text: 'B при A=1?' }]],
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the next sentence after a blank line even when it contains a pipe', () => {
+    expect(
+      splitCodeFences('| A | B |\n| --- | --- |\n| 0 | 0 |\n\nКакое значение у A | B при A=1?', {
+        tables: true,
+      }),
+    ).toEqual([
+      {
+        kind: 'table',
+        alignments: ['left', 'left'],
+        headers: [[{ kind: 'text', text: 'A' }], [{ kind: 'text', text: 'B' }]],
+        rows: [[[{ kind: 'text', text: '0' }], [{ kind: 'text', text: '0' }]]],
+      },
+      { kind: 'text', text: '\nКакое значение у A | B при A=1?' },
+    ]);
+  });
 });

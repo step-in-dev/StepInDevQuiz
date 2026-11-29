@@ -484,6 +484,60 @@ describe('stepindev-player render', () => {
     expect(styles).toMatch(/\.prompt-table-wrap[\s\S]*?max-width:\s*100%/);
   });
 
+  it('keeps a following sentence with a pipe after a blank line', async () => {
+    const withAsk = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: '| A | B |\n| --- | --- |\n| 0 | 0 |\n\nКакое значение у `A | B` при A=1?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withAsk);
+    const player = mountEmbedded(withAsk);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-table') instanceof HTMLTableElement,
+    );
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    const table = prompt?.querySelector('table.prompt-table');
+    expect(
+      [...(table?.querySelectorAll('tbody td') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['0', '0']);
+    expect(prompt?.querySelector('.prompt-ask')?.textContent?.trim()).toBe(
+      'Какое значение у A | B при A=1?',
+    );
+  });
+
+  it('treats the next pipe sentence as a table row when there is no blank line', async () => {
+    const gluedAsk = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: '| A | B |\n| --- | --- |\n| 0 | 0 |\nКакое значение у A | B при A=1?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(gluedAsk);
+    const player = mountEmbedded(gluedAsk);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-table') instanceof HTMLTableElement,
+    );
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    const table = prompt?.querySelector('table.prompt-table');
+    expect(
+      [...(table?.querySelectorAll('tbody td') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['0', '0', 'Какое значение у A', 'B при A=1?']);
+    expect(prompt?.querySelector('.prompt-ask')).toBeNull();
+  });
+
   it('leaves pipe tables in choice text as plain text', async () => {
     const tableChoice = '| A | B |\n| --- | --- |\n| 1 | 0 |';
     const withTableChoice = {
