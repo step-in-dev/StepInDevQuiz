@@ -139,9 +139,9 @@ public static class QuizDocxWriter
             return;
         }
 
-        // Keep the number prefix off a leading code block so every CodeLine gets
-        // indent/shading; otherwise the first code line would mix Text + CodeLine.
-        if (IsCodeBlockParagraph(promptLines[0].Segments))
+        // Keep the number prefix off a leading code block or table so those
+        // blocks keep their own indent/shading instead of mixing with "1. ".
+        if (IsCodeBlockParagraph(promptLines[0].Segments) || promptLines[0].Table is not null)
         {
             body.AppendChild(CreateNumberedParagraph(numberPrefix, []));
             AppendLines(body, promptLines, 0);
@@ -157,6 +157,13 @@ public static class QuizDocxWriter
         var index = start;
         while (index < lines.Count)
         {
+            if (lines[index].Table is { } table)
+            {
+                body.AppendChild(CreatePromptTable(table));
+                index += 1;
+                continue;
+            }
+
             if (IsNumberedCodeLine(lines[index].Segments))
             {
                 var from = index;
@@ -436,6 +443,134 @@ public static class QuizDocxWriter
 
         return (widthEmu, heightEmu);
     }
+
+    private static Table CreatePromptTable(QuizDocxTable table)
+    {
+        var columnCount = table.Alignments.Count;
+        var wordTable = new Table();
+        var properties = new TableProperties();
+        properties.AppendChild(new TableWidth
+        {
+            Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture),
+            Type = TableWidthUnitValues.Dxa
+        });
+        properties.AppendChild(new TableIndentation
+        {
+            Width = 288,
+            Type = TableWidthUnitValues.Dxa
+        });
+        var borders = new TableBorders();
+        borders.AppendChild(new TopBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        borders.AppendChild(new LeftBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        borders.AppendChild(new BottomBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        borders.AppendChild(new RightBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        borders.AppendChild(new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        borders.AppendChild(new InsideVerticalBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });
+        properties.AppendChild(borders);
+        wordTable.AppendChild(properties);
+
+        var columnWidth = Math.Max(1, CodeTableWidthTwips / Math.Max(1, columnCount));
+        var columnWidthText = columnWidth.ToString(CultureInfo.InvariantCulture);
+        var grid = new TableGrid();
+        for (var index = 0; index < columnCount; index++)
+        {
+            grid.AppendChild(new GridColumn { Width = columnWidthText });
+        }
+
+        wordTable.AppendChild(grid);
+        wordTable.AppendChild(CreatePromptTableRow(table.Headers, table.Alignments, isHeader: true));
+        foreach (var row in table.Rows)
+        {
+            wordTable.AppendChild(CreatePromptTableRow(row, table.Alignments, isHeader: false));
+        }
+
+        return wordTable;
+    }
+
+    private static TableRow CreatePromptTableRow(
+        IReadOnlyList<QuizDocxTableCell> cells,
+        IReadOnlyList<QuizDocxTableAlignment> alignments,
+        bool isHeader)
+    {
+        var row = new TableRow();
+        var rowProperties = new TableRowProperties();
+        rowProperties.AppendChild(new CantSplit());
+        if (isHeader)
+        {
+            rowProperties.AppendChild(new TableHeader());
+        }
+
+        row.AppendChild(rowProperties);
+        var columnWidth = Math.Max(1, CodeTableWidthTwips / Math.Max(1, alignments.Count));
+        var columnWidthText = columnWidth.ToString(CultureInfo.InvariantCulture);
+        for (var index = 0; index < alignments.Count; index++)
+        {
+            var cell = index < cells.Count
+                ? cells[index]
+                : new QuizDocxTableCell([]);
+            row.AppendChild(CreatePromptTableCell(cell, alignments[index], isHeader, columnWidthText));
+        }
+
+        return row;
+    }
+
+    private static TableCell CreatePromptTableCell(
+        QuizDocxTableCell cell,
+        QuizDocxTableAlignment alignment,
+        bool isHeader,
+        string widthTwips)
+    {
+        var wordCell = new TableCell();
+        var properties = new TableCellProperties();
+        properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = widthTwips });
+        properties.AppendChild(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
+        if (isHeader)
+        {
+            properties.AppendChild(new Shading
+            {
+                Val = ShadingPatternValues.Clear,
+                Fill = CodeBlockFill,
+                Color = "auto"
+            });
+        }
+
+        var margins = new TableCellMargin();
+        margins.AppendChild(new TopMargin { Width = "60", Type = TableWidthUnitValues.Dxa });
+        margins.AppendChild(new BottomMargin { Width = "60", Type = TableWidthUnitValues.Dxa });
+        margins.AppendChild(new LeftMargin { Width = "80", Type = TableWidthUnitValues.Dxa });
+        margins.AppendChild(new RightMargin { Width = "80", Type = TableWidthUnitValues.Dxa });
+        properties.AppendChild(margins);
+        wordCell.AppendChild(properties);
+
+        var paragraph = new Paragraph();
+        var paragraphProperties = new ParagraphProperties();
+        paragraphProperties.AppendChild(new SpacingBetweenLines { Before = TightSpacingTwips, After = TightSpacingTwips });
+        paragraphProperties.AppendChild(new Justification { Val = ToJustification(alignment) });
+        paragraph.AppendChild(paragraphProperties);
+
+        if (cell.Segments.Count == 0)
+        {
+            paragraph.AppendChild(CreateRun(string.Empty, QuizDocxSegmentKind.Text, isHeader, fontSize: null));
+        }
+        else
+        {
+            foreach (var segment in cell.Segments)
+            {
+                paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, isHeader, fontSize: null));
+            }
+        }
+
+        wordCell.AppendChild(paragraph);
+        return wordCell;
+    }
+
+    private static JustificationValues ToJustification(QuizDocxTableAlignment alignment) =>
+        alignment switch
+        {
+            QuizDocxTableAlignment.Center => JustificationValues.Center,
+            QuizDocxTableAlignment.Right => JustificationValues.Right,
+            _ => JustificationValues.Left
+        };
 
     private static Table CreateMatchingTable(
         IReadOnlyList<QuizDocxLine> terms,

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -6,7 +7,10 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public static partial class QuizDocxPlainText
 {
-    public static IReadOnlyList<QuizDocxLine> Parse(string? source, bool lineNumbers = false)
+    public static IReadOnlyList<QuizDocxLine> Parse(
+        string? source,
+        bool lineNumbers = false,
+        bool tables = false)
     {
         if (string.IsNullOrEmpty(source))
         {
@@ -23,10 +27,23 @@ public static partial class QuizDocxPlainText
                 continue;
             }
 
-            foreach (var inlineSegment in SplitInline(rawSegment.Text))
+            if (tables)
             {
-                AppendProseSegment(lines, inlineSegment);
+                foreach (var chunk in SplitTables(rawSegment.Text))
+                {
+                    if (chunk.Table is { } table)
+                    {
+                        lines.Add(new QuizDocxLine([], table));
+                        continue;
+                    }
+
+                    AppendProse(lines, chunk.Text);
+                }
+
+                continue;
             }
+
+            AppendProse(lines, rawSegment.Text);
         }
 
         if (lines.Count == 0)
@@ -279,6 +296,14 @@ public static partial class QuizDocxPlainText
         }
     }
 
+    private static void AppendProse(List<QuizDocxLine> lines, string text)
+    {
+        foreach (var inlineSegment in SplitInline(text))
+        {
+            AppendProseSegment(lines, inlineSegment);
+        }
+    }
+
     private static void AppendProseSegment(List<QuizDocxLine> lines, QuizDocxSegment segment)
     {
         if (segment.Kind == QuizDocxSegmentKind.InlineCode)
@@ -294,7 +319,7 @@ public static partial class QuizDocxPlainText
         var parts = segment.Text.Split('\n');
         for (var index = 0; index < parts.Length; index++)
         {
-            if (index > 0 || lines.Count == 0 || IsCodeOnlyLine(lines[^1]))
+            if (index > 0 || lines.Count == 0 || IsBlockLine(lines[^1]))
             {
                 lines.Add(new QuizDocxLine([]));
             }
@@ -314,11 +339,14 @@ public static partial class QuizDocxPlainText
 
     private static void EnsureProseLine(List<QuizDocxLine> lines)
     {
-        if (lines.Count == 0 || IsCodeOnlyLine(lines[^1]))
+        if (lines.Count == 0 || IsBlockLine(lines[^1]))
         {
             lines.Add(new QuizDocxLine([]));
         }
     }
+
+    private static bool IsBlockLine(QuizDocxLine line) =>
+        line.Table is not null || IsCodeOnlyLine(line);
 
     private static bool IsCodeOnlyLine(QuizDocxLine line) =>
         line.Segments.Count > 0
@@ -331,6 +359,11 @@ public static partial class QuizDocxPlainText
     {
         for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
         {
+            if (lines[lineIndex].Table is not null)
+            {
+                continue;
+            }
+
             var segments = lines[lineIndex].Segments;
             if (segments.Count == 0)
             {
@@ -413,9 +446,287 @@ public static partial class QuizDocxPlainText
     private static string StripLeftoverFences(string text) =>
         text.Replace("```", string.Empty, StringComparison.Ordinal);
 
+    private static List<(string Text, QuizDocxTable? Table)> SplitTables(string source)
+    {
+        var sourceLines = source.Split('\n');
+        var chunks = new List<(string Text, QuizDocxTable? Table)>();
+        var from = 0;
+        var index = 0;
+
+        while (index < sourceLines.Length)
+        {
+            if (!TryReadTable(sourceLines, index, out var table, out var end))
+            {
+                index += 1;
+                continue;
+            }
+
+            PushTableText(chunks, sourceLines, from, index);
+            chunks.Add((string.Empty, table));
+            from = end;
+            index = end;
+        }
+
+        PushTableText(chunks, sourceLines, from, sourceLines.Length);
+        if (chunks.Count == 0)
+        {
+            chunks.Add((source, null));
+        }
+
+        return chunks;
+    }
+
+    private static bool TryReadTable(
+        string[] lines,
+        int start,
+        [NotNullWhen(true)] out QuizDocxTable? table,
+        out int end)
+    {
+        table = null;
+        end = start;
+        if (!TrySplitTableCells(lines[start], out var headerCells) || headerCells.Count < 2)
+        {
+            return false;
+        }
+
+        if (start + 1 >= lines.Length
+            || !TrySplitTableCells(lines[start + 1], out var separatorCells)
+            || separatorCells.Count != headerCells.Count)
+        {
+            return false;
+        }
+
+        var alignments = new List<QuizDocxTableAlignment>(separatorCells.Count);
+        foreach (var cell in separatorCells)
+        {
+            if (!TryParseAlignment(cell, out var alignment))
+            {
+                return false;
+            }
+
+            alignments.Add(alignment);
+        }
+
+        var rows = new List<IReadOnlyList<QuizDocxTableCell>>();
+        var index = start + 2;
+        while (index < lines.Length)
+        {
+            var line = lines[index];
+            if (line.Trim().Length == 0
+                || IsFenceLine(line)
+                || !HasUnescapedPipeOutsideBackticks(line)
+                || !TrySplitTableCells(line, out var cells))
+            {
+                break;
+            }
+
+            rows.Add(NormalizeCellCount(cells, headerCells.Count).Select(ParseTableCell).ToList());
+            index += 1;
+        }
+
+        if (rows.Count == 0)
+        {
+            return false;
+        }
+
+        table = new QuizDocxTable(
+            alignments,
+            headerCells.Select(ParseTableCell).ToList(),
+            rows);
+        end = index;
+        return true;
+    }
+
+    private static bool TryParseAlignment(string cell, out QuizDocxTableAlignment alignment)
+    {
+        alignment = QuizDocxTableAlignment.Left;
+        if (!TableSeparatorCellRegex().IsMatch(cell))
+        {
+            return false;
+        }
+
+        var left = cell.StartsWith(':');
+        var right = cell.EndsWith(':');
+        if (left && right)
+        {
+            alignment = QuizDocxTableAlignment.Center;
+        }
+        else if (right)
+        {
+            alignment = QuizDocxTableAlignment.Right;
+        }
+
+        return true;
+    }
+
+    private static bool TrySplitTableCells(string line, [NotNullWhen(true)] out List<string>? cells)
+    {
+        cells = null;
+        if (!HasUnescapedPipeOutsideBackticks(line))
+        {
+            return false;
+        }
+
+        var raw = new List<string>();
+        var current = new StringBuilder();
+        var index = 0;
+        while (index < line.Length)
+        {
+            var character = line[index];
+            if (character == '`')
+            {
+                var close = NextBacktickOnLine(line, index + 1);
+                if (close < 0)
+                {
+                    current.Append(character);
+                    index += 1;
+                    continue;
+                }
+
+                current.Append(line.AsSpan(index, close - index + 1));
+                index = close + 1;
+                continue;
+            }
+
+            if (character == '\\' && index + 1 < line.Length && line[index + 1] == '|')
+            {
+                current.Append("\\|");
+                index += 2;
+                continue;
+            }
+
+            if (character == '|')
+            {
+                raw.Add(current.ToString());
+                current.Clear();
+                index += 1;
+                continue;
+            }
+
+            current.Append(character);
+            index += 1;
+        }
+
+        raw.Add(current.ToString());
+        if (raw.Count > 0 && raw[0].Trim().Length == 0)
+        {
+            raw.RemoveAt(0);
+        }
+
+        if (raw.Count > 0 && raw[^1].Trim().Length == 0)
+        {
+            raw.RemoveAt(raw.Count - 1);
+        }
+
+        cells = raw.ConvertAll(static cell => cell.Trim());
+        return true;
+    }
+
+    private static bool HasUnescapedPipeOutsideBackticks(string line)
+    {
+        var index = 0;
+        while (index < line.Length)
+        {
+            var character = line[index];
+            if (character == '`')
+            {
+                var close = NextBacktickOnLine(line, index + 1);
+                if (close < 0)
+                {
+                    index += 1;
+                    continue;
+                }
+
+                index = close + 1;
+                continue;
+            }
+
+            if (character == '\\' && index + 1 < line.Length && line[index + 1] == '|')
+            {
+                index += 2;
+                continue;
+            }
+
+            if (character == '|')
+            {
+                return true;
+            }
+
+            index += 1;
+        }
+
+        return false;
+    }
+
+    private static List<string> NormalizeCellCount(List<string> cells, int count)
+    {
+        if (cells.Count == count)
+        {
+            return cells;
+        }
+
+        if (cells.Count > count)
+        {
+            return cells.GetRange(0, count);
+        }
+
+        var padded = new List<string>(count);
+        padded.AddRange(cells);
+        while (padded.Count < count)
+        {
+            padded.Add(string.Empty);
+        }
+
+        return padded;
+    }
+
+    private static QuizDocxTableCell ParseTableCell(string text)
+    {
+        var segments = SplitInline(text);
+        for (var index = 0; index < segments.Count; index++)
+        {
+            var segment = segments[index];
+            if (segment.Kind == QuizDocxSegmentKind.Text)
+            {
+                segments[index] = segment with
+                {
+                    Text = segment.Text.Replace("\\|", "|", StringComparison.Ordinal)
+                };
+            }
+        }
+
+        return new QuizDocxTableCell(segments);
+    }
+
+    private static void PushTableText(
+        List<(string Text, QuizDocxTable? Table)> chunks,
+        string[] lines,
+        int start,
+        int end)
+    {
+        if (start >= end)
+        {
+            return;
+        }
+
+        var text = string.Join('\n', lines.AsSpan(start, end - start));
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        chunks.Add((text, null));
+    }
+
     [GeneratedRegex(
         @"^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex FenceLineRegex();
+
+    [GeneratedRegex(
+        @"^:?-{3,}:?$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TableSeparatorCellRegex();
 }

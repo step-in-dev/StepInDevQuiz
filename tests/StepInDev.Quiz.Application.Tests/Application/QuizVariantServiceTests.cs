@@ -44,6 +44,9 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write that answer"));
         Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
         Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Markdown pipe table"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Never put a table in choice text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
     }
 
     [Test]

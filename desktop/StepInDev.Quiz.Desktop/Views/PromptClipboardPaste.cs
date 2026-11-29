@@ -60,7 +60,7 @@ internal sealed class PromptClipboardPaste
                     await question.SetImageFromBitmapAsync(bitmap);
                     return;
                 default:
-                    PasteTextFallback(box);
+                    TryPasteMarkdownTable(box, text);
                     return;
             }
         }
@@ -78,6 +78,25 @@ internal sealed class PromptClipboardPaste
             bitmap?.Dispose();
             data?.Dispose();
         }
+    }
+
+    private void TryPasteMarkdownTable(TextBox box, string? text)
+    {
+        var caret = Math.Min(box.SelectionStart, box.SelectionEnd);
+        if (!PromptPaste.IsInsideCodeFence(box.Text, caret)
+            && PromptPaste.TryConvertTsvToMarkdownTable(text) is { } markdownTable)
+        {
+            box.SelectedText = markdownTable;
+            if (box.DataContext is QuestionEditorViewModel question
+                && question.Prompt != box.Text)
+            {
+                question.Prompt = box.Text ?? markdownTable;
+            }
+
+            return;
+        }
+
+        PasteTextFallback(box);
     }
 
     private void PasteTextFallback(TextBox box)

@@ -23,7 +23,23 @@ public sealed record QuizDocxImage(
 
 public sealed record QuizDocxAnswer(int Number, IReadOnlyList<QuizDocxSegment> Segments);
 
-public sealed record QuizDocxLine(IReadOnlyList<QuizDocxSegment> Segments);
+public sealed record QuizDocxLine(
+    IReadOnlyList<QuizDocxSegment> Segments,
+    QuizDocxTable? Table = null);
+
+public sealed record QuizDocxTable(
+    IReadOnlyList<QuizDocxTableAlignment> Alignments,
+    IReadOnlyList<QuizDocxTableCell> Headers,
+    IReadOnlyList<IReadOnlyList<QuizDocxTableCell>> Rows);
+
+public sealed record QuizDocxTableCell(IReadOnlyList<QuizDocxSegment> Segments);
+
+public enum QuizDocxTableAlignment
+{
+    Left = 0,
+    Center = 1,
+    Right = 2
+}
 
 public sealed record QuizDocxSegment(QuizDocxSegmentKind Kind, string Text);
 

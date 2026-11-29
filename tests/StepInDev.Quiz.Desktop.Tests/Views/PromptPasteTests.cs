@@ -81,4 +81,50 @@ public sealed class PromptPasteTests
         Assert.That(PromptPaste.IsSupportedImagePath("/a/b.pdf"), Is.False);
         Assert.That(PromptPaste.IsSupportedImagePath("/a/b.txt"), Is.False);
     }
+
+    [Test]
+    public void TryConvertTsvToMarkdownTable_ConvertsExcelCrLfPaste()
+    {
+        Assert.That(
+            PromptPaste.TryConvertTsvToMarkdownTable("A\tB\r\n1\t2\r\n"),
+            Is.EqualTo("| A | B |\n| --- | --- |\n| 1 | 2 |"));
+    }
+
+    [Test]
+    public void TryConvertTsvToMarkdownTable_AllowsBlankTopLeftSpreadsheetFragment()
+    {
+        Assert.That(
+            PromptPaste.TryConvertTsvToMarkdownTable("\tA\tB\n1\t10\t20"),
+            Is.EqualTo("|  | A | B |\n| --- | --- | --- |\n| 1 | 10 | 20 |"));
+    }
+
+    [Test]
+    public void TryConvertTsvToMarkdownTable_EscapesPipesOutsideBackticks()
+    {
+        Assert.That(
+            PromptPaste.TryConvertTsvToMarkdownTable("Op\tSample\nor\ta|b\ncode\t`a|b`"),
+            Is.EqualTo("| Op | Sample |\n| --- | --- |\n| or | a\\|b |\n| code | `a|b` |"));
+    }
+
+    [Test]
+    public void TryConvertTsvToMarkdownTable_RejectsSingleRowSingleColumnRaggedAndTabIndentedCode()
+    {
+        Assert.That(PromptPaste.TryConvertTsvToMarkdownTable("A\tB"), Is.Null);
+        Assert.That(PromptPaste.TryConvertTsvToMarkdownTable("A\nB"), Is.Null);
+        Assert.That(PromptPaste.TryConvertTsvToMarkdownTable("A\tB\n1\t2\t3"), Is.Null);
+        Assert.That(PromptPaste.TryConvertTsvToMarkdownTable("\tif x:\n\treturn 1"), Is.Null);
+        Assert.That(PromptPaste.TryConvertTsvToMarkdownTable("A\tB\n\n1\t2"), Is.Null);
+    }
+
+    [Test]
+    public void IsInsideCodeFence_CountsCompleteFenceLinesBeforeCaret()
+    {
+        const string text = "before\n```python\nx = 1\n```\nafter";
+        Assert.That(PromptPaste.IsInsideCodeFence(text, 0), Is.False);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n".Length), Is.False);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python\n".Length), Is.True);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, "before\n```python\nx = 1".Length), Is.True);
+        Assert.That(PromptPaste.IsInsideCodeFence(text, text.Length), Is.False);
+        Assert.That(PromptPaste.IsInsideCodeFence(null, 1), Is.False);
+    }
 }

@@ -11,7 +11,7 @@ internal static class GeneratedQuizWritingRules
     public const string SharedStyle = """
         - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
         - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
-        - Prompt and choice text are plain sentences; code inside them is marked as below.
+        - Prompt and choice text are plain sentences; code inside them is marked as below. A truth table, spreadsheet fragment (`A1:C4`), database table, or adjacency/weight matrix belongs in the prompt as a Markdown pipe table, not as a prose list and not as a fence. Never put a table in choice text, order steps, or matching terms/meanings.
         - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings. One statement or expression only; a program goes in a fence.
         - Do not leave those fragments unmarked. Bad: "увеличивать счётчик, когда a[i] mod x = 0". Good: "увеличивать счётчик, когда `a[i] mod x = 0`".
         - Do not wrap a whole sentence or a menu name.
@@ -24,7 +24,8 @@ internal static class GeneratedQuizWritingRules
             if a[i] > max then
               max := a[i];
           ```
-        - Those two marks are the only markdown. Do not wrap the JSON reply in a fence.
+        - A pipe table in the prompt has a header row, a separator row (`---` left, `---:` right, `:---:` center), then one or more body rows. Keep the column count small and the cells short. Inline `code` is allowed inside cells; write a literal `|` outside backticks as `\|`.
+        - Those three marks — single backticks, fenced programs, and prompt pipe tables — are the only markdown. Do not wrap the JSON reply in a fence.
         """;
 
     /// <summary>

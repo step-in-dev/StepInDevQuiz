@@ -99,6 +99,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("For What changed, the outcome is the effect of the one change"));
         Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
         Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Markdown pipe table"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Never put a table in choice text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not join statements with `;`"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Order steps and matching terms stay one line each"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));

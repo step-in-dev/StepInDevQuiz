@@ -15,6 +15,24 @@ public sealed class QuizDocxPlainTextTests
 
     private static readonly string[] BrokenFenceLines = ["broken  fence"];
     private static readonly string[] PrefixedMultiline = ["А. first", "second"];
+    private static readonly string[] DisabledPipeTableLines = ["| A | B |", "| --- | --- |", "| 1 | 0 |"];
+    private static readonly string[] HeaderWithoutBodyLines = ["| A | B |", "| --- | --- |"];
+    private static readonly string[] OneColumnPipeLines = ["| A |", "| --- |", "| 1 |"];
+    private static readonly string[] MismatchedPipeTableLines =
+    [
+        "| A | B | C |",
+        "| --- | --- |",
+        "| 1 | 2 | 3 |"
+    ];
+    private static readonly string[] PipesInsideFenceLines =
+    [
+        "before",
+        "| A | B |",
+        "| --- | --- |",
+        "| 1 | 0 |",
+        "after"
+    ];
+    private static readonly string[] TableThenProseLines = [string.Empty, "Not a table"];
 
     [Test]
     public void Parse_Fence_EmitsCodeLinesWithoutMarkers()
@@ -151,6 +169,155 @@ public sealed class QuizDocxPlainTextTests
         }));
     }
 
+    [Test]
+    public void Parse_PipeRows_StayTextWhenTablesDisabled()
+    {
+        var source = "| A | B |\n| --- | --- |\n| 1 | 0 |";
+        var lines = QuizDocxPlainText.Parse(source);
+
+        Assert.That(FlattenLines(lines), Is.EqualTo(DisabledPipeTableLines));
+        Assert.That(lines.All(line => line.Table is null), Is.True);
+    }
+
+    [Test]
+    public void Parse_WrappedPipeTable_WhenTablesEnabled()
+    {
+        var lines = QuizDocxPlainText.Parse("| A | B |\n| --- | --- |\n| 1 | 0 |", tables: true);
+
+        Assert.That(lines, Has.Count.EqualTo(1));
+        var table = lines[0].Table!;
+        Assert.That(table.Alignments, Is.EqualTo(new[]
+        {
+            QuizDocxTableAlignment.Left,
+            QuizDocxTableAlignment.Left
+        }));
+        Assert.That(CellText(table.Headers[0]), Is.EqualTo("A"));
+        Assert.That(CellText(table.Headers[1]), Is.EqualTo("B"));
+        Assert.That(CellText(table.Rows[0][0]), Is.EqualTo("1"));
+        Assert.That(CellText(table.Rows[0][1]), Is.EqualTo("0"));
+    }
+
+    [Test]
+    public void Parse_TableAlignmentsAndUnwrappedPipes()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "A | B | C\n:--- | :---: | ---:\nleft | mid | right",
+            tables: true);
+
+        var table = lines[0].Table!;
+        Assert.That(table.Alignments, Is.EqualTo(new[]
+        {
+            QuizDocxTableAlignment.Left,
+            QuizDocxTableAlignment.Center,
+            QuizDocxTableAlignment.Right
+        }));
+        Assert.That(CellText(table.Rows[0][0]), Is.EqualTo("left"));
+        Assert.That(CellText(table.Rows[0][1]), Is.EqualTo("mid"));
+        Assert.That(CellText(table.Rows[0][2]), Is.EqualTo("right"));
+    }
+
+    [Test]
+    public void Parse_TableCells_InlineCodeAndEscapedPipes()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| Col | Formula |\n| --- | --- |\n| A1 | `=A1+B1` |\n| a\\|b | x |",
+            tables: true);
+
+        var table = lines[0].Table!;
+        Assert.That(table.Rows[0][1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "=A1+B1")
+        }));
+        Assert.That(table.Rows[1][0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.Text, "a|b")
+        }));
+    }
+
+    [Test]
+    public void Parse_TableCells_PipeInsideInlineBackticksDoesNotSplit()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| Op | Sample |\n| --- | --- |\n| or | `a | b` |",
+            tables: true);
+
+        Assert.That(CellText(lines[0].Table!.Rows[0][1]), Is.EqualTo("a | b"));
+        Assert.That(lines[0].Table!.Rows[0][1].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "a | b")
+        }));
+    }
+
+    [Test]
+    public void Parse_TableRows_PadMissingAndDropExtraCells()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| A | B | C |\n| --- | --- | --- |\n| 1 | 2 |\n| 3 | 4 | 5 | 6 |",
+            tables: true);
+
+        var table = lines[0].Table!;
+        Assert.That(table.Rows, Has.Count.EqualTo(2));
+        Assert.That(table.Rows[0], Has.Count.EqualTo(3));
+        Assert.That(CellText(table.Rows[0][2]), Is.EqualTo(string.Empty));
+        Assert.That(table.Rows[1], Has.Count.EqualTo(3));
+        Assert.That(CellText(table.Rows[1][2]), Is.EqualTo("5"));
+    }
+
+    [Test]
+    public void Parse_RejectedTables_StayOrdinaryText()
+    {
+        Assert.That(
+            FlattenLines(QuizDocxPlainText.Parse("| A | B |\n| --- | --- |", tables: true)),
+            Is.EqualTo(HeaderWithoutBodyLines));
+        Assert.That(
+            FlattenLines(QuizDocxPlainText.Parse("| A |\n| --- |\n| 1 |", tables: true)),
+            Is.EqualTo(OneColumnPipeLines));
+        Assert.That(
+            FlattenLines(QuizDocxPlainText.Parse(
+                "| A | B | C |\n| --- | --- |\n| 1 | 2 | 3 |",
+                tables: true)),
+            Is.EqualTo(MismatchedPipeTableLines));
+    }
+
+    [Test]
+    public void Parse_PipesInsideFence_StayCodeWhenTablesEnabled()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "before\n```\n| A | B |\n| --- | --- |\n| 1 | 0 |\n```\nafter",
+            tables: true);
+
+        Assert.That(FlattenLines(lines), Is.EqualTo(PipesInsideFenceLines));
+        Assert.That(lines[1].Segments[0].Kind, Is.EqualTo(QuizDocxSegmentKind.CodeLine));
+        Assert.That(lines.All(line => line.Table is null), Is.True);
+    }
+
+    [Test]
+    public void Parse_TableAroundProse_WithCrLf()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "Look:\r\n| A | B |\r\n| --- | --- |\r\n| 1 | 0 |\r\nWhat is A?",
+            tables: true);
+
+        Assert.That(lines, Has.Count.EqualTo(3));
+        Assert.That(QuizDocxPlainText.Flatten(lines[0]), Is.EqualTo("Look:"));
+        Assert.That(lines[1].Table, Is.Not.Null);
+        Assert.That(QuizDocxPlainText.Flatten(lines[2]), Is.EqualTo("What is A?"));
+    }
+
+    [Test]
+    public void Parse_BlankLineStopsTableBody()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| A | B |\n| --- | --- |\n| 1 | 0 |\n\nNot a table",
+            tables: true);
+
+        Assert.That(lines[0].Table, Is.Not.Null);
+        Assert.That(FlattenLines(lines.Skip(1).ToList()), Is.EqualTo(TableThenProseLines));
+    }
+
     private static string[] FlattenLines(IReadOnlyList<QuizDocxLine> lines) =>
         lines.Select(QuizDocxPlainText.Flatten).ToArray();
+
+    private static string CellText(QuizDocxTableCell cell) =>
+        QuizDocxPlainText.Flatten(cell.Segments);
 }

@@ -246,8 +246,49 @@ fieldset {
 .prompt pre:first-child,
 .choices pre:first-child,
 .steps pre:first-child,
-.matches pre:first-child {
+.matches pre:first-child,
+.prompt-table-wrap:first-child {
   margin-top: 0;
+}
+
+.prompt-table-wrap {
+  margin: 0.75rem 0 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.prompt-table {
+  border-collapse: collapse;
+  width: max-content;
+  max-width: none;
+  color: var(--ink);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.prompt-table th,
+.prompt-table td {
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.prompt-table thead th {
+  background: var(--code-bg);
+  font-weight: 650;
+  border-color: var(--border-strong);
+}
+
+.prompt-table th[data-align="center"],
+.prompt-table td[data-align="center"] {
+  text-align: center;
+}
+
+.prompt-table th[data-align="right"],
+.prompt-table td[data-align="right"] {
+  text-align: right;
 }
 
 .choices,

@@ -435,6 +435,83 @@ describe('stepindev-player render', () => {
     expect(prompt?.childNodes[2]?.textContent).toBe(' now.');
   });
 
+  it('renders a markdown pipe table in the prompt', async () => {
+    const withTable = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt:
+            'Look at this:\n| A | B | C |\n|:--- | :---: | ---:|\n| 0 | 1 | `=A1+B1` |\nWhat is C?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withTable);
+    const player = mountEmbedded(withTable);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-table') instanceof HTMLTableElement,
+    );
+
+    const prompt = player.shadowRoot?.querySelector('.prompt');
+    expect(prompt).toBeInstanceOf(HTMLDivElement);
+    const wrap = prompt?.querySelector('.prompt-table-wrap');
+    expect(wrap).toBeInstanceOf(HTMLDivElement);
+    const table = wrap?.querySelector('table.prompt-table');
+    expect(table).toBeInstanceOf(HTMLTableElement);
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['A', 'B', 'C']);
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) =>
+        cell.getAttribute('data-align'),
+      ),
+    ).toEqual([null, 'center', 'right']);
+    const bodyCells = [...(table?.querySelectorAll('tbody td') ?? [])];
+    expect(bodyCells.map((cell) => cell.textContent)).toEqual(['0', '1', '=A1+B1']);
+    expect(bodyCells[2]?.querySelector('code.inline')?.textContent).toBe('=A1+B1');
+    expect(bodyCells.map((cell) => cell.getAttribute('data-align'))).toEqual([
+      null,
+      'center',
+      'right',
+    ]);
+    expect(prompt?.querySelector('.prompt-ask')?.textContent).toBe('What is C?');
+    expect(prompt?.querySelector('.prompt-ask')?.previousElementSibling).toBe(wrap);
+
+    const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(styles).toMatch(/\.prompt-table-wrap[\s\S]*?overflow-x:\s*auto/);
+    expect(styles).toMatch(/\.prompt-table-wrap[\s\S]*?max-width:\s*100%/);
+  });
+
+  it('leaves pipe tables in choice text as plain text', async () => {
+    const tableChoice = '| A | B |\n| --- | --- |\n| 1 | 0 |';
+    const withTableChoice = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          choices: [
+            { ...firstSampleQuestion.choices[0]!, text: 'plain option' },
+            { ...firstSampleChoice, text: tableChoice },
+          ],
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withTableChoice);
+    const player = mountEmbedded(withTableChoice);
+
+    await waitFor(() => player.shadowRoot?.querySelector('.choice-text') instanceof HTMLElement);
+
+    const label = player.shadowRoot
+      ?.querySelector(`input[value="${firstSampleChoice.id}"]`)
+      ?.closest('label');
+    const wrapper = label?.querySelector('.choice-text');
+    expect(wrapper?.querySelector('table')).toBeNull();
+    expect(wrapper?.textContent).toBe(tableChoice);
+  });
+
   it('moves between questions and keeps an earlier answer', async () => {
     seedOrder(sample);
     const player = mountEmbedded(sample);

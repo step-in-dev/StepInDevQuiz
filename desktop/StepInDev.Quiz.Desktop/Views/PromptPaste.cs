@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 using Avalonia.Platform.Storage;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -13,7 +15,7 @@ internal enum PromptPasteKind
 /// Chooses how paste into a question prompt should behave when the clipboard
 /// may contain an image file, text, and/or a raw bitmap.
 /// </summary>
-internal static class PromptPaste
+internal static partial class PromptPaste
 {
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -67,6 +69,107 @@ internal static class PromptPaste
         return IsSupportedImagePath(path) ? path : null;
     }
 
+    public static string? TryConvertTsvToMarkdownTable(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        normalized = normalized.TrimEnd('\n');
+        var lines = normalized.Split('\n');
+        if (lines.Length < 2)
+        {
+            return null;
+        }
+
+        if (lines.Any(static line => string.IsNullOrWhiteSpace(line)))
+        {
+            return null;
+        }
+
+        var rows = new List<string[]>(lines.Length);
+        var columns = -1;
+        var hasNonEmptyFirstColumn = false;
+        var hasNonEmptyCell = false;
+        foreach (var line in lines)
+        {
+            var cells = line.Split('\t');
+            if (cells.Length < 2)
+            {
+                return null;
+            }
+
+            if (columns < 0)
+            {
+                columns = cells.Length;
+            }
+            else if (cells.Length != columns)
+            {
+                return null;
+            }
+
+            var trimmed = new string[cells.Length];
+            for (var index = 0; index < cells.Length; index++)
+            {
+                trimmed[index] = cells[index].Trim();
+                if (trimmed[index].Length > 0)
+                {
+                    hasNonEmptyCell = true;
+                    if (index == 0)
+                    {
+                        hasNonEmptyFirstColumn = true;
+                    }
+                }
+            }
+
+            rows.Add(trimmed);
+        }
+
+        if (!hasNonEmptyFirstColumn || !hasNonEmptyCell)
+        {
+            return null;
+        }
+
+        var builder = new StringBuilder();
+        AppendMarkdownRow(builder, rows[0]);
+        builder.Append('\n');
+        AppendSeparatorRow(builder, columns);
+        for (var index = 1; index < rows.Count; index++)
+        {
+            builder.Append('\n');
+            AppendMarkdownRow(builder, rows[index]);
+        }
+
+        return builder.ToString();
+    }
+
+    public static bool IsInsideCodeFence(string? text, int caretOffset)
+    {
+        if (string.IsNullOrEmpty(text) || caretOffset <= 0)
+        {
+            return false;
+        }
+
+        var end = Math.Min(caretOffset, text.Length);
+        var prefix = text[..end]
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n');
+        var lines = prefix.Split('\n');
+        var completeLineCount = prefix.EndsWith('\n') ? lines.Length : lines.Length - 1;
+        var fenceCount = 0;
+        for (var index = 0; index < completeLineCount; index++)
+        {
+            if (FenceLineRegex().IsMatch(lines[index]))
+            {
+                fenceCount += 1;
+            }
+        }
+
+        return fenceCount % 2 == 1;
+    }
+
     public static bool IsSupportedImagePath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -90,4 +193,67 @@ internal static class PromptPaste
                    || uri.Scheme == Uri.UriSchemeHttps
                    || uri.Scheme == Uri.UriSchemeFile);
     }
+
+    private static void AppendMarkdownRow(StringBuilder builder, string[] cells)
+    {
+        builder.Append("| ");
+        builder.Append(string.Join(" | ", cells.Select(EscapePipes)));
+        builder.Append(" |");
+    }
+
+    private static void AppendSeparatorRow(StringBuilder builder, int columns)
+    {
+        builder.Append("| ");
+        builder.Append(string.Join(" | ", Enumerable.Repeat("---", columns)));
+        builder.Append(" |");
+    }
+
+    private static string EscapePipes(string cell)
+    {
+        var builder = new StringBuilder(cell.Length);
+        var index = 0;
+        while (index < cell.Length)
+        {
+            var character = cell[index];
+            if (character == '`')
+            {
+                var close = cell.IndexOf('`', index + 1);
+                if (close < 0)
+                {
+                    builder.Append(character);
+                    index += 1;
+                    continue;
+                }
+
+                builder.Append(cell.AsSpan(index, close - index + 1));
+                index = close + 1;
+                continue;
+            }
+
+            if (character == '\\' && index + 1 < cell.Length && cell[index + 1] == '|')
+            {
+                builder.Append("\\|");
+                index += 2;
+                continue;
+            }
+
+            if (character == '|')
+            {
+                builder.Append("\\|");
+                index += 1;
+                continue;
+            }
+
+            builder.Append(character);
+            index += 1;
+        }
+
+        return builder.ToString();
+    }
+
+    [GeneratedRegex(
+        @"^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FenceLineRegex();
 }

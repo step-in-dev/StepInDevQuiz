@@ -626,6 +626,121 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_PromptTable_EmitsBorderedTableWithHeaderShadingAndAlignments()
+    {
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "Look:\n| A | B | C |\n|:--- | :---: | ---:|\n| 0 | 1 | `=A1+B1` |\nWhat is C?",
+                QuestionType.OpenText,
+                "1",
+                []));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(document.Questions[0].PromptLines.Count(line => line.Table is not null), Is.EqualTo(1));
+
+        var bytes = QuizDocxWriter.Write(document);
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        var table = body.Elements<Table>().Single();
+        var tableProperties = table.GetFirstChild<TableProperties>();
+        Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
+        var borders = tableProperties?.GetFirstChild<TableBorders>();
+        Assert.That(borders?.GetFirstChild<TopBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Single));
+        Assert.That(borders?.GetFirstChild<TopBorder>()?.Color?.Value, Is.EqualTo("C8CCD0"));
+        Assert.That(borders?.GetFirstChild<InsideVerticalBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Single));
+
+        var rows = table.Elements<TableRow>().ToList();
+        Assert.That(rows, Has.Count.EqualTo(2));
+        Assert.That(rows[0].TableRowProperties?.GetFirstChild<TableHeader>(), Is.Not.Null);
+        Assert.That(
+            rows.All(row => row.TableRowProperties?.GetFirstChild<CantSplit>() is not null),
+            Is.True);
+        Assert.That(CellText(rows[0], 0), Is.EqualTo("A"));
+        Assert.That(CellText(rows[0], 1), Is.EqualTo("B"));
+        Assert.That(CellText(rows[0], 2), Is.EqualTo("C"));
+        Assert.That(
+            rows[0].Elements<TableCell>().All(cell =>
+                cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
+            Is.True);
+        Assert.That(
+            rows[0].Descendants<Run>().All(run => run.RunProperties?.Bold is not null),
+            Is.True);
+
+        Assert.That(CellJustification(rows[0], 0), Is.EqualTo(JustificationValues.Left));
+        Assert.That(CellJustification(rows[0], 1), Is.EqualTo(JustificationValues.Center));
+        Assert.That(CellJustification(rows[0], 2), Is.EqualTo(JustificationValues.Right));
+        Assert.That(CellText(rows[1], 0), Is.EqualTo("0"));
+        Assert.That(CellText(rows[1], 1), Is.EqualTo("1"));
+        Assert.That(CellText(rows[1], 2), Is.EqualTo("=A1+B1"));
+        var formulaRun = rows[1].Elements<TableCell>().ElementAt(2).Descendants<Run>().Single();
+        Assert.That(formulaRun.RunProperties?.Shading?.Fill?.Value, Is.EqualTo("F4F5F7"));
+        Assert.That(formulaRun.RunProperties?.Bold, Is.Null);
+        Assert.That(body.InnerText, Does.Contain("What is C?"));
+    }
+
+    [Test]
+    public void Write_PromptStartingWithTable_KeepsNumberPrefixOffTable()
+    {
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "| A | B |\n| --- | --- |\n| 1 | 0 |",
+                QuestionType.OpenText,
+                "1",
+                []));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(document.Questions[0].PromptLines[0].Table, Is.Not.Null);
+
+        var bytes = QuizDocxWriter.Write(document);
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var body = word.MainDocumentPart!.Document!.Body!;
+        var paragraphs = body.Elements<Paragraph>().ToList();
+        var prefixParagraph = paragraphs.First(paragraph =>
+            paragraph.InnerText.StartsWith("1. ", StringComparison.Ordinal));
+        Assert.That(prefixParagraph.InnerText.Trim(), Is.EqualTo("1."));
+        Assert.That(prefixParagraph.ParagraphProperties?.Shading, Is.Null);
+        Assert.That(body.Elements<Table>().Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Write_ChoicePipeTable_StaysPlainText()
+    {
+        const string tableChoice = "| A | B |\n| --- | --- |\n| 1 | 0 |";
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "Какой вариант?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), tableChoice, true),
+                    Choice.Create(Guid.NewGuid(), "нет", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(document.Questions[0].PromptLines.All(line => line.Table is null), Is.True);
+        Assert.That(document.Questions[0].OptionLines.All(line => line.Table is null), Is.True);
+        var optionTexts = FlattenLines(document.Questions[0].OptionLines);
+        Assert.That(optionTexts, Does.Contain("| --- | --- |"));
+        Assert.That(
+            optionTexts.Any(line => line.Contains("| A | B |", StringComparison.Ordinal)),
+            Is.True);
+
+        var bytes = QuizDocxWriter.Write(document);
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        Assert.That(word.MainDocumentPart!.Document!.Body!.Elements<Table>(), Is.Empty);
+        Assert.That(word.MainDocumentPart.Document.Body.InnerText, Does.Contain("| A | B |"));
+    }
+
+    [Test]
     public void Export_MissingQuiz_Throws()
     {
         var service = new QuizDocxExportService(new FakeQuizRepository(), new FakeQuizImageRepository());
@@ -702,4 +817,12 @@ public sealed class QuizDocxDocumentBuilderTests
 
     private static string CellText(TableRow row, int cellIndex) =>
         row.Elements<TableCell>().ElementAt(cellIndex).InnerText;
+
+    private static JustificationValues? CellJustification(TableRow row, int cellIndex) =>
+        row.Elements<TableCell>().ElementAt(cellIndex)
+            .GetFirstChild<Paragraph>()
+            ?.ParagraphProperties
+            ?.Justification
+            ?.Val
+            ?.Value;
 }

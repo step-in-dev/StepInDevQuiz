@@ -1,4 +1,9 @@
-import { type PromptSegment, splitCodeFences } from './code-fences';
+import {
+  type PromptInlineSegment,
+  type PromptSegment,
+  splitCodeFences,
+  type TableAlignment,
+} from './code-fences';
 import {
   type CodeToken,
   resolveCodeLanguage,
@@ -11,15 +16,15 @@ export function createPrompt(
   prompt: string,
   options?: { lineNumbers?: boolean },
 ): HTMLElement {
-  const segments = splitCodeFences(prompt);
-  if (!hasBlockCode(segments) && !hasInlineCode(segments)) {
+  const segments = splitCodeFences(prompt, { tables: true });
+  if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
     const element = ownerDocument.createElement('p');
     element.className = 'prompt';
     element.textContent = prompt;
     return element;
   }
 
-  if (!hasBlockCode(segments)) {
+  if (!hasBlockSegment(segments)) {
     const element = ownerDocument.createElement('p');
     element.className = 'prompt';
     appendInlineInto(ownerDocument, element, segments);
@@ -39,11 +44,14 @@ function markTrailingAsk(prompt: HTMLElement): void {
     return;
   }
 
-  if (!(last.previousElementSibling instanceof HTMLPreElement)) {
-    return;
+  const previous = last.previousElementSibling;
+  if (previous instanceof HTMLPreElement || isPromptTableWrap(previous)) {
+    last.className = 'prompt-ask';
   }
+}
 
-  last.className = 'prompt-ask';
+function isPromptTableWrap(element: Element | null): boolean {
+  return element instanceof HTMLElement && element.classList.contains('prompt-table-wrap');
 }
 
 export function appendChoiceText(
@@ -54,9 +62,9 @@ export function appendChoiceText(
   const wrapper = ownerDocument.createElement('span');
   wrapper.className = 'choice-text';
   const segments = splitCodeFences(text);
-  if (!hasBlockCode(segments) && !hasInlineCode(segments)) {
+  if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
     wrapper.textContent = text;
-  } else if (!hasBlockCode(segments)) {
+  } else if (!hasBlockSegment(segments)) {
     appendInlineInto(ownerDocument, wrapper, segments);
   } else {
     appendSegments(ownerDocument, wrapper, segments, 'span');
@@ -81,8 +89,18 @@ function appendSegments(
       continue;
     }
 
+    if (segment.kind === 'table') {
+      appendTable(ownerDocument, parent, segment);
+      index += 1;
+      continue;
+    }
+
     const run: PromptSegment[] = [];
-    while (index < segments.length && segments[index]!.kind !== 'code') {
+    while (
+      index < segments.length &&
+      segments[index]!.kind !== 'code' &&
+      segments[index]!.kind !== 'table'
+    ) {
       run.push(segments[index]!);
       index += 1;
     }
@@ -166,6 +184,55 @@ function tokenClassName(kind: Exclude<CodeToken['kind'], 'text'>): string {
   return `tok-${kind}`;
 }
 
+function appendTable(
+  ownerDocument: globalThis.Document,
+  parent: ParentNode,
+  segment: Extract<PromptSegment, { kind: 'table' }>,
+): void {
+  const wrap = ownerDocument.createElement('div');
+  wrap.className = 'prompt-table-wrap';
+  const table = ownerDocument.createElement('table');
+  table.className = 'prompt-table';
+
+  const thead = ownerDocument.createElement('thead');
+  const headerRow = ownerDocument.createElement('tr');
+  for (const [column, cell] of segment.headers.entries()) {
+    headerRow.append(createTableCell(ownerDocument, 'th', cell, segment.alignments[column]!));
+  }
+
+  thead.append(headerRow);
+  table.append(thead);
+
+  const tbody = ownerDocument.createElement('tbody');
+  for (const row of segment.rows) {
+    const tr = ownerDocument.createElement('tr');
+    for (const [column, cell] of row.entries()) {
+      tr.append(createTableCell(ownerDocument, 'td', cell, segment.alignments[column]!));
+    }
+
+    tbody.append(tr);
+  }
+
+  table.append(tbody);
+  wrap.append(table);
+  parent.append(wrap);
+}
+
+function createTableCell(
+  ownerDocument: globalThis.Document,
+  tag: 'th' | 'td',
+  segments: PromptInlineSegment[],
+  alignment: TableAlignment,
+): HTMLTableCellElement {
+  const cell = ownerDocument.createElement(tag);
+  if (alignment === 'center' || alignment === 'right') {
+    cell.dataset.align = alignment;
+  }
+
+  appendInlineInto(ownerDocument, cell, segments);
+  return cell;
+}
+
 function appendInlineInto(
   ownerDocument: globalThis.Document,
   parent: ParentNode,
@@ -186,8 +253,8 @@ function appendInlineInto(
   }
 }
 
-function hasBlockCode(segments: PromptSegment[]): boolean {
-  return segments.some((segment) => segment.kind === 'code');
+function hasBlockSegment(segments: PromptSegment[]): boolean {
+  return segments.some((segment) => segment.kind === 'code' || segment.kind === 'table');
 }
 
 function hasInlineCode(segments: PromptSegment[]): boolean {
