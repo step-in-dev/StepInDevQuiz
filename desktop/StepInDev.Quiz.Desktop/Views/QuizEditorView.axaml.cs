@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -22,6 +23,7 @@ public partial class QuizEditorView : UserControl
 
     private QuizEditorViewModel? _subscribedEditor;
     private ScrollViewer? _questionsScrollViewer;
+    private ItemsPresenter? _questionsItemsPresenter;
     private Vector _offsetBeforeReplace;
     private bool _restoreOffsetAfterReplace;
     private Guid? _restoreFocusQuestionId;
@@ -184,30 +186,45 @@ public partial class QuizEditorView : UserControl
     private void HookQuestionsScrollViewer()
     {
         var scrollViewer = QuestionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (ReferenceEquals(scrollViewer, _questionsScrollViewer))
+        var presenter = QuestionsList.FindControl<ItemsPresenter>("PART_ItemsPresenter")
+            ?? scrollViewer?.GetVisualDescendants().OfType<ItemsPresenter>().FirstOrDefault();
+        if (ReferenceEquals(scrollViewer, _questionsScrollViewer)
+            && ReferenceEquals(presenter, _questionsItemsPresenter))
         {
             return;
         }
 
         UnhookQuestionsScrollViewer();
         _questionsScrollViewer = scrollViewer;
+        _questionsItemsPresenter = presenter;
         if (_questionsScrollViewer is not null)
         {
-            _questionsScrollViewer.AddHandler(
-                RequestBringIntoViewEvent,
-                OnQuestionsRequestBringIntoView,
-                RoutingStrategies.Tunnel);
             _questionsScrollViewer.ScrollChanged += OnQuestionsScrollChanged;
+        }
+
+        // Bubble on the presenter, which sits inside ScrollContentPresenter, so Handled
+        // is set before that presenter scrolls. Tunnel on the ScrollViewer never runs:
+        // RequestBringIntoView is a bubble-only event.
+        if (_questionsItemsPresenter is not null)
+        {
+            _questionsItemsPresenter.AddHandler(
+                RequestBringIntoViewEvent,
+                OnQuestionsRequestBringIntoView);
         }
     }
 
     private void UnhookQuestionsScrollViewer()
     {
-        if (_questionsScrollViewer is not null)
+        if (_questionsItemsPresenter is not null)
         {
-            _questionsScrollViewer.RemoveHandler(
+            _questionsItemsPresenter.RemoveHandler(
                 RequestBringIntoViewEvent,
                 OnQuestionsRequestBringIntoView);
+            _questionsItemsPresenter = null;
+        }
+
+        if (_questionsScrollViewer is not null)
+        {
             _questionsScrollViewer.ScrollChanged -= OnQuestionsScrollChanged;
             _questionsScrollViewer = null;
         }
