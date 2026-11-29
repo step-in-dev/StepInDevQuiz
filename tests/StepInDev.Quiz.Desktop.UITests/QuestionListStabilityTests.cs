@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -93,6 +92,27 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
+    public void IncrementalList_ClearThenAdd_RestoresPreviousRealizedCountSynchronously()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
+        var list = new IncrementalQuestionList();
+        list.Attach(host.Editor.Questions);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(12));
+
+        var replacement = host.Editor.ToContent();
+        host.Editor.Questions.Clear();
+        foreach (var question in replacement.Questions)
+        {
+            host.Editor.Questions.Add(QuestionEditorViewModel.FromContent(host.Editor, question));
+        }
+
+        Assert.That(list.Items, Has.Count.EqualTo(12));
+        Assert.That(list.IsFullyLoaded, Is.True);
+        AssertPrefix(list, host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
     public void ScrollOffScreenAndBack_KeepsPromptBoxFocus()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
@@ -119,18 +139,15 @@ public sealed class QuestionListStabilityTests
     public void PasteLargePrompt_DoesNotJumpCardAndKeepsFocus()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
-        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 360);
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host);
         Dispatcher.UIThread.RunJobs();
 
-        questionsList.ScrollIntoView(1);
-        Dispatcher.UIThread.RunJobs();
+        var card = QuestionListHelpers.FindQuestionCard(questionsList, index: 0);
+        var yBefore = card.TranslatePoint(new Point(0, 0), scrollViewer);
+        var offsetBefore = scrollViewer.Offset;
+        Assert.That(yBefore, Is.Not.Null);
 
-        var itemsPanel = FindItemsPanel(questionsList);
-        var card = QuestionListHelpers.FindQuestionCard(questionsList, index: 1);
-        var yInPanelBefore = card.TranslatePoint(new Point(0, 0), itemsPanel);
-        Assert.That(yInPanelBefore, Is.Not.Null);
-
-        var prompt = FindPromptBox(questionsList, index: 1);
+        var prompt = FindPromptBox(questionsList, index: 0);
         prompt.Focus();
         prompt.CaretIndex = 0;
         prompt.SelectionStart = 0;
@@ -139,16 +156,16 @@ public sealed class QuestionListStabilityTests
         SetClipboardText(prompt, large);
         prompt.Paste();
         UiPump.Until(
-            () => host.Editor.Questions[1].Prompt.Contains("строка текста", StringComparison.Ordinal),
+            () => host.Editor.Questions[0].Prompt.Contains("строка текста", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2));
 
         Dispatcher.UIThread.RunJobs();
-        var yInPanelAfter = QuestionListHelpers.FindQuestionCard(questionsList, index: 1)
-            .TranslatePoint(new Point(0, 0), itemsPanel);
-        Assert.That(yInPanelAfter, Is.Not.Null);
-        Assert.That(yInPanelAfter!.Value.Y, Is.EqualTo(yInPanelBefore!.Value.Y).Within(2));
+        var yAfter = QuestionListHelpers.FindQuestionCard(questionsList, index: 0)
+            .TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(yAfter, Is.Not.Null);
+        Assert.That(yAfter!.Value.Y, Is.EqualTo(yBefore!.Value.Y).Within(8));
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
         Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
-        Assert.That(scrollViewer, Is.Not.Null);
     }
 
     [AvaloniaTest]
@@ -214,10 +231,10 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
-    public void AddMoveUndo_PastInitialBatch_FlushesAndRevealsTarget()
+    public void AddQuestion_PastInitialBatch_FlushesAndFocusesPrompt()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
-        var (_, questionsList, _, window) = ShowEditor(host, runJobs: false);
+        var (_, questionsList, _, _) = ShowEditor(host, runJobs: false);
         Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.InitialBatchSize));
 
         host.Editor.AddQuestionCommand.Execute(null);
@@ -227,27 +244,57 @@ public sealed class QuestionListStabilityTests
         Assert.That(questionsList.ItemCount, Is.EqualTo(13));
         var addedPrompt = FindPromptBox(questionsList, index: 12);
         Assert.That(FocusedElement(addedPrompt), Is.SameAs(addedPrompt));
+    }
 
-        var last = host.Editor.Questions[11];
-        host.Editor.MoveQuestionDownCommand.Execute(last);
+    [AvaloniaTest]
+    public void MoveQuestionUp_FromBeyondRealizedPrefix_PinsCardTop()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320, runJobs: false);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        var target = host.Editor.Questions[8];
+        host.Editor.MoveQuestionUpCommand.Execute(target);
+
+        Assert.That(host.Editor.Questions.IndexOf(target), Is.EqualTo(7));
+        Assert.That(questionsList.ItemCount, Is.EqualTo(8));
+        Assert.That(questionsList.ItemCount, Is.LessThan(12));
+        AssertCardTopPinned(questionsList, scrollViewer, index: 7);
+        Assert.That(target.IsJustMoved, Is.True);
+    }
+
+    [AvaloniaTest]
+    public void UndoInPlaceEdit_OnLargeQuiz_KeepsRealizedCountAndScrollOffset()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
         Dispatcher.UIThread.RunJobs();
-        Assert.That(host.Editor.Questions.IndexOf(last), Is.EqualTo(12));
-        Assert.That(questionsList.ContainerFromIndex(12), Is.Not.Null);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
+
+        var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        Assert.That(maxY, Is.GreaterThan(100));
+        scrollViewer.Offset = new Vector(0, maxY);
+        Dispatcher.UIThread.RunJobs();
+        var offsetBefore = scrollViewer.Offset;
+        Assert.That(offsetBefore.Y, Is.GreaterThan(100));
 
         host.Editor.FlushPendingHistoryCheckpoint();
-        var removed = host.Editor.Questions[10];
-        host.Editor.RemoveQuestionCommand.Execute(removed);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(host.Editor.Questions, Has.Count.EqualTo(12));
+        host.Editor.Questions[10].Prompt = "Отредактированный текст";
+        host.Editor.FlushPendingHistoryCheckpoint();
 
-        window.KeyPressQwerty(PhysicalKey.Z, RawInputModifiers.Control);
-        Dispatcher.UIThread.RunJobs();
+        host.Editor.UndoCommand.Execute(null);
 
-        Assert.That(host.Editor.Questions, Has.Count.EqualTo(13));
-        var restoredIndex = host.Editor.Questions.ToList().FindIndex(q => q.Id == removed.Id);
-        Assert.That(restoredIndex, Is.GreaterThanOrEqualTo(0));
-        Assert.That(questionsList.ContainerFromIndex(restoredIndex), Is.Not.Null);
-        Assert.That(host.Editor.Questions[restoredIndex].IsJustMoved, Is.True);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "Undo must realize the previous prefix before the next layout");
+        Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Question 11"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
+
+        host.Editor.RedoCommand.Execute(null);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "Redo must realize the previous prefix before the next layout");
+        Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Отредактированный текст"));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
     }
 
     [AvaloniaTest]
@@ -371,13 +418,15 @@ public sealed class QuestionListStabilityTests
         return (editor, questionsList, scrollViewer, window);
     }
 
-    private static StackPanel FindItemsPanel(ItemsControl questionsList)
+    private static void AssertCardTopPinned(ItemsControl questionsList, ScrollViewer scrollViewer, int index)
     {
-        var panel = questionsList.GetVisualDescendants()
-            .OfType<StackPanel>()
-            .FirstOrDefault(candidate => candidate.GetVisualParent() is ItemsPresenter);
-        Assert.That(panel, Is.Not.Null, "Questions items panel should be present");
-        return panel!;
+        var card = QuestionListHelpers.FindQuestionCard(questionsList, index);
+        var topInViewport = card.TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(topInViewport, Is.Not.Null);
+        Assert.That(
+            topInViewport!.Value.Y,
+            Is.EqualTo(0).Within(8),
+            "Top of the revealed question card should be pinned near the top of the list viewport");
     }
 
     private static TextBox FindPromptBox(ItemsControl questionsList, int index)

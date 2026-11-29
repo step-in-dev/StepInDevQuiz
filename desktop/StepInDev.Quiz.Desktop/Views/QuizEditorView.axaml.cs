@@ -20,6 +20,8 @@ public partial class QuizEditorView : UserControl
 
     private QuizEditorViewModel? _subscribedEditor;
     private ScrollViewer? _questionsScrollViewer;
+    private Vector _offsetBeforeReplace;
+    private bool _restoreOffsetAfterReplace;
 
     public QuizEditorView()
     {
@@ -29,6 +31,8 @@ public partial class QuizEditorView : UserControl
             requestFocus: () => Focus(),
             getDataContext: () => DataContext);
         _navigator = new QuestionListNavigator(QuestionsList, () => DataContext, _incrementalQuestions);
+        _incrementalQuestions.ItemsAboutToReset += OnIncrementalItemsAboutToReset;
+        _incrementalQuestions.ItemsReplaced += OnIncrementalItemsReplaced;
         QuestionsList.AttachedToVisualTree += OnQuestionsListAttached;
         QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
@@ -142,6 +146,7 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor = null;
         }
 
+        _restoreOffsetAfterReplace = false;
         var editor = DataContext as QuizEditorViewModel;
         _incrementalQuestions.Attach(editor?.Questions);
         HookQuestionsScrollViewer();
@@ -204,6 +209,37 @@ public partial class QuizEditorView : UserControl
         }
     }
 
+    private void OnIncrementalItemsAboutToReset()
+    {
+        HookQuestionsScrollViewer();
+        if (_questionsScrollViewer is null)
+        {
+            _restoreOffsetAfterReplace = false;
+            return;
+        }
+
+        _offsetBeforeReplace = _questionsScrollViewer.Offset;
+        _restoreOffsetAfterReplace = true;
+    }
+
+    private void OnIncrementalItemsReplaced()
+    {
+        if (!_restoreOffsetAfterReplace)
+        {
+            return;
+        }
+
+        _restoreOffsetAfterReplace = false;
+        HookQuestionsScrollViewer();
+        if (_questionsScrollViewer is null)
+        {
+            return;
+        }
+
+        QuestionsList.UpdateLayout();
+        _questionsScrollViewer.Offset = _offsetBeforeReplace;
+    }
+
     private void OnQuestionsScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         if (_questionsScrollViewer is null || _incrementalQuestions.IsFullyLoaded)
@@ -259,6 +295,9 @@ public partial class QuizEditorView : UserControl
     private void OnQuestionMoved(object? sender, QuestionEditorViewModel question) =>
         _navigator.RevealAfterLayout(question);
 
-    private void OnQuestionRestored(object? sender, QuestionEditorViewModel question) =>
+    private void OnQuestionRestored(object? sender, QuestionEditorViewModel question)
+    {
+        _restoreOffsetAfterReplace = false;
         _navigator.RevealAfterLayout(question);
+    }
 }

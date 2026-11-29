@@ -17,10 +17,23 @@ internal sealed class IncrementalQuestionList
     private ObservableCollection<QuestionEditorViewModel>? _source;
     private int _generation;
     private bool _suspended;
+    private int _replaceFloor = -1;
 
     public ObservableCollection<QuestionEditorViewModel> Items { get; } = [];
 
     public bool IsFullyLoaded => _source is null || Items.Count >= _source.Count;
+
+    /// <summary>
+    /// Raised just before a source <see cref="NotifyCollectionChangedAction.Reset"/> clears
+    /// realized items so the view can capture scroll offset.
+    /// </summary>
+    public event Action? ItemsAboutToReset;
+
+    /// <summary>
+    /// Raised after a reset-and-re-add has restored at least the previous realized count
+    /// (or the whole source), still in the same dispatcher turn as the reset.
+    /// </summary>
+    public event Action? ItemsReplaced;
 
     public void Attach(ObservableCollection<QuestionEditorViewModel>? source)
     {
@@ -31,6 +44,7 @@ internal sealed class IncrementalQuestionList
             Subscribe(_source);
         }
 
+        _replaceFloor = -1;
         CancelPending();
         RebuildFromSource();
     }
@@ -141,10 +155,50 @@ internal sealed class IncrementalQuestionList
                 HandleReplace(e);
                 break;
             case NotifyCollectionChangedAction.Reset:
-                CancelPending();
-                RebuildFromSource();
+                HandleReset();
                 break;
         }
+    }
+
+    private void HandleReset()
+    {
+        ItemsAboutToReset?.Invoke();
+        var floor = Items.Count;
+        CancelPending();
+        Items.Clear();
+        _replaceFloor = floor;
+
+        if (_source is { Count: > 0 })
+        {
+            CompleteReplace();
+            return;
+        }
+
+        var generation = _generation;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (generation != _generation)
+                {
+                    return;
+                }
+
+                CompleteReplace();
+            },
+            DispatcherPriority.Normal);
+    }
+
+    private void CompleteReplace()
+    {
+        if (_replaceFloor < 0)
+        {
+            return;
+        }
+
+        AppendUntil(_replaceFloor);
+        _replaceFloor = -1;
+        ItemsReplaced?.Invoke();
+        ScheduleBackgroundLoad();
     }
 
     private void HandleAdd(NotifyCollectionChangedEventArgs e)
@@ -154,6 +208,7 @@ internal sealed class IncrementalQuestionList
             return;
         }
 
+        var replacing = _replaceFloor >= 0;
         for (var i = 0; i < e.NewItems.Count; i++)
         {
             var index = e.NewStartingIndex + i;
@@ -164,7 +219,7 @@ internal sealed class IncrementalQuestionList
                 continue;
             }
 
-            if (index == Items.Count && Items.Count < InitialBatchSize)
+            if (index == Items.Count && (replacing || Items.Count < InitialBatchSize))
             {
                 Items.Add(item);
                 continue;
