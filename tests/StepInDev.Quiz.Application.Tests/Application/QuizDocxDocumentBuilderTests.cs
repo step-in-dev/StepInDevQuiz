@@ -672,6 +672,10 @@ public sealed class QuizDocxDocumentBuilderTests
                 cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
             Is.True);
         Assert.That(
+            rows[1].Elements<TableCell>().All(cell =>
+                cell.TableCellProperties?.Shading is null),
+            Is.True);
+        Assert.That(
             rows[0].Descendants<Run>().All(run => run.RunProperties?.Bold is not null),
             Is.True);
 
@@ -689,6 +693,65 @@ public sealed class QuizDocxDocumentBuilderTests
         var formulaWidth = CellWidthTwips(rows[0], 2);
         var firstWidth = CellWidthTwips(rows[0], 0);
         Assert.That(formulaWidth, Is.GreaterThan(firstWidth));
+    }
+
+    [Test]
+    public void Write_PromptTable_ShadesFirstBodyColumnWhenTopLeftHeaderIsEmpty()
+    {
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "Look:\n| | A | B |\n| :---: | ---: | ---: |\n| 1 | 2 | 5 |\n| 2 | 3 | 6 |\nWhat is B2?",
+                QuestionType.OpenText,
+                "6",
+                []));
+
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var table = word.MainDocumentPart!.Document!.Body!.Elements<Table>().Single();
+        var rows = table.Elements<TableRow>().ToList();
+        Assert.That(rows, Has.Count.EqualTo(3));
+        Assert.That(rows[0].TableRowProperties?.GetFirstChild<TableHeader>(), Is.Not.Null);
+        Assert.That(rows[1].TableRowProperties?.GetFirstChild<TableHeader>(), Is.Null);
+        Assert.That(rows[2].TableRowProperties?.GetFirstChild<TableHeader>(), Is.Null);
+        Assert.That(CellText(rows[0], 0), Is.EqualTo(string.Empty));
+        Assert.That(CellText(rows[0], 1), Is.EqualTo("A"));
+        Assert.That(CellText(rows[0], 2), Is.EqualTo("B"));
+        Assert.That(CellText(rows[1], 0), Is.EqualTo("1"));
+        Assert.That(CellText(rows[1], 1), Is.EqualTo("2"));
+        Assert.That(CellText(rows[1], 2), Is.EqualTo("5"));
+        Assert.That(CellText(rows[2], 0), Is.EqualTo("2"));
+        Assert.That(CellText(rows[2], 1), Is.EqualTo("3"));
+        Assert.That(CellText(rows[2], 2), Is.EqualTo("6"));
+
+        Assert.That(
+            rows[0].Elements<TableCell>().All(cell =>
+                cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
+            Is.True);
+        Assert.That(
+            rows[1].Elements<TableCell>().ElementAt(0).TableCellProperties?.Shading?.Fill?.Value,
+            Is.EqualTo("F7F8FA"));
+        Assert.That(
+            rows[1].Elements<TableCell>().Skip(1).All(cell =>
+                cell.TableCellProperties?.Shading is null),
+            Is.True);
+        Assert.That(
+            rows[2].Elements<TableCell>().ElementAt(0).TableCellProperties?.Shading?.Fill?.Value,
+            Is.EqualTo("F7F8FA"));
+        Assert.That(
+            rows[2].Elements<TableCell>().Skip(1).All(cell =>
+                cell.TableCellProperties?.Shading is null),
+            Is.True);
+        Assert.That(
+            rows[1].Elements<TableCell>().ElementAt(0).Descendants<Run>()
+                .All(run => run.RunProperties?.Bold is not null),
+            Is.True);
+        Assert.That(
+            rows[1].Elements<TableCell>().ElementAt(1).Descendants<Run>()
+                .All(run => run.RunProperties?.Bold is null),
+            Is.True);
     }
 
     [Test]

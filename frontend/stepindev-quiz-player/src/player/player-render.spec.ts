@@ -482,6 +482,55 @@ describe('stepindev-player render', () => {
     const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
     expect(styles).toMatch(/\.prompt-table-wrap[\s\S]*?overflow-x:\s*auto/);
     expect(styles).toMatch(/\.prompt-table-wrap[\s\S]*?max-width:\s*100%/);
+    expect(table?.querySelector('tbody th')).toBeNull();
+  });
+
+  it('renders the first body cell as a row header when the top-left header is empty', async () => {
+    const withGrid = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt:
+            'Look:\n| | A | B |\n| :---: | ---: | ---: |\n| 1 | 2 | 5 |\n| 2 | 3 | 6 |\nWhat is B2?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withGrid);
+    const player = mountEmbedded(withGrid);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-table') instanceof HTMLTableElement,
+    );
+
+    const table = player.shadowRoot?.querySelector('table.prompt-table');
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['', 'A', 'B']);
+    const bodyRows = [...(table?.querySelectorAll('tbody tr') ?? [])];
+    expect(bodyRows).toHaveLength(2);
+    const firstRow = [...(bodyRows[0]?.children ?? [])];
+    expect(firstRow[0]?.tagName).toBe('TH');
+    expect(firstRow[0]?.getAttribute('scope')).toBe('row');
+    expect(firstRow[0]?.textContent).toBe('1');
+    expect(firstRow[0]?.getAttribute('data-align')).toBe('center');
+    expect(firstRow[1]?.tagName).toBe('TD');
+    expect(firstRow[1]?.textContent).toBe('2');
+    expect(firstRow[1]?.getAttribute('data-align')).toBe('right');
+    expect(firstRow[2]?.tagName).toBe('TD');
+    expect(firstRow[2]?.textContent).toBe('5');
+    const secondRow = [...(bodyRows[1]?.children ?? [])];
+    expect(secondRow[0]?.tagName).toBe('TH');
+    expect(secondRow[0]?.getAttribute('scope')).toBe('row');
+    expect(secondRow[0]?.textContent).toBe('2');
+    expect(secondRow[1]?.tagName).toBe('TD');
+    expect(secondRow[1]?.textContent).toBe('3');
+    expect(secondRow[2]?.tagName).toBe('TD');
+    expect(secondRow[2]?.textContent).toBe('6');
+
+    const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(styles).toMatch(/\.prompt-table thead th,\s*\.prompt-table tbody th/);
   });
 
   it('keeps a following sentence with a pipe after a blank line', async () => {

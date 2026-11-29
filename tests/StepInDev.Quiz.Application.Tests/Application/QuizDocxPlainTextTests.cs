@@ -198,6 +198,47 @@ public sealed class QuizDocxPlainTextTests
     }
 
     [Test]
+    public void Parse_Wrapped2DGrid_EmptyTopLeftHeader()
+    {
+        var lines = QuizDocxPlainText.Parse(
+            "| | A | B |\n| :---: | ---: | ---: |\n| 1 | 2 | 5 |",
+            tables: true);
+
+        Assert.That(lines, Has.Count.EqualTo(1));
+        var table = lines[0].Table!;
+        Assert.That(table.Alignments, Is.EqualTo(new[]
+        {
+            QuizDocxTableAlignment.Center,
+            QuizDocxTableAlignment.Right,
+            QuizDocxTableAlignment.Right
+        }));
+        Assert.That(CellText(table.Headers[0]), Is.EqualTo(string.Empty));
+        Assert.That(CellText(table.Headers[1]), Is.EqualTo("A"));
+        Assert.That(CellText(table.Headers[2]), Is.EqualTo("B"));
+        Assert.That(CellText(table.Rows[0][0]), Is.EqualTo("1"));
+        Assert.That(CellText(table.Rows[0][1]), Is.EqualTo("2"));
+        Assert.That(CellText(table.Rows[0][2]), Is.EqualTo("5"));
+    }
+
+    [Test]
+    public void Parse_SingleDataColumnGrid_EmptyTopLeftHeader()
+    {
+        var lines = QuizDocxPlainText.Parse("| | A |\n| :---: | ---: |\n| 1 | 2 |", tables: true);
+
+        Assert.That(lines, Has.Count.EqualTo(1));
+        var table = lines[0].Table!;
+        Assert.That(table.Alignments, Is.EqualTo(new[]
+        {
+            QuizDocxTableAlignment.Center,
+            QuizDocxTableAlignment.Right
+        }));
+        Assert.That(CellText(table.Headers[0]), Is.EqualTo(string.Empty));
+        Assert.That(CellText(table.Headers[1]), Is.EqualTo("A"));
+        Assert.That(CellText(table.Rows[0][0]), Is.EqualTo("1"));
+        Assert.That(CellText(table.Rows[0][1]), Is.EqualTo("2"));
+    }
+
+    [Test]
     public void Parse_TableAlignmentsAndUnwrappedPipes()
     {
         var lines = QuizDocxPlainText.Parse(

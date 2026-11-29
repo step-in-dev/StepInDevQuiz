@@ -193,6 +193,7 @@ function appendTable(
   wrap.className = 'prompt-table-wrap';
   const table = ownerDocument.createElement('table');
   table.className = 'prompt-table';
+  const hasRowHeaders = segment.headers.length > 0 && !cellHasVisibleContent(segment.headers[0]);
 
   const thead = ownerDocument.createElement('thead');
   const headerRow = ownerDocument.createElement('tr');
@@ -207,7 +208,16 @@ function appendTable(
   for (const row of segment.rows) {
     const tr = ownerDocument.createElement('tr');
     for (const [column, cell] of row.entries()) {
-      tr.append(createTableCell(ownerDocument, 'td', cell, segment.alignments[column]!));
+      const isRowHeader = hasRowHeaders && column === 0;
+      tr.append(
+        createTableCell(
+          ownerDocument,
+          isRowHeader ? 'th' : 'td',
+          cell,
+          segment.alignments[column]!,
+          isRowHeader ? 'row' : undefined,
+        ),
+      );
     }
 
     tbody.append(tr);
@@ -218,13 +228,22 @@ function appendTable(
   parent.append(wrap);
 }
 
+function cellHasVisibleContent(segments: PromptInlineSegment[] | undefined): boolean {
+  return (segments ?? []).some((segment) => segment.text.trim().length > 0);
+}
+
 function createTableCell(
   ownerDocument: globalThis.Document,
   tag: 'th' | 'td',
   segments: PromptInlineSegment[],
   alignment: TableAlignment,
+  scope?: 'row' | 'col',
 ): HTMLTableCellElement {
   const cell = ownerDocument.createElement(tag);
+  if (scope !== undefined) {
+    cell.scope = scope;
+  }
+
   if (alignment === 'center' || alignment === 'right') {
     cell.dataset.align = alignment;
   }

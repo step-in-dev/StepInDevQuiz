@@ -99,6 +99,40 @@ describe('splitCodeFences', () => {
     ]);
   });
 
+  it('parses a wrapped 2D grid with an empty top-left header', () => {
+    expect(
+      splitCodeFences('| | A | B |\n| :---: | ---: | ---: |\n| 1 | 2 | 5 |', { tables: true }),
+    ).toEqual([
+      {
+        kind: 'table',
+        alignments: ['center', 'right', 'right'],
+        headers: [
+          [{ kind: 'text', text: '' }],
+          [{ kind: 'text', text: 'A' }],
+          [{ kind: 'text', text: 'B' }],
+        ],
+        rows: [
+          [
+            [{ kind: 'text', text: '1' }],
+            [{ kind: 'text', text: '2' }],
+            [{ kind: 'text', text: '5' }],
+          ],
+        ],
+      },
+    ]);
+  });
+
+  it('parses a single-data-column grid with an empty top-left header', () => {
+    expect(splitCodeFences('| | A |\n| :---: | ---: |\n| 1 | 2 |', { tables: true })).toEqual([
+      {
+        kind: 'table',
+        alignments: ['center', 'right'],
+        headers: [[{ kind: 'text', text: '' }], [{ kind: 'text', text: 'A' }]],
+        rows: [[[{ kind: 'text', text: '1' }], [{ kind: 'text', text: '2' }]]],
+      },
+    ]);
+  });
+
   it('parses a table without wrapping pipes and column alignments', () => {
     expect(
       splitCodeFences('A | B | C\n:--- | :---: | ---:\nleft | mid | right', { tables: true }),

@@ -47,6 +47,9 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Markdown pipe table"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Leave a blank line after the table"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Never put a table in choice text"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("leave the top-left header cell empty"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("outer pipes"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Do not flatten a 2D grid"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
     }
 

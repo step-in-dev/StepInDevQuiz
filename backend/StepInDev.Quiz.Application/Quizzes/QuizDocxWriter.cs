@@ -482,6 +482,7 @@ public static class QuizDocxWriter
         }
 
         wordTable.AppendChild(grid);
+        var hasRowHeaders = table.Headers.Count > 0 && !HasNonEmptySegmentText(table.Headers[0]);
         wordTable.AppendChild(CreatePromptTableRow(
             table.Headers,
             table.Alignments,
@@ -489,11 +490,19 @@ public static class QuizDocxWriter
             isHeader: true));
         foreach (var row in table.Rows)
         {
-            wordTable.AppendChild(CreatePromptTableRow(row, table.Alignments, columnWidths, isHeader: false));
+            wordTable.AppendChild(CreatePromptTableRow(
+                row,
+                table.Alignments,
+                columnWidths,
+                isHeader: false,
+                hasRowHeaders));
         }
 
         return wordTable;
     }
+
+    private static bool HasNonEmptySegmentText(QuizDocxTableCell cell) =>
+        cell.Segments.Any(segment => !string.IsNullOrWhiteSpace(segment.Text));
 
     private static int[] PromptTableColumnWidths(QuizDocxTable table)
     {
@@ -562,7 +571,8 @@ public static class QuizDocxWriter
         IReadOnlyList<QuizDocxTableCell> cells,
         IReadOnlyList<QuizDocxTableAlignment> alignments,
         int[] columnWidths,
-        bool isHeader)
+        bool isHeader,
+        bool hasRowHeaders = false)
     {
         var row = new TableRow();
         var rowProperties = new TableRowProperties();
@@ -581,7 +591,8 @@ public static class QuizDocxWriter
             var widthTwips = index < columnWidths.Length
                 ? columnWidths[index].ToString(CultureInfo.InvariantCulture)
                 : "1";
-            row.AppendChild(CreatePromptTableCell(cell, alignments[index], isHeader, widthTwips));
+            var cellIsHeader = isHeader || (hasRowHeaders && index == 0);
+            row.AppendChild(CreatePromptTableCell(cell, alignments[index], cellIsHeader, widthTwips));
         }
 
         return row;

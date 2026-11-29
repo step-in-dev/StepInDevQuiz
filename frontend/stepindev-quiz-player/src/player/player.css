@@ -275,7 +275,8 @@ fieldset {
   white-space: normal;
 }
 
-.prompt-table thead th {
+.prompt-table thead th,
+.prompt-table tbody th {
   background: var(--code-bg);
   font-weight: 650;
   border-color: var(--border-strong);
