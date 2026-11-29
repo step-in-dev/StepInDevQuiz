@@ -125,13 +125,24 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImage))]
     [NotifyPropertyChangedFor(nameof(ImageToolbarTooltip))]
+    [NotifyPropertyChangedFor(nameof(ImagePreviewSlotMinHeight))]
     [NotifyCanExecuteChangedFor(nameof(RemoveImageCommand))]
     public partial string? ImageId { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImagePreviewSlotMinHeight))]
     public partial Bitmap? ImagePreview { get; set; }
 
     public bool HasImage => !string.IsNullOrWhiteSpace(ImageId);
+
+    public const double ImagePreviewMaxHeight = 220;
+
+    /// <summary>
+    /// Reserves the image slot while bytes are loading so a late preview cannot grow a
+    /// card that has already been scrolled above the viewport.
+    /// </summary>
+    public double ImagePreviewSlotMinHeight =>
+        HasImage && ImagePreview is null ? ImagePreviewMaxHeight : 0;
 
     public string ImageToolbarTooltip =>
         HasImage ? "Заменить изображение" : "Добавить изображение";

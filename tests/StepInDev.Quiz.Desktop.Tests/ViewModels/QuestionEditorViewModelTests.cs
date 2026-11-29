@@ -344,6 +344,10 @@ public sealed class QuestionEditorViewModelTests
         question.ImageId = imageId;
 
         Assert.That(question.HasImage, Is.True);
+        Assert.That(question.ImagePreview, Is.Null);
+        Assert.That(
+            question.ImagePreviewSlotMinHeight,
+            Is.EqualTo(QuestionEditorViewModel.ImagePreviewMaxHeight));
         Assert.That(question.ToContent().ImageId, Is.EqualTo(imageId));
         Assert.That(QuestionClipboard.CloneWithNewIds(question.ToContent()).ImageId, Is.EqualTo(imageId));
     }
@@ -358,6 +362,7 @@ public sealed class QuestionEditorViewModelTests
         question.RemoveImageCommand.Execute(null);
 
         Assert.That(question.HasImage, Is.False);
+        Assert.That(question.ImagePreviewSlotMinHeight, Is.EqualTo(0));
         Assert.That(question.ImageId, Is.Null);
         Assert.That(question.ToContent().ImageId, Is.Null);
     }

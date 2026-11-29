@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -92,7 +93,7 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
-    public void IncrementalList_ClearThenAdd_RestoresPreviousRealizedCountSynchronously()
+    public void IncrementalList_ClearThenAdd_FullyLoaded_StillCapsAtInitialBatch()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
         var list = new IncrementalQuestionList();
@@ -101,6 +102,11 @@ public sealed class QuestionListStabilityTests
         Assert.That(list.Items, Has.Count.EqualTo(12));
 
         RebuildQuestionsFromSnapshot(host);
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+        Assert.That(list.IsFullyLoaded, Is.False);
+        AssertPrefix(list, host.Editor.Questions);
+
+        Dispatcher.UIThread.RunJobs();
         Assert.That(list.Items, Has.Count.EqualTo(12));
         Assert.That(list.IsFullyLoaded, Is.True);
         AssertPrefix(list, host.Editor.Questions);
@@ -140,12 +146,35 @@ public sealed class QuestionListStabilityTests
         AssertPrefix(list, host.Editor.Questions);
 
         RebuildQuestionsFromSnapshot(host);
-        Assert.That(list.Items, Has.Count.EqualTo(9));
+        Assert.That(
+            list.Items,
+            Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "A later replace must not stay on a sticky floor and rebuild the whole quiz");
         Assert.That(list.IsFullyLoaded, Is.False);
         AssertPrefix(list, host.Editor.Questions);
 
         Dispatcher.UIThread.RunJobs();
         Assert.That(list.Items, Has.Count.EqualTo(25));
+        AssertPrefix(list, host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
+    public void IncrementalList_Suspend_StopsBackgroundLoad_ResumeCompletes()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var list = new IncrementalQuestionList();
+        list.Attach(host.Editor.Questions);
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        list.Suspend();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+        Assert.That(list.IsFullyLoaded, Is.False);
+
+        list.Resume();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(25));
+        Assert.That(list.IsFullyLoaded, Is.True);
         AssertPrefix(list, host.Editor.Questions);
     }
 
@@ -170,6 +199,43 @@ public sealed class QuestionListStabilityTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
         Assert.That(window.IsVisible, Is.True);
+    }
+
+    [AvaloniaTest]
+    public void LateImagePreview_AboveViewport_DoesNotShiftVisibleCard()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        Dispatcher.UIThread.RunJobs();
+
+        var pending = host.Editor.Questions[0];
+        pending.ImageId = "pending-preview";
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(pending.HasImage, Is.True);
+        Assert.That(pending.ImagePreview, Is.Null);
+        questionsList.UpdateLayout();
+
+        var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        Assert.That(maxY, Is.GreaterThan(50));
+        scrollViewer.Offset = new Vector(0, maxY);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scrollViewer.Offset.Y, Is.GreaterThan(0));
+
+        var visibleIndex = 6;
+        var yBefore = QuestionListHelpers.FindQuestionCard(questionsList, visibleIndex)
+            .TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(yBefore, Is.Not.Null);
+
+        using var preview = new WriteableBitmap(
+            new PixelSize(440, 220),
+            new Vector(96, 96));
+        pending.ImagePreview = preview;
+        Dispatcher.UIThread.RunJobs();
+
+        var yAfter = QuestionListHelpers.FindQuestionCard(questionsList, visibleIndex)
+            .TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(yAfter, Is.Not.Null);
+        Assert.That(yAfter!.Value.Y, Is.EqualTo(yBefore!.Value.Y).Within(8));
     }
 
     [AvaloniaTest]
@@ -338,25 +404,42 @@ public sealed class QuestionListStabilityTests
         Assert.That(maxY, Is.GreaterThan(100));
         scrollViewer.Offset = new Vector(0, maxY);
         Dispatcher.UIThread.RunJobs();
-        var offsetBefore = scrollViewer.Offset;
-        Assert.That(offsetBefore.Y, Is.GreaterThan(100));
+        Assert.That(scrollViewer.Offset.Y, Is.GreaterThan(100));
 
         host.Editor.FlushPendingHistoryCheckpoint();
         host.Editor.Questions[10].Prompt = "Отредактированный текст";
         host.Editor.FlushPendingHistoryCheckpoint();
 
+        var prompt = FindPromptBox(questionsList, index: 24);
+        prompt.Focus();
+        prompt.CaretIndex = 3;
+        Dispatcher.UIThread.RunJobs();
+        var offsetBefore = scrollViewer.Offset;
+        Assert.That(offsetBefore.Y, Is.GreaterThan(100));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+
         host.Editor.UndoCommand.Execute(null);
 
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "Undo must realize the previous prefix before the next layout");
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "Undo must not rebuild every card on the calling stack");
         Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Question 11"));
         Dispatcher.UIThread.RunJobs();
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
         Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
+        var promptAfterUndo = FindPromptBox(questionsList, index: 24);
+        Assert.That(FocusedElement(promptAfterUndo), Is.SameAs(promptAfterUndo));
+        Assert.That(promptAfterUndo.CaretIndex, Is.EqualTo(3));
 
         host.Editor.RedoCommand.Execute(null);
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "Redo must realize the previous prefix before the next layout");
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "Redo must not rebuild every card on the calling stack");
         Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Отредактированный текст"));
         Dispatcher.UIThread.RunJobs();
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
         Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
     }
 
@@ -390,8 +473,9 @@ public sealed class QuestionListStabilityTests
         host.Editor.UndoCommand.Execute(null);
         Assert.That(
             questionsList.ItemCount,
-            Is.EqualTo(realizedAfterRestore),
-            "In-place undo must keep the replace floor, not flush the whole quiz");
+            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "In-place undo must not rebuild every card on the calling stack");
+        Assert.That(questionsList.ItemCount, Is.LessThan(realizedAfterRestore));
         Dispatcher.UIThread.RunJobs();
         Assert.That(host.Editor.Questions[restoredIndex].Prompt, Is.EqualTo("Question 9"));
         Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetAfterPin.Y).Within(8));
@@ -422,6 +506,22 @@ public sealed class QuestionListStabilityTests
         question.Type = QuestionType.OpenText;
         Dispatcher.UIThread.RunJobs();
         AssertOpenTextTemplate(questionsList);
+
+        question.Type = QuestionType.Matching;
+        Dispatcher.UIThread.RunJobs();
+        AssertMatchingTemplate(questionsList);
+
+        question.Type = QuestionType.Order;
+        Dispatcher.UIThread.RunJobs();
+        AssertOrderTemplate(questionsList);
+
+        question.Type = QuestionType.MultipleChoice;
+        Dispatcher.UIThread.RunJobs();
+        AssertMultipleChoiceTemplate(questionsList);
+
+        question.Type = QuestionType.SingleChoice;
+        Dispatcher.UIThread.RunJobs();
+        AssertSingleChoiceTemplate(questionsList);
     }
 
     private static void AssertSingleChoiceTemplate(ItemsControl questionsList)

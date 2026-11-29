@@ -30,8 +30,8 @@ internal sealed class IncrementalQuestionList
     public event Action? ItemsAboutToReset;
 
     /// <summary>
-    /// Raised after a reset-and-re-add has restored at least the previous realized count
-    /// (or the whole source), still in the same dispatcher turn as the reset.
+    /// Raised after a reset-and-re-add has restored the initial batch. Remaining items
+    /// load in the background; the view may <see cref="FlushTo"/> more to cover a saved offset.
     /// </summary>
     public event Action? ItemsReplaced;
 
@@ -200,7 +200,7 @@ internal sealed class IncrementalQuestionList
             return;
         }
 
-        AppendUntil(_replaceFloor);
+        AppendUntil(InitialBatchSize);
         _replaceFloor = -1;
         ItemsReplaced?.Invoke();
         ScheduleBackgroundLoad();
@@ -213,9 +213,7 @@ internal sealed class IncrementalQuestionList
             return;
         }
 
-        var replaceLimit = _replaceFloor >= 0
-            ? Math.Max(_replaceFloor, InitialBatchSize)
-            : -1;
+        var replaceLimit = _replaceFloor >= 0 ? InitialBatchSize : -1;
         for (var i = 0; i < e.NewItems.Count; i++)
         {
             var index = e.NewStartingIndex + i;

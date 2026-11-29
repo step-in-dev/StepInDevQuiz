@@ -870,9 +870,10 @@
                                              KeyDown="OnQuestionFieldKeyDown"
                                              PastingFromClipboard="OnPromptPastingFromClipboard" />
                                     <Panel IsVisible="{Binding HasImage}"
+                                           MinHeight="{Binding ImagePreviewSlotMinHeight}"
                                            HorizontalAlignment="Left">
                                         <Image Source="{Binding ImagePreview}"
-                                               MaxHeight="220"
+                                               MaxHeight="{x:Static vm:QuestionEditorViewModel.ImagePreviewMaxHeight}"
                                                Stretch="Uniform"
                                                StretchDirection="DownOnly"
                                                HorizontalAlignment="Left" />
