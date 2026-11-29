@@ -276,6 +276,7 @@ fieldset {
 }
 
 .prompt-table thead th,
+.prompt-table thead td,
 .prompt-table tbody th {
   background: var(--code-bg);
   font-weight: 650;

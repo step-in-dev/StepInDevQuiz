@@ -133,6 +133,29 @@ describe('splitCodeFences', () => {
     ]);
   });
 
+  it('parses a pasted sheet whose empty corner is a space between pipes', () => {
+    expect(
+      splitCodeFences('|  | A | B |\n| --- | --- | --- |\n| 1 | 10 | 20 |', { tables: true }),
+    ).toEqual([
+      {
+        kind: 'table',
+        alignments: ['left', 'left', 'left'],
+        headers: [
+          [{ kind: 'text', text: '' }],
+          [{ kind: 'text', text: 'A' }],
+          [{ kind: 'text', text: 'B' }],
+        ],
+        rows: [
+          [
+            [{ kind: 'text', text: '1' }],
+            [{ kind: 'text', text: '10' }],
+            [{ kind: 'text', text: '20' }],
+          ],
+        ],
+      },
+    ]);
+  });
+
   it('parses a table without wrapping pipes and column alignments', () => {
     expect(
       splitCodeFences('A | B | C\n:--- | :---: | ---:\nleft | mid | right', { tables: true }),

@@ -238,7 +238,7 @@ public sealed class QuizVariantService : IQuizVariantService
             When the correct answer is a fixed term from the source questions or the materials (a definition, a command name, a menu item), rewrite the stem and the wrong choices; the correct option text may stay the same if no other correct wording exists.
             When the source questions or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
             Do not invent facts the source questions or the materials contradict.
-            Each question stands alone. Write any program, figure text, or dialogue in the prompt itself.
+            Each question stands alone. Write any program, table, figure text, or dialogue in the prompt itself.
             Do not refer to the textbook, a lesson, a chapter, or "the materials".
             Cover the same parts of the topic. Do not make the variant easier or harder than the source.
             Write in the same language as the source questions.

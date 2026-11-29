@@ -198,7 +198,16 @@ function appendTable(
   const thead = ownerDocument.createElement('thead');
   const headerRow = ownerDocument.createElement('tr');
   for (const [column, cell] of segment.headers.entries()) {
-    headerRow.append(createTableCell(ownerDocument, 'th', cell, segment.alignments[column]!));
+    const isCorner = hasRowHeaders && column === 0;
+    headerRow.append(
+      createTableCell(
+        ownerDocument,
+        isCorner ? 'td' : 'th',
+        cell,
+        segment.alignments[column]!,
+        isCorner ? undefined : 'col',
+      ),
+    );
   }
 
   thead.append(headerRow);

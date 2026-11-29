@@ -24,13 +24,13 @@ internal static class GeneratedQuizWritingRules
             if a[i] > max then
               max := a[i];
           ```
-        - A pipe table in the prompt has a header row, a separator row (`---` left, `---:` right, `:---:` center), then one or more body rows. Keep the column count small and the cells short. Inline `code` is allowed inside cells; write a literal `|` outside backticks as `\|`. Leave a blank line after the table before the next sentence. If that sentence uses `|` as an operator or separator, wrap the fragment in single backticks, as in `A | B`. When the data has both row and column labels, put column labels in the header row, row labels in the first column, leave the top-left header cell empty, and keep outer pipes (`| ... |`) on every row — both parsers need those outer pipes when a leading or trailing cell is empty. Do not flatten a 2D grid into a two-column `Cell | Value` or `Key | Value` list.
-          Bad:
+        - A pipe table in the prompt has a header row, a separator row (`---` left, `---:` right, `:---:` center), then one or more body rows. Keep the column count small and the cells short. Inline `code` is allowed inside cells; write a literal `|` outside backticks as `\|`. Leave a blank line after the table before the next sentence. If that sentence uses `|` as an operator or separator, wrap the fragment in single backticks, as in `A | B`. When the data has both row and column labels, put column labels in the header row, row labels in the first column, leave the top-left header cell empty, and keep outer pipes (`| ... |`) on every row — both parsers need those outer pipes when a leading or trailing cell is empty. Do not flatten a 2D grid into a two-column `Cell | Value` or `Key | Value` list. Leave the corner empty only for those grids; a truth table or a database table keeps a name in the first header cell.
+          Bad 2D grid:
           | Cell | Value |
           | --- | --- |
           | A1 | 2 |
           | B1 | 5 |
-          Good:
+          Good 2D grid:
           | | A | B |
           | :---: | ---: | ---: |
           | 1 | 2 | 5 |

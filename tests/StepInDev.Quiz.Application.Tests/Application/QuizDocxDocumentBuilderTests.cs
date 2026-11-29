@@ -755,6 +755,30 @@ public sealed class QuizDocxDocumentBuilderTests
     }
 
     [Test]
+    public void Write_PromptTable_DoesNotShadeBodyColumnWhenCornerIsInlineCode()
+    {
+        var quiz = CreateQuiz(
+            "Таблица",
+            Question.Create(
+                Guid.NewGuid(),
+                "| `x` | A | B |\n| --- | --- | --- |\n| 1 | 2 | 5 |",
+                QuestionType.OpenText,
+                "2",
+                []));
+
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var rows = word.MainDocumentPart!.Document!.Body!.Elements<Table>().Single()
+            .Elements<TableRow>().ToList();
+        Assert.That(CellText(rows[0], 0), Is.EqualTo("x"));
+        Assert.That(
+            rows[1].Elements<TableCell>().All(cell =>
+                cell.TableCellProperties?.Shading is null),
+            Is.True);
+    }
+
+    [Test]
     public void Write_PromptTable_SizesColumnsToContentInsteadOfPageWidth()
     {
         var quiz = CreateQuiz(

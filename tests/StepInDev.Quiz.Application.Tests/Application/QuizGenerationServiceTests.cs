@@ -105,6 +105,9 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("leave the top-left header cell empty"));
         Assert.That(client.LastSystemPrompt, Does.Contain("outer pipes"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not flatten a 2D grid"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Leave the corner empty only for those grids"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Bad 2D grid"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Good 2D grid"));
         Assert.That(client.LastSystemPrompt, Does.Contain("a program, a table, a figure"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not join statements with `;`"));

@@ -464,6 +464,9 @@ describe('stepindev-player render', () => {
       [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.textContent),
     ).toEqual(['A', 'B', 'C']);
     expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.getAttribute('scope')),
+    ).toEqual(['col', 'col', 'col']);
+    expect(
       [...(table?.querySelectorAll('thead th') ?? [])].map((cell) =>
         cell.getAttribute('data-align'),
       ),
@@ -505,9 +508,10 @@ describe('stepindev-player render', () => {
     );
 
     const table = player.shadowRoot?.querySelector('table.prompt-table');
-    expect(
-      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.textContent),
-    ).toEqual(['', 'A', 'B']);
+    const headerRow = [...(table?.querySelector('thead tr')?.children ?? [])];
+    expect(headerRow.map((cell) => cell.tagName)).toEqual(['TD', 'TH', 'TH']);
+    expect(headerRow.map((cell) => cell.textContent)).toEqual(['', 'A', 'B']);
+    expect(headerRow.map((cell) => cell.getAttribute('scope'))).toEqual([null, 'col', 'col']);
     const bodyRows = [...(table?.querySelectorAll('tbody tr') ?? [])];
     expect(bodyRows).toHaveLength(2);
     const firstRow = [...(bodyRows[0]?.children ?? [])];
@@ -530,7 +534,35 @@ describe('stepindev-player render', () => {
     expect(secondRow[2]?.textContent).toBe('6');
 
     const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
-    expect(styles).toMatch(/\.prompt-table thead th,\s*\.prompt-table tbody th/);
+    expect(styles).toMatch(
+      /\.prompt-table thead th,\s*\.prompt-table thead td,\s*\.prompt-table tbody th/,
+    );
+  });
+
+  it('does not treat inline code in the corner as an empty row-header grid', async () => {
+    const withCodeCorner = {
+      ...sample,
+      questions: [
+        {
+          ...firstSampleQuestion,
+          prompt: '| `x` | A | B |\n| --- | --- | --- |\n| 1 | 2 | 5 |\nWhat is A?',
+        },
+        secondSampleQuestion,
+      ],
+    };
+    seedOrder(withCodeCorner);
+    const player = mountEmbedded(withCodeCorner);
+
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.prompt-table') instanceof HTMLTableElement,
+    );
+
+    const table = player.shadowRoot?.querySelector('table.prompt-table');
+    expect(
+      [...(table?.querySelectorAll('thead th') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['x', 'A', 'B']);
+    expect(table?.querySelector('thead td')).toBeNull();
+    expect(table?.querySelector('tbody th')).toBeNull();
   });
 
   it('keeps a following sentence with a pipe after a blank line', async () => {

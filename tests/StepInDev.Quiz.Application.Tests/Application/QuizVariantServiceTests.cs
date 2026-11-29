@@ -50,6 +50,9 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("leave the top-left header cell empty"));
         Assert.That(client.LastSystemPrompt, Does.Contain("outer pipes"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not flatten a 2D grid"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Leave the corner empty only for those grids"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Bad 2D grid"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Write any program, table, figure text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
     }
 
