@@ -51,6 +51,11 @@ internal sealed class IncrementalQuestionList
 
     public void FlushTo(int count)
     {
+        if (_replaceFloor >= 0)
+        {
+            CompleteReplace();
+        }
+
         AppendUntil(count);
         if (IsFullyLoaded)
         {
@@ -208,7 +213,9 @@ internal sealed class IncrementalQuestionList
             return;
         }
 
-        var replacing = _replaceFloor >= 0;
+        var replaceLimit = _replaceFloor >= 0
+            ? Math.Max(_replaceFloor, InitialBatchSize)
+            : -1;
         for (var i = 0; i < e.NewItems.Count; i++)
         {
             var index = e.NewStartingIndex + i;
@@ -219,14 +226,19 @@ internal sealed class IncrementalQuestionList
                 continue;
             }
 
-            if (index == Items.Count && (replacing || Items.Count < InitialBatchSize))
+            if (index != Items.Count)
             {
-                Items.Add(item);
-                continue;
+                ScheduleBackgroundLoad();
+                return;
             }
 
-            ScheduleBackgroundLoad();
-            return;
+            if (replaceLimit >= 0 && Items.Count >= replaceLimit)
+            {
+                ScheduleBackgroundLoad();
+                return;
+            }
+
+            Items.Add(item);
         }
     }
 

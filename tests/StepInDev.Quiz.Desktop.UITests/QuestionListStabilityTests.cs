@@ -100,15 +100,52 @@ public sealed class QuestionListStabilityTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(list.Items, Has.Count.EqualTo(12));
 
-        var replacement = host.Editor.ToContent();
-        host.Editor.Questions.Clear();
-        foreach (var question in replacement.Questions)
-        {
-            host.Editor.Questions.Add(QuestionEditorViewModel.FromContent(host.Editor, question));
-        }
-
+        RebuildQuestionsFromSnapshot(host);
         Assert.That(list.Items, Has.Count.EqualTo(12));
         Assert.That(list.IsFullyLoaded, Is.True);
+        AssertPrefix(list, host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
+    public void IncrementalList_ClearThenAdd_PartialPrefix_KeepsFloorThenBackgroundCompletes()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var list = new IncrementalQuestionList();
+        list.Attach(host.Editor.Questions);
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        RebuildQuestionsFromSnapshot(host);
+
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+        Assert.That(list.IsFullyLoaded, Is.False);
+        AssertPrefix(list, host.Editor.Questions);
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(25));
+        Assert.That(list.IsFullyLoaded, Is.True);
+        AssertPrefix(list, host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
+    public void IncrementalList_FlushToDuringReplace_ClearsFloorSoLaterReplaceStaysCapped()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var list = new IncrementalQuestionList();
+        list.Attach(host.Editor.Questions);
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        RebuildQuestionsFromSnapshot(host);
+        list.FlushTo(9);
+        Assert.That(list.Items, Has.Count.EqualTo(9));
+        AssertPrefix(list, host.Editor.Questions);
+
+        RebuildQuestionsFromSnapshot(host);
+        Assert.That(list.Items, Has.Count.EqualTo(9));
+        Assert.That(list.IsFullyLoaded, Is.False);
+        AssertPrefix(list, host.Editor.Questions);
+
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(25));
         AssertPrefix(list, host.Editor.Questions);
     }
 
@@ -139,15 +176,21 @@ public sealed class QuestionListStabilityTests
     public void PasteLargePrompt_DoesNotJumpCardAndKeepsFocus()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
-        var (_, questionsList, scrollViewer, _) = ShowEditor(host);
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 900);
         Dispatcher.UIThread.RunJobs();
 
-        var card = QuestionListHelpers.FindQuestionCard(questionsList, index: 0);
+        var firstCardHeight = QuestionListHelpers.FindQuestionCard(questionsList, index: 0).Bounds.Height;
+        Assert.That(firstCardHeight, Is.GreaterThan(20));
+        scrollViewer.Offset = new Vector(0, Math.Min(firstCardHeight / 2, 80));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scrollViewer.Offset.Y, Is.GreaterThan(0));
+
+        var card = QuestionListHelpers.FindQuestionCard(questionsList, index: 1);
         var yBefore = card.TranslatePoint(new Point(0, 0), scrollViewer);
         var offsetBefore = scrollViewer.Offset;
         Assert.That(yBefore, Is.Not.Null);
 
-        var prompt = FindPromptBox(questionsList, index: 0);
+        var prompt = FindPromptBox(questionsList, index: 1);
         prompt.Focus();
         prompt.CaretIndex = 0;
         prompt.SelectionStart = 0;
@@ -156,11 +199,11 @@ public sealed class QuestionListStabilityTests
         SetClipboardText(prompt, large);
         prompt.Paste();
         UiPump.Until(
-            () => host.Editor.Questions[0].Prompt.Contains("строка текста", StringComparison.Ordinal),
+            () => host.Editor.Questions[1].Prompt.Contains("строка текста", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2));
 
         Dispatcher.UIThread.RunJobs();
-        var yAfter = QuestionListHelpers.FindQuestionCard(questionsList, index: 0)
+        var yAfter = QuestionListHelpers.FindQuestionCard(questionsList, index: 1)
             .TranslatePoint(new Point(0, 0), scrollViewer);
         Assert.That(yAfter, Is.Not.Null);
         Assert.That(yAfter!.Value.Y, Is.EqualTo(yBefore!.Value.Y).Within(8));
@@ -199,6 +242,26 @@ public sealed class QuestionListStabilityTests
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
         Assert.That(questionsList.ContainerFromIndex(24), Is.Not.Null);
         Assert.That(editor.DataContext, Is.SameAs(host.Editor));
+    }
+
+    [AvaloniaTest]
+    public void LargeQuiz_TallWindow_DoesNotPrefetchUntilScrolled()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, window) = ShowEditor(host, height: 2000, runJobs: false);
+
+        window.UpdateLayout();
+        questionsList.UpdateLayout();
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(0));
+        Assert.That(scrollViewer.Viewport.Height, Is.GreaterThan(100));
+        Assert.That(
+            scrollViewer.Extent.Height,
+            Is.GreaterThan(0).And.LessThanOrEqualTo(scrollViewer.Viewport.Height * 2),
+            "First batch must fit in two viewports so a false near-bottom prefetch would fire");
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
+            "First layout in a tall window must not treat a short extent as near the bottom");
     }
 
     [AvaloniaTest]
@@ -298,6 +361,44 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
+    public void UndoDelete_PastInitialBatch_PinsCard_ThenInPlaceUndoRestoresOffset()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320, runJobs: false);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        host.Editor.FlushPendingHistoryCheckpoint();
+        var removed = host.Editor.Questions[8];
+        host.Editor.RemoveQuestionCommand.Execute(removed);
+        Assert.That(host.Editor.Questions, Has.Count.EqualTo(24));
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.InitialBatchSize));
+
+        host.Editor.UndoCommand.Execute(null);
+        var restoredIndex = host.Editor.Questions.ToList().FindIndex(q => q.Id == removed.Id);
+        Assert.That(restoredIndex, Is.EqualTo(8));
+        Assert.That(questionsList.ItemCount, Is.GreaterThanOrEqualTo(9));
+        Assert.That(questionsList.ItemCount, Is.LessThan(25), "Undo must not realize the whole quiz on the UI thread");
+        AssertCardTopPinned(questionsList, scrollViewer, restoredIndex);
+        Assert.That(host.Editor.Questions[restoredIndex].IsJustMoved, Is.True);
+
+        var realizedAfterRestore = questionsList.ItemCount;
+        var offsetAfterPin = scrollViewer.Offset;
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.Questions[restoredIndex].Prompt = "Отредактированный текст";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(realizedAfterRestore),
+            "In-place undo must keep the replace floor, not flush the whole quiz");
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Editor.Questions[restoredIndex].Prompt, Is.EqualTo("Question 9"));
+        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetAfterPin.Y).Within(8));
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
+    }
+
+    [AvaloniaTest]
     public void SwitchingQuestionType_SwapsTemplatesWithoutHiddenFields()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
@@ -383,6 +484,16 @@ public sealed class QuestionListStabilityTests
         root.GetVisualDescendants()
             .OfType<TextBox>()
             .FirstOrDefault(box => box.Name != "PromptBox" && box.PlaceholderText == "Верный ответ");
+
+    private static void RebuildQuestionsFromSnapshot(EditorTestHost host)
+    {
+        var replacement = host.Editor.ToContent();
+        host.Editor.Questions.Clear();
+        foreach (var question in replacement.Questions)
+        {
+            host.Editor.Questions.Add(QuestionEditorViewModel.FromContent(host.Editor, question));
+        }
+    }
 
     private static void AssertPrefix(
         IncrementalQuestionList list,

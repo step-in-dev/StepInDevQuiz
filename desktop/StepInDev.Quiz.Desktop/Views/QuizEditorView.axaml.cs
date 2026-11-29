@@ -247,9 +247,17 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
+        // Layout at offset 0 also raises ScrollChanged. Extent <= 2×viewport is the first
+        // screen, not "near the bottom" — only prefetch after the user has scrolled.
+        if (_questionsScrollViewer.Offset.Y <= 0)
+        {
+            return;
+        }
+
         var viewportHeight = Math.Max(_questionsScrollViewer.Viewport.Height, 1);
-        if (_questionsScrollViewer.Offset.Y + _questionsScrollViewer.Viewport.Height
-            >= _questionsScrollViewer.Extent.Height - viewportHeight)
+        var distanceToBottom = _questionsScrollViewer.Extent.Height
+            - (_questionsScrollViewer.Offset.Y + _questionsScrollViewer.Viewport.Height);
+        if (distanceToBottom <= viewportHeight)
         {
             _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize * 2);
         }
