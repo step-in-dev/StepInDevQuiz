@@ -9,6 +9,35 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class QuestionEditorViewModelTests
 {
     [Test]
+    public void TypeOptions_IsSharedAcrossQuestions()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        var first = QuestionEditorViewModel.CreateNew(host.Editor);
+        var second = QuestionEditorViewModel.CreateNew(host.Editor);
+
+        Assert.That(first.TypeOptions, Is.SameAs(second.TypeOptions));
+        Assert.That(first.TypeOptions, Has.Count.EqualTo(5));
+    }
+
+    [Test]
+    public void ChoicesSectionHeader_AndAddChoiceTooltip_FollowType()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+
+        Assert.That(question.ChoicesSectionHeader, Is.EqualTo("Варианты"));
+        Assert.That(question.AddChoiceTooltip, Is.EqualTo("Добавить вариант"));
+
+        question.Type = QuestionType.Order;
+        Assert.That(question.ChoicesSectionHeader, Is.EqualTo("Шаги"));
+        Assert.That(question.AddChoiceTooltip, Is.EqualTo("Добавить шаг"));
+
+        question.Type = QuestionType.Matching;
+        Assert.That(question.ChoicesSectionHeader, Is.EqualTo("Пары"));
+        Assert.That(question.AddChoiceTooltip, Is.EqualTo("Добавить пару"));
+    }
+
+    [Test]
     public void CreateNew_StartsAsSingleChoiceWithTwoChoices()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());

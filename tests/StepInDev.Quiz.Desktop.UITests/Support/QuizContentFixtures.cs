@@ -78,4 +78,70 @@ internal static class QuizContentFixtures
                 new ChoiceContent(Guid.NewGuid(), "B", false),
             ]);
     }
+
+    public static QuizContent OrderQuiz(
+        string title = "Order quiz",
+        string prompt = "Расставьте шаги по порядку")
+    {
+        var steps = Enumerable.Range(0, QuizLimits.MinOrderSteps)
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"Шаг {i + 1}", false))
+            .ToArray();
+
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            [new QuestionContent(Guid.NewGuid(), prompt, QuestionType.Order, string.Empty, steps)]);
+    }
+
+    public static QuizContent MatchingQuiz(
+        string title = "Matching quiz",
+        string prompt = "Соотнесите пары")
+    {
+        var pairs = Enumerable.Range(0, QuizLimits.MinMatchingPairs)
+            .Select(i => new ChoiceContent(Guid.NewGuid(), $"Термин {i + 1}", false, $"Значение {i + 1}"))
+            .ToArray();
+
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            [new QuestionContent(Guid.NewGuid(), prompt, QuestionType.Matching, string.Empty, pairs)]);
+    }
+
+    public static QuizContent OpenTextQuiz(
+        string title = "Open text quiz",
+        string prompt = "Столица Франции?",
+        string acceptedAnswer = "Париж")
+    {
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            [new QuestionContent(Guid.NewGuid(), prompt, QuestionType.OpenText, acceptedAnswer, [])]);
+    }
+
+    public static QuizContent ManyQuestionsQuiz(
+        int count,
+        string title = "Large quiz",
+        string promptPrefix = "Question")
+    {
+        var questions = Enumerable.Range(0, count)
+            .Select(i => SingleChoiceQuestion($"{promptPrefix} {i + 1}"))
+            .ToArray();
+
+        return new QuizContent(
+            Guid.NewGuid(),
+            title,
+            "AAAA2B",
+            CreatedAt,
+            CreatedAt,
+            questions);
+    }
 }

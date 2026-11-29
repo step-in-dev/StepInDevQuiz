@@ -40,6 +40,54 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_ReadyMultipleChoiceQuiz()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.MultipleChoiceQuiz(
+                title: "Несколько вариантов",
+                prompt: "Выберите все верные утверждения"));
+        var window = ShowEditor(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-multiple-choice"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_ReadyOrderQuiz()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.OrderQuiz(
+                title: "По порядку",
+                prompt: "Расставьте шаги алгоритма"));
+        var window = ShowEditor(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-order"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_ReadyMatchingQuiz()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.MatchingQuiz(
+                title: "Соответствие",
+                prompt: "Соотнесите термин и определение"));
+        var window = ShowEditor(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-matching"));
+    }
+
+    [AvaloniaTest]
+    public void Editor_ReadyOpenTextQuiz()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.OpenTextQuiz(
+                title: "Открытый вопрос",
+                prompt: "Столица Франции?"));
+        var window = ShowEditor(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-open-text"));
+    }
+
+    [AvaloniaTest]
     public void Shell_SaveStatusOnServerToolbar()
     {
         using var host = new EditorTestHost(

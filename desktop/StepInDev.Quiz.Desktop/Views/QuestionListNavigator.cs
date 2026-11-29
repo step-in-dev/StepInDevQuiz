@@ -13,21 +13,37 @@ internal sealed class QuestionListNavigator
 {
     private readonly ItemsControl _questionsList;
     private readonly Func<object?> _getDataContext;
+    private readonly IncrementalQuestionList _incrementalQuestions;
 
-    public QuestionListNavigator(ItemsControl questionsList, Func<object?> getDataContext)
+    public QuestionListNavigator(
+        ItemsControl questionsList,
+        Func<object?> getDataContext,
+        IncrementalQuestionList incrementalQuestions)
     {
         _questionsList = questionsList;
         _getDataContext = getDataContext;
+        _incrementalQuestions = incrementalQuestions;
     }
 
     public void OnQuestionAdded()
     {
+        _incrementalQuestions.FlushAll();
+        _questionsList.UpdateLayout();
         // Loaded priority: questions tab may have just become visible again after add/paste from Results.
         Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: true), DispatcherPriority.Loaded);
     }
 
     public void RevealAfterLayout(QuestionEditorViewModel question)
     {
+        if (_getDataContext() is QuizEditorViewModel editor)
+        {
+            var index = editor.Questions.IndexOf(question);
+            if (index >= 0)
+            {
+                _incrementalQuestions.FlushTo(index + 1);
+            }
+        }
+
         // Settle before the first paint — a Loaded post would run after the reordered list
         // is already laid out and painted at the old scroll offset.
         _questionsList.UpdateLayout();
@@ -42,7 +58,7 @@ internal sealed class QuestionListNavigator
             return;
         }
 
-        var container = TryScrollToContainer(index);
+        var container = TryGetContainer(index);
         if (container is null)
         {
             // Container may not exist until after the first layout pass when switching tabs.
@@ -85,7 +101,7 @@ internal sealed class QuestionListNavigator
             return;
         }
 
-        var container = TryScrollToContainer(index);
+        var container = TryGetContainer(index);
         if (container is null)
         {
             return;
@@ -129,7 +145,7 @@ internal sealed class QuestionListNavigator
         return true;
     }
 
-    private Control? TryScrollToContainer(int index)
+    private Control? TryGetContainer(int index)
     {
         var container = _questionsList.ContainerFromIndex(index);
         if (container is not null)
@@ -137,9 +153,7 @@ internal sealed class QuestionListNavigator
             return container;
         }
 
-        // Materialize only when needed — unconditional ScrollIntoView after Move can overshoot
-        // using index × averageHeight while realized positions are unstable.
-        _questionsList.ScrollIntoView(index);
+        _questionsList.UpdateLayout();
         return _questionsList.ContainerFromIndex(index);
     }
 }

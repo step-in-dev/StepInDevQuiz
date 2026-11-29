@@ -100,8 +100,9 @@
                            Opacity="0.7"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Center" />
-                <ContentControl Content="{Binding SelectedEditor}"
-                                IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Panel IsVisible="{Binding SelectedEditor, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <views:QuizEditorView DataContext="{Binding SelectedEditor}" />
+                </Panel>
             </Panel>
         </Grid>
     </DockPanel>

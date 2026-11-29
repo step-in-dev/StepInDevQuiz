@@ -1,14 +1,17 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizEditorView : UserControl
 {
+    private readonly IncrementalQuestionList _incrementalQuestions = new();
     private readonly ChoiceReorderInteraction _choiceReorder = new();
     private readonly PromptClipboardPaste _promptPaste = new();
     private readonly QuestionImageDragHighlight _imageDrag = new();
@@ -16,14 +19,18 @@ public partial class QuizEditorView : UserControl
     private readonly QuestionListNavigator _navigator;
 
     private QuizEditorViewModel? _subscribedEditor;
+    private ScrollViewer? _questionsScrollViewer;
 
     public QuizEditorView()
     {
         InitializeComponent();
+        QuestionsList.ItemsSource = _incrementalQuestions.Items;
         _removal = new QuestionRemovalAnimator(
             requestFocus: () => Focus(),
             getDataContext: () => DataContext);
-        _navigator = new QuestionListNavigator(QuestionsList, () => DataContext);
+        _navigator = new QuestionListNavigator(QuestionsList, () => DataContext, _incrementalQuestions);
+        QuestionsList.AttachedToVisualTree += OnQuestionsListAttached;
+        QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
     }
 
@@ -135,7 +142,12 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor = null;
         }
 
-        if (DataContext is QuizEditorViewModel editor)
+        var editor = DataContext as QuizEditorViewModel;
+        _incrementalQuestions.Attach(editor?.Questions);
+        HookQuestionsScrollViewer();
+        ResetQuestionsScroll();
+
+        if (editor is not null)
         {
             _subscribedEditor = editor;
             editor.QuestionAdded += OnQuestionAdded;
@@ -143,6 +155,67 @@ public partial class QuizEditorView : UserControl
             editor.QuestionRestored += OnQuestionRestored;
             editor.PropertyChanged += OnEditorPropertyChanged;
             editor.Questions.CollectionChanged += OnQuestionsCollectionChanged;
+        }
+    }
+
+    private void OnQuestionsListAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        HookQuestionsScrollViewer();
+        _incrementalQuestions.Resume();
+    }
+
+    private void OnQuestionsListDetached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        UnhookQuestionsScrollViewer();
+        _incrementalQuestions.Suspend();
+    }
+
+    private void HookQuestionsScrollViewer()
+    {
+        var scrollViewer = QuestionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        if (ReferenceEquals(scrollViewer, _questionsScrollViewer))
+        {
+            return;
+        }
+
+        UnhookQuestionsScrollViewer();
+        _questionsScrollViewer = scrollViewer;
+        if (_questionsScrollViewer is not null)
+        {
+            _questionsScrollViewer.ScrollChanged += OnQuestionsScrollChanged;
+        }
+    }
+
+    private void UnhookQuestionsScrollViewer()
+    {
+        if (_questionsScrollViewer is not null)
+        {
+            _questionsScrollViewer.ScrollChanged -= OnQuestionsScrollChanged;
+            _questionsScrollViewer = null;
+        }
+    }
+
+    private void ResetQuestionsScroll()
+    {
+        HookQuestionsScrollViewer();
+        if (_questionsScrollViewer is not null)
+        {
+            _questionsScrollViewer.Offset = default;
+        }
+    }
+
+    private void OnQuestionsScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (_questionsScrollViewer is null || _incrementalQuestions.IsFullyLoaded)
+        {
+            return;
+        }
+
+        var viewportHeight = Math.Max(_questionsScrollViewer.Viewport.Height, 1);
+        if (_questionsScrollViewer.Offset.Y + _questionsScrollViewer.Viewport.Height
+            >= _questionsScrollViewer.Extent.Height - viewportHeight)
+        {
+            _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize * 2);
         }
     }
 

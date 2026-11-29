@@ -111,7 +111,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasReadinessIssues));
     }
 
-    public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } =
+    private static readonly QuestionTypeOption[] SharedTypeOptions =
     [
         new(QuestionType.SingleChoice, "Один вариант"),
         new(QuestionType.MultipleChoice, "Несколько вариантов"),
@@ -119,6 +119,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         new(QuestionType.Matching, "Соответствие"),
         new(QuestionType.OpenText, "Открытый вопрос")
     ];
+
+    public IReadOnlyList<QuestionTypeOption> TypeOptions { get; } = SharedTypeOptions;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImage))]
@@ -155,6 +157,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasChoices))]
     [NotifyPropertyChangedFor(nameof(CanAddMatchingPair))]
     [NotifyPropertyChangedFor(nameof(CanAddChoice))]
+    [NotifyPropertyChangedFor(nameof(ChoicesSectionHeader))]
+    [NotifyPropertyChangedFor(nameof(AddChoiceTooltip))]
     public partial QuestionType Type { get; set; }
 
     public QuestionTypeOption SelectedTypeOption
@@ -191,6 +195,20 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public bool CanAddChoice =>
         HasChoices
         && Choices.Count < (IsMatching ? QuizLimits.MaxMatchingPairs : QuizLimits.MaxChoicesPerQuestion);
+
+    public string ChoicesSectionHeader => Type switch
+    {
+        QuestionType.Order => "Шаги",
+        QuestionType.Matching => "Пары",
+        _ => "Варианты",
+    };
+
+    public string AddChoiceTooltip => Type switch
+    {
+        QuestionType.Order => "Добавить шаг",
+        QuestionType.Matching => "Добавить пару",
+        _ => "Добавить вариант",
+    };
 
     public ObservableCollection<ChoiceEditorViewModel> Choices { get; } = [];
 
