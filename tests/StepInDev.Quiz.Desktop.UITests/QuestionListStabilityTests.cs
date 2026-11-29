@@ -93,72 +93,6 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
-    public void IncrementalList_ClearThenAdd_FullyLoaded_StillCapsAtInitialBatch()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
-        var list = new IncrementalQuestionList();
-        list.Attach(host.Editor.Questions);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(12));
-
-        RebuildQuestionsFromSnapshot(host);
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-        Assert.That(list.IsFullyLoaded, Is.False);
-        AssertPrefix(list, host.Editor.Questions);
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(12));
-        Assert.That(list.IsFullyLoaded, Is.True);
-        AssertPrefix(list, host.Editor.Questions);
-    }
-
-    [AvaloniaTest]
-    public void IncrementalList_ClearThenAdd_PartialPrefix_KeepsFloorThenBackgroundCompletes()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var list = new IncrementalQuestionList();
-        list.Attach(host.Editor.Questions);
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-
-        RebuildQuestionsFromSnapshot(host);
-
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-        Assert.That(list.IsFullyLoaded, Is.False);
-        AssertPrefix(list, host.Editor.Questions);
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(25));
-        Assert.That(list.IsFullyLoaded, Is.True);
-        AssertPrefix(list, host.Editor.Questions);
-    }
-
-    [AvaloniaTest]
-    public void IncrementalList_FlushToDuringReplace_ClearsFloorSoLaterReplaceStaysCapped()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var list = new IncrementalQuestionList();
-        list.Attach(host.Editor.Questions);
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-
-        RebuildQuestionsFromSnapshot(host);
-        list.FlushTo(9);
-        Assert.That(list.Items, Has.Count.EqualTo(9));
-        AssertPrefix(list, host.Editor.Questions);
-
-        RebuildQuestionsFromSnapshot(host);
-        Assert.That(
-            list.Items,
-            Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize),
-            "A later replace must not stay on a sticky floor and rebuild the whole quiz");
-        Assert.That(list.IsFullyLoaded, Is.False);
-        AssertPrefix(list, host.Editor.Questions);
-
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(25));
-        AssertPrefix(list, host.Editor.Questions);
-    }
-
-    [AvaloniaTest]
     public void IncrementalList_Suspend_StopsBackgroundLoad_ResumeCompletes()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
@@ -199,43 +133,6 @@ public sealed class QuestionListStabilityTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
         Assert.That(window.IsVisible, Is.True);
-    }
-
-    [AvaloniaTest]
-    public void LateImagePreview_AboveViewport_DoesNotShiftVisibleCard()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
-        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
-        Dispatcher.UIThread.RunJobs();
-
-        var pending = host.Editor.Questions[0];
-        pending.ImageId = "pending-preview";
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(pending.HasImage, Is.True);
-        Assert.That(pending.ImagePreview, Is.Null);
-        questionsList.UpdateLayout();
-
-        var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
-        Assert.That(maxY, Is.GreaterThan(50));
-        scrollViewer.Offset = new Vector(0, maxY);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(scrollViewer.Offset.Y, Is.GreaterThan(0));
-
-        var visibleIndex = 6;
-        var yBefore = QuestionListHelpers.FindQuestionCard(questionsList, visibleIndex)
-            .TranslatePoint(new Point(0, 0), scrollViewer);
-        Assert.That(yBefore, Is.Not.Null);
-
-        using var preview = new WriteableBitmap(
-            new PixelSize(96, 64),
-            new Vector(96, 96));
-        pending.ImagePreview = preview;
-        Dispatcher.UIThread.RunJobs();
-
-        var yAfter = QuestionListHelpers.FindQuestionCard(questionsList, visibleIndex)
-            .TranslatePoint(new Point(0, 0), scrollViewer);
-        Assert.That(yAfter, Is.Not.Null);
-        Assert.That(yAfter!.Value.Y, Is.EqualTo(yBefore!.Value.Y).Within(8));
     }
 
     [AvaloniaTest]
@@ -418,27 +315,20 @@ public sealed class QuestionListStabilityTests
 
         host.Editor.UndoCommand.Execute(null);
 
-        Assert.That(
-            questionsList.ItemCount,
-            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
-            "Undo must not rebuild every card on the calling stack");
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "In-place undo must not tear down realized cards");
         Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Question 11"));
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
-        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
-        var promptAfterUndo = FindPromptBox(questionsList, index: 0);
-        Assert.That(FocusedElement(promptAfterUndo), Is.SameAs(promptAfterUndo));
-        Assert.That(promptAfterUndo.CaretIndex, Is.EqualTo(3));
+        Assert.That(scrollViewer.Offset, Is.EqualTo(offsetBefore));
+        Assert.That(FindPromptBox(questionsList, index: 0), Is.SameAs(prompt));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+        Assert.That(prompt.CaretIndex, Is.EqualTo(3));
 
         host.Editor.RedoCommand.Execute(null);
-        Assert.That(
-            questionsList.ItemCount,
-            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
-            "Redo must not rebuild every card on the calling stack");
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "In-place redo must not tear down realized cards");
         Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Отредактированный текст"));
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
-        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
+        Assert.That(scrollViewer.Offset, Is.EqualTo(offsetBefore));
+        Assert.That(FindPromptBox(questionsList, index: 0), Is.SameAs(prompt));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+        Assert.That(prompt.CaretIndex, Is.EqualTo(3));
     }
 
     [AvaloniaTest]
@@ -465,17 +355,13 @@ public sealed class QuestionListStabilityTests
         host.Editor.FlushPendingHistoryCheckpoint();
 
         host.Editor.UndoCommand.Execute(null);
-        Assert.That(
-            questionsList.ItemCount,
-            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
-            "Undo must not rebuild every card on the calling stack");
 
-        Dispatcher.UIThread.RunJobs();
+        Assert.That(questionsList.ItemCount, Is.EqualTo(25), "In-place undo must not tear down realized cards");
         Assert.That(host.Editor.Questions[10].Prompt, Is.EqualTo("Question 11"));
-        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(0).Within(8));
-        var promptAfterUndo = FindPromptBox(questionsList, index: 12);
-        Assert.That(FocusedElement(promptAfterUndo), Is.SameAs(promptAfterUndo));
-        Assert.That(promptAfterUndo.CaretIndex, Is.EqualTo(3));
+        Assert.That(scrollViewer.Offset, Is.EqualTo(offsetBefore));
+        Assert.That(FindPromptBox(questionsList, index: 12), Is.SameAs(prompt));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+        Assert.That(prompt.CaretIndex, Is.EqualTo(3));
     }
 
     [AvaloniaTest]
@@ -506,15 +392,57 @@ public sealed class QuestionListStabilityTests
         host.Editor.FlushPendingHistoryCheckpoint();
 
         host.Editor.UndoCommand.Execute(null);
-        Assert.That(
-            questionsList.ItemCount,
-            Is.EqualTo(IncrementalQuestionList.InitialBatchSize),
-            "In-place undo must not rebuild every card on the calling stack");
-        Assert.That(questionsList.ItemCount, Is.LessThan(realizedAfterRestore));
-        Dispatcher.UIThread.RunJobs();
+        Assert.That(questionsList.ItemCount, Is.EqualTo(realizedAfterRestore), "In-place undo must not tear down realized cards");
         Assert.That(host.Editor.Questions[restoredIndex].Prompt, Is.EqualTo("Question 9"));
-        Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetAfterPin.Y).Within(8));
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
+        Assert.That(scrollViewer.Offset, Is.EqualTo(offsetAfterPin));
+    }
+
+    [AvaloniaTest]
+    public void UndoInPlaceEdit_SameImageId_KeepsImagePreviewInstance()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var (_, _, _, _) = ShowEditor(host);
+        var question = host.Editor.Questions[0];
+        var imageId = new string('d', 64);
+        question.ImageId = imageId;
+        var preview = new WriteableBitmap(new PixelSize(8, 8), new Vector(96, 96));
+        question.ImagePreview = preview;
+        host.Editor.FlushPendingHistoryCheckpoint();
+        question.Prompt = "Отредактированный текст";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions[0], Is.SameAs(question));
+        Assert.That(question.ImageId, Is.EqualTo(imageId));
+        Assert.That(question.ImagePreview, Is.SameAs(preview));
+        Assert.That(question.Prompt, Is.EqualTo("Pick one"));
+    }
+
+    [AvaloniaTest]
+    public void UndoInPlaceEdit_OnChoiceTextBox_KeepsFocusAndCaret()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var (_, questionsList, scrollViewer, _) = ShowEditor(host);
+
+        var choiceBox = FindChoiceTextBox(questionsList, questionIndex: 0, choiceIndex: 0);
+        choiceBox.Focus();
+        choiceBox.CaretIndex = 1;
+        Assert.That(FocusedElement(choiceBox), Is.SameAs(choiceBox));
+        var offsetBefore = scrollViewer.Offset;
+
+        host.Editor.FlushPendingHistoryCheckpoint();
+        host.Editor.Questions[0].Choices[0].Text = "Изменено";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions[0].Choices[0].Text, Is.EqualTo("A"));
+        Assert.That(questionsList.ItemCount, Is.EqualTo(1));
+        Assert.That(FindChoiceTextBox(questionsList, questionIndex: 0, choiceIndex: 0), Is.SameAs(choiceBox));
+        Assert.That(FocusedElement(choiceBox), Is.SameAs(choiceBox));
+        Assert.That(choiceBox.CaretIndex, Is.EqualTo(1));
+        Assert.That(scrollViewer.Offset, Is.EqualTo(offsetBefore));
     }
 
     [AvaloniaTest]
@@ -620,16 +548,6 @@ public sealed class QuestionListStabilityTests
             .OfType<TextBox>()
             .FirstOrDefault(box => box.Name != "PromptBox" && box.PlaceholderText == "Верный ответ");
 
-    private static void RebuildQuestionsFromSnapshot(EditorTestHost host)
-    {
-        var replacement = host.Editor.ToContent();
-        host.Editor.Questions.Clear();
-        foreach (var question in replacement.Questions)
-        {
-            host.Editor.Questions.Add(QuestionEditorViewModel.FromContent(host.Editor, question));
-        }
-    }
-
     private static void AssertPrefix(
         IncrementalQuestionList list,
         ObservableCollection<QuestionEditorViewModel> source)
@@ -683,6 +601,17 @@ public sealed class QuestionListStabilityTests
             .FirstOrDefault(box => box.Name == "PromptBox");
         Assert.That(prompt, Is.Not.Null, $"PromptBox should be present on question {index}");
         return prompt!;
+    }
+
+    private static TextBox FindChoiceTextBox(ItemsControl questionsList, int questionIndex, int choiceIndex)
+    {
+        var slots = QuestionListHelpers.FindChoiceSlots(questionsList, questionIndex);
+        Assert.That(slots, Has.Count.GreaterThan(choiceIndex), "Choice slot should be present");
+        var box = slots[choiceIndex].GetVisualDescendants()
+            .OfType<TextBox>()
+            .FirstOrDefault(textBox => textBox.PlaceholderText == "Текст варианта");
+        Assert.That(box, Is.Not.Null, $"Choice TextBox should be present at index {choiceIndex}");
+        return box!;
     }
 
     private static object? FocusedElement(Visual visual) =>

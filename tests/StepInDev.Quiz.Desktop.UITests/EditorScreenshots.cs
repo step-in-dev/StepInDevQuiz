@@ -904,6 +904,23 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Editor_QuestionWithTallImage()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Высокое изображение", prompt: "Что изображено на рисунке?"));
+        var window = ShowEditor(host);
+        var question = host.Editor.Questions[0];
+
+        using var preview = CreateSolidPreviewBitmap(320, 400);
+        question.SetImageFromBitmapAsync(preview).GetAwaiter().GetResult();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(question.HasImage, Is.True);
+        Assert.That(question.ImagePreview, Is.Not.Null);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-tall-image"));
+    }
+
+    [AvaloniaTest]
     public void Editor_PromptTextSelection()
     {
         const string prompt = "Выделите часть этого текста — выделение должно быть светлым";

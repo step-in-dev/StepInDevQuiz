@@ -14,7 +14,7 @@ public sealed record QuestionTypeOption(QuestionType Type, string Label);
 public partial class QuestionEditorViewModel : ViewModelBase
 {
     private bool _attached;
-    private bool _isConstructing;
+    private bool _suppressSideEffects;
     private int _committedPoints;
     private int _imagePreviewGeneration;
 
@@ -28,7 +28,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         int points = QuizLimits.DefaultQuestionPoints,
         string? imageId = null)
     {
-        _isConstructing = true;
+        _suppressSideEffects = true;
         Editor = editor;
         Id = id;
         GroupName = id.ToString("N");
@@ -39,7 +39,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
         AddChoices(choices);
         AcceptedAnswer = acceptedAnswer;
         ImageId = imageId;
-        _isConstructing = false;
+        _suppressSideEffects = false;
 
         foreach (var choice in Choices)
         {
@@ -125,7 +125,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImage))]
     [NotifyPropertyChangedFor(nameof(ImageToolbarTooltip))]
-    [NotifyPropertyChangedFor(nameof(ImagePreviewSlotMinHeight))]
     [NotifyCanExecuteChangedFor(nameof(RemoveImageCommand))]
     public partial string? ImageId { get; set; }
 
@@ -133,15 +132,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public partial Bitmap? ImagePreview { get; set; }
 
     public bool HasImage => !string.IsNullOrWhiteSpace(ImageId);
-
-    public const double ImagePreviewMaxHeight = 220;
-
-    /// <summary>
-    /// Keeps the image slot at <see cref="ImagePreviewMaxHeight"/> for the whole time the
-    /// question has an image, so a late or shorter preview cannot move cards below it.
-    /// </summary>
-    public double ImagePreviewSlotMinHeight =>
-        HasImage ? ImagePreviewMaxHeight : 0;
 
     public string ImageToolbarTooltip =>
         HasImage ? "Заменить изображение" : "Добавить изображение";
@@ -161,7 +151,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsMultipleChoice))]
     [NotifyPropertyChangedFor(nameof(IsOrder))]
     [NotifyPropertyChangedFor(nameof(IsMatching))]
-    [NotifyPropertyChangedFor(nameof(TextColumnSpan))]
     [NotifyPropertyChangedFor(nameof(IsOpenText))]
     [NotifyPropertyChangedFor(nameof(IsChoiceQuestion))]
     [NotifyPropertyChangedFor(nameof(HasChoices))]
@@ -190,8 +179,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public bool IsOrder => Type == QuestionType.Order;
 
     public bool IsMatching => Type == QuestionType.Matching;
-
-    public int TextColumnSpan => IsMatching ? 1 : 2;
 
     public bool IsOpenText => Type == QuestionType.OpenText;
 
@@ -261,6 +248,67 @@ public partial class QuestionEditorViewModel : ViewModelBase
             ImageId);
     }
 
+    internal void ApplyContent(QuestionContent content)
+    {
+        _suppressSideEffects = true;
+        try
+        {
+            if (!string.Equals(Prompt, content.Prompt, StringComparison.Ordinal))
+            {
+                Prompt = content.Prompt;
+            }
+
+            if (!string.Equals(AcceptedAnswer, content.AcceptedAnswer, StringComparison.Ordinal))
+            {
+                AcceptedAnswer = content.AcceptedAnswer;
+            }
+
+            var points = QuizLimits.NormalizeQuestionPoints(content.Points);
+            _committedPoints = points;
+            if (Points != points)
+            {
+                Points = points;
+            }
+
+            var typeChanged = Type != content.Type;
+            if (typeChanged)
+            {
+                Type = content.Type;
+            }
+
+            if (!string.Equals(ImageId, content.ImageId, StringComparison.Ordinal))
+            {
+                ImageId = content.ImageId;
+                if (string.IsNullOrWhiteSpace(content.ImageId))
+                {
+                    Interlocked.Increment(ref _imagePreviewGeneration);
+                    ImagePreview = null;
+                }
+                else
+                {
+                    _ = LoadImagePreviewAsync(content.ImageId);
+                }
+            }
+
+            ReconcileChoices(content.Choices);
+            ApplyChoiceContents(content.Choices);
+
+            if (typeChanged)
+            {
+                foreach (var choice in Choices)
+                {
+                    choice.NotifyRadioGroupNameChanged();
+                }
+            }
+        }
+        finally
+        {
+            _suppressSideEffects = false;
+        }
+
+        NotifyChoiceAddabilityChanged();
+    }
+
     partial void OnPromptChanged(string value) => Editor.NotifyEdited();
 
     partial void OnAcceptedAnswerChanged(string value) => Editor.NotifyEdited();
@@ -268,7 +316,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     partial void OnImageIdChanged(string? value)
     {
         OnPropertyChanged(nameof(HasImage));
-        if (_isConstructing)
+        if (_suppressSideEffects)
         {
             return;
         }
@@ -387,7 +435,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnPointsChanged(decimal? value)
     {
-        if (_isConstructing)
+        if (_suppressSideEffects)
         {
             return;
         }
@@ -490,7 +538,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnTypeChanged(QuestionType value)
     {
-        if (_isConstructing)
+        if (_suppressSideEffects)
         {
             return;
         }
@@ -584,6 +632,67 @@ public partial class QuestionEditorViewModel : ViewModelBase
         {
             Choices.Add(ChoiceEditorViewModel.FromContent(this, choice));
         }
+    }
+
+    private void ReconcileChoices(IReadOnlyList<ChoiceContent> targets)
+    {
+        var keepIds = targets.Select(choice => choice.Id).ToHashSet();
+        for (var i = Choices.Count - 1; i >= 0; i--)
+        {
+            if (!keepIds.Contains(Choices[i].Id))
+            {
+                Choices.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var target = targets[i];
+            var existingIndex = IndexOfChoice(target.Id);
+            if (existingIndex >= 0)
+            {
+                if (existingIndex != i)
+                {
+                    Choices.Move(existingIndex, i);
+                }
+            }
+            else
+            {
+                Choices.Insert(i, ChoiceEditorViewModel.FromContent(this, target));
+            }
+        }
+    }
+
+    private void ApplyChoiceContents(IReadOnlyList<ChoiceContent> targets)
+    {
+        if (Type == QuestionType.SingleChoice)
+        {
+            foreach (var choice in Choices)
+            {
+                if (choice.IsCorrect)
+                {
+                    choice.ApplyContent(choice.ToContent() with { IsCorrect = false });
+                }
+            }
+        }
+
+        for (var i = 0; i < targets.Count; i++)
+        {
+            Choices[i].ApplyContent(targets[i]);
+        }
+    }
+
+    private int IndexOfChoice(Guid id)
+    {
+        for (var i = 0; i < Choices.Count; i++)
+        {
+            if (Choices[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private void EnsureOrderStepCount()

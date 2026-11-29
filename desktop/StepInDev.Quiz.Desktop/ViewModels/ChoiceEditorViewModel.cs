@@ -6,6 +6,8 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class ChoiceEditorViewModel : ViewModelBase
 {
+    private bool _suppressEditNotifications;
+
     private ChoiceEditorViewModel(
         QuestionEditorViewModel question,
         Guid id,
@@ -55,6 +57,32 @@ public partial class ChoiceEditorViewModel : ViewModelBase
         return new ChoiceContent(Id, Text ?? string.Empty, IsCorrect, Match ?? string.Empty);
     }
 
+    internal void ApplyContent(ChoiceContent content)
+    {
+        _suppressEditNotifications = true;
+        try
+        {
+            if (!string.Equals(Text, content.Text, StringComparison.Ordinal))
+            {
+                Text = content.Text;
+            }
+
+            if (!string.Equals(Match, content.Match, StringComparison.Ordinal))
+            {
+                Match = content.Match;
+            }
+
+            if (IsCorrect != content.IsCorrect)
+            {
+                IsCorrect = content.IsCorrect;
+            }
+        }
+        finally
+        {
+            _suppressEditNotifications = false;
+        }
+    }
+
     internal void NotifyRadioGroupNameChanged()
     {
         OnPropertyChanged(nameof(RadioGroupName));
@@ -62,15 +90,30 @@ public partial class ChoiceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsMarkedCorrect));
     }
 
-    partial void OnTextChanged(string value) => Question.Editor.NotifyEdited();
+    partial void OnTextChanged(string value) => NotifyEditedIfActive();
 
-    partial void OnMatchChanged(string value) => Question.Editor.NotifyEdited();
+    partial void OnMatchChanged(string value) => NotifyEditedIfActive();
 
     partial void OnIsCorrectChanged(bool value)
     {
+        if (_suppressEditNotifications)
+        {
+            return;
+        }
+
         if (value && Question.Type == QuestionType.SingleChoice)
         {
             Question.SelectCorrect(this);
+        }
+
+        Question.Editor.NotifyEdited();
+    }
+
+    private void NotifyEditedIfActive()
+    {
+        if (_suppressEditNotifications)
+        {
+            return;
         }
 
         Question.Editor.NotifyEdited();

@@ -598,6 +598,7 @@ public sealed class QuizEditorViewModelTests
             QuizContentFixtures.CreatedAt,
             [firstContent, secondContent]);
         using var host = new EditorTestHost(content);
+        var first = host.Editor.Questions[0];
         QuestionEditorViewModel? restored = null;
         host.Editor.QuestionRestored += (_, question) => restored = question;
 
@@ -606,6 +607,7 @@ public sealed class QuizEditorViewModelTests
         host.Editor.UndoCommand.Execute(null);
 
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
+        Assert.That(host.Editor.Questions[0], Is.SameAs(first));
         var restoredQuestion = host.Editor.Questions.Single(q => q.Id == secondContent.Id);
         Assert.That(restored, Is.SameAs(restoredQuestion));
         Assert.That(restoredQuestion.IsJustMoved, Is.True);
@@ -619,7 +621,10 @@ public sealed class QuizEditorViewModelTests
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Original"));
         var restoredCount = 0;
+        var historyApplied = 0;
+        var originalQuestion = host.Editor.Questions[0];
         host.Editor.QuestionRestored += (_, _) => restoredCount++;
+        host.Editor.HistoryApplied += (_, _) => historyApplied++;
 
         host.Editor.Title = "Changed";
         host.Editor.FlushPendingHistoryCheckpoint();
@@ -627,6 +632,8 @@ public sealed class QuizEditorViewModelTests
 
         Assert.That(host.Editor.Title, Is.EqualTo("Original"));
         Assert.That(restoredCount, Is.EqualTo(0));
+        Assert.That(historyApplied, Is.EqualTo(1));
+        Assert.That(host.Editor.Questions[0], Is.SameAs(originalQuestion));
         Assert.That(host.Editor.Questions.All(q => !q.IsJustMoved), Is.True);
     }
 

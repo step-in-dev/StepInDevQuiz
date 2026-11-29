@@ -870,14 +870,12 @@
                                              KeyDown="OnQuestionFieldKeyDown"
                                              PastingFromClipboard="OnPromptPastingFromClipboard" />
                                     <Panel IsVisible="{Binding HasImage}"
-                                           MinHeight="{Binding ImagePreviewSlotMinHeight}"
                                            HorizontalAlignment="Left">
                                         <Image Source="{Binding ImagePreview}"
-                                               MaxHeight="{x:Static vm:QuestionEditorViewModel.ImagePreviewMaxHeight}"
+                                               MaxHeight="220"
                                                Stretch="Uniform"
                                                StretchDirection="DownOnly"
-                                               HorizontalAlignment="Left"
-                                               VerticalAlignment="Top" />
+                                               HorizontalAlignment="Left" />
                                         <Button ToolTip.Tip="Удалить изображение"
                                                 Classes="icon"
                                                 HorizontalAlignment="Right"

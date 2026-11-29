@@ -211,6 +211,8 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public event EventHandler<QuestionEditorViewModel>? QuestionRestored;
 
+    public event EventHandler? HistoryApplied;
+
     partial void OnTitleChanged(string value)
     {
         TitleChanged?.Invoke(this, EventArgs.Empty);
@@ -478,6 +480,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         var previousIds = Questions.Select(q => q.Id).ToHashSet();
         ApplyContent(content);
+        HistoryApplied?.Invoke(this, EventArgs.Empty);
         var restored = Questions.FirstOrDefault(q => !previousIds.Contains(q.Id));
         if (restored is not null)
         {
@@ -491,15 +494,14 @@ public partial class QuizEditorViewModel : ViewModelBase
         _suppressEditNotifications = true;
         try
         {
-            Title = content.Title;
-            _updatedAt = content.UpdatedAt;
-            // Taking settings stay as edited; they are outside undo/redo.
-            Questions.Clear();
-            foreach (var question in content.Questions)
+            if (!string.Equals(Title, content.Title, StringComparison.Ordinal))
             {
-                Questions.Add(QuestionEditorViewModel.FromContent(this, question));
+                Title = content.Title;
             }
 
+            _updatedAt = content.UpdatedAt;
+            // Taking settings stay as edited; they are outside undo/redo.
+            ReconcileQuestions(content.Questions);
             RefreshDisplayNumbers();
             RefreshReadiness();
         }
@@ -511,6 +513,50 @@ public partial class QuizEditorViewModel : ViewModelBase
         _editVersion++;
         IsDirty = true;
         _ = PersistDebouncedAsync();
+    }
+
+    private void ReconcileQuestions(IReadOnlyList<QuestionContent> targets)
+    {
+        var keepIds = targets.Select(question => question.Id).ToHashSet();
+        for (var i = Questions.Count - 1; i >= 0; i--)
+        {
+            if (!keepIds.Contains(Questions[i].Id))
+            {
+                Questions.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var target = targets[i];
+            var existingIndex = IndexOfQuestion(target.Id);
+            if (existingIndex >= 0)
+            {
+                if (existingIndex != i)
+                {
+                    Questions.Move(existingIndex, i);
+                }
+
+                Questions[i].ApplyContent(target);
+            }
+            else
+            {
+                Questions.Insert(i, QuestionEditorViewModel.FromContent(this, target));
+            }
+        }
+    }
+
+    private int IndexOfQuestion(Guid id)
+    {
+        for (var i = 0; i < Questions.Count; i++)
+        {
+            if (Questions[i].Id == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public bool CanAddQuestion => Questions.Count < QuizLimits.MaxQuestionsPerQuiz;

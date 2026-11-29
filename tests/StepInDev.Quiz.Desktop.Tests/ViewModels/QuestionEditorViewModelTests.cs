@@ -180,7 +180,6 @@ public sealed class QuestionEditorViewModelTests
 
         Assert.That(question.Choices, Has.Count.EqualTo(3));
         Assert.That(question.CanAddMatchingPair, Is.True);
-        Assert.That(question.TextColumnSpan, Is.EqualTo(1));
     }
 
     [Test]
@@ -345,9 +344,6 @@ public sealed class QuestionEditorViewModelTests
 
         Assert.That(question.HasImage, Is.True);
         Assert.That(question.ImagePreview, Is.Null);
-        Assert.That(
-            question.ImagePreviewSlotMinHeight,
-            Is.EqualTo(QuestionEditorViewModel.ImagePreviewMaxHeight));
         Assert.That(question.ToContent().ImageId, Is.EqualTo(imageId));
         Assert.That(QuestionClipboard.CloneWithNewIds(question.ToContent()).ImageId, Is.EqualTo(imageId));
     }
@@ -362,7 +358,6 @@ public sealed class QuestionEditorViewModelTests
         question.RemoveImageCommand.Execute(null);
 
         Assert.That(question.HasImage, Is.False);
-        Assert.That(question.ImagePreviewSlotMinHeight, Is.EqualTo(0));
         Assert.That(question.ImageId, Is.Null);
         Assert.That(question.ToContent().ImageId, Is.Null);
     }
@@ -382,6 +377,146 @@ public sealed class QuestionEditorViewModelTests
 
         host.Editor.UndoCommand.Execute(null);
 
+        Assert.That(host.Editor.Questions[0], Is.SameAs(question));
         Assert.That(host.Editor.Questions[0].ImageId, Is.EqualTo(imageId));
+    }
+
+    [Test]
+    public void UndoRedo_InPlaceEdit_PreservesQuestionAndChoiceIdentity()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var first = question.Choices[0];
+        var second = question.Choices[1];
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        question.Prompt = "Отредактированный текст";
+        first.Text = "Alpha";
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions[0], Is.SameAs(question));
+        Assert.That(question.Choices[0], Is.SameAs(first));
+        Assert.That(question.Choices[1], Is.SameAs(second));
+        Assert.That(question.Prompt, Is.EqualTo("Pick one"));
+        Assert.That(first.Text, Is.EqualTo("A"));
+
+        host.Editor.RedoCommand.Execute(null);
+
+        Assert.That(host.Editor.Questions[0], Is.SameAs(question));
+        Assert.That(question.Choices[0], Is.SameAs(first));
+        Assert.That(question.Prompt, Is.EqualTo("Отредактированный текст"));
+        Assert.That(first.Text, Is.EqualTo("Alpha"));
+    }
+
+    [Test]
+    public void ApplyContent_SameImageId_LeavesImagePreviewUntouched()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var imageId = new string('d', 64);
+        question.ImageId = imageId;
+        var previewBefore = question.ImagePreview;
+
+        question.ApplyContent(question.ToContent() with { Prompt = "Changed prompt" });
+
+        Assert.That(question.Prompt, Is.EqualTo("Changed prompt"));
+        Assert.That(question.ImageId, Is.EqualTo(imageId));
+        Assert.That(question.ImagePreview, Is.SameAs(previewBefore));
+    }
+
+    [Test]
+    public void ApplyContent_DifferentImageId_ClearsImagePreview()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        question.ImageId = new string('e', 64);
+
+        question.ApplyContent(question.ToContent() with { ImageId = null });
+
+        Assert.That(question.ImageId, Is.Null);
+        Assert.That(question.ImagePreview, Is.Null);
+        Assert.That(question.HasImage, Is.False);
+    }
+
+    [Test]
+    public void UndoRedo_QuestionTypeTransitions_RestoreChoicesAndAnswers()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var originalChoiceIds = question.Choices.Select(choice => choice.Id).ToArray();
+        var originalTexts = question.Choices.Select(choice => choice.Text).ToArray();
+        var originalCorrect = question.Choices.Select(choice => choice.IsCorrect).ToArray();
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        question.Type = QuestionType.OpenText;
+        question.AcceptedAnswer = "Париж";
+        host.Editor.FlushPendingHistoryCheckpoint();
+        Assert.That(question.Choices, Is.Empty);
+
+        question.Type = QuestionType.Matching;
+        host.Editor.FlushPendingHistoryCheckpoint();
+        Assert.That(question.Type, Is.EqualTo(QuestionType.Matching));
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MinMatchingPairs));
+
+        question.Type = QuestionType.Order;
+        host.Editor.FlushPendingHistoryCheckpoint();
+        Assert.That(question.Type, Is.EqualTo(QuestionType.Order));
+        Assert.That(question.Choices, Has.Count.GreaterThanOrEqualTo(QuizLimits.MinOrderSteps));
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(host.Editor.Questions[0], Is.SameAs(question));
+        Assert.That(question.Type, Is.EqualTo(QuestionType.Matching));
+        Assert.That(question.Choices, Has.Count.EqualTo(QuizLimits.MinMatchingPairs));
+        Assert.That(question.Choices.All(choice => !choice.IsCorrect), Is.True);
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(question.Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(question.AcceptedAnswer, Is.EqualTo("Париж"));
+        Assert.That(question.Choices, Is.Empty);
+
+        host.Editor.UndoCommand.Execute(null);
+        Assert.That(question.Type, Is.EqualTo(QuestionType.SingleChoice));
+        Assert.That(question.AcceptedAnswer, Is.Empty);
+        Assert.That(question.Choices.Select(choice => choice.Id), Is.EqualTo(originalChoiceIds));
+        Assert.That(question.Choices.Select(choice => choice.Text), Is.EqualTo(originalTexts));
+        Assert.That(question.Choices.Select(choice => choice.IsCorrect), Is.EqualTo(originalCorrect));
+
+        host.Editor.RedoCommand.Execute(null);
+        Assert.That(question.Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(question.AcceptedAnswer, Is.EqualTo("Париж"));
+        Assert.That(question.Choices, Is.Empty);
+    }
+
+    [Test]
+    public void UndoRedo_SingleChoiceCorrectSwap_LeavesExactlyOneChecked()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var question = host.Editor.Questions[0];
+        var first = question.Choices[0];
+        var second = question.Choices[1];
+        Assert.That(first.IsCorrect, Is.True);
+        host.Editor.FlushPendingHistoryCheckpoint();
+
+        second.IsCorrect = true;
+        host.Editor.FlushPendingHistoryCheckpoint();
+        Assert.That(first.IsCorrect, Is.False);
+        Assert.That(second.IsCorrect, Is.True);
+        Assert.That(question.Choices.Count(choice => choice.IsCorrect), Is.EqualTo(1));
+
+        host.Editor.UndoCommand.Execute(null);
+
+        Assert.That(question.Choices[0], Is.SameAs(first));
+        Assert.That(question.Choices[1], Is.SameAs(second));
+        Assert.That(first.IsCorrect, Is.True);
+        Assert.That(second.IsCorrect, Is.False);
+        Assert.That(question.Choices.Count(choice => choice.IsCorrect), Is.EqualTo(1));
+
+        host.Editor.RedoCommand.Execute(null);
+
+        Assert.That(first.IsCorrect, Is.False);
+        Assert.That(second.IsCorrect, Is.True);
+        Assert.That(question.Choices.Count(choice => choice.IsCorrect), Is.EqualTo(1));
     }
 }

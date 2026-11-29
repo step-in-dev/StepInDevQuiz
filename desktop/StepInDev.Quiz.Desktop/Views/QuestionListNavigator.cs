@@ -107,21 +107,10 @@ internal sealed class QuestionListNavigator
             return;
         }
 
-        // Pin, re-layout, pin again — absorbs ScrollIntoView / anchoring drift before the first paint.
-        for (var pass = 0; pass < 3; pass++)
+        var card = QuestionCardVisuals.Find(container);
+        if (card is not null && PinQuestionCardTop(card, scrollViewer))
         {
-            var card = QuestionCardVisuals.Find(container);
-            if (card is null || !PinQuestionCardTop(card, scrollViewer))
-            {
-                return;
-            }
-
             scrollViewer.UpdateLayout();
-            container = _questionsList.ContainerFromIndex(index);
-            if (container is null)
-            {
-                return;
-            }
         }
     }
 
