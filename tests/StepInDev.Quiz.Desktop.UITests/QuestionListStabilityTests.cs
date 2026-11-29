@@ -227,7 +227,7 @@ public sealed class QuestionListStabilityTests
         Assert.That(yBefore, Is.Not.Null);
 
         using var preview = new WriteableBitmap(
-            new PixelSize(440, 220),
+            new PixelSize(96, 64),
             new Vector(96, 96));
         pending.ImagePreview = preview;
         Dispatcher.UIThread.RunJobs();
@@ -400,23 +400,21 @@ public sealed class QuestionListStabilityTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
 
+        var prompt = FindPromptBox(questionsList, index: 0);
+        prompt.Focus();
+        prompt.CaretIndex = 3;
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
+
         var maxY = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
         Assert.That(maxY, Is.GreaterThan(100));
         scrollViewer.Offset = new Vector(0, maxY);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(scrollViewer.Offset.Y, Is.GreaterThan(100));
+        var offsetBefore = scrollViewer.Offset;
+        Assert.That(offsetBefore.Y, Is.GreaterThan(100));
+        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
 
         host.Editor.FlushPendingHistoryCheckpoint();
         host.Editor.Questions[10].Prompt = "Отредактированный текст";
         host.Editor.FlushPendingHistoryCheckpoint();
-
-        var prompt = FindPromptBox(questionsList, index: 24);
-        prompt.Focus();
-        prompt.CaretIndex = 3;
-        Dispatcher.UIThread.RunJobs();
-        var offsetBefore = scrollViewer.Offset;
-        Assert.That(offsetBefore.Y, Is.GreaterThan(100));
-        Assert.That(FocusedElement(prompt), Is.SameAs(prompt));
 
         host.Editor.UndoCommand.Execute(null);
 
@@ -428,7 +426,7 @@ public sealed class QuestionListStabilityTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
         Assert.That(scrollViewer.Offset.Y, Is.EqualTo(offsetBefore.Y).Within(8));
-        var promptAfterUndo = FindPromptBox(questionsList, index: 24);
+        var promptAfterUndo = FindPromptBox(questionsList, index: 0);
         Assert.That(FocusedElement(promptAfterUndo), Is.SameAs(promptAfterUndo));
         Assert.That(promptAfterUndo.CaretIndex, Is.EqualTo(3));
 

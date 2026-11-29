@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -25,6 +26,7 @@ public partial class QuizEditorView : UserControl
     private bool _restoreOffsetAfterReplace;
     private Guid? _restoreFocusQuestionId;
     private int _restoreFocusCaret;
+    private bool _suppressPromptBringIntoView;
 
     public QuizEditorView()
     {
@@ -36,6 +38,7 @@ public partial class QuizEditorView : UserControl
         _navigator = new QuestionListNavigator(QuestionsList, () => DataContext, _incrementalQuestions);
         _incrementalQuestions.ItemsAboutToReset += OnIncrementalItemsAboutToReset;
         _incrementalQuestions.ItemsReplaced += OnIncrementalItemsReplaced;
+        QuestionsList.AddHandler(RequestBringIntoViewEvent, OnQuestionsRequestBringIntoView);
         QuestionsList.AttachedToVisualTree += OnQuestionsListAttached;
         QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
@@ -191,6 +194,7 @@ public partial class QuizEditorView : UserControl
         _questionsScrollViewer = scrollViewer;
         if (_questionsScrollViewer is not null)
         {
+            _questionsScrollViewer.BringIntoViewOnFocusChange = false;
             _questionsScrollViewer.ScrollChanged += OnQuestionsScrollChanged;
         }
     }
@@ -229,19 +233,54 @@ public partial class QuizEditorView : UserControl
 
     private void OnIncrementalItemsReplaced()
     {
-        if (_restoreOffsetAfterReplace)
+        var restoreOffset = _restoreOffsetAfterReplace;
+        _restoreOffsetAfterReplace = false;
+        if (restoreOffset)
         {
-            _restoreOffsetAfterReplace = false;
             HookQuestionsScrollViewer();
             if (_questionsScrollViewer is not null)
             {
                 ExpandUntilScrollOffsetFits(_offsetBeforeReplace.Y);
                 QuestionsList.UpdateLayout();
-                _questionsScrollViewer.Offset = _offsetBeforeReplace;
             }
         }
 
+        _suppressPromptBringIntoView = true;
         RestorePromptFocusAfterReplace();
+        if (restoreOffset)
+        {
+            ApplySavedScrollOffset();
+            var offset = _offsetBeforeReplace;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    _offsetBeforeReplace = offset;
+                    ApplySavedScrollOffset();
+                    _suppressPromptBringIntoView = false;
+                },
+                DispatcherPriority.Loaded);
+        }
+        else
+        {
+            _suppressPromptBringIntoView = false;
+        }
+    }
+
+    private void ApplySavedScrollOffset()
+    {
+        HookQuestionsScrollViewer();
+        if (_questionsScrollViewer is not null)
+        {
+            _questionsScrollViewer.Offset = _offsetBeforeReplace;
+        }
+    }
+
+    private void OnQuestionsRequestBringIntoView(object? sender, RequestBringIntoViewEventArgs e)
+    {
+        if (_suppressPromptBringIntoView)
+        {
+            e.Handled = true;
+        }
     }
 
     private void ExpandUntilScrollOffsetFits(double offsetY)
@@ -299,7 +338,6 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        _restoreFocusQuestionId = null;
         var index = -1;
         for (var i = 0; i < editor.Questions.Count; i++)
         {
@@ -312,10 +350,10 @@ public partial class QuizEditorView : UserControl
 
         if (index < 0)
         {
+            _restoreFocusQuestionId = null;
             return;
         }
 
-        _incrementalQuestions.FlushTo(index + 1);
         QuestionsList.UpdateLayout();
         var container = QuestionsList.ContainerFromIndex(index);
         var prompt = container?.GetVisualDescendants()
@@ -323,9 +361,17 @@ public partial class QuizEditorView : UserControl
             .FirstOrDefault(box => box.Name == "PromptBox");
         if (prompt is null)
         {
+            if (_incrementalQuestions.IsFullyLoaded)
+            {
+                _restoreFocusQuestionId = null;
+                return;
+            }
+
+            Dispatcher.UIThread.Post(RestorePromptFocusAfterReplace, DispatcherPriority.Background);
             return;
         }
 
+        _restoreFocusQuestionId = null;
         prompt.Focus();
         prompt.CaretIndex = Math.Clamp(_restoreFocusCaret, 0, prompt.Text?.Length ?? 0);
     }
