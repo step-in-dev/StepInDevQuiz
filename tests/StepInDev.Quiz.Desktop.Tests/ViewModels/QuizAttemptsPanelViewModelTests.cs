@@ -2585,6 +2585,131 @@ public sealed class QuizAttemptsPanelViewModelTests
         Assert.That(items[0].AnswerText, Does.Not.Contain("respiration →"));
     }
 
+    [Test]
+    public async Task OpenClassDiscussionCommand_BuildsUrlForQuiz()
+    {
+        var quiz = QuizContentFixtures.SingleChoiceQuiz();
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1));
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => new FakeQuizService())
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.HasSubmittedAttempts);
+
+            Guid? capturedQuiz = null;
+            Guid? capturedQuestion = null;
+            var capturedHardest = false;
+            string? launched = null;
+            panel.BuildReviewUrlAsync = (id, question, hardest) =>
+            {
+                capturedQuiz = id;
+                capturedQuestion = question;
+                capturedHardest = hardest;
+                return Task.FromResult($"http://127.0.0.1:9/review/{id:D}?token=t");
+            };
+            panel.LaunchReviewUrlAsync = url =>
+            {
+                launched = url;
+                return Task.CompletedTask;
+            };
+
+            await panel.OpenClassDiscussionCommand.ExecuteAsync(null);
+
+            Assert.That(capturedQuiz, Is.EqualTo(quiz.Id));
+            Assert.That(capturedQuestion, Is.Null);
+            Assert.That(capturedHardest, Is.False);
+            Assert.That(launched, Does.Contain(quiz.Id.ToString("D")));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task ShowErrorAnalysis_LoadsReportLazilyThenSkipsUnchangedRevision()
+    {
+        var quiz = QuizContentFixtures.SingleChoiceQuiz();
+        var analytics = new FakeQuizAnalyticsService();
+        analytics.Seed(quiz.Id, new QuizAnalyticsReport(
+            quiz.Id,
+            quiz.Title,
+            1,
+            QuizContentFixtures.CreatedAt,
+            [
+                new QuestionAnalytics(
+                    quiz.Questions[0].Id,
+                    1,
+                    quiz.Questions[0].Prompt,
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    100)
+            ]));
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1));
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => new FakeQuizService())
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .AddScoped<IQuizAnalyticsService>(_ => analytics)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.HasSubmittedAttempts);
+            Assert.That(analytics.GetReportCount, Is.EqualTo(0));
+
+            panel.ShowErrorAnalysisViewCommand.Execute(null);
+            await WaitForAsync(() => panel.ErrorAnalysis.HasQuestions);
+            Assert.That(analytics.GetReportCount, Is.EqualTo(1));
+
+            var syncs = panel.AttemptSyncCount;
+            panel.RefreshNow();
+            await WaitForAsync(() => panel.AttemptSyncCount > syncs);
+            Assert.That(analytics.GetReportCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
     private static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)
     {
         panel.ShowAnswers = _ => { };

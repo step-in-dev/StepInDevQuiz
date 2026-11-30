@@ -95,7 +95,7 @@ internal static class StudentContent
         return question with { Choices = choices };
     }
 
-    private static string ToStudentType(QuestionType type)
+    internal static string ToStudentType(QuestionType type)
     {
         return type switch
         {

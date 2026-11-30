@@ -1,5 +1,7 @@
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -64,5 +66,29 @@ public sealed class QuizSnapshotTests
         var normalized = snapshot.WithNormalizedQuestionPoints();
 
         Assert.That(normalized, Is.SameAs(snapshot));
+    }
+
+    [Test]
+    public void FromQuiz_CopiesImageId()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        var imageId = new string('a', 64);
+        quiz.ReplaceContent(
+            "С рисунком",
+            [
+                Question.Create(
+                    Guid.NewGuid(),
+                    "С рисунком",
+                    QuestionType.OpenText,
+                    "A",
+                    [],
+                    imageId: imageId)
+            ],
+            time.UtcNow);
+
+        var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
+
+        Assert.That(snapshot.Questions[0].ImageId, Is.EqualTo(imageId));
     }
 }

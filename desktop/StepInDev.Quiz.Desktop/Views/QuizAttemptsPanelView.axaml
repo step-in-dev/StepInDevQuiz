@@ -3,6 +3,7 @@
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
@@ -11,19 +12,46 @@
             BorderThickness="1"
             CornerRadius="8"
             Padding="12">
-        <Panel>
+        <DockPanel>
+            <Border DockPanel.Dock="Top"
+                    Padding="0,0,0,8"
+                    Margin="0,0,0,4"
+                    IsVisible="{Binding ShowToolbar}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="0">
+                        <Button Content="По ученикам"
+                                Classes="segment"
+                                Classes.selected="{Binding !ShowErrorAnalysis}"
+                                Command="{Binding ShowStudentsCommand}"
+                                IsEnabled="{Binding ShowErrorAnalysis}" />
+                        <Button Content="Разбор ошибок"
+                                Classes="segment"
+                                Classes.selected="{Binding ShowErrorAnalysis}"
+                                Command="{Binding ShowErrorAnalysisViewCommand}"
+                                IsEnabled="{Binding !ShowErrorAnalysis}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                HorizontalAlignment="Right">
+                        <Button Content="Обсудить с классом"
+                                Classes="primary"
+                                Command="{Binding OpenClassDiscussionCommand}"
+                                IsEnabled="{Binding HasSubmittedAttempts}" />
+                        <Button Content="Очистить результаты…"
+                                Command="{Binding ClearAttemptsCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Panel>
             <TextBlock Text="{Binding EmptyMessage}"
                        Opacity="0.7"
                        TextWrapping="Wrap"
-                       IsVisible="{Binding !HasAttempts}" />
-            <DockPanel IsVisible="{Binding HasAttempts}">
-                <Border DockPanel.Dock="Top"
-                        Padding="0,0,0,8"
-                        Margin="0,0,0,4">
-                    <Button Content="Очистить результаты…"
-                            HorizontalAlignment="Right"
-                            Command="{Binding ClearAttemptsCommand}" />
-                </Border>
+                       IsVisible="{Binding ShowEmptyMessage}" />
+            <Panel IsVisible="{Binding IsErrorAnalysisVisible}">
+                <views:QuizErrorAnalysisView DataContext="{Binding ErrorAnalysis}" />
+            </Panel>
+            <DockPanel IsVisible="{Binding ShowStudentsList}">
                 <!-- Outer: horizontal scroll for header + rows together. Inner: vertical scroll for rows only (sticky header). -->
                 <ScrollViewer HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled">
@@ -257,6 +285,7 @@
                     </DockPanel>
                 </ScrollViewer>
             </DockPanel>
-        </Panel>
+            </Panel>
+        </DockPanel>
     </Border>
 </UserControl>

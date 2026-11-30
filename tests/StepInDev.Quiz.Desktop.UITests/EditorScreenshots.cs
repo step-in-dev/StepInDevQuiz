@@ -607,6 +607,71 @@ public sealed class EditorScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_ErrorAnalysis()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        panel.ShowResultsChrome = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowErrorAnalysis = true;
+        panel.ErrorAnalysis.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Арифметика",
+            12,
+            new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero),
+            [
+                new QuestionAnalytics(
+                    first,
+                    1,
+                    "Сколько будет 2 + 2?",
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    12,
+                    11,
+                    4,
+                    7,
+                    1,
+                    33,
+                    Choices:
+                    [
+                        new ChoiceFrequency(Guid.NewGuid(), "4", true, 4, 33),
+                        new ChoiceFrequency(Guid.NewGuid(), "5", false, 7, 58)
+                    ]),
+                new QuestionAnalytics(
+                    second,
+                    2,
+                    "Столица Франции?",
+                    QuizTakingService.OpenTextType,
+                    false,
+                    12,
+                    10,
+                    8,
+                    2,
+                    2,
+                    67,
+                    OpenText: new OpenTextAnalytics(
+                        "Париж",
+                        [new WrongTextFrequency("Лион", 2)],
+                        0))
+            ]));
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 520,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.IsErrorAnalysisVisible, Is.True);
+        Assert.That(panel.ErrorAnalysis.HasQuestions, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-error-analysis"));
+    }
+
+    [AvaloniaTest]
     public void Results_AnswersWindowLongMatchingWraps()
     {
         using var host = new EditorTestHost();

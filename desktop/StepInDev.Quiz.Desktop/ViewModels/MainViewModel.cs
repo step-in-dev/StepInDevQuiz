@@ -22,6 +22,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class MainViewModel : ViewModelBase
 {
     private readonly DesktopWebServer? _webServer;
+    private readonly DesktopReviewServer? _reviewServer;
     private readonly DebounceGate _portSave = new();
     private readonly DebounceGate _savedFadeGate = new();
     private bool _suppressPortSave;
@@ -33,8 +34,14 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public MainViewModel(DesktopWebServer? webServer)
+        : this(webServer, null)
+    {
+    }
+
+    public MainViewModel(DesktopWebServer? webServer, DesktopReviewServer? reviewServer)
     {
         _webServer = webServer;
+        _reviewServer = reviewServer;
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
@@ -43,6 +50,8 @@ public partial class MainViewModel : ViewModelBase
         CurrentPage = QuizWorkspace;
         RebuildUrls();
     }
+
+    internal DesktopReviewServer? ReviewServer => _reviewServer;
 
     public DesktopServices Services { get; } = new();
 

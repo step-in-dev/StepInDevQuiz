@@ -92,6 +92,48 @@ public sealed class EfQuizAttemptRepositoryTests
     }
 
     [Test]
+    public async Task ListSubmittedDetailsByQuizId_ReturnsOnlySubmittedJsonRows()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+
+        var opened = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
+        db.QuizAttempts.Add(opened);
+        var submitted = QuizAttempt.Open(quiz.Id, "Bob", time.UtcNow.AddMinutes(1));
+        submitted.Submit(
+            correct: 1,
+            total: 1,
+            answersJson: """{"answers":[]}""",
+            gradeJson: """{"correct":1,"total":1,"questions":[]}""",
+            quizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
+            submittedAt: time.UtcNow.AddMinutes(2));
+        db.QuizAttempts.Add(submitted);
+        await db.SaveChangesAsync();
+
+        var repository = new EfQuizAttemptRepository(db);
+        var list = await repository.ListSubmittedDetailsByQuizId(quiz.Id);
+
+        Assert.That(list, Has.Count.EqualTo(1));
+        Assert.That(list[0].Id, Is.EqualTo(submitted.Id));
+        Assert.That(list[0].AnswersJson, Does.Contain("answers"));
+        Assert.That(list[0].GradeJson, Does.Contain("correct"));
+        Assert.That(list[0].QuizSnapshotJson, Does.Contain("AAAA2B"));
+        Assert.That(list[0].SubmittedAt, Is.EqualTo(time.UtcNow.AddMinutes(2)));
+    }
+
+    [Test]
     public async Task DeleteById_RemovesOnlyThatAttempt()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

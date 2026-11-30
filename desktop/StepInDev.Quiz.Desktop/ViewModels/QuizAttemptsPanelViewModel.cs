@@ -30,6 +30,9 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private CancellationTokenSource? _answersSnapshotCts;
     private QuizAttemptAnswersViewModel? _openAnswers;
     private QuizAttemptAnswersWindow? _answersWindow;
+    private AnalyticsRevision _currentAnalyticsRevision;
+    private AnalyticsRevision? _loadedAnalyticsRevision;
+    private int _errorAnalysisLoadGeneration;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
     {
@@ -38,9 +41,24 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         ShowAnswers = ShowAnswersCore;
         ActivateAnswers = ActivateAnswersCore;
         CloseAnswers = CloseAnswersCore;
+        ErrorAnalysis = new QuizErrorAnalysisViewModel(DiscussQuestion);
+        BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
+        LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
         _ = LoadNameColumnWidthAsync();
         _ = PollLoopAsync(_lifetime.Token);
     }
+
+    public QuizErrorAnalysisViewModel ErrorAnalysis { get; }
+
+    /// <summary>
+    /// Test seam for classroom discussion URLs.
+    /// </summary>
+    internal Func<Guid, Guid?, bool, Task<string>> BuildReviewUrlAsync { get; set; }
+
+    /// <summary>
+    /// Test seam for opening the classroom discussion page.
+    /// </summary>
+    internal Func<string, Task> LaunchReviewUrlAsync { get; set; }
 
     [ObservableProperty]
     public partial double NameColumnWidth { get; set; } = UiPreferences.DefaultAttemptsNameColumnWidth;
@@ -113,7 +131,38 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ClearAttemptsCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowToolbar))]
+    [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
+    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
     public partial bool HasAttempts { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenClassDiscussionCommand))]
+    public partial bool HasSubmittedAttempts { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowToolbar))]
+    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
+    public partial bool ShowResultsChrome { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStudentsView))]
+    [NotifyPropertyChangedFor(nameof(ShowStudentsList))]
+    [NotifyPropertyChangedFor(nameof(IsErrorAnalysisVisible))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyMessage))]
+    public partial bool ShowErrorAnalysis { get; set; }
+
+    public bool ShowToolbar => ShowResultsChrome || HasAttempts;
+
+    public bool ShowStudentsView => !ShowErrorAnalysis;
+
+    public bool ShowStudentsList => !ShowErrorAnalysis && HasAttempts;
+
+    public bool IsErrorAnalysisVisible => ShowErrorAnalysis && ShowToolbar;
+
+    public bool ShowEmptyMessage => !ShowStudentsList && !IsErrorAnalysisVisible;
 
     /// <summary>
     /// Drop stale rows immediately when the selected quiz changes, then refresh
@@ -133,6 +182,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 _trackingEnabled = false;
                 // Keep the current empty text until sync knows tracking; do not claim "no attempts".
                 ClearAttemptsUnlocked(editor is null ? "Выберите тест." : EmptyMessage);
+                ResetErrorAnalysisUnlocked();
             }
         }
 
@@ -303,6 +353,73 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private bool CanClearAttempts() => HasAttempts;
 
+    [RelayCommand]
+    private void ShowStudents() => ShowErrorAnalysis = false;
+
+    [RelayCommand]
+    private void ShowErrorAnalysisView() => ShowErrorAnalysis = true;
+
+    [RelayCommand(CanExecute = nameof(CanOpenClassDiscussion))]
+    private async Task OpenClassDiscussionAsync()
+    {
+        Guid quizId;
+        lock (_gate)
+        {
+            if (_disposed || !_quizId.HasValue || !HasSubmittedAttempts)
+            {
+                return;
+            }
+
+            quizId = _quizId.Value;
+        }
+
+        await OpenReviewAsync(quizId, questionId: null);
+    }
+
+    private bool CanOpenClassDiscussion() => HasSubmittedAttempts;
+
+    private void DiscussQuestion(Guid questionId)
+    {
+        Guid quizId;
+        lock (_gate)
+        {
+            if (_disposed || !_quizId.HasValue)
+            {
+                return;
+            }
+
+            quizId = _quizId.Value;
+        }
+
+        _ = OpenReviewAsync(quizId, questionId);
+    }
+
+    private async Task OpenReviewAsync(Guid quizId, Guid? questionId)
+    {
+        try
+        {
+            var url = await BuildReviewUrlAsync(quizId, questionId, ErrorAnalysis.SortHardestFirst);
+            await LaunchReviewUrlAsync(url);
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            ErrorAnalysis.ShowError($"Не удалось открыть разбор: {FormatExceptionDetail(ex)}");
+        }
+    }
+
+    private async Task<string> BuildReviewUrlCoreAsync(Guid quizId, Guid? questionId, bool hardestFirst)
+    {
+        var server = _shell.ReviewServer
+            ?? throw new InvalidOperationException("Сервер разбора недоступен.");
+        await server.EnsureStartedAsync(_lifetime.Token);
+        return server.BuildReviewUrl(quizId, questionId, hardestFirst);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -354,6 +471,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     _quizId = null;
                     _trackingEnabled = false;
                     ClearAttemptsUnlocked("Выберите тест.");
+                    ResetErrorAnalysisUnlocked();
                 }
                 else
                 {
@@ -396,6 +514,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     _quizId = quizId;
                     _trackingEnabled = false;
                     ClearAttemptsUnlocked(FormatLoadError(ex));
+                    ResetErrorAnalysisUnlocked();
                     return;
                 }
 
@@ -415,6 +534,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             var trackingChanged = trackingEnabled != _trackingEnabled;
             _quizId = quizId;
             _trackingEnabled = trackingEnabled;
+            ShowResultsChrome = trackingEnabled;
 
             if (!trackingEnabled)
             {
@@ -424,6 +544,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     || EmptyMessage != CollectionDisabledEmptyMessage)
                 {
                     ClearAttemptsUnlocked(CollectionDisabledEmptyMessage);
+                    ResetErrorAnalysisUnlocked();
                 }
 
                 return;
@@ -481,9 +602,110 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         CloseOpenAnswers();
         Attempts.Clear();
         HasAttempts = false;
+        HasSubmittedAttempts = false;
+        _currentAnalyticsRevision = default;
         NotifyTabHeaderChanged();
         EmptyMessage = emptyMessage;
     }
+
+    private void ResetErrorAnalysisUnlocked()
+    {
+        ShowResultsChrome = _quizId is not null && _trackingEnabled;
+        _loadedAnalyticsRevision = null;
+        ErrorAnalysis.Reset();
+        Interlocked.Increment(ref _errorAnalysisLoadGeneration);
+    }
+
+    private void UpdateAnalyticsRevisionUnlocked()
+    {
+        var submitted = Attempts.Where(row => row.IsSubmitted).ToList();
+        HasSubmittedAttempts = submitted.Count > 0;
+        DateTimeOffset? latest = submitted.Count == 0
+            ? null
+            : submitted.Max(row => row.SubmittedAt);
+        _currentAnalyticsRevision = new AnalyticsRevision(submitted.Count, latest);
+    }
+
+    partial void OnShowErrorAnalysisChanged(bool value)
+    {
+        if (value)
+        {
+            _ = RefreshErrorAnalysisAsync();
+        }
+    }
+
+
+    private async Task RefreshErrorAnalysisAsync()
+    {
+        Guid quizId;
+        AnalyticsRevision revision;
+        int generation;
+        lock (_gate)
+        {
+            if (_disposed || !ShowErrorAnalysis || !_quizId.HasValue)
+            {
+                return;
+            }
+
+            quizId = _quizId.Value;
+            revision = _currentAnalyticsRevision;
+            if (_loadedAnalyticsRevision == revision && (ErrorAnalysis.HasQuestions || revision.Count == 0))
+            {
+                return;
+            }
+
+            generation = Interlocked.Increment(ref _errorAnalysisLoadGeneration);
+        }
+
+        if (revision.Count == 0)
+        {
+            ErrorAnalysis.ShowNoSubmittedAttempts();
+            lock (_gate)
+            {
+                if (generation == _errorAnalysisLoadGeneration)
+                {
+                    _loadedAnalyticsRevision = revision;
+                }
+            }
+
+            return;
+        }
+
+        ErrorAnalysis.IsLoading = true;
+        try
+        {
+            var report = await _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
+                service.GetReport(quizId, _lifetime.Token));
+            lock (_gate)
+            {
+                if (_disposed || generation != _errorAnalysisLoadGeneration)
+                {
+                    return;
+                }
+
+                ErrorAnalysis.ApplyReport(report);
+                _loadedAnalyticsRevision = revision;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                if (_disposed || generation != _errorAnalysisLoadGeneration)
+                {
+                    return;
+                }
+
+                ErrorAnalysis.ShowError($"Не удалось загрузить разбор ошибок: {FormatExceptionDetail(ex)}");
+            }
+        }
+    }
+
+    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest);
 
     private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
         Guid attemptId,
@@ -566,6 +788,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             {
                 EmptyMessage = "Пока нет попыток.";
             }
+
+            UpdateAnalyticsRevisionUnlocked();
+        }
+
+        if (ShowErrorAnalysis)
+        {
+            _ = RefreshErrorAnalysisAsync();
         }
     }
 
@@ -698,10 +927,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));
 
-    private static string FormatLoadError(Exception ex)
+    private static string FormatLoadError(Exception ex) =>
+        $"Не удалось загрузить попытки: {FormatExceptionDetail(ex)}";
+
+    private static string FormatExceptionDetail(Exception ex)
     {
-        var detail = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
-        return $"Не удалось загрузить попытки: {detail}";
+        return string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
     }
 
     private async Task LoadNameColumnWidthAsync()

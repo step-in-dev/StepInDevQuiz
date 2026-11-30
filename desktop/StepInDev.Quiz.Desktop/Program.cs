@@ -26,11 +26,13 @@ sealed class Program
         }
 
         DesktopWebServer? webServer = null;
+        DesktopReviewServer? reviewServer = null;
 
         try
         {
             // Show the UI first; DI + SQLite migrate run after MainWindow is visible.
             webServer = new DesktopWebServer(args);
+            reviewServer = new DesktopReviewServer(args);
 
             BuildAvaloniaApp()
                 .AfterSetup(builder =>
@@ -38,12 +40,18 @@ sealed class Program
                     if (builder.Instance is App app)
                     {
                         app.WebServer = webServer;
+                        app.ReviewServer = reviewServer;
                     }
                 })
                 .StartWithClassicDesktopLifetime(args);
         }
         finally
         {
+            if (reviewServer is not null)
+            {
+                reviewServer.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+
             if (webServer is not null)
             {
                 webServer.StopAsync().GetAwaiter().GetResult();

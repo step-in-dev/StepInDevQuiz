@@ -16,6 +16,8 @@ public partial class App : Avalonia.Application
 
     public DesktopWebServer? WebServer { get; set; }
 
+    public DesktopReviewServer? ReviewServer { get; set; }
+
     public override void Initialize()
     {
         NumericUpDownAssist.Initialize();
@@ -26,7 +28,7 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var mainViewModel = new MainViewModel(WebServer);
+            var mainViewModel = new MainViewModel(WebServer, ReviewServer);
             var mainWindow = new MainWindow
             {
                 DataContext = mainViewModel

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Разбор ошибок</title>
+    <link rel="icon" href="/favicon.svg?v={{PLAYER_VERSION}}" type="image/svg+xml" />
+    <link rel="stylesheet" href="/page-chrome.css?v={{PLAYER_VERSION}}" />
+  </head>
+  <body>
+    <stepindev-quiz-review
+      src="/api/review/quizzes/{{QUIZ_ID}}"
+      token="{{TOKEN}}"
+      question="{{QUESTION}}"
+      sort="{{SORT}}"
+    ></stepindev-quiz-review>
+    <script src="/player.iife.js?v={{PLAYER_VERSION}}"></script>
+  </body>
+</html>

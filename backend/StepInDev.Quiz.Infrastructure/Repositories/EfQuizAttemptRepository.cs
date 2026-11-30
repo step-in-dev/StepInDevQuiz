@@ -70,6 +70,28 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
             .ToList();
     }
 
+    public async Task<IReadOnlyList<QuizAttemptSnapshotRow>> ListSubmittedDetailsByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.QuizAttempts
+            .AsNoTracking()
+            .Where(attempt =>
+                attempt.QuizId == quizId
+                && attempt.Status == QuizAttemptStatus.Submitted
+                && attempt.SubmittedAt != null)
+            .Select(attempt => new QuizAttemptSnapshotRow(
+                attempt.Id,
+                attempt.SubmittedAt!.Value,
+                attempt.AnswersJson,
+                attempt.GradeJson,
+                attempt.QuizSnapshotJson))
+            .ToListAsync(cancellationToken);
+        return rows
+            .OrderByDescending(attempt => attempt.SubmittedAt)
+            .ToList();
+    }
+
     public async Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default)
     {
         var deleted = await _db.QuizAttempts

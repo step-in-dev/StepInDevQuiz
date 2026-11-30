@@ -48,6 +48,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<QuizAttemptService>();
         services.AddScoped<IQuizAttemptService>(sp => sp.GetRequiredService<QuizAttemptService>());
         services.AddScoped<IQuizTakingService, QuizTakingService>();
+        services.AddScoped<IQuizAnalyticsService, QuizAnalyticsService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();
         services.AddScoped<IQuizVariantService, QuizVariantService>();
         services.AddScoped<ICrosswordLlmService, CrosswordLlmService>();

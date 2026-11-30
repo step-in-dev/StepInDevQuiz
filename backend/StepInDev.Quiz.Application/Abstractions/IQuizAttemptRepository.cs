@@ -12,6 +12,14 @@ public interface IQuizAttemptRepository
         Guid quizId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Submitted attempts with answer/grade/snapshot JSON for on-demand analytics.
+    /// Does not project <c>FullName</c>, <c>ClientIpAddress</c>, or <c>FocusLossCount</c>.
+    /// </summary>
+    Task<IReadOnlyList<QuizAttemptSnapshotRow>> ListSubmittedDetailsByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default);
+
     Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default);
 
     Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);

@@ -74,7 +74,9 @@ internal static class AttemptAnswersReview
                 answersByQuestion.TryGetValue(question.Id, out var answer);
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
                 var answerText = FormatAnswer(question, answer);
-                var verdict = FormatVerdict(questionGrade?.IsCorrect == true, HasReceivedAnswer(question, answer));
+                var verdict = FormatVerdict(
+                    questionGrade?.IsCorrect == true,
+                    SubmittedAnswerRules.HasReceivedAnswer(question, answer));
                 var prompt = question.Prompt.Trim();
                 built.Add(new AttemptAnswerReviewItem(
                     number,
@@ -108,22 +110,6 @@ internal static class AttemptAnswersReview
         }
 
         return hasAnswer ? "неверно" : string.Empty;
-    }
-
-    private static bool HasReceivedAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)
-    {
-        if (answer is null)
-        {
-            return false;
-        }
-
-        if (question.Type == QuestionType.OpenText)
-        {
-            return !string.IsNullOrWhiteSpace(answer.Text);
-        }
-
-        return answer.ChoiceIds is { Count: > 0 }
-            && answer.ChoiceIds.Any(id => id != Guid.Empty);
     }
 
     internal static string FormatAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)

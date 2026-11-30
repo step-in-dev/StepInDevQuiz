@@ -39,7 +39,8 @@ public sealed record QuizSnapshotQuestion(
     QuestionType Type,
     string AcceptedAnswer,
     IReadOnlyList<QuizSnapshotChoice> Choices,
-    int Points = QuizLimits.DefaultQuestionPoints);
+    int Points = QuizLimits.DefaultQuestionPoints,
+    string? ImageId = null);
 
 public sealed record QuizSnapshotChoice(
     Guid Id,
@@ -72,7 +73,8 @@ public static class QuizSnapshotBuilder
                             choice.IsCorrect,
                             choice.Match))
                         .ToList(),
-                    question.Points))
+                    question.Points,
+                    question.ImageId))
                 .ToList());
     }
 }
