@@ -459,11 +459,6 @@ public static class QuizDocxWriter
             Width = tableWidth.ToString(CultureInfo.InvariantCulture),
             Type = TableWidthUnitValues.Dxa
         });
-        properties.AppendChild(new TableIndentation
-        {
-            Width = 288,
-            Type = TableWidthUnitValues.Dxa
-        });
         properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
         var borders = new TableBorders();
         borders.AppendChild(new TopBorder { Val = BorderValues.Single, Size = 4U, Color = CodeBlockBorderColor });

@@ -652,7 +652,7 @@ public sealed class QuizDocxDocumentBuilderTests
             int.Parse(tableProperties?.TableWidth?.Width?.Value ?? "0", CultureInfo.InvariantCulture),
             Is.LessThan(9070));
         Assert.That(tableProperties?.TableLayout?.Type?.Value, Is.EqualTo(TableLayoutValues.Fixed));
-        Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
+        Assert.That(tableProperties?.TableIndentation, Is.Null);
         var borders = tableProperties?.GetFirstChild<TableBorders>();
         Assert.That(borders?.GetFirstChild<TopBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Single));
         Assert.That(borders?.GetFirstChild<TopBorder>()?.Color?.Value, Is.EqualTo("C8CCD0"));
