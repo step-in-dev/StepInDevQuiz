@@ -198,7 +198,6 @@ public static class QuizDocxWriter
             Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture),
             Type = TableWidthUnitValues.Dxa
         });
-        properties.AppendChild(new TableIndentation { Width = 288, Type = TableWidthUnitValues.Dxa });
         properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
 
         var borders = new TableBorders();

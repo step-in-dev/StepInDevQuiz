@@ -596,7 +596,7 @@ public sealed class QuizDocxDocumentBuilderTests
         Assert.That(tableProperties?.TableWidth?.Type?.Value, Is.EqualTo(TableWidthUnitValues.Dxa));
         Assert.That(tableProperties?.TableWidth?.Width?.Value, Is.EqualTo("9070"));
         Assert.That(tableProperties?.TableLayout?.Type?.Value, Is.EqualTo(TableLayoutValues.Fixed));
-        Assert.That(tableProperties?.TableIndentation?.Width?.Value, Is.EqualTo(288));
+        Assert.That(tableProperties?.TableIndentation, Is.Null);
         var tableBorders = tableProperties?.GetFirstChild<TableBorders>();
         Assert.That(tableBorders?.GetFirstChild<LeftBorder>()?.Val?.Value, Is.EqualTo(BorderValues.Nil));
         Assert.That(
