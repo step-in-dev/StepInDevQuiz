@@ -40,9 +40,11 @@ public static class QuizDocxWriter
     private const int PromptTableHorizontalMarginTwips = 160;
     private const int NumberCellLeftMarginTwips = 40;
     private const int NumberCellRightMarginTwips = 80;
-    // Same ~16 cm as MaxImageWidthEmu, so the gray block stays page-wide
-    // while the number column can be a fixed Dxa gutter.
+    // ~16 cm in twips. Markdown prompt tables size to content and cap here
+    // so they stay within the same band as MaxImageWidthEmu.
     private const int CodeTableWidthTwips = (int)(MaxImageWidthEmu * 1440 / EmuPerInch);
+    // 5000 fiftieths of a percent = 100% of the text column (matching tables).
+    private const string FullTextColumnWidthPct = "5000";
     private const string DocumentLanguage = "ru-RU";
     // ~16 cm text width in EMUs (914400 EMUs per inch; 16 cm ≈ 6.3 in).
     private const long MaxImageWidthEmu = 5_760_000;
@@ -189,16 +191,12 @@ public static class QuizDocxWriter
     {
         var table = new Table();
         var properties = new TableProperties();
-        var numberWidthTwips = NumberColumnWidthTwips(end - start);
-        var codeWidthTwips = Math.Max(1, CodeTableWidthTwips - numberWidthTwips);
-        var numberWidth = numberWidthTwips.ToString(CultureInfo.InvariantCulture);
-        var codeWidth = codeWidthTwips.ToString(CultureInfo.InvariantCulture);
+        var numberWidth = NumberColumnWidthTwips(end - start).ToString(CultureInfo.InvariantCulture);
         properties.AppendChild(new TableWidth
         {
-            Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture),
-            Type = TableWidthUnitValues.Dxa
+            Width = FullTextColumnWidthPct,
+            Type = TableWidthUnitValues.Pct
         });
-        properties.AppendChild(new TableLayout { Type = TableLayoutValues.Fixed });
 
         var borders = new TableBorders();
         borders.AppendChild(new TopBorder { Val = BorderValues.Nil });
@@ -223,7 +221,7 @@ public static class QuizDocxWriter
 
         var grid = new TableGrid();
         grid.AppendChild(new GridColumn { Width = numberWidth });
-        grid.AppendChild(new GridColumn { Width = codeWidth });
+        grid.AppendChild(new GridColumn { Width = CodeTableWidthTwips.ToString(CultureInfo.InvariantCulture) });
         table.AppendChild(grid);
 
         for (var index = start; index < end; index++)
@@ -246,8 +244,20 @@ public static class QuizDocxWriter
             var rowProperties = new TableRowProperties();
             rowProperties.AppendChild(new CantSplit());
             row.AppendChild(rowProperties);
-            row.AppendChild(CreateCodeTableCell(numbers, numberWidth, rightAlign: true, noWrap: true));
-            row.AppendChild(CreateCodeTableCell(code, codeWidth, rightAlign: false, noWrap: false));
+            // Number gutter stays content-sized (Dxa). The code column is 100% pct
+            // so leftover width from the 100% table does not inflate the gutter.
+            row.AppendChild(CreateCodeTableCell(
+                numbers,
+                TableWidthUnitValues.Dxa,
+                numberWidth,
+                rightAlign: true,
+                noWrap: true));
+            row.AppendChild(CreateCodeTableCell(
+                code,
+                TableWidthUnitValues.Pct,
+                FullTextColumnWidthPct,
+                rightAlign: false,
+                noWrap: false));
             table.AppendChild(row);
         }
 
@@ -256,13 +266,14 @@ public static class QuizDocxWriter
 
     private static TableCell CreateCodeTableCell(
         List<QuizDocxSegment> segments,
-        string widthTwips,
+        TableWidthUnitValues widthType,
+        string width,
         bool rightAlign,
         bool noWrap)
     {
         var cell = new TableCell();
         var properties = new TableCellProperties();
-        properties.AppendChild(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = widthTwips });
+        properties.AppendChild(new TableCellWidth { Type = widthType, Width = width });
         if (noWrap)
         {
             properties.AppendChild(new NoWrap());
@@ -657,7 +668,11 @@ public static class QuizDocxWriter
         var rowCount = Math.Max(terms.Count, meanings.Count);
         var table = new Table();
         var properties = new TableProperties();
-        properties.AppendChild(new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct });
+        properties.AppendChild(new TableWidth
+        {
+            Width = FullTextColumnWidthPct,
+            Type = TableWidthUnitValues.Pct
+        });
         var borders = new TableBorders();
         borders.AppendChild(new TopBorder { Val = BorderValues.Nil });
         borders.AppendChild(new LeftBorder { Val = BorderValues.Nil });
