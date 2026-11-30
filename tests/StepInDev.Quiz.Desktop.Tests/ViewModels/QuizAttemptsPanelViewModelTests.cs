@@ -2711,6 +2711,151 @@ public sealed class QuizAttemptsPanelViewModelTests
     }
 
     [Test]
+    public async Task SwitchingToControlQuizWithNoAttempts_UnsticksErrorAnalysisLoading()
+    {
+        var withAttempts = QuizContentFixtures.SingleChoiceQuiz();
+        var emptyQuiz = QuizContentFixtures.EmptyQuiz("Пустой") with { Code = "BBBB3C" };
+        var analytics = new FakeQuizAnalyticsService();
+        analytics.Seed(withAttempts.Id, new QuizAnalyticsReport(
+            withAttempts.Id,
+            withAttempts.Title,
+            1,
+            QuizContentFixtures.CreatedAt,
+            [
+                new QuestionAnalytics(
+                    withAttempts.Questions[0].Id,
+                    1,
+                    withAttempts.Questions[0].Prompt,
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    100)
+            ]));
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(withAttempts.Code, QuizMode.Control);
+        attempts.SetQuizMode(emptyQuiz.Code, QuizMode.Control);
+        attempts.Seed(withAttempts.Id, new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1));
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => new FakeQuizService())
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .AddScoped<IQuizAnalyticsService>(_ => analytics)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, withAttempts));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.HasSubmittedAttempts);
+            panel.ShowErrorAnalysisViewCommand.Execute(null);
+            await WaitForAsync(() => panel.ErrorAnalysis.HasQuestions);
+
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, emptyQuiz));
+            await WaitForAsync(() => panel.ErrorAnalysis.ShowEmptyState);
+
+            Assert.That(panel.ErrorAnalysis.IsLoading, Is.False);
+            Assert.That(panel.ErrorAnalysis.ShowLoading, Is.False);
+            Assert.That(
+                panel.ErrorAnalysis.EmptyMessage,
+                Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
+            Assert.That(analytics.GetReportCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
+    public async Task SwitchingToPracticeQuiz_ClearsErrorAnalysisLoading()
+    {
+        var withAttempts = QuizContentFixtures.SingleChoiceQuiz();
+        var practiceQuiz = QuizContentFixtures.EmptyQuiz("Практика") with
+        {
+            Code = "DDDD5E",
+            Mode = QuizMode.Practice
+        };
+        var analytics = new FakeQuizAnalyticsService();
+        analytics.Seed(withAttempts.Id, new QuizAnalyticsReport(
+            withAttempts.Id,
+            withAttempts.Title,
+            1,
+            QuizContentFixtures.CreatedAt,
+            [
+                new QuestionAnalytics(
+                    withAttempts.Questions[0].Id,
+                    1,
+                    withAttempts.Questions[0].Prompt,
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    100)
+            ]));
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(withAttempts.Code, QuizMode.Control);
+        attempts.SetQuizMode(practiceQuiz.Code, QuizMode.Practice);
+        attempts.Seed(withAttempts.Id, new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1));
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => new FakeQuizService())
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .AddScoped<IQuizAnalyticsService>(_ => analytics)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, withAttempts));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.HasSubmittedAttempts);
+            panel.ShowErrorAnalysisViewCommand.Execute(null);
+            await WaitForAsync(() => panel.ErrorAnalysis.HasQuestions);
+
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, practiceQuiz));
+            await WaitForAsync(() =>
+                panel.EmptyMessage == QuizAttemptsPanelViewModel.CollectionDisabledEmptyMessage
+                && panel.ErrorAnalysis.ShowEmptyState);
+
+            Assert.That(panel.ErrorAnalysis.IsLoading, Is.False);
+            Assert.That(panel.ErrorAnalysis.ShowLoading, Is.False);
+            Assert.That(
+                panel.ErrorAnalysis.EmptyMessage,
+                Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
+    [Test]
     public async Task NotifyQuizContentChanged_ReloadsErrorAnalysisWhileAttemptsUnchanged()
     {
         var quiz = QuizContentFixtures.SingleChoiceQuiz();

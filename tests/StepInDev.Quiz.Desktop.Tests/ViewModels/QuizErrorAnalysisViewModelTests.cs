@@ -203,6 +203,50 @@ public sealed class QuizErrorAnalysisViewModelTests
     }
 
     [Test]
+    public void Reset_PendingLoad_ShowsLoadingInsteadOfEmptyCopy()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.SetVisible(true);
+        view.Reset(pendingLoad: true);
+
+        Assert.That(view.ShowLoading, Is.True);
+        Assert.That(view.ShowEmptyState, Is.False);
+        Assert.That(view.EmptyMessage, Is.EqualTo(string.Empty));
+    }
+
+    [Test]
+    public void Reset_WithoutPendingLoad_ShowsNoSubmittedAttempts()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.SetVisible(true);
+        view.Reset(pendingLoad: true);
+        view.Reset();
+
+        Assert.That(view.IsLoading, Is.False);
+        Assert.That(view.ShowLoading, Is.False);
+        Assert.That(view.ShowEmptyState, Is.True);
+        Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
+    }
+
+    [Test]
+    public void Reset_PendingLoadThenZeroRevision_ClearsLoading()
+    {
+        var view = new QuizErrorAnalysisViewModel(
+            _ => { },
+            (_, _) => Task.FromException<QuizAnalyticsReport>(
+                new InvalidOperationException("should not load a report for 0 attempts")));
+        view.SetVisible(true);
+        view.Reset(pendingLoad: true);
+
+        view.NotifyRevision(Guid.NewGuid(), submittedCount: 0, latest: null);
+
+        Assert.That(view.IsLoading, Is.False);
+        Assert.That(view.ShowLoading, Is.False);
+        Assert.That(view.ShowEmptyState, Is.True);
+        Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
+    }
+
+    [Test]
     public void ShowNoSubmittedAttempts_ClearsRows()
     {
         var view = new QuizErrorAnalysisViewModel(_ => { });

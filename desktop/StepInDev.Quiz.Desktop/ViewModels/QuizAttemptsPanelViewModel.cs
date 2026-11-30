@@ -185,7 +185,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 _trackingEnabled = false;
                 // Keep the current empty text until sync knows tracking; do not claim "no attempts".
                 ClearAttemptsUnlocked(editor is null ? "Выберите тест." : EmptyMessage);
-                ResetErrorAnalysisUnlocked();
+                ResetErrorAnalysisUnlocked(pendingLoad: quizId is not null);
             }
         }
 
@@ -531,7 +531,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                     _quizId = quizId;
                     _trackingEnabled = false;
                     ClearAttemptsUnlocked(FormatLoadError(ex));
-                    ResetErrorAnalysisUnlocked();
+                    ResetErrorAnalysisUnlocked(pendingLoad: true);
                     return;
                 }
 
@@ -624,10 +624,10 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         EmptyMessage = emptyMessage;
     }
 
-    private void ResetErrorAnalysisUnlocked()
+    private void ResetErrorAnalysisUnlocked(bool pendingLoad = false)
     {
         ShowResultsChrome = _quizId is not null && _trackingEnabled;
-        ErrorAnalysis.Reset();
+        ErrorAnalysis.Reset(pendingLoad);
     }
 
     private void UpdateAnalyticsRevisionUnlocked()
@@ -695,38 +695,37 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 next[i].IsAlternateRow = (i & 1) == 1;
             }
 
-            if (Attempts.Count == next.Count
-                && Attempts.Zip(next, ReferenceEquals).All(same => same))
+            if (Attempts.Count != next.Count
+                || !Attempts.Zip(next, ReferenceEquals).All(same => same))
             {
-                return;
-            }
-
-            var shared = Math.Min(Attempts.Count, next.Count);
-            for (var i = 0; i < shared; i++)
-            {
-                if (!ReferenceEquals(Attempts[i], next[i]))
+                var shared = Math.Min(Attempts.Count, next.Count);
+                for (var i = 0; i < shared; i++)
                 {
-                    Attempts[i] = next[i];
+                    if (!ReferenceEquals(Attempts[i], next[i]))
+                    {
+                        Attempts[i] = next[i];
+                    }
+                }
+
+                for (var i = shared; i < next.Count; i++)
+                {
+                    Attempts.Add(next[i]);
+                }
+
+                while (Attempts.Count > next.Count)
+                {
+                    Attempts.RemoveAt(Attempts.Count - 1);
+                }
+
+                HasAttempts = Attempts.Count > 0;
+                NotifyTabHeaderChanged();
+                if (!HasAttempts)
+                {
+                    EmptyMessage = "Пока нет попыток.";
                 }
             }
 
-            for (var i = shared; i < next.Count; i++)
-            {
-                Attempts.Add(next[i]);
-            }
-
-            while (Attempts.Count > next.Count)
-            {
-                Attempts.RemoveAt(Attempts.Count - 1);
-            }
-
-            HasAttempts = Attempts.Count > 0;
-            NotifyTabHeaderChanged();
-            if (!HasAttempts)
-            {
-                EmptyMessage = "Пока нет попыток.";
-            }
-
+            // 0→0 reuse still has to unstick «Разбор ошибок» after Reset(pendingLoad: true).
             UpdateAnalyticsRevisionUnlocked();
         }
     }

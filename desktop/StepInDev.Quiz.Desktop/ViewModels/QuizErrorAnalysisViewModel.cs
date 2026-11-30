@@ -71,9 +71,8 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 
     public bool ShowEmptyState => !HasQuestions && !IsLoading;
 
-    public void Reset()
+    public void Reset(bool pendingLoad = false)
     {
-        bool visible;
         lock (_gate)
         {
             _quizId = null;
@@ -81,11 +80,10 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
             _loadedRevision = null;
             _contentStamp = 0;
             Interlocked.Increment(ref _loadGeneration);
-            visible = _visible;
         }
 
-        ClearUi(visible ? string.Empty : NoSubmittedAttemptsMessage);
-        if (visible)
+        ClearUi(pendingLoad ? string.Empty : NoSubmittedAttemptsMessage);
+        if (pendingLoad)
         {
             IsLoading = true;
         }
