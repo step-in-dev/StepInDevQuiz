@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -33,6 +34,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private AnalyticsRevision _currentAnalyticsRevision;
     private AnalyticsRevision? _loadedAnalyticsRevision;
     private int _errorAnalysisLoadGeneration;
+    private int _quizContentStamp;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
     {
@@ -194,6 +196,29 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// Re-read taking settings and attempts for the current quiz without waiting for the poll tick.
     /// </summary>
     public void RefreshNow() => _ = SyncFromEditorAsync(_lifetime.Token);
+
+    /// <summary>
+    /// Quiz text/key/image changed: reload «Разбор ошибок» even if the attempt list is unchanged.
+    /// </summary>
+    public void NotifyQuizContentChanged()
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _quizContentStamp++;
+            _currentAnalyticsRevision = _currentAnalyticsRevision with { ContentStamp = _quizContentStamp };
+            _loadedAnalyticsRevision = null;
+        }
+
+        if (ShowErrorAnalysis)
+        {
+            _ = RefreshErrorAnalysisAsync();
+        }
+    }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task OpenAnswersAsync(QuizAttemptRowViewModel? row)
@@ -408,7 +433,9 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            ErrorAnalysis.ShowError($"Не удалось открыть разбор: {FormatExceptionDetail(ex)}");
+            var message = $"Не удалось открыть разбор: {FormatExceptionDetail(ex)}";
+            ErrorAnalysis.ShowError(message);
+            _shell.Notifier.Show(message, NotificationType.Error);
         }
     }
 
@@ -612,6 +639,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     {
         ShowResultsChrome = _quizId is not null && _trackingEnabled;
         _loadedAnalyticsRevision = null;
+        _quizContentStamp = 0;
         ErrorAnalysis.Reset();
         Interlocked.Increment(ref _errorAnalysisLoadGeneration);
     }
@@ -623,7 +651,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         DateTimeOffset? latest = submitted.Count == 0
             ? null
             : submitted.Max(row => row.SubmittedAt);
-        _currentAnalyticsRevision = new AnalyticsRevision(submitted.Count, latest);
+        _currentAnalyticsRevision = new AnalyticsRevision(submitted.Count, latest, _quizContentStamp);
     }
 
     partial void OnShowErrorAnalysisChanged(bool value)
@@ -705,7 +733,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
     }
 
-    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest);
+    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest, int ContentStamp = 0);
 
     private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
         Guid attemptId,

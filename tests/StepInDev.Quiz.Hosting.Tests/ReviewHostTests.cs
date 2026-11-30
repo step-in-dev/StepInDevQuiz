@@ -100,7 +100,20 @@ public sealed class ReviewHostTests
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(response.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/png"));
+        Assert.That(response.Headers.CacheControl?.Private, Is.True);
         Assert.That(response.Headers.CacheControl?.MaxAge, Is.EqualTo(TimeSpan.FromSeconds(31536000)));
+    }
+
+    [Test]
+    public async Task GetImage_RequiresToken()
+    {
+        using var factory = new ReviewHostFactory();
+        using var client = factory.CreateClient();
+        var (quizId, imageId) = await SeedQuizWithImage(factory);
+
+        var response = await client.GetAsync($"/api/review/quizzes/{quizId}/images/{imageId}");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
     [Test]

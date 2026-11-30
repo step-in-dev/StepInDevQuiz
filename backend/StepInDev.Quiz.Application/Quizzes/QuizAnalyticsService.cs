@@ -180,27 +180,52 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
         foreach (var attempt in parsed.OrderBy(item => item.SubmittedAt))
         {
-            var answersByQuestion = attempt.Submission.Answers.ToDictionary(answer => answer.QuestionId);
-            var gradesByQuestion = attempt.Grade.Questions.ToDictionary(item => item.QuestionId);
-            foreach (var snapshotQuestion in attempt.Snapshot.Questions)
+            try
             {
-                if (!buckets.TryGetValue(snapshotQuestion.Id, out var bucket))
-                {
-                    bucket = QuestionBucket.FromSnapshot(snapshotQuestion, attempt.SubmittedAt);
-                    buckets[snapshotQuestion.Id] = bucket;
-                }
-                else
-                {
-                    bucket.NoteSnapshot(snapshotQuestion, attempt.SubmittedAt);
-                }
-
-                answersByQuestion.TryGetValue(snapshotQuestion.Id, out var answer);
-                gradesByQuestion.TryGetValue(snapshotQuestion.Id, out var questionGrade);
-                bucket.AddAttempt(snapshotQuestion, answer, questionGrade);
+                ApplyAttempt(buckets, attempt);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                // Duplicate keys or other malformed attempt payload — skip the row.
             }
         }
 
         return buckets;
+    }
+
+    private static void ApplyAttempt(
+        Dictionary<Guid, QuestionBucket> buckets,
+        ParsedAttempt attempt)
+    {
+        var answersByQuestion = LastWins(attempt.Submission.Answers, answer => answer.QuestionId);
+        var gradesByQuestion = LastWins(attempt.Grade.Questions, item => item.QuestionId);
+        foreach (var snapshotQuestion in attempt.Snapshot.Questions)
+        {
+            if (!buckets.TryGetValue(snapshotQuestion.Id, out var bucket))
+            {
+                bucket = QuestionBucket.FromSnapshot(snapshotQuestion, attempt.SubmittedAt);
+                buckets[snapshotQuestion.Id] = bucket;
+            }
+            else
+            {
+                bucket.NoteSnapshot(snapshotQuestion, attempt.SubmittedAt);
+            }
+
+            answersByQuestion.TryGetValue(snapshotQuestion.Id, out var answer);
+            gradesByQuestion.TryGetValue(snapshotQuestion.Id, out var questionGrade);
+            bucket.AddAttempt(snapshotQuestion, answer, questionGrade);
+        }
+    }
+
+    private static Dictionary<Guid, T> LastWins<T>(IEnumerable<T> items, Func<T, Guid> key)
+    {
+        var map = new Dictionary<Guid, T>();
+        foreach (var item in items)
+        {
+            map[key(item)] = item;
+        }
+
+        return map;
     }
 
     private static IEnumerable<QuestionBucket> OrderBuckets(
@@ -244,7 +269,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             bucket.Id,
             number,
             definition.Prompt,
-            StudentContent.ToStudentType(definition.Type),
+            StudentContent.ToStudentType(bucket.AnalyticsType),
             bucket.IsDeleted,
             bucket.SeenCount,
             bucket.AnsweredCount,
@@ -261,21 +286,27 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
     private static List<ChoiceFrequency>? BuildChoices(QuestionBucket bucket)
     {
-        if (bucket.Definition.Type is not (QuestionType.SingleChoice or QuestionType.MultipleChoice))
+        if (bucket.AnalyticsType is not (QuestionType.SingleChoice or QuestionType.MultipleChoice))
         {
             return null;
         }
 
         var result = new List<ChoiceFrequency>();
         var seen = new HashSet<Guid>();
-        foreach (var choice in bucket.Definition.Choices)
+        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
+        var gradedById = bucket.CorrectnessSource.Choices.ToDictionary(choice => choice.Id);
+        foreach (var choice in bucket.AnalyticsShape.Choices)
         {
             seen.Add(choice.Id);
             var count = bucket.ChoiceCounts.GetValueOrDefault(choice.Id);
+            var text = displayById.TryGetValue(choice.Id, out var display) ? display.Text : choice.Text;
+            var isCorrect = gradedById.TryGetValue(choice.Id, out var graded)
+                ? graded.IsCorrect
+                : choice.IsCorrect;
             result.Add(new ChoiceFrequency(
                 choice.Id,
-                choice.Text,
-                choice.IsCorrect,
+                text,
+                isCorrect,
                 count,
                 Percent(count, bucket.SeenCount)));
         }
@@ -298,7 +329,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
     private static OpenTextAnalytics? BuildOpenText(QuestionBucket bucket)
     {
-        if (bucket.Definition.Type != QuestionType.OpenText)
+        if (bucket.AnalyticsType != QuestionType.OpenText)
         {
             return null;
         }
@@ -312,22 +343,27 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             .Select(group => new WrongTextFrequency(group.BestText, group.Total))
             .ToList();
         var other = ranked.Skip(MaxOpenTextWrongAnswers).Sum(group => group.Total);
-        return new OpenTextAnalytics(bucket.Definition.AcceptedAnswer, top, other);
+        return new OpenTextAnalytics(bucket.CorrectnessSource.AcceptedAnswer, top, other);
     }
 
     private static MatchingAnalytics? BuildMatching(QuestionBucket bucket)
     {
-        if (bucket.Definition.Type != QuestionType.Matching)
+        if (bucket.AnalyticsType != QuestionType.Matching)
         {
             return null;
         }
 
-        var terms = new List<MatchingTermAnalytics>(bucket.Definition.Choices.Count);
-        foreach (var choice in bucket.Definition.Choices)
+        var shape = bucket.AnalyticsShape;
+        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
+        var gradedById = bucket.CorrectnessSource.Choices.ToDictionary(choice => choice.Id);
+        var terms = new List<MatchingTermAnalytics>(shape.Choices.Count);
+        foreach (var choice in shape.Choices)
         {
             if (!bucket.MatchingTerms.TryGetValue(choice.Id, out var term))
             {
-                term = new MatchingTermStats(choice.Text, choice.Match);
+                var text = displayById.TryGetValue(choice.Id, out var display) ? display.Text : choice.Text;
+                var match = gradedById.TryGetValue(choice.Id, out var graded) ? graded.Match : choice.Match;
+                term = new MatchingTermStats(text, match);
             }
 
             var wrong = term.WrongMatches.Values
@@ -336,9 +372,13 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
                 .Take(MaxMatchingWrongMatches)
                 .Select(group => new WrongTextFrequency(group.BestText, group.Total))
                 .ToList();
+            var termText = displayById.TryGetValue(choice.Id, out var overlay) ? overlay.Text : choice.Text;
+            var expected = gradedById.TryGetValue(choice.Id, out var expectedChoice)
+                ? expectedChoice.Match
+                : choice.Match;
             terms.Add(new MatchingTermAnalytics(
-                choice.Text,
-                choice.Match,
+                termText,
+                expected,
                 term.CorrectCount,
                 term.WrongCount,
                 wrong));
@@ -349,12 +389,15 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
     private static OrderAnalytics? BuildOrder(QuestionBucket bucket)
     {
-        if (bucket.Definition.Type != QuestionType.Order)
+        if (bucket.AnalyticsType != QuestionType.Order)
         {
             return null;
         }
 
-        var correct = bucket.Definition.Choices.Select(choice => choice.Text).ToList();
+        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
+        var correct = bucket.CorrectnessSource.Choices
+            .Select(choice => displayById.TryGetValue(choice.Id, out var overlay) ? overlay.Text : choice.Text)
+            .ToList();
         var wrong = bucket.WrongSequences.Values
             .OrderByDescending(group => group.Count)
             .ThenBy(group => string.Join('\u001f', group.Sequence), StringComparer.CurrentCultureIgnoreCase)
@@ -406,6 +449,17 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         public Guid Id { get; }
 
         public QuizSnapshotQuestion Definition { get; private set; }
+
+        public QuizSnapshotQuestion? LatestSnapshot { get; private set; }
+
+        public QuestionType AnalyticsType => LatestSnapshot?.Type ?? Definition.Type;
+
+        public QuizSnapshotQuestion AnalyticsShape =>
+            LatestSnapshot is { } snapshot && snapshot.Type != Definition.Type
+                ? snapshot
+                : Definition;
+
+        public QuizSnapshotQuestion CorrectnessSource => LatestSnapshot ?? Definition;
 
         public bool IsDeleted { get; }
 
@@ -463,6 +517,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             var bucket = new QuestionBucket(question.Id, question, isDeleted: true)
             {
                 LatestSnapshotAt = submittedAt,
+                LatestSnapshot = question,
                 SnapshotImageId = question.ImageId
             };
             return bucket;
@@ -473,6 +528,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             if (submittedAt >= LatestSnapshotAt)
             {
                 LatestSnapshotAt = submittedAt;
+                LatestSnapshot = question;
                 SnapshotImageId = question.ImageId;
                 if (IsDeleted)
                 {

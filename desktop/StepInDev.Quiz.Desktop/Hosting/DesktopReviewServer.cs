@@ -10,6 +10,7 @@ public sealed class DesktopReviewServer : IAsyncDisposable
 {
     private readonly string[] _args;
     private readonly object _gate = new();
+    private readonly Func<Task>? _startCoreOverride;
     private WebApplication? _host;
     private string? _listenUrl;
     private string? _token;
@@ -17,8 +18,14 @@ public sealed class DesktopReviewServer : IAsyncDisposable
     private bool _disposed;
 
     public DesktopReviewServer(string[] args)
+        : this(args, startCoreOverride: null)
+    {
+    }
+
+    internal DesktopReviewServer(string[] args, Func<Task>? startCoreOverride)
     {
         _args = args;
+        _startCoreOverride = startCoreOverride;
     }
 
     public bool IsRunning
@@ -38,7 +45,11 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _startTask ??= StartCoreAsync();
+            if (_startTask is null || _startTask.IsFaulted || _startTask.IsCanceled)
+            {
+                _startTask = StartCoreAsync();
+            }
+
             start = _startTask;
         }
 
@@ -118,7 +129,10 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         }
     }
 
-    private async Task StartCoreAsync()
+    private Task StartCoreAsync() =>
+        _startCoreOverride is not null ? _startCoreOverride() : StartHostAsync();
+
+    private async Task StartHostAsync()
     {
         var token = CreateAccessToken();
         var host = ReviewWebHost.Create(

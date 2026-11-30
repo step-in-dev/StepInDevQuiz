@@ -11,13 +11,16 @@
         </Style>
         <Style Selector="Border.percent-fill">
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="{StaticResource AppErrorBrush}" />
+            <Setter Property="Background" Value="{StaticResource AppBorderSubtleBrush}" />
         </Style>
         <Style Selector="Border.percent-fill.high">
             <Setter Property="Background" Value="{StaticResource AppSuccessBrush}" />
         </Style>
         <Style Selector="Border.percent-fill.medium">
             <Setter Property="Background" Value="{StaticResource AppWarningBrush}" />
+        </Style>
+        <Style Selector="Border.percent-fill.low">
+            <Setter Property="Background" Value="{StaticResource AppErrorBrush}" />
         </Style>
     </UserControl.Styles>
     <DockPanel>
@@ -79,7 +82,8 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Classes="percent-fill"
                                                     Classes.high="{Binding IsHighSuccess}"
-                                                    Classes.medium="{Binding IsMediumSuccess}" />
+                                                    Classes.medium="{Binding IsMediumSuccess}"
+                                                    Classes.low="{Binding IsLowSuccess}" />
                                         </Grid>
                                     </Border>
                                     <TextBlock Text="{Binding CountsText}"

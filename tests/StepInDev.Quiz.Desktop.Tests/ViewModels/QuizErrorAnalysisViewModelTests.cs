@@ -50,6 +50,36 @@ public sealed class QuizErrorAnalysisViewModelTests
     }
 
     [Test]
+    public void UnseenQuestion_IsNotTreatedAsLowSuccess()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            3,
+            DateTimeOffset.UtcNow,
+            [
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    1,
+                    "Новый вопрос",
+                    QuizTakingService.OpenTextType,
+                    false,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0)
+            ]));
+
+        Assert.That(view.Questions[0].CorrectPercentText, Is.EqualTo("Нет ответов"));
+        Assert.That(view.Questions[0].IsLowSuccess, Is.False);
+        Assert.That(view.Questions[0].IsHighSuccess, Is.False);
+        Assert.That(view.Questions[0].IsMediumSuccess, Is.False);
+    }
+
+    [Test]
     public void DiscussCommand_ForwardsQuestionId()
     {
         Guid? discussed = null;

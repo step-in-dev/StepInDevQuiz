@@ -55,6 +55,13 @@ const mixedReport: ReviewReport = {
             wrongCount: 3,
             wrongMatches: [{ text: '2', count: 3 }],
           },
+          {
+            term: 'B',
+            expectedMatch: '2',
+            correctCount: 9,
+            wrongCount: 0,
+            wrongMatches: [],
+          },
         ],
       },
     },
@@ -132,6 +139,13 @@ describe('stepindev-quiz-review', () => {
 
       click(root, 'Далее');
       expect(root.textContent).toContain('Соотнесите');
+      expect(root.textContent).toContain('6 верно · 3 неверно');
+      click(root, 'Показать верный ответ');
+      expect(root.textContent).toContain('A → 1');
+      const matchingRows = [...root.querySelectorAll('.bar-row')];
+      const easyTerm = matchingRows.find((row) => row.textContent?.includes('B → 2'));
+      expect(easyTerm?.classList.contains('is-wrong')).toBe(false);
+      expect(easyTerm?.classList.contains('is-correct')).toBe(true);
       click(root, 'Далее');
       expect(root.textContent).toContain('Расставьте шаги');
       expect(root.textContent).not.toContain('Верный порядок');
@@ -192,6 +206,45 @@ describe('stepindev-quiz-review', () => {
       );
       expect(orderButton?.getAttribute('aria-pressed')).toBe('true');
       expect(element.shadowRoot!.textContent).toContain('Расставьте шаги');
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps the current question and reveal state on refresh', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview();
+      await waitFor(() => element.shadowRoot?.querySelector('.slide') instanceof HTMLElement);
+      click(element.shadowRoot!, 'Далее');
+      click(element.shadowRoot!, 'Далее');
+      click(element.shadowRoot!, 'Далее');
+      click(element.shadowRoot!, 'Далее');
+      expect(element.shadowRoot!.textContent).toContain('Расставьте шаги');
+      click(element.shadowRoot!, 'Показать верный ответ');
+      expect(element.shadowRoot!.textContent).toContain('Верный порядок');
+
+      click(element.shadowRoot!, 'Обновить');
+      await waitFor(() => element.shadowRoot?.textContent?.includes('Расставьте шаги') === true);
+      expect(element.shadowRoot!.querySelector('.counter')?.textContent).toBe('5 / 6');
+      expect(element.shadowRoot!.textContent).toContain('Верный порядок');
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps the current question when the sort attribute changes', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview({ sort: 'hardest' });
+      await waitFor(() => element.shadowRoot?.textContent?.includes('Расставьте шаги') === true);
+
+      element.setAttribute('sort', '');
+      expect(element.shadowRoot!.textContent).toContain('Расставьте шаги');
+      const orderButton = [...element.shadowRoot!.querySelectorAll('button')].find(
+        (item) => item.textContent === 'По порядку',
+      );
+      expect(orderButton?.getAttribute('aria-pressed')).toBe('true');
     } finally {
       restore();
     }

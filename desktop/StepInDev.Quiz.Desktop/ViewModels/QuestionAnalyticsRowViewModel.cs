@@ -20,15 +20,18 @@ public sealed class QuestionAnalyticsRowViewModel
         PromptPreview = Truncate(question.Prompt);
         IsDeleted = question.IsDeleted;
         CorrectPercent = question.CorrectPercent;
-        CorrectPercentText = string.Create(CultureInfo.CurrentCulture, $"{question.CorrectPercent}% верно");
+        var seen = question.SeenCount > 0;
+        CorrectPercentText = seen
+            ? string.Create(CultureInfo.CurrentCulture, $"{question.CorrectPercent}% верно")
+            : "Нет ответов";
         CountsText = string.Create(
             CultureInfo.CurrentCulture,
             $"Верно {question.CorrectCount} · Неверно {question.WrongCount} · Без ответа {question.SkippedCount}");
         CorrectBar = new GridLength(Math.Max(question.CorrectPercent, 0), GridUnitType.Star);
         RemainderBar = new GridLength(Math.Max(100 - question.CorrectPercent, 0.01), GridUnitType.Star);
-        IsHighSuccess = question.CorrectPercent >= HighSuccessPercent;
-        IsMediumSuccess = question.CorrectPercent is >= MediumSuccessPercent and < HighSuccessPercent;
-        IsLowSuccess = question.CorrectPercent < MediumSuccessPercent;
+        IsHighSuccess = seen && question.CorrectPercent >= HighSuccessPercent;
+        IsMediumSuccess = seen && question.CorrectPercent is >= MediumSuccessPercent and < HighSuccessPercent;
+        IsLowSuccess = seen && question.CorrectPercent < MediumSuccessPercent;
         BreakdownText = FormatBreakdown(question);
         HasBreakdown = BreakdownText.Length > 0;
         DiscussCommand = new RelayCommand(() => discuss(question.QuestionId));

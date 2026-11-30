@@ -60,7 +60,7 @@ public static class ReviewEndpoints
         CancellationToken cancellationToken)
     {
         var image = await analytics.GetImage(quizId, imageId, cancellationToken);
-        httpContext.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        httpContext.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.File(image.Data, image.ContentType);
     }
 

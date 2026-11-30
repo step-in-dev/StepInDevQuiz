@@ -14,6 +14,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
   readonly #shadow: ShadowRoot;
   #syncedSrc: string | null | undefined;
   #syncedToken: string | null | undefined;
+  #syncedQuestion: string | null | undefined;
   #bootId = 0;
   #report: ReviewReport | null = null;
   #questions: ReviewQuestion[] = [];
@@ -45,22 +46,40 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #syncFromAttributes(): void {
     const src = this.getAttribute('src');
     const token = this.getAttribute('token');
+    const question = this.getAttribute('question');
     const sort = this.getAttribute('sort') === 'hardest' ? 'hardest' : 'order';
-    this.#sort = sort;
     if (src === this.#syncedSrc && token === this.#syncedToken && this.#report) {
-      this.#selectInitialQuestion();
+      const questionChanged = question !== this.#syncedQuestion;
+      const previousSort = this.#sort;
+      this.#syncedQuestion = question;
+      this.#sort = sort;
+      const currentId = this.#questions[this.#index]?.questionId;
       this.#applySort();
+      if (questionChanged) {
+        this.#selectInitialQuestion();
+        this.#reveal = false;
+      } else {
+        this.#keepQuestion(currentId);
+        if (previousSort !== this.#sort) {
+          this.#reveal = false;
+        }
+      }
+
       this.#render();
       return;
     }
 
     this.#syncedSrc = src;
     this.#syncedToken = token;
+    this.#syncedQuestion = question;
+    this.#sort = sort;
     void this.#boot();
   }
 
   async #boot(): Promise<void> {
     const bootId = ++this.#bootId;
+    const keepId = this.#questions[this.#index]?.questionId;
+    const keepReveal = this.#reveal && keepId != null;
     const src = this.getAttribute('src');
     const token = this.getAttribute('token') ?? '';
     if (!src) {
@@ -87,8 +106,14 @@ export class StepindevQuizReviewElement extends HTMLElement {
 
       this.#report = report;
       this.#applySort();
-      this.#selectInitialQuestion();
-      this.#reveal = false;
+      if (keepId) {
+        this.#keepQuestion(keepId);
+        this.#reveal = keepReveal && this.#questions[this.#index]?.questionId === keepId;
+      } else {
+        this.#selectInitialQuestion();
+        this.#reveal = false;
+      }
+
       this.#render();
     } catch (error) {
       if (bootId !== this.#bootId) {
@@ -122,6 +147,16 @@ export class StepindevQuizReviewElement extends HTMLElement {
               left.number - right.number,
           )
         : [...questions].sort((left, right) => left.number - right.number);
+  }
+
+  #keepQuestion(questionId: string | undefined): void {
+    if (!questionId) {
+      this.#index = 0;
+      return;
+    }
+
+    const index = this.#questions.findIndex((question) => question.questionId === questionId);
+    this.#index = index >= 0 ? index : 0;
   }
 
   #handleKey(event: KeyboardEvent): void {
@@ -187,14 +222,17 @@ export class StepindevQuizReviewElement extends HTMLElement {
   }
 
   #setSort(sort: ReviewSort): void {
+    const attr = sort === 'hardest' ? 'hardest' : '';
+    const current = this.getAttribute('sort') === 'hardest' ? 'hardest' : '';
+    if (attr !== current) {
+      this.setAttribute('sort', attr);
+      return;
+    }
+
     const currentId = this.#questions[this.#index]?.questionId;
     this.#sort = sort;
     this.#applySort();
-    if (currentId) {
-      const index = this.#questions.findIndex((question) => question.questionId === currentId);
-      this.#index = index >= 0 ? index : 0;
-    }
-
+    this.#keepQuestion(currentId);
     this.#reveal = false;
     this.#render();
   }
@@ -367,8 +405,9 @@ export class StepindevQuizReviewElement extends HTMLElement {
       for (const term of question.matching.terms) {
         const label = this.#reveal ? `${term.term} → ${term.expectedMatch}` : term.term;
         bars.append(
-          this.#barRow(label, term.wrongCount, percent(term.wrongCount, question.seenCount), {
-            correct: false,
+          this.#barRow(label, term.correctCount, percent(term.correctCount, question.seenCount), {
+            correct: true,
+            countText: `${term.correctCount} верно · ${term.wrongCount} неверно`,
           }),
         );
         if (this.#reveal) {
@@ -378,6 +417,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
                 `«${wrong.text}»`,
                 wrong.count,
                 percent(wrong.count, question.seenCount),
+                { correct: false },
               ),
             );
           }
@@ -422,7 +462,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
     label: string,
     count: number,
     percentValue: number,
-    options?: { correct?: boolean; skip?: boolean; rich?: boolean },
+    options?: { correct?: boolean; skip?: boolean; rich?: boolean; countText?: string },
   ): HTMLElement {
     const row = this.ownerDocument.createElement('div');
     row.className = 'bar-row';
@@ -452,7 +492,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
     track.append(fill);
     const value = this.ownerDocument.createElement('div');
     value.className = 'bar-count';
-    value.textContent = `${count} · ${percentValue}%`;
+    value.textContent = options?.countText ?? `${count} · ${percentValue}%`;
     row.append(caption, track, value);
     return row;
   }

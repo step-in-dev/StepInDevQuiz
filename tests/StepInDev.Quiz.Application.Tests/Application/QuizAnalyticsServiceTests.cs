@@ -300,6 +300,106 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
+    public async Task GetReport_DuplicateQuestionIdsInSubmission_AreSkippedAndReportSucceeds()
+    {
+        var fixture = await SeedSingleChoiceQuiz();
+        await AddSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null),
+            isCorrect: true);
+        await AddSubmittedSnapshot(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(2),
+            QuizSnapshotBuilder.FromQuiz(fixture.Quiz),
+            new QuizSubmission([
+                new SubmittedAnswer(fixture.QuestionId, [fixture.WrongId], null),
+                new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null)
+            ]),
+            new QuizGrade(1, 1, [
+                new QuestionGrade(fixture.QuestionId, false),
+                new QuestionGrade(fixture.QuestionId, true)
+            ]));
+
+        var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
+
+        Assert.That(report.SubmittedAttempts, Is.EqualTo(2));
+        Assert.That(report.Questions[0].SeenCount, Is.EqualTo(2));
+        Assert.That(report.Questions[0].Choices, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task GetReport_AfterIsCorrectChange_KeepsSnapshotKeyAndCurrentText()
+    {
+        var fixture = await SeedSingleChoiceQuiz();
+        await AddSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null),
+            isCorrect: true);
+
+        await fixture.QuizService.Save(new QuizContent(
+            fixture.Quiz.Id,
+            "Арифметика",
+            fixture.Quiz.Code,
+            fixture.Time.UtcNow,
+            fixture.Time.UtcNow,
+            [
+                new QuestionContent(
+                    fixture.QuestionId,
+                    "Обновлённый текст",
+                    QuestionType.SingleChoice,
+                    string.Empty,
+                    [
+                        new ChoiceContent(fixture.CorrectId, "четыре", false),
+                        new ChoiceContent(fixture.WrongId, "пять", true)
+                    ])
+            ]));
+
+        var question = (await fixture.Analytics.GetReport(fixture.Quiz.Id)).Questions[0];
+
+        Assert.That(question.Prompt, Is.EqualTo("Обновлённый текст"));
+        Assert.That(question.CorrectCount, Is.EqualTo(1));
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId).Text, Is.EqualTo("четыре"));
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId).IsCorrect, Is.True);
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.WrongId).IsCorrect, Is.False);
+    }
+
+    [Test]
+    public async Task GetReport_AfterTypeChange_KeepsSnapshotBreakdown()
+    {
+        var fixture = await SeedSingleChoiceQuiz();
+        await AddSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null),
+            isCorrect: true);
+
+        await fixture.QuizService.Save(new QuizContent(
+            fixture.Quiz.Id,
+            "Арифметика",
+            fixture.Quiz.Code,
+            fixture.Time.UtcNow,
+            fixture.Time.UtcNow,
+            [
+                new QuestionContent(
+                    fixture.QuestionId,
+                    "Теперь открытый",
+                    QuestionType.OpenText,
+                    "4",
+                    [])
+            ]));
+
+        var question = (await fixture.Analytics.GetReport(fixture.Quiz.Id)).Questions[0];
+
+        Assert.That(question.Prompt, Is.EqualTo("Теперь открытый"));
+        Assert.That(question.Type, Is.EqualTo(QuizTakingService.SingleChoiceType));
+        Assert.That(question.Choices, Is.Not.Null);
+        Assert.That(question.OpenText, Is.Null);
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId).Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public async Task GetReport_MissingQuizWithoutAttempts_Throws()
     {
         var analytics = new QuizAnalyticsService(
