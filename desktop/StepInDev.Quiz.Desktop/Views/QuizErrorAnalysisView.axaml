@@ -45,10 +45,19 @@
                         IsEnabled="{Binding !SortHardestFirst}" />
             </StackPanel>
         </Grid>
-        <TextBlock Text="{Binding EmptyMessage}"
-                   Opacity="0.7"
-                   TextWrapping="Wrap"
-                   IsVisible="{Binding !HasQuestions}" />
+        <Panel>
+        <DockPanel IsVisible="{Binding !HasQuestions}">
+            <Button DockPanel.Dock="Right"
+                    Content="Обновить"
+                    Classes="primary"
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Top"
+                    Command="{Binding RetryCommand}"
+                    IsVisible="{Binding HasError}" />
+            <TextBlock Text="{Binding EmptyMessage}"
+                       Opacity="0.7"
+                       TextWrapping="Wrap" />
+        </DockPanel>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       IsVisible="{Binding HasQuestions}">
@@ -116,5 +125,6 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
+        </Panel>
     </DockPanel>
 </UserControl>

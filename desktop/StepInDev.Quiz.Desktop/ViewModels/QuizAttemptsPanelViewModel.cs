@@ -31,10 +31,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private CancellationTokenSource? _answersSnapshotCts;
     private QuizAttemptAnswersViewModel? _openAnswers;
     private QuizAttemptAnswersWindow? _answersWindow;
-    private AnalyticsRevision _currentAnalyticsRevision;
-    private AnalyticsRevision? _loadedAnalyticsRevision;
-    private int _errorAnalysisLoadGeneration;
-    private int _quizContentStamp;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
     {
@@ -43,7 +39,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         ShowAnswers = ShowAnswersCore;
         ActivateAnswers = ActivateAnswersCore;
         CloseAnswers = CloseAnswersCore;
-        ErrorAnalysis = new QuizErrorAnalysisViewModel(DiscussQuestion);
+        ErrorAnalysis = new QuizErrorAnalysisViewModel(
+            DiscussQuestion,
+            (quizId, cancellationToken) =>
+                _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
+                    service.GetReport(quizId, cancellationToken)),
+            _lifetime.Token);
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
         _ = LoadNameColumnWidthAsync();
@@ -202,22 +203,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// </summary>
     public void NotifyQuizContentChanged()
     {
-        lock (_gate)
+        if (_disposed)
         {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _quizContentStamp++;
-            _currentAnalyticsRevision = _currentAnalyticsRevision with { ContentStamp = _quizContentStamp };
-            _loadedAnalyticsRevision = null;
+            return;
         }
 
-        if (ShowErrorAnalysis)
-        {
-            _ = RefreshErrorAnalysisAsync();
-        }
+        ErrorAnalysis.NotifyContentChanged();
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -434,7 +425,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         {
             Debug.WriteLine(ex);
             var message = $"Не удалось открыть разбор: {FormatExceptionDetail(ex)}";
-            ErrorAnalysis.ShowError(message);
             _shell.Notifier.Show(message, NotificationType.Error);
         }
     }
@@ -630,7 +620,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         Attempts.Clear();
         HasAttempts = false;
         HasSubmittedAttempts = false;
-        _currentAnalyticsRevision = default;
         NotifyTabHeaderChanged();
         EmptyMessage = emptyMessage;
     }
@@ -638,10 +627,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private void ResetErrorAnalysisUnlocked()
     {
         ShowResultsChrome = _quizId is not null && _trackingEnabled;
-        _loadedAnalyticsRevision = null;
-        _quizContentStamp = 0;
         ErrorAnalysis.Reset();
-        Interlocked.Increment(ref _errorAnalysisLoadGeneration);
     }
 
     private void UpdateAnalyticsRevisionUnlocked()
@@ -651,89 +637,13 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         DateTimeOffset? latest = submitted.Count == 0
             ? null
             : submitted.Max(row => row.SubmittedAt);
-        _currentAnalyticsRevision = new AnalyticsRevision(submitted.Count, latest, _quizContentStamp);
-    }
-
-    partial void OnShowErrorAnalysisChanged(bool value)
-    {
-        if (value)
+        if (_quizId is Guid quizId)
         {
-            _ = RefreshErrorAnalysisAsync();
+            ErrorAnalysis.NotifyRevision(quizId, submitted.Count, latest);
         }
     }
 
-
-    private async Task RefreshErrorAnalysisAsync()
-    {
-        Guid quizId;
-        AnalyticsRevision revision;
-        int generation;
-        lock (_gate)
-        {
-            if (_disposed || !ShowErrorAnalysis || !_quizId.HasValue)
-            {
-                return;
-            }
-
-            quizId = _quizId.Value;
-            revision = _currentAnalyticsRevision;
-            if (_loadedAnalyticsRevision == revision && (ErrorAnalysis.HasQuestions || revision.Count == 0))
-            {
-                return;
-            }
-
-            generation = Interlocked.Increment(ref _errorAnalysisLoadGeneration);
-        }
-
-        if (revision.Count == 0)
-        {
-            ErrorAnalysis.ShowNoSubmittedAttempts();
-            lock (_gate)
-            {
-                if (generation == _errorAnalysisLoadGeneration)
-                {
-                    _loadedAnalyticsRevision = revision;
-                }
-            }
-
-            return;
-        }
-
-        ErrorAnalysis.IsLoading = true;
-        try
-        {
-            var report = await _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
-                service.GetReport(quizId, _lifetime.Token));
-            lock (_gate)
-            {
-                if (_disposed || generation != _errorAnalysisLoadGeneration)
-                {
-                    return;
-                }
-
-                ErrorAnalysis.ApplyReport(report);
-                _loadedAnalyticsRevision = revision;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            lock (_gate)
-            {
-                if (_disposed || generation != _errorAnalysisLoadGeneration)
-                {
-                    return;
-                }
-
-                ErrorAnalysis.ShowError($"Не удалось загрузить разбор ошибок: {FormatExceptionDetail(ex)}");
-            }
-        }
-    }
-
-    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest, int ContentStamp = 0);
+    partial void OnShowErrorAnalysisChanged(bool value) => ErrorAnalysis.SetVisible(value);
 
     private Task<QuizAttemptDetail> LoadAttemptDetailAsync(
         Guid attemptId,
@@ -818,11 +728,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             }
 
             UpdateAnalyticsRevisionUnlocked();
-        }
-
-        if (ShowErrorAnalysis)
-        {
-            _ = RefreshErrorAnalysisAsync();
         }
     }
 

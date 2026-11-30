@@ -2898,6 +2898,77 @@ public sealed class QuizAttemptsPanelViewModelTests
         }
     }
 
+    [Test]
+    public async Task DiscussQuestion_LaunchFailure_KeepsLoadedErrorAnalysis()
+    {
+        var quiz = QuizContentFixtures.SingleChoiceQuiz();
+        var analytics = new FakeQuizAnalyticsService();
+        analytics.Seed(quiz.Id, new QuizAnalyticsReport(
+            quiz.Id,
+            quiz.Title,
+            1,
+            QuizContentFixtures.CreatedAt,
+            [
+                new QuestionAnalytics(
+                    quiz.Questions[0].Id,
+                    1,
+                    quiz.Questions[0].Prompt,
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    1,
+                    1,
+                    0,
+                    1,
+                    0,
+                    0)
+            ]));
+        var attempts = new FakeQuizAttemptService();
+        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
+        attempts.Seed(quiz.Id, new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(1),
+            Correct: 0,
+            Total: 1));
+
+        await using var provider = new ServiceCollection()
+            .AddScoped<IQuizService>(_ => new FakeQuizService())
+            .AddScoped<IQuizAttemptService>(_ => attempts)
+            .AddScoped<IQuizAnalyticsService>(_ => analytics)
+            .BuildServiceProvider();
+
+        var shell = new MainViewModel();
+        var notifier = new RecordingUserNotifier();
+        shell.Notifier = notifier;
+        shell.AttachServicesForTests(provider);
+        var workspace = new QuizWorkspaceViewModel(shell);
+        try
+        {
+            workspace.AttachEditorForTests(new QuizEditorViewModel(shell, workspace, quiz));
+            var panel = workspace.AttemptsPanel;
+            await WaitForAsync(() => panel.HasSubmittedAttempts);
+            panel.ShowErrorAnalysisViewCommand.Execute(null);
+            await WaitForAsync(() => panel.ErrorAnalysis.HasQuestions);
+
+            panel.BuildReviewUrlAsync = (_, _, _) =>
+                Task.FromResult($"http://127.0.0.1:9/review/{quiz.Id:D}?token=t");
+            panel.LaunchReviewUrlAsync = _ => throw new InvalidOperationException("браузер недоступен");
+            panel.ErrorAnalysis.Questions[0].DiscussCommand.Execute(null);
+            await WaitForAsync(() => notifier.Errors.Any());
+
+            Assert.That(panel.ErrorAnalysis.HasQuestions, Is.True);
+            Assert.That(panel.ErrorAnalysis.HasError, Is.False);
+            Assert.That(panel.ErrorAnalysis.Questions, Has.Count.EqualTo(1));
+            Assert.That(notifier.Errors.Single(), Does.Contain("браузер недоступен"));
+        }
+        finally
+        {
+            workspace.AttemptsPanel.Dispose();
+        }
+    }
+
     private static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)
     {
         panel.ShowAnswers = _ => { };

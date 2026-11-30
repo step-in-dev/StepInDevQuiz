@@ -130,7 +130,7 @@ public sealed class DesktopReviewServer : IAsyncDisposable
 
         if (host is not null)
         {
-            await DisposeHostAsync(host).ConfigureAwait(false);
+            await DesktopHostShutdown.DisposeAsync(host).ConfigureAwait(false);
         }
     }
 
@@ -176,7 +176,7 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         {
             if (host is not null)
             {
-                await DisposeHostAsync(host).ConfigureAwait(false);
+                await DesktopHostShutdown.DisposeAsync(host).ConfigureAwait(false);
             }
         }
     }
@@ -202,20 +202,5 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         }
 
         return uri.GetLeftPart(UriPartial.Authority);
-    }
-
-    private static Task DisposeHostAsync(WebApplication host)
-    {
-        return Task.Run(async () =>
-        {
-            try
-            {
-                await host.StopAsync().ConfigureAwait(false);
-            }
-            finally
-            {
-                await host.DisposeAsync().ConfigureAwait(false);
-            }
-        });
     }
 }

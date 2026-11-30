@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -37,7 +36,7 @@ public static class ReviewEndpoints
             ReviewPages.Review(
                 quizId,
                 accessToken.Value,
-                PlayerScriptVersion(environment),
+                PlayerAssetVersion.Read(environment),
                 questionId,
                 hardestFirst));
     }
@@ -68,14 +67,6 @@ public static class ReviewEndpoints
     {
         httpContext.Response.Headers.CacheControl = "no-store, no-cache";
         return Results.Content(body, "text/html; charset=utf-8");
-    }
-
-    private static string PlayerScriptVersion(IWebHostEnvironment environment)
-    {
-        var path = Path.Combine(environment.ContentRootPath, "wwwroot", "player.iife.js");
-        return File.Exists(path)
-            ? File.GetLastWriteTimeUtc(path).Ticks.ToString(CultureInfo.InvariantCulture)
-            : "0";
     }
 
     private static async ValueTask<object?> EnforceReviewAccess(

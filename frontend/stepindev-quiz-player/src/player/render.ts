@@ -16,8 +16,11 @@ import { gradeLocally } from './grade-local';
 import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
+import promptStyles from './prompt.css';
 import { appendChoiceText, createPrompt } from './prompt-dom';
 import { createSteps } from './step-reorder';
+
+const playerSheet = promptStyles + playerStyles;
 
 export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
 
@@ -66,7 +69,7 @@ export function renderPlayer(
   root.innerHTML = '';
 
   const style = root.ownerDocument.createElement('style');
-  style.textContent = playerStyles;
+  style.textContent = playerSheet;
   root.append(style);
 
   const wrapper = root.ownerDocument.createElement('div');
@@ -656,7 +659,7 @@ export function renderPlayer(
 export function renderError(root: ShadowRoot, message: string): void {
   root.innerHTML = '';
   const style = root.ownerDocument.createElement('style');
-  style.textContent = playerStyles;
+  style.textContent = playerSheet;
   const status = root.ownerDocument.createElement('p');
   status.className = 'status error';
   status.textContent = message;

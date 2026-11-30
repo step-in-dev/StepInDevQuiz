@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -74,6 +75,27 @@ public sealed class QuizAnalyticsServiceTests
         Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.WrongId).Count, Is.EqualTo(1));
         Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.WrongId).IsCorrect, Is.False);
         Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.SecondCorrectId).IsCorrect, Is.True);
+    }
+
+    [Test]
+    public async Task GetReport_MultipleChoice_DeduplicatesChoiceIdsPerAttempt()
+    {
+        var fixture = await SeedMultipleChoiceQuiz();
+        await AddSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            new SubmittedAnswer(
+                fixture.QuestionId,
+                [fixture.CorrectId, fixture.CorrectId, fixture.SecondCorrectId],
+                null),
+            isCorrect: true);
+
+        var question = (await fixture.Analytics.GetReport(fixture.Quiz.Id)).Questions[0];
+        var correct = question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId);
+
+        Assert.That(question.SeenCount, Is.EqualTo(1));
+        Assert.That(correct.Count, Is.EqualTo(1));
+        Assert.That(correct.Percent, Is.EqualTo(100));
     }
 
     [Test]
@@ -440,6 +462,66 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
+    public async Task GetReport_NullJsonArrays_SkipAttemptWithoutPartialMutation()
+    {
+        var fixture = await SeedSingleChoiceQuiz();
+        await AddSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null),
+            isCorrect: true);
+
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(2),
+            mutateSnapshot: node => node["questions"] = null);
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(3),
+            mutateSubmission: node => node["answers"] = null);
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(4),
+            mutateGrade: node => node["questions"] = null);
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(5),
+            mutateSnapshot: node => node["questions"]![0]!["choices"] = null);
+
+        var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
+        var question = report.Questions[0];
+
+        Assert.That(report.SubmittedAttempts, Is.EqualTo(1));
+        Assert.That(question.SeenCount, Is.EqualTo(1));
+        Assert.That(question.CorrectCount, Is.EqualTo(1));
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId).Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task GetImage_SnapshotFallback_ReadsOnlySnapshotJson()
+    {
+        var image = QuizImage.Create(TestImages.TinyPng, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero));
+        var fixture = await SeedSingleChoiceQuiz();
+        fixture.Images.Seed(image);
+
+        var snapshot = QuizSnapshotBuilder.FromQuiz(fixture.Quiz);
+        snapshot = snapshot with
+        {
+            Questions = [snapshot.Questions[0] with { ImageId = image.Id }]
+        };
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            mutateSubmission: node => node["answers"] = null,
+            snapshotOverride: snapshot);
+
+        var data = await fixture.Analytics.GetImage(fixture.Quiz.Id, image.Id);
+
+        Assert.That(data.Id, Is.EqualTo(image.Id));
+        Assert.That(data.Data, Is.EqualTo(TestImages.TinyPng));
+    }
+
+    [Test]
     public async Task GetReport_MissingQuizWithoutAttempts_Throws()
     {
         var analytics = new QuizAnalyticsService(
@@ -620,6 +702,47 @@ public sealed class QuizAnalyticsServiceTests
             1,
             [new QuestionGrade(answer.QuestionId, isCorrect)]);
         return AddSubmittedSnapshot(fixture, at, snapshot, submission, grade);
+    }
+
+    private static async Task AddMalformedSubmitted(
+        AnalyticsFixture fixture,
+        DateTimeOffset at,
+        Action<JsonObject>? mutateSnapshot = null,
+        Action<JsonObject>? mutateSubmission = null,
+        Action<JsonObject>? mutateGrade = null,
+        QuizSnapshot? snapshotOverride = null)
+    {
+        var snapshot = snapshotOverride ?? QuizSnapshotBuilder.FromQuiz(fixture.Quiz);
+        var submission = new QuizSubmission([
+            new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null)
+        ]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(fixture.QuestionId, true)]);
+        var snapshotJson = MutateJson(
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
+            mutateSnapshot);
+        var answersJson = MutateJson(
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            mutateSubmission);
+        var gradeJson = MutateJson(
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            mutateGrade);
+
+        var attempt = QuizAttempt.Open(fixture.Quiz.Id, "Hidden Student", at);
+        attempt.Submit(1, 1, answersJson, gradeJson, snapshotJson, at);
+        await fixture.Attempts.Add(attempt);
+    }
+
+    private static string MutateJson(string json, Action<JsonObject>? mutate)
+    {
+        if (mutate is null)
+        {
+            return json;
+        }
+
+        var node = JsonNode.Parse(json) as JsonObject
+            ?? throw new InvalidOperationException("Expected a JSON object.");
+        mutate(node);
+        return node.ToJsonString();
     }
 
     private static async Task AddSubmittedSnapshot(

@@ -32,6 +32,81 @@ public sealed class QuizErrorAnalysisViewModelTests
         Assert.That(view.Questions[0].IsLowSuccess, Is.True);
     }
 
+    [TestCase(1, "По 1 сданной попытке")]
+    [TestCase(2, "По 2 сданным попыткам")]
+    [TestCase(11, "По 11 сданным попыткам")]
+    [TestCase(21, "По 21 сданной попытке")]
+    public void ApplyReport_UsesDativeRussianPluralization(int submittedAttempts, string expected)
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            submittedAttempts,
+            DateTimeOffset.UtcNow,
+            [Question(Guid.NewGuid(), 1, "Вопрос", 50, 1)]));
+
+        Assert.That(view.SummaryText, Is.EqualTo(expected));
+        Assert.That(view.HasError, Is.False);
+    }
+
+    [Test]
+    public void ApplyReport_ZeroSubmittedAttempts_ShowsEmptyMessageEvenIfQuestionsPresent()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            0,
+            DateTimeOffset.UtcNow,
+            [Question(Guid.NewGuid(), 1, "Есть", 0, 0)]));
+
+        Assert.That(view.HasQuestions, Is.False);
+        Assert.That(view.Questions, Is.Empty);
+        Assert.That(view.SummaryText, Is.Empty);
+        Assert.That(view.HasError, Is.False);
+        Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
+    }
+
+    [Test]
+    public async Task RetryCommand_RecoversAfterLoadError()
+    {
+        var quizId = Guid.NewGuid();
+        var questionId = Guid.NewGuid();
+        var calls = 0;
+        var view = new QuizErrorAnalysisViewModel(
+            _ => { },
+            (_, _) =>
+            {
+                calls++;
+                if (calls == 1)
+                {
+                    throw new InvalidOperationException("database is locked");
+                }
+
+                return Task.FromResult(new QuizAnalyticsReport(
+                    quizId,
+                    "Тест",
+                    1,
+                    DateTimeOffset.UtcNow,
+                    [Question(questionId, 1, "Вопрос", 50, 1)]));
+            });
+
+        view.SetVisible(true);
+        view.NotifyRevision(quizId, 1, DateTimeOffset.UtcNow);
+        await WaitForAsync(() => view.HasError);
+
+        Assert.That(view.HasQuestions, Is.False);
+        Assert.That(view.EmptyMessage, Does.Contain("database is locked"));
+
+        await view.RetryCommand.ExecuteAsync(null);
+        await WaitForAsync(() => view.HasQuestions);
+
+        Assert.That(view.HasError, Is.False);
+        Assert.That(view.Questions[0].QuestionId, Is.EqualTo(questionId));
+        Assert.That(calls, Is.EqualTo(2));
+    }
+
     [Test]
     public void ShowNoSubmittedAttempts_ClearsRows()
     {
@@ -121,4 +196,20 @@ public sealed class QuizErrorAnalysisViewModelTests
                 new ChoiceFrequency(Guid.NewGuid(), "4", true, 6, 60),
                 new ChoiceFrequency(Guid.NewGuid(), "5", false, wrongCount, percent)
             ]);
+
+    private static async Task WaitForAsync(Func<bool> condition, int timeoutMs = 2000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Timed out waiting for error analysis to update.");
+    }
 }

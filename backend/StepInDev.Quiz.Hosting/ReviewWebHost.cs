@@ -68,7 +68,6 @@ public static class ReviewWebHost
         var wwwroot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
         if (Directory.Exists(wwwroot))
         {
-            app.UseDefaultFiles();
             app.UseStaticFiles();
         }
 

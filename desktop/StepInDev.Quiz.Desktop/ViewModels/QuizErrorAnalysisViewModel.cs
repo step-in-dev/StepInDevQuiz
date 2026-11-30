@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -11,11 +10,30 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public const string NoSubmittedAttemptsMessage = "Пока нет сданных попыток.";
 
     private readonly Action<Guid> _discussQuestion;
+    private readonly Func<Guid, CancellationToken, Task<QuizAnalyticsReport>>? _loadReport;
+    private readonly CancellationToken _lifetime;
+    private readonly object _gate = new();
     private QuizAnalyticsReport? _report;
+    private Guid? _quizId;
+    private AnalyticsRevision _currentRevision;
+    private AnalyticsRevision? _loadedRevision;
+    private int _loadGeneration;
+    private int _contentStamp;
+    private bool _visible;
 
     public QuizErrorAnalysisViewModel(Action<Guid> discussQuestion)
+        : this(discussQuestion, loadReport: null)
+    {
+    }
+
+    public QuizErrorAnalysisViewModel(
+        Action<Guid> discussQuestion,
+        Func<Guid, CancellationToken, Task<QuizAnalyticsReport>>? loadReport,
+        CancellationToken lifetime = default)
     {
         _discussQuestion = discussQuestion;
+        _loadReport = loadReport;
+        _lifetime = lifetime;
         EmptyMessage = NoSubmittedAttemptsMessage;
     }
 
@@ -31,22 +49,31 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public partial bool HasQuestions { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
     public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
+    public partial bool HasError { get; set; }
 
     [ObservableProperty]
     public partial bool SortHardestFirst { get; set; }
 
     public void Reset()
     {
-        _report = null;
-        Questions.Clear();
-        HasQuestions = false;
-        IsLoading = false;
-        SummaryText = string.Empty;
-        EmptyMessage = NoSubmittedAttemptsMessage;
+        lock (_gate)
+        {
+            _quizId = null;
+            _currentRevision = default;
+            _loadedRevision = null;
+            _contentStamp = 0;
+            Interlocked.Increment(ref _loadGeneration);
+        }
+
+        ClearUi(NoSubmittedAttemptsMessage);
     }
 
-    public void ShowNoSubmittedAttempts() => Reset();
+    public void ShowNoSubmittedAttempts() => ClearUi(NoSubmittedAttemptsMessage);
 
     public void ShowError(string message)
     {
@@ -54,6 +81,7 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
         Questions.Clear();
         HasQuestions = false;
         IsLoading = false;
+        HasError = true;
         SummaryText = string.Empty;
         EmptyMessage = message;
     }
@@ -61,21 +89,147 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public void ApplyReport(QuizAnalyticsReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
+        if (report.SubmittedAttempts == 0)
+        {
+            ShowNoSubmittedAttempts();
+            return;
+        }
+
         _report = report;
         IsLoading = false;
-        SummaryText = string.Create(
-            CultureInfo.CurrentCulture,
-            $"По {report.SubmittedAttempts} сданным попыткам");
+        HasError = false;
+        SummaryText = RussianCopy.SubmittedAttemptsSample(report.SubmittedAttempts);
         EmptyMessage = report.Questions.Count == 0
             ? NoSubmittedAttemptsMessage
             : string.Empty;
         RebuildRows();
     }
 
+    public void SetVisible(bool visible)
+    {
+        lock (_gate)
+        {
+            _visible = visible;
+        }
+
+        if (visible)
+        {
+            _ = RefreshAsync();
+        }
+    }
+
+    public void NotifyRevision(Guid quizId, int submittedCount, DateTimeOffset? latest)
+    {
+        lock (_gate)
+        {
+            _quizId = quizId;
+            _currentRevision = new AnalyticsRevision(submittedCount, latest, _contentStamp);
+        }
+
+        _ = RefreshAsync();
+    }
+
+    public void NotifyContentChanged()
+    {
+        lock (_gate)
+        {
+            _contentStamp++;
+            _currentRevision = _currentRevision with { ContentStamp = _contentStamp };
+            _loadedRevision = null;
+        }
+
+        _ = RefreshAsync();
+    }
+
     [RelayCommand]
     private void ToggleSort() => SortHardestFirst = !SortHardestFirst;
 
+    private bool CanRetry() => HasError && !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanRetry))]
+    private Task RetryAsync() => RefreshAsync(force: true);
+
     partial void OnSortHardestFirstChanged(bool value) => RebuildRows();
+
+    private async Task RefreshAsync(bool force = false)
+    {
+        Guid quizId;
+        AnalyticsRevision revision;
+        int generation;
+        lock (_gate)
+        {
+            if (!_visible || _loadReport is null || _quizId is not Guid currentQuizId)
+            {
+                return;
+            }
+
+            quizId = currentQuizId;
+            revision = _currentRevision;
+            if (!force && _loadedRevision == revision)
+            {
+                return;
+            }
+
+            generation = Interlocked.Increment(ref _loadGeneration);
+        }
+
+        if (revision.Count == 0)
+        {
+            ShowNoSubmittedAttempts();
+            lock (_gate)
+            {
+                if (generation == _loadGeneration)
+                {
+                    _loadedRevision = revision;
+                }
+            }
+
+            return;
+        }
+
+        IsLoading = true;
+        try
+        {
+            var report = await _loadReport(quizId, _lifetime);
+            lock (_gate)
+            {
+                if (generation != _loadGeneration)
+                {
+                    return;
+                }
+
+                ApplyReport(report);
+                _loadedRevision = revision;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            lock (_gate)
+            {
+                if (generation != _loadGeneration)
+                {
+                    return;
+                }
+
+                ShowError($"Не удалось загрузить разбор ошибок: {FormatExceptionDetail(ex)}");
+            }
+        }
+    }
+
+    private void ClearUi(string emptyMessage)
+    {
+        _report = null;
+        Questions.Clear();
+        HasQuestions = false;
+        IsLoading = false;
+        HasError = false;
+        SummaryText = string.Empty;
+        EmptyMessage = emptyMessage;
+    }
 
     private void RebuildRows()
     {
@@ -100,4 +254,9 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 
         HasQuestions = Questions.Count > 0;
     }
+
+    private static string FormatExceptionDetail(Exception ex) =>
+        string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
+
+    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest, int ContentStamp = 0);
 }

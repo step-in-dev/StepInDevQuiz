@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -116,7 +115,7 @@ public static class QuizEndpoints
 
     private static IResult Index(HttpContext httpContext, IWebHostEnvironment environment)
     {
-        return Html(httpContext, StudentPages.Index(PlayerScriptVersion(environment)));
+        return Html(httpContext, StudentPages.Index(PlayerAssetVersion.Read(environment)));
     }
 
     private static async Task<IResult> Join(
@@ -132,7 +131,7 @@ public static class QuizEndpoints
         {
             return Html(
                 request.HttpContext,
-                StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", entered));
+                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 6 символов.", entered));
         }
 
         var target = await joinCodes.Resolve(normalized, cancellationToken);
@@ -141,7 +140,7 @@ public static class QuizEndpoints
             return Html(
                 request.HttpContext,
                 StudentPages.Index(
-                    PlayerScriptVersion(environment),
+                    PlayerAssetVersion.Read(environment),
                     "Задание с таким кодом не найдено.",
                     normalized));
         }
@@ -161,11 +160,11 @@ public static class QuizEndpoints
         {
             return Html(
                 httpContext,
-                StudentPages.Index(PlayerScriptVersion(environment), "Введите код из 6 символов.", code?.Trim()));
+                StudentPages.Index(PlayerAssetVersion.Read(environment), "Введите код из 6 символов.", code?.Trim()));
         }
 
         var target = await joinCodes.Resolve(normalized, cancellationToken);
-        var version = PlayerScriptVersion(environment);
+        var version = PlayerAssetVersion.Read(environment);
         return target switch
         {
             JoinCodeTarget.Quiz => Html(httpContext, StudentPages.Take(normalized, version)),
@@ -180,13 +179,5 @@ public static class QuizEndpoints
     {
         httpContext.Response.Headers.CacheControl = "no-store, no-cache";
         return Results.Content(body, "text/html; charset=utf-8");
-    }
-
-    private static string PlayerScriptVersion(IWebHostEnvironment environment)
-    {
-        var path = Path.Combine(environment.ContentRootPath, "wwwroot", "player.iife.js");
-        return File.Exists(path)
-            ? File.GetLastWriteTimeUtc(path).Ticks.ToString(CultureInfo.InvariantCulture)
-            : "0";
     }
 }

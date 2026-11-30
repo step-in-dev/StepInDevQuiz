@@ -250,6 +250,123 @@ describe('stepindev-quiz-review', () => {
     }
   });
 
+  it('shows the empty state when submittedAttempts is 0 even if questions exist', async () => {
+    const restore = mockFetch({ ...mixedReport, submittedAttempts: 0 });
+    try {
+      const element = mountReview();
+      await waitFor(() => element.shadowRoot?.querySelector('.empty') instanceof HTMLElement);
+      expect(element.shadowRoot!.textContent).toContain('Пока нет сданных попыток.');
+      expect(element.shadowRoot!.querySelector('.slide')).toBeNull();
+      expect(element.shadowRoot!.querySelector('.sample')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it.each([
+    [1, 'По 1 сданной попытке'],
+    [2, 'По 2 сданным попыткам'],
+    [11, 'По 11 сданным попыткам'],
+    [21, 'По 21 сданной попытке'],
+  ] as const)('uses dative Russian pluralization for %s attempts', async (count, expected) => {
+    const restore = mockFetch({ ...mixedReport, submittedAttempts: count });
+    try {
+      const element = mountReview();
+      await waitFor(() => element.shadowRoot?.querySelector('.sample')?.textContent === expected);
+      expect(element.shadowRoot!.querySelector('.sample')?.textContent).toBe(expected);
+    } finally {
+      restore();
+    }
+  });
+
+  it('groups matching wrong matches under the term on reveal', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview({ question: 'q-match' });
+      await waitFor(() => element.shadowRoot?.textContent?.includes('Соотнесите') === true);
+
+      click(element.shadowRoot!, 'Показать верный ответ');
+      const groups = [...element.shadowRoot!.querySelectorAll('.matching-group')];
+      expect(groups).toHaveLength(2);
+      const firstWrong = groups[0]?.querySelector('.bar-row.is-subrow');
+      expect(firstWrong?.textContent).toContain('«2»');
+      expect(groups[1]?.querySelector('.bar-row.is-subrow')).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps a single primary button in nav for reveal', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview();
+      await waitFor(() => element.shadowRoot?.querySelector('.nav') instanceof HTMLElement);
+
+      const primary = [...element.shadowRoot!.querySelectorAll('.nav button.primary')];
+      expect(primary).toHaveLength(1);
+      expect(primary[0]?.textContent).toBe('Показать верный ответ');
+      const next = [...element.shadowRoot!.querySelectorAll('.nav button')].find(
+        (item) => item.textContent === 'Далее',
+      );
+      expect(next?.classList.contains('primary')).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('ignores fullscreen rejection and toggles the label on fullscreenchange', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview();
+      await waitFor(() => element.shadowRoot?.querySelector('h1') instanceof HTMLHeadingElement);
+      const doc = element.ownerDocument;
+      const root = element.shadowRoot!;
+
+      let requested = false;
+      doc.documentElement.requestFullscreen = async () => {
+        requested = true;
+        throw new Error('denied');
+      };
+      click(root, 'Полный экран');
+      await waitFor(() => requested);
+      expect(
+        [...root.querySelectorAll('button')].some((item) => item.textContent === 'Полный экран'),
+      ).toBe(true);
+
+      let fullscreen: Element | null = null;
+      Object.defineProperty(doc, 'fullscreenElement', {
+        configurable: true,
+        get: () => fullscreen,
+      });
+      doc.documentElement.requestFullscreen = async () => {
+        fullscreen = doc.documentElement;
+        doc.dispatchEvent(new Event('fullscreenchange'));
+      };
+      doc.exitFullscreen = async () => {
+        fullscreen = null;
+        doc.dispatchEvent(new Event('fullscreenchange'));
+      };
+
+      click(root, 'Полный экран');
+      await waitFor(
+        () =>
+          [...root.querySelectorAll('button')].some(
+            (item) => item.textContent === 'Выйти из полного экрана',
+          ) === true,
+      );
+
+      click(root, 'Выйти из полного экрана');
+      await waitFor(
+        () =>
+          [...root.querySelectorAll('button')].some(
+            (item) => item.textContent === 'Полный экран',
+          ) === true,
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('sends the review token when fetching the report', async () => {
     let header = '';
     const restore = mockFetch(mixedReport, (headers) => {

@@ -1,5 +1,7 @@
 import { REVIEW_TAG } from '../constants';
+import promptStyles from '../player/prompt.css';
 import { appendChoiceText, createPrompt } from '../player/prompt-dom';
+import { submittedAttemptsSample } from './copy';
 import reviewStyles from './review.css';
 import {
   parseReviewReport,
@@ -21,7 +23,9 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #index = 0;
   #reveal = false;
   #sort: ReviewSort = 'order';
+  #fullscreenButton: HTMLButtonElement | null = null;
   #onKeyDown = (event: KeyboardEvent): void => this.#handleKey(event);
+  #onFullscreenChange = (): void => this.#syncFullscreenLabel();
 
   constructor() {
     super();
@@ -31,10 +35,12 @@ export class StepindevQuizReviewElement extends HTMLElement {
   connectedCallback(): void {
     this.#syncFromAttributes();
     this.ownerDocument.addEventListener('keydown', this.#onKeyDown);
+    this.ownerDocument.addEventListener('fullscreenchange', this.#onFullscreenChange);
   }
 
   disconnectedCallback(): void {
     this.ownerDocument.removeEventListener('keydown', this.#onKeyDown);
+    this.ownerDocument.removeEventListener('fullscreenchange', this.#onFullscreenChange);
   }
 
   attributeChangedCallback(): void {
@@ -137,7 +143,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
   }
 
   #applySort(): void {
-    const questions = this.#report?.questions ?? [];
+    const questions = this.#report?.submittedAttempts === 0 ? [] : (this.#report?.questions ?? []);
     this.#questions =
       this.#sort === 'hardest'
         ? [...questions].sort(
@@ -212,13 +218,27 @@ export class StepindevQuizReviewElement extends HTMLElement {
   }
 
   async #toggleFullscreen(): Promise<void> {
-    const root = this.ownerDocument.documentElement;
-    if (this.ownerDocument.fullscreenElement) {
-      await this.ownerDocument.exitFullscreen();
-      return;
-    }
+    try {
+      const root = this.ownerDocument.documentElement;
+      if (this.ownerDocument.fullscreenElement) {
+        await this.ownerDocument.exitFullscreen();
+        return;
+      }
 
-    await root.requestFullscreen();
+      await root.requestFullscreen();
+    } catch {
+      // Fullscreen can be denied (iframe, permissions policy, user gesture).
+    }
+  }
+
+  #fullscreenLabel(): string {
+    return this.ownerDocument.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран';
+  }
+
+  #syncFullscreenLabel(): void {
+    if (this.#fullscreenButton) {
+      this.#fullscreenButton.textContent = this.#fullscreenLabel();
+    }
   }
 
   #setSort(sort: ReviewSort): void {
@@ -258,14 +278,18 @@ export class StepindevQuizReviewElement extends HTMLElement {
     root.className = 'review';
     root.append(this.#renderTopbar(report));
 
-    const question = this.#questions[this.#index];
-    if (!question) {
+    if (report.submittedAttempts === 0 || this.#questions.length === 0) {
       const empty = this.ownerDocument.createElement('p');
       empty.className = 'empty';
       empty.textContent =
         report.submittedAttempts === 0 ? 'Пока нет сданных попыток.' : 'В отчёте нет вопросов.';
       root.append(empty);
       this.#shadow.append(root);
+      return;
+    }
+
+    const question = this.#questions[this.#index];
+    if (!question) {
       return;
     }
 
@@ -281,10 +305,14 @@ export class StepindevQuizReviewElement extends HTMLElement {
     titleWrap.className = 'topbar-title';
     const title = this.ownerDocument.createElement('h1');
     title.textContent = report.title;
-    const sample = this.ownerDocument.createElement('p');
-    sample.className = 'sample';
-    sample.textContent = `По ${report.submittedAttempts} сданным попыткам`;
-    titleWrap.append(title, sample);
+    if (report.submittedAttempts > 0) {
+      const sample = this.ownerDocument.createElement('p');
+      sample.className = 'sample';
+      sample.textContent = submittedAttemptsSample(report.submittedAttempts);
+      titleWrap.append(title, sample);
+    } else {
+      titleWrap.append(title);
+    }
 
     const actions = this.ownerDocument.createElement('div');
     actions.className = 'topbar-actions';
@@ -298,9 +326,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
       this.#toolButton('Обновить', () => {
         void this.#boot();
       }),
-      this.#toolButton('Полный экран', () => {
-        void this.#toggleFullscreen();
-      }),
+      this.#fullscreenToolButton(),
     );
 
     bar.append(titleWrap, actions);
@@ -355,9 +381,9 @@ export class StepindevQuizReviewElement extends HTMLElement {
     const stats = this.ownerDocument.createElement('p');
     stats.className = 'stats';
     stats.append(
-      stat('Верно ', question.correctCount),
-      stat('Неверно ', question.wrongCount),
-      stat('Без ответа ', question.skippedCount),
+      stat(this.ownerDocument, 'Верно ', question.correctCount),
+      stat(this.ownerDocument, 'Неверно ', question.wrongCount),
+      stat(this.ownerDocument, 'Без ответа ', question.skippedCount),
     );
     const percent = this.ownerDocument.createElement('span');
     const value = this.ownerDocument.createElement('strong');
@@ -403,8 +429,10 @@ export class StepindevQuizReviewElement extends HTMLElement {
       }
     } else if (question.matching) {
       for (const term of question.matching.terms) {
+        const group = this.ownerDocument.createElement('div');
+        group.className = 'matching-group';
         const label = this.#reveal ? `${term.term} → ${term.expectedMatch}` : term.term;
-        bars.append(
+        group.append(
           this.#barRow(label, term.correctCount, percent(term.correctCount, question.seenCount), {
             correct: true,
             countText: `${term.correctCount} верно · ${term.wrongCount} неверно`,
@@ -412,16 +440,18 @@ export class StepindevQuizReviewElement extends HTMLElement {
         );
         if (this.#reveal) {
           for (const wrong of term.wrongMatches) {
-            bars.append(
-              this.#barRow(
-                `«${wrong.text}»`,
-                wrong.count,
-                percent(wrong.count, question.seenCount),
-                { correct: false },
-              ),
+            const row = this.#barRow(
+              `«${wrong.text}»`,
+              wrong.count,
+              percent(wrong.count, question.seenCount),
+              { correct: false },
             );
+            row.classList.add('is-subrow');
+            group.append(row);
           }
         }
+
+        bars.append(group);
       }
     } else if (question.order) {
       if (this.#reveal) {
@@ -509,7 +539,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
     next.type = 'button';
     next.textContent = 'Далее';
     next.disabled = this.#index >= this.#questions.length - 1;
-    next.className = next.disabled ? '' : 'primary';
     next.addEventListener('click', () => this.#move(1));
     const reveal = this.ownerDocument.createElement('button');
     reveal.type = 'button';
@@ -526,6 +555,14 @@ export class StepindevQuizReviewElement extends HTMLElement {
     button.className = 'tool';
     button.textContent = label;
     button.addEventListener('click', onClick);
+    return button;
+  }
+
+  #fullscreenToolButton(): HTMLButtonElement {
+    const button = this.#toolButton(this.#fullscreenLabel(), () => {
+      void this.#toggleFullscreen();
+    });
+    this.#fullscreenButton = button;
     return button;
   }
 
@@ -547,7 +584,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
 
   #adoptStyles(): void {
     const style = this.ownerDocument.createElement('style');
-    style.textContent = reviewStyles;
+    style.textContent = promptStyles + reviewStyles;
     this.#shadow.append(style);
   }
 }
@@ -562,9 +599,9 @@ function percent(count: number, total: number): number {
   return total <= 0 ? 0 : Math.round((100 * count) / total);
 }
 
-function stat(label: string, count: number): HTMLElement {
-  const item = globalThis.document.createElement('span');
-  const value = globalThis.document.createElement('strong');
+function stat(document: Document, label: string, count: number): HTMLElement {
+  const item = document.createElement('span');
+  const value = document.createElement('strong');
   value.textContent = String(count);
   item.append(label, value);
   return item;
