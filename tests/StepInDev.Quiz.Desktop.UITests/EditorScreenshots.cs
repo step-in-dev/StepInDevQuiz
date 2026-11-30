@@ -592,6 +592,8 @@ public sealed class EditorScreenshots
             FocusLossCount: 5,
             ClientIpAddress: "192.168.1.148")));
         panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
 
         var window = new Window
         {
@@ -615,6 +617,7 @@ public sealed class EditorScreenshots
         var second = Guid.NewGuid();
         panel.ShowResultsChrome = true;
         panel.HasSubmittedAttempts = true;
+        panel.HasAttempts = true;
         panel.ShowErrorAnalysis = true;
         panel.ErrorAnalysis.ApplyReport(new QuizAnalyticsReport(
             Guid.NewGuid(),
@@ -625,7 +628,15 @@ public sealed class EditorScreenshots
                 new QuestionAnalytics(
                     first,
                     1,
-                    "Сколько будет 2 + 2?",
+                    """
+                    Что выведет код?
+                    ```python
+                    print(5)
+                    ```
+                    | a | b |
+                    | --- | --- |
+                    | 1 | 2 |
+                    """,
                     QuizTakingService.SingleChoiceType,
                     false,
                     12,
@@ -668,6 +679,9 @@ public sealed class EditorScreenshots
 
         Assert.That(panel.IsErrorAnalysisVisible, Is.True);
         Assert.That(panel.ErrorAnalysis.HasQuestions, Is.True);
+        Assert.That(
+            panel.ErrorAnalysis.Questions[0].PromptPreview,
+            Is.EqualTo("Что выведет код? print(5) a b 1 2"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-error-analysis"));
     }
 

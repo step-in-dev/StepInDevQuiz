@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -17,7 +18,7 @@ public sealed class QuestionAnalyticsRowViewModel
 
         QuestionId = question.QuestionId;
         NumberText = string.Create(CultureInfo.CurrentCulture, $"{question.Number}.");
-        PromptPreview = Truncate(question.Prompt);
+        PromptPreview = FormatPromptPreview(question.Prompt);
         IsDeleted = question.IsDeleted;
         CorrectPercent = question.CorrectPercent;
         var seen = question.SeenCount > 0;
@@ -67,15 +68,99 @@ public sealed class QuestionAnalyticsRowViewModel
 
     public IRelayCommand DiscussCommand { get; }
 
-    private static string Truncate(string prompt)
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+    private static readonly Regex RepeatedWhitespace = new(
+        @"\s+",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled,
+        RegexTimeout);
+
+    private static readonly Regex FencedCode = new(
+        @"```[^\n]*\n?(.*?)```",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled | RegexOptions.Singleline,
+        RegexTimeout);
+
+    private static string FormatPromptPreview(string prompt)
     {
-        var trimmed = prompt.ReplaceLineEndings(" ").Trim();
-        if (trimmed.Length <= 160)
+        if (string.IsNullOrWhiteSpace(prompt))
         {
-            return trimmed;
+            return string.Empty;
         }
 
-        return string.Concat(trimmed.AsSpan(0, 157), "…");
+        var withoutFences = FencedCode.Replace(prompt, match =>
+        {
+            var body = match.Groups[1].Value.ReplaceLineEndings(" ").Trim();
+            return body.Length == 0 ? " " : $" {body} ";
+        });
+
+        var lines = withoutFences.ReplaceLineEndings("\n").Split('\n');
+        var parts = new List<string>(lines.Length);
+        foreach (var rawLine in lines)
+        {
+            var line = FlattenMarkdownTableLine(rawLine.Trim());
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            line = UnwrapInlineMarkdown(StripHeadingPrefix(line));
+            if (line.Length > 0)
+            {
+                parts.Add(line);
+            }
+        }
+
+        var collapsed = RepeatedWhitespace.Replace(string.Join(" ", parts), " ").Trim();
+        return TruncatePlain(collapsed);
+    }
+
+    private static string FlattenMarkdownTableLine(string line)
+    {
+        if (line.IndexOf('|') < 0)
+        {
+            return line;
+        }
+
+        var inner = line.Trim('|').Trim();
+        if (inner.Length > 0 && inner.All(static c => c is '-' or ':' or ' ' or '|'))
+        {
+            return string.Empty;
+        }
+
+        if (line[0] != '|')
+        {
+            return line;
+        }
+
+        return string.Join(
+            " ",
+            inner.Split('|', StringSplitOptions.TrimEntries).Where(static cell => cell.Length > 0));
+    }
+
+    private static string StripHeadingPrefix(string line) =>
+        Regex.Replace(line, @"^#{1,6}\s+", string.Empty, RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static string UnwrapInlineMarkdown(string text)
+    {
+        text = Replace(text, "`([^`]+)`", "$1");
+        text = Replace(text, @"\*\*(.+?)\*\*", "$1");
+        text = Replace(text, @"__(.+?)__", "$1");
+        text = Replace(text, @"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", "$1");
+        text = Replace(text, @"(?<!_)_(?!_)(.+?)(?<!_)_(?!_)", "$1");
+        return text.Replace("```", string.Empty, StringComparison.Ordinal);
+    }
+
+    private static string Replace(string text, string pattern, string replacement) =>
+        Regex.Replace(text, pattern, replacement, RegexOptions.CultureInvariant, RegexTimeout);
+
+    private static string TruncatePlain(string text)
+    {
+        if (text.Length <= 160)
+        {
+            return text;
+        }
+
+        return string.Concat(text.AsSpan(0, 157), "…");
     }
 
     private static string FormatBreakdown(QuestionAnalytics question)

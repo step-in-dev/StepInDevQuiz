@@ -65,7 +65,10 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public partial bool HasError { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SortOrderText))]
     public partial bool SortHardestFirst { get; set; }
+
+    public string SortOrderText => SortHardestFirst ? "Сначала сложные" : "По порядку";
 
     public bool ShowLoading => IsLoading && !HasQuestions;
 
@@ -158,7 +161,10 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ToggleSort() => SortHardestFirst = !SortHardestFirst;
+    private void SortByOrder() => SortHardestFirst = false;
+
+    [RelayCommand]
+    private void SortByHardest() => SortHardestFirst = true;
 
     private bool CanRetry() => HasError && !IsLoading;
 

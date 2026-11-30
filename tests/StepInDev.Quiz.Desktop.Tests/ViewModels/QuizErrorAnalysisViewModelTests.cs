@@ -23,13 +23,22 @@ public sealed class QuizErrorAnalysisViewModelTests
             ]));
 
         Assert.That(view.SummaryText, Is.EqualTo("По 4 сданным попыткам"));
+        Assert.That(view.SortOrderText, Is.EqualTo("По порядку"));
         Assert.That(view.Questions[0].QuestionId, Is.EqualTo(easyId));
 
-        view.SortHardestFirst = true;
+        view.SortByHardestCommand.Execute(null);
 
+        Assert.That(view.SortHardestFirst, Is.True);
+        Assert.That(view.SortOrderText, Is.EqualTo("Сначала сложные"));
         Assert.That(view.Questions[0].QuestionId, Is.EqualTo(hardId));
         Assert.That(view.Questions[0].CorrectPercentText, Is.EqualTo("20% верно"));
         Assert.That(view.Questions[0].IsLowSuccess, Is.True);
+
+        view.SortByOrderCommand.Execute(null);
+
+        Assert.That(view.SortHardestFirst, Is.False);
+        Assert.That(view.SortOrderText, Is.EqualTo("По порядку"));
+        Assert.That(view.Questions[0].QuestionId, Is.EqualTo(easyId));
     }
 
     [TestCase(1, "По 1 сданной попытке")]
@@ -312,6 +321,60 @@ public sealed class QuizErrorAnalysisViewModelTests
 
         Assert.That(discussed, Is.EqualTo(questionId));
         Assert.That(view.Questions[0].BreakdownText, Does.Contain("«5»"));
+    }
+
+    [Test]
+    public void PromptPreview_ReplacesFencedCodeWithInlineSnippet()
+    {
+        var preview = Preview("""
+            Что выведет код?
+            ```python
+            print(5)
+            ```
+            """);
+
+        Assert.That(preview, Is.EqualTo("Что выведет код? print(5)"));
+        Assert.That(preview, Does.Not.Contain("`"));
+    }
+
+    [Test]
+    public void PromptPreview_UnwrapsInlineBackticks()
+    {
+        Assert.That(Preview("Сколько будет `2 + 2`?"), Is.EqualTo("Сколько будет 2 + 2?"));
+    }
+
+    [Test]
+    public void PromptPreview_CollapsesMarkdownTableNoise()
+    {
+        var preview = Preview("""
+            Таблица:
+            | 1 | 2 |
+            | ---: | --- |
+            | 3 | 4 |
+            """);
+
+        Assert.That(preview, Is.EqualTo("Таблица: 1 2 3 4"));
+        Assert.That(preview, Does.Not.Contain("|"));
+    }
+
+    [Test]
+    public void PromptPreview_UnwrapsEmphasisAndHeadings()
+    {
+        Assert.That(
+            Preview("## **Важно:** ответ *здесь*"),
+            Is.EqualTo("Важно: ответ здесь"));
+    }
+
+    private static string Preview(string prompt)
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            1,
+            DateTimeOffset.UtcNow,
+            [Question(Guid.NewGuid(), 1, prompt, 50, 1)]));
+        return view.Questions[0].PromptPreview;
     }
 
     private static QuestionAnalytics Question(

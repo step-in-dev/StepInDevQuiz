@@ -22,29 +22,29 @@
         <Style Selector="Border.percent-fill.low">
             <Setter Property="Background" Value="{StaticResource AppErrorBrush}" />
         </Style>
+        <Style Selector="Border.analytics-row">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8,10" />
+        </Style>
+        <Style Selector="Border.analytics-row:pointerover">
+            <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+        </Style>
+        <Style Selector="Border.analytics-row PathIcon.row-open">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="Border.analytics-row:pointerover PathIcon.row-open">
+            <Setter Property="Opacity" Value="0.65" />
+        </Style>
     </UserControl.Styles>
     <DockPanel>
-        <Grid DockPanel.Dock="Top"
-              ColumnDefinitions="*,Auto"
-              Margin="0,0,0,8">
-            <TextBlock Text="{Binding SummaryText}"
-                       Opacity="0.75"
-                       VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        Spacing="4">
-                <Button Content="По порядку"
-                        Classes="segment"
-                        Classes.selected="{Binding !SortHardestFirst}"
-                        Command="{Binding ToggleSortCommand}"
-                        IsEnabled="{Binding SortHardestFirst}" />
-                <Button Content="Сначала сложные"
-                        Classes="segment"
-                        Classes.selected="{Binding SortHardestFirst}"
-                        Command="{Binding ToggleSortCommand}"
-                        IsEnabled="{Binding !SortHardestFirst}" />
-            </StackPanel>
-        </Grid>
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding SummaryText}"
+                   FontSize="12"
+                   Opacity="0.65"
+                   Margin="0,4,0,6"
+                   IsVisible="{Binding HasQuestions}" />
         <Panel>
         <TextBlock Text="{x:Static vm:QuizErrorAnalysisViewModel.LoadingMessage}"
                    Opacity="0.7"
@@ -67,12 +67,13 @@
             <ItemsControl ItemsSource="{Binding Questions}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:QuestionAnalyticsRowViewModel">
-                        <Border BorderBrush="{StaticResource AppBorderBrush}"
+                        <Border Classes="analytics-row"
+                                BorderBrush="{StaticResource AppBorderSubtleBrush}"
                                 BorderThickness="0,0,0,1"
-                                Padding="0,10">
+                                Tapped="OnQuestionRowTapped"
+                                ToolTip.Tip="Нажмите, чтобы обсудить с классом">
                             <Grid ColumnDefinitions="Auto,*,Auto"
-                                  ColumnSpacing="12"
-                                  RowDefinitions="Auto,Auto,Auto">
+                                  ColumnSpacing="12">
                                 <TextBlock Text="{Binding NumberText}"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Top"
@@ -108,19 +109,19 @@
                                                IsVisible="{Binding HasBreakdown}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2"
-                                            Spacing="4"
+                                            Orientation="Horizontal"
+                                            Spacing="6"
+                                            VerticalAlignment="Top"
                                             HorizontalAlignment="Right">
                                     <TextBlock Text="{Binding CorrectPercentText}"
                                                FontWeight="SemiBold"
-                                               HorizontalAlignment="Right" />
-                                    <Button Classes="icon quiet"
-                                            ToolTip.Tip="Обсудить"
-                                            HorizontalAlignment="Right"
-                                            Command="{Binding DiscussCommand}">
-                                        <PathIcon Data="{StaticResource OpenInBrowserIcon}"
-                                                  Width="16"
-                                                  Height="16" />
-                                    </Button>
+                                               VerticalAlignment="Center" />
+                                    <PathIcon Classes="row-open"
+                                              Data="{StaticResource OpenInBrowserIcon}"
+                                              Width="14"
+                                              Height="14"
+                                              VerticalAlignment="Center"
+                                              IsHitTestVisible="False" />
                                 </StackPanel>
                             </Grid>
                         </Border>
