@@ -102,11 +102,6 @@
                                     <TextBlock Text="{Binding CountsText}"
                                                FontSize="12"
                                                Opacity="0.75" />
-                                    <TextBlock Text="{Binding BreakdownText}"
-                                               FontSize="12"
-                                               Opacity="0.8"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding HasBreakdown}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2"
                                             Orientation="Horizontal"

@@ -320,7 +320,83 @@ public sealed class QuizErrorAnalysisViewModelTests
         view.Questions[0].DiscussCommand.Execute(null);
 
         Assert.That(discussed, Is.EqualTo(questionId));
-        Assert.That(view.Questions[0].BreakdownText, Does.Contain("«5»"));
+        Assert.That(view.Questions[0].CountsText, Is.EqualTo("Верно 7 · Неверно 1 · Без ответа 2"));
+        Assert.That(view.Questions[0].CorrectPercentText, Is.EqualTo("40% верно"));
+    }
+
+    [Test]
+    public void Row_UsesPromptOnly_WithoutChoiceMatchingOrOrderParts()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            7,
+            DateTimeOffset.UtcNow,
+            [
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    1,
+                    "Кто прав?",
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    7,
+                    1,
+                    1,
+                    0,
+                    6,
+                    14,
+                    Choices:
+                    [
+                        new ChoiceFrequency(Guid.NewGuid(), "Аня", true, 1, 14),
+                        new ChoiceFrequency(Guid.NewGuid(), "3fdfd", false, 1, 14)
+                    ]),
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    2,
+                    "Сопоставь функцию Python с её назначением.",
+                    QuizTakingService.MatchingType,
+                    false,
+                    7,
+                    2,
+                    1,
+                    1,
+                    5,
+                    14,
+                    Matching: new MatchingAnalytics(
+                    [
+                        new MatchingTermAnalytics(
+                            "str",
+                            "преобразует значение в строку",
+                            1,
+                            1,
+                            [new WrongTextFrequency("преобразует значение в число с плавающей точкой", 1)])
+                    ])),
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    3,
+                    "Расставь строки программы так, чтобы она вывела 13.",
+                    QuizTakingService.OrderType,
+                    false,
+                    7,
+                    2,
+                    1,
+                    1,
+                    5,
+                    14,
+                    Order: new OrderAnalytics(
+                        ["a = 5", "b = a * 2", "c = b + 3", "print(c)"],
+                        [new WrongSequenceFrequency(["print(c)", "c = b + 3", "a = 5", "b = a * 2"], 1)]))
+            ]));
+
+        Assert.That(view.Questions[0].PromptPreview, Is.EqualTo("Кто прав?"));
+        Assert.That(view.Questions[1].PromptPreview, Is.EqualTo("Сопоставь функцию Python с её назначением."));
+        Assert.That(view.Questions[2].PromptPreview, Is.EqualTo("Расставь строки программы так, чтобы она вывела 13."));
+        Assert.That(view.Questions.Select(row => row.CountsText), Has.All.Contains("Верно"));
+        Assert.That(view.Questions.Select(row => row.CorrectPercentText), Has.All.Contains("% верно"));
+        Assert.That(view.Questions[0].PromptPreview, Does.Not.Contain("3fdfd"));
+        Assert.That(view.Questions[1].PromptPreview, Does.Not.Contain("преобразует значение в число"));
+        Assert.That(view.Questions[2].PromptPreview, Does.Not.Contain("print(c)"));
     }
 
     [Test]

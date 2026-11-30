@@ -651,8 +651,44 @@ public sealed class EditorScreenshots
                         new ChoiceFrequency(Guid.NewGuid(), "5", false, 7, 58)
                     ]),
                 new QuestionAnalytics(
-                    second,
+                    Guid.NewGuid(),
                     2,
+                    "Сопоставь функцию Python с её назначением.",
+                    QuizTakingService.MatchingType,
+                    false,
+                    12,
+                    7,
+                    2,
+                    5,
+                    5,
+                    17,
+                    Matching: new MatchingAnalytics(
+                    [
+                        new MatchingTermAnalytics(
+                            "str",
+                            "преобразует значение в строку",
+                            2,
+                            5,
+                            [new WrongTextFrequency("преобразует значение в число с плавающей точкой", 3)])
+                    ])),
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    3,
+                    "Расставь строки программы так, чтобы она вывела 13.",
+                    QuizTakingService.OrderType,
+                    false,
+                    12,
+                    7,
+                    2,
+                    5,
+                    5,
+                    17,
+                    Order: new OrderAnalytics(
+                        ["a = 5", "b = a * 2", "c = b + 3", "print(c)"],
+                        [new WrongSequenceFrequency(["print(c)", "c = b + 3", "a = 5"], 4)])),
+                new QuestionAnalytics(
+                    second,
+                    4,
                     "Столица Франции?",
                     QuizTakingService.OpenTextType,
                     false,
@@ -671,7 +707,7 @@ public sealed class EditorScreenshots
         var window = new Window
         {
             Width = 1100,
-            Height = 520,
+            Height = 620,
             Content = new QuizAttemptsPanelView { DataContext = panel },
         };
         window.Show();
@@ -682,6 +718,12 @@ public sealed class EditorScreenshots
         Assert.That(
             panel.ErrorAnalysis.Questions[0].PromptPreview,
             Is.EqualTo("Что выведет код? print(5) a b 1 2"));
+        Assert.That(
+            panel.ErrorAnalysis.Questions[1].PromptPreview,
+            Is.EqualTo("Сопоставь функцию Python с её назначением."));
+        Assert.That(
+            panel.ErrorAnalysis.Questions[2].PromptPreview,
+            Is.EqualTo("Расставь строки программы так, чтобы она вывела 13."));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-error-analysis"));
     }
 
