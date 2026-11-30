@@ -119,7 +119,7 @@ describe('stepindev-quiz-review', () => {
       await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Контрольная');
 
       const root = element.shadowRoot!;
-      expect(root.querySelector('.sample')?.textContent).toBe('По 10 сданным попыткам');
+      expect(root.querySelector('.sample')?.textContent).toBe('По 10 завершённым попыткам');
       expect(root.querySelector('.counter')?.textContent).toBe('1 / 6');
       expect(root.querySelector('.is-correct')).toBeNull();
       expect(root.querySelector('.accepted')).toBeNull();
@@ -255,7 +255,7 @@ describe('stepindev-quiz-review', () => {
     try {
       const element = mountReview();
       await waitFor(() => element.shadowRoot?.querySelector('.empty') instanceof HTMLElement);
-      expect(element.shadowRoot!.textContent).toContain('Пока нет сданных попыток.');
+      expect(element.shadowRoot!.textContent).toContain('Пока нет завершённых попыток.');
       expect(element.shadowRoot!.querySelector('.slide')).toBeNull();
       expect(element.shadowRoot!.querySelector('.sample')).toBeNull();
     } finally {
@@ -264,10 +264,10 @@ describe('stepindev-quiz-review', () => {
   });
 
   it.each([
-    [1, 'По 1 сданной попытке'],
-    [2, 'По 2 сданным попыткам'],
-    [11, 'По 11 сданным попыткам'],
-    [21, 'По 21 сданной попытке'],
+    [1, 'По 1 завершённой попытке'],
+    [2, 'По 2 завершённым попыткам'],
+    [11, 'По 11 завершённым попыткам'],
+    [21, 'По 21 завершённой попытке'],
   ] as const)('uses dative Russian pluralization for %s attempts', async (count, expected) => {
     const restore = mockFetch({ ...mixedReport, submittedAttempts: count });
     try {

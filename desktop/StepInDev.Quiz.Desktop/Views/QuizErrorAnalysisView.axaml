@@ -68,8 +68,6 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:QuestionAnalyticsRowViewModel">
                         <Border Classes="analytics-row"
-                                BorderBrush="{StaticResource AppBorderSubtleBrush}"
-                                BorderThickness="0,0,0,1"
                                 Tapped="OnQuestionRowTapped"
                                 ToolTip.Tip="Нажмите, чтобы обсудить с классом">
                             <Grid ColumnDefinitions="Auto,*,Auto"

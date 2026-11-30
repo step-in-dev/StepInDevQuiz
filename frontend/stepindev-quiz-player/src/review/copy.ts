@@ -1,5 +1,7 @@
 export function submittedAttemptsSample(count: number): string {
-  return isDativeSingular(count) ? `По ${count} сданной попытке` : `По ${count} сданным попыткам`;
+  return isDativeSingular(count)
+    ? `По ${count} завершённой попытке`
+    : `По ${count} завершённым попыткам`;
 }
 
 export function isDativeSingular(count: number): boolean {

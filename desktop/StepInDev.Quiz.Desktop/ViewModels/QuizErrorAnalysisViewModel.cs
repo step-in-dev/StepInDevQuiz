@@ -7,7 +7,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 {
-    public const string NoSubmittedAttemptsMessage = "Пока нет сданных попыток.";
+    public const string NoSubmittedAttemptsMessage = "Пока нет завершённых попыток.";
 
     public const string NoQuestionsInReportMessage = "В отчёте нет вопросов.";
 

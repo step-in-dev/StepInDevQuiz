@@ -22,7 +22,7 @@ public sealed class QuizErrorAnalysisViewModelTests
                 Question(hardId, 2, "Сложный", 20, 3)
             ]));
 
-        Assert.That(view.SummaryText, Is.EqualTo("По 4 сданным попыткам"));
+        Assert.That(view.SummaryText, Is.EqualTo("По 4 завершённым попыткам"));
         Assert.That(view.SortOrderText, Is.EqualTo("По порядку"));
         Assert.That(view.Questions[0].QuestionId, Is.EqualTo(easyId));
 
@@ -41,10 +41,10 @@ public sealed class QuizErrorAnalysisViewModelTests
         Assert.That(view.Questions[0].QuestionId, Is.EqualTo(easyId));
     }
 
-    [TestCase(1, "По 1 сданной попытке")]
-    [TestCase(2, "По 2 сданным попыткам")]
-    [TestCase(11, "По 11 сданным попыткам")]
-    [TestCase(21, "По 21 сданной попытке")]
+    [TestCase(1, "По 1 завершённой попытке")]
+    [TestCase(2, "По 2 завершённым попыткам")]
+    [TestCase(11, "По 11 завершённым попыткам")]
+    [TestCase(21, "По 21 завершённой попытке")]
     public void ApplyReport_UsesDativeRussianPluralization(int submittedAttempts, string expected)
     {
         var view = new QuizErrorAnalysisViewModel(_ => { });
@@ -74,7 +74,7 @@ public sealed class QuizErrorAnalysisViewModelTests
         Assert.That(view.ShowEmptyState, Is.True);
         Assert.That(view.ShowLoading, Is.False);
         Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoQuestionsInReportMessage));
-        Assert.That(view.SummaryText, Is.EqualTo("По 3 сданным попыткам"));
+        Assert.That(view.SummaryText, Is.EqualTo("По 3 завершённым попыткам"));
     }
 
     [Test]

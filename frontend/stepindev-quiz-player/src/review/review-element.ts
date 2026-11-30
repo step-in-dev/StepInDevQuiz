@@ -282,7 +282,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
       const empty = this.ownerDocument.createElement('p');
       empty.className = 'empty';
       empty.textContent =
-        report.submittedAttempts === 0 ? 'Пока нет сданных попыток.' : 'В отчёте нет вопросов.';
+        report.submittedAttempts === 0 ? 'Пока нет завершённых попыток.' : 'В отчёте нет вопросов.';
       root.append(empty);
       this.#shadow.append(root);
       return;
