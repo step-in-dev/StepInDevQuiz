@@ -11,6 +11,7 @@ public sealed class DesktopReviewServer : IAsyncDisposable
     private readonly string[] _args;
     private readonly object _gate = new();
     private readonly Func<Task>? _startCoreOverride;
+    private readonly Func<string, WebApplication>? _createHost;
     private WebApplication? _host;
     private string? _listenUrl;
     private string? _token;
@@ -18,14 +19,18 @@ public sealed class DesktopReviewServer : IAsyncDisposable
     private bool _disposed;
 
     public DesktopReviewServer(string[] args)
-        : this(args, startCoreOverride: null)
+        : this(args, startCoreOverride: null, createHost: null)
     {
     }
 
-    internal DesktopReviewServer(string[] args, Func<Task>? startCoreOverride)
+    internal DesktopReviewServer(
+        string[] args,
+        Func<Task>? startCoreOverride,
+        Func<string, WebApplication>? createHost = null)
     {
         _args = args;
         _startCoreOverride = startCoreOverride;
+        _createHost = createHost;
     }
 
     public bool IsRunning
@@ -135,40 +140,44 @@ public sealed class DesktopReviewServer : IAsyncDisposable
     private async Task StartHostAsync()
     {
         var token = CreateAccessToken();
-        var host = ReviewWebHost.Create(
-            _args,
-            token,
-            builder => builder.Logging.SetMinimumLevel(LogLevel.Warning));
-        await host.StartAsync().ConfigureAwait(false);
-
-        var addresses = QuizWebHost.GetListenAddresses(host);
-        var listenUrl = addresses
-            .Select(NormalizeListenUrl)
-            .FirstOrDefault(url => url is not null);
-        if (listenUrl is null)
+        WebApplication? host = _createHost is not null
+            ? _createHost(token)
+            : ReviewWebHost.Create(
+                _args,
+                token,
+                builder => builder.Logging.SetMinimumLevel(LogLevel.Warning));
+        try
         {
-            await DisposeHostAsync(host).ConfigureAwait(false);
-            throw new InvalidOperationException("Не удалось определить адрес сервера разбора.");
-        }
+            await host.StartAsync().ConfigureAwait(false);
 
-        var disposeStartedHost = false;
-        lock (_gate)
-        {
-            if (_disposed)
+            var addresses = QuizWebHost.GetListenAddresses(host);
+            var listenUrl = addresses
+                .Select(NormalizeListenUrl)
+                .FirstOrDefault(url => url is not null);
+            if (listenUrl is null)
             {
-                disposeStartedHost = true;
+                throw new InvalidOperationException("Не удалось определить адрес сервера разбора.");
             }
-            else
+
+            lock (_gate)
             {
+                if (_disposed)
+                {
+                    return;
+                }
+
                 _host = host;
                 _token = token;
                 _listenUrl = listenUrl;
+                host = null;
             }
         }
-
-        if (disposeStartedHost)
+        finally
         {
-            await DisposeHostAsync(host).ConfigureAwait(false);
+            if (host is not null)
+            {
+                await DisposeHostAsync(host).ConfigureAwait(false);
+            }
         }
     }
 

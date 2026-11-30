@@ -71,6 +71,23 @@ public sealed class ReviewHostTests
     }
 
     [Test]
+    public async Task Create_BindsLoopbackEphemeralPort()
+    {
+        var host = ReviewWebHost.Create([], ReviewHostFactory.AccessToken);
+        try
+        {
+            await host.StartAsync();
+            var addresses = QuizWebHost.GetListenAddresses(host);
+            Assert.That(addresses, Is.Not.Empty);
+            Assert.That(addresses.All(address => new Uri(address).Host == "127.0.0.1"), Is.True);
+        }
+        finally
+        {
+            await host.DisposeAsync();
+        }
+    }
+
+    [Test]
     public async Task GetReviewPage_EmbedsCustomElement()
     {
         using var factory = new ReviewHostFactory();

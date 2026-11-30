@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,7 @@ public static class ReviewWebHost
             ContentRootPath = AppContext.BaseDirectory
         });
 
-        builder.WebHost.ConfigureKestrel(options => options.ListenLocalhost(0));
+        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
         ConfigureServices(builder, accessToken);
         builder.Services.AddDesktopQuizCoreServices();
         configureBuilder?.Invoke(builder);

@@ -186,7 +186,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
             {
-                // Duplicate keys or other malformed attempt payload — skip the row.
+                // Malformed attempt payload that LastWins cannot absorb — skip the row.
             }
         }
 
@@ -293,11 +293,14 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
         var result = new List<ChoiceFrequency>();
         var seen = new HashSet<Guid>();
-        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
-        var gradedById = bucket.CorrectnessSource.Choices.ToDictionary(choice => choice.Id);
+        var displayById = LastWins(bucket.Definition.Choices, choice => choice.Id);
+        var gradedById = LastWins(bucket.CorrectnessSource.Choices, choice => choice.Id);
         foreach (var choice in bucket.AnalyticsShape.Choices)
         {
-            seen.Add(choice.Id);
+            if (!seen.Add(choice.Id))
+            {
+                continue;
+            }
             var count = bucket.ChoiceCounts.GetValueOrDefault(choice.Id);
             var text = displayById.TryGetValue(choice.Id, out var display) ? display.Text : choice.Text;
             var isCorrect = gradedById.TryGetValue(choice.Id, out var graded)
@@ -354,11 +357,17 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         }
 
         var shape = bucket.AnalyticsShape;
-        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
-        var gradedById = bucket.CorrectnessSource.Choices.ToDictionary(choice => choice.Id);
+        var displayById = LastWins(bucket.Definition.Choices, choice => choice.Id);
+        var gradedById = LastWins(bucket.CorrectnessSource.Choices, choice => choice.Id);
         var terms = new List<MatchingTermAnalytics>(shape.Choices.Count);
+        var seen = new HashSet<Guid>();
         foreach (var choice in shape.Choices)
         {
+            if (!seen.Add(choice.Id))
+            {
+                continue;
+            }
+
             if (!bucket.MatchingTerms.TryGetValue(choice.Id, out var term))
             {
                 var text = displayById.TryGetValue(choice.Id, out var display) ? display.Text : choice.Text;
@@ -394,7 +403,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             return null;
         }
 
-        var displayById = bucket.Definition.Choices.ToDictionary(choice => choice.Id);
+        var displayById = LastWins(bucket.Definition.Choices, choice => choice.Id);
         var correct = bucket.CorrectnessSource.Choices
             .Select(choice => displayById.TryGetValue(choice.Id, out var overlay) ? overlay.Text : choice.Text)
             .ToList();
@@ -628,7 +637,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             }
 
             var submitted = answer?.ChoiceIds ?? [];
-            var byId = snapshotQuestion.Choices.ToDictionary(choice => choice.Id);
+            var byId = LastWins(snapshotQuestion.Choices, choice => choice.Id);
             for (var index = 0; index < snapshotQuestion.Choices.Count; index++)
             {
                 var termChoice = snapshotQuestion.Choices[index];
@@ -669,7 +678,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
         private void AddWrongSequence(QuizSnapshotQuestion snapshotQuestion, SubmittedAnswer answer)
         {
-            var byId = snapshotQuestion.Choices.ToDictionary(choice => choice.Id);
+            var byId = LastWins(snapshotQuestion.Choices, choice => choice.Id);
             var texts = new List<string>();
             var keyParts = new List<string>();
             foreach (var choiceId in answer.ChoiceIds ?? [])

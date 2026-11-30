@@ -300,7 +300,7 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
-    public async Task GetReport_DuplicateQuestionIdsInSubmission_AreSkippedAndReportSucceeds()
+    public async Task GetReport_DuplicateQuestionIdsInSubmission_KeepLastAnswerAndReportSucceeds()
     {
         var fixture = await SeedSingleChoiceQuiz();
         await AddSubmitted(
@@ -322,10 +322,50 @@ public sealed class QuizAnalyticsServiceTests
             ]));
 
         var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
+        var question = report.Questions[0];
 
         Assert.That(report.SubmittedAttempts, Is.EqualTo(2));
-        Assert.That(report.Questions[0].SeenCount, Is.EqualTo(2));
-        Assert.That(report.Questions[0].Choices, Is.Not.Null);
+        Assert.That(question.SeenCount, Is.EqualTo(2));
+        Assert.That(question.CorrectCount, Is.EqualTo(2));
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.CorrectId).Count, Is.EqualTo(2));
+        Assert.That(question.Choices!.Single(choice => choice.ChoiceId == fixture.WrongId).Count, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task GetReport_DuplicateChoiceIdsInSnapshot_KeepLastChoiceAndReportSucceeds()
+    {
+        var fixture = await SeedSingleChoiceQuiz();
+        var snapshot = QuizSnapshotBuilder.FromQuiz(fixture.Quiz);
+        var question = snapshot.Questions[0];
+        snapshot = snapshot with
+        {
+            Questions =
+            [
+                question with
+                {
+                    Choices =
+                    [
+                        question.Choices[0],
+                        question.Choices[1],
+                        question.Choices[0] with { Text = "яд", IsCorrect = false }
+                    ]
+                }
+            ]
+        };
+
+        await AddSubmittedSnapshot(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(1),
+            snapshot,
+            new QuizSubmission([new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null)]),
+            new QuizGrade(0, 1, [new QuestionGrade(fixture.QuestionId, false)]));
+
+        var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
+        var choice = report.Questions[0].Choices!.Single(item => item.ChoiceId == fixture.CorrectId);
+
+        Assert.That(report.SubmittedAttempts, Is.EqualTo(1));
+        Assert.That(choice.IsCorrect, Is.False);
+        Assert.That(choice.Text, Is.EqualTo("4"));
     }
 
     [Test]
