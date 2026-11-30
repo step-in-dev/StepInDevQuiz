@@ -9,6 +9,10 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 {
     public const string NoSubmittedAttemptsMessage = "Пока нет сданных попыток.";
 
+    public const string NoQuestionsInReportMessage = "В отчёте нет вопросов.";
+
+    public const string LoadingMessage = "Загрузка…";
+
     private readonly Action<Guid> _discussQuestion;
     private readonly Func<Guid, CancellationToken, Task<QuizAnalyticsReport>>? _loadReport;
     private readonly CancellationToken _lifetime;
@@ -46,9 +50,13 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public partial string EmptyMessage { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     public partial bool HasQuestions { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowLoading))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
     public partial bool IsLoading { get; set; }
 
@@ -59,8 +67,13 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool SortHardestFirst { get; set; }
 
+    public bool ShowLoading => IsLoading && !HasQuestions;
+
+    public bool ShowEmptyState => !HasQuestions && !IsLoading;
+
     public void Reset()
     {
+        bool visible;
         lock (_gate)
         {
             _quizId = null;
@@ -68,9 +81,14 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
             _loadedRevision = null;
             _contentStamp = 0;
             Interlocked.Increment(ref _loadGeneration);
+            visible = _visible;
         }
 
-        ClearUi(NoSubmittedAttemptsMessage);
+        ClearUi(visible ? string.Empty : NoSubmittedAttemptsMessage);
+        if (visible)
+        {
+            IsLoading = true;
+        }
     }
 
     public void ShowNoSubmittedAttempts() => ClearUi(NoSubmittedAttemptsMessage);
@@ -100,7 +118,7 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
         HasError = false;
         SummaryText = RussianCopy.SubmittedAttemptsSample(report.SubmittedAttempts);
         EmptyMessage = report.Questions.Count == 0
-            ? NoSubmittedAttemptsMessage
+            ? NoQuestionsInReportMessage
             : string.Empty;
         RebuildRows();
     }
@@ -171,6 +189,10 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
             }
 
             generation = Interlocked.Increment(ref _loadGeneration);
+            if (revision.Count > 0)
+            {
+                IsLoading = true;
+            }
         }
 
         if (revision.Count == 0)
@@ -187,7 +209,6 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
             return;
         }
 
-        IsLoading = true;
         try
         {
             var report = await _loadReport(quizId, _lifetime);
@@ -216,6 +237,16 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
                 }
 
                 ShowError($"Не удалось загрузить разбор ошибок: {FormatExceptionDetail(ex)}");
+            }
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (generation == _loadGeneration)
+                {
+                    IsLoading = false;
+                }
             }
         }
     }

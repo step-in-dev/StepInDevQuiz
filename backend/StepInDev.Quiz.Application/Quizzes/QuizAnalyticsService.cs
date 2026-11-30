@@ -137,10 +137,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             if (snapshot is null
                 || submission is null
                 || grade is null
-                || snapshot.Questions is null
-                || submission.Answers is null
-                || grade.Questions is null
-                || snapshot.Questions.Any(question => question?.Choices is null))
+                || !HasValidPayload(snapshot, submission, grade))
             {
                 return false;
             }
@@ -156,6 +153,30 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         {
             return false;
         }
+    }
+
+    private static bool HasValidPayload(
+        QuizSnapshot snapshot,
+        QuizSubmission submission,
+        QuizGrade grade)
+    {
+        if (snapshot.Questions is null
+            || submission.Answers is null
+            || grade.Questions is null)
+        {
+            return false;
+        }
+
+        if (snapshot.Questions.Any(question =>
+                question is null
+                || question.Choices is null
+                || question.Choices.Any(choice => choice is null)))
+        {
+            return false;
+        }
+
+        return submission.Answers.All(answer => answer is not null)
+            && grade.Questions.All(item => item is not null);
     }
 
     private static string ResolveTitle(QuizAggregate? quiz, IReadOnlyList<ParsedAttempt> parsed)

@@ -46,7 +46,10 @@
             </StackPanel>
         </Grid>
         <Panel>
-        <DockPanel IsVisible="{Binding !HasQuestions}">
+        <TextBlock Text="{x:Static vm:QuizErrorAnalysisViewModel.LoadingMessage}"
+                   Opacity="0.7"
+                   IsVisible="{Binding ShowLoading}" />
+        <DockPanel IsVisible="{Binding ShowEmptyState}">
             <Button DockPanel.Dock="Right"
                     Content="Обновить"
                     Classes="primary"

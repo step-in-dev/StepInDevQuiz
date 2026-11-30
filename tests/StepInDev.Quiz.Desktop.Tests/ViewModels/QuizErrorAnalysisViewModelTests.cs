@@ -51,6 +51,101 @@ public sealed class QuizErrorAnalysisViewModelTests
     }
 
     [Test]
+    public void ApplyReport_SubmittedAttemptsWithoutQuestions_ShowsReportEmptyCopy()
+    {
+        var view = new QuizErrorAnalysisViewModel(_ => { });
+        view.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Тест",
+            3,
+            DateTimeOffset.UtcNow,
+            []));
+
+        Assert.That(view.HasQuestions, Is.False);
+        Assert.That(view.ShowEmptyState, Is.True);
+        Assert.That(view.ShowLoading, Is.False);
+        Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoQuestionsInReportMessage));
+        Assert.That(view.SummaryText, Is.EqualTo("По 3 сданным попыткам"));
+    }
+
+    [Test]
+    public async Task Refresh_ShowsLoadingInsteadOfEmptyCopyWhileGetReportIsInFlight()
+    {
+        var quizId = Guid.NewGuid();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var view = new QuizErrorAnalysisViewModel(
+            _ => { },
+            async (_, cancellationToken) =>
+            {
+                started.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+                return new QuizAnalyticsReport(
+                    quizId,
+                    "Тест",
+                    1,
+                    DateTimeOffset.UtcNow,
+                    [Question(Guid.NewGuid(), 1, "Вопрос", 50, 1)]);
+            });
+
+        view.SetVisible(true);
+        view.NotifyRevision(quizId, 1, DateTimeOffset.UtcNow);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await WaitForAsync(() => view.ShowLoading);
+
+        Assert.That(view.ShowEmptyState, Is.False);
+        Assert.That(view.ShowLoading, Is.True);
+        Assert.That(view.HasQuestions, Is.False);
+
+        release.TrySetResult();
+        await WaitForAsync(() => view.HasQuestions);
+
+        Assert.That(view.IsLoading, Is.False);
+        Assert.That(view.ShowLoading, Is.False);
+    }
+
+    [Test]
+    public async Task Refresh_StaleInFlightLoad_DoesNotLeaveLoadingStuck()
+    {
+        var quizId = Guid.NewGuid();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var view = new QuizErrorAnalysisViewModel(
+            _ => { },
+            async (_, cancellationToken) =>
+            {
+                var call = Interlocked.Increment(ref calls);
+                if (call == 1)
+                {
+                    firstStarted.TrySetResult();
+                    await firstRelease.Task.WaitAsync(cancellationToken);
+                    throw new InvalidOperationException("stale");
+                }
+
+                return new QuizAnalyticsReport(
+                    quizId,
+                    "Тест",
+                    1,
+                    DateTimeOffset.UtcNow,
+                    [Question(Guid.NewGuid(), 1, "Вопрос", 50, 1)]);
+            });
+
+        view.SetVisible(true);
+        view.NotifyRevision(quizId, 1, DateTimeOffset.UtcNow);
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await WaitForAsync(() => view.IsLoading);
+
+        view.NotifyContentChanged();
+        firstRelease.TrySetResult();
+        await WaitForAsync(() => view.HasQuestions);
+
+        Assert.That(view.IsLoading, Is.False);
+        Assert.That(view.HasError, Is.False);
+        Assert.That(view.RetryCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
     public void ApplyReport_ZeroSubmittedAttempts_ShowsEmptyMessageEvenIfQuestionsPresent()
     {
         var view = new QuizErrorAnalysisViewModel(_ => { });
@@ -120,6 +215,8 @@ public sealed class QuizErrorAnalysisViewModelTests
         view.ShowNoSubmittedAttempts();
 
         Assert.That(view.HasQuestions, Is.False);
+        Assert.That(view.ShowEmptyState, Is.True);
+        Assert.That(view.ShowLoading, Is.False);
         Assert.That(view.EmptyMessage, Is.EqualTo(QuizErrorAnalysisViewModel.NoSubmittedAttemptsMessage));
         Assert.That(view.Questions, Is.Empty);
     }

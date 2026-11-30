@@ -487,6 +487,22 @@ public sealed class QuizAnalyticsServiceTests
             fixture,
             fixture.Time.UtcNow.AddMinutes(5),
             mutateSnapshot: node => node["questions"]![0]!["choices"] = null);
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(6),
+            mutateSnapshot: node => ((JsonArray)node["questions"]!).Insert(0, (JsonNode?)null));
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(7),
+            mutateSubmission: node => ((JsonArray)node["answers"]!).Add((JsonNode?)null));
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(8),
+            mutateGrade: node => ((JsonArray)node["questions"]!).Add((JsonNode?)null));
+        await AddMalformedSubmitted(
+            fixture,
+            fixture.Time.UtcNow.AddMinutes(9),
+            mutateSnapshot: node => ((JsonArray)node["questions"]![0]!["choices"]!).Add((JsonNode?)null));
 
         var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
         var question = report.Questions[0];
