@@ -719,6 +719,9 @@ public sealed class EditorScreenshots
             panel.ErrorAnalysis.Questions[0].PromptPreview,
             Is.EqualTo("Что выведет код? print(5) a b 1 2"));
         Assert.That(
+            panel.ErrorAnalysis.Questions[0].CountsText,
+            Is.EqualTo("33% верно · Верно 4 · Неверно 7 · Без ответа 1"));
+        Assert.That(
             panel.ErrorAnalysis.Questions[1].PromptPreview,
             Is.EqualTo("Сопоставь функцию Python с её назначением."));
         Assert.That(

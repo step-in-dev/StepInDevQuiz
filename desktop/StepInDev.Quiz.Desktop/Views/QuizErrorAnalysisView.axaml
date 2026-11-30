@@ -103,21 +103,15 @@
                                                FontSize="12"
                                                Opacity="0.75" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2"
-                                            Orientation="Horizontal"
-                                            Spacing="6"
-                                            VerticalAlignment="Top"
-                                            HorizontalAlignment="Right">
-                                    <TextBlock Text="{Binding CorrectPercentText}"
-                                               FontWeight="SemiBold"
-                                               VerticalAlignment="Center" />
-                                    <PathIcon Classes="row-open"
-                                              Data="{StaticResource OpenInBrowserIcon}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              IsHitTestVisible="False" />
-                                </StackPanel>
+                                <PathIcon Grid.Column="2"
+                                          Classes="row-open"
+                                          Data="{StaticResource OpenInBrowserIcon}"
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Top"
+                                          HorizontalAlignment="Right"
+                                          Margin="0,2,0,0"
+                                          IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                     </DataTemplate>

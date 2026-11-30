@@ -299,6 +299,9 @@ public sealed class QuizErrorAnalysisViewModelTests
             ]));
 
         Assert.That(view.Questions[0].CorrectPercentText, Is.EqualTo("Нет ответов"));
+        Assert.That(
+            view.Questions[0].CountsText,
+            Is.EqualTo("Нет ответов · Верно 0 · Неверно 0 · Без ответа 0"));
         Assert.That(view.Questions[0].IsLowSuccess, Is.False);
         Assert.That(view.Questions[0].IsHighSuccess, Is.False);
         Assert.That(view.Questions[0].IsMediumSuccess, Is.False);
@@ -320,8 +323,10 @@ public sealed class QuizErrorAnalysisViewModelTests
         view.Questions[0].DiscussCommand.Execute(null);
 
         Assert.That(discussed, Is.EqualTo(questionId));
-        Assert.That(view.Questions[0].CountsText, Is.EqualTo("Верно 7 · Неверно 1 · Без ответа 2"));
         Assert.That(view.Questions[0].CorrectPercentText, Is.EqualTo("40% верно"));
+        Assert.That(
+            view.Questions[0].CountsText,
+            Is.EqualTo("40% верно · Верно 7 · Неверно 1 · Без ответа 2"));
     }
 
     [Test]
@@ -392,7 +397,7 @@ public sealed class QuizErrorAnalysisViewModelTests
         Assert.That(view.Questions[0].PromptPreview, Is.EqualTo("Кто прав?"));
         Assert.That(view.Questions[1].PromptPreview, Is.EqualTo("Сопоставь функцию Python с её назначением."));
         Assert.That(view.Questions[2].PromptPreview, Is.EqualTo("Расставь строки программы так, чтобы она вывела 13."));
-        Assert.That(view.Questions.Select(row => row.CountsText), Has.All.Contains("Верно"));
+        Assert.That(view.Questions.Select(row => row.CountsText), Has.All.Contains("% верно · Верно"));
         Assert.That(view.Questions.Select(row => row.CorrectPercentText), Has.All.Contains("% верно"));
         Assert.That(view.Questions[0].PromptPreview, Does.Not.Contain("3fdfd"));
         Assert.That(view.Questions[1].PromptPreview, Does.Not.Contain("преобразует значение в число"));

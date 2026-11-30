@@ -27,7 +27,7 @@ public sealed class QuestionAnalyticsRowViewModel
             : "Нет ответов";
         CountsText = string.Create(
             CultureInfo.CurrentCulture,
-            $"Верно {question.CorrectCount} · Неверно {question.WrongCount} · Без ответа {question.SkippedCount}");
+            $"{CorrectPercentText} · Верно {question.CorrectCount} · Неверно {question.WrongCount} · Без ответа {question.SkippedCount}");
         CorrectBar = new GridLength(Math.Max(question.CorrectPercent, 0), GridUnitType.Star);
         RemainderBar = new GridLength(Math.Max(100 - question.CorrectPercent, 0.01), GridUnitType.Star);
         IsHighSuccess = seen && question.CorrectPercent >= HighSuccessPercent;
