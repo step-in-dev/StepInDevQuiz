@@ -199,7 +199,7 @@ describe('stepindev-quiz-review', () => {
       const wrong = playerRoot(element).querySelectorAll('.is-review-wrong');
       expect(wrong).toHaveLength(1);
       expect(wrong[0]?.textContent).toContain('Неверный');
-      expect(wrong[0]?.textContent).toContain('2 · 20%');
+      expect(wrong[0]?.textContent).toContain('2 из 10');
       expect(
         playerRoot(element)
           .querySelector('input[value="q-single-rare"]')
@@ -269,6 +269,7 @@ describe('stepindev-quiz-review', () => {
       ];
       expect(wrongCards).toHaveLength(1);
       expect(wrongCards[0]?.textContent).toContain('2');
+      expect(wrongCards[0]?.querySelector('.review-pill')?.textContent).toBe('3 из 10');
       expect(playerRoot(element).querySelectorAll('.match-slot .match-meaning')).toHaveLength(1);
       expect((playerRoot(element).querySelector('.match-pool') as HTMLElement | null)?.hidden).toBe(
         true,

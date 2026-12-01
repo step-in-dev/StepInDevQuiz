@@ -898,9 +898,7 @@ function appendOverlayBody(
       if (overlay.kind === 'wrong') {
         const match = overlay.termMatches[index];
         if (match) {
-          slot.append(
-            reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', String(match.count)),
-          );
+          slot.append(reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', match.badge));
         }
       } else {
         const text = overlay.matches[index];
@@ -971,13 +969,13 @@ function reviewMatchCard(
   ownerDocument: globalThis.Document,
   text: string,
   tone: 'is-review-wrong' | 'is-review-correct',
-  count?: string,
+  badge?: string,
 ): HTMLElement {
   const card = ownerDocument.createElement('div');
   card.className = `match-meaning ${tone}`;
   appendChoiceText(ownerDocument, card, text);
-  if (count) {
-    card.append(reviewPill(ownerDocument, count));
+  if (badge) {
+    card.append(reviewPill(ownerDocument, badge));
   }
 
   return card;

@@ -35,7 +35,7 @@ export type ReviewOverlay =
   | {
       kind: 'wrong';
       variant: 'matching';
-      termMatches: Array<{ text: string; count: number } | null>;
+      termMatches: Array<{ text: string; badge: string } | null>;
     }
   | {
       kind: 'correct';

@@ -60,7 +60,7 @@ export function buildWrongOverlay(question: ReviewQuestion): ReviewOverlay | nul
         kind: 'wrong',
         variant: 'choice',
         choiceId: best.choiceId,
-        badge: `${best.count} · ${best.percent}%`,
+        badge: wrongShare(best.count, question.seenCount),
       };
     }
     case 'open-text': {
@@ -93,7 +93,9 @@ export function buildWrongOverlay(question: ReviewQuestion): ReviewOverlay | nul
       const terms = question.matching?.terms ?? [];
       const termMatches = terms.map((term) => {
         const wrong = term.wrongMatches[0];
-        return wrong ? { text: wrong.text, count: wrong.count } : null;
+        return wrong
+          ? { text: wrong.text, badge: wrongShare(wrong.count, question.seenCount) }
+          : null;
       });
       if (termMatches.every((item) => item === null)) {
         return null;
@@ -221,7 +223,11 @@ function toAnswerKey(question: ReviewQuestion, mapped: Question): AnswerKeyEntry
 }
 
 function wrongCaption(count: number, seenCount: number): string {
-  return `Частая ошибка · ${count} из ${seenCount}`;
+  return `Частая ошибка · ${wrongShare(count, seenCount)}`;
+}
+
+function wrongShare(count: number, seenCount: number): string {
+  return `${count} из ${seenCount}`;
 }
 
 function shuffleChoiceIds(ids: string[], seedKey: string): string[] {

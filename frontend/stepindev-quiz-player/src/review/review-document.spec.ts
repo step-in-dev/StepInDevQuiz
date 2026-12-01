@@ -81,7 +81,7 @@ describe('buildWrongOverlay', () => {
       kind: 'wrong',
       variant: 'choice',
       choiceId: 'first',
-      badge: '3 · 30%',
+      badge: '3 из 10',
     });
 
     question.choices[2] = {
@@ -126,7 +126,7 @@ describe('buildWrongOverlay', () => {
     expect(buildWrongOverlay(matchQuestion())).toEqual({
       kind: 'wrong',
       variant: 'matching',
-      termMatches: [{ text: '2', count: 3 }, null],
+      termMatches: [{ text: '2', badge: '3 из 10' }, null],
     });
   });
 });
