@@ -208,9 +208,10 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             }
         }
 
+        var includeUnknownQuestions = quiz is null;
         foreach (var attempt in parsed.OrderBy(item => item.SubmittedAt))
         {
-            ApplyAttempt(buckets, attempt);
+            ApplyAttempt(buckets, attempt, includeUnknownQuestions);
         }
 
         return buckets;
@@ -218,7 +219,8 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
     private static void ApplyAttempt(
         Dictionary<Guid, QuestionBucket> buckets,
-        ParsedAttempt attempt)
+        ParsedAttempt attempt,
+        bool includeUnknownQuestions)
     {
         var answersByQuestion = QuizAnalyticsAccumulator.LastWins(
             attempt.Submission.Answers,
@@ -230,6 +232,11 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         {
             if (!buckets.TryGetValue(snapshotQuestion.Id, out var bucket))
             {
+                if (!includeUnknownQuestions)
+                {
+                    continue;
+                }
+
                 bucket = QuestionBucket.FromSnapshot(snapshotQuestion, attempt.SubmittedAt);
                 buckets[snapshotQuestion.Id] = bucket;
             }
@@ -257,10 +264,11 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
                     yield return current;
                 }
             }
+
+            yield break;
         }
 
         foreach (var bucket in buckets.Values
-                     .Where(item => item.IsDeleted)
                      .OrderBy(item => item.LatestSnapshotAt)
                      .ThenBy(item => item.Id))
         {

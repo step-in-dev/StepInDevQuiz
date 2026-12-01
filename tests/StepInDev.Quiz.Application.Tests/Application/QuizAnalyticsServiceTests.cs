@@ -203,7 +203,7 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
-    public async Task GetReport_KeepsCurrentOrderAndDeletedHistoricalQuestions()
+    public async Task GetReport_KeepsCurrentOrderAndOmitsDeletedHistoricalQuestions()
     {
         var fixture = await SeedSingleChoiceQuiz();
         var deletedId = Guid.NewGuid();
@@ -263,13 +263,14 @@ public sealed class QuizAnalyticsServiceTests
 
         var report = await fixture.Analytics.GetReport(fixture.Quiz.Id);
 
-        Assert.That(report.Questions, Has.Count.EqualTo(3));
+        Assert.That(report.Questions, Has.Count.EqualTo(2));
         Assert.That(report.Questions[0].Prompt, Is.EqualTo("Новый первый"));
+        Assert.That(report.Questions[0].SeenCount, Is.EqualTo(0));
         Assert.That(report.Questions[1].Prompt, Is.EqualTo("Обновлённый текст"));
         Assert.That(report.Questions[1].QuestionId, Is.EqualTo(fixture.QuestionId));
-        Assert.That(report.Questions[2].IsDeleted, Is.True);
-        Assert.That(report.Questions[2].Prompt, Is.EqualTo("Старый вопрос"));
-        Assert.That(report.Questions[2].WrongCount, Is.EqualTo(1));
+        Assert.That(report.Questions[1].CorrectCount, Is.EqualTo(1));
+        Assert.That(report.Questions.Any(question => question.QuestionId == deletedId), Is.False);
+        Assert.That(report.Questions.Any(question => question.IsDeleted), Is.False);
     }
 
     [Test]
