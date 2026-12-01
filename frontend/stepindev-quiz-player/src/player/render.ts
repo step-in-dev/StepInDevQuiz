@@ -18,11 +18,13 @@ import { identityPresentation, type Presentation, presentQuestions } from './ord
 import playerStyles from './player.css';
 import promptStyles from './prompt.css';
 import { appendChoiceText, createPrompt } from './prompt-dom';
+import type { ReviewOverlay } from './review-overlay';
 import { createSteps } from './step-reorder';
 
 const playerSheet = promptStyles + playerStyles;
 
 export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
+export type { ReviewOverlay } from './review-overlay';
 
 export interface RenderPlayerOptions {
   answers: AnswerMap;
@@ -43,6 +45,9 @@ export interface RenderPlayerOptions {
 export interface RenderPlayerHandle {
   dispose: () => void;
   getFocusLossCount: () => number;
+  goToQuestion: (questionId: string) => void;
+  step: (delta: number) => void;
+  setReviewOverlay: (overlay: ReviewOverlay | null) => void;
 }
 
 export function renderPlayer(
@@ -95,6 +100,7 @@ export function renderPlayer(
   let timerId: ReturnType<typeof setInterval> | null = null;
   const practiceMarks = new Map<string, boolean>();
   let checking = false;
+  let currentOverlay: ReviewOverlay | null = null;
   const focusLoss =
     practice || submitted
       ? null
@@ -213,7 +219,8 @@ export function renderPlayer(
   const persist = (): void => {
     // Disabled fieldset controls are omitted from FormData; never merge after lock
     // or a checked choice / open-text value would be wiped before submit/retry.
-    if (locked) {
+    // Review overlays are read-only paint and must not overwrite practice answers.
+    if (locked || currentOverlay !== null) {
       return;
     }
 
@@ -256,7 +263,27 @@ export function renderPlayer(
     updatePrimaryCta();
   };
 
-  const showQuestion = (): void => {
+  const applyOverlayChrome = (): void => {
+    questionHost.classList.toggle('is-review-overlay', currentOverlay !== null);
+    const fieldset = questionHost.querySelector('fieldset');
+    if (fieldset instanceof HTMLFieldSetElement) {
+      fieldset.disabled = locked || currentOverlay !== null;
+    }
+
+    if (currentOverlay !== null) {
+      submit.disabled = true;
+      practiceMark.hidden = true;
+      practiceMark.textContent = '';
+      practiceMark.classList.remove('is-correct', 'is-wrong');
+      hidePracticeStatus();
+      return;
+    }
+
+    submit.disabled = checking || submitted;
+    updatePracticeMark();
+  };
+
+  const paintQuestion = (): void => {
     const question = questions[currentIndex]!;
     progress.textContent = `Вопрос ${currentIndex + 1} из ${questions.length}`;
     progressFill.style.width = `${((currentIndex + 1) / questions.length) * 100}%`;
@@ -264,20 +291,54 @@ export function renderPlayer(
     next.disabled = locked || currentIndex === questions.length - 1;
     updatePrimaryCta();
     updateForwardOnlyNote();
-    onPositionChange?.(question.id);
     if (practice) {
       hidePracticeStatus();
     }
     questionHost.replaceChildren(
-      createFieldset(root.ownerDocument, question, currentIndex + 1, currentAnswers),
+      createFieldset(
+        root.ownerDocument,
+        question,
+        currentIndex + 1,
+        currentAnswers,
+        currentOverlay,
+      ),
     );
-    updatePracticeMark();
+    applyOverlayChrome();
     if (locked) {
       applyLock();
     }
-    if (question.type === 'order' && currentAnswers[question.id] === undefined) {
+    if (
+      currentOverlay === null &&
+      question.type === 'order' &&
+      currentAnswers[question.id] === undefined
+    ) {
       persist();
     }
+  };
+
+  const showQuestion = (): void => {
+    currentOverlay = null;
+    paintQuestion();
+    onPositionChange?.(questions[currentIndex]!.id);
+  };
+
+  const navigateTo = (index: number): void => {
+    if (index < 0 || index >= questions.length || locked || confirmOpen) {
+      return;
+    }
+
+    if (index === currentIndex) {
+      return;
+    }
+
+    if (currentOverlay === null) {
+      persist();
+    }
+
+    currentOverlay = null;
+    currentIndex = index;
+    paintQuestion();
+    onPositionChange?.(questions[currentIndex]!.id);
   };
 
   const setBackgroundInert = (inert: boolean): void => {
@@ -446,26 +507,14 @@ export function renderPlayer(
       return;
     }
 
-    persist();
-    if (currentIndex === 0) {
-      return;
-    }
-
-    currentIndex -= 1;
-    showQuestion();
+    navigateTo(currentIndex - 1);
   });
   next.addEventListener('click', () => {
     if (locked || confirmOpen) {
       return;
     }
 
-    persist();
-    if (currentIndex >= questions.length - 1) {
-      return;
-    }
-
-    currentIndex += 1;
-    showQuestion();
+    navigateTo(currentIndex + 1);
   });
 
   questionHost.addEventListener(
@@ -600,7 +649,7 @@ export function renderPlayer(
       }
     } finally {
       checking = false;
-      submit.disabled = false;
+      submit.disabled = submitted || currentOverlay !== null;
     }
   };
 
@@ -653,6 +702,28 @@ export function renderPlayer(
       focusLoss?.dispose();
     },
     getFocusLossCount: () => focusLoss?.getCount() ?? 0,
+    goToQuestion: (questionId: string) => {
+      const index = questions.findIndex((question) => question.id === questionId);
+      if (index < 0) {
+        return;
+      }
+
+      if (index === currentIndex) {
+        currentOverlay = null;
+        paintQuestion();
+        onPositionChange?.(questionId);
+        return;
+      }
+
+      navigateTo(index);
+    },
+    step: (delta: number) => {
+      navigateTo(currentIndex + delta);
+    },
+    setReviewOverlay: (overlay: ReviewOverlay | null) => {
+      currentOverlay = overlay;
+      paintQuestion();
+    },
   };
 }
 
@@ -681,6 +752,7 @@ function createFieldset(
   question: Question,
   questionNumber: number,
   answers: AnswerMap,
+  overlay: ReviewOverlay | null,
 ): HTMLFieldSetElement {
   const fieldset = ownerDocument.createElement('fieldset');
   fieldset.dataset.questionId = question.id;
@@ -700,6 +772,11 @@ function createFieldset(
     img.alt = '';
     img.decoding = 'async';
     fieldset.append(img);
+  }
+
+  if (overlay) {
+    appendOverlayBody(ownerDocument, fieldset, question, overlay);
+    return fieldset;
   }
 
   if (question.type === 'open-text') {
@@ -744,4 +821,153 @@ function createFieldset(
 
   fieldset.append(choices);
   return fieldset;
+}
+
+function appendOverlayBody(
+  ownerDocument: globalThis.Document,
+  fieldset: HTMLFieldSetElement,
+  question: Question,
+  overlay: ReviewOverlay,
+): void {
+  if (question.type === 'open-text' && overlay.variant === 'text') {
+    const input = ownerDocument.createElement('input');
+    input.type = 'text';
+    input.name = fieldName(question);
+    input.autocomplete = 'off';
+    input.maxLength = answerTextMaxLength;
+    input.value = overlay.text;
+    input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
+    fieldset.append(input);
+    if (overlay.kind === 'wrong') {
+      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
+    }
+    return;
+  }
+
+  if (question.type === 'order' && overlay.variant === 'order') {
+    const list = ownerDocument.createElement('div');
+    list.className = 'steps';
+    list.setAttribute('role', 'list');
+    const tone = overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct';
+    for (const text of overlay.sequence) {
+      const row = ownerDocument.createElement('div');
+      row.className = `step ${tone}`;
+      row.setAttribute('role', 'listitem');
+      const rail = ownerDocument.createElement('div');
+      rail.className = 'step-rail';
+      const grip = ownerDocument.createElement('span');
+      grip.className = 'step-grip';
+      grip.setAttribute('aria-hidden', 'true');
+      grip.textContent = '⠿';
+      rail.append(grip);
+      row.append(rail);
+      appendChoiceText(ownerDocument, row, text);
+      list.append(row);
+    }
+
+    fieldset.append(list);
+    if (overlay.kind === 'wrong') {
+      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
+    }
+    return;
+  }
+
+  if (question.type === 'matching' && overlay.variant === 'matching') {
+    const list = ownerDocument.createElement('div');
+    list.className = 'matches';
+    list.setAttribute('role', 'group');
+    for (const [index, term] of question.terms.entries()) {
+      const row = ownerDocument.createElement('div');
+      row.className = 'match';
+      const termText = ownerDocument.createElement('span');
+      termText.className = 'match-term';
+      termText.textContent = term;
+      const slot = ownerDocument.createElement('div');
+      slot.className = 'match-slot';
+      if (overlay.kind === 'wrong') {
+        const match = overlay.termMatches[index];
+        if (match) {
+          slot.append(
+            reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', String(match.count)),
+          );
+        }
+      } else {
+        const text = overlay.matches[index];
+        if (text) {
+          slot.append(reviewMatchCard(ownerDocument, text, 'is-review-correct'));
+        }
+      }
+
+      row.append(termText, slot);
+      list.append(row);
+    }
+
+    const pool = ownerDocument.createElement('div');
+    pool.className = 'match-pool';
+    pool.hidden = true;
+    list.append(pool);
+    fieldset.append(list);
+    return;
+  }
+
+  if (
+    (question.type === 'single-choice' || question.type === 'multiple-choice') &&
+    overlay.variant === 'choice'
+  ) {
+    const choices = ownerDocument.createElement('div');
+    choices.className = 'choices';
+    for (const choice of question.choices) {
+      const label = ownerDocument.createElement('label');
+      const input = ownerDocument.createElement('input');
+      input.type = question.type === 'multiple-choice' ? 'checkbox' : 'radio';
+      input.name = fieldName(question);
+      input.value = choice.id;
+      input.checked =
+        overlay.kind === 'wrong'
+          ? choice.id === overlay.choiceId
+          : overlay.choiceIds.includes(choice.id);
+      label.append(input);
+      appendChoiceText(ownerDocument, label, choice.text);
+      if (overlay.kind === 'wrong' && choice.id === overlay.choiceId) {
+        label.classList.add('is-review-wrong');
+        label.append(reviewPill(ownerDocument, overlay.badge));
+      } else if (overlay.kind === 'correct' && overlay.choiceIds.includes(choice.id)) {
+        label.classList.add('is-review-correct');
+      }
+
+      choices.append(label);
+    }
+
+    fieldset.append(choices);
+  }
+}
+
+function reviewPill(ownerDocument: globalThis.Document, text: string): HTMLElement {
+  const pill = ownerDocument.createElement('span');
+  pill.className = 'review-pill';
+  pill.textContent = text;
+  return pill;
+}
+
+function reviewCaption(ownerDocument: globalThis.Document, text: string): HTMLElement {
+  const caption = ownerDocument.createElement('p');
+  caption.className = 'review-caption';
+  caption.textContent = text;
+  return caption;
+}
+
+function reviewMatchCard(
+  ownerDocument: globalThis.Document,
+  text: string,
+  tone: 'is-review-wrong' | 'is-review-correct',
+  count?: string,
+): HTMLElement {
+  const card = ownerDocument.createElement('div');
+  card.className = `match-meaning ${tone}`;
+  appendChoiceText(ownerDocument, card, text);
+  if (count) {
+    card.append(reviewPill(ownerDocument, count));
+  }
+
+  return card;
 }

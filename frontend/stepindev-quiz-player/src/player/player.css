@@ -26,6 +26,10 @@
   --shadow: rgba(10, 61, 56, 0.08);
   --shadow-strong: rgba(10, 61, 56, 0.16);
   --warning-ink: #8a5a10;
+  --good: #2e7d32;
+  --good-wash: #e8f5e9;
+  --bad: #c62828;
+  --bad-wash: #fdecea;
   --radius-card: 0.45rem;
   --radius-control: 0.35rem;
   --radius-code: 0.35rem;
@@ -33,7 +37,7 @@
 
   display: block;
   box-sizing: border-box;
-  min-height: 100vh;
+  min-height: var(--player-min-height, 100vh);
   font-family: system-ui, sans-serif;
   color: var(--ink);
   line-height: 1.5;
@@ -567,4 +571,72 @@ select:focus-visible {
 .question.is-locked .step,
 .question.is-locked .match-meaning {
   cursor: default;
+}
+
+.question.is-review-overlay {
+  pointer-events: none;
+}
+
+.question.is-review-overlay .step,
+.question.is-review-overlay .match-meaning,
+.question.is-review-overlay label {
+  cursor: default;
+}
+
+label.is-review-wrong,
+.step.is-review-wrong,
+.match-meaning.is-review-wrong,
+input[type="text"].is-review-wrong {
+  border-color: var(--bad);
+  background: var(--bad-wash);
+}
+
+label.is-review-correct,
+.step.is-review-correct,
+.match-meaning.is-review-correct,
+input[type="text"].is-review-correct {
+  border-color: var(--good);
+  background: var(--good-wash);
+}
+
+label.is-review-wrong:hover,
+.step.is-review-wrong:hover,
+.match-meaning.is-review-wrong:hover {
+  border-color: var(--bad);
+  background: var(--bad-wash);
+}
+
+label.is-review-correct:hover,
+.step.is-review-correct:hover,
+.match-meaning.is-review-correct:hover {
+  border-color: var(--good);
+  background: var(--good-wash);
+}
+
+.question.is-review-overlay input[type="text"]:disabled {
+  opacity: 1;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+}
+
+.review-pill {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bad);
+  color: #fff;
+}
+
+.review-caption {
+  margin: 0.65rem 0 0;
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius-control);
+  background: var(--bad-wash);
+  color: var(--bad);
+  font-weight: 650;
+  font-size: 0.95rem;
 }
