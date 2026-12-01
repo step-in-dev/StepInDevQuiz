@@ -9,6 +9,7 @@ export function createSteps(
   ownerDocument: globalThis.Document,
   question: Question,
   answers: AnswerMap,
+  readOnly = false,
 ): HTMLDivElement {
   const host = ownerDocument.createElement('div');
   const list = ownerDocument.createElement('div');
@@ -23,7 +24,7 @@ export function createSteps(
 
   const steps = orderedSteps(question, answers);
   for (const [index, choice] of steps.entries()) {
-    list.append(createStep(ownerDocument, choice, index, steps.length));
+    list.append(createStep(ownerDocument, choice, index, steps.length, readOnly));
   }
 
   bindStepReorder(list, live);
@@ -50,12 +51,15 @@ function createStep(
   choice: Choice,
   index: number,
   total: number,
+  readOnly: boolean,
 ): HTMLDivElement {
   const row = ownerDocument.createElement('div');
   row.className = 'step';
   row.dataset.stepId = choice.id;
   row.setAttribute('role', 'listitem');
-  row.tabIndex = 0;
+  if (!readOnly) {
+    row.tabIndex = 0;
+  }
 
   const rail = ownerDocument.createElement('div');
   rail.className = 'step-rail';
@@ -447,5 +451,5 @@ function stepIdsFromList(list: HTMLElement): string[] {
 }
 
 function isQuestionLocked(list: HTMLElement): boolean {
-  return list.closest('.question.is-locked') != null;
+  return list.closest('.question.is-locked, .question.is-read-only') != null;
 }

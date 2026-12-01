@@ -40,6 +40,8 @@ export interface RenderPlayerOptions {
   onFocusLoss?: ((count: number) => void) | null;
   fullName?: string | null;
   startedAt?: number | null;
+  readOnly?: boolean;
+  hideActions?: boolean;
 }
 
 export interface RenderPlayerHandle {
@@ -69,6 +71,8 @@ export function renderPlayer(
     onFocusLoss = null,
     fullName = null,
     startedAt = null,
+    readOnly = false,
+    hideActions = false,
   } = options;
 
   root.innerHTML = '';
@@ -173,6 +177,9 @@ export function renderPlayer(
   } else {
     actions.append(previous, next, submit);
   }
+  if (hideActions) {
+    actions.hidden = true;
+  }
 
   const status = root.ownerDocument.createElement('p');
   status.className = 'status';
@@ -220,7 +227,7 @@ export function renderPlayer(
     // Disabled fieldset controls are omitted from FormData; never merge after lock
     // or a checked choice / open-text value would be wiped before submit/retry.
     // Review overlays are read-only paint and must not overwrite practice answers.
-    if (locked || currentOverlay !== null) {
+    if (locked || readOnly || currentOverlay !== null) {
       return;
     }
 
@@ -265,9 +272,10 @@ export function renderPlayer(
 
   const applyOverlayChrome = (): void => {
     questionHost.classList.toggle('is-review-overlay', currentOverlay !== null);
+    questionHost.classList.toggle('is-read-only', readOnly);
     const fieldset = questionHost.querySelector('fieldset');
     if (fieldset instanceof HTMLFieldSetElement) {
-      fieldset.disabled = locked || currentOverlay !== null;
+      fieldset.disabled = locked || readOnly || currentOverlay !== null;
     }
 
     if (currentOverlay !== null) {
@@ -301,6 +309,7 @@ export function renderPlayer(
         currentIndex + 1,
         currentAnswers,
         currentOverlay,
+        readOnly,
       ),
     );
     applyOverlayChrome();
@@ -308,6 +317,7 @@ export function renderPlayer(
       applyLock();
     }
     if (
+      !readOnly &&
       currentOverlay === null &&
       question.type === 'order' &&
       currentAnswers[question.id] === undefined
@@ -520,7 +530,7 @@ export function renderPlayer(
   questionHost.addEventListener(
     'keydown',
     (event) => {
-      if (locked) {
+      if (locked || readOnly) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -753,6 +763,7 @@ function createFieldset(
   questionNumber: number,
   answers: AnswerMap,
   overlay: ReviewOverlay | null,
+  readOnly: boolean,
 ): HTMLFieldSetElement {
   const fieldset = ownerDocument.createElement('fieldset');
   fieldset.dataset.questionId = question.id;
@@ -794,12 +805,12 @@ function createFieldset(
   }
 
   if (question.type === 'order') {
-    fieldset.append(createSteps(ownerDocument, question, answers));
+    fieldset.append(createSteps(ownerDocument, question, answers, readOnly));
     return fieldset;
   }
 
   if (question.type === 'matching') {
-    fieldset.append(createMatches(ownerDocument, question, answers));
+    fieldset.append(createMatches(ownerDocument, question, answers, readOnly));
     return fieldset;
   }
 

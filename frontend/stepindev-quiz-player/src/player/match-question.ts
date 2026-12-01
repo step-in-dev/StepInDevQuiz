@@ -7,6 +7,7 @@ export function createMatches(
   ownerDocument: globalThis.Document,
   question: Question,
   answers: AnswerMap,
+  readOnly = false,
 ): HTMLDivElement {
   const list = ownerDocument.createElement('div');
   list.className = 'matches';
@@ -38,7 +39,7 @@ export function createMatches(
     const assignedId = selected[index] ?? '';
     const choice = assignedId.length > 0 ? byId.get(assignedId) : undefined;
     if (choice) {
-      slot.append(createMeaning(ownerDocument, choice));
+      slot.append(createMeaning(ownerDocument, choice, readOnly));
       used.add(choice.id);
     }
 
@@ -52,7 +53,7 @@ export function createMatches(
   pool.setAttribute('aria-label', 'Неиспользованные значения');
   for (const choice of question.choices) {
     if (!used.has(choice.id)) {
-      pool.append(createMeaning(ownerDocument, choice));
+      pool.append(createMeaning(ownerDocument, choice, readOnly));
     }
   }
 
@@ -66,12 +67,18 @@ export function createMatches(
   return list;
 }
 
-function createMeaning(ownerDocument: globalThis.Document, choice: Choice): HTMLDivElement {
+function createMeaning(
+  ownerDocument: globalThis.Document,
+  choice: Choice,
+  readOnly: boolean,
+): HTMLDivElement {
   const card = ownerDocument.createElement('div');
   card.className = 'match-meaning';
   card.dataset.choiceId = choice.id;
   card.setAttribute('role', 'listitem');
-  card.tabIndex = 0;
+  if (!readOnly) {
+    card.tabIndex = 0;
+  }
   appendChoiceText(ownerDocument, card, choice.text);
   const text = card.querySelector('.choice-text')?.textContent?.trim() ?? choice.text;
   card.setAttribute('aria-label', text);
@@ -466,5 +473,5 @@ function slotMeaning(slot: HTMLElement): HTMLElement | null {
 }
 
 function isQuestionLocked(list: HTMLElement): boolean {
-  return list.closest('.question.is-locked') != null;
+  return list.closest('.question.is-locked, .question.is-read-only') != null;
 }

@@ -127,6 +127,7 @@
   color: #fff;
 }
 
+.teacher-bar button.previous,
 .teacher-bar button.next {
   border: 1px solid var(--teal);
   background: var(--surface);
@@ -145,6 +146,7 @@
 }
 
 .teacher-bar button.toggle:hover:not(:disabled),
+.teacher-bar button.previous:hover:not(:disabled),
 .teacher-bar button.next:hover:not(:disabled),
 .teacher-bar button.icon:hover:not(:disabled) {
   background: var(--wash);

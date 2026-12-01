@@ -1,5 +1,4 @@
 import { REVIEW_TAG } from '../constants';
-import type { AnswerMap } from '../player/answers';
 import { type RenderPlayerHandle, renderPlayer } from '../player/render';
 import type { ReviewOverlay } from '../player/review-overlay';
 import { submittedAttemptsSample } from './copy';
@@ -36,7 +35,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #index = 0;
   #overlayMode: OverlayMode = null;
   #sort: ReviewSort = 'order';
-  #practiceAnswers: AnswerMap = {};
   #playerHandle: RenderPlayerHandle | null = null;
   #bar: HTMLElement | null = null;
   #empty: HTMLElement | null = null;
@@ -114,7 +112,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
     const bootId = ++this.#bootId;
     const keepId = this.#questions[this.#index]?.questionId;
     const keepOverlay = this.#overlayMode;
-    const keepAnswers = { ...this.#practiceAnswers };
     const src = this.getAttribute('src');
     const token = this.getAttribute('token') ?? '';
     if (!src) {
@@ -140,7 +137,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
       }
 
       this.#report = report;
-      this.#practiceAnswers = keepAnswers;
       this.#applySort();
       if (keepId) {
         this.#keepQuestion(keepId);
@@ -436,6 +432,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
     controls.append(
       this.#toggleButton('Частая ошибка', 'wrong', hasQuestion && wrong !== null, 'is-wrong'),
       this.#toggleButton('Верный ответ', 'correct', hasQuestion, 'is-correct'),
+      this.#previousButton(hasQuestion),
       this.#nextButton(hasQuestion),
     );
     const divider = this.ownerDocument.createElement('span');
@@ -478,6 +475,16 @@ export class StepindevQuizReviewElement extends HTMLElement {
     button.disabled = !enabled;
     button.setAttribute('aria-pressed', this.#overlayMode === mode ? 'true' : 'false');
     button.addEventListener('click', () => this.#toggleOverlay(mode));
+    return button;
+  }
+
+  #previousButton(enabled: boolean): HTMLButtonElement {
+    const button = this.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.className = 'previous';
+    button.textContent = 'Назад';
+    button.disabled = !enabled || this.#index <= 0;
+    button.addEventListener('click', () => this.#playerHandle?.step(-1));
     return button;
   }
 
@@ -552,13 +559,13 @@ export class StepindevQuizReviewElement extends HTMLElement {
       this.#imageUrl(imageId),
     );
     this.#playerHandle = renderPlayer(playerRoot, document, {
-      answers: this.#practiceAnswers,
-      onAnswersChange: (answers) => {
-        this.#practiceAnswers = answers;
-      },
+      answers: {},
+      onAnswersChange: () => undefined,
       initialQuestionId: this.#questions[this.#index]?.questionId,
       onPositionChange: (questionId) => this.#onPlayerPosition(questionId),
       presentation,
+      readOnly: true,
+      hideActions: true,
     });
     const overlay = this.#activeOverlay();
     if (overlay) {

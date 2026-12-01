@@ -112,7 +112,7 @@ afterEach(() => {
 });
 
 describe('stepindev-quiz-review', () => {
-  it('renders all five question types via Praktika widgets and grades locally', async () => {
+  it('renders all five question types as a read-only Praktika card without bottom actions', async () => {
     const restore = mockFetch(mixedReport);
     try {
       const element = mountReview();
@@ -122,37 +122,52 @@ describe('stepindev-quiz-review', () => {
       expect(bar.querySelector('.sample')?.textContent).toBe('По 10 завершённым попыткам');
       expect(bar.querySelector('.stats')?.textContent).toContain('Верно');
       expect(bar.textContent).toContain('60% верно');
-      expect(playerRoot(element).querySelector('input[type="radio"]')).not.toBeNull();
-      expect(playerRoot(element).querySelector('button.submit')?.textContent).toBe('Проверить');
 
-      const ok = playerRoot(element).querySelector(
-        'input[value="q-single-ok"]',
-      ) as HTMLInputElement;
+      const previous = barButton(bar, 'Назад');
+      const next = barButton(bar, 'Далее');
+      expect(previous.disabled).toBe(true);
+      expect(next.disabled).toBe(false);
+      expect(
+        [...bar.querySelectorAll('button')].indexOf(previous) <
+          [...bar.querySelectorAll('button')].indexOf(next),
+      ).toBe(true);
+
+      const player = playerRoot(element);
+      expect((player.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(true);
+      expect(player.querySelector('button.submit')?.textContent).toBe('Проверить');
+      expect(player.querySelector('.question')?.classList.contains('is-read-only')).toBe(true);
+      expect((player.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
+      expect(player.querySelector('input[type="radio"]')).not.toBeNull();
+
+      const ok = player.querySelector('input[value="q-single-ok"]') as HTMLInputElement;
       ok.checked = true;
       ok.dispatchEvent(new Event('change', { bubbles: true }));
-      clickPlayer(element, 'Проверить');
-      await waitFor(
-        () => playerRoot(element).querySelector('.practice-mark')?.textContent === 'Верно',
+      click(bar, 'Верный ответ');
+      click(bar, 'Верный ответ');
+      expect((player.querySelector('input[value="q-single-ok"]') as HTMLInputElement).checked).toBe(
+        false,
       );
 
       click(bar, 'Далее');
-      expect(playerRoot(element).querySelector('input[type="checkbox"]')).not.toBeNull();
-      expect(playerRoot(element).textContent).toContain('Отметьте верные');
+      expect(player.querySelector('input[type="checkbox"]')).not.toBeNull();
+      expect(player.textContent).toContain('Отметьте верные');
+      expect((player.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
 
       click(bar, 'Далее');
-      expect(playerRoot(element).querySelector('input[type="text"]')).not.toBeNull();
-      expect(playerRoot(element).textContent).toContain('Столица Франции?');
+      expect(player.querySelector('input[type="text"]')).not.toBeNull();
+      expect(player.textContent).toContain('Столица Франции?');
+      expect((player.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
 
       click(bar, 'Далее');
-      expect(playerRoot(element).querySelector('.match')).not.toBeNull();
-      expect(playerRoot(element).textContent).toContain('Соотнесите');
+      expect(player.querySelector('.match')).not.toBeNull();
+      expect(player.textContent).toContain('Соотнесите');
+      expect(player.querySelector('.match-meaning')?.hasAttribute('tabindex')).toBe(false);
 
       click(bar, 'Далее');
-      expect(playerRoot(element).querySelector('.step')).not.toBeNull();
-      expect(playerRoot(element).textContent).toContain('Расставьте шаги');
-      expect(playerRoot(element).querySelector('.choice-text code, code')?.textContent).toBe(
-        'print()',
-      );
+      expect(player.querySelector('.step')).not.toBeNull();
+      expect(player.textContent).toContain('Расставьте шаги');
+      expect(player.querySelector('.step')?.hasAttribute('tabindex')).toBe(false);
+      expect(player.querySelector('.choice-text code, code')?.textContent).toBe('print()');
     } finally {
       restore();
     }
@@ -194,7 +209,7 @@ describe('stepindev-quiz-review', () => {
         (playerRoot(element).querySelector('button.submit') as HTMLButtonElement).disabled,
       ).toBe(true);
 
-      clickPlayer(element, 'Далее');
+      click(element.shadowRoot!, 'Далее');
       click(element.shadowRoot!, 'Частая ошибка');
       expect(playerRoot(element).querySelectorAll('.is-review-wrong')).toHaveLength(1);
 
@@ -213,15 +228,11 @@ describe('stepindev-quiz-review', () => {
     }
   });
 
-  it('toggles open-text, order, and matching overlays and restores the practice answer', async () => {
+  it('toggles open-text, order, and matching overlays and restores the read-only view', async () => {
     const restore = mockFetch(mixedReport);
     try {
       const element = mountReview({ question: 'q-open' });
       await waitForPlayer(element, 'Столица Франции?');
-
-      const input = playerRoot(element).querySelector('input[type="text"]') as HTMLInputElement;
-      input.value = 'Марсель';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
 
       click(element.shadowRoot!, 'Частая ошибка');
       expect(
@@ -235,11 +246,14 @@ describe('stepindev-quiz-review', () => {
       click(element.shadowRoot!, 'Частая ошибка');
       expect(
         (playerRoot(element).querySelector('input[type="text"]') as HTMLInputElement).value,
-      ).toBe('Марсель');
+      ).toBe('');
       expect(playerRoot(element).querySelector('.review-caption')).toBeNull();
       expect(
-        (playerRoot(element).querySelector('button.submit') as HTMLButtonElement).disabled,
-      ).toBe(false);
+        playerRoot(element).querySelector('.question')?.classList.contains('is-read-only'),
+      ).toBe(true);
+      expect((playerRoot(element).querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(
+        true,
+      );
 
       click(element.shadowRoot!, 'Верный ответ');
       expect(
@@ -247,7 +261,7 @@ describe('stepindev-quiz-review', () => {
       ).toBe('Париж');
       expect(playerRoot(element).querySelector('.is-review-correct')).not.toBeNull();
 
-      clickPlayer(element, 'Далее');
+      click(element.shadowRoot!, 'Далее');
       click(element.shadowRoot!, 'Частая ошибка');
       const wrongCards = [
         ...playerRoot(element).querySelectorAll('.match-meaning.is-review-wrong'),
@@ -265,7 +279,7 @@ describe('stepindev-quiz-review', () => {
       );
       expect(playerRoot(element).querySelector('.is-review-wrong')).toBeNull();
 
-      clickPlayer(element, 'Далее');
+      click(element.shadowRoot!, 'Далее');
       click(element.shadowRoot!, 'Частая ошибка');
       const steps = [...playerRoot(element).querySelectorAll('.step.is-review-wrong')];
       expect(steps).toHaveLength(2);
@@ -283,7 +297,7 @@ describe('stepindev-quiz-review', () => {
     }
   });
 
-  it('navigates with the teacher bar, Praktika controls, and keyboard without hijacking widgets', async () => {
+  it('navigates with the teacher bar and keyboard without hijacking widgets', async () => {
     const restore = mockFetch(mixedReport);
     try {
       const element = mountReview();
@@ -304,8 +318,8 @@ describe('stepindev-quiz-review', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
       expect(playerRoot(element).textContent).toContain('Выберите ответ');
 
-      clickPlayer(element, 'Далее');
-      clickPlayer(element, 'Далее');
+      click(element.shadowRoot!, 'Далее');
+      click(element.shadowRoot!, 'Далее');
       await waitForPlayer(element, 'Столица Франции?');
       const typed = playerRoot(element).querySelector('input[type="text"]') as HTMLInputElement;
       typed.focus();
@@ -314,8 +328,8 @@ describe('stepindev-quiz-review', () => {
       );
       expect(playerRoot(element).textContent).toContain('Столица Франции?');
 
-      clickPlayer(element, 'Далее');
-      clickPlayer(element, 'Далее');
+      click(element.shadowRoot!, 'Далее');
+      click(element.shadowRoot!, 'Далее');
       await waitForPlayer(element, 'Расставьте шаги');
       const step = playerRoot(element).querySelector('.step') as HTMLElement;
       step.focus();
@@ -327,6 +341,12 @@ describe('stepindev-quiz-review', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       expect(playerRoot(element).querySelector('.is-review-correct')).not.toBeNull();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(playerRoot(element).querySelector('.is-review-correct')).toBeNull();
+
+      click(element.shadowRoot!, 'Верный ответ');
+      expect(playerRoot(element).querySelector('.is-review-correct')).not.toBeNull();
+      click(element.shadowRoot!, 'Назад');
+      expect(playerRoot(element).textContent).toContain('Соотнесите');
       expect(playerRoot(element).querySelector('.is-review-correct')).toBeNull();
     } finally {
       restore();
@@ -354,7 +374,7 @@ describe('stepindev-quiz-review', () => {
     }
   });
 
-  it('keeps the current question, practice answer, and overlay on refresh', async () => {
+  it('keeps the current question and overlay on refresh', async () => {
     const restore = mockFetch(mixedReport);
     try {
       const element = mountReview({ question: 'q-order' });
@@ -400,11 +420,9 @@ describe('stepindev-quiz-review', () => {
       expect(element.shadowRoot!.querySelector('.review-player-host')?.hasAttribute('hidden')).toBe(
         true,
       );
-      expect(
-        [...element.shadowRoot!.querySelectorAll('button')]
-          .find((item) => item.textContent === 'Частая ошибка')
-          ?.hasAttribute('disabled'),
-      ).toBe(true);
+      expect(barButton(element.shadowRoot!, 'Частая ошибка').disabled).toBe(true);
+      expect(barButton(element.shadowRoot!, 'Назад').disabled).toBe(true);
+      expect(barButton(element.shadowRoot!, 'Далее').disabled).toBe(true);
       expect(
         [...element.shadowRoot!.querySelectorAll('button')]
           .find((item) => item.getAttribute('aria-label') === 'Обновить')
@@ -431,15 +449,22 @@ describe('stepindev-quiz-review', () => {
     }
   });
 
-  it('disables teacher-bar Далее on the last question', async () => {
+  it('disables teacher-bar Далее on the last question and Назад on the first', async () => {
     const restore = mockFetch(mixedReport);
     try {
       const element = mountReview({ question: 'q-code' });
       await waitForPlayer(element, 'Что выведет программа?');
-      const next = [...element.shadowRoot!.querySelectorAll('button')].find(
-        (item) => item.textContent === 'Далее',
-      ) as HTMLButtonElement;
-      expect(next.disabled).toBe(true);
+      expect(barButton(element.shadowRoot!, 'Далее').disabled).toBe(true);
+      expect(barButton(element.shadowRoot!, 'Назад').disabled).toBe(false);
+
+      click(element.shadowRoot!, 'Назад');
+      await waitForPlayer(element, 'Расставьте шаги');
+      expect(barButton(element.shadowRoot!, 'Назад').disabled).toBe(false);
+
+      const first = mountReview();
+      await waitForPlayer(first, 'Выберите ответ');
+      expect(barButton(first.shadowRoot!, 'Назад').disabled).toBe(true);
+      expect(barButton(first.shadowRoot!, 'Далее').disabled).toBe(false);
     } finally {
       restore();
     }
@@ -620,10 +645,8 @@ function clickLabel(root: ShadowRoot, label: string): void {
   (button as HTMLButtonElement).click();
 }
 
-function clickPlayer(element: HTMLElement, label: string): void {
-  const button = [...playerRoot(element).querySelectorAll('button')].find(
-    (item) => item.textContent === label,
-  );
+function barButton(root: ShadowRoot, label: string): HTMLButtonElement {
+  const button = [...root.querySelectorAll('button')].find((item) => item.textContent === label);
   expect(button).toBeInstanceOf(HTMLButtonElement);
-  (button as HTMLButtonElement).click();
+  return button as HTMLButtonElement;
 }
