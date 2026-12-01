@@ -449,16 +449,19 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #renderStats(question: ReviewQuestion): HTMLElement {
     const stats = this.ownerDocument.createElement('p');
     stats.className = 'stats';
-    stats.append(
-      stat(this.ownerDocument, 'Верно ', question.correctCount),
-      stat(this.ownerDocument, 'Неверно ', question.wrongCount),
-      stat(this.ownerDocument, 'Без ответа ', question.skippedCount),
-    );
     const percent = this.ownerDocument.createElement('span');
     const value = this.ownerDocument.createElement('strong');
     value.textContent = `${question.correctPercent}%`;
     percent.append(value, ' верно');
-    stats.append(percent);
+    stats.append(
+      stat(this.ownerDocument, 'Верно ', question.correctCount),
+      ' · ',
+      stat(this.ownerDocument, 'Неверно ', question.wrongCount),
+      ' · ',
+      stat(this.ownerDocument, 'Без ответа ', question.skippedCount),
+      ' · ',
+      percent,
+    );
     return stats;
   }
 

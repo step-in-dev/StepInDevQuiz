@@ -120,8 +120,9 @@ describe('stepindev-quiz-review', () => {
 
       const bar = element.shadowRoot!;
       expect(bar.querySelector('.sample')?.textContent).toBe('По 10 завершённым попыткам');
-      expect(bar.querySelector('.stats')?.textContent).toContain('Верно');
-      expect(bar.textContent).toContain('60% верно');
+      expect(bar.querySelector('.stats')?.textContent).toBe(
+        'Верно 6 · Неверно 2 · Без ответа 2 · 60% верно',
+      );
 
       const previous = barButton(bar, 'Назад');
       const next = barButton(bar, 'Далее');
