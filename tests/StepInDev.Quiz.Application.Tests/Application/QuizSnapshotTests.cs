@@ -1,3 +1,4 @@
+using System.Text.Json;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
@@ -69,7 +70,7 @@ public sealed class QuizSnapshotTests
     }
 
     [Test]
-    public void FromQuiz_CopiesImageId()
+    public void FromQuiz_OmitsImageId()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero));
         var quiz = QuizAggregate.Create(time);
@@ -88,7 +89,9 @@ public sealed class QuizSnapshotTests
             time.UtcNow);
 
         var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
+        var json = JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot);
 
-        Assert.That(snapshot.Questions[0].ImageId, Is.EqualTo(imageId));
+        Assert.That(json, Does.Not.Contain("imageId"));
+        Assert.That(json, Does.Not.Contain(imageId));
     }
 }

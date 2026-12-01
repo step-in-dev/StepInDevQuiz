@@ -18,12 +18,12 @@ internal static class QuizAnalyticsAccumulator
 
 internal sealed class QuestionBucket
 {
-    private QuestionBucket(Guid id, QuizSnapshotQuestion definition, bool isDeleted)
+    private QuestionBucket(Guid id, QuizSnapshotQuestion definition, bool isDeleted, string? currentImageId = null)
     {
         Id = id;
         Definition = definition;
         IsDeleted = isDeleted;
-        CurrentImageId = isDeleted ? null : definition.ImageId;
+        CurrentImageId = currentImageId;
     }
 
     public Guid Id { get; }
@@ -46,11 +46,6 @@ internal sealed class QuestionBucket
     public DateTimeOffset LatestSnapshotAt { get; private set; }
 
     public string? CurrentImageId { get; }
-
-    public string? SnapshotImageId { get; private set; }
-
-    public string? ResolvedImageId =>
-        !string.IsNullOrWhiteSpace(CurrentImageId) ? CurrentImageId : SnapshotImageId;
 
     public int SeenCount { get; private set; }
 
@@ -87,9 +82,8 @@ internal sealed class QuestionBucket
                     choice.IsCorrect,
                     choice.Match))
                 .ToList(),
-            question.Points,
-            question.ImageId);
-        return new QuestionBucket(question.Id, definition, isDeleted: false);
+            question.Points);
+        return new QuestionBucket(question.Id, definition, isDeleted: false, question.ImageId);
     }
 
     public static QuestionBucket FromSnapshot(QuizSnapshotQuestion question, DateTimeOffset submittedAt)
@@ -97,8 +91,7 @@ internal sealed class QuestionBucket
         var bucket = new QuestionBucket(question.Id, question, isDeleted: true)
         {
             LatestSnapshotAt = submittedAt,
-            LatestSnapshot = question,
-            SnapshotImageId = question.ImageId
+            LatestSnapshot = question
         };
         return bucket;
     }
@@ -109,7 +102,6 @@ internal sealed class QuestionBucket
         {
             LatestSnapshotAt = submittedAt;
             LatestSnapshot = question;
-            SnapshotImageId = question.ImageId;
             if (IsDeleted)
             {
                 Definition = question;

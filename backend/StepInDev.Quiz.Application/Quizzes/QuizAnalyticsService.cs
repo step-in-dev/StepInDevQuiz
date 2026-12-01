@@ -51,7 +51,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
         var buckets = BuildBuckets(quiz, parsed);
         var imageIds = buckets.Values
-            .Select(bucket => bucket.ResolvedImageId)
+            .Select(bucket => bucket.CurrentImageId)
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Cast<string>()
             .Distinct(StringComparer.Ordinal);
@@ -86,11 +86,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         var quiz = await _quizzes.GetById(quizId, cancellationToken);
         if (quiz?.Questions.Any(question => question.ImageId == imageId) != true)
         {
-            var rows = await _attempts.ListSubmittedDetailsByQuizId(quizId, cancellationToken);
-            if (!SnapshotReferencesImage(rows, imageId))
-            {
-                throw new QuizNotFoundException(quizId);
-            }
+            throw new QuizNotFoundException(quizId);
         }
 
         var image = await _images.GetById(imageId, cancellationToken)
@@ -283,8 +279,8 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
     {
         var definition = bucket.Definition;
         QuestionAnalyticsImage? image = null;
-        if (!string.IsNullOrWhiteSpace(bucket.ResolvedImageId)
-            && images.TryGetValue(bucket.ResolvedImageId, out var meta))
+        if (!string.IsNullOrWhiteSpace(bucket.CurrentImageId)
+            && images.TryGetValue(bucket.CurrentImageId, out var meta))
         {
             image = new QuestionAnalyticsImage(meta.Id, meta.Width, meta.Height);
         }
@@ -440,37 +436,6 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
 
     private static int Percent(int count, int total) =>
         total <= 0 ? 0 : (int)Math.Round(100.0 * count / total, MidpointRounding.AwayFromZero);
-
-    private static bool SnapshotReferencesImage(
-        IReadOnlyList<QuizAttemptSnapshotRow> rows,
-        string imageId)
-    {
-        foreach (var snapshotJson in rows.Select(row => row.QuizSnapshotJson))
-        {
-            if (snapshotJson?.Contains(imageId, StringComparison.Ordinal) != true)
-            {
-                continue;
-            }
-
-            try
-            {
-                var snapshot = JsonSerializer.Deserialize(
-                    snapshotJson,
-                    QuizSnapshotJsonContext.Default.QuizSnapshot);
-                if (snapshot?.Questions is not null
-                    && snapshot.Questions.Any(question => question?.ImageId == imageId))
-                {
-                    return true;
-                }
-            }
-            catch (JsonException)
-            {
-                // Malformed snapshot JSON — skip the row.
-            }
-        }
-
-        return false;
-    }
 
     private sealed record ParsedAttempt(
         DateTimeOffset SubmittedAt,

@@ -274,7 +274,7 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
-    public async Task GetReport_PrefersCurrentImageIdThenSnapshotFallback()
+    public async Task GetReport_UsesCurrentImageAndIgnoresSnapshotImageId()
     {
         var currentImage = QuizImage.Create(TestImages.TinyPng, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero));
         var snapshotImage = QuizImage.Create(TestImages.TinyJpeg, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero));
@@ -282,21 +282,13 @@ public sealed class QuizAnalyticsServiceTests
         fixture.Images.Seed(currentImage);
         fixture.Images.Seed(snapshotImage);
 
-        var snapshot = QuizSnapshotBuilder.FromQuiz(fixture.Quiz);
-        snapshot = snapshot with
-        {
-            Questions = [snapshot.Questions[0] with { ImageId = snapshotImage.Id }]
-        };
-        await AddSubmittedSnapshot(
+        await AddMalformedSubmitted(
             fixture,
             fixture.Time.UtcNow.AddMinutes(1),
-            snapshot,
-            new QuizSubmission([new SubmittedAnswer(fixture.QuestionId, [fixture.CorrectId], null)]),
-            new QuizGrade(1, 1, [new QuestionGrade(fixture.QuestionId, true)]));
+            mutateSnapshot: node => ((JsonObject)node["questions"]![0]!)["imageId"] = snapshotImage.Id);
 
         var withoutCurrent = (await fixture.Analytics.GetReport(fixture.Quiz.Id)).Questions[0];
-        Assert.That(withoutCurrent.Image, Is.Not.Null);
-        Assert.That(withoutCurrent.Image!.Id, Is.EqualTo(snapshotImage.Id));
+        Assert.That(withoutCurrent.Image, Is.Null);
 
         await fixture.QuizService.Save(new QuizContent(
             fixture.Quiz.Id,
@@ -318,6 +310,7 @@ public sealed class QuizAnalyticsServiceTests
             ]));
 
         var withCurrent = (await fixture.Analytics.GetReport(fixture.Quiz.Id)).Questions[0];
+        Assert.That(withCurrent.Image, Is.Not.Null);
         Assert.That(withCurrent.Image!.Id, Is.EqualTo(currentImage.Id));
         Assert.That(withCurrent.Image.Width, Is.EqualTo(currentImage.Width));
     }
@@ -515,27 +508,21 @@ public sealed class QuizAnalyticsServiceTests
     }
 
     [Test]
-    public async Task GetImage_SnapshotFallback_ReadsOnlySnapshotJson()
+    public async Task GetImage_RejectsImageOnlyInSnapshot()
     {
         var image = QuizImage.Create(TestImages.TinyPng, new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero));
         var fixture = await SeedSingleChoiceQuiz();
         fixture.Images.Seed(image);
 
-        var snapshot = QuizSnapshotBuilder.FromQuiz(fixture.Quiz);
-        snapshot = snapshot with
-        {
-            Questions = [snapshot.Questions[0] with { ImageId = image.Id }]
-        };
         await AddMalformedSubmitted(
             fixture,
             fixture.Time.UtcNow.AddMinutes(1),
-            mutateSubmission: node => node["answers"] = null,
-            snapshotOverride: snapshot);
+            mutateSnapshot: node => ((JsonObject)node["questions"]![0]!)["imageId"] = image.Id,
+            mutateSubmission: node => node["answers"] = null);
 
-        var data = await fixture.Analytics.GetImage(fixture.Quiz.Id, image.Id);
-
-        Assert.That(data.Id, Is.EqualTo(image.Id));
-        Assert.That(data.Data, Is.EqualTo(TestImages.TinyPng));
+        var ex = Assert.ThrowsAsync<QuizNotFoundException>(
+            () => fixture.Analytics.GetImage(fixture.Quiz.Id, image.Id));
+        Assert.That(ex!.Message, Does.Contain("не найден"));
     }
 
     [Test]
