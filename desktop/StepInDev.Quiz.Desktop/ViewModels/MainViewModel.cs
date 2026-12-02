@@ -359,34 +359,10 @@ public partial class MainViewModel : ViewModelBase
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        window.Closing += (_, e) =>
-        {
-            if (viewModel.AllowClose)
-            {
-                return;
-            }
-
-            e.Cancel = true;
-            RequestGenerateCrosswordClose(viewModel);
-        };
+        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
         return viewModel.Result;
-    }
-
-    private static void RequestGenerateCrosswordClose(GenerateCrosswordViewModel viewModel)
-    {
-        viewModel.RequestCloseAsync().ContinueWith(
-            static task =>
-            {
-                if (task.Exception is not null)
-                {
-                    Trace.WriteLine(task.Exception);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
     }
 
     public async Task<GeneratedCrosswordWords> GenerateCrosswordWordsAsync(
@@ -494,34 +470,9 @@ public partial class MainViewModel : ViewModelBase
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        window.Closing += (_, e) =>
-        {
-            if (viewModel.AllowClose)
-            {
-                return;
-            }
-
-            e.Cancel = true;
-            RequestGenerateQuizClose(viewModel);
-        };
+        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
-    }
-
-    private static void RequestGenerateQuizClose(GenerateQuizViewModel viewModel)
-    {
-        // Closing must cancel synchronously; finish remember-then-close without an async void handler.
-        viewModel.RequestCloseAsync().ContinueWith(
-            static task =>
-            {
-                if (task.Exception is not null)
-                {
-                    System.Diagnostics.Trace.WriteLine(task.Exception);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
     }
 
     public async Task GenerateQuizAndOpenAsync(
@@ -573,33 +524,9 @@ public partial class MainViewModel : ViewModelBase
         viewModel.CloseRequested = window.Close;
         viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        window.Closing += (_, e) =>
-        {
-            if (viewModel.AllowClose)
-            {
-                return;
-            }
-
-            e.Cancel = true;
-            RequestCreateVariantClose(viewModel);
-        };
+        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
         await window.ShowDialog(owner);
-    }
-
-    private static void RequestCreateVariantClose(CreateVariantViewModel viewModel)
-    {
-        viewModel.RequestCloseAsync().ContinueWith(
-            static task =>
-            {
-                if (task.Exception is not null)
-                {
-                    Trace.WriteLine(task.Exception);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
     }
 
     public async Task CreateVariantAndOpenAsync(

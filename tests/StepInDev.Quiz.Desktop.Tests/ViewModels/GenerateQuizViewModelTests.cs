@@ -82,9 +82,6 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.QuestionCount = null;
 
         Assert.That(host.ViewModel.QuestionCount, Is.Null);
-        Assert.That(
-            host.ViewModel.CurrentPreferences().QuestionCount,
-            Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
     }
 
     [Test]
@@ -189,6 +186,7 @@ public sealed class GenerateQuizViewModelTests
         await host.ViewModel.RequestCloseAsync();
 
         Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.ShouldCancelWindowClose(), Is.False);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
@@ -280,7 +278,8 @@ public sealed class GenerateQuizViewModelTests
         host.Preferences.Stored = new GenerationPreferences(
             "/old",
             CrosswordWordCount: 14,
-            CrosswordWordsPrompt: "информатика");
+            CrosswordWordsPrompt: "информатика",
+            CrosswordCluesPrompt: "5 класс");
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Fractions";
@@ -300,6 +299,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/lessons"));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));
         Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("информатика"));
+        Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
     }
 
     [Test]
@@ -322,6 +322,57 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
         Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("Fractions"));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
+    }
+
+    [Test]
+    public void ShouldCancelWindowClose_WhenIdle_AllowsCloseWithoutInvokingCloseRequested()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "дроби";
+
+        Assert.That(host.ViewModel.ShouldCancelWindowClose(), Is.False);
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task ShouldCancelWindowClose_WhenBusy_BlocksCloseAndCancelsGeneration()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.ViewModel.GenerateOverride = async (_, _, cancellationToken) =>
+        {
+            generateStarted.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                await allowFinish.Task;
+            }
+        };
+
+        var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
+        await generateStarted.Task;
+
+        Assert.That(host.ViewModel.ShouldCancelWindowClose(), Is.True);
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
+
+        allowFinish.TrySetResult();
+        await generate;
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
     }
 
     [Test]

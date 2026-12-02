@@ -187,15 +187,42 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
 
         if (IsBusy)
         {
-            SetStatus("Отмена…");
-            CurrentActivity = string.Empty;
-            CurrentToolCall = string.Empty;
-            _createCts?.Cancel();
+            CancelInFlightCreation();
             return Task.CompletedTask;
         }
 
         CloseDialog();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Window.Closing: idle chrome close must proceed without a nested Close();
+    /// busy close is cancelled so creation can stop first.
+    /// </summary>
+    internal bool ShouldCancelWindowClose()
+    {
+        if (AllowClose || _closeInProgress)
+        {
+            return false;
+        }
+
+        if (IsBusy)
+        {
+            CancelInFlightCreation();
+            return true;
+        }
+
+        _closeInProgress = true;
+        AllowClose = true;
+        return false;
+    }
+
+    private void CancelInFlightCreation()
+    {
+        SetStatus("Отмена…");
+        CurrentActivity = string.Empty;
+        CurrentToolCall = string.Empty;
+        _createCts?.Cancel();
     }
 
     private void CloseDialog()

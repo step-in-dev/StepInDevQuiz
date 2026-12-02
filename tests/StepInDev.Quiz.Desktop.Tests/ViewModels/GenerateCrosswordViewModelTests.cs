@@ -289,6 +289,46 @@ public sealed class GenerateCrosswordViewModelTests
     }
 
     [Test]
+    public async Task CancelCommand_WhenIdle_ClosesWithoutSaving()
+    {
+        using var host = new Host();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Тема";
+
+        await host.ViewModel.CancelCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void ShouldCancelWindowClose_WhenIdle_AllowsCloseWithoutInvokingCloseRequested()
+    {
+        using var host = new Host();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Тема";
+
+        Assert.That(host.ViewModel.ShouldCancelWindowClose(), Is.False);
+        Assert.That(host.ViewModel.AllowClose, Is.True);
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task BrowseMaterialsFolder_DoesNotSave()
+    {
+        using var host = new Host();
+        host.ViewModel.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
+
+        await host.ViewModel.BrowseMaterialsFolderCommand.ExecuteAsync(null);
+
+        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new Host();
