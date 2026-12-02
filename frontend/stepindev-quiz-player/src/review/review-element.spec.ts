@@ -135,7 +135,6 @@ describe('stepindev-quiz-review', () => {
 
       const player = playerRoot(element);
       expect((player.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(true);
-      expect(player.querySelector('button.submit')?.textContent).toBe('Проверить');
       expect(player.querySelector('.question')?.classList.contains('is-read-only')).toBe(true);
       expect((player.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
       expect(player.querySelector('input[type="radio"]')).not.toBeNull();
@@ -184,6 +183,26 @@ describe('stepindev-quiz-review', () => {
       expect(pre?.classList.contains('has-line-numbers')).toBe(true);
       expect(pre?.textContent).toContain('print');
       expect(pre?.querySelector('.tok-keyword, .code-line-text')).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it('keeps focus on Частая ошибка when toggling the overlay', async () => {
+    const restore = mockFetch(mixedReport);
+    try {
+      const element = mountReview();
+      await waitForPlayer(element, 'Выберите ответ');
+
+      const button = barButton(element.shadowRoot!, 'Частая ошибка');
+      button.focus();
+      expect(element.shadowRoot!.activeElement).toBe(button);
+      button.click();
+      expect(element.shadowRoot!.activeElement).toBe(button);
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      button.click();
+      expect(element.shadowRoot!.activeElement).toBe(button);
+      expect(button.getAttribute('aria-pressed')).toBe('false');
     } finally {
       restore();
     }

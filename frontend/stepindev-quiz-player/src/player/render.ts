@@ -1,8 +1,6 @@
-import { answerTextMaxLength } from '../attempt-limits';
 import type { Question, TestDocument } from '../document';
 import {
   type AnswerMap,
-  fieldName,
   formatGradeStatus,
   type GradeResult,
   handleSubmit,
@@ -17,8 +15,9 @@ import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
 import promptStyles from './prompt.css';
-import { appendChoiceText, createPrompt } from './prompt-dom';
-import type { ReviewOverlay } from './review-overlay';
+import { createPrompt } from './prompt-dom';
+import { createChoiceLabel, createOpenTextInput } from './question-cards';
+import { paintReviewOverlay, type ReviewOverlay } from './review-overlay';
 import { createSteps } from './step-reorder';
 
 const playerSheet = promptStyles + playerStyles;
@@ -41,7 +40,6 @@ export interface RenderPlayerOptions {
   fullName?: string | null;
   startedAt?: number | null;
   readOnly?: boolean;
-  hideActions?: boolean;
 }
 
 export interface RenderPlayerHandle {
@@ -72,7 +70,6 @@ export function renderPlayer(
     fullName = null,
     startedAt = null,
     readOnly = false,
-    hideActions = false,
   } = options;
 
   root.innerHTML = '';
@@ -106,7 +103,7 @@ export function renderPlayer(
   let checking = false;
   let currentOverlay: ReviewOverlay | null = null;
   const focusLoss =
-    practice || submitted
+    practice || submitted || readOnly
       ? null
       : createFocusLossTracker({
           attemptId,
@@ -177,7 +174,7 @@ export function renderPlayer(
   } else {
     actions.append(previous, next, submit);
   }
-  if (hideActions) {
+  if (readOnly) {
     actions.hidden = true;
   }
 
@@ -271,23 +268,13 @@ export function renderPlayer(
   };
 
   const applyOverlayChrome = (): void => {
-    questionHost.classList.toggle('is-review-overlay', currentOverlay !== null);
     questionHost.classList.toggle('is-read-only', readOnly);
     const fieldset = questionHost.querySelector('fieldset');
     if (fieldset instanceof HTMLFieldSetElement) {
       fieldset.disabled = locked || readOnly || currentOverlay !== null;
     }
 
-    if (currentOverlay !== null) {
-      submit.disabled = true;
-      practiceMark.hidden = true;
-      practiceMark.textContent = '';
-      practiceMark.classList.remove('is-correct', 'is-wrong');
-      hidePracticeStatus();
-      return;
-    }
-
-    submit.disabled = checking || submitted;
+    submit.disabled = checking || submitted || readOnly;
     updatePracticeMark();
   };
 
@@ -659,7 +646,7 @@ export function renderPlayer(
       }
     } finally {
       checking = false;
-      submit.disabled = submitted || currentOverlay !== null;
+      submit.disabled = submitted || readOnly || currentOverlay !== null;
     }
   };
 
@@ -786,21 +773,15 @@ function createFieldset(
   }
 
   if (overlay) {
-    appendOverlayBody(ownerDocument, fieldset, question, overlay);
+    paintReviewOverlay(ownerDocument, fieldset, question, overlay);
     return fieldset;
   }
 
   if (question.type === 'open-text') {
-    const input = ownerDocument.createElement('input');
-    input.type = 'text';
-    input.name = fieldName(question);
-    input.autocomplete = 'off';
-    input.maxLength = answerTextMaxLength;
     const stored = answers[question.id];
-    if (typeof stored === 'string') {
-      input.value = stored;
-    }
-    fieldset.append(input);
+    fieldset.append(
+      createOpenTextInput(ownerDocument, question, typeof stored === 'string' ? stored : ''),
+    );
     return fieldset;
   }
 
@@ -817,166 +798,12 @@ function createFieldset(
   const choices = ownerDocument.createElement('div');
   choices.className = 'choices';
   const stored = answers[question.id];
-
   for (const choice of question.choices) {
-    const label = ownerDocument.createElement('label');
-    const input = ownerDocument.createElement('input');
-    input.type = question.type === 'multiple-choice' ? 'checkbox' : 'radio';
-    input.name = fieldName(question);
-    input.value = choice.id;
-    input.checked = isChoiceSelected(stored, choice.id);
-    label.append(input);
-    appendChoiceText(ownerDocument, label, choice.text);
-    choices.append(label);
+    choices.append(
+      createChoiceLabel(ownerDocument, question, choice, isChoiceSelected(stored, choice.id)),
+    );
   }
 
   fieldset.append(choices);
   return fieldset;
-}
-
-function appendOverlayBody(
-  ownerDocument: globalThis.Document,
-  fieldset: HTMLFieldSetElement,
-  question: Question,
-  overlay: ReviewOverlay,
-): void {
-  if (question.type === 'open-text' && overlay.variant === 'text') {
-    const input = ownerDocument.createElement('input');
-    input.type = 'text';
-    input.name = fieldName(question);
-    input.autocomplete = 'off';
-    input.maxLength = answerTextMaxLength;
-    input.value = overlay.text;
-    input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
-    fieldset.append(input);
-    if (overlay.kind === 'wrong') {
-      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
-    }
-    return;
-  }
-
-  if (question.type === 'order' && overlay.variant === 'order') {
-    const list = ownerDocument.createElement('div');
-    list.className = 'steps';
-    list.setAttribute('role', 'list');
-    const tone = overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct';
-    for (const text of overlay.sequence) {
-      const row = ownerDocument.createElement('div');
-      row.className = `step ${tone}`;
-      row.setAttribute('role', 'listitem');
-      const rail = ownerDocument.createElement('div');
-      rail.className = 'step-rail';
-      const grip = ownerDocument.createElement('span');
-      grip.className = 'step-grip';
-      grip.setAttribute('aria-hidden', 'true');
-      grip.textContent = '⠿';
-      rail.append(grip);
-      row.append(rail);
-      appendChoiceText(ownerDocument, row, text);
-      list.append(row);
-    }
-
-    fieldset.append(list);
-    if (overlay.kind === 'wrong') {
-      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
-    }
-    return;
-  }
-
-  if (question.type === 'matching' && overlay.variant === 'matching') {
-    const list = ownerDocument.createElement('div');
-    list.className = 'matches';
-    list.setAttribute('role', 'group');
-    for (const [index, term] of question.terms.entries()) {
-      const row = ownerDocument.createElement('div');
-      row.className = 'match';
-      const termText = ownerDocument.createElement('span');
-      termText.className = 'match-term';
-      termText.textContent = term;
-      const slot = ownerDocument.createElement('div');
-      slot.className = 'match-slot';
-      if (overlay.kind === 'wrong') {
-        const match = overlay.termMatches[index];
-        if (match) {
-          slot.append(reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', match.badge));
-        }
-      } else {
-        const text = overlay.matches[index];
-        if (text) {
-          slot.append(reviewMatchCard(ownerDocument, text, 'is-review-correct'));
-        }
-      }
-
-      row.append(termText, slot);
-      list.append(row);
-    }
-
-    const pool = ownerDocument.createElement('div');
-    pool.className = 'match-pool';
-    pool.hidden = true;
-    list.append(pool);
-    fieldset.append(list);
-    return;
-  }
-
-  if (
-    (question.type === 'single-choice' || question.type === 'multiple-choice') &&
-    overlay.variant === 'choice'
-  ) {
-    const choices = ownerDocument.createElement('div');
-    choices.className = 'choices';
-    for (const choice of question.choices) {
-      const label = ownerDocument.createElement('label');
-      const input = ownerDocument.createElement('input');
-      input.type = question.type === 'multiple-choice' ? 'checkbox' : 'radio';
-      input.name = fieldName(question);
-      input.value = choice.id;
-      input.checked =
-        overlay.kind === 'wrong'
-          ? choice.id === overlay.choiceId
-          : overlay.choiceIds.includes(choice.id);
-      label.append(input);
-      appendChoiceText(ownerDocument, label, choice.text);
-      if (overlay.kind === 'wrong' && choice.id === overlay.choiceId) {
-        label.classList.add('is-review-wrong');
-        label.append(reviewPill(ownerDocument, overlay.badge));
-      } else if (overlay.kind === 'correct' && overlay.choiceIds.includes(choice.id)) {
-        label.classList.add('is-review-correct');
-      }
-
-      choices.append(label);
-    }
-
-    fieldset.append(choices);
-  }
-}
-
-function reviewPill(ownerDocument: globalThis.Document, text: string): HTMLElement {
-  const pill = ownerDocument.createElement('span');
-  pill.className = 'review-pill';
-  pill.textContent = text;
-  return pill;
-}
-
-function reviewCaption(ownerDocument: globalThis.Document, text: string): HTMLElement {
-  const caption = ownerDocument.createElement('p');
-  caption.className = 'review-caption';
-  caption.textContent = text;
-  return caption;
-}
-
-function reviewMatchCard(
-  ownerDocument: globalThis.Document,
-  text: string,
-  tone: 'is-review-wrong' | 'is-review-correct',
-  badge?: string,
-): HTMLElement {
-  const card = ownerDocument.createElement('div');
-  card.className = `match-meaning ${tone}`;
-  appendChoiceText(ownerDocument, card, text);
-  if (badge) {
-    card.append(reviewPill(ownerDocument, badge));
-  }
-
-  return card;
 }

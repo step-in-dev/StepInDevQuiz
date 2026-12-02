@@ -573,14 +573,10 @@ select:focus-visible {
   cursor: default;
 }
 
-.question.is-review-overlay,
 .question.is-read-only {
   pointer-events: none;
 }
 
-.question.is-review-overlay .step,
-.question.is-review-overlay .match-meaning,
-.question.is-review-overlay label,
 .question.is-read-only .step,
 .question.is-read-only .match-meaning,
 .question.is-read-only label {
@@ -617,7 +613,6 @@ label.is-review-correct:hover,
   background: var(--good-wash);
 }
 
-.question.is-review-overlay input[type="text"]:disabled,
 .question.is-read-only input[type="text"]:disabled {
   opacity: 1;
   color: var(--ink);

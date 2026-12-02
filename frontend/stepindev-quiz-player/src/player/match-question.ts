@@ -1,7 +1,8 @@
 import type { Choice, Question } from '../document';
 import type { AnswerMap } from './answers';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
-import { appendChoiceText } from './prompt-dom';
+import { createMeaningCard } from './question-cards';
+import { isQuestionLocked } from './question-lock';
 
 export function createMatches(
   ownerDocument: globalThis.Document,
@@ -72,14 +73,12 @@ function createMeaning(
   choice: Choice,
   readOnly: boolean,
 ): HTMLDivElement {
-  const card = ownerDocument.createElement('div');
-  card.className = 'match-meaning';
+  const card = createMeaningCard(ownerDocument, choice.text);
   card.dataset.choiceId = choice.id;
   card.setAttribute('role', 'listitem');
   if (!readOnly) {
     card.tabIndex = 0;
   }
-  appendChoiceText(ownerDocument, card, choice.text);
   const text = card.querySelector('.choice-text')?.textContent?.trim() ?? choice.text;
   card.setAttribute('aria-label', text);
   return card;
@@ -470,8 +469,4 @@ function slotMeaning(slot: HTMLElement): HTMLElement | null {
   }
 
   return null;
-}
-
-function isQuestionLocked(list: HTMLElement): boolean {
-  return list.closest('.question.is-locked, .question.is-read-only') != null;
 }

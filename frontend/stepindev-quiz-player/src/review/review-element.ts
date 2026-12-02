@@ -3,7 +3,7 @@ import { type RenderPlayerHandle, renderPlayer } from '../player/render';
 import type { ReviewOverlay } from '../player/review-overlay';
 import { submittedAttemptsSample } from './copy';
 import reviewStyles from './review.css';
-import { buildCorrectOverlay, buildWrongOverlay, toPracticeDocument } from './review-document';
+import { buildCorrectOverlay, buildWrongOverlay, toReviewDocument } from './review-document';
 import {
   parseReviewReport,
   type ReviewQuestion,
@@ -12,6 +12,20 @@ import {
 } from './review-types';
 
 type OverlayMode = 'wrong' | 'correct' | null;
+
+interface TeacherBarUi {
+  stats: HTMLElement;
+  title: HTMLElement;
+  sample: HTMLElement;
+  testNumber: HTMLElement;
+  deleted: HTMLElement;
+  wrongToggle: HTMLButtonElement;
+  correctToggle: HTMLButtonElement;
+  previous: HTMLButtonElement;
+  next: HTMLButtonElement;
+  sort: HTMLSelectElement;
+  fullscreen: HTMLButtonElement;
+}
 
 const refreshIconPath =
   'M12 4.5a7.5 7.5 0 1 1-7.42 8.62 .75 .75 0 0 1 1.49-.24A6 6 0 1 0 7.2 8.4H9a.75.75 0 0 1 0 1.5H5.25A.75.75 0 0 1 4.5 9.15V5.25a.75.75 0 0 1 1.5 0V7.4A7.47 7.47 0 0 1 12 4.5Z';
@@ -37,9 +51,9 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #sort: ReviewSort = 'order';
   #playerHandle: RenderPlayerHandle | null = null;
   #bar: HTMLElement | null = null;
+  #barUi: TeacherBarUi | null = null;
   #empty: HTMLElement | null = null;
   #playerHost: HTMLElement | null = null;
-  #fullscreenButton: HTMLButtonElement | null = null;
   #onKeyDown = (event: KeyboardEvent): void => this.#handleKey(event);
   #onFullscreenChange = (): void => this.#syncFullscreenLabel();
 
@@ -79,10 +93,10 @@ export class StepindevQuizReviewElement extends HTMLElement {
       const currentId = this.#questions[this.#index]?.questionId;
       this.#applySort();
       if (questionChanged) {
-        this.#selectInitialQuestion();
+        this.#selectQuestion(question);
         this.#overlayMode = null;
       } else {
-        this.#keepQuestion(currentId);
+        this.#selectQuestion(currentId);
         if (previousSort !== this.#sort) {
           this.#overlayMode = null;
         }
@@ -97,7 +111,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
         }
       }
 
-      this.#renderBar();
+      this.#updateBar();
       return;
     }
 
@@ -139,19 +153,19 @@ export class StepindevQuizReviewElement extends HTMLElement {
       this.#report = report;
       this.#applySort();
       if (keepId) {
-        this.#keepQuestion(keepId);
+        this.#selectQuestion(keepId);
         this.#overlayMode =
           keepOverlay && this.#questions[this.#index]?.questionId === keepId
             ? this.#validOverlay(keepOverlay)
             : null;
       } else {
-        this.#selectInitialQuestion();
+        this.#selectQuestion(this.getAttribute('question'));
         this.#overlayMode = null;
       }
 
       this.#ensureShell();
       this.#mountPlayer();
-      this.#renderBar();
+      this.#updateBar();
     } catch (error) {
       if (bootId !== this.#bootId) {
         return;
@@ -162,14 +176,13 @@ export class StepindevQuizReviewElement extends HTMLElement {
     }
   }
 
-  #selectInitialQuestion(): void {
-    const requested = this.getAttribute('question');
-    if (!requested) {
+  #selectQuestion(questionId: string | null | undefined): void {
+    if (!questionId) {
       this.#index = 0;
       return;
     }
 
-    const index = this.#questions.findIndex((question) => question.questionId === requested);
+    const index = this.#questions.findIndex((question) => question.questionId === questionId);
     this.#index = index >= 0 ? index : 0;
   }
 
@@ -184,16 +197,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
               left.number - right.number,
           )
         : [...questions].sort((left, right) => left.number - right.number);
-  }
-
-  #keepQuestion(questionId: string | undefined): void {
-    if (!questionId) {
-      this.#index = 0;
-      return;
-    }
-
-    const index = this.#questions.findIndex((question) => question.questionId === questionId);
-    this.#index = index >= 0 ? index : 0;
   }
 
   #validOverlay(mode: OverlayMode): OverlayMode {
@@ -266,7 +269,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
   #setOverlayMode(mode: OverlayMode): void {
     this.#overlayMode = mode;
     this.#playerHandle?.setReviewOverlay(this.#activeOverlay());
-    this.#renderBar();
+    this.#updateBar();
   }
 
   #activeOverlay(): ReviewOverlay | null {
@@ -302,15 +305,16 @@ export class StepindevQuizReviewElement extends HTMLElement {
   }
 
   #syncFullscreenLabel(): void {
-    if (!this.#fullscreenButton) {
+    const button = this.#barUi?.fullscreen;
+    if (!button) {
       return;
     }
 
     const label = this.#fullscreenLabel();
-    this.#fullscreenButton.setAttribute('aria-label', label);
-    this.#fullscreenButton.title = label;
+    button.setAttribute('aria-label', label);
+    button.title = label;
     const path = this.ownerDocument.fullscreenElement ? fullscreenExitPath : fullscreenEnterPath;
-    const svgPath = this.#fullscreenButton.querySelector('path');
+    const svgPath = button.querySelector('path');
     if (svgPath) {
       svgPath.setAttribute('d', path);
     }
@@ -327,10 +331,10 @@ export class StepindevQuizReviewElement extends HTMLElement {
     const currentId = this.#questions[this.#index]?.questionId;
     this.#sort = sort;
     this.#applySort();
-    this.#keepQuestion(currentId);
+    this.#selectQuestion(currentId);
     this.#overlayMode = null;
     this.#mountPlayer();
-    this.#renderBar();
+    this.#updateBar();
   }
 
   #onPlayerPosition(questionId: string): void {
@@ -339,17 +343,17 @@ export class StepindevQuizReviewElement extends HTMLElement {
       return;
     }
 
-    this.#keepQuestion(questionId);
+    this.#selectQuestion(questionId);
     this.#overlayMode = null;
-    this.#renderBar();
+    this.#updateBar();
   }
 
   #renderError(message: string): void {
     this.#disposePlayer();
     this.#bar = null;
+    this.#barUi = null;
     this.#empty = null;
     this.#playerHost = null;
-    this.#fullscreenButton = null;
     this.#shadow.innerHTML = '';
     this.#adoptStyles();
     const error = this.ownerDocument.createElement('p');
@@ -359,7 +363,13 @@ export class StepindevQuizReviewElement extends HTMLElement {
   }
 
   #ensureShell(): void {
-    if (this.#bar && this.#empty && this.#playerHost && this.#shadow.querySelector('.review')) {
+    if (
+      this.#bar &&
+      this.#barUi &&
+      this.#empty &&
+      this.#playerHost &&
+      this.#shadow.querySelector('.review')
+    ) {
       return;
     }
 
@@ -379,81 +389,114 @@ export class StepindevQuizReviewElement extends HTMLElement {
     root.append(bar, empty, host);
     this.#shadow.append(root);
     this.#bar = bar;
+    this.#barUi = this.#buildBar(bar);
     this.#empty = empty;
     this.#playerHost = host;
   }
 
-  #renderBar(): void {
-    const bar = this.#bar;
+  #buildBar(bar: HTMLElement): TeacherBarUi {
+    const doc = this.ownerDocument;
+    const context = doc.createElement('div');
+    context.className = 'teacher-bar-context';
+    const stats = doc.createElement('p');
+    stats.className = 'stats';
+    const title = doc.createElement('p');
+    title.className = 'title';
+    const sample = doc.createElement('p');
+    sample.className = 'sample';
+    const testNumber = badge(doc, '');
+    const deleted = badge(doc, 'Удалённый вопрос');
+    deleted.classList.add('is-deleted');
+    context.append(stats, title, sample, testNumber, deleted);
+
+    const controls = doc.createElement('div');
+    controls.className = 'teacher-bar-controls';
+    const wrongToggle = this.#toggleButton('Частая ошибка', 'wrong', 'is-wrong');
+    const correctToggle = this.#toggleButton('Верный ответ', 'correct', 'is-correct');
+    const previous = this.#navButton('previous', 'Назад', -1);
+    const next = this.#navButton('next', 'Далее', 1);
+    const divider = doc.createElement('span');
+    divider.className = 'divider';
+    const sort = this.#sortSelect();
+    const refresh = iconButton(doc, 'Обновить', refreshIconPath, () => {
+      void this.#boot();
+    });
+    const fullscreen = iconButton(doc, this.#fullscreenLabel(), fullscreenEnterPath, () => {
+      void this.#toggleFullscreen();
+    });
+    controls.append(wrongToggle, correctToggle, previous, next, divider, sort, refresh, fullscreen);
+    bar.append(context, controls);
+    return {
+      stats,
+      title,
+      sample,
+      testNumber,
+      deleted,
+      wrongToggle,
+      correctToggle,
+      previous,
+      next,
+      sort,
+      fullscreen,
+    };
+  }
+
+  #updateBar(): void {
+    const ui = this.#barUi;
     const report = this.#report;
-    if (!bar || !report) {
+    if (!ui || !report) {
       return;
     }
 
-    bar.replaceChildren();
-    const context = this.ownerDocument.createElement('div');
-    context.className = 'teacher-bar-context';
     const question = this.#questions[this.#index];
+    const hasQuestion = question != null;
+    ui.title.hidden = hasQuestion;
+    ui.title.textContent = hasQuestion ? '' : report.title;
     if (question) {
-      context.append(this.#renderStats(question));
-      if (report.submittedAttempts > 0) {
-        const sample = this.ownerDocument.createElement('p');
-        sample.className = 'sample';
-        sample.textContent = submittedAttemptsSample(report.submittedAttempts);
-        context.append(sample);
-      }
-
-      if (this.#sort === 'hardest' && question.number !== this.#index + 1) {
-        context.append(badge(this.ownerDocument, `№${question.number} в тесте`));
-      }
-
-      if (question.isDeleted) {
-        const deleted = badge(this.ownerDocument, 'Удалённый вопрос');
-        deleted.classList.add('is-deleted');
-        context.append(deleted);
-      }
+      ui.stats.hidden = false;
+      this.#fillStats(ui.stats, question);
+      const showNumber = this.#sort === 'hardest' && question.number !== this.#index + 1;
+      ui.testNumber.hidden = !showNumber;
+      ui.testNumber.textContent = showNumber ? `№${question.number} в тесте` : '';
+      ui.deleted.hidden = !question.isDeleted;
+      ui.deleted.textContent = question.isDeleted ? 'Удалённый вопрос' : '';
     } else {
-      const title = this.ownerDocument.createElement('p');
-      title.className = 'title';
-      title.textContent = report.title;
-      context.append(title);
-      if (report.submittedAttempts > 0) {
-        const sample = this.ownerDocument.createElement('p');
-        sample.className = 'sample';
-        sample.textContent = submittedAttemptsSample(report.submittedAttempts);
-        context.append(sample);
-      }
+      ui.stats.hidden = true;
+      ui.stats.replaceChildren();
+      ui.testNumber.hidden = true;
+      ui.testNumber.textContent = '';
+      ui.deleted.hidden = true;
+      ui.deleted.textContent = '';
     }
 
-    const controls = this.ownerDocument.createElement('div');
-    controls.className = 'teacher-bar-controls';
-    const hasQuestion = question != null;
+    if (report.submittedAttempts > 0) {
+      ui.sample.hidden = false;
+      ui.sample.textContent = submittedAttemptsSample(report.submittedAttempts);
+    } else {
+      ui.sample.hidden = true;
+      ui.sample.textContent = '';
+    }
+
     const wrong = this.#wrongOverlay();
-    controls.append(
-      this.#toggleButton('Частая ошибка', 'wrong', hasQuestion && wrong !== null, 'is-wrong'),
-      this.#toggleButton('Верный ответ', 'correct', hasQuestion, 'is-correct'),
-      this.#previousButton(hasQuestion),
-      this.#nextButton(hasQuestion),
+    ui.wrongToggle.disabled = !hasQuestion || wrong === null;
+    ui.wrongToggle.setAttribute('aria-pressed', this.#overlayMode === 'wrong' ? 'true' : 'false');
+    ui.correctToggle.disabled = !hasQuestion;
+    ui.correctToggle.setAttribute(
+      'aria-pressed',
+      this.#overlayMode === 'correct' ? 'true' : 'false',
     );
-    const divider = this.ownerDocument.createElement('span');
-    divider.className = 'divider';
-    controls.append(
-      divider,
-      this.#sortSelect(),
-      this.#refreshButton(),
-      this.#fullscreenToolButton(),
-    );
-    bar.append(context, controls);
+    ui.previous.disabled = !hasQuestion || this.#index <= 0;
+    ui.next.disabled = !hasQuestion || this.#index >= this.#questions.length - 1;
+    ui.sort.value = this.#sort;
+    this.#syncFullscreenLabel();
   }
 
-  #renderStats(question: ReviewQuestion): HTMLElement {
-    const stats = this.ownerDocument.createElement('p');
-    stats.className = 'stats';
+  #fillStats(stats: HTMLElement, question: ReviewQuestion): void {
     const percent = this.ownerDocument.createElement('span');
     const value = this.ownerDocument.createElement('strong');
     value.textContent = `${question.correctPercent}%`;
     percent.append(value, ' верно');
-    stats.append(
+    stats.replaceChildren(
       stat(this.ownerDocument, 'Верно ', question.correctCount),
       ' · ',
       stat(this.ownerDocument, 'Неверно ', question.wrongCount),
@@ -462,42 +505,23 @@ export class StepindevQuizReviewElement extends HTMLElement {
       ' · ',
       percent,
     );
-    return stats;
   }
 
-  #toggleButton(
-    label: string,
-    mode: 'wrong' | 'correct',
-    enabled: boolean,
-    tone: string,
-  ): HTMLButtonElement {
+  #toggleButton(label: string, mode: 'wrong' | 'correct', tone: string): HTMLButtonElement {
     const button = this.ownerDocument.createElement('button');
     button.type = 'button';
     button.className = `toggle ${tone}`;
     button.textContent = label;
-    button.disabled = !enabled;
-    button.setAttribute('aria-pressed', this.#overlayMode === mode ? 'true' : 'false');
     button.addEventListener('click', () => this.#toggleOverlay(mode));
     return button;
   }
 
-  #previousButton(enabled: boolean): HTMLButtonElement {
+  #navButton(className: string, label: string, delta: number): HTMLButtonElement {
     const button = this.ownerDocument.createElement('button');
     button.type = 'button';
-    button.className = 'previous';
-    button.textContent = 'Назад';
-    button.disabled = !enabled || this.#index <= 0;
-    button.addEventListener('click', () => this.#playerHandle?.step(-1));
-    return button;
-  }
-
-  #nextButton(enabled: boolean): HTMLButtonElement {
-    const button = this.ownerDocument.createElement('button');
-    button.type = 'button';
-    button.className = 'next';
-    button.textContent = 'Далее';
-    button.disabled = !enabled || this.#index >= this.#questions.length - 1;
-    button.addEventListener('click', () => this.#playerHandle?.step(1));
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener('click', () => this.#playerHandle?.step(delta));
     return button;
   }
 
@@ -511,26 +535,10 @@ export class StepindevQuizReviewElement extends HTMLElement {
     hardest.value = 'hardest';
     hardest.textContent = 'Сначала сложные';
     select.append(order, hardest);
-    select.value = this.#sort;
     select.addEventListener('change', () => {
       this.#setSort(select.value === 'hardest' ? 'hardest' : 'order');
     });
     return select;
-  }
-
-  #refreshButton(): HTMLButtonElement {
-    return iconButton(this.ownerDocument, 'Обновить', refreshIconPath, () => {
-      void this.#boot();
-    });
-  }
-
-  #fullscreenToolButton(): HTMLButtonElement {
-    const path = this.ownerDocument.fullscreenElement ? fullscreenExitPath : fullscreenEnterPath;
-    const button = iconButton(this.ownerDocument, this.#fullscreenLabel(), path, () => {
-      void this.#toggleFullscreen();
-    });
-    this.#fullscreenButton = button;
-    return button;
   }
 
   #mountPlayer(): void {
@@ -558,7 +566,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
     host.hidden = false;
     empty.hidden = true;
     empty.textContent = '';
-    const { document, presentation } = toPracticeDocument(report, this.#questions, (imageId) =>
+    const { document, presentation } = toReviewDocument(report, this.#questions, (imageId) =>
       this.#imageUrl(imageId),
     );
     this.#playerHandle = renderPlayer(playerRoot, document, {
@@ -568,7 +576,6 @@ export class StepindevQuizReviewElement extends HTMLElement {
       onPositionChange: (questionId) => this.#onPlayerPosition(questionId),
       presentation,
       readOnly: true,
-      hideActions: true,
     });
     const overlay = this.#activeOverlay();
     if (overlay) {
@@ -609,10 +616,6 @@ function shortcutBlocked(event: KeyboardEvent): boolean {
 
     const tag = node.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') {
-      return true;
-    }
-
-    if (node.classList.contains('step') || node.classList.contains('match-meaning')) {
       return true;
     }
   }

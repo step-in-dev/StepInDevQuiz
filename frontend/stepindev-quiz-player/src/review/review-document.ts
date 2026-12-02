@@ -1,17 +1,14 @@
-import type { AnswerKeyEntry, Question, TestDocument } from '../document';
-import type { Presentation } from '../player/order';
+import type { Question, TestDocument } from '../document';
+import { type Presentation, shuffle } from '../player/order';
 import type { ReviewOverlay } from '../player/review-overlay';
 import type { ReviewQuestion, ReviewReport } from './review-types';
 
-export function toPracticeDocument(
+export function toReviewDocument(
   report: ReviewReport,
   questions: ReviewQuestion[],
   imageUrl: (imageId: string) => string,
 ): { document: TestDocument; presentation: Presentation } {
   const mapped: Question[] = questions.map((question) => toQuestion(question, imageUrl));
-  const answerKey: AnswerKeyEntry[] = questions.map((question, index) =>
-    toAnswerKey(question, mapped[index]!),
-  );
   const choiceIdsByQuestion: Record<string, string[]> = {};
   for (const [index, question] of questions.entries()) {
     const mappedQuestion = mapped[index]!;
@@ -27,8 +24,6 @@ export function toPracticeDocument(
       id: report.quizId,
       title: report.title,
       questions: mapped,
-      practice: true,
-      answerKey,
     },
     presentation: {
       questionIds: mapped.map((question) => question.id),
@@ -107,8 +102,10 @@ export function buildWrongOverlay(question: ReviewQuestion): ReviewOverlay | nul
         termMatches,
       };
     }
-    default:
-      return null;
+    default: {
+      const unexpected: never = question.type;
+      throw new Error(`Неизвестный тип вопроса: ${unexpected}`);
+    }
   }
 }
 
@@ -141,12 +138,10 @@ export function buildCorrectOverlay(question: ReviewQuestion): ReviewOverlay {
         variant: 'matching',
         matches: (question.matching?.terms ?? []).map((term) => term.expectedMatch),
       };
-    default:
-      return {
-        kind: 'correct',
-        variant: 'text',
-        text: '',
-      };
+    default: {
+      const unexpected: never = question.type;
+      throw new Error(`Неизвестный тип вопроса: ${unexpected}`);
+    }
   }
 }
 
@@ -158,68 +153,49 @@ function toQuestion(question: ReviewQuestion, imageUrl: (imageId: string) => str
         height: question.image.height,
       }
     : undefined;
-
-  if (question.type === 'open-text') {
-    return {
-      id: question.questionId,
-      prompt: question.prompt,
-      type: 'open-text',
-      choices: [],
-      terms: [],
-      ...(image ? { image } : {}),
-    };
-  }
-
-  if (question.type === 'order') {
-    const sequence = question.order?.correctSequence ?? [];
-    return {
-      id: question.questionId,
-      prompt: question.prompt,
-      type: 'order',
-      choices: sequence.map((text, index) => ({ id: `step-${index}`, text })),
-      terms: [],
-      ...(image ? { image } : {}),
-    };
-  }
-
-  if (question.type === 'matching') {
-    const terms = question.matching?.terms ?? [];
-    return {
-      id: question.questionId,
-      prompt: question.prompt,
-      type: 'matching',
-      choices: terms.map((term, index) => ({ id: `match-${index}`, text: term.expectedMatch })),
-      terms: terms.map((term) => term.term),
-      ...(image ? { image } : {}),
-    };
-  }
-
-  return {
+  const base = {
     id: question.questionId,
     prompt: question.prompt,
-    type: question.type,
-    choices: (question.choices ?? []).map((choice) => ({ id: choice.choiceId, text: choice.text })),
-    terms: [],
     ...(image ? { image } : {}),
   };
-}
 
-function toAnswerKey(question: ReviewQuestion, mapped: Question): AnswerKeyEntry {
-  const base: AnswerKeyEntry = { questionId: mapped.id, points: 1 };
-  if (mapped.type === 'open-text') {
-    return { ...base, acceptedAnswer: question.openText?.acceptedAnswer ?? '' };
+  switch (question.type) {
+    case 'open-text':
+      return { ...base, type: 'open-text', choices: [], terms: [] };
+    case 'order': {
+      const sequence = question.order?.correctSequence ?? [];
+      return {
+        ...base,
+        type: 'order',
+        choices: sequence.map((text, index) => ({ id: `step-${index}`, text })),
+        terms: [],
+      };
+    }
+    case 'matching': {
+      const terms = question.matching?.terms ?? [];
+      return {
+        ...base,
+        type: 'matching',
+        choices: terms.map((term, index) => ({ id: `match-${index}`, text: term.expectedMatch })),
+        terms: terms.map((term) => term.term),
+      };
+    }
+    case 'single-choice':
+    case 'multiple-choice':
+      return {
+        ...base,
+        type: question.type,
+        choices: (question.choices ?? []).map((choice) => ({
+          id: choice.choiceId,
+          text: choice.text,
+        })),
+        terms: [],
+      };
+    default: {
+      const unexpected: never = question.type;
+      throw new Error(`Неизвестный тип вопроса: ${unexpected}`);
+    }
   }
-
-  if (mapped.type === 'order' || mapped.type === 'matching') {
-    return { ...base, sequence: mapped.choices.map((choice) => choice.id) };
-  }
-
-  return {
-    ...base,
-    correctChoiceIds: (question.choices ?? [])
-      .filter((choice) => choice.isCorrect)
-      .map((choice) => choice.choiceId),
-  };
 }
 
 function wrongCaption(count: number, seenCount: number): string {
@@ -231,15 +207,7 @@ function wrongShare(count: number, seenCount: number): string {
 }
 
 function shuffleChoiceIds(ids: string[], seedKey: string): string[] {
-  const random = mulberry32(hashString(seedKey));
-  const next = [...ids];
-  for (let index = next.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(random() * (index + 1));
-    const current = next[index]!;
-    next[index] = next[swapIndex]!;
-    next[swapIndex] = current;
-  }
-
+  const next = shuffle(ids, mulberry32(hashString(seedKey)));
   if (next.length >= 2 && next.every((id, index) => id === ids[index])) {
     next.push(next.shift()!);
   }

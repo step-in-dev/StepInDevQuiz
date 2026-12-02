@@ -317,7 +317,7 @@ function writePresentation(storage: Storage | null, key: string, presentation: P
   }
 }
 
-function shuffle<T>(items: T[], random: RandomFn): T[] {
+export function shuffle<T>(items: T[], random: RandomFn): T[] {
   const next = [...items];
   for (let index = next.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(random() * (index + 1));

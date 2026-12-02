@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildCorrectOverlay, buildWrongOverlay, toPracticeDocument } from './review-document';
+import { buildCorrectOverlay, buildWrongOverlay, toReviewDocument } from './review-document';
 import type { ReviewQuestion, ReviewReport } from './review-types';
 
-describe('toPracticeDocument', () => {
-  it('maps all five question types into a practice document and presentation', () => {
+describe('toReviewDocument', () => {
+  it('maps all five question types into a review document and presentation', () => {
     const questions = [
       choiceQuestion('q-single', 1, 'single-choice'),
       choiceQuestion('q-multi', 2, 'multiple-choice'),
@@ -11,13 +11,13 @@ describe('toPracticeDocument', () => {
       matchQuestion(),
       orderQuestion(),
     ];
-    const { document, presentation } = toPracticeDocument(report(questions), questions, (id) =>
+    const { document, presentation } = toReviewDocument(report(questions), questions, (id) =>
       id === 'img-1' ? '/images/img-1?token=t' : '',
     );
 
-    expect(document.practice).toBe(true);
+    expect(document.practice).toBeUndefined();
+    expect(document.answerKey).toBeUndefined();
     expect(document.questions).toHaveLength(5);
-    expect(document.answerKey).toHaveLength(5);
     expect(presentation.questionIds).toEqual(questions.map((question) => question.questionId));
     expect(presentation.questionShuffle).toBe('none');
 
@@ -25,36 +25,24 @@ describe('toPracticeDocument', () => {
     expect(single.type).toBe('single-choice');
     expect(single.choices.map((choice) => choice.id)).toEqual(['q-single-ok', 'q-single-no']);
     expect(single.image).toEqual({ src: '/images/img-1?token=t', width: 10, height: 8 });
-    expect(document.answerKey?.[0]).toEqual({
-      questionId: 'q-single',
-      points: 1,
-      correctChoiceIds: ['q-single-ok'],
-    });
 
     const open = document.questions[2]!;
     expect(open.type).toBe('open-text');
     expect(open.choices).toEqual([]);
-    expect(document.answerKey?.[2]).toEqual({
-      questionId: 'q-open',
-      points: 1,
-      acceptedAnswer: 'Париж',
-    });
 
     const matching = document.questions[3]!;
     expect(matching.terms).toEqual(['A', 'B']);
     expect(matching.choices.map((choice) => choice.id)).toEqual(['match-0', 'match-1']);
-    expect(document.answerKey?.[3]?.sequence).toEqual(['match-0', 'match-1']);
 
     const order = document.questions[4]!;
     expect(order.choices.map((choice) => choice.id)).toEqual(['step-0', 'step-1']);
-    expect(document.answerKey?.[4]?.sequence).toEqual(['step-0', 'step-1']);
   });
 
   it('deterministically shuffles order and matching so they do not open already solved', () => {
     const order = orderQuestion();
     const matching = matchQuestion();
-    const first = toPracticeDocument(report([order, matching]), [order, matching], () => '');
-    const second = toPracticeDocument(report([order, matching]), [order, matching], () => '');
+    const first = toReviewDocument(report([order, matching]), [order, matching], () => '');
+    const second = toReviewDocument(report([order, matching]), [order, matching], () => '');
 
     expect(first.presentation.choiceIdsByQuestion['q-order']).toEqual(
       second.presentation.choiceIdsByQuestion['q-order'],

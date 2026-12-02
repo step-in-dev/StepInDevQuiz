@@ -81,6 +81,10 @@
   font-weight: 650;
 }
 
+.teacher-bar [hidden] {
+  display: none;
+}
+
 .badge.is-deleted {
   background: #f6ead2;
   color: #8a5a10;

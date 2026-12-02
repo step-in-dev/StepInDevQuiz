@@ -3,7 +3,8 @@ import type { AnswerMap } from './answers';
 import { type GapHold, resolveGap } from './insertion-index';
 import { isPermutation } from './order';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
-import { appendChoiceText } from './prompt-dom';
+import { createStepCard } from './question-cards';
+import { isQuestionLocked } from './question-lock';
 
 export function createSteps(
   ownerDocument: globalThis.Document,
@@ -53,25 +54,12 @@ function createStep(
   total: number,
   readOnly: boolean,
 ): HTMLDivElement {
-  const row = ownerDocument.createElement('div');
-  row.className = 'step';
+  const row = createStepCard(ownerDocument, choice.text);
   row.dataset.stepId = choice.id;
-  row.setAttribute('role', 'listitem');
   if (!readOnly) {
     row.tabIndex = 0;
   }
 
-  const rail = ownerDocument.createElement('div');
-  rail.className = 'step-rail';
-
-  const grip = ownerDocument.createElement('span');
-  grip.className = 'step-grip';
-  grip.setAttribute('aria-hidden', 'true');
-  grip.textContent = '⠿';
-
-  rail.append(grip);
-  row.append(rail);
-  appendChoiceText(ownerDocument, row, choice.text);
   applyStepPosition(row, index, total);
   return row;
 }
@@ -448,8 +436,4 @@ function stepIdsFromList(list: HTMLElement): string[] {
     const id = row.dataset.stepId;
     return id ? [id] : [];
   });
-}
-
-function isQuestionLocked(list: HTMLElement): boolean {
-  return list.closest('.question.is-locked, .question.is-read-only') != null;
 }
