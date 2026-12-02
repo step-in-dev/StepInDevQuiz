@@ -62,7 +62,10 @@ public sealed partial class FileAppSettingsStore :
                     stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
                     stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
                     stored.AssignPoints ?? true,
-                    stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount).Normalized());
+                    stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount,
+                    stored.QuizPrompt ?? string.Empty,
+                    stored.CrosswordWordsPrompt ?? string.Empty,
+                    stored.CrosswordCluesPrompt ?? string.Empty).Normalized());
         }
     }
 
@@ -122,7 +125,10 @@ public sealed partial class FileAppSettingsStore :
                 QuestionTypes = normalized.QuestionTypes,
                 QuestionCount = normalized.QuestionCount,
                 AssignPoints = normalized.AssignPoints,
-                CrosswordWordCount = normalized.CrosswordWordCount
+                CrosswordWordCount = normalized.CrosswordWordCount,
+                QuizPrompt = normalized.QuizPrompt,
+                CrosswordWordsPrompt = normalized.CrosswordWordsPrompt,
+                CrosswordCluesPrompt = normalized.CrosswordCluesPrompt
             };
             WriteDocument(document);
         }
@@ -326,6 +332,12 @@ public sealed partial class FileAppSettingsStore :
         public bool? AssignPoints { get; set; }
 
         public int? CrosswordWordCount { get; set; }
+
+        public string? QuizPrompt { get; set; }
+
+        public string? CrosswordWordsPrompt { get; set; }
+
+        public string? CrosswordCluesPrompt { get; set; }
     }
 
     internal sealed class StoredUiPreferences

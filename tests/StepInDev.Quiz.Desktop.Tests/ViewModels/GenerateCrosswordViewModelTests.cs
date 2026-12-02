@@ -12,18 +12,38 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class GenerateCrosswordViewModelTests
 {
     [Test]
-    public async Task LoadAsync_AppliesStoredFolderAndWordCount()
+    public async Task LoadAsync_AppliesStoredFolderWordCountAndWordsPrompt()
     {
         using var host = new Host();
         host.Preferences.Stored = new GenerationPreferences(
             "/materials",
-            CrosswordWordCount: 14);
+            CrosswordWordCount: 14,
+            QuizPrompt: "дроби",
+            CrosswordWordsPrompt: "информатика",
+            CrosswordCluesPrompt: "5 класс");
 
         await host.ViewModel.LoadAsync();
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
         Assert.That(host.ViewModel.WordCount, Is.EqualTo(14));
-        Assert.That(host.ViewModel.Prompt, Is.Empty);
+        Assert.That(host.ViewModel.Prompt, Is.EqualTo("информатика"));
+    }
+
+    [Test]
+    public async Task LoadAsync_CluesOnly_AppliesCluesPrompt()
+    {
+        using var host = new Host(
+            CrosswordGenerationMode.CluesOnly,
+            wordsNeedingClue: ["ПРОЦЕССОР"]);
+        host.Preferences.Stored = new GenerationPreferences(
+            "/materials",
+            CrosswordWordsPrompt: "информатика",
+            CrosswordCluesPrompt: "5 класс");
+
+        await host.ViewModel.LoadAsync();
+
+        Assert.That(host.ViewModel.Prompt, Is.EqualTo("5 класс"));
+        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
     }
 
     [Test]
@@ -63,13 +83,21 @@ public sealed class GenerateCrosswordViewModelTests
     }
 
     [Test]
-    public async Task Generate_WordsAndClues_SavesCountAndReturnsResult()
+    public async Task Generate_WordsAndClues_SavesCountPromptAndReturnsResult()
     {
         using var host = new Host();
+        host.Preferences.Stored = new GenerationPreferences(
+            "/old",
+            QuizGenerationDifficulty.Challenge,
+            QuizGenerationQuestionTypes.OpenText,
+            7,
+            AssignPoints: false,
+            CrosswordCluesPrompt: "5 класс");
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Информатика";
         host.ViewModel.WordCount = 4;
+        host.ViewModel.MaterialsFolderPath = "/materials";
         CrosswordWordsGenerationRequest? captured = null;
         host.ViewModel.GenerateWordsOverride = (request, _, _) =>
         {
@@ -88,6 +116,11 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(host.ViewModel.Result!.Title, Is.EqualTo("Компьютер"));
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(4));
+        Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("Информатика"));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));
+        Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
     }
 
     [Test]
@@ -113,14 +146,19 @@ public sealed class GenerateCrosswordViewModelTests
     }
 
     [Test]
-    public async Task Generate_CluesOnly_PassesWordsAndOptionalPrompt()
+    public async Task Generate_CluesOnly_SavesCluesPromptWithoutWordCount()
     {
         using var host = new Host(
             CrosswordGenerationMode.CluesOnly,
             wordsNeedingClue: ["ПРОЦЕССОР"],
             filledEntries: [new CrosswordEntry("КОТ", "животное")]);
+        host.Preferences.Stored = new GenerationPreferences(
+            "/old",
+            CrosswordWordCount: 14,
+            CrosswordWordsPrompt: "информатика");
         host.ViewModel.CloseRequested = () => { };
         host.ViewModel.Prompt = "5 класс";
+        host.ViewModel.MaterialsFolderPath = "/materials";
         CrosswordCluesGenerationRequest? captured = null;
         host.ViewModel.GenerateCluesOverride = (request, _, _) =>
         {
@@ -138,10 +176,14 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(captured.Prompt, Is.EqualTo("5 класс"));
         Assert.That(host.ViewModel.Result!.Title, Is.Empty);
         Assert.That(host.ViewModel.Result.Entries[0].Clue, Is.EqualTo("микросхема"));
+        Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));
+        Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("информатика"));
     }
 
     [Test]
-    public async Task Generate_OnError_ShowsStatusAndStaysOpen()
+    public async Task Generate_OnError_SavesAndStaysOpen()
     {
         using var host = new Host();
         var closed = 0;
@@ -157,38 +199,39 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(host.ViewModel.IsStatusError, Is.True);
         Assert.That(host.ViewModel.Status, Is.EqualTo("Нет ключа"));
         Assert.That(host.ViewModel.Result, Is.Null);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("Тема"));
     }
 
     [Test]
-    public async Task Generate_WhenPreferencesSaveFails_DoesNotCommitResult()
+    public async Task Generate_WhenPreferencesSaveFails_DoesNotCallLlm()
     {
         using var host = new Host();
         var closed = 0;
+        var generated = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Тема";
         host.Preferences.SaveException = new IOException("диск");
         host.ViewModel.GenerateWordsOverride = (_, _, _) =>
-            Task.FromResult(new GeneratedCrosswordWords(
+        {
+            generated++;
+            return Task.FromResult(new GeneratedCrosswordWords(
                 "Т",
                 [new CrosswordEntry("КОТ", "животное")]));
+        };
 
         await host.ViewModel.GenerateCommand.ExecuteAsync(null);
 
+        Assert.That(generated, Is.EqualTo(0));
         Assert.That(closed, Is.EqualTo(0));
         Assert.That(host.ViewModel.Result, Is.Null);
         Assert.That(host.ViewModel.AllowClose, Is.False);
         Assert.That(host.ViewModel.IsStatusError, Is.True);
         Assert.That(host.ViewModel.Status, Does.Contain("диск"));
-
-        host.Preferences.SaveException = null;
-        await host.ViewModel.RequestCloseAsync();
-
-        Assert.That(closed, Is.EqualTo(1));
-        Assert.That(host.ViewModel.Result, Is.Null);
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
+    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutSecondSave()
     {
         using var host = new Host();
         var closed = 0;
@@ -218,7 +261,7 @@ public sealed class GenerateCrosswordViewModelTests
 
         Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
         Assert.That(closed, Is.EqualTo(0));
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
 
         allowFinish.TrySetResult();
         await generate;
@@ -226,10 +269,27 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
         Assert.That(host.ViewModel.Result, Is.Null);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("Тема"));
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_PreservesQuizPreferencesAndWordCount()
+    public async Task RequestCloseAsync_WhenIdle_ClosesWithoutSaving()
+    {
+        using var host = new Host();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Тема";
+        host.ViewModel.WordCount = 8;
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new Host();
         host.Preferences.Stored = new GenerationPreferences(
@@ -245,7 +305,8 @@ public sealed class GenerateCrosswordViewModelTests
         await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/old"));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));

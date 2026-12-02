@@ -80,6 +80,9 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
             var normalized = preferences.Normalized();
             MaterialsFolderPath = normalized.MaterialsFolderPath;
             WordCount = normalized.CrosswordWordCount;
+            Prompt = IsWordsAndCluesMode
+                ? normalized.CrosswordWordsPrompt
+                : normalized.CrosswordCluesPrompt;
         }
         catch (Exception ex)
         {
@@ -141,6 +144,11 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
                 text => CurrentToolCall = text));
         try
         {
+            if (!await RememberPreferencesAsync())
+            {
+                return;
+            }
+
             GeneratedCrosswordWords generated;
             if (IsWordsAndCluesMode)
             {
@@ -165,11 +173,11 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
                 generated = new GeneratedCrosswordWords(string.Empty, clues);
             }
 
-            await CloseAfterRememberingAsync(generated);
+            CloseDialog(generated);
         }
         catch (OperationCanceledException)
         {
-            await CloseAfterRememberingAsync();
+            CloseDialog();
         }
         catch (Exception ex)
         {
@@ -201,15 +209,14 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
         if (!string.IsNullOrWhiteSpace(path))
         {
             MaterialsFolderPath = path;
-            await RememberPreferencesAsync();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private async Task ClearMaterialsFolderAsync()
+    private Task ClearMaterialsFolderAsync()
     {
         MaterialsFolderPath = string.Empty;
-        await RememberPreferencesAsync();
+        return Task.CompletedTask;
     }
 
     private async Task<bool> RememberPreferencesAsync()
@@ -219,13 +226,21 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
             await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(async store =>
             {
                 var current = (await store.Load(CancellationToken.None)).Normalized();
-                await store.Save(
-                    current with
+                var prompt = Prompt ?? string.Empty;
+                var folder = MaterialsFolderPath?.Trim() ?? string.Empty;
+                var updated = IsWordsAndCluesMode
+                    ? current with
                     {
-                        MaterialsFolderPath = MaterialsFolderPath?.Trim() ?? string.Empty,
-                        CrosswordWordCount = ResolvedWordCount()
-                    },
-                    CancellationToken.None);
+                        MaterialsFolderPath = folder,
+                        CrosswordWordCount = ResolvedWordCount(),
+                        CrosswordWordsPrompt = prompt
+                    }
+                    : current with
+                    {
+                        MaterialsFolderPath = folder,
+                        CrosswordCluesPrompt = prompt
+                    };
+                await store.Save(updated, CancellationToken.None);
             });
             return true;
         }
@@ -242,11 +257,11 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
     [RelayCommand]
     private Task Cancel() => RequestCloseAsync();
 
-    public async Task RequestCloseAsync()
+    public Task RequestCloseAsync()
     {
         if (AllowClose || _closeInProgress)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (IsBusy)
@@ -254,18 +269,15 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
             SetStatus("Отмена…");
             CurrentActivity = string.Empty;
             CurrentToolCall = string.Empty;
-            if (_generateCts is not null)
-            {
-                await _generateCts.CancelAsync();
-            }
-
-            return;
+            _generateCts?.Cancel();
+            return Task.CompletedTask;
         }
 
-        await CloseAfterRememberingAsync();
+        CloseDialog();
+        return Task.CompletedTask;
     }
 
-    private async Task CloseAfterRememberingAsync(GeneratedCrosswordWords? resultToCommit = null)
+    private void CloseDialog(GeneratedCrosswordWords? resultToCommit = null)
     {
         if (AllowClose || _closeInProgress)
         {
@@ -273,28 +285,13 @@ public partial class GenerateCrosswordViewModel : ViewModelBase, ILlmGenerationP
         }
 
         _closeInProgress = true;
-        try
+        if (resultToCommit is not null)
         {
-            if (!await RememberPreferencesAsync())
-            {
-                return;
-            }
-
-            if (resultToCommit is not null)
-            {
-                Result = resultToCommit;
-            }
-
-            AllowClose = true;
-            CloseRequested?.Invoke();
+            Result = resultToCommit;
         }
-        finally
-        {
-            if (!AllowClose)
-            {
-                _closeInProgress = false;
-            }
-        }
+
+        AllowClose = true;
+        CloseRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSettings))]

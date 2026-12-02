@@ -53,6 +53,9 @@ public sealed class FileAppSettingsStoreTests
             Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
             Assert.That(loaded.AssignPoints, Is.True);
             Assert.That(loaded.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
+            Assert.That(loaded.QuizPrompt, Is.Empty);
+            Assert.That(loaded.CrosswordWordsPrompt, Is.Empty);
+            Assert.That(loaded.CrosswordCluesPrompt, Is.Empty);
         }
         finally
         {
@@ -75,7 +78,10 @@ public sealed class FileAppSettingsStoreTests
                 QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
                 7,
                 AssignPoints: false,
-                CrosswordWordCount: 12));
+                CrosswordWordCount: 12,
+                QuizPrompt: "  дроби  ",
+                CrosswordWordsPrompt: "  информатика  ",
+                CrosswordCluesPrompt: "  5 класс  "));
             var loaded = await generation.Load();
 
             Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
@@ -86,6 +92,9 @@ public sealed class FileAppSettingsStoreTests
             Assert.That(loaded.QuestionCount, Is.EqualTo(7));
             Assert.That(loaded.AssignPoints, Is.False);
             Assert.That(loaded.CrosswordWordCount, Is.EqualTo(12));
+            Assert.That(loaded.QuizPrompt, Is.EqualTo("дроби"));
+            Assert.That(loaded.CrosswordWordsPrompt, Is.EqualTo("информатика"));
+            Assert.That(loaded.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
         }
         finally
         {
@@ -119,6 +128,9 @@ public sealed class FileAppSettingsStoreTests
             Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
             Assert.That(loaded.AssignPoints, Is.True);
             Assert.That(loaded.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
+            Assert.That(loaded.QuizPrompt, Is.Empty);
+            Assert.That(loaded.CrosswordWordsPrompt, Is.Empty);
+            Assert.That(loaded.CrosswordCluesPrompt, Is.Empty);
         }
         finally
         {

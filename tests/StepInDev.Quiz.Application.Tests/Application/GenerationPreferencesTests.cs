@@ -17,6 +17,9 @@ public sealed class GenerationPreferencesTests
         Assert.That(
             GenerationPreferences.Empty.CrosswordWordCount,
             Is.EqualTo(CrosswordLlmService.DefaultWordCount));
+        Assert.That(GenerationPreferences.Empty.QuizPrompt, Is.Empty);
+        Assert.That(GenerationPreferences.Empty.CrosswordWordsPrompt, Is.Empty);
+        Assert.That(GenerationPreferences.Empty.CrosswordCluesPrompt, Is.Empty);
     }
 
     [Test]
@@ -28,7 +31,10 @@ public sealed class GenerationPreferencesTests
             QuizGenerationQuestionTypes.All | (QuizGenerationQuestionTypes)1024,
             99,
             AssignPoints: false,
-            CrosswordWordCount: 99).Normalized();
+            CrosswordWordCount: 99,
+            QuizPrompt: "  дроби  ",
+            CrosswordWordsPrompt: "  информатика  ",
+            CrosswordCluesPrompt: "  5 класс  ").Normalized();
 
         Assert.That(normalized.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
         Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Easy));
@@ -36,6 +42,9 @@ public sealed class GenerationPreferencesTests
         Assert.That(normalized.QuestionCount, Is.EqualTo(QuizGenerationService.MaxQuestionCount));
         Assert.That(normalized.AssignPoints, Is.False);
         Assert.That(normalized.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.MaxWordCount));
+        Assert.That(normalized.QuizPrompt, Is.EqualTo("дроби"));
+        Assert.That(normalized.CrosswordWordsPrompt, Is.EqualTo("информатика"));
+        Assert.That(normalized.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
     }
 
     [Test]

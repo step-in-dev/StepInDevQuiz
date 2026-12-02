@@ -94,6 +94,11 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
                 text => CurrentToolCall = text));
         try
         {
+            if (!await RememberFolderAsync())
+            {
+                return;
+            }
+
             var materials = string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim();
             if (CreateOverride is not null)
             {
@@ -104,11 +109,11 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
                 await _shell.CreateVariantAndOpenAsync(_quizId, materials, toolProgress, cts.Token);
             }
 
-            await CloseAfterRememberingAsync();
+            CloseDialog();
         }
         catch (OperationCanceledException)
         {
-            await CloseAfterRememberingAsync();
+            CloseDialog();
         }
         catch (Exception ex)
         {
@@ -140,15 +145,14 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
         if (!string.IsNullOrWhiteSpace(path))
         {
             MaterialsFolderPath = path;
-            await RememberFolderAsync();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private async Task ClearMaterialsFolderAsync()
+    private Task ClearMaterialsFolderAsync()
     {
         MaterialsFolderPath = string.Empty;
-        await RememberFolderAsync();
+        return Task.CompletedTask;
     }
 
     private async Task<bool> RememberFolderAsync()
@@ -174,11 +178,11 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
     [RelayCommand]
     private Task Cancel() => RequestCloseAsync();
 
-    public async Task RequestCloseAsync()
+    public Task RequestCloseAsync()
     {
         if (AllowClose || _closeInProgress)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (IsBusy)
@@ -186,18 +190,15 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
             SetStatus("Отмена…");
             CurrentActivity = string.Empty;
             CurrentToolCall = string.Empty;
-            if (_createCts is not null)
-            {
-                await _createCts.CancelAsync();
-            }
-
-            return;
+            _createCts?.Cancel();
+            return Task.CompletedTask;
         }
 
-        await CloseAfterRememberingAsync();
+        CloseDialog();
+        return Task.CompletedTask;
     }
 
-    private async Task CloseAfterRememberingAsync()
+    private void CloseDialog()
     {
         if (AllowClose || _closeInProgress)
         {
@@ -205,23 +206,8 @@ public partial class CreateVariantViewModel : ViewModelBase, ILlmGenerationProgr
         }
 
         _closeInProgress = true;
-        try
-        {
-            if (!await RememberFolderAsync())
-            {
-                return;
-            }
-
-            AllowClose = true;
-            CloseRequested?.Invoke();
-        }
-        finally
-        {
-            if (!AllowClose)
-            {
-                _closeInProgress = false;
-            }
-        }
+        AllowClose = true;
+        CloseRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSettings))]

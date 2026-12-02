@@ -18,7 +18,8 @@ public sealed class GenerateQuizViewModelTests
             (QuizGenerationDifficulty)99,
             QuizGenerationQuestionTypes.OpenText,
             5,
-            AssignPoints: false));
+            AssignPoints: false,
+            QuizPrompt: "  дроби  "));
 
         Assert.That(
             host.ViewModel.SelectedDifficultyOption.Value,
@@ -28,6 +29,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.ViewModel.IncludeSingleChoice, Is.False);
         Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(5));
         Assert.That(host.ViewModel.AssignPoints, Is.False);
+        Assert.That(host.ViewModel.Prompt, Is.EqualTo("дроби"));
     }
 
     [Test]
@@ -55,7 +57,9 @@ public sealed class GenerateQuizViewModelTests
             QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.Matching,
             7,
             AssignPoints: false,
-            CrosswordWordCount: 14);
+            CrosswordWordCount: 14,
+            QuizPrompt: "Эквивалентные дроби",
+            CrosswordWordsPrompt: "информатика");
 
         await host.ViewModel.LoadAsync();
 
@@ -66,8 +70,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.ViewModel.IncludeMultipleChoice, Is.False);
         Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(7));
         Assert.That(host.ViewModel.AssignPoints, Is.False);
-        Assert.That(host.ViewModel.Prompt, Is.Empty);
-        Assert.That(host.ViewModel.CurrentPreferences().CrosswordWordCount, Is.EqualTo(14));
+        Assert.That(host.ViewModel.Prompt, Is.EqualTo("Эквивалентные дроби"));
     }
 
     [Test]
@@ -108,7 +111,7 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_SavesCurrentPreferences()
+    public async Task ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new GenerateQuizTestHost();
         host.ViewModel.MaterialsFolderPath = "/old";
@@ -125,30 +128,23 @@ public sealed class GenerateQuizViewModelTests
         await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
-        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Easy));
-        Assert.That(host.Preferences.Stored.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice));
-        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(4));
-        Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_WhenSaveFails_SetsStatusError()
+    public async Task BrowseMaterialsFolder_DoesNotSave()
     {
         using var host = new GenerateQuizTestHost();
-        host.Preferences.SaveException = new IOException("disk full");
-        host.ViewModel.MaterialsFolderPath = "/old";
+        host.ViewModel.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
 
-        await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
+        await host.ViewModel.BrowseMaterialsFolderCommand.ExecuteAsync(null);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
-        Assert.That(host.ViewModel.IsStatusError, Is.True);
-        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenIdle_SavesPreferencesAndCloses()
+    public async Task RequestCloseAsync_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
@@ -157,73 +153,43 @@ public sealed class GenerateQuizViewModelTests
             .First(option => option.Value == QuizGenerationDifficulty.Challenge);
         host.ViewModel.QuestionCount = 8;
         host.ViewModel.AssignPoints = false;
+        host.ViewModel.Prompt = "дроби";
 
         await host.ViewModel.RequestCloseAsync();
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
-        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(8));
-        Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public async Task CancelCommand_WhenIdle_SavesPreferencesAndCloses()
+    public async Task CancelCommand_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.IncludeMultipleChoice = false;
+        host.ViewModel.Prompt = "дроби";
 
         await host.ViewModel.CancelCommand.ExecuteAsync(null);
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(
-            host.Preferences.Stored.QuestionTypes.HasFlag(QuizGenerationQuestionTypes.MultipleChoice),
-            Is.False);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenSaveFails_DoesNotClose()
+    public async Task RequestCloseAsync_WhenAlreadyClosing_IgnoresSecondClose()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
-        host.Preferences.SaveException = new IOException("disk full");
 
         await host.ViewModel.RequestCloseAsync();
-
-        Assert.That(closed, Is.EqualTo(0));
-        Assert.That(host.ViewModel.AllowClose, Is.False);
-        Assert.That(host.ViewModel.IsStatusError, Is.True);
-        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
-    }
-
-    [Test]
-    public async Task RequestCloseAsync_WhileRemembering_IgnoresSecondClose()
-    {
-        using var host = new GenerateQuizTestHost();
-        var closed = 0;
-        host.ViewModel.CloseRequested = () => closed++;
-        var saveStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var allowSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.Preferences.BeforeSaveAsync = async () =>
-        {
-            saveStarted.TrySetResult();
-            await allowSave.Task;
-        };
-
-        var first = host.ViewModel.RequestCloseAsync();
-        await saveStarted.Task;
         await host.ViewModel.RequestCloseAsync();
-        allowSave.TrySetResult();
-        await first;
 
         Assert.That(closed, Is.EqualTo(1));
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
@@ -255,7 +221,7 @@ public sealed class GenerateQuizViewModelTests
 
         Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
         Assert.That(closed, Is.EqualTo(0));
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
 
         allowFinish.TrySetResult();
         await generate;
@@ -267,40 +233,60 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task Generate_WhenCancelled_AndSaveFails_KeepsDialogOpen()
+    public async Task Generate_WhenSaveFails_DoesNotCallLlmAndStaysOpen()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        var generated = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        host.Preferences.SaveException = new IOException("disk full");
+        host.ViewModel.GenerateOverride = (_, _, _) =>
+        {
+            generated++;
+            return Task.CompletedTask;
+        };
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(generated, Is.EqualTo(0));
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+        Assert.That(host.ViewModel.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task Generate_WhenSaveFails_CancelStillCloses()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Fractions";
         host.Preferences.SaveException = new IOException("disk full");
-        var generateStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.ViewModel.GenerateOverride = async (_, _, cancellationToken) =>
-        {
-            generateStarted.TrySetResult();
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-        };
 
-        var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
-        await generateStarted.Task;
-        await host.ViewModel.RequestCloseAsync();
-        await generate;
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+        await host.ViewModel.CancelCommand.ExecuteAsync(null);
 
-        Assert.That(closed, Is.EqualTo(0));
-        Assert.That(host.ViewModel.AllowClose, Is.False);
-        Assert.That(host.ViewModel.IsStatusError, Is.True);
-        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.ViewModel.AllowClose, Is.True);
     }
 
     [Test]
     public async Task Generate_WhenSucceeds_SavesPreferencesAndCloses()
     {
         using var host = new GenerateQuizTestHost();
+        host.Preferences.Stored = new GenerationPreferences(
+            "/old",
+            CrosswordWordCount: 14,
+            CrosswordWordsPrompt: "информатика");
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Fractions";
         host.ViewModel.QuestionCount = 6;
         host.ViewModel.AssignPoints = false;
+        host.ViewModel.MaterialsFolderPath = "/lessons";
         host.ViewModel.GenerateOverride = (_, _, _) => Task.CompletedTask;
 
         await host.ViewModel.GenerateCommand.ExecuteAsync(null);
@@ -310,6 +296,32 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
         Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
+        Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("Fractions"));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));
+        Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("информатика"));
+    }
+
+    [Test]
+    public async Task Generate_OnError_SavesPreferencesAndStaysOpen()
+    {
+        using var host = new GenerateQuizTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.Prompt = "Fractions";
+        host.ViewModel.QuestionCount = 6;
+        host.ViewModel.GenerateOverride = (_, _, _) =>
+            throw new QuizGenerationException("Сбой");
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("Сбой"));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("Fractions"));
+        Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
     }
 
     [Test]

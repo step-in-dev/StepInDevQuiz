@@ -24,11 +24,19 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task CreateCommand_OnSuccess_ClosesDialog()
+    public async Task CreateCommand_OnSuccess_SavesFolderAndCloses()
     {
         using var host = new CreateVariantTestHost();
+        host.Preferences.Stored = new GenerationPreferences(
+            "/old",
+            QuizGenerationDifficulty.Challenge,
+            QuizGenerationQuestionTypes.OpenText,
+            7,
+            AssignPoints: false,
+            QuizPrompt: "дроби");
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.MaterialsFolderPath = "/materials";
         var called = 0;
         host.ViewModel.CreateOverride = (_, _, _, _) =>
         {
@@ -42,14 +50,18 @@ public sealed class CreateVariantViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+        Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("дроби"));
     }
 
     [Test]
-    public async Task CreateCommand_OnError_ShowsStatusAndStaysOpen()
+    public async Task CreateCommand_OnError_SavesFolderAndStaysOpen()
     {
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.MaterialsFolderPath = "/materials";
         host.ViewModel.CreateOverride = (_, _, _, _) =>
             throw new QuizGenerationException("Нужна готовность");
 
@@ -60,10 +72,35 @@ public sealed class CreateVariantViewModelTests
         Assert.That(host.ViewModel.IsStatusError, Is.True);
         Assert.That(host.ViewModel.Status, Is.EqualTo("Нужна готовность"));
         Assert.That(host.ViewModel.IsBusy, Is.False);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
+    public async Task CreateCommand_WhenSaveFails_DoesNotCallLlmAndStaysOpen()
+    {
+        using var host = new CreateVariantTestHost();
+        var closed = 0;
+        var created = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.Preferences.SaveException = new IOException("disk full");
+        host.ViewModel.CreateOverride = (_, _, _, _) =>
+        {
+            created++;
+            return Task.CompletedTask;
+        };
+
+        await host.ViewModel.CreateCommand.ExecuteAsync(null);
+
+        Assert.That(created, Is.EqualTo(0));
+        Assert.That(closed, Is.EqualTo(0));
+        Assert.That(host.ViewModel.AllowClose, Is.False);
+        Assert.That(host.ViewModel.IsStatusError, Is.True);
+        Assert.That(host.ViewModel.Status, Is.EqualTo("disk full"));
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutSecondSave()
     {
         using var host = new CreateVariantTestHost();
         var closed = 0;
@@ -90,7 +127,7 @@ public sealed class CreateVariantViewModelTests
 
         Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
         Assert.That(closed, Is.EqualTo(0));
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
 
         allowFinish.TrySetResult();
         await create;
@@ -98,6 +135,21 @@ public sealed class CreateVariantViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task RequestCloseAsync_WhenIdle_ClosesWithoutSaving()
+    {
+        using var host = new CreateVariantTestHost();
+        var closed = 0;
+        host.ViewModel.CloseRequested = () => closed++;
+        host.ViewModel.MaterialsFolderPath = "/changed";
+
+        await host.ViewModel.RequestCloseAsync();
+
+        Assert.That(closed, Is.EqualTo(1));
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
     }
 
     [Test]
@@ -133,7 +185,7 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_SavesOnlyFolderPath()
+    public async Task ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new CreateVariantTestHost();
         host.Preferences.Stored = new GenerationPreferences(
@@ -147,8 +199,8 @@ public sealed class CreateVariantViewModelTests
         await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
-        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
+        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/old"));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));

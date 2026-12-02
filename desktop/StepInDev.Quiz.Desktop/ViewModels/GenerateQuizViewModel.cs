@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop;
@@ -14,7 +13,6 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
     private readonly MainViewModel _shell;
     private CancellationTokenSource? _generateCts;
     private bool _closeInProgress;
-    private int _crosswordWordCount = CrosswordLlmService.DefaultWordCount;
 
     public GenerateQuizViewModel(MainViewModel shell)
     {
@@ -177,6 +175,11 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
                 text => CurrentToolCall = text));
         try
         {
+            if (!await RememberPreferencesAsync())
+            {
+                return;
+            }
+
             var request = new QuizGenerationRequest(
                 Prompt,
                 ResolvedQuestionCount(),
@@ -193,11 +196,11 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
                 await _shell.GenerateQuizAndOpenAsync(request, toolProgress, cts.Token);
             }
 
-            await CloseAfterRememberingAsync();
+            CloseDialog();
         }
         catch (OperationCanceledException)
         {
-            await CloseAfterRememberingAsync();
+            CloseDialog();
         }
         catch (Exception ex)
         {
@@ -229,23 +232,35 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
         if (!string.IsNullOrWhiteSpace(path))
         {
             MaterialsFolderPath = path;
-            await RememberPreferencesAsync();
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private async Task ClearMaterialsFolderAsync()
+    private Task ClearMaterialsFolderAsync()
     {
         MaterialsFolderPath = string.Empty;
-        await RememberPreferencesAsync();
+        return Task.CompletedTask;
     }
 
     private async Task<bool> RememberPreferencesAsync()
     {
         try
         {
-            await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(store =>
-                store.Save(CurrentPreferences(), CancellationToken.None));
+            await _shell.Services.For<IGenerationPreferencesStore>().UseAsync(async store =>
+            {
+                var current = (await store.Load(CancellationToken.None)).Normalized();
+                await store.Save(
+                    current with
+                    {
+                        MaterialsFolderPath = MaterialsFolderPath?.Trim() ?? string.Empty,
+                        Difficulty = SelectedDifficultyOption.Value,
+                        QuestionTypes = SelectedQuestionTypes(),
+                        QuestionCount = ResolvedQuestionCount(),
+                        AssignPoints = AssignPoints,
+                        QuizPrompt = Prompt ?? string.Empty
+                    },
+                    CancellationToken.None);
+            });
             return true;
         }
         catch (Exception ex)
@@ -261,8 +276,7 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
             SelectedDifficultyOption.Value,
             SelectedQuestionTypes(),
             ResolvedQuestionCount(),
-            AssignPoints,
-            _crosswordWordCount);
+            AssignPoints);
 
     // NumericUpDown clears to null while editing; treat that as the default count.
     private int ResolvedQuestionCount() =>
@@ -276,7 +290,7 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
             ?? DifficultyOptions.First(option => option.Value == QuizGenerationService.DefaultDifficulty);
         QuestionCount = normalized.QuestionCount;
         AssignPoints = normalized.AssignPoints;
-        _crosswordWordCount = normalized.CrosswordWordCount;
+        Prompt = normalized.QuizPrompt;
         ApplyQuestionTypes(normalized.QuestionTypes);
     }
 
@@ -295,11 +309,11 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
     [RelayCommand]
     private Task Cancel() => RequestCloseAsync();
 
-    public async Task RequestCloseAsync()
+    public Task RequestCloseAsync()
     {
         if (AllowClose || _closeInProgress)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (IsBusy)
@@ -307,18 +321,15 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
             SetStatus("Отмена…");
             CurrentActivity = string.Empty;
             CurrentToolCall = string.Empty;
-            if (_generateCts is not null)
-            {
-                await _generateCts.CancelAsync();
-            }
-
-            return;
+            _generateCts?.Cancel();
+            return Task.CompletedTask;
         }
 
-        await CloseAfterRememberingAsync();
+        CloseDialog();
+        return Task.CompletedTask;
     }
 
-    private async Task CloseAfterRememberingAsync()
+    private void CloseDialog()
     {
         if (AllowClose || _closeInProgress)
         {
@@ -326,23 +337,8 @@ public partial class GenerateQuizViewModel : ViewModelBase, ILlmGenerationProgre
         }
 
         _closeInProgress = true;
-        try
-        {
-            if (!await RememberPreferencesAsync())
-            {
-                return;
-            }
-
-            AllowClose = true;
-            CloseRequested?.Invoke();
-        }
-        finally
-        {
-            if (!AllowClose)
-            {
-                _closeInProgress = false;
-            }
-        }
+        AllowClose = true;
+        CloseRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(CanOpenSettings))]
