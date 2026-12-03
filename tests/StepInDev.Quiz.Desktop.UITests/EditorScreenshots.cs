@@ -1133,7 +1133,7 @@ public sealed class EditorScreenshots
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-busy"));
 
-        _ = viewModel.RequestCloseAsync();
+        viewModel.RequestClose();
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 
@@ -1189,7 +1189,7 @@ public sealed class EditorScreenshots
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-busy"));
 
-        _ = viewModel.RequestCloseAsync();
+        viewModel.RequestClose();
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 
@@ -1271,7 +1271,7 @@ public sealed class EditorScreenshots
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-busy"));
 
-        _ = viewModel.RequestCloseAsync();
+        viewModel.RequestClose();
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 

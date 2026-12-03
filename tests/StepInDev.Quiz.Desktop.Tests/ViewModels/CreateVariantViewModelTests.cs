@@ -100,7 +100,7 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutSecondSave()
+    public async Task RequestClose_WhenBusy_CancelsWithoutSecondSave()
     {
         using var host = new CreateVariantTestHost();
         var closed = 0;
@@ -123,7 +123,7 @@ public sealed class CreateVariantViewModelTests
         var create = host.ViewModel.CreateCommand.ExecuteAsync(null);
         await createStarted.Task;
 
-        await host.ViewModel.RequestCloseAsync();
+        host.ViewModel.RequestClose();
 
         Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
         Assert.That(closed, Is.EqualTo(0));
@@ -138,14 +138,14 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenIdle_ClosesWithoutSaving()
+    public void RequestClose_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.MaterialsFolderPath = "/changed";
 
-        await host.ViewModel.RequestCloseAsync();
+        host.ViewModel.RequestClose();
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
@@ -153,14 +153,14 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task CancelCommand_WhenIdle_ClosesWithoutSaving()
+    public void CancelCommand_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.MaterialsFolderPath = "/changed";
 
-        await host.ViewModel.CancelCommand.ExecuteAsync(null);
+        host.ViewModel.CancelCommand.Execute(null);
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
@@ -224,7 +224,7 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_DoesNotSave()
+    public void ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new CreateVariantTestHost();
         host.Preferences.Stored = new GenerationPreferences(
@@ -235,7 +235,7 @@ public sealed class CreateVariantViewModelTests
             AssignPoints: false);
         host.ViewModel.MaterialsFolderPath = "/old";
 
-        await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
+        host.ViewModel.ClearMaterialsFolderCommand.Execute(null);
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));

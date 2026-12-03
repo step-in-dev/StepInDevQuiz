@@ -175,6 +175,45 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task Update_PatchesGenerationAndNormalizes()
+    {
+        var path = SettingsPath();
+        var store = new FileAppSettingsStore(path);
+        IGenerationPreferencesStore generation = store;
+
+        try
+        {
+            await store.Save(new GenerationPreferences(
+                "/old",
+                QuizGenerationDifficulty.Challenge,
+                QuizGenerationQuestionTypes.OpenText,
+                7,
+                AssignPoints: false,
+                CrosswordWordCount: 12,
+                CrosswordWordsPrompt: "информатика"));
+            var updated = await generation.Update(current => current with
+            {
+                MaterialsFolderPath = "  /lessons/year7  ",
+                QuizPrompt = "  дроби  "
+            });
+
+            Assert.That(updated.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+            Assert.That(updated.QuizPrompt, Is.EqualTo("дроби"));
+            Assert.That(updated.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
+            Assert.That(updated.QuestionCount, Is.EqualTo(7));
+            Assert.That(updated.CrosswordWordCount, Is.EqualTo(12));
+            Assert.That(updated.CrosswordWordsPrompt, Is.EqualTo("информатика"));
+
+            var loaded = await generation.Load();
+            Assert.That(loaded, Is.EqualTo(updated));
+        }
+        finally
+        {
+            DeleteDirectory(path);
+        }
+    }
+
+    [Test]
     public async Task Save_EmptyPath_ClearsRememberedFolder()
     {
         var path = SettingsPath();

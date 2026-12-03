@@ -8,8 +8,6 @@ internal sealed class FakeGenerationPreferencesStore : IGenerationPreferencesSto
 
     public Exception? SaveException { get; set; }
 
-    public Func<Task>? BeforeSaveAsync { get; set; }
-
     public int SaveCallCount { get; private set; }
 
     public Task<GenerationPreferences> Load(CancellationToken cancellationToken = default)
@@ -18,21 +16,33 @@ internal sealed class FakeGenerationPreferencesStore : IGenerationPreferencesSto
         return Task.FromResult(Stored);
     }
 
-    public async Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default)
+    public Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         cancellationToken.ThrowIfCancellationRequested();
-        if (BeforeSaveAsync is not null)
-        {
-            await BeforeSaveAsync();
-        }
+        Persist(preferences.Normalized());
+        return Task.CompletedTask;
+    }
 
+    public Task<GenerationPreferences> Update(
+        Func<GenerationPreferences, GenerationPreferences> update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+        var updated = update(Stored).Normalized();
+        Persist(updated);
+        return Task.FromResult(updated);
+    }
+
+    private void Persist(GenerationPreferences preferences)
+    {
         SaveCallCount++;
         if (SaveException is not null)
         {
             throw SaveException;
         }
 
-        Stored = preferences.Normalized();
+        Stored = preferences;
     }
 }

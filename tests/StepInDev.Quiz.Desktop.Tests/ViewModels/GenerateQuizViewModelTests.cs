@@ -108,7 +108,7 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task ClearMaterialsFolder_DoesNotSave()
+    public void ClearMaterialsFolder_DoesNotSave()
     {
         using var host = new GenerateQuizTestHost();
         host.ViewModel.MaterialsFolderPath = "/old";
@@ -122,7 +122,7 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.QuestionCount = 4;
         host.ViewModel.AssignPoints = false;
 
-        await host.ViewModel.ClearMaterialsFolderCommand.ExecuteAsync(null);
+        host.ViewModel.ClearMaterialsFolderCommand.Execute(null);
 
         Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
@@ -141,7 +141,7 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenIdle_ClosesWithoutSaving()
+    public void RequestClose_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
@@ -152,7 +152,7 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.AssignPoints = false;
         host.ViewModel.Prompt = "дроби";
 
-        await host.ViewModel.RequestCloseAsync();
+        host.ViewModel.RequestClose();
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
@@ -160,7 +160,7 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task CancelCommand_WhenIdle_ClosesWithoutSaving()
+    public void CancelCommand_WhenIdle_ClosesWithoutSaving()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
@@ -168,7 +168,7 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.IncludeMultipleChoice = false;
         host.ViewModel.Prompt = "дроби";
 
-        await host.ViewModel.CancelCommand.ExecuteAsync(null);
+        host.ViewModel.CancelCommand.Execute(null);
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
@@ -176,14 +176,14 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenAlreadyClosing_IgnoresSecondClose()
+    public void RequestClose_WhenAlreadyClosing_IgnoresSecondClose()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
 
-        await host.ViewModel.RequestCloseAsync();
-        await host.ViewModel.RequestCloseAsync();
+        host.ViewModel.RequestClose();
+        host.ViewModel.RequestClose();
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.ShouldCancelWindowClose(), Is.False);
@@ -191,7 +191,7 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public async Task RequestCloseAsync_WhenBusy_CancelsWithoutClosingImmediately()
+    public async Task RequestClose_WhenBusy_CancelsWithoutClosingImmediately()
     {
         using var host = new GenerateQuizTestHost();
         var closed = 0;
@@ -215,7 +215,7 @@ public sealed class GenerateQuizViewModelTests
         var generate = host.ViewModel.GenerateCommand.ExecuteAsync(null);
         await generateStarted.Task;
 
-        await host.ViewModel.RequestCloseAsync();
+        host.ViewModel.RequestClose();
 
         Assert.That(host.ViewModel.Status, Is.EqualTo("Отмена…"));
         Assert.That(closed, Is.EqualTo(0));
@@ -265,7 +265,7 @@ public sealed class GenerateQuizViewModelTests
         host.Preferences.SaveException = new IOException("disk full");
 
         await host.ViewModel.GenerateCommand.ExecuteAsync(null);
-        await host.ViewModel.CancelCommand.ExecuteAsync(null);
+        host.ViewModel.CancelCommand.Execute(null);
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);

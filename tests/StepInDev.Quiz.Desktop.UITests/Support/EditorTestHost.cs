@@ -60,6 +60,11 @@ internal sealed class EditorTestHost : IDisposable
 
         public Task Save(GenerationPreferences preferences, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public Task<GenerationPreferences> Update(
+            Func<GenerationPreferences, GenerationPreferences> update,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(update(GenerationPreferences.Empty).Normalized());
     }
 
     private sealed class StubUiPreferencesStore : IUiPreferencesStore

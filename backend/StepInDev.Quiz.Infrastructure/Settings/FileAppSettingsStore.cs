@@ -49,23 +49,7 @@ public sealed partial class FileAppSettingsStore :
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            var stored = ReadDocument().Generation;
-            if (stored is null)
-            {
-                return Task.FromResult(GenerationPreferences.Empty);
-            }
-
-            return Task.FromResult(
-                new GenerationPreferences(
-                    stored.MaterialsFolderPath ?? string.Empty,
-                    stored.Difficulty ?? QuizGenerationService.DefaultDifficulty,
-                    stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
-                    stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
-                    stored.AssignPoints ?? true,
-                    stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount,
-                    stored.QuizPrompt ?? string.Empty,
-                    stored.CrosswordWordsPrompt ?? string.Empty,
-                    stored.CrosswordCluesPrompt ?? string.Empty).Normalized());
+            return Task.FromResult(ReadGenerationPreferences());
         }
     }
 
@@ -116,21 +100,7 @@ public sealed partial class FileAppSettingsStore :
 
         lock (_gate)
         {
-            var document = ReadDocument();
-            var normalized = preferences.Normalized();
-            document.Generation = new StoredGenerationPreferences
-            {
-                MaterialsFolderPath = normalized.MaterialsFolderPath,
-                Difficulty = normalized.Difficulty,
-                QuestionTypes = normalized.QuestionTypes,
-                QuestionCount = normalized.QuestionCount,
-                AssignPoints = normalized.AssignPoints,
-                CrosswordWordCount = normalized.CrosswordWordCount,
-                QuizPrompt = normalized.QuizPrompt,
-                CrosswordWordsPrompt = normalized.CrosswordWordsPrompt,
-                CrosswordCluesPrompt = normalized.CrosswordCluesPrompt
-            };
-            WriteDocument(document);
+            WriteGenerationPreferences(preferences.Normalized());
         }
 
         return Task.CompletedTask;
@@ -163,6 +133,21 @@ public sealed partial class FileAppSettingsStore :
     }
 
 
+    public Task<GenerationPreferences> Update(
+        Func<GenerationPreferences, GenerationPreferences> update,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            var updated = update(ReadGenerationPreferences()).Normalized();
+            WriteGenerationPreferences(updated);
+            return Task.FromResult(updated);
+        }
+    }
+
     public Task<UiPreferences> Update(
         Func<UiPreferences, UiPreferences> update,
         CancellationToken cancellationToken = default)
@@ -193,6 +178,44 @@ public sealed partial class FileAppSettingsStore :
         }
     }
 
+
+    private GenerationPreferences ReadGenerationPreferences()
+    {
+        var stored = ReadDocument().Generation;
+        if (stored is null)
+        {
+            return GenerationPreferences.Empty;
+        }
+
+        return new GenerationPreferences(
+            stored.MaterialsFolderPath ?? string.Empty,
+            stored.Difficulty ?? QuizGenerationService.DefaultDifficulty,
+            stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
+            stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
+            stored.AssignPoints ?? true,
+            stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount,
+            stored.QuizPrompt ?? string.Empty,
+            stored.CrosswordWordsPrompt ?? string.Empty,
+            stored.CrosswordCluesPrompt ?? string.Empty).Normalized();
+    }
+
+    private void WriteGenerationPreferences(GenerationPreferences preferences)
+    {
+        var document = ReadDocument();
+        document.Generation = new StoredGenerationPreferences
+        {
+            MaterialsFolderPath = preferences.MaterialsFolderPath,
+            Difficulty = preferences.Difficulty,
+            QuestionTypes = preferences.QuestionTypes,
+            QuestionCount = preferences.QuestionCount,
+            AssignPoints = preferences.AssignPoints,
+            CrosswordWordCount = preferences.CrosswordWordCount,
+            QuizPrompt = preferences.QuizPrompt,
+            CrosswordWordsPrompt = preferences.CrosswordWordsPrompt,
+            CrosswordCluesPrompt = preferences.CrosswordCluesPrompt
+        };
+        WriteDocument(document);
+    }
 
     private UiPreferences ReadUiPreferences()
     {
