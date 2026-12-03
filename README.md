@@ -120,6 +120,13 @@ corepack npm run build
 
 Build the student player before the desktop host so `player.iife.js`, `shell.css`, and `page-chrome.css` can be copied into `wwwroot`.
 
+Student take e2e (Playwright Chromium in `StepInDev.Quiz.Hosting.Tests`) needs that player build and a one-time browser install. Without them the two tests fail, with the command to run in the message:
+
+```bash
+pwsh tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+dotnet test tests/StepInDev.Quiz.Hosting.Tests --filter FullyQualifiedName~PlayerTakeE2E
+```
+
 Desktop (classroom host):
 
 ```bash
