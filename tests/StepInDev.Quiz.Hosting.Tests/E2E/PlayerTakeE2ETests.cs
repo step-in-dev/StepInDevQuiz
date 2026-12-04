@@ -21,7 +21,6 @@ public sealed class PlayerTakeE2ETests
     public async Task SetUp()
     {
         _factory = new KestrelStudentHostFactory();
-        _seeded = await ArithmeticQuizSeed.Create(_factory.Services);
         _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
     }
@@ -85,12 +84,18 @@ public sealed class PlayerTakeE2ETests
                 response.Url.Contains($"/api/quizzes/{_seeded.Code}/progress", StringComparison.Ordinal)
                 && response.Status == 204);
 
+        var inProgress = await ListAttempts(_seeded.QuizId);
+        Assert.That(inProgress, Has.Count.EqualTo(1));
+        Assert.That(inProgress[0].Status, Is.EqualTo(QuizAttemptStatus.Opened));
+        Assert.That(inProgress[0].Correct, Is.EqualTo(1));
+        Assert.That(inProgress[0].Total, Is.EqualTo(2));
+
         await _page.ReloadAsync();
 
-        await Assertions.Expect(session.Locator("#fullName")).ToHaveCountAsync(0);
         await Assertions.Expect(
             player.Locator(".choices label").Filter(new() { HasText = "4" }).Locator("input"))
             .ToBeCheckedAsync();
+        await Assertions.Expect(session.Locator("#fullName")).ToHaveCountAsync(0);
 
         await player.Locator("button.next").ClickAsync();
         await player.Locator(".choices label").Filter(new() { HasText = "6" }).ClickAsync();
@@ -115,7 +120,7 @@ public sealed class PlayerTakeE2ETests
         await session.Locator("button[type=submit]").ClickAsync();
 
         var player = _page.Locator("stepindev-player");
-        await AssertPromptImageLoaded(player);
+        await E2EAssertions.AssertPromptImageLoaded(player);
         await player.Locator(".choices label").Filter(new() { HasText = MixedQuizSeed.SingleCorrect }).ClickAsync();
 
         await AdvanceTo(player, "input[type=checkbox]");
@@ -173,6 +178,7 @@ public sealed class PlayerTakeE2ETests
 
     private async Task CompleteControlTake()
     {
+        _seeded = await ArithmeticQuizSeed.Create(_factory.Services);
         await _page.GotoAsync($"{_factory.BaseAddress}/take/{_seeded.Code}");
 
         var session = _page.Locator("stepindev-quiz-session");
@@ -202,22 +208,6 @@ public sealed class PlayerTakeE2ETests
     {
         await player.Locator("button.next").ClickAsync();
         await player.Locator(selector).First.WaitForAsync();
-    }
-
-    private static async Task AssertPromptImageLoaded(ILocator root)
-    {
-        var image = root.Locator("img.prompt-image");
-        await Assertions.Expect(image).ToBeVisibleAsync();
-        var loaded = await image.EvaluateAsync<bool>(
-            """
-            img => img.complete && img.naturalWidth > 0
-                ? true
-                : new Promise((resolve, reject) => {
-                    img.addEventListener('load', () => resolve(img.naturalWidth > 0), { once: true });
-                    img.addEventListener('error', () => reject(new Error('prompt image failed to load')), { once: true });
-                  })
-            """);
-        Assert.That(loaded, Is.True);
     }
 
     private static async Task ReorderSteps(ILocator player, string[] target)

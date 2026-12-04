@@ -43,7 +43,6 @@ public sealed class CrosswordTakeE2ETests
         await Assertions.Expect(crossword.Locator("h1")).ToHaveTextAsync(seeded.Title);
         await Assertions.Expect(crossword.Locator(".board")).ToBeVisibleAsync();
 
-        await ClickCell(crossword, 0, 0);
         await TypeLetters(crossword, "КИТ");
         await crossword.Locator("[data-action='check']").ClickAsync();
         await Assertions.Expect(Cell(crossword, 0, 0)).ToHaveClassAsync(new Regex(@"\bcorrect\b"));
@@ -55,14 +54,13 @@ public sealed class CrosswordTakeE2ETests
         await Assertions.Expect(Cell(crossword, 0, 1).Locator(".cell-letter")).ToHaveTextAsync("И");
         await Assertions.Expect(Cell(crossword, 0, 2).Locator(".cell-letter")).ToHaveTextAsync("Т");
 
-        await ClickCell(crossword, 0, 1);
+        await Cell(crossword, 0, 1).ClickAsync();
         await TypeLetters(crossword, "О");
         await Assertions.Expect(Cell(crossword, 0, 1).Locator(".cell-letter")).ToHaveTextAsync("О");
 
         await crossword.Locator("[data-clue='down:2']").ClickAsync();
         await Assertions.Expect(crossword.Locator(".clue-banner-meta")).ToContainTextAsync("по вертикали");
-        await ClickCell(crossword, 0, 2);
-        await TypeLetters(crossword, "ТОК");
+        await TypeLetters(crossword, "ОК");
         await Assertions.Expect(Cell(crossword, 0, 2).Locator(".cell-letter")).ToHaveTextAsync("Т");
         await Assertions.Expect(Cell(crossword, 1, 2).Locator(".cell-letter")).ToHaveTextAsync("О");
         await Assertions.Expect(Cell(crossword, 2, 2).Locator(".cell-letter")).ToHaveTextAsync("К");
@@ -88,27 +86,12 @@ public sealed class CrosswordTakeE2ETests
     private static ILocator Cell(ILocator crossword, int row, int column) =>
         crossword.Locator($".cell[data-row='{row}'][data-column='{column}']");
 
-    private static Task ClickCell(ILocator crossword, int row, int column) =>
-        Cell(crossword, row, column).DispatchEventAsync("click");
-
-    private static async Task TypeLetters(ILocator crossword, string letters)
+    private async Task TypeLetters(ILocator crossword, string letters)
     {
-        var input = crossword.Locator(".letter-input");
-        await input.FocusAsync();
+        await crossword.Locator(".letter-input").FocusAsync();
         foreach (var letter in letters)
         {
-            await input.EvaluateAsync(
-                """
-                (el, ch) => {
-                  el.dispatchEvent(new InputEvent('beforeinput', {
-                    inputType: 'insertText',
-                    data: ch,
-                    bubbles: true,
-                    cancelable: true
-                  }));
-                }
-                """,
-                letter.ToString());
+            await _page.Keyboard.InsertTextAsync(letter.ToString());
         }
     }
 }

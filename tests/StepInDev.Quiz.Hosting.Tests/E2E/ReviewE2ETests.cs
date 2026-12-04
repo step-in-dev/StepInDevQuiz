@@ -51,7 +51,7 @@ public sealed class ReviewE2ETests
         await Assertions.Expect(stats).ToContainTextAsync("Неверно 1");
         await Assertions.Expect(stats).ToContainTextAsync("50% верно");
         await AssertPageDoesNotContain(FirstStudent, SecondStudent);
-        await AssertPromptImageLoaded(review);
+        await E2EAssertions.AssertPromptImageLoaded(review);
 
         var wrongToggle = review.GetByRole(AriaRole.Button, new() { Name = "Частая ошибка" });
         var correctToggle = review.GetByRole(AriaRole.Button, new() { Name = "Верный ответ" });
@@ -71,7 +71,7 @@ public sealed class ReviewE2ETests
 
         await review.GetByRole(AriaRole.Button, new() { Name = "Назад" }).ClickAsync();
         await Assertions.Expect(review.Locator(".progress")).ToHaveTextAsync("Вопрос 1 из 2");
-        await AssertPromptImageLoaded(review);
+        await E2EAssertions.AssertPromptImageLoaded(review);
     }
 
     private async Task<SeededReview> SeedReviewQuiz()
@@ -221,22 +221,6 @@ public sealed class ReviewE2ETests
             Assert.That(html, Does.Not.Contain(fragment));
             Assert.That(composed, Does.Not.Contain(fragment));
         }
-    }
-
-    private static async Task AssertPromptImageLoaded(ILocator root)
-    {
-        var image = root.Locator("img.prompt-image");
-        await Assertions.Expect(image).ToBeVisibleAsync();
-        var loaded = await image.EvaluateAsync<bool>(
-            """
-            img => img.complete && img.naturalWidth > 0
-                ? true
-                : new Promise((resolve, reject) => {
-                    img.addEventListener('load', () => resolve(img.naturalWidth > 0), { once: true });
-                    img.addEventListener('error', () => reject(new Error('prompt image failed to load')), { once: true });
-                  })
-            """);
-        Assert.That(loaded, Is.True);
     }
 
     private sealed record SeededReview(Guid QuizId, string CorrectChoice, string WrongChoice);
