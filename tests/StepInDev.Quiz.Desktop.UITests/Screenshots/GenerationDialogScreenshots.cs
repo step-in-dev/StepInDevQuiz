@@ -1,0 +1,243 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
+/// <summary>
+/// Visual evidence for desktop UI changes. Run with <c>STEPINDEV_SCREENSHOT_DIR</c> set to get PNGs;
+/// add or adjust a scenario for the screen you changed.
+/// </summary>
+[TestFixture]
+public sealed class GenerationDialogScreenshots
+{
+[AvaloniaTest]
+    public void CreateVariantDialog_Idle()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
+        {
+            MaterialsFolderPath = "/home/teacher/materials"
+        };
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 360,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog"));
+    }
+
+[AvaloniaTest]
+    public void GenerateQuizDialog_Idle()
+    {
+        using var host = new EditorTestHost();
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = new GenerateQuizViewModel(host.Shell)
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-idle"));
+    }
+
+[AvaloniaTest]
+    public void GenerateQuizDialog_Busy()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell)
+        {
+            Prompt = "Эквивалентные дроби"
+        };
+        viewModel.GenerateOverride = async (_, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.FromCall("read_file", """{"path":"notes.md"}"""));
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingFindings));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.GenerateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy
+                && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingFindings
+                && viewModel.CurrentToolCall == "Вызов read_file notes.md",
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-busy"));
+
+        viewModel.RequestClose();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+
+[AvaloniaTest]
+    public void GenerateQuizDialog_LongPrompt()
+    {
+        using var host = new EditorTestHost();
+        var lines = Enumerable.Range(1, 20)
+            .Select(i => $"Строка {i}: эквивалентные дроби, упрощение и текстовые задачи");
+        var viewModel = new GenerateQuizViewModel(host.Shell)
+        {
+            Prompt = string.Join(Environment.NewLine, lines)
+        };
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-long-prompt"));
+    }
+
+[AvaloniaTest]
+    public void CreateVariantDialog_Busy()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
+        {
+            MaterialsFolderPath = "/home/teacher/materials"
+        };
+        viewModel.CreateOverride = async (_, _, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingTask));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        };
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 420,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.CreateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingTask,
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-busy"));
+
+        viewModel.RequestClose();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+
+[AvaloniaTest]
+    public void GenerateCrosswordDialog_WordsAndCluesIdle()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(
+            host.Shell,
+            CrosswordGenerationMode.WordsAndClues,
+            hasExistingText: true)
+        {
+            Prompt = "Информатика, 5 класс"
+        };
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-words"));
+    }
+
+[AvaloniaTest]
+    public void GenerateCrosswordDialog_CluesOnlyIdle()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(
+            host.Shell,
+            CrosswordGenerationMode.CluesOnly,
+            wordsNeedingClue: ["ПРОЦЕССОР", "МОНИТОР"]);
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-clues"));
+    }
+
+[AvaloniaTest]
+    public void GenerateCrosswordDialog_Busy()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(host.Shell, CrosswordGenerationMode.WordsAndClues)
+        {
+            Prompt = "Информатика"
+        };
+        viewModel.GenerateWordsOverride = async (_, progress, cancellationToken) =>
+        {
+            progress?.Report(LlmToolActivity.FromCall("read_file", """{"path":"notes.md"}"""));
+            progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingFindings));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new GeneratedCrosswordWords("Информатика", []);
+        };
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        _ = viewModel.GenerateCommand.ExecuteAsync(null);
+        UiPump.Until(
+            () => viewModel.IsBusy
+                && viewModel.CurrentActivity == LlmGenerationStatuses.StudyingFindings
+                && viewModel.CurrentToolCall == "Вызов read_file notes.md",
+            TimeSpan.FromSeconds(2));
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-busy"));
+
+        viewModel.RequestClose();
+        UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
+    }
+}

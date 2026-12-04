@@ -1,5 +1,6 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop;
+using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Quizzes;

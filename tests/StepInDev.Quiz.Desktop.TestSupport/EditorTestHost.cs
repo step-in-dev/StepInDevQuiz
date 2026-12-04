@@ -3,9 +3,9 @@ using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class EditorTestHost : IDisposable
+public sealed class EditorTestHost : IDisposable
 {
     private readonly ServiceProvider _provider;
 
@@ -19,6 +19,7 @@ internal sealed class EditorTestHost : IDisposable
         UiPreferences = new FakeUiPreferencesStore();
         Images = new FakeQuizImageService();
         MarkScales = new FakeMarkScaleService(FakeMarkScaleService.Starter());
+        GenerationPreferences = new FakeGenerationPreferencesStore();
         var content = seed ?? QuizContentFixtures.SingleChoiceQuiz();
         QuizService.Seed(content);
         Seed = content;
@@ -30,6 +31,7 @@ internal sealed class EditorTestHost : IDisposable
         services.AddScoped<ICrosswordFolderService>(_ => CrosswordFolders);
         services.AddScoped<ICrosswordPackageService>(_ => CrosswordPackage);
         services.AddScoped<IQuizImageService>(_ => Images);
+        services.AddScoped<IGenerationPreferencesStore>(_ => GenerationPreferences);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
         services.AddSingleton<IMarkScaleService>(_ => MarkScales);
         _provider = services.BuildServiceProvider();
@@ -60,6 +62,8 @@ internal sealed class EditorTestHost : IDisposable
     public FakeUiPreferencesStore UiPreferences { get; }
 
     public FakeMarkScaleService MarkScales { get; }
+
+    public FakeGenerationPreferencesStore GenerationPreferences { get; }
 
     public QuizContent Seed { get; }
 

@@ -1,9 +1,9 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeMarkScaleService : IMarkScaleService
+public sealed class FakeMarkScaleService : IMarkScaleService
 {
     private readonly List<MarkScaleContent> _scales = [];
     private readonly Dictionary<Guid, int> _usage = new();

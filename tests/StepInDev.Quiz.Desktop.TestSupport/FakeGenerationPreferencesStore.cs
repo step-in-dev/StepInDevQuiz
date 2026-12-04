@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeGenerationPreferencesStore : IGenerationPreferencesStore
+public sealed class FakeGenerationPreferencesStore : IGenerationPreferencesStore
 {
     public GenerationPreferences Stored { get; set; } = GenerationPreferences.Empty;
 

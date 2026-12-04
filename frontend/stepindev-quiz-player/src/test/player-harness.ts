@@ -1,3 +1,4 @@
+import { afterEach } from 'vitest';
 import matchingJson from '../../fixtures/matching-document.json';
 import mixedJson from '../../fixtures/mixed-document.json';
 import sampleJson from '../../fixtures/sample-document.json';
@@ -14,6 +15,23 @@ export const firstSampleChoice = firstSampleQuestion.choices[1]!;
 export const openTextQuestion = mixed.questions[2]!;
 
 export const matchingDocumentJson = matchingJson;
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+export function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export function stubFetch(impl: typeof fetch): void {
+  globalThis.fetch = impl;
+}
 
 export const orderDocumentJson = {
   id: 'order-quiz',

@@ -1,0 +1,414 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
+/// <summary>
+/// Visual evidence for desktop UI changes. Run with <c>STEPINDEV_SCREENSHOT_DIR</c> set to get PNGs;
+/// add or adjust a scenario for the screen you changed.
+/// </summary>
+[TestFixture]
+public sealed class QuizResultsScreenshots
+{
+[AvaloniaTest]
+    public void Results_NameColumnSplitter()
+    {
+        using var host = new EditorTestHost();
+        // Standalone panel with no selected quiz so poll sync does not wipe seeded rows.
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var openedAt = new DateTimeOffset(2026, 10, 31, 8, 0, 0, TimeSpan.Zero);
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Иванов Иван",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(4),
+            Correct: 1,
+            Total: 5,
+            FocusLossCount: 0,
+            ClientIpAddress: "192.168.1.10")));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Петрова Анна Сергеевна",
+            QuizAttemptStatus.Opened,
+            openedAt.AddMinutes(10),
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 5,
+            FocusLossCount: 2,
+            ClientIpAddress: "192.168.1.20")));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Сидоров Пётр",
+            QuizAttemptStatus.Submitted,
+            openedAt.AddMinutes(20),
+            openedAt.AddMinutes(28),
+            Correct: 4,
+            Total: 5,
+            FocusLossCount: 5,
+            ClientIpAddress: "192.168.1.148")));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 420,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.HasAttempts, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-name-column-splitter"));
+    }
+
+[AvaloniaTest]
+    public void Results_ErrorAnalysis()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        panel.ShowResultsChrome = true;
+        panel.HasSubmittedAttempts = true;
+        panel.HasAttempts = true;
+        panel.ShowErrorAnalysis = true;
+        panel.ErrorAnalysis.ApplyReport(new QuizAnalyticsReport(
+            Guid.NewGuid(),
+            "Арифметика",
+            12,
+            new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero),
+            [
+                new QuestionAnalytics(
+                    first,
+                    1,
+                    """
+                    Что выведет код?
+                    ```python
+                    print(5)
+                    ```
+                    | a | b |
+                    | --- | --- |
+                    | 1 | 2 |
+                    """,
+                    QuizTakingService.SingleChoiceType,
+                    false,
+                    12,
+                    11,
+                    4,
+                    7,
+                    1,
+                    33,
+                    Choices:
+                    [
+                        new ChoiceFrequency(Guid.NewGuid(), "4", true, 4, 33),
+                        new ChoiceFrequency(Guid.NewGuid(), "5", false, 7, 58)
+                    ]),
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    2,
+                    "Сопоставь функцию Python с её назначением.",
+                    QuizTakingService.MatchingType,
+                    false,
+                    12,
+                    7,
+                    2,
+                    5,
+                    5,
+                    17,
+                    Matching: new MatchingAnalytics(
+                    [
+                        new MatchingTermAnalytics(
+                            "str",
+                            "преобразует значение в строку",
+                            2,
+                            5,
+                            [new WrongTextFrequency("преобразует значение в число с плавающей точкой", 3)])
+                    ])),
+                new QuestionAnalytics(
+                    Guid.NewGuid(),
+                    3,
+                    "Расставь строки программы так, чтобы она вывела 13.",
+                    QuizTakingService.OrderType,
+                    false,
+                    12,
+                    7,
+                    2,
+                    5,
+                    5,
+                    17,
+                    Order: new OrderAnalytics(
+                        ["a = 5", "b = a * 2", "c = b + 3", "print(c)"],
+                        [new WrongSequenceFrequency(["print(c)", "c = b + 3", "a = 5"], 4)])),
+                new QuestionAnalytics(
+                    second,
+                    4,
+                    "Столица Франции?",
+                    QuizTakingService.OpenTextType,
+                    false,
+                    12,
+                    10,
+                    8,
+                    2,
+                    2,
+                    67,
+                    OpenText: new OpenTextAnalytics(
+                        "Париж",
+                        [new WrongTextFrequency("Лион", 2)],
+                        0))
+            ]));
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 620,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.IsErrorAnalysisVisible, Is.True);
+        Assert.That(panel.ErrorAnalysis.HasQuestions, Is.True);
+        Assert.That(
+            panel.ErrorAnalysis.Questions[0].PromptPreview,
+            Is.EqualTo("Что выведет код? print(5) a b 1 2"));
+        Assert.That(
+            panel.ErrorAnalysis.Questions[0].CountsText,
+            Is.EqualTo("33% верно · Верно 4 · Неверно 7 · Без ответа 1"));
+        Assert.That(
+            panel.ErrorAnalysis.Questions[1].PromptPreview,
+            Is.EqualTo("Сопоставь функцию Python с её назначением."));
+        Assert.That(
+            panel.ErrorAnalysis.Questions[2].PromptPreview,
+            Is.EqualTo("Расставь строки программы так, чтобы она вывела 13."));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-error-analysis"));
+    }
+
+[AvaloniaTest]
+    public void Results_AnswersWindowLongMatchingWraps()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var questionId = Guid.NewGuid();
+        var pairA = Guid.NewGuid();
+        var pairB = Guid.NewGuid();
+        var pairC = Guid.NewGuid();
+        var pairD = Guid.NewGuid();
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Робот",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Соотнесите понятия Робот, поле, обстановка и клетка с рисунком домика с их определениями.",
+                    QuestionType.Matching,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(pairA, "Робот", false, "синий квадрат, который перемещается по полю из клеток"),
+                        new QuizSnapshotChoice(pairB, "поле", false, "место, разбитое на клетки"),
+                        new QuizSnapshotChoice(pairC, "обстановка", false, "поле вместе с Роботом"),
+                        new QuizSnapshotChoice(pairD, "клетка с рисунком домика", false, "место, куда приходит Робот в конце выполнения программы")
+                    ])
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [pairA, pairB, pairC, pairD], null)]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "hhh",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 24,
+            FocusLossCount: 0,
+            ClientIpAddress: "10.0.0.5",
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items, Has.Count.EqualTo(1));
+        Assert.That(viewModel.Items[0].AnswerText, Does.Contain("приходит Робот"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-long-matching"));
+    }
+
+[AvaloniaTest]
+    public void Results_AnswersWindowKeepsPromptNewlines()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var questionId = Guid.NewGuid();
+        var prompt = "Что выведет программа?\n\n```\nprint(1)\nprint(2)\n```";
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Вывод",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    prompt,
+                    QuestionType.OpenText,
+                    "1\n2",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "1\n2")]);
+        var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "hhh",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(1),
+            Correct: 1,
+            Total: 1,
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 480,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items, Has.Count.EqualTo(1));
+        Assert.That(viewModel.Items[0].Prompt, Is.EqualTo(prompt));
+        Assert.That(viewModel.Items[0].Prompt, Does.Contain('\n'));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-prompt-newlines"));
+    }
+
+[AvaloniaTest]
+    public void Results_AnswersWindowVerdictColors()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var correctId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Столицы",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    correctId,
+                    "Столица Франции?",
+                    QuestionType.OpenText,
+                    "Париж",
+                    []),
+                new QuizSnapshotQuestion(
+                    wrongId,
+                    "Столица Германии?",
+                    QuestionType.OpenText,
+                    "Берлин",
+                    []),
+                new QuizSnapshotQuestion(
+                    missingId,
+                    "Столица Италии?",
+                    QuestionType.OpenText,
+                    "Рим",
+                    [])
+            ]);
+        var submission = new QuizSubmission(
+            [
+                new SubmittedAnswer(correctId, null, "Париж"),
+                new SubmittedAnswer(wrongId, null, "Мюнхен")
+            ]);
+        var grade = new QuizGrade(
+            1,
+            3,
+            [
+                new QuestionGrade(correctId, true),
+                new QuestionGrade(wrongId, false),
+                new QuestionGrade(missingId, false)
+            ]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "Иванов Иван",
+            QuizAttemptStatus.Opened,
+            openedAt,
+            SubmittedAt: null,
+            Correct: 1,
+            Total: 3,
+            ProgressUpdatedAt: openedAt.AddMinutes(1)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items, Has.Count.EqualTo(3));
+        Assert.That(viewModel.Items[0].Verdict, Is.EqualTo("верно"));
+        Assert.That(viewModel.Items[1].Verdict, Is.EqualTo("неверно"));
+        Assert.That(viewModel.Items[2].Verdict, Is.EqualTo(string.Empty));
+        Assert.That(viewModel.StatusText, Is.EqualTo("В процессе"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-verdicts"));
+    }
+}

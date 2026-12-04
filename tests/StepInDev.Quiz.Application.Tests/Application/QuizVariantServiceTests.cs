@@ -1,6 +1,7 @@
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Application.Tests.Support;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -786,56 +787,5 @@ public sealed class QuizVariantServiceTests
         }
         """;
 
-    private sealed class FakeLlmChatClient : ILlmChatClient
-    {
-        private readonly Queue<string> _responses;
 
-        public FakeLlmChatClient(params string[] responses)
-        {
-            Assert.That(responses, Is.Not.Empty);
-            _responses = new Queue<string>(responses);
-        }
-
-        public int CallCount { get; private set; }
-
-        public string LastSystemPrompt { get; private set; } = string.Empty;
-
-        public string LastUserPrompt { get; private set; } = string.Empty;
-
-        public List<string> UserPrompts { get; } = [];
-
-        public List<ILlmToolSession?> ToolsPerCall { get; } = [];
-
-        public List<IProgress<LlmToolActivity>?> ProgressPerCall { get; } = [];
-
-        public Task<string> CompleteJsonAsync(
-            string systemPrompt,
-            string userPrompt,
-            LlmSettings settings,
-            ILlmToolSession? tools = null,
-            IProgress<LlmToolActivity>? progress = null,
-            string? writingStatus = null,
-            CancellationToken cancellationToken = default)
-        {
-            CallCount++;
-            LastSystemPrompt = systemPrompt;
-            LastUserPrompt = userPrompt;
-            UserPrompts.Add(userPrompt);
-            ToolsPerCall.Add(tools);
-            ProgressPerCall.Add(progress);
-            Assert.That(systemPrompt, Does.Contain("json"));
-
-            if (_responses.Count == 0)
-            {
-                Assert.Fail("FakeLlmChatClient has no more responses.");
-            }
-
-            return Task.FromResult(_responses.Dequeue());
-        }
-    }
-
-    private sealed class CollectingProgress(List<LlmToolActivity> items) : IProgress<LlmToolActivity>
-    {
-        public void Report(LlmToolActivity value) => items.Add(value);
-    }
 }

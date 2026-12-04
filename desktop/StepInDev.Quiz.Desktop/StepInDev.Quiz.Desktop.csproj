@@ -27,6 +27,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.Tests" />
     <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.UITests" />
+    <InternalsVisibleTo Include="StepInDev.Quiz.Desktop.TestSupport" />
   </ItemGroup>
 
   <ItemGroup>

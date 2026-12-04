@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
+    <PackageReference Include="NUnit" Version="4.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\desktop\StepInDev.Quiz.Desktop\StepInDev.Quiz.Desktop.csproj" />
+    <ProjectReference Include="..\..\backend\StepInDev.Quiz.Application\StepInDev.Quiz.Application.csproj" />
+    <ProjectReference Include="..\..\backend\StepInDev.Quiz.Domain\StepInDev.Quiz.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

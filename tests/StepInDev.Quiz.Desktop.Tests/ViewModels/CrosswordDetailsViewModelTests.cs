@@ -1,4 +1,5 @@
 using Avalonia.Controls.Notifications;
+using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 

@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Crosswords;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeCrosswordFolderService : ICrosswordFolderService
+public sealed class FakeCrosswordFolderService : ICrosswordFolderService
 {
     private readonly List<CrosswordFolderSummary> _folders = [];
 

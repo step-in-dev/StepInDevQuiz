@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.UITests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeNewQuizDefaultsStore : INewQuizDefaultsStore
+public sealed class FakeNewQuizDefaultsStore : INewQuizDefaultsStore
 {
     private NewQuizDefaults _defaults = NewQuizDefaults.Empty;
 
@@ -13,6 +13,8 @@ internal sealed class FakeNewQuizDefaultsStore : INewQuizDefaultsStore
             _defaults = defaults.Normalized();
         }
     }
+
+    public NewQuizDefaults Current => _defaults;
 
     public Task<NewQuizDefaults> Load(CancellationToken cancellationToken = default)
     {

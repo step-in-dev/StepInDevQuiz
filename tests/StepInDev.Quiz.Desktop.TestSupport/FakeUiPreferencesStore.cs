@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeUiPreferencesStore : IUiPreferencesStore
+public sealed class FakeUiPreferencesStore : IUiPreferencesStore
 {
     private UiPreferences _preferences = UiPreferences.Empty;
 

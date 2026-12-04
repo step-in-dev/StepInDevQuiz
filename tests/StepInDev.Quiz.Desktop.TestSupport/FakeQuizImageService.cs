@@ -1,17 +1,24 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.UITests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeQuizImageService : IQuizImageService
+public sealed class FakeQuizImageService : IQuizImageService
 {
     private readonly Dictionary<string, QuizImageData> _images = new(StringComparer.Ordinal);
+
+    public void Seed(QuizImageData image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        _images[image.Id] = image;
+    }
 
     public Task<QuizImageInfo> Store(byte[] data, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(data);
         var image = QuizImage.Create(data, DateTimeOffset.UtcNow);
-        _images[image.Id] = new QuizImageData(image.Id, image.ContentType, image.Width, image.Height, image.Data);
+        var stored = new QuizImageData(image.Id, image.ContentType, image.Width, image.Height, image.Data);
+        _images[image.Id] = stored;
         return Task.FromResult(new QuizImageInfo(image.Id, image.Width, image.Height));
     }
 

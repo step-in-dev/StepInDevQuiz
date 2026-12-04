@@ -1,10 +1,11 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.UITests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeQuizService : IQuizService
+public sealed class FakeQuizService : IQuizService
 {
     private readonly Dictionary<Guid, QuizContent> _quizzes = [];
+    private readonly Dictionary<Guid, Guid?> _folderIds = [];
 
     public IReadOnlyDictionary<Guid, QuizContent> Quizzes => _quizzes;
 
@@ -12,10 +13,15 @@ internal sealed class FakeQuizService : IQuizService
 
     public QuizContent? LastSaved { get; private set; }
 
-    public void Seed(QuizContent content)
+    public int FailNextSaveCount { get; set; }
+
+    public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
+
+    public void Seed(QuizContent content, Guid? folderId = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         _quizzes[content.Id] = content;
+        _folderIds[content.Id] = folderId;
     }
 
     public Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
@@ -30,6 +36,12 @@ internal sealed class FakeQuizService : IQuizService
     {
         ArgumentNullException.ThrowIfNull(content);
         cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextSaveCount > 0)
+        {
+            FailNextSaveCount--;
+            throw new InvalidOperationException(SaveFailureMessage);
+        }
+
         SaveCallCount++;
         LastSaved = content;
         _quizzes[content.Id] = content;
@@ -60,7 +72,11 @@ internal sealed class FakeQuizService : IQuizService
     {
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<QuizLibraryEntry> list = _quizzes.Values
-            .Select(content => new QuizLibraryEntry(content.Id, content.Title, content.UpdatedAt, FolderId: null))
+            .Select(content => new QuizLibraryEntry(
+                content.Id,
+                content.Title,
+                content.UpdatedAt,
+                _folderIds.GetValueOrDefault(content.Id)))
             .ToList();
         return Task.FromResult(list);
     }

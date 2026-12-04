@@ -1,0 +1,105 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
+/// <summary>
+/// Visual evidence for desktop UI changes. Run with <c>STEPINDEV_SCREENSHOT_DIR</c> set to get PNGs;
+/// add or adjust a scenario for the screen you changed.
+/// </summary>
+[TestFixture]
+public sealed class WorkspaceScreenshots
+{
+[AvaloniaTest]
+    public void Shell_SaveStatusOnServerToolbar()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Сохранение в панели сервера", prompt: "Проверка индикатора"));
+        host.Shell.BeginSaving();
+        var window = new MainWindow
+        {
+            Width = 1100,
+            Height = 720,
+            DataContext = host.Shell
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Сохранение…"));
+        Assert.That(host.Shell.IsSaveStatusHidden, Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-saving"));
+
+        host.Shell.MarkSaveFailed(new InvalidOperationException("Не удалось сохранить тест."));
+        Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Не сохранено"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-failed"));
+    }
+
+[AvaloniaTest]
+    public void Workspace_ToolbarQuietIcons()
+    {
+        using var host = new EditorTestHost();
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-toolbar-quiet-icons"));
+    }
+
+[AvaloniaTest]
+    public void Workspace_TreePaneSplitter()
+    {
+        using var host = new EditorTestHost();
+        var window = new Window
+        {
+            Width = 960,
+            Height = 640,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-pane-splitter"));
+    }
+
+[AvaloniaTest]
+    public void Workspace_TreeLongNamesEllipsis()
+    {
+        using var host = new EditorTestHost();
+        QuizTreeTrimmedToolTipTests.SeedTree(host.Workspace);
+
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-long-names-ellipsis"));
+    }
+}

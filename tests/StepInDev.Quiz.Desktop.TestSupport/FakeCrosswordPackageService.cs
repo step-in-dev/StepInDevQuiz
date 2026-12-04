@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Crosswords;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeCrosswordPackageService : ICrosswordPackageService
+public sealed class FakeCrosswordPackageService : ICrosswordPackageService
 {
     public CrosswordPackageDocument? LastRead { get; private set; }
 

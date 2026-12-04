@@ -2,9 +2,9 @@ using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeCrosswordService : ICrosswordService
+public sealed class FakeCrosswordService : ICrosswordService
 {
     private readonly Dictionary<Guid, CrosswordDetails> _items = [];
 

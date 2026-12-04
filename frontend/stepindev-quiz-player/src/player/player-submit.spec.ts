@@ -7,6 +7,7 @@ import {
   confirmAndSubmit,
   firstSampleChoice,
   firstSampleQuestion,
+  jsonResponse,
   mixed,
   mountEmbedded,
   openTextQuestion,
@@ -14,6 +15,7 @@ import {
   secondSampleQuestion,
   seedOpenTextFirst,
   seedOrder,
+  stubFetch,
   waitFor,
 } from '../test/player-harness';
 import {
@@ -84,8 +86,7 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/forward-only');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       if (init?.method === 'POST') {
         return new Response(
           JSON.stringify({
@@ -101,31 +102,24 @@ describe('stepindev-player submit', () => {
       }
 
       expect(String(input)).toBe('/api/quizzes/forward-only');
-      return new Response(JSON.stringify(forwardOnlySample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(forwardOnlySample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.forward-only-note') instanceof HTMLElement,
-      );
-      expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
-        false,
-      );
+    document.body.append(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.forward-only-note') instanceof HTMLElement,
+    );
+    expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
+      false,
+    );
 
-      await confirmAndSubmit(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-      expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
-        true,
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await confirmAndSubmit(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
+    expect((player.shadowRoot!.querySelector('.forward-only-note') as HTMLElement).hidden).toBe(
+      true,
+    );
   });
 
   it('shows a confirm panel before submit and cancels without posting', async () => {
@@ -134,8 +128,7 @@ describe('stepindev-player submit', () => {
     player.setAttribute('src', '/api/quizzes/sample');
 
     let posted = false;
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       if (init?.method === 'POST') {
         posted = true;
         return new Response(
@@ -152,55 +145,48 @@ describe('stepindev-player submit', () => {
       }
 
       expect(String(input)).toBe('/api/quizzes/sample');
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
-      submit.click();
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
-      );
-      expect(player.shadowRoot?.querySelector('.confirm-message')?.textContent).toBe(
-        'После отправки изменить ответы нельзя.',
-      );
-      expect(player.shadowRoot?.querySelector('.confirm-count')?.textContent).toMatch(
-        /Отвечено \d+ из 2\./,
-      );
-      expect(player.shadowRoot?.querySelector('form')?.inert).toBe(true);
+    const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
+    submit.click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+    );
+    expect(player.shadowRoot?.querySelector('.confirm-message')?.textContent).toBe(
+      'После отправки изменить ответы нельзя.',
+    );
+    expect(player.shadowRoot?.querySelector('.confirm-count')?.textContent).toMatch(
+      /Отвечено \d+ из 2\./,
+    );
+    expect(player.shadowRoot?.querySelector('form')?.inert).toBe(true);
 
-      const cancel = player.shadowRoot?.querySelector('.confirm-cancel');
-      expect(cancel).toBeInstanceOf(HTMLButtonElement);
-      (cancel as HTMLButtonElement).click();
+    const cancel = player.shadowRoot?.querySelector('.confirm-cancel');
+    expect(cancel).toBeInstanceOf(HTMLButtonElement);
+    (cancel as HTMLButtonElement).click();
 
-      await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') === null);
-      expect(posted).toBe(false);
-      expect(player.shadowRoot?.querySelector('form')?.inert).toBe(false);
-      expect(player.shadowRoot?.activeElement).toBe(submit);
+    await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') === null);
+    expect(posted).toBe(false);
+    expect(player.shadowRoot?.querySelector('form')?.inert).toBe(false);
+    expect(player.shadowRoot?.activeElement).toBe(submit);
 
-      submit.click();
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
-      );
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') === null);
-      expect(posted).toBe(false);
-      expect(player.shadowRoot?.activeElement).toBe(submit);
+    submit.click();
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.confirm-overlay') instanceof HTMLElement,
+    );
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await waitFor(() => player.shadowRoot?.querySelector('.confirm-overlay') === null);
+    expect(posted).toBe(false);
+    expect(player.shadowRoot?.activeElement).toBe(submit);
 
-      await confirmAndSubmit(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-      expect(posted).toBe(true);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await confirmAndSubmit(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
+    expect(posted).toBe(true);
   });
 
   it('posts answers and shows the score', async () => {
@@ -208,8 +194,7 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         expect(url).toBe('/api/quizzes/sample/submit');
@@ -237,40 +222,29 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe('/api/quizzes/sample');
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const firstChoice = player.shadowRoot?.querySelector(
-        `input[value="${firstSampleChoice.id}"]`,
-      );
-      expect(firstChoice).toBeInstanceOf(HTMLInputElement);
-      (firstChoice as HTMLInputElement).checked = true;
-      firstChoice?.dispatchEvent(new Event('change', { bubbles: true }));
+    const firstChoice = player.shadowRoot?.querySelector(`input[value="${firstSampleChoice.id}"]`);
+    expect(firstChoice).toBeInstanceOf(HTMLInputElement);
+    (firstChoice as HTMLInputElement).checked = true;
+    firstChoice?.dispatchEvent(new Event('change', { bubbles: true }));
 
-      await confirmAndSubmit(player);
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 2.',
-      );
-      expect(
-        (player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden,
-      ).toBe(true);
-      expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
-        true,
-      );
-      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
-        true,
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 2.',
+    );
+    expect(
+      (player.shadowRoot?.querySelector('.progress-header') as HTMLElement | null)?.hidden,
+    ).toBe(true);
+    expect((player.shadowRoot?.querySelector('.question') as HTMLElement | null)?.hidden).toBe(
+      true,
+    );
+    expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(true);
   });
 
   it('posts answers and shows correct count with points when weighted', async () => {
@@ -278,8 +252,7 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         return new Response(
@@ -296,26 +269,19 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe('/api/quizzes/sample');
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      await confirmAndSubmit(player);
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () =>
-          player.shadowRoot?.querySelector('.status')?.textContent ===
-          'Верно: 1 из 2. Баллы: 3 из 4.',
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () =>
+        player.shadowRoot?.querySelector('.status')?.textContent ===
+        'Верно: 1 из 2. Баллы: 3 из 4.',
+    );
   });
 
   it('posts open-text answers as text fields', async () => {
@@ -323,8 +289,7 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/mixed');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         expect(url).toBe('/api/quizzes/mixed/submit');
@@ -353,30 +318,23 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe('/api/quizzes/mixed');
-      return new Response(JSON.stringify(mixed), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(mixed);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
-      );
+    document.body.append(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('input[type="text"]') instanceof HTMLInputElement,
+    );
 
-      const input = player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement;
-      input.value = 'Paris';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+    const input = player.shadowRoot!.querySelector('input[type="text"]') as HTMLInputElement;
+    input.value = 'Paris';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
 
-      await confirmAndSubmit(player);
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 3.',
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 1 из 3.',
+    );
   });
 
   it('includes attemptId and fullName in the submit payload and hides actions after success', async () => {
@@ -388,8 +346,7 @@ describe('stepindev-player submit', () => {
     player.setAttribute('attempt-id', attemptId);
     player.setAttribute('full-name', fullName);
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         expect(url).toBe('/api/quizzes/sample/submit');
@@ -417,28 +374,19 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      await confirmAndSubmit(player);
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-      expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(
-        true,
-      );
-      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
+    expect((player.shadowRoot?.querySelector('.actions') as HTMLElement | null)?.hidden).toBe(true);
+    expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
   });
 
   it('clears stale tracked state when mounted without attempt-id', async () => {
@@ -453,8 +401,7 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         expect(url).toBe('/api/quizzes/sample/submit');
@@ -479,34 +426,25 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe('/api/quizzes/sample');
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => {
-        const submit = player.shadowRoot?.querySelector(
-          'button.submit',
-        ) as HTMLButtonElement | null;
-        return submit?.disabled === false;
-      });
+    document.body.append(player);
+    await waitFor(() => {
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement | null;
+      return submit?.disabled === false;
+    });
 
-      expect(sessionStorage.getItem(attemptStorageKey(sample))).toBeNull();
-      expect(sessionStorage.getItem(fullNameStorageKey(sample))).toBeNull();
-      expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
-      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
-      expect(sessionStorage.getItem(startedAtStorageKey(sample))).toBeNull();
+    expect(sessionStorage.getItem(attemptStorageKey(sample))).toBeNull();
+    expect(sessionStorage.getItem(fullNameStorageKey(sample))).toBeNull();
+    expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
+    expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
+    expect(sessionStorage.getItem(startedAtStorageKey(sample))).toBeNull();
 
-      await confirmAndSubmit(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await confirmAndSubmit(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
   });
 
   it('restores stored fullName when attempt-id is set without full-name', async () => {
@@ -520,8 +458,7 @@ describe('stepindev-player submit', () => {
     player.setAttribute('src', '/api/quizzes/sample');
     player.setAttribute('attempt-id', attemptId);
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as {
@@ -544,22 +481,15 @@ describe('stepindev-player submit', () => {
       }
 
       expect(url).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
-      await confirmAndSubmit(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    await confirmAndSubmit(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
   });
 
   it('clears the session gate submitted flag when attempt-id changes', async () => {
@@ -574,26 +504,15 @@ describe('stepindev-player submit', () => {
     player.setAttribute('src', '/api/quizzes/sample');
     player.setAttribute('attempt-id', secondAttempt);
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async () =>
-      new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+    stubFetch(async () => jsonResponse(sample));
 
-    try {
-      document.body.append(player);
-      await waitFor(() => {
-        const submit = player.shadowRoot?.querySelector(
-          'button.submit',
-        ) as HTMLButtonElement | null;
-        return submit?.disabled === false;
-      });
-      expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
-      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    document.body.append(player);
+    await waitFor(() => {
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement | null;
+      return submit?.disabled === false;
+    });
+    expect(sessionStorage.getItem(submittedStorageKey(sample))).toBeNull();
+    expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBeNull();
   });
 
   it('clears submitted state for a new attempt-id while keeping stored answers', async () => {
@@ -604,8 +523,7 @@ describe('stepindev-player submit', () => {
     player.setAttribute('src', '/api/quizzes/sample');
     player.setAttribute('attempt-id', firstAttempt);
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (_input, init) => {
+    stubFetch(async (_input, init) => {
       if (init?.method === 'POST') {
         return new Response(
           JSON.stringify({
@@ -620,44 +538,33 @@ describe('stepindev-player submit', () => {
         );
       }
 
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const firstChoice = player.shadowRoot?.querySelector(
+    const firstChoice = player.shadowRoot?.querySelector(
+      `input[value="${firstSampleChoice.id}"]`,
+    ) as HTMLInputElement;
+    firstChoice.checked = true;
+    firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
+
+    await confirmAndSubmit(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
+    );
+    const submitAfterFirst = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
+    expect(submitAfterFirst.disabled).toBe(true);
+
+    player.setAttribute('attempt-id', secondAttempt);
+    await waitFor(() => {
+      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement | null;
+      const choice = player.shadowRoot?.querySelector(
         `input[value="${firstSampleChoice.id}"]`,
-      ) as HTMLInputElement;
-      firstChoice.checked = true;
-      firstChoice.dispatchEvent(new Event('change', { bubbles: true }));
-
-      await confirmAndSubmit(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('.status')?.textContent === 'Результат: 0 из 2.',
-      );
-      const submitAfterFirst = player.shadowRoot?.querySelector(
-        'button.submit',
-      ) as HTMLButtonElement;
-      expect(submitAfterFirst.disabled).toBe(true);
-
-      player.setAttribute('attempt-id', secondAttempt);
-      await waitFor(() => {
-        const submit = player.shadowRoot?.querySelector(
-          'button.submit',
-        ) as HTMLButtonElement | null;
-        const choice = player.shadowRoot?.querySelector(
-          `input[value="${firstSampleChoice.id}"]`,
-        ) as HTMLInputElement | null;
-        return submit?.disabled === false && choice?.checked === true;
-      });
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+      ) as HTMLInputElement | null;
+      return submit?.disabled === false && choice?.checked === true;
+    });
   });
 
   it('keeps submit disabled after HTTP 409 already submitted', async () => {
@@ -667,40 +574,29 @@ describe('stepindev-player submit', () => {
     player.setAttribute('src', '/api/quizzes/sample');
     player.setAttribute('attempt-id', attemptId);
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       if (init?.method === 'POST') {
-        return new Response(JSON.stringify({ error: 'already' }), {
-          status: 409,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return jsonResponse({ error: 'already' }, 409);
       }
 
       expect(String(input)).toBe(`/api/quizzes/sample?attemptId=${encodeURIComponent(attemptId)}`);
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
-      await confirmAndSubmit(player);
+    const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () =>
-          player.shadowRoot?.querySelector('.status')?.textContent ===
-          'Вы уже отправили ответы по этой попытке.',
-      );
-      expect(submit.disabled).toBe(true);
-      expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
-      expect(player.shadowRoot?.querySelector('.status.error')).toBeNull();
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () =>
+        player.shadowRoot?.querySelector('.status')?.textContent ===
+        'Вы уже отправили ответы по этой попытке.',
+    );
+    expect(submit.disabled).toBe(true);
+    expect(sessionStorage.getItem(sessionSubmittedStorageKey('sample'))).toBe('1');
+    expect(player.shadowRoot?.querySelector('.status.error')).toBeNull();
   });
 
   it('shows a submit error and re-enables the button', async () => {
@@ -708,35 +604,27 @@ describe('stepindev-player submit', () => {
     const player = document.createElement(PLAYER_TAG);
     player.setAttribute('src', '/api/quizzes/sample');
 
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
+    stubFetch(async (input, init) => {
       if (init?.method === 'POST') {
         return new Response('boom', { status: 500 });
       }
 
       expect(String(input)).toBe('/api/quizzes/sample');
-      return new Response(JSON.stringify(sample), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+      return jsonResponse(sample);
+    });
 
-    try {
-      document.body.append(player);
-      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+    document.body.append(player);
+    await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
 
-      const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
-      await confirmAndSubmit(player);
+    const submit = player.shadowRoot?.querySelector('button.submit') as HTMLButtonElement;
+    await confirmAndSubmit(player);
 
-      await waitFor(
-        () =>
-          player.shadowRoot?.querySelector('.status.error')?.textContent ===
-          'Не удалось отправить ответы.',
-      );
-      expect(submit.disabled).toBe(false);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    await waitFor(
+      () =>
+        player.shadowRoot?.querySelector('.status.error')?.textContent ===
+        'Не удалось отправить ответы.',
+    );
+    expect(submit.disabled).toBe(false);
   });
 
   it('does not open confirm on form submit; click on Закончить тест still does', async () => {

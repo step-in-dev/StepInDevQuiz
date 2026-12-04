@@ -173,31 +173,4 @@ public sealed class QuizVariantSqliteTests
         }
     }
 
-    private sealed class FakeLlmChatClient : ILlmChatClient
-    {
-        private readonly Queue<string> _responses;
-
-        public FakeLlmChatClient(params string[] responses)
-        {
-            Assert.That(responses, Is.Not.Empty);
-            _responses = new Queue<string>(responses);
-        }
-
-        public Task<string> CompleteJsonAsync(
-            string systemPrompt,
-            string userPrompt,
-            LlmSettings settings,
-            ILlmToolSession? tools = null,
-            IProgress<LlmToolActivity>? progress = null,
-            string? writingStatus = null,
-            CancellationToken cancellationToken = default)
-        {
-            if (_responses.Count == 0)
-            {
-                Assert.Fail("FakeLlmChatClient has no more responses.");
-            }
-
-            return Task.FromResult(_responses.Dequeue());
-        }
-    }
 }

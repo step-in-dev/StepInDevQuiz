@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StepInDev.Quiz.Desktop.TestSupport\StepInDev.Quiz.Desktop.TestSupport.csproj" />
     <ProjectReference Include="..\..\desktop\StepInDev.Quiz.Desktop\StepInDev.Quiz.Desktop.csproj" />
   </ItemGroup>
 

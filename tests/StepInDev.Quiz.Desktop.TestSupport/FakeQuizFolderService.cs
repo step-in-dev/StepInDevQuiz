@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeQuizFolderService : IQuizFolderService
+public sealed class FakeQuizFolderService : IQuizFolderService
 {
     private readonly List<QuizFolderSummary> _folders = [];
 

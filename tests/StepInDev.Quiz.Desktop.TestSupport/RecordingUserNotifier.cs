@@ -1,9 +1,9 @@
 using Avalonia.Controls.Notifications;
 using StepInDev.Quiz.Desktop.Notifications;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class RecordingUserNotifier : IUserNotifier
+public sealed class RecordingUserNotifier : IUserNotifier
 {
     private readonly List<(string Message, NotificationType Type)> _notifications = [];
 
