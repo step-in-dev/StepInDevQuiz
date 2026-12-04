@@ -1,4 +1,6 @@
+import promptStyles from '../player/prompt.css';
 import { appendChoiceText, createPrompt } from '../player/prompt-dom';
+import themeStyles from '../theme.css';
 import crosswordStyles from './crossword.css';
 import {
   activeWord,
@@ -19,6 +21,8 @@ import {
   wordSolved,
 } from './crossword-state';
 
+const crosswordSheet = themeStyles + promptStyles + crosswordStyles;
+
 export interface RenderCrosswordHandle {
   dispose: () => void;
   focus: () => void;
@@ -33,7 +37,7 @@ export function renderCrossword(
   root.innerHTML = '';
   const ownerDocument = root.ownerDocument;
   const style = ownerDocument.createElement('style');
-  style.textContent = crosswordStyles;
+  style.textContent = crosswordSheet;
 
   const host = ownerDocument.createElement('div');
   host.className = 'crossword';
@@ -364,7 +368,7 @@ export function renderCrossword(
 export function renderCrosswordError(root: ShadowRoot, message: string): void {
   root.innerHTML = '';
   const style = root.ownerDocument.createElement('style');
-  style.textContent = crosswordStyles;
+  style.textContent = crosswordSheet;
   const status = root.ownerDocument.createElement('p');
   status.className = 'status error';
   status.textContent = message;

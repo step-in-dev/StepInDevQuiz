@@ -10,6 +10,28 @@
 
 Prefer these over inventing architecture. Details live in code.
 
+## Feature map
+
+Entry files for the main features. `tools/` holds standalone offline author scripts (`pdf_to_llm.py`, `sid_tasks_to_llm.py`).
+
+| Feature | Domain | Application | Hosting | Desktop | Player |
+| --- | --- | --- | --- | --- | --- |
+| Quiz editor | `Quizzes/Quiz.cs` | `Quizzes/QuizService.cs` | — | `QuizEditorViewModel.cs` | — |
+| Quiz folders | `Quizzes/QuizFolder.cs` | `Quizzes/QuizFolderService.cs` | — | `QuizWorkspaceViewModel.cs` | — |
+| Classroom take | `Quizzes/QuizAttempt.cs` | `Quizzes/QuizTakingService.cs`, `QuizAttemptService.cs` | `QuizWebHost.cs`, `Endpoints/QuizEndpoints.cs` | `Hosting/DesktopWebServer.cs` | `player/player-element.ts`, `session/quiz-session-element.ts` |
+| Practice / control | `Quizzes/Quiz.cs` (`Mode`) | `Quizzes/TakingSettings.cs` | `StudentHost/` | `QuizEditorViewModel.cs` | `player/render.ts` |
+| Results / attempts | — | `Quizzes/QuizAttemptService.cs` | — | `QuizAttemptsPanelViewModel.cs` | — |
+| Error analysis | — | `Quizzes/QuizAnalyticsService.cs` | `ReviewWebHost.cs`, `Endpoints/ReviewEndpoints.cs` | `QuizErrorAnalysisViewModel.cs`, `Hosting/DesktopReviewServer.cs` | `review/review-element.ts` |
+| Crosswords | `Crosswords/Crossword.cs` | `Crosswords/CrosswordService.cs`, `CrosswordTakingService.cs` | `Endpoints/QuizEndpoints.cs` | `CrosswordWorkspaceViewModel.cs` | `crossword/crossword-element.ts` |
+| Quiz variants | — | `Quizzes/QuizVariantService.cs` | — | `CreateVariantViewModel.cs` | — |
+| Mark scales | `Quizzes/MarkScale.cs` | `Quizzes/MarkScaleService.cs` | — | `MarkScaleSettingsViewModel.cs` | — |
+| Packages / `.docx` | — | `Quizzes/QuizPackageService.cs`, `QuizDocxWriter.cs` | — | `QuizWorkspaceViewModel.cs` | — |
+| Prompt images / code / tables | `Quizzes/Question.cs` | `Quizzes/QuizDocxWriter.cs` | `Endpoints/QuizEndpoints.cs` | `QuestionEditorViewModel.cs` | `player/prompt-dom.ts` |
+| LLM generation | — | `Quizzes/QuizGenerationService.cs`, `MaterialFolderTools.cs` | — | `GenerateQuizViewModel.cs` | — |
+| Crossword LLM | — | `Crosswords/CrosswordLlmService.cs` | — | `GenerateCrosswordViewModel.cs` | — |
+
+Paths under Domain / Application are relative to `backend/StepInDev.Quiz.{Domain,Application}/`. Desktop paths are under `desktop/StepInDev.Quiz.Desktop/`. Player paths are under `frontend/stepindev-quiz-player/src/`.
+
 ## Save integrity vs. quiz readiness
 
 Two separate layers — do not mix them:
@@ -19,7 +41,7 @@ Two separate layers — do not mix them:
 
 ## Student player and .NET contract sync
 
-- `frontend/stepindev-quiz-player/src/attempt-limits.ts` is generated from `QuizAttemptLimits.cs` / `QuizLimits.cs`. After changing limits in C#, run `corepack npm run sync-limits` (or `corepack npm run build`, which runs it) in `frontend/stepindev-quiz-player`.
+- `frontend/stepindev-quiz-player/src/attempt-limits.ts` is generated from `QuizAttemptLimits.cs` / `QuizLimits.cs` / `CrosswordLimits.cs`. After changing limits in C#, run `corepack npm run sync-limits` (or `corepack npm run build`, which runs it) in `frontend/stepindev-quiz-player`.
 - Rebuild the player (`corepack npm run build`) before running or testing host/desktop static asset serving so `player.iife.js`, `shell.css`, and `page-chrome.css` are up to date.
 
 ## User-facing language and copy

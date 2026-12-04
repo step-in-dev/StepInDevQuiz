@@ -1,5 +1,6 @@
 import { PLAYER_TAG, SESSION_TAG } from '../constants';
 import { quizCodeFromSrc, sessionSubmittedStorageKey, withAttemptId } from '../session-source';
+import { storageGet, storageRemove, storageSet } from '../storage';
 import { clearGate, ensureHostBaseStyles, renderGateMessage, renderNameForm } from './gate-render';
 
 /** Session gate only — attempt state is per-tab (sessionStorage). */
@@ -322,27 +323,3 @@ export function defineQuizSessionElement(): void {
 }
 
 export { quizCodeFromSrc, sessionSubmittedStorageKey };
-
-function storageGet(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function storageSet(key: string, value: string): void {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {
-    // ignore quota / private mode
-  }
-}
-
-function storageRemove(key: string): void {
-  try {
-    sessionStorage.removeItem(key);
-  } catch {
-    // ignore
-  }
-}

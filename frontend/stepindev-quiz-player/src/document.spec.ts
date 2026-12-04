@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTestDocument, serializeTestDocument } from './document';
+import { parseTestDocument } from './document';
 import {
   firstSampleQuestion,
   matching,
@@ -12,8 +12,7 @@ import {
 
 describe('parseTestDocument', () => {
   it('round-trips the sample fixture', () => {
-    const parsed = parseTestDocument(JSON.parse(serializeTestDocument(sample)));
-    expect(parsed).toEqual(sample);
+    expect(parseTestDocument(sample)).toEqual(sample);
   });
 
   it('accepts multiple-choice and open-text questions', () => {
@@ -235,30 +234,6 @@ describe('parseTestDocument', () => {
         questions: [{ ...firstSampleQuestion, points: 6 }, sample.questions[1]],
       }),
     ).toThrow(/баллы/);
-  });
-
-  it('rejects answerKey without practice', () => {
-    expect(() =>
-      parseTestDocument({
-        ...sample,
-        answerKey: [{ questionId: 'q-sum', points: 1, correctChoiceIds: ['b'] }],
-      }),
-    ).toThrow(/практики/);
-  });
-
-  it('accepts answerKey in practice mode and round-trips', () => {
-    const raw = {
-      ...sample,
-      practice: true,
-      answerKey: [
-        { questionId: 'q-sum', points: 1, correctChoiceIds: ['b'] },
-        { questionId: 'q-product', points: 1, correctChoiceIds: ['b'] },
-      ],
-    };
-    const document = parseTestDocument(raw);
-    expect(document.practice).toBe(true);
-    expect(document.answerKey).toHaveLength(2);
-    expect(JSON.parse(serializeTestDocument(document)).answerKey).toHaveLength(2);
   });
 
   const imageHash = 'a'.repeat(64);

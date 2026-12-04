@@ -1691,7 +1691,7 @@ public sealed class QuizGenerationServiceTests
                     Settings));
 
             Assert.That(ex!.Message, Does.Contain("AGENTS.md"));
-            Assert.That(ex.Message, Does.Contain("16 КБ"));
+            Assert.That(ex.Message, Does.Contain("32 КБ"));
             Assert.That(client.CallCount, Is.EqualTo(0));
         }
         finally

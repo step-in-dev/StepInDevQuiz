@@ -16,7 +16,6 @@ describe('toReviewDocument', () => {
     );
 
     expect(document.practice).toBeUndefined();
-    expect(document.answerKey).toBeUndefined();
     expect(document.questions).toHaveLength(5);
     expect(presentation.questionIds).toEqual(questions.map((question) => question.questionId));
     expect(presentation.questionShuffle).toBe('none');

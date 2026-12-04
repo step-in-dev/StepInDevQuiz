@@ -1,6 +1,7 @@
 import { REVIEW_TAG } from '../constants';
 import { type RenderPlayerHandle, renderPlayer } from '../player/render';
 import type { ReviewOverlay } from '../player/review-overlay';
+import themeStyles from '../theme.css';
 import { submittedAttemptsSample } from './copy';
 import reviewStyles from './review.css';
 import { buildCorrectOverlay, buildWrongOverlay, toReviewDocument } from './review-document';
@@ -597,7 +598,7 @@ export class StepindevQuizReviewElement extends HTMLElement {
 
   #adoptStyles(): void {
     const style = this.ownerDocument.createElement('style');
-    style.textContent = reviewStyles;
+    style.textContent = themeStyles + reviewStyles;
     this.#shadow.append(style);
   }
 }

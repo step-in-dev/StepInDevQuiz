@@ -23,17 +23,5 @@
         { "id": "c", "text": "12" }
       ]
     }
-  ],
-  "answerKey": [
-    {
-      "questionId": "q-sum",
-      "points": 1,
-      "correctChoiceIds": ["b"]
-    },
-    {
-      "questionId": "q-product",
-      "points": 1,
-      "correctChoiceIds": ["b"]
-    }
   ]
 }

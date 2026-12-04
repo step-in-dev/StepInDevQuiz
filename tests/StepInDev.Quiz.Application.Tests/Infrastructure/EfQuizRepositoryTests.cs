@@ -421,4 +421,26 @@ public sealed class EfQuizRepositoryTests
             repository.Add(QuizAggregate.Create(time, code: "AAAAAA")));
         Assert.That(ex!.Message, Is.EqualTo("Код «AAAAAA» уже занят."));
     }
+
+    [Test]
+    public async Task DuplicateFolderName_MapsToInvalidQuizException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using (var winnerDb = new SqliteQuizDbContext(options))
+        {
+            await winnerDb.Database.EnsureCreatedAsync();
+            await new EfQuizRepository(winnerDb).AddFolder(QuizFolder.Create("Алгебра", time));
+        }
+
+        await using var loserDb = new SqliteQuizDbContext(options);
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(() =>
+            new EfQuizRepository(loserDb).AddFolder(QuizFolder.Create("Алгебра", time)));
+        Assert.That(ex!.Message, Is.EqualTo("Папка «Алгебра» уже существует."));
+    }
 }

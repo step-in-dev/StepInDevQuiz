@@ -1,19 +1,4 @@
 :host {
-  --bg: #f7f4ee;
-  --ink: #0a3d38;
-  --muted: #5a6f6c;
-  --teal: #0d5c56;
-  --mustard: #e0a825;
-  --surface: #fffefb;
-  --border: #c5d4d1;
-  --border-strong: #9bb8b3;
-  --wash: #e6f2f0;
-  --good: #2e7d32;
-  --good-wash: #e8f5e9;
-  --bad: #c62828;
-  --bad-wash: #fdecea;
-  --radius-control: 0.35rem;
-
   display: block;
   box-sizing: border-box;
   min-height: 100vh;

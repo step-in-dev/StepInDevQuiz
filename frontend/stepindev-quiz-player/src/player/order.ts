@@ -4,6 +4,7 @@ import {
   questionPoints,
   type TestDocument,
 } from '../document';
+import { sessionStore, storageGet, storageRemove, storageSet } from '../storage';
 
 export type RandomFn = () => number;
 
@@ -53,21 +54,15 @@ export function resolveStartedAt(
   }
 
   const key = startedAtStorageKey(document);
-  if (storage) {
-    try {
-      const existing = storage.getItem(key);
-      if (existing) {
-        const parsed = Number(existing);
-        if (Number.isFinite(parsed) && parsed > 0) {
-          return parsed;
-        }
-      }
-
-      storage.setItem(key, String(now));
-    } catch {
-      // sessionStorage can be unavailable; keep the attempt in memory.
+  const existing = storageGet(key, storage);
+  if (existing) {
+    const parsed = Number(existing);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
     }
   }
+
+  storageSet(key, String(now), storage);
 
   return now;
 }
@@ -76,11 +71,7 @@ export function clearStartedAt(
   document: Pick<TestDocument, 'id'>,
   storage: Storage | null = sessionStore(),
 ): void {
-  try {
-    storage?.removeItem(startedAtStorageKey(document));
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageRemove(startedAtStorageKey(document), storage);
 }
 
 export function effectiveQuestionShuffle(document: TestDocument): QuestionShuffle {
@@ -253,16 +244,12 @@ export function presentQuestions(document: TestDocument, presentation: Presentat
 }
 
 function readPresentation(storage: Storage | null, key: string): Presentation | undefined {
-  if (!storage) {
+  const raw = storageGet(key, storage);
+  if (!raw) {
     return undefined;
   }
 
   try {
-    const raw = storage.getItem(key);
-    if (!raw) {
-      return undefined;
-    }
-
     const parsed = JSON.parse(raw) as unknown;
     if (!isRecord(parsed) || !Array.isArray(parsed.questionIds)) {
       return undefined;
@@ -306,15 +293,7 @@ function parseStoredQuestionShuffle(value: unknown): QuestionShuffle | undefined
 }
 
 function writePresentation(storage: Storage | null, key: string, presentation: Presentation): void {
-  if (!storage) {
-    return;
-  }
-
-  try {
-    storage.setItem(key, JSON.stringify(presentation));
-  } catch {
-    // sessionStorage can be unavailable; the attempt still works in memory.
-  }
+  storageSet(key, JSON.stringify(presentation), storage);
 }
 
 export function shuffle<T>(items: T[], random: RandomFn): T[] {
@@ -345,14 +324,6 @@ export function isPermutation(expected: string[], actual: unknown): actual is st
   }
 
   return seen.size === expectedSet.size;
-}
-
-function sessionStore(): Storage | null {
-  try {
-    return sessionStorage;
-  } catch {
-    return null;
-  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

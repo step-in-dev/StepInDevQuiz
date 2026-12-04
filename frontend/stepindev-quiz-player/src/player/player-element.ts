@@ -7,6 +7,7 @@ import {
   type SessionSource,
   sessionSubmittedStorageKey,
 } from '../session-source';
+import { storageGet, storageRemove, storageSet } from '../storage';
 import { emptyMatchingChoiceId, toSubmission } from './answers';
 import {
   answersStorageKey,
@@ -229,124 +230,64 @@ function resolveFullName(element: StepindevPlayerElement, document: TestDocument
 }
 
 function readAttemptId(document: TestDocument): string | null {
-  try {
-    const storage = sessionStore();
-    return storage?.getItem(attemptStorageKey(document)) ?? null;
-  } catch {
-    return null;
-  }
+  return storageGet(attemptStorageKey(document));
 }
 
 function writeAttemptId(document: TestDocument, attemptId: string): void {
-  try {
-    sessionStore()?.setItem(attemptStorageKey(document), attemptId);
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageSet(attemptStorageKey(document), attemptId);
 }
 
 function clearAttemptId(document: TestDocument): void {
-  try {
-    sessionStore()?.removeItem(attemptStorageKey(document));
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageRemove(attemptStorageKey(document));
 }
 
 function readFullName(document: TestDocument): string | null {
-  try {
-    return sessionStore()?.getItem(fullNameStorageKey(document)) ?? null;
-  } catch {
-    return null;
-  }
+  return storageGet(fullNameStorageKey(document));
 }
 
 function writeFullName(document: TestDocument, fullName: string): void {
-  try {
-    sessionStore()?.setItem(fullNameStorageKey(document), fullName);
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageSet(fullNameStorageKey(document), fullName);
 }
 
 function clearFullName(document: TestDocument): void {
-  try {
-    sessionStore()?.removeItem(fullNameStorageKey(document));
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageRemove(fullNameStorageKey(document));
 }
 
 function readSubmitted(document: TestDocument): boolean {
-  try {
-    return sessionStore()?.getItem(submittedStorageKey(document)) === '1';
-  } catch {
-    return false;
-  }
+  return storageGet(submittedStorageKey(document)) === '1';
 }
 
 function writeSubmitted(document: TestDocument, src: string | null): void {
-  try {
-    const storage = sessionStore();
-    if (!storage) {
-      return;
-    }
-
-    storage.setItem(submittedStorageKey(document), '1');
-    const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
-    if (code) {
-      storage.setItem(sessionSubmittedStorageKey(code), '1');
-    }
-  } catch {
-    // sessionStorage can be unavailable.
+  storageSet(submittedStorageKey(document), '1');
+  const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
+  if (code) {
+    storageSet(sessionSubmittedStorageKey(code), '1');
   }
 }
 
 function clearSubmitted(document: TestDocument, src: string | null): void {
-  try {
-    const storage = sessionStore();
-    if (!storage) {
-      return;
-    }
-
-    storage.removeItem(submittedStorageKey(document));
-    const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
-    if (code) {
-      storage.removeItem(sessionSubmittedStorageKey(code));
-    }
-  } catch {
-    // sessionStorage can be unavailable.
+  storageRemove(submittedStorageKey(document));
+  const code = src ? quizCodeFromSrc(src.split('?')[0]!.replace(/\/$/, '')) : null;
+  if (code) {
+    storageRemove(sessionSubmittedStorageKey(code));
   }
 }
 
 function readStoredPosition(document: TestDocument): string | null {
-  try {
-    return sessionStore()?.getItem(positionStorageKey(document)) ?? null;
-  } catch {
-    return null;
-  }
+  return storageGet(positionStorageKey(document));
 }
 
 function writeStoredPosition(document: TestDocument, questionId: string): void {
-  try {
-    sessionStore()?.setItem(positionStorageKey(document), questionId);
-  } catch {
-    // sessionStorage can be unavailable.
-  }
+  storageSet(positionStorageKey(document), questionId);
 }
 
 function readStoredAnswers(key: string, document: TestDocument): AnswerMap {
+  const raw = storageGet(key);
+  if (!raw) {
+    return {};
+  }
+
   try {
-    const storage = sessionStore();
-    if (!storage) {
-      return {};
-    }
-
-    const raw = storage.getItem(key);
-    if (!raw) {
-      return {};
-    }
-
     const parsed = JSON.parse(raw) as unknown;
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return {};
@@ -367,34 +308,17 @@ function readStoredAnswers(key: string, document: TestDocument): AnswerMap {
 }
 
 function writeStoredAnswers(key: string, document: TestDocument, answers: AnswerMap): void {
-  try {
-    const storage = sessionStore();
-    if (!storage) {
-      return;
+  const payload: Record<string, { type: string; value: AnswerValue }> = {};
+  for (const question of document.questions) {
+    const value = answers[question.id];
+    if (value === undefined) {
+      continue;
     }
 
-    const payload: Record<string, { type: string; value: AnswerValue }> = {};
-    for (const question of document.questions) {
-      const value = answers[question.id];
-      if (value === undefined) {
-        continue;
-      }
-
-      payload[question.id] = { type: question.type, value };
-    }
-
-    storage.setItem(key, JSON.stringify(payload));
-  } catch {
-    // sessionStorage can be unavailable; taking the test still works in memory.
+    payload[question.id] = { type: question.type, value };
   }
-}
 
-function sessionStore(): Storage | null {
-  try {
-    return sessionStorage;
-  } catch {
-    return null;
-  }
+  storageSet(key, JSON.stringify(payload));
 }
 
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

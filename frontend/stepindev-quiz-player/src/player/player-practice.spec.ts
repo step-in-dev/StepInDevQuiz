@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import practiceJson from '../../fixtures/sample-practice-document.json';
 import { PLAYER_TAG } from '../constants';
 import { parseTestDocument } from '../document';
-import { clearPlayerDom, mountEmbedded, seedOrder, waitFor } from '../test/player-harness';
+import { clearPlayerDom, seedOrder, waitFor } from '../test/player-harness';
 import { submittedStorageKey } from './order';
 import { definePlayerElement } from './player-element';
 
@@ -11,27 +11,23 @@ definePlayerElement();
 const practice = parseTestDocument(practiceJson);
 const firstPracticeQuestionId = practice.questions[0]!.id;
 const secondPracticeQuestionId = practice.questions[1]!.id;
+const realFetch = globalThis.fetch;
+const practiceSrc = '/api/quizzes/sample-practice';
+const practiceSubmitUrl = `${practiceSrc}/submit`;
 
 describe('practice mode player', () => {
-  afterEach(clearPlayerDom);
+  afterEach(() => {
+    clearPlayerDom();
+    globalThis.fetch = realFetch;
+  });
 
-  it('shows Проверить without a confirmation dialog and grades offline', async () => {
-    seedOrder(practice);
-    const player = mountEmbedded(practice);
-    await waitFor(
-      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-    );
+  it('shows Проверить without a confirmation dialog and grades over HTTP', async () => {
+    const player = await mountPracticePlayer();
 
     const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
     expect(submit.textContent).toBe('Проверить');
 
-    const radios = [
-      ...player.shadowRoot!.querySelectorAll('input[type="radio"]'),
-    ] as HTMLInputElement[];
-    const four = radios.find((input) => input.value === 'b')!;
-    four.checked = true;
-    four.dispatchEvent(new Event('change', { bubbles: true }));
-
+    selectChoice(player, 'b');
     submit.click();
     await waitFor(() => {
       const status = player.shadowRoot?.querySelector('.status');
@@ -48,29 +44,16 @@ describe('practice mode player', () => {
   });
 
   it('clears the mark when the answer changes and allows another check', async () => {
-    seedOrder(practice);
-    const player = mountEmbedded(practice);
-    await waitFor(
-      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-    );
+    const player = await mountPracticePlayer();
 
     const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
-    const radios = [
-      ...player.shadowRoot!.querySelectorAll('input[type="radio"]'),
-    ] as HTMLInputElement[];
-    const wrong = radios.find((input) => input.value === 'a')!;
-    const right = radios.find((input) => input.value === 'b')!;
-
-    wrong.checked = true;
-    wrong.dispatchEvent(new Event('change', { bubbles: true }));
+    selectChoice(player, 'a');
     submit.click();
     await waitFor(
       () => player.shadowRoot?.querySelector('.practice-mark')?.textContent === 'Неверно',
     );
 
-    right.checked = true;
-    wrong.checked = false;
-    right.dispatchEvent(new Event('change', { bubbles: true }));
+    selectChoice(player, 'b');
     await waitFor(() => {
       const mark = player.shadowRoot?.querySelector(
         '.practice-mark',
@@ -85,11 +68,7 @@ describe('practice mode player', () => {
   });
 
   it('can check answers more than once without writing submitted storage', async () => {
-    seedOrder(practice);
-    const player = mountEmbedded(practice);
-    await waitFor(
-      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-    );
+    const player = await mountPracticePlayer();
 
     const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
     submit.click();
@@ -111,11 +90,7 @@ describe('practice mode player', () => {
   });
 
   it('marks only the current question and hides status after navigation', async () => {
-    seedOrder(practice);
-    const player = mountEmbedded(practice);
-    await waitFor(
-      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-    );
+    const player = await mountPracticePlayer();
 
     selectChoice(player, 'a');
     const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
@@ -139,11 +114,7 @@ describe('practice mode player', () => {
   });
 
   it('clears only the edited question mark and keeps other marks', async () => {
-    seedOrder(practice);
-    const player = mountEmbedded(practice);
-    await waitFor(
-      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-    );
+    const player = await mountPracticePlayer();
 
     const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
     selectChoice(player, 'b');
@@ -176,71 +147,59 @@ describe('practice mode player', () => {
       resolveSubmit = resolve;
     });
 
-    const originalFetch = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = String(input);
       if (init?.method === 'POST') {
-        expect(url).toBe('/api/quizzes/sample-practice/submit');
+        expect(url).toBe(practiceSubmitUrl);
         return submitResponse;
       }
 
-      expect(url).toBe('/api/quizzes/sample-practice');
-      return new Response(JSON.stringify(practice), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      expect(url).toBe(practiceSrc);
+      return jsonResponse(practice);
     };
 
     const player = document.createElement(PLAYER_TAG);
-    player.setAttribute('src', '/api/quizzes/sample-practice');
-    try {
-      document.body.append(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
-      );
+    player.setAttribute('src', practiceSrc);
+    document.body.append(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
 
-      selectChoice(player, 'b');
-      (player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement).click();
-      await waitFor(() => practiceStatus(player)?.textContent === 'Проверка…');
+    selectChoice(player, 'b');
+    (player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement).click();
+    await waitFor(() => practiceStatus(player)?.textContent === 'Проверка…');
 
-      (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
-      await waitFor(() => {
-        const mark = practiceMark(player);
-        const status = practiceStatus(player);
-        return mark?.hidden === true && status?.hidden === true;
-      });
+    (player.shadowRoot!.querySelector('.next') as HTMLButtonElement).click();
+    await waitFor(() => {
+      const mark = practiceMark(player);
+      const status = practiceStatus(player);
+      return mark?.hidden === true && status?.hidden === true;
+    });
 
-      resolveSubmit!(
-        new Response(
-          JSON.stringify({
-            correct: 1,
-            total: 2,
-            questions: [
-              { questionId: firstPracticeQuestionId, isCorrect: true },
-              { questionId: secondPracticeQuestionId, isCorrect: false },
-            ],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
-      );
+    resolveSubmit!(
+      jsonResponse({
+        correct: 1,
+        total: 2,
+        questions: [
+          { questionId: firstPracticeQuestionId, isCorrect: true },
+          { questionId: secondPracticeQuestionId, isCorrect: false },
+        ],
+      }),
+    );
 
-      const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
-      await waitFor(() => !submit.disabled);
-      expect(practiceMark(player)?.hidden).toBe(true);
-      expect(practiceStatus(player)?.hidden).toBe(true);
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    await waitFor(() => !submit.disabled);
+    expect(practiceMark(player)?.hidden).toBe(true);
+    expect(practiceStatus(player)?.hidden).toBe(true);
 
-      (player.shadowRoot!.querySelector('.previous') as HTMLButtonElement).click();
-      await waitFor(() => practiceMarkText(player) === 'Верно');
-      expect(practiceStatus(player)?.hidden).toBe(true);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    (player.shadowRoot!.querySelector('.previous') as HTMLButtonElement).click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+    expect(practiceStatus(player)?.hidden).toBe(true);
   });
 
   it('clears the current mark when the online grade omits that question', async () => {
     seedOrder(practice);
     let submitCount = 0;
-    const originalFetch = globalThis.fetch;
     globalThis.fetch = async (_input, init) => {
       if (init?.method === 'POST') {
         submitCount += 1;
@@ -251,50 +210,93 @@ describe('practice mode player', () => {
                 { questionId: secondPracticeQuestionId, isCorrect: false },
               ]
             : [{ questionId: secondPracticeQuestionId, isCorrect: false }];
-        return new Response(
-          JSON.stringify({ correct: submitCount === 1 ? 1 : 0, total: 2, questions }),
-          {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          },
-        );
+        return jsonResponse({
+          correct: submitCount === 1 ? 1 : 0,
+          total: 2,
+          questions,
+        });
       }
 
-      return new Response(JSON.stringify(practice), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return jsonResponse(practice);
     };
 
     const player = document.createElement(PLAYER_TAG);
-    player.setAttribute('src', '/api/quizzes/sample-practice');
-    try {
-      document.body.append(player);
-      await waitFor(
-        () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    player.setAttribute('src', practiceSrc);
+    document.body.append(player);
+    await waitFor(
+      () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+    );
+
+    selectChoice(player, 'b');
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+
+    submit.click();
+    await waitFor(() => {
+      const mark = practiceMark(player);
+      const status = practiceStatus(player);
+      return (
+        mark?.hidden === true &&
+        status !== null &&
+        !status.hidden &&
+        /Результат/.test(status.textContent ?? '')
       );
-
-      selectChoice(player, 'b');
-      const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
-      submit.click();
-      await waitFor(() => practiceMarkText(player) === 'Верно');
-
-      submit.click();
-      await waitFor(() => {
-        const mark = practiceMark(player);
-        const status = practiceStatus(player);
-        return (
-          mark?.hidden === true &&
-          status !== null &&
-          !status.hidden &&
-          /Результат/.test(status.textContent ?? '')
-        );
-      });
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    });
   });
 });
+
+async function mountPracticePlayer(): Promise<HTMLElement> {
+  seedOrder(practice);
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (init?.method === 'POST') {
+      expect(url).toBe(practiceSubmitUrl);
+      const payload = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+      return jsonResponse(gradePractice(payload));
+    }
+
+    expect(url.split('?')[0]).toBe(practiceSrc);
+    return jsonResponse(practice);
+  };
+
+  const player = document.createElement(PLAYER_TAG);
+  player.setAttribute('src', practiceSrc);
+  document.body.append(player);
+  await waitFor(
+    () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+  );
+  return player;
+}
+
+function gradePractice(payload: {
+  answers?: Array<{ questionId?: string; choiceIds?: string[] }>;
+}): {
+  correct: number;
+  total: number;
+  questions: Array<{ questionId: string; isCorrect: boolean }>;
+} {
+  const byId = new Map((payload.answers ?? []).map((answer) => [answer.questionId, answer]));
+  const questions = practice.questions.map((question) => {
+    const choiceIds = byId.get(question.id)?.choiceIds ?? [];
+    return {
+      questionId: question.id,
+      isCorrect: choiceIds.length === 1 && choiceIds[0] === 'b',
+    };
+  });
+  return {
+    correct: questions.filter((question) => question.isCorrect).length,
+    total: questions.length,
+    questions,
+  };
+}
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
 
 function selectChoice(player: HTMLElement, value: string): void {
   const radios = [

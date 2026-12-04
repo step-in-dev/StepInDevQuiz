@@ -18,6 +18,7 @@ A second framework would duplicate the question UI. This player is TypeScript co
 | --- | --- |
 | Classroom Take page | `<stepindev-quiz-session src="/api/quizzes/{code}">` plus `player.iife.js`. The session element collects ФИО / resumes an attempt, then mounts `<stepindev-player>`. |
 | Classroom crossword page | `<stepindev-crossword src="/api/crosswords/{code}">` plus the same `player.iife.js`. |
+| Loopback class-discussion host | `<stepindev-quiz-review src="..." token="...">` plus the same `player.iife.js`. Served by `ReviewWebHost` on loopback for the teacher. |
 
 ## Commands
 
@@ -38,4 +39,14 @@ corepack npm run build
 - `dist/shell.css` — join page + session gate shell (copied into host `wwwroot`)
 - `dist/page-chrome.css` — cream page chrome for the Take and crossword pages
 
-Start reading at `src/main.ts` (registers `<stepindev-player>`, `<stepindev-quiz-session>`, then `<stepindev-crossword>`) and `src/player/player-element.ts`.
+Start reading at `src/main.ts` (registers `<stepindev-player>`, `<stepindev-quiz-session>`, `<stepindev-crossword>`, then `<stepindev-quiz-review>`).
+
+`src/` layout:
+
+| Directory | Role |
+| --- | --- |
+| `player/` | `<stepindev-player>`: render, answers, practice check, storage |
+| `session/` | `<stepindev-quiz-session>` gate and join-page CSS |
+| `crossword/` | `<stepindev-crossword>` document, state, render |
+| `review/` | `<stepindev-quiz-review>` class-discussion overlay |
+| `test/` | Vitest harness (`mountEmbedded` and helpers) |

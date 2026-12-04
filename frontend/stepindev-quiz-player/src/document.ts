@@ -3,6 +3,7 @@ import {
   maxQuestionPoints,
   maxTimeLimitMinutes,
   minMatchingPairs,
+  minOrderSteps,
   minQuestionPoints,
   minTimeLimitMinutes,
 } from './attempt-limits';
@@ -34,14 +35,6 @@ export interface Question {
   points?: number;
 }
 
-export interface AnswerKeyEntry {
-  questionId: string;
-  points: number;
-  correctChoiceIds?: string[];
-  acceptedAnswer?: string;
-  sequence?: string[];
-}
-
 /** Quiz payload the classroom host sends to the player. */
 export interface TestDocument {
   id: string;
@@ -54,8 +47,6 @@ export interface TestDocument {
   practice?: true;
   /** Контроль only: how to order questions for the student. */
   questionShuffle?: QuestionShuffle;
-  /** Present on practice documents so the player can grade locally without a host. */
-  answerKey?: AnswerKeyEntry[];
 }
 
 export function parseTestDocument(value: unknown): TestDocument {
@@ -88,7 +79,6 @@ export function parseTestDocument(value: unknown): TestDocument {
   }
 
   const questionShuffle = parseQuestionShuffle(value.questionShuffle, practice);
-  const answerKey = parseAnswerKey(value.answerKey, questions, practice);
 
   return {
     id: value.id,
@@ -98,7 +88,6 @@ export function parseTestDocument(value: unknown): TestDocument {
     ...(forwardOnly ? { forwardOnly: true as const } : {}),
     ...(practice ? { practice: true as const } : {}),
     ...(questionShuffle === undefined ? {} : { questionShuffle }),
-    ...(answerKey ? { answerKey } : {}),
   };
 }
 
@@ -152,101 +141,6 @@ function parseOptionalTrueFlag(value: unknown, fieldName: string): boolean {
   }
 
   throw new Error(`Поле ${fieldName} должно быть логическим значением.`);
-}
-
-function parseAnswerKey(
-  value: unknown,
-  questions: Question[],
-  practice: boolean,
-): AnswerKeyEntry[] | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-
-  if (!practice) {
-    throw new Error('Поле answerKey допускается только в режиме практики.');
-  }
-
-  if (!Array.isArray(value) || value.length !== questions.length) {
-    throw new Error('Ключ ответов должен содержать по одной записи на каждый вопрос.');
-  }
-
-  const questionIds = new Set(questions.map((question) => question.id));
-  const seen = new Set<string>();
-  const entries: AnswerKeyEntry[] = [];
-
-  for (const [index, raw] of value.entries()) {
-    if (!isRecord(raw)) {
-      throw new Error(`Запись ${index} ключа ответов должна быть объектом.`);
-    }
-
-    if (typeof raw.questionId !== 'string' || raw.questionId.length === 0) {
-      throw new Error(`У записи ${index} ключа ответов нет идентификатора вопроса.`);
-    }
-
-    if (!questionIds.has(raw.questionId) || seen.has(raw.questionId)) {
-      throw new Error(`Запись ${index} ключа ответов ссылается на неизвестный вопрос.`);
-    }
-
-    seen.add(raw.questionId);
-
-    if (typeof raw.points !== 'number' || !Number.isInteger(raw.points) || raw.points < 1) {
-      throw new Error(
-        `У записи ${index} ключа ответов баллы должны быть целым числом не меньше 1.`,
-      );
-    }
-
-    const question = questions.find((item) => item.id === raw.questionId)!;
-    entries.push(parseAnswerKeyEntry(raw, question, index));
-  }
-
-  return entries;
-}
-
-function parseAnswerKeyEntry(
-  raw: Record<string, unknown>,
-  question: Question,
-  index: number,
-): AnswerKeyEntry {
-  const base: AnswerKeyEntry = {
-    questionId: question.id,
-    points: raw.points as number,
-  };
-
-  if (question.type === 'open-text') {
-    if (typeof raw.acceptedAnswer !== 'string') {
-      throw new Error(`У записи ${index} ключа ответов нет верного текста.`);
-    }
-
-    return { ...base, acceptedAnswer: raw.acceptedAnswer };
-  }
-
-  if (question.type === 'order' || question.type === 'matching') {
-    if (
-      !Array.isArray(raw.sequence) ||
-      raw.sequence.length !== question.choices.length ||
-      !raw.sequence.every((id) => typeof id === 'string')
-    ) {
-      throw new Error(`У записи ${index} ключа ответов нет верной последовательности.`);
-    }
-
-    return { ...base, sequence: raw.sequence as string[] };
-  }
-
-  if (
-    !Array.isArray(raw.correctChoiceIds) ||
-    raw.correctChoiceIds.length === 0 ||
-    !raw.correctChoiceIds.every((id) => typeof id === 'string')
-  ) {
-    throw new Error(`У записи ${index} ключа ответов нет верных вариантов.`);
-  }
-
-  return { ...base, correctChoiceIds: raw.correctChoiceIds as string[] };
-}
-
-export function serializeTestDocument(document: TestDocument): string {
-  // Escape "<" so JSON is safe inside <script type="application/json">.
-  return JSON.stringify(document).replace(/</g, '\\u003c');
 }
 
 function parseQuestion(value: unknown, index: number): Question {
@@ -305,7 +199,7 @@ function parseQuestion(value: unknown, index: number): Question {
   }
 
   ensureNoTerms(value, index);
-  const minimumChoices = value.type === 'order' ? 3 : 2;
+  const minimumChoices = value.type === 'order' ? minOrderSteps : 2;
   const choices = parseChoices(value.choices, index, minimumChoices, undefined, 'вариантов');
 
   return {

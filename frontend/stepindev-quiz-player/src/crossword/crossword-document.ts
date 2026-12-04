@@ -1,5 +1,4 @@
-export const CROSSWORD_MAX_GRID = 20;
-export const CROSSWORD_MAX_WORDS = 30;
+import { crosswordMaxGridSize, crosswordMaxWords } from '../attempt-limits';
 
 export type CrosswordDirection = 'across' | 'down';
 
@@ -35,8 +34,8 @@ export function parseCrosswordDocument(value: unknown): CrosswordDocument {
 
   const rows = asPositiveInt(value.rows, 'Число строк');
   const columns = asPositiveInt(value.columns, 'Число столбцов');
-  if (rows > CROSSWORD_MAX_GRID || columns > CROSSWORD_MAX_GRID) {
-    throw new Error(`Размер сетки — от 1 до ${CROSSWORD_MAX_GRID}.`);
+  if (rows > crosswordMaxGridSize || columns > crosswordMaxGridSize) {
+    throw new Error(`Размер сетки — от 1 до ${crosswordMaxGridSize}.`);
   }
 
   const across = parsePlacements(value.across, 'across');
@@ -45,8 +44,8 @@ export function parseCrosswordDocument(value: unknown): CrosswordDocument {
     throw new Error('Нужно хотя бы одно слово.');
   }
 
-  if (across.length + down.length > CROSSWORD_MAX_WORDS) {
-    throw new Error(`Слишком много слов — максимум ${CROSSWORD_MAX_WORDS}.`);
+  if (across.length + down.length > crosswordMaxWords) {
+    throw new Error(`Слишком много слов — максимум ${crosswordMaxWords}.`);
   }
 
   return {

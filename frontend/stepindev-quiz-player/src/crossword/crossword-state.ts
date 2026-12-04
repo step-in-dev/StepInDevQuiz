@@ -1,3 +1,4 @@
+import { sessionStore, storageGet, storageRemove, storageSet } from '../storage';
 import type {
   CrosswordDirection,
   CrosswordDocument,
@@ -145,9 +146,9 @@ export function snapshotLetters(state: CrosswordPlayState): Record<string, strin
 
 export function readStoredLetters(
   document: CrosswordDocument,
-  storage: Storage = sessionStorage,
+  storage: Storage | null = sessionStore(),
 ): Record<string, string> {
-  const raw = storage.getItem(lettersStorageKey(document.id));
+  const raw = storageGet(lettersStorageKey(document.id), storage);
   if (!raw) {
     return {};
   }
@@ -188,18 +189,22 @@ export function readStoredLetters(
   }
 }
 
-export function persistLetters(state: CrosswordPlayState, storage: Storage = sessionStorage): void {
-  storage.setItem(
+export function persistLetters(
+  state: CrosswordPlayState,
+  storage: Storage | null = sessionStore(),
+): void {
+  storageSet(
     lettersStorageKey(state.document.id),
     JSON.stringify({
       layout: layoutFingerprint(state.document),
       letters: snapshotLetters(state),
     }),
+    storage,
   );
 }
 
-export function clearStoredLetters(id: string, storage: Storage = sessionStorage): void {
-  storage.removeItem(lettersStorageKey(id));
+export function clearStoredLetters(id: string, storage: Storage | null = sessionStore()): void {
+  storageRemove(lettersStorageKey(id), storage);
 }
 
 export function activeWord(state: CrosswordPlayState): CrosswordWord | null {

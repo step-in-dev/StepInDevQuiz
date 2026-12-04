@@ -1,4 +1,5 @@
 import type { Question, TestDocument } from '../document';
+import themeStyles from '../theme.css';
 import {
   type AnswerMap,
   formatGradeStatus,
@@ -10,7 +11,6 @@ import {
   toSubmission,
 } from './answers';
 import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
-import { gradeLocally } from './grade-local';
 import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
@@ -20,7 +20,7 @@ import { createChoiceLabel, createOpenTextInput } from './question-cards';
 import { paintReviewOverlay, type ReviewOverlay } from './review-overlay';
 import { createSteps } from './step-reorder';
 
-const playerSheet = promptStyles + playerStyles;
+const playerSheet = themeStyles + promptStyles + playerStyles;
 
 export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
 export type { ReviewOverlay } from './review-overlay';
@@ -619,11 +619,6 @@ export function renderPlayer(
         }
 
         applyPracticeGrade(parseGradeResult(await response.json()), checkedQuestionId);
-        return;
-      }
-
-      if (document.answerKey) {
-        applyPracticeGrade(gradeLocally(document, currentAnswers), checkedQuestionId);
         return;
       }
 

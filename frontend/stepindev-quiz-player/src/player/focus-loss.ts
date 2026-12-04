@@ -1,3 +1,5 @@
+import { sessionStore, storageGet, storageRemove, storageSet } from '../storage';
+
 /** Ignore transient blur/visibility churn while the player mounts. */
 export const FOCUS_LOSS_GRACE_MS = 300;
 
@@ -108,16 +110,8 @@ export function clearFocusLossStorage(
   attemptId: string | null,
   storage: Storage | null = sessionStore(),
 ): void {
-  if (!storage) {
-    return;
-  }
-
-  try {
-    storage.removeItem(focusLossStorageKey(attemptId));
-    storage.removeItem(focusLossSettledStorageKey(attemptId));
-  } catch {
-    // Private mode / quota.
-  }
+  storageRemove(focusLossStorageKey(attemptId), storage);
+  storageRemove(focusLossSettledStorageKey(attemptId), storage);
 }
 
 function isAway(doc: Document): boolean {
@@ -125,57 +119,25 @@ function isAway(doc: Document): boolean {
 }
 
 function readStoredCount(storage: Storage | null, key: string): number {
-  if (!storage) {
+  const raw = storageGet(key, storage);
+  if (!raw) {
     return 0;
   }
 
-  try {
-    const raw = storage.getItem(key);
-    if (!raw) {
-      return 0;
-    }
-
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
-  } catch {
-    return 0;
-  }
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
 }
 
 function writeStoredCount(storage: Storage | null, key: string, count: number): void {
-  if (!storage) {
-    return;
-  }
-
-  try {
-    storage.setItem(key, String(count));
-  } catch {
-    // Private mode / quota — keep counting in memory only.
-  }
+  storageSet(key, String(count), storage);
 }
 
 function readSettled(storage: Storage | null, key: string): boolean {
-  if (!storage) {
-    return false;
-  }
-
-  try {
-    return storage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
+  return storageGet(key, storage) === '1';
 }
 
 function writeSettled(storage: Storage | null, key: string): void {
-  if (!storage) {
-    return;
-  }
-
-  try {
-    storage.setItem(key, '1');
-  } catch {
-    // Private mode / quota.
-  }
+  storageSet(key, '1', storage);
 }
 
 function defaultSchedule(win: Window): (callback: () => void, ms: number) => { clear: () => void } {
@@ -187,12 +149,4 @@ function defaultSchedule(win: Window): (callback: () => void, ms: number) => { c
       },
     };
   };
-}
-
-function sessionStore(): Storage | null {
-  try {
-    return globalThis.sessionStorage;
-  } catch {
-    return null;
-  }
 }

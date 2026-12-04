@@ -16,11 +16,16 @@ The teacher editor is Avalonia on desktop. The student interface is the TypeScri
 
 ## Core features
 
-- Visual test editor (desktop; five question types: single choice, multiple choice, open text, order, matching)
-- Folder organization for quizzes
-- Classroom testing sessions with attempt collection and results
-- Quiz package import/export and printable `.docx` export
-- Optional LLM-assisted quiz generation
+- Visual quiz editor (desktop; five question types: single choice, multiple choice, open text, order, matching)
+- Crossword editor and student crossword player
+- Folder organization for quizzes and crosswords
+- Classroom sessions: practice and control modes, attempt collection, results
+- Error analysis with a loopback class-discussion host (`ReviewWebHost`)
+- Quiz variants
+- Mark scales
+- Prompt images, fenced code, and markdown tables
+- Quiz and crossword package import/export and printable `.docx` export
+- Optional LLM-assisted quiz/crossword generation from a materials folder (`AGENTS.md` tools)
 - Automatic answer recovery after disconnections
 
 ## Later
@@ -31,7 +36,7 @@ Optional cloud storage so a teacher can sync tests between their own devices. Op
 
 | Layer | Stack |
 | --- | --- |
-| Student player | Vanilla TypeScript, custom element, esbuild classic IIFE. Vitest for unit tests. |
+| Student player | Vanilla TypeScript, custom elements, esbuild classic IIFE. Vitest for unit tests. |
 | Backend | Shared domain and application logic used in-process by desktop. Student HTTP is ASP.NET Core (.NET 10) hosted inside the desktop app. |
 | Desktop | Avalonia 12 teacher editor and in-process Kestrel host for students. |
 | Persistence | EF Core 10 SQLite (`Infrastructure`). |
@@ -46,12 +51,13 @@ Avalonia desktop
   teacher UI → Application services (in-process)
 Kestrel
   student API + TypeScript player
+  loopback teacher review host
         │
         ▼
       SQLite
 ```
 
-The player is one `<stepindev-player>` custom element. An HTTP `src` is used when the app hosts a session.
+The player registers four custom elements: `<stepindev-player>`, `<stepindev-quiz-session>`, `<stepindev-crossword>`, and `<stepindev-quiz-review>`. An HTTP `src` is used when the app hosts a session.
 
 ## Repository layout
 
@@ -74,8 +80,10 @@ The player is one `<stepindev-player>` custom element. An HTTP `src` is used whe
 │   ├── StepInDev.Quiz.Application.Tests/
 │   ├── StepInDev.Quiz.Hosting.Tests/
 │   ├── StepInDev.Quiz.Desktop.Tests/
-│   └── StepInDev.Quiz.Desktop.UITests/
+│   ├── StepInDev.Quiz.Desktop.UITests/
+│   └── fixtures/
 │
+├── tools/                        standalone offline author scripts
 ├── StepInDev.Quiz.sln
 └── README.md
 ```
@@ -85,7 +93,7 @@ The player is one `<stepindev-player>` custom element. An HTTP `src` is used whe
 | `StepInDev.Quiz.Domain` | Entities and domain rules |
 | `StepInDev.Quiz.Application` | Use cases, independent of storage and UI |
 | `StepInDev.Quiz.Infrastructure` | EF Core model and SQLite |
-| `StepInDev.Quiz.Hosting` | In-process Kestrel student host |
+| `StepInDev.Quiz.Hosting` | In-process Kestrel student host and loopback teacher review host |
 | `stepindev-quiz-player` | Student take-test UI served by the classroom host |
 | `StepInDev.Quiz.Desktop` | Classroom teacher app; hosts Kestrel in-process |
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
@@ -120,12 +128,14 @@ corepack npm run build
 
 Build the student player before the desktop host so `player.iife.js`, `shell.css`, and `page-chrome.css` can be copied into `wwwroot`.
 
-Student take e2e (Playwright Chromium in `StepInDev.Quiz.Hosting.Tests`) needs that player build and a one-time browser install. Without them the two tests fail, with the command to run in the message:
+Student take e2e (Playwright Chromium in `StepInDev.Quiz.Hosting.Tests`) needs that player build and a one-time browser install. Without them the tests fail, with the command to run in the message:
 
 ```bash
 pwsh tests/StepInDev.Quiz.Hosting.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
-dotnet test tests/StepInDev.Quiz.Hosting.Tests --filter FullyQualifiedName~PlayerTakeE2E
+dotnet test tests/StepInDev.Quiz.Hosting.Tests --filter FullyQualifiedName~E2E
 ```
+
+There are 3 Playwright E2E fixtures and 7 tests (`PlayerTakeE2E`, `CrosswordTakeE2E`, `ReviewE2E`).
 
 Desktop (classroom host):
 

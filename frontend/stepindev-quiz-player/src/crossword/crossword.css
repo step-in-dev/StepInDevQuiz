@@ -1,29 +1,4 @@
 :host {
-  --bg: #f7f4ee;
-  --ink: #0a3d38;
-  --muted: #5a6f6c;
-  --teal: #0d5c56;
-  --mustard: #e0a825;
-  --surface: #fffefb;
-  --border: #c5d4d1;
-  --border-strong: #9bb8b3;
-  --wash: #e6f2f0;
-  --active-word-bg: #b7d3ea;
-  --code-bg: #f6f9f8;
-  --code-fg: #0a3d38;
-  --code-kw: #0b5394;
-  --code-str: #8f3f1b;
-  --code-cmt: #5c6f6c;
-  --shadow: rgba(10, 61, 56, 0.08);
-  --shadow-strong: rgba(10, 61, 56, 0.16);
-  --radius-card: 0.45rem;
-  --radius-control: 0.35rem;
-  --radius-code: 0.35rem;
-  --correct: #156518;
-  --correct-bg: #b7e4bc;
-  --wrong: #b71c1c;
-  --wrong-bg: #fdecec;
-
   display: block;
   box-sizing: border-box;
   min-height: 100vh;
@@ -320,42 +295,6 @@ button:focus-visible,
 .error {
   background: #fdecec;
   border-color: #f5c2c0;
-}
-
-.prompt pre,
-.prompt pre code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-weight: 500;
-  font-size: 1em;
-  line-height: 1.5;
-}
-
-.prompt pre {
-  box-sizing: border-box;
-  max-width: 100%;
-  min-width: 0;
-  margin: 0.75rem 0 0;
-  padding: 0.9rem 1rem;
-  background: var(--code-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-code);
-  overflow-x: auto;
-  white-space: pre;
-  color: var(--code-fg);
-}
-
-.tok-keyword {
-  color: var(--code-kw);
-  font-weight: 700;
-}
-
-.tok-string {
-  color: var(--code-str);
-}
-
-.tok-comment {
-  color: var(--code-cmt);
-  font-style: italic;
 }
 
 .letter-input {

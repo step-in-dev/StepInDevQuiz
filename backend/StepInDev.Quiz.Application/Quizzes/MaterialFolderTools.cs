@@ -152,14 +152,14 @@ public sealed class MaterialFolderTools : ILlmToolSession
             if (length > MaxAgentsFileBytes)
             {
                 throw new QuizGenerationException(
-                    "Файл AGENTS.md в папке с материалами больше 16 КБ.");
+                    "Файл AGENTS.md в папке с материалами больше 32 КБ.");
             }
 
             var text = File.ReadAllText(path, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false));
             if (Encoding.UTF8.GetByteCount(text) > MaxAgentsFileBytes)
             {
                 throw new QuizGenerationException(
-                    "Файл AGENTS.md в папке с материалами больше 16 КБ.");
+                    "Файл AGENTS.md в папке с материалами больше 32 КБ.");
             }
 
             var trimmed = text.Trim();

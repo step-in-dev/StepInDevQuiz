@@ -766,6 +766,36 @@ describe('stepindev-crossword', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('styles inline code in crossword clues', async () => {
+    const withInline: CrosswordDocument = {
+      ...sample,
+      across: [{ number: 1, row: 0, column: 0, answer: 'КОТ', clue: 'животное `КОТ`' }],
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify(withInline), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    try {
+      const element = document.createElement(CROSSWORD_TAG);
+      element.setAttribute('src', '/api/crosswords/ABCDEF');
+      document.body.append(element);
+      await waitFor(
+        () => element.shadowRoot?.querySelector('.prompt code.inline') instanceof HTMLElement,
+      );
+
+      const code = element.shadowRoot?.querySelector('.prompt code.inline');
+      expect(code?.textContent).toBe('КОТ');
+      const sheet = element.shadowRoot?.querySelector('style')?.textContent ?? '';
+      expect(sheet).toContain('.inline');
+      expect(sheet).toContain('--inline-bg');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 function typeLetters(root: ShadowRoot | null | undefined, keys: string[]): void {

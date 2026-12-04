@@ -86,7 +86,7 @@ public sealed class EfQuizRepository : IQuizRepository
     public async Task AddFolder(QuizFolder folder, CancellationToken cancellationToken = default)
     {
         _db.QuizFolders.Add(folder);
-        await _db.SaveChangesAsync(cancellationToken);
+        await Persist(cancellationToken);
     }
 
     public Task<QuizFolder?> GetFolderById(Guid id, CancellationToken cancellationToken = default)
@@ -148,8 +148,31 @@ public sealed class EfQuizRepository : IQuizRepository
         }
         catch (DbUpdateException)
         {
+            await ThrowIfDuplicateFolderName(CancellationToken.None);
             await ThrowIfJoinCodeTaken(CancellationToken.None);
             throw;
+        }
+    }
+
+    private async Task ThrowIfDuplicateFolderName(CancellationToken cancellationToken)
+    {
+        var pendingFolders = _db.ChangeTracker.Entries<QuizFolder>()
+            .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+            .Select(entry => entry.Entity)
+            .ToList();
+
+        var existingFolders = await _db.QuizFolders
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        foreach (var folder in pendingFolders)
+        {
+            var conflict = existingFolders.FirstOrDefault(existing =>
+                existing.Id != folder.Id && existing.Name == folder.Name);
+            if (conflict is not null)
+            {
+                throw new InvalidQuizException($"Папка «{folder.Name}» уже существует.");
+            }
         }
     }
 
