@@ -47,6 +47,19 @@ describe('formatGradeStatus', () => {
 
     expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2, частично: 1. Баллы: 2 из 3.');
   });
+
+  it('does not count a malformed full-points miss as partial', () => {
+    const result: GradeResult = {
+      correct: 2,
+      total: 3,
+      questions: [
+        { questionId: 'a', isCorrect: true, earnedPoints: 1, totalPoints: 1 },
+        { questionId: 'b', isCorrect: false, earnedPoints: 2, totalPoints: 2 },
+      ],
+    };
+
+    expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2. Баллы: 2 из 3.');
+  });
 });
 
 describe('parseGradeResult', () => {
@@ -89,6 +102,36 @@ describe('parseGradeResult', () => {
       correct: 1,
       total: 1,
       questions: [{ questionId: 'q1', isCorrect: true }],
+    });
+  });
+
+  it('drops earnedPoints and totalPoints that are negative, NaN, or non-finite', () => {
+    expect(
+      parseGradeResult({
+        correct: 0,
+        total: 2,
+        questions: [
+          {
+            questionId: 'q1',
+            isCorrect: false,
+            earnedPoints: -1,
+            totalPoints: 2,
+          },
+          {
+            questionId: 'q2',
+            isCorrect: false,
+            earnedPoints: Number.NaN,
+            totalPoints: Number.POSITIVE_INFINITY,
+          },
+        ],
+      }),
+    ).toEqual({
+      correct: 0,
+      total: 2,
+      questions: [
+        { questionId: 'q1', isCorrect: false, totalPoints: 2 },
+        { questionId: 'q2', isCorrect: false },
+      ],
     });
   });
 });

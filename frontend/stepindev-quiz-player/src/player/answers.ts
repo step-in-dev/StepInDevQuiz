@@ -164,13 +164,7 @@ export function formatGradeStatus(result: GradeResult, questionCount: number): s
       0,
     );
     const partialCount = result.questions.reduce(
-      (count, question) =>
-        count +
-        (!question.isCorrect &&
-        typeof question.earnedPoints === 'number' &&
-        question.earnedPoints > 0
-          ? 1
-          : 0),
+      (count, question) => count + (isPartialCredit(question) ? 1 : 0),
       0,
     );
     const summary =
@@ -181,6 +175,22 @@ export function formatGradeStatus(result: GradeResult, questionCount: number): s
   }
 
   return `Результат: ${result.correct} из ${result.total}.`;
+}
+
+/** True when some points were earned but the answer is not fully correct. */
+export function isPartialCredit(
+  grade: Pick<QuestionGrade, 'isCorrect' | 'earnedPoints' | 'totalPoints'>,
+  fallbackTotalPoints?: number,
+): boolean {
+  if (grade.isCorrect || typeof grade.earnedPoints !== 'number' || grade.earnedPoints <= 0) {
+    return false;
+  }
+
+  const totalPoints =
+    typeof grade.totalPoints === 'number' && grade.totalPoints > 0
+      ? grade.totalPoints
+      : fallbackTotalPoints;
+  return typeof totalPoints !== 'number' || totalPoints <= 0 || grade.earnedPoints < totalPoints;
 }
 
 export function toSubmission(

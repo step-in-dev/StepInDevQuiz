@@ -6,6 +6,7 @@ import {
   type GradeResult,
   handleSubmit,
   isChoiceSelected,
+  isPartialCredit,
   mergeVisibleAnswer,
   type QuestionGrade,
 } from './answers';
@@ -210,8 +211,7 @@ export function renderPlayer(
     }
 
     practiceMark.hidden = false;
-    const isPartial =
-      !grade.isCorrect && typeof grade.earnedPoints === 'number' && grade.earnedPoints > 0;
+    const isPartial = isPartialCredit(grade, question.points);
     if (grade.isCorrect) {
       practiceMark.textContent = 'Верно';
       practiceMark.classList.toggle('is-correct', true);
