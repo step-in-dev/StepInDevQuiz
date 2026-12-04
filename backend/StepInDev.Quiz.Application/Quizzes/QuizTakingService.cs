@@ -294,27 +294,25 @@ public sealed class QuizTakingService : IQuizTakingService
         {
             totalPoints += question.Points;
             answersByQuestionId.TryGetValue(question.Id, out var answer);
-            var isCorrect = GradeQuestion(question, answer);
-            if (isCorrect)
-            {
-                earnedPoints += question.Points;
-            }
+            var earned = GradeQuestion(question, answer);
+            var isCorrect = earned == question.Points;
+            earnedPoints += earned;
 
-            grades.Add(new QuestionGrade(question.Id, isCorrect));
+            grades.Add(new QuestionGrade(question.Id, isCorrect, earned, question.Points));
         }
 
         return new QuizGrade(earnedPoints, totalPoints, grades);
     }
 
-    private static bool GradeQuestion(Question question, SubmittedAnswer? answer)
+    private static int GradeQuestion(Question question, SubmittedAnswer? answer)
     {
         return question.Type switch
         {
-            QuestionType.SingleChoice => GradeSingleChoice(question, answer),
+            QuestionType.SingleChoice => GradeSingleChoice(question, answer) ? question.Points : 0,
             QuestionType.MultipleChoice => GradeMultipleChoice(question, answer),
-            QuestionType.OpenText => GradeOpenText(question, answer),
-            QuestionType.Order or QuestionType.Matching => GradeOrder(question, answer),
-            _ => false
+            QuestionType.OpenText => GradeOpenText(question, answer) ? question.Points : 0,
+            QuestionType.Order or QuestionType.Matching => GradeOrder(question, answer) ? question.Points : 0,
+            _ => 0
         };
     }
 
@@ -337,11 +335,34 @@ public sealed class QuizTakingService : IQuizTakingService
         return false;
     }
 
-    private static bool GradeMultipleChoice(Question question, SubmittedAnswer? answer)
+    private static int GradeMultipleChoice(Question question, SubmittedAnswer? answer)
     {
+        var correct = question.Choices
+            .Where(choice => choice.IsCorrect)
+            .Select(choice => choice.Id)
+            .ToHashSet();
+        if (correct.Count == 0)
+        {
+            return 0;
+        }
+
         var selected = (answer?.ChoiceIds ?? []).ToHashSet();
-        var correct = question.Choices.Where(choice => choice.IsCorrect).Select(choice => choice.Id).ToHashSet();
-        return selected.SetEquals(correct);
+        var correctSelected = 0;
+        var wrongSelected = 0;
+        foreach (var choiceId in selected)
+        {
+            if (correct.Contains(choiceId))
+            {
+                correctSelected++;
+            }
+            else
+            {
+                wrongSelected++;
+            }
+        }
+
+        var net = Math.Max(0, correctSelected - wrongSelected);
+        return net * question.Points / correct.Count;
     }
 
     private static bool GradeOpenText(Question question, SubmittedAnswer? answer)

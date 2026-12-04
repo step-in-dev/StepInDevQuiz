@@ -244,6 +244,30 @@ describe('practice mode player', () => {
       );
     });
   });
+
+  it('shows a partial mark, clears it on edit, and switches to Верно when complete', async () => {
+    const player = await mountMultipleChoicePracticePlayer();
+    const submit = player.shadowRoot!.querySelector('button.submit') as HTMLButtonElement;
+
+    setCheckboxes(player, ['a', 'c', 'b']);
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Частично верно: 1 из 2');
+
+    const partialMark = practiceMark(player);
+    expect(partialMark?.classList.contains('is-partial')).toBe(true);
+    expect(partialMark?.classList.contains('is-correct')).toBe(false);
+    expect(partialMark?.classList.contains('is-wrong')).toBe(false);
+    expect(practiceStatus(player)?.textContent).toBe('Верно: 0 из 1, частично: 1. Баллы: 1 из 2.');
+
+    setCheckboxes(player, ['a', 'c']);
+    await waitFor(() => practiceMark(player)?.hidden === true);
+
+    submit.click();
+    await waitFor(() => practiceMarkText(player) === 'Верно');
+    expect(practiceMark(player)?.classList.contains('is-correct')).toBe(true);
+    expect(practiceMark(player)?.classList.contains('is-partial')).toBe(false);
+    expect(practiceMark(player)?.classList.contains('is-wrong')).toBe(false);
+  });
 });
 
 async function mountPracticePlayer(): Promise<HTMLElement> {
@@ -296,6 +320,107 @@ function jsonResponse(body: unknown): Response {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+const multipleChoicePracticeSrc = '/api/quizzes/mc-practice';
+const multipleChoicePracticeSubmitUrl = `${multipleChoicePracticeSrc}/submit`;
+const multipleChoicePractice = parseTestDocument({
+  id: 'mc-practice',
+  title: 'Практика: гласные',
+  practice: true,
+  questions: [
+    {
+      id: 'q-vowels',
+      prompt: 'Отметьте гласные.',
+      type: 'multiple-choice',
+      points: 2,
+      choices: [
+        { id: 'a', text: 'A' },
+        { id: 'b', text: 'B' },
+        { id: 'c', text: 'E' },
+        { id: 'd', text: 'C' },
+      ],
+    },
+  ],
+});
+
+async function mountMultipleChoicePracticePlayer(): Promise<HTMLElement> {
+  seedOrder(multipleChoicePractice);
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (init?.method === 'POST') {
+      expect(url).toBe(multipleChoicePracticeSubmitUrl);
+      const payload = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+      return jsonResponse(gradeMultipleChoicePractice(payload));
+    }
+
+    expect(url.split('?')[0]).toBe(multipleChoicePracticeSrc);
+    return jsonResponse(multipleChoicePractice);
+  };
+
+  const player = document.createElement(PLAYER_TAG);
+  player.setAttribute('src', multipleChoicePracticeSrc);
+  document.body.append(player);
+  await waitFor(
+    () => player.shadowRoot?.querySelector('button.submit') instanceof HTMLButtonElement,
+  );
+  return player;
+}
+
+function gradeMultipleChoicePractice(payload: {
+  answers?: Array<{ questionId?: string; choiceIds?: string[] }>;
+}): {
+  correct: number;
+  total: number;
+  questions: Array<{
+    questionId: string;
+    isCorrect: boolean;
+    earnedPoints: number;
+    totalPoints: number;
+  }>;
+} {
+  const correct = new Set(['a', 'c']);
+  const selected = new Set(
+    payload.answers?.find((answer) => answer.questionId === 'q-vowels')?.choiceIds ?? [],
+  );
+  let correctSelected = 0;
+  let wrongSelected = 0;
+  for (const choiceId of selected) {
+    if (correct.has(choiceId)) {
+      correctSelected += 1;
+    } else {
+      wrongSelected += 1;
+    }
+  }
+
+  const earned = (Math.max(0, correctSelected - wrongSelected) * 2) / correct.size;
+  return {
+    correct: earned,
+    total: 2,
+    questions: [
+      {
+        questionId: 'q-vowels',
+        isCorrect: earned === 2,
+        earnedPoints: earned,
+        totalPoints: 2,
+      },
+    ],
+  };
+}
+
+function setCheckboxes(player: HTMLElement, values: string[]): void {
+  const boxes = [
+    ...player.shadowRoot!.querySelectorAll('input[type="checkbox"]'),
+  ] as HTMLInputElement[];
+  for (const box of boxes) {
+    const shouldCheck = values.includes(box.value);
+    if (box.checked === shouldCheck) {
+      continue;
+    }
+
+    box.checked = shouldCheck;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 }
 
 function selectChoice(player: HTMLElement, value: string): void {

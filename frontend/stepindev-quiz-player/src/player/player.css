@@ -502,6 +502,10 @@ select:focus-visible {
   color: #1b5e20;
 }
 
+.practice-mark.is-partial {
+  color: var(--warning-ink);
+}
+
 .practice-mark.is-wrong {
   color: #b71c1c;
 }

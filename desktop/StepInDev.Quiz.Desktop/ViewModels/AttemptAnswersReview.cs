@@ -9,7 +9,8 @@ public sealed record AttemptAnswerReviewItem(
     int Number,
     string Prompt,
     string Verdict,
-    string AnswerText)
+    string AnswerText,
+    bool IsPartial = false)
 {
     public string NumberedPrompt =>
         string.Create(CultureInfo.CurrentCulture, $"{Number}. {Prompt}");
@@ -74,15 +75,17 @@ internal static class AttemptAnswersReview
                 answersByQuestion.TryGetValue(question.Id, out var answer);
                 gradesByQuestion.TryGetValue(question.Id, out var questionGrade);
                 var answerText = FormatAnswer(question, answer);
-                var verdict = FormatVerdict(
-                    questionGrade?.IsCorrect == true,
+                var (verdict, isPartial) = FormatVerdict(
+                    question,
+                    questionGrade,
                     SubmittedAnswerRules.HasReceivedAnswer(question, answer));
                 var prompt = question.Prompt.Trim();
                 built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
                     verdict,
-                    answerText));
+                    answerText,
+                    isPartial));
                 number++;
             }
 
@@ -102,14 +105,30 @@ internal static class AttemptAnswersReview
         }
     }
 
-    private static string FormatVerdict(bool isCorrect, bool hasAnswer)
+    private static (string Verdict, bool IsPartial) FormatVerdict(
+        QuizSnapshotQuestion question,
+        QuestionGrade? questionGrade,
+        bool hasAnswer)
     {
-        if (isCorrect)
+        if (questionGrade?.IsCorrect == true)
         {
-            return "верно";
+            return ("верно", false);
         }
 
-        return hasAnswer ? "неверно" : string.Empty;
+        if (questionGrade?.EarnedPoints is int earned && earned > 0)
+        {
+            var totalPoints = questionGrade.TotalPoints is int total && total > 0
+                ? total
+                : question.Points;
+            if (earned < totalPoints)
+            {
+                return (
+                    string.Create(CultureInfo.CurrentCulture, $"частично ({earned} из {totalPoints})"),
+                    true);
+            }
+        }
+
+        return (hasAnswer ? "неверно" : string.Empty, false);
     }
 
     internal static string FormatAnswer(QuizSnapshotQuestion question, SubmittedAnswer? answer)

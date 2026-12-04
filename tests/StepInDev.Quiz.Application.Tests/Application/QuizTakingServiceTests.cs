@@ -535,6 +535,155 @@ public sealed class QuizTakingServiceTests
         Assert.That(missing.Questions[0].IsCorrect, Is.False);
     }
 
+    [TestCase(2, 2, 2, 0, 2)]
+    [TestCase(2, 2, 1, 0, 1)]
+    [TestCase(2, 2, 2, 1, 1)]
+    [TestCase(2, 2, 1, 1, 0)]
+    [TestCase(2, 2, 2, 2, 0)]
+    [TestCase(2, 2, 0, 0, 0)]
+    [TestCase(1, 2, 2, 0, 1)]
+    [TestCase(1, 2, 1, 0, 0)]
+    [TestCase(1, 2, 2, 1, 0)]
+    [TestCase(3, 3, 2, 0, 2)]
+    [TestCase(3, 3, 1, 0, 1)]
+    [TestCase(3, 3, 3, 1, 2)]
+    [TestCase(5, 3, 2, 0, 3)]
+    [TestCase(5, 3, 1, 0, 1)]
+    [TestCase(5, 3, 3, 1, 3)]
+    [TestCase(2, 3, 2, 0, 1)]
+    [TestCase(2, 3, 1, 0, 0)]
+    [TestCase(3, 2, 1, 0, 1)]
+    [TestCase(3, 1, 1, 0, 3)]
+    [TestCase(3, 1, 1, 1, 0)]
+    public async Task Grade_MultipleChoice_AwardsNetCorrectIntegerPoints(
+        int points,
+        int correctCount,
+        int selectedCorrect,
+        int selectedWrong,
+        int expected)
+    {
+        var (taking, code, questionId, correctIds, wrongIds) =
+            await SeedScoredMultipleChoice(points, correctCount, Math.Max(selectedWrong, 2));
+        var selected = correctIds.Take(selectedCorrect).Concat(wrongIds.Take(selectedWrong)).ToList();
+        var submission = selected.Count == 0
+            ? new QuizSubmission([])
+            : new QuizSubmission([new SubmittedAnswer(questionId, selected, null)]);
+
+        var grade = await taking.Grade(code, submission);
+
+        Assert.That(grade.Correct, Is.EqualTo(expected));
+        Assert.That(grade.Total, Is.EqualTo(points));
+        Assert.That(grade.Questions[0].IsCorrect, Is.EqualTo(expected == points));
+        Assert.That(grade.Questions[0].EarnedPoints, Is.EqualTo(expected));
+        Assert.That(grade.Questions[0].TotalPoints, Is.EqualTo(points));
+    }
+
+    [Test]
+    public async Task Grade_MultipleChoice_DeduplicatesRepeatedChoiceIds()
+    {
+        var (taking, code, questionId, correctIds, _) = await SeedScoredMultipleChoice(2, 2, 2);
+
+        var grade = await taking.Grade(
+            code,
+            new QuizSubmission([new SubmittedAnswer(questionId, [correctIds[0], correctIds[0]], null)]));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].IsCorrect, Is.False);
+        Assert.That(grade.Questions[0].EarnedPoints, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].TotalPoints, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Grade_MultipleChoice_CountsUnknownChoiceIdsAsWrong()
+    {
+        var (taking, code, questionId, correctIds, _) = await SeedScoredMultipleChoice(2, 2, 2);
+
+        var grade = await taking.Grade(
+            code,
+            new QuizSubmission(
+            [
+                new SubmittedAnswer(questionId, [correctIds[0], correctIds[1], Guid.NewGuid()], null)
+            ]));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].IsCorrect, Is.False);
+        Assert.That(grade.Questions[0].EarnedPoints, Is.EqualTo(1));
+        Assert.That(grade.Questions[0].TotalPoints, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task SaveProgress_PersistsPartialMultipleChoicePoints()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var attempts = new FakeQuizAttemptRepository();
+        var attemptService = new QuizAttemptService(repository, attempts, time);
+        var quizService = new QuizService(
+            repository,
+            new FakeQuizImageRepository(),
+            new FakeMarkScaleRepository(),
+            new FakeNewQuizDefaultsStore(),
+            time);
+        var taking = new QuizTakingService(repository, new FakeQuizImageRepository(), attemptService);
+        var seeded = await SeedScoredMultipleChoiceOn(
+            quizService,
+            time,
+            points: 2,
+            correctCount: 2,
+            wrongCount: 2,
+            mode: QuizMode.Control);
+        var opened = await attemptService.CreateAttempt(seeded.Code, new CreateAttemptRequest("Ann"));
+
+        await taking.SaveProgress(
+            seeded.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.QuestionId, [seeded.CorrectIds[0], seeded.CorrectIds[1], seeded.WrongIds[0]], null)],
+                opened.AttemptId));
+
+        var listed = await attemptService.ListByQuizId(seeded.QuizId);
+        Assert.That(listed[0].Correct, Is.EqualTo(1));
+        Assert.That(listed[0].Total, Is.EqualTo(2));
+
+        var detail = await attemptService.GetDetail(opened.AttemptId);
+        Assert.That(detail.GradeJson, Does.Contain("\"earnedPoints\":1"));
+        Assert.That(detail.GradeJson, Does.Contain("\"totalPoints\":2"));
+        Assert.That(detail.GradeJson, Does.Contain("\"isCorrect\":false"));
+    }
+
+    [Test]
+    public async Task Grade_MatchingAndOrder_StayAllOrNothingWhenWeighted()
+    {
+        var (orderTaking, orderCode, _, orderQuestionId, firstId, secondId, _) =
+            await SeedOrderQuiz(points: 3);
+        var (matchingTaking, matchingCode, _, matchingQuestionId, matchFirst, matchSecond, matchThird) =
+            await SeedMatchingQuiz(points: 3);
+
+        var orderPartial = await orderTaking.Grade(
+            orderCode,
+            new QuizSubmission([new SubmittedAnswer(orderQuestionId, [firstId, secondId], null)]));
+        var matchingPartial = await matchingTaking.Grade(
+            matchingCode,
+            new QuizSubmission(
+            [
+                new SubmittedAnswer(matchingQuestionId, [matchFirst, matchSecond], null)
+            ]));
+        var matchingWrong = await matchingTaking.Grade(
+            matchingCode,
+            new QuizSubmission(
+            [
+                new SubmittedAnswer(matchingQuestionId, [matchSecond, matchFirst, matchThird], null)
+            ]));
+
+        Assert.That(orderPartial.Correct, Is.EqualTo(0));
+        Assert.That(orderPartial.Total, Is.EqualTo(3));
+        Assert.That(orderPartial.Questions[0].IsCorrect, Is.False);
+        Assert.That(orderPartial.Questions[0].EarnedPoints, Is.EqualTo(0));
+        Assert.That(matchingPartial.Correct, Is.EqualTo(0));
+        Assert.That(matchingPartial.Questions[0].EarnedPoints, Is.EqualTo(0));
+        Assert.That(matchingWrong.Correct, Is.EqualTo(0));
+        Assert.That(matchingWrong.Questions[0].EarnedPoints, Is.EqualTo(0));
+    }
+
     [Test]
     public void Grade_MissingCode_Throws()
     {
@@ -648,7 +797,7 @@ public sealed class QuizTakingServiceTests
         Guid QuestionId,
         Guid FirstId,
         Guid SecondId,
-        Guid ThirdId)> SeedOrderQuiz()
+        Guid ThirdId)> SeedOrderQuiz(int points = QuizLimits.DefaultQuestionPoints)
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
@@ -676,7 +825,8 @@ public sealed class QuizTakingServiceTests
                         new ChoiceContent(firstId, "Select the sky", false),
                         new ChoiceContent(secondId, "Choose the sky layer", false),
                         new ChoiceContent(thirdId, "Choose Invert", false)
-                    ])
+                    ],
+                    points)
             ],
             Mode: QuizMode.Practice));
 
@@ -691,7 +841,7 @@ public sealed class QuizTakingServiceTests
         Guid QuestionId,
         Guid FirstId,
         Guid SecondId,
-        Guid ThirdId)> SeedMatchingQuiz()
+        Guid ThirdId)> SeedMatchingQuiz(int points = QuizLimits.DefaultQuestionPoints)
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
@@ -719,11 +869,85 @@ public sealed class QuizTakingServiceTests
                         new ChoiceContent(firstId, "photosynthesis", false, "plants make food from light"),
                         new ChoiceContent(secondId, "respiration", false, "cells release energy"),
                         new ChoiceContent(thirdId, "transpiration", false, "water leaves the plant")
-                    ])
+                    ],
+                    points)
             ],
             Mode: QuizMode.Practice));
 
         var content = await quizService.GetById(id);
         return (taking, content.Code, id, questionId, firstId, secondId, thirdId);
+    }
+
+    private static async Task<(
+        QuizTakingService Taking,
+        string Code,
+        Guid QuestionId,
+        IReadOnlyList<Guid> CorrectIds,
+        IReadOnlyList<Guid> WrongIds)> SeedScoredMultipleChoice(
+        int points,
+        int correctCount,
+        int wrongCount,
+        QuizMode mode = QuizMode.Practice)
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeQuizRepository();
+        var quizService = new QuizService(
+            repository,
+            new FakeQuizImageRepository(),
+            new FakeMarkScaleRepository(),
+            new FakeNewQuizDefaultsStore(),
+            time);
+        var taking = CreateTaking(repository, timeProvider: time);
+        var seeded = await SeedScoredMultipleChoiceOn(
+            quizService,
+            time,
+            points,
+            correctCount,
+            wrongCount,
+            mode);
+        return (taking, seeded.Code, seeded.QuestionId, seeded.CorrectIds, seeded.WrongIds);
+    }
+
+    private static async Task<(
+        string Code,
+        Guid QuizId,
+        Guid QuestionId,
+        IReadOnlyList<Guid> CorrectIds,
+        IReadOnlyList<Guid> WrongIds)> SeedScoredMultipleChoiceOn(
+        QuizService quizService,
+        StubTimeProvider time,
+        int points,
+        int correctCount,
+        int wrongCount,
+        QuizMode mode)
+    {
+        var quizId = await quizService.Create();
+        var questionId = Guid.NewGuid();
+        var correctIds = Enumerable.Range(0, correctCount).Select(_ => Guid.NewGuid()).ToList();
+        var wrongIds = Enumerable.Range(0, wrongCount).Select(_ => Guid.NewGuid()).ToList();
+        var choices = correctIds
+            .Select((choiceId, index) => new ChoiceContent(choiceId, $"C{index}", true))
+            .Concat(wrongIds.Select((choiceId, index) => new ChoiceContent(choiceId, $"W{index}", false)))
+            .ToList();
+
+        await quizService.Save(new QuizContent(
+            quizId,
+            "Multi",
+            "AAAA2B",
+            time.UtcNow,
+            time.UtcNow,
+            [
+                new QuestionContent(
+                    questionId,
+                    "Pick the correct options.",
+                    QuestionType.MultipleChoice,
+                    string.Empty,
+                    choices,
+                    points)
+            ],
+            Mode: mode));
+
+        var content = await quizService.GetById(quizId);
+        return (content.Code, quizId, questionId, correctIds, wrongIds);
     }
 }

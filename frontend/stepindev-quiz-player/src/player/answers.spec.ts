@@ -4,6 +4,7 @@ import {
   emptyMatchingChoiceId,
   formatGradeStatus,
   type GradeResult,
+  parseGradeResult,
   toSubmission,
 } from './answers';
 
@@ -32,6 +33,63 @@ describe('formatGradeStatus', () => {
     };
 
     expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2. Баллы: 3 из 4.');
+  });
+
+  it('mentions partial answers when at least one question earned some points', () => {
+    const result: GradeResult = {
+      correct: 2,
+      total: 3,
+      questions: [
+        { questionId: 'a', isCorrect: true, earnedPoints: 1, totalPoints: 1 },
+        { questionId: 'b', isCorrect: false, earnedPoints: 1, totalPoints: 2 },
+      ],
+    };
+
+    expect(formatGradeStatus(result, 2)).toBe('Верно: 1 из 2, частично: 1. Баллы: 2 из 3.');
+  });
+});
+
+describe('parseGradeResult', () => {
+  it('keeps earnedPoints and totalPoints when they are finite and non-negative', () => {
+    expect(
+      parseGradeResult({
+        correct: 1,
+        total: 2,
+        questions: [
+          {
+            questionId: 'q1',
+            isCorrect: false,
+            earnedPoints: 1,
+            totalPoints: 2,
+          },
+        ],
+      }),
+    ).toEqual({
+      correct: 1,
+      total: 2,
+      questions: [
+        {
+          questionId: 'q1',
+          isCorrect: false,
+          earnedPoints: 1,
+          totalPoints: 2,
+        },
+      ],
+    });
+  });
+
+  it('leaves earnedPoints and totalPoints undefined when the payload omits them', () => {
+    expect(
+      parseGradeResult({
+        correct: 1,
+        total: 1,
+        questions: [{ questionId: 'q1', isCorrect: true }],
+      }),
+    ).toEqual({
+      correct: 1,
+      total: 1,
+      questions: [{ questionId: 'q1', isCorrect: true }],
+    });
   });
 });
 

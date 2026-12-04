@@ -6,6 +6,8 @@ export type AnswerMap = Record<string, AnswerValue>;
 export interface QuestionGrade {
   questionId: string;
   isCorrect: boolean;
+  earnedPoints?: number;
+  totalPoints?: number;
 }
 
 export interface GradeResult {
@@ -161,7 +163,21 @@ export function formatGradeStatus(result: GradeResult, questionCount: number): s
       (count, question) => count + (question.isCorrect ? 1 : 0),
       0,
     );
-    return `Верно: ${correctCount} из ${questionCount}. Баллы: ${result.correct} из ${result.total}.`;
+    const partialCount = result.questions.reduce(
+      (count, question) =>
+        count +
+        (!question.isCorrect &&
+        typeof question.earnedPoints === 'number' &&
+        question.earnedPoints > 0
+          ? 1
+          : 0),
+      0,
+    );
+    const summary =
+      partialCount > 0
+        ? `Верно: ${correctCount} из ${questionCount}, частично: ${partialCount}.`
+        : `Верно: ${correctCount} из ${questionCount}.`;
+    return `${summary} Баллы: ${result.correct} из ${result.total}.`;
   }
 
   return `Результат: ${result.correct} из ${result.total}.`;
@@ -236,11 +252,28 @@ export function parseGradeResult(value: unknown): GradeResult {
           return [];
         }
 
-        return [{ questionId: grade.questionId, isCorrect: grade.isCorrect }];
+        const parsed: QuestionGrade = {
+          questionId: grade.questionId,
+          isCorrect: grade.isCorrect,
+        };
+        const earnedPoints = parseOptionalNonNegativeNumber(grade.earnedPoints);
+        const totalPoints = parseOptionalNonNegativeNumber(grade.totalPoints);
+        if (earnedPoints !== undefined) {
+          parsed.earnedPoints = earnedPoints;
+        }
+        if (totalPoints !== undefined) {
+          parsed.totalPoints = totalPoints;
+        }
+
+        return [parsed];
       })
     : [];
 
   return { correct: record.correct, total: record.total, questions };
+}
+
+function parseOptionalNonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 function cssEscape(value: string): string {

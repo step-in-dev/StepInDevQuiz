@@ -54,9 +54,16 @@ public sealed class SharedGradingFixtureTests
 
             var submission = new QuizSubmission([BuildAnswer(gradingCase, question.Id)]);
             var grade = await taking.Grade(content.Code, submission);
+            var expectedPoints = gradingCase.ExpectedPoints
+                ?? (gradingCase.ExpectedCorrect ? gradingCase.Question.Points : 0);
             Assert.That(
                 grade.Questions.Single().IsCorrect,
                 Is.EqualTo(gradingCase.ExpectedCorrect),
+                gradingCase.Name);
+            Assert.That(grade.Correct, Is.EqualTo(expectedPoints), gradingCase.Name);
+            Assert.That(
+                grade.Questions.Single().EarnedPoints,
+                Is.EqualTo(expectedPoints),
                 gradingCase.Name);
         }
     }
@@ -164,7 +171,8 @@ public sealed class SharedGradingFixtureTests
         string Name,
         FixtureQuestion Question,
         JsonElement Answer,
-        bool ExpectedCorrect);
+        bool ExpectedCorrect,
+        int? ExpectedPoints = null);
 
     private sealed record FixtureQuestion(
         string Id,

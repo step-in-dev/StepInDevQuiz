@@ -41,7 +41,44 @@
       "correctChoiceIds": ["a", "c"]
     },
     "answer": ["a"],
-    "expectedCorrect": false
+    "expectedCorrect": false,
+    "expectedPoints": 1
+  },
+  {
+    "name": "multiple-choice-partial-with-wrong",
+    "question": {
+      "id": "q2",
+      "type": "multiple-choice",
+      "points": 2,
+      "correctChoiceIds": ["a", "c"]
+    },
+    "answer": ["a", "c", "b"],
+    "expectedCorrect": false,
+    "expectedPoints": 1
+  },
+  {
+    "name": "multiple-choice-partial-cancelled-by-wrong",
+    "question": {
+      "id": "q2",
+      "type": "multiple-choice",
+      "points": 2,
+      "correctChoiceIds": ["a", "c"]
+    },
+    "answer": ["a", "b"],
+    "expectedCorrect": false,
+    "expectedPoints": 0
+  },
+  {
+    "name": "multiple-choice-one-point-partial",
+    "question": {
+      "id": "q2",
+      "type": "multiple-choice",
+      "points": 1,
+      "correctChoiceIds": ["a", "c"]
+    },
+    "answer": ["a"],
+    "expectedCorrect": false,
+    "expectedPoints": 0
   },
   {
     "name": "open-text-case-insensitive-ascii",

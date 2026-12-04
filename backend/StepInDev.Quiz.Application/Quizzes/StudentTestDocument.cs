@@ -36,4 +36,10 @@ public sealed record SubmittedAnswer(Guid QuestionId, IReadOnlyList<Guid>? Choic
 
 public sealed record QuizGrade(int Correct, int Total, IReadOnlyList<QuestionGrade> Questions);
 
-public sealed record QuestionGrade(Guid QuestionId, bool IsCorrect);
+public sealed record QuestionGrade(
+    Guid QuestionId,
+    bool IsCorrect,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? EarnedPoints = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? TotalPoints = null);

@@ -336,8 +336,12 @@ public sealed class QuizResultsScreenshots
         using var host = new EditorTestHost();
         var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
         var correctId = Guid.NewGuid();
+        var partialId = Guid.NewGuid();
         var wrongId = Guid.NewGuid();
         var missingId = Guid.NewGuid();
+        var firstCorrectId = Guid.NewGuid();
+        var secondCorrectId = Guid.NewGuid();
+        var distractorId = Guid.NewGuid();
 
         var snapshot = new QuizSnapshot(
             Guid.NewGuid(),
@@ -350,6 +354,17 @@ public sealed class QuizResultsScreenshots
                     QuestionType.OpenText,
                     "Париж",
                     []),
+                new QuizSnapshotQuestion(
+                    partialId,
+                    "Отметьте гласные.",
+                    QuestionType.MultipleChoice,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(firstCorrectId, "A", true, ""),
+                        new QuizSnapshotChoice(secondCorrectId, "E", true, ""),
+                        new QuizSnapshotChoice(distractorId, "B", false, "")
+                    ],
+                    Points: 2),
                 new QuizSnapshotQuestion(
                     wrongId,
                     "Столица Германии?",
@@ -366,15 +381,17 @@ public sealed class QuizResultsScreenshots
         var submission = new QuizSubmission(
             [
                 new SubmittedAnswer(correctId, null, "Париж"),
+                new SubmittedAnswer(partialId, [firstCorrectId, secondCorrectId, distractorId], null),
                 new SubmittedAnswer(wrongId, null, "Мюнхен")
             ]);
         var grade = new QuizGrade(
-            1,
-            3,
+            2,
+            5,
             [
-                new QuestionGrade(correctId, true),
-                new QuestionGrade(wrongId, false),
-                new QuestionGrade(missingId, false)
+                new QuestionGrade(correctId, true, 1, 1),
+                new QuestionGrade(partialId, false, 1, 2),
+                new QuestionGrade(wrongId, false, 0, 1),
+                new QuestionGrade(missingId, false, 0, 1)
             ]);
         var detail = new QuizAttemptDetail(
             Guid.NewGuid(),
@@ -388,8 +405,8 @@ public sealed class QuizResultsScreenshots
             QuizAttemptStatus.Opened,
             openedAt,
             SubmittedAt: null,
-            Correct: 1,
-            Total: 3,
+            Correct: 2,
+            Total: 5,
             ProgressUpdatedAt: openedAt.AddMinutes(1)));
         var viewModel = new QuizAttemptAnswersViewModel(
             row,
@@ -399,16 +416,18 @@ public sealed class QuizResultsScreenshots
         var window = new QuizAttemptAnswersWindow
         {
             Width = 720,
-            Height = 560,
+            Height = 640,
             DataContext = viewModel
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(viewModel.Items, Has.Count.EqualTo(3));
+        Assert.That(viewModel.Items, Has.Count.EqualTo(4));
         Assert.That(viewModel.Items[0].Verdict, Is.EqualTo("верно"));
-        Assert.That(viewModel.Items[1].Verdict, Is.EqualTo("неверно"));
-        Assert.That(viewModel.Items[2].Verdict, Is.EqualTo(string.Empty));
+        Assert.That(viewModel.Items[1].Verdict, Is.EqualTo("частично (1 из 2)"));
+        Assert.That(viewModel.Items[1].IsPartial, Is.True);
+        Assert.That(viewModel.Items[2].Verdict, Is.EqualTo("неверно"));
+        Assert.That(viewModel.Items[3].Verdict, Is.EqualTo(string.Empty));
         Assert.That(viewModel.StatusText, Is.EqualTo("В процессе"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-verdicts"));
     }

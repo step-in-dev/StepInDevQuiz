@@ -362,4 +362,83 @@ public sealed class AttemptAnswersReviewTests
         Assert.That(items[0].AnswerText, Does.Not.Contain("photosynthesis →"));
         Assert.That(items[0].AnswerText, Does.Not.Contain("respiration →"));
     }
+
+    [Test]
+    public void AttemptAnswersReview_PartialMultipleChoiceShowsPartialVerdict()
+    {
+        var questionId = Guid.NewGuid();
+        var firstCorrectId = Guid.NewGuid();
+        var secondCorrectId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Отметьте гласные.",
+                    QuestionType.MultipleChoice,
+                    string.Empty,
+                    [
+                        new QuizSnapshotChoice(firstCorrectId, "A", true, ""),
+                        new QuizSnapshotChoice(secondCorrectId, "E", true, ""),
+                        new QuizSnapshotChoice(wrongId, "B", false, "")
+                    ],
+                    Points: 2)
+            ]);
+        var submission = new QuizSubmission(
+            [new SubmittedAnswer(questionId, [firstCorrectId, secondCorrectId, wrongId], null)]);
+        var grade = new QuizGrade(1, 2, [new QuestionGrade(questionId, false, 1, 2)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(items[0].Verdict, Is.EqualTo("частично (1 из 2)"));
+        Assert.That(items[0].IsPartial, Is.True);
+        Assert.That(items[0].IsCorrect, Is.False);
+        Assert.That(items[0].IsIncorrect, Is.False);
+        Assert.That(items[0].HasVerdict, Is.True);
+        Assert.That(items[0].HeaderText, Does.Contain("частично (1 из 2)"));
+    }
+
+    [Test]
+    public void AttemptAnswersReview_LegacyGradeJsonKeepsBinaryVerdicts()
+    {
+        var questionId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Detail quiz",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Capital?",
+                    QuestionType.OpenText,
+                    "Paris",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Lyon")]);
+        var gradeJson = """
+            {"correct":0,"total":1,"questions":[{"questionId":"QUESTION_ID","isCorrect":false}]}
+            """.Replace("QUESTION_ID", questionId.ToString());
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            gradeJson,
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+
+        var items = AttemptAnswersReview.Build(detail);
+
+        Assert.That(gradeJson, Does.Not.Contain("earnedPoints"));
+        Assert.That(gradeJson, Does.Not.Contain("totalPoints"));
+        Assert.That(items[0].Verdict, Is.EqualTo("неверно"));
+        Assert.That(items[0].IsPartial, Is.False);
+        Assert.That(items[0].IsIncorrect, Is.True);
+        Assert.That(items[0].IsCorrect, Is.False);
+    }
 }

@@ -18,6 +18,9 @@
         <Style Selector="TextBlock.verdict.incorrect">
             <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
         </Style>
+        <Style Selector="TextBlock.verdict.partial">
+            <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+        </Style>
     </Window.Styles>
     <DockPanel Margin="16">
         <Border DockPanel.Dock="Top"
@@ -91,6 +94,7 @@
                                        Classes="verdict"
                                        Classes.correct="{Binding IsCorrect}"
                                        Classes.incorrect="{Binding IsIncorrect}"
+                                       Classes.partial="{Binding IsPartial}"
                                        FontWeight="SemiBold"
                                        IsVisible="{Binding HasVerdict}" />
                             <TextBlock Text="Ответ:"

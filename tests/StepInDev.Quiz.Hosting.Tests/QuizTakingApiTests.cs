@@ -88,6 +88,46 @@ public sealed class QuizTakingApiTests
     }
 
     [Test]
+    public async Task Submit_MultipleChoice_ReturnsPartialCredit()
+    {
+        var questionId = Guid.NewGuid();
+        var firstCorrectId = Guid.NewGuid();
+        var secondCorrectId = Guid.NewGuid();
+        var wrongId = Guid.NewGuid();
+        var code = await SeedQuiz(
+            "Vowels",
+            "Отметьте гласные.",
+            QuestionType.MultipleChoice,
+            string.Empty,
+            [
+                new ChoiceContent(firstCorrectId, "A", true),
+                new ChoiceContent(secondCorrectId, "E", true),
+                new ChoiceContent(wrongId, "B", false)
+            ],
+            questionId,
+            points: 2);
+        await SetQuizMode(code, QuizMode.Practice);
+
+        var response = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{code}/submit",
+            new QuizSubmission(
+            [
+                new SubmittedAnswer(questionId, [firstCorrectId, secondCorrectId, wrongId], null)
+            ]),
+            JsonOptions);
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var json = JsonDocument.Parse(body);
+        Assert.That(json.RootElement.GetProperty("correct").GetInt32(), Is.EqualTo(1));
+        Assert.That(json.RootElement.GetProperty("total").GetInt32(), Is.EqualTo(2));
+        var question = json.RootElement.GetProperty("questions")[0];
+        Assert.That(question.GetProperty("isCorrect").GetBoolean(), Is.False);
+        Assert.That(question.GetProperty("earnedPoints").GetInt32(), Is.EqualTo(1));
+        Assert.That(question.GetProperty("totalPoints").GetInt32(), Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task GetStudentDocument_MatchingOmitsMatchKeyAndShufflesMeanings()
     {
         var firstId = Guid.NewGuid();
@@ -770,7 +810,8 @@ public sealed class QuizTakingApiTests
         QuestionType type,
         string acceptedAnswer,
         IReadOnlyList<ChoiceContent> choices,
-        Guid? questionId = null)
+        Guid? questionId = null,
+        int points = QuizLimits.DefaultQuestionPoints)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
@@ -783,7 +824,7 @@ public sealed class QuizTakingApiTests
             existing.Code,
             now,
             now,
-            [new QuestionContent(questionId ?? Guid.NewGuid(), prompt, type, acceptedAnswer, choices)]));
+            [new QuestionContent(questionId ?? Guid.NewGuid(), prompt, type, acceptedAnswer, choices, points)]));
         return existing.Code;
     }
 

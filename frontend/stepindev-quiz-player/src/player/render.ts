@@ -7,6 +7,7 @@ import {
   handleSubmit,
   isChoiceSelected,
   mergeVisibleAnswer,
+  type QuestionGrade,
 } from './answers';
 import { type ConfirmDialog, openConfirmDialog } from './confirm-dialog';
 import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
@@ -99,7 +100,7 @@ export function renderPlayer(
   let confirmOpen = false;
   let confirmDialog: ConfirmDialog | null = null;
   let timerId: ReturnType<typeof setInterval> | null = null;
-  const practiceMarks = new Map<string, boolean>();
+  const practiceMarks = new Map<string, QuestionGrade>();
   let checking = false;
   let currentOverlay: ReviewOverlay | null = null;
   const focusLoss =
@@ -200,18 +201,44 @@ export function renderPlayer(
     }
 
     const question = questions[currentIndex]!;
-    const isCorrect = practiceMarks.get(question.id);
-    if (isCorrect === undefined) {
+    const grade = practiceMarks.get(question.id);
+    if (grade === undefined) {
       practiceMark.hidden = true;
       practiceMark.textContent = '';
-      practiceMark.classList.remove('is-correct', 'is-wrong');
+      practiceMark.classList.remove('is-correct', 'is-partial', 'is-wrong');
       return;
     }
 
     practiceMark.hidden = false;
-    practiceMark.textContent = isCorrect ? 'Верно' : 'Неверно';
-    practiceMark.classList.toggle('is-correct', isCorrect);
-    practiceMark.classList.toggle('is-wrong', !isCorrect);
+    const isPartial =
+      !grade.isCorrect && typeof grade.earnedPoints === 'number' && grade.earnedPoints > 0;
+    if (grade.isCorrect) {
+      practiceMark.textContent = 'Верно';
+      practiceMark.classList.toggle('is-correct', true);
+      practiceMark.classList.toggle('is-partial', false);
+      practiceMark.classList.toggle('is-wrong', false);
+      return;
+    }
+
+    if (isPartial) {
+      const totalPoints =
+        typeof grade.totalPoints === 'number' && grade.totalPoints > 0
+          ? grade.totalPoints
+          : question.points;
+      practiceMark.textContent =
+        typeof totalPoints === 'number' && totalPoints > 0
+          ? `Частично верно: ${grade.earnedPoints} из ${totalPoints}`
+          : 'Частично верно';
+      practiceMark.classList.toggle('is-correct', false);
+      practiceMark.classList.toggle('is-partial', true);
+      practiceMark.classList.toggle('is-wrong', false);
+      return;
+    }
+
+    practiceMark.textContent = 'Неверно';
+    practiceMark.classList.toggle('is-correct', false);
+    practiceMark.classList.toggle('is-partial', false);
+    practiceMark.classList.toggle('is-wrong', true);
   };
 
   const clearPracticeMarkForQuestion = (questionId: string): void => {
@@ -507,7 +534,7 @@ export function renderPlayer(
   const applyPracticeGrade = (result: GradeResult, checkedQuestionId: string): void => {
     const grade = result.questions.find((item) => item.questionId === checkedQuestionId);
     if (grade) {
-      practiceMarks.set(checkedQuestionId, grade.isCorrect);
+      practiceMarks.set(checkedQuestionId, grade);
     } else {
       practiceMarks.delete(checkedQuestionId);
     }
