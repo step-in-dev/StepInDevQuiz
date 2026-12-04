@@ -7,13 +7,13 @@ import {
   handleSubmit,
   isChoiceSelected,
   mergeVisibleAnswer,
-  parseGradeResult,
-  toSubmission,
 } from './answers';
+import { type ConfirmDialog, openConfirmDialog } from './confirm-dialog';
 import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
 import { createMatches } from './match-question';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
+import { runPracticeCheck as postPracticeCheck } from './practice-check';
 import promptStyles from './prompt.css';
 import { createPrompt } from './prompt-dom';
 import { createChoiceLabel, createOpenTextInput } from './question-cards';
@@ -97,7 +97,7 @@ export function renderPlayer(
   let submitted = practice ? false : alreadySubmitted;
   let locked = false;
   let confirmOpen = false;
-  let confirmOverlay: HTMLElement | null = null;
+  let confirmDialog: ConfirmDialog | null = null;
   let timerId: ReturnType<typeof setInterval> | null = null;
   const practiceMarks = new Map<string, boolean>();
   let checking = false;
@@ -345,17 +345,13 @@ export function renderPlayer(
   };
 
   const closeConfirm = (restoreFocus = true): void => {
-    if (!confirmOverlay) {
+    if (!confirmDialog) {
       return;
     }
 
-    confirmOverlay.remove();
-    confirmOverlay = null;
+    confirmDialog.close(restoreFocus);
+    confirmDialog = null;
     confirmOpen = false;
-    setBackgroundInert(false);
-    if (restoreFocus && !submitted && !locked) {
-      submit.focus();
-    }
   };
 
   const runSubmit = (): void => {
@@ -403,65 +399,22 @@ export function renderPlayer(
 
     persist();
     confirmOpen = true;
-
-    const overlay = root.ownerDocument.createElement('div');
-    overlay.className = 'confirm-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'stepindev-confirm-title');
-
-    const dialog = root.ownerDocument.createElement('div');
-    dialog.className = 'confirm-dialog';
-
-    const title = root.ownerDocument.createElement('p');
-    title.className = 'confirm-title';
-    title.id = 'stepindev-confirm-title';
-    title.textContent = 'Закончить тест?';
-
-    const message = root.ownerDocument.createElement('p');
-    message.className = 'confirm-message';
-    if (forwardOnly) {
-      const remaining = questions.length - currentIndex - 1;
-      message.textContent =
-        remaining > 0
-          ? `Вопросов впереди: ${remaining} — они останутся без ответа.`
-          : 'Тест будет завершён.';
-    } else {
-      message.textContent = 'После отправки изменить ответы нельзя.';
-    }
-
-    const count = root.ownerDocument.createElement('p');
-    count.className = 'confirm-count';
-    count.textContent = `Отвечено ${Object.keys(currentAnswers).length} из ${questions.length}.`;
-
-    const confirmActions = root.ownerDocument.createElement('div');
-    confirmActions.className = 'confirm-actions';
-
-    const cancel = root.ownerDocument.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'confirm-cancel';
-    cancel.textContent = 'Отменить';
-
-    const confirm = root.ownerDocument.createElement('button');
-    confirm.type = 'button';
-    confirm.className = 'confirm-ok';
-    confirm.textContent = 'Закончить тест';
-
-    cancel.addEventListener('click', () => {
-      closeConfirm(true);
+    confirmDialog = openConfirmDialog({
+      ownerDocument: root.ownerDocument,
+      wrapper,
+      forwardOnly,
+      remainingAhead: questions.length - currentIndex - 1,
+      answeredCount: Object.keys(currentAnswers).length,
+      questionCount: questions.length,
+      setBackgroundInert,
+      canRestoreFocus: () => !submitted && !locked,
+      restoreFocusTarget: submit,
+      onCancel: () => closeConfirm(true),
+      onConfirm: () => {
+        closeConfirm(false);
+        runSubmit();
+      },
     });
-    confirm.addEventListener('click', () => {
-      closeConfirm(false);
-      runSubmit();
-    });
-
-    confirmActions.append(cancel, confirm);
-    dialog.append(title, message, count, confirmActions);
-    overlay.append(dialog);
-    setBackgroundInert(true);
-    wrapper.append(overlay);
-    confirmOverlay = overlay;
-    confirm.focus();
   };
 
   const stopTimer = (): void => {
@@ -594,51 +547,25 @@ export function renderPlayer(
     status.textContent = 'Проверка…';
 
     try {
-      if (submitUrl) {
-        const response = await fetch(submitUrl, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(toSubmission(document, currentAnswers, null, null, 0)),
-        });
-        if (!response.ok) {
-          let detail = `Не удалось проверить ответы (${response.status}).`;
-          try {
-            const body = (await response.json()) as { error?: unknown };
-            if (typeof body.error === 'string' && body.error.length > 0) {
-              detail = body.error;
-            }
-          } catch {
-            // Keep the status-code fallback when the body is not JSON.
-          }
-
-          throw new Error(detail);
-        }
-
-        applyPracticeGrade(parseGradeResult(await response.json()), checkedQuestionId);
-        return;
-      }
-
-      showPracticeStatusOnQuestion(
+      await postPracticeCheck({
+        submitUrl,
+        document,
+        currentAnswers,
         checkedQuestionId,
-        `На этом устройстве записано ${Object.keys(currentAnswers).length} из ${document.questions.length} ответов. ` +
-          'Этот режим не отправляет результаты в StepInDev Quiz.',
-      );
-    } catch (error) {
-      const message =
-        error instanceof Error && error.message.length > 0
-          ? error.message
-          : 'Не удалось проверить ответы.';
-      if (questions[currentIndex]?.id === checkedQuestionId) {
-        status.classList.add('error');
-        status.hidden = false;
-        status.textContent = message;
-      } else {
-        hidePracticeStatus();
-      }
+        status: {
+          applyGrade: applyPracticeGrade,
+          showLocalNote: showPracticeStatusOnQuestion,
+          showError: (questionId, message) => {
+            if (questions[currentIndex]?.id === questionId) {
+              status.classList.add('error');
+              status.hidden = false;
+              status.textContent = message;
+            } else {
+              hidePracticeStatus();
+            }
+          },
+        },
+      });
     } finally {
       checking = false;
       submit.disabled = submitted || readOnly || currentOverlay !== null;

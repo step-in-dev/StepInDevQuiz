@@ -1,11 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -24,21 +22,16 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     private int _syncGeneration;
     private bool _suppressNameColumnWidthSave;
     private bool _disposed;
-    private readonly object _answersGate = new();
-    private int _answersLoadGeneration;
-    private Guid? _loadingAttemptId;
-    private CancellationTokenSource? _answersLoadCts;
-    private CancellationTokenSource? _answersSnapshotCts;
-    private QuizAttemptAnswersViewModel? _openAnswers;
-    private QuizAttemptAnswersWindow? _answersWindow;
+    private readonly AttemptAnswersWindowController _answers;
 
     public QuizAttemptsPanelViewModel(MainViewModel shell, Func<QuizEditorViewModel?> selectedEditor)
     {
         _shell = shell;
         _selectedEditor = selectedEditor;
-        ShowAnswers = ShowAnswersCore;
-        ActivateAnswers = ActivateAnswersCore;
-        CloseAnswers = CloseAnswersCore;
+        _answers = new AttemptAnswersWindowController(
+            () => _disposed,
+            () => _lifetime.Token,
+            LoadAttemptDetailAsync);
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
             (quizId, cancellationToken) =>
@@ -74,13 +67,25 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     /// <summary>
     /// Test seam for the answers snapshot window (defaults to a real owned window).
     /// </summary>
-    internal Action<QuizAttemptAnswersViewModel> ShowAnswers { get; set; }
+    internal Action<QuizAttemptAnswersViewModel> ShowAnswers
+    {
+        get => _answers.ShowAnswers;
+        set => _answers.ShowAnswers = value;
+    }
 
-    internal Action ActivateAnswers { get; set; }
+    internal Action ActivateAnswers
+    {
+        get => _answers.ActivateAnswers;
+        set => _answers.ActivateAnswers = value;
+    }
 
-    internal Action CloseAnswers { get; set; }
+    internal Action CloseAnswers
+    {
+        get => _answers.CloseAnswers;
+        set => _answers.CloseAnswers = value;
+    }
 
-    internal QuizAttemptAnswersViewModel? OpenAnswersViewModel => _openAnswers;
+    internal QuizAttemptAnswersViewModel? OpenAnswersViewModel => _answers.OpenAnswersViewModel;
 
     public ObservableCollection<QuizAttemptRowViewModel> Attempts { get; } = [];
 
@@ -212,76 +217,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task OpenAnswersAsync(QuizAttemptRowViewModel? row)
-    {
-        if (row is null || !row.CanViewAnswers || _disposed)
-        {
-            return;
-        }
-
-        int generation;
-        QuizAttemptAnswersViewModel viewModel;
-        lock (_answersGate)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            if (_openAnswers is { } open
-                && open.AttemptId == row.Id
-                && !open.HasError
-                && (open.Items.Count > 0 || _loadingAttemptId == row.Id))
-            {
-                // Keep this snapshot; drop any in-flight load for another student.
-                if (_loadingAttemptId is Guid loading && loading != row.Id)
-                {
-                    CancelAnswersLoad();
-                }
-
-                ActivateAnswers();
-                return;
-            }
-
-            if (_loadingAttemptId == row.Id)
-            {
-                ActivateAnswers();
-                return;
-            }
-
-            generation = CancelAnswersLoad();
-            ReleaseAnswersSnapshot();
-            var loadCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-            _answersLoadCts = loadCts;
-            _loadingAttemptId = row.Id;
-            viewModel = new QuizAttemptAnswersViewModel(row, LoadAttemptDetailAsync, loadCts.Token);
-            viewModel.IsLoading = true;
-            _openAnswers = viewModel;
-            ShowAnswers(viewModel);
-        }
-
-        try
-        {
-            await viewModel.LoadSnapshotAsync();
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        lock (_answersGate)
-        {
-            if (_disposed || generation != _answersLoadGeneration)
-            {
-                return;
-            }
-
-            ReleaseAnswersSnapshot();
-            _answersSnapshotCts = _answersLoadCts;
-            _answersLoadCts = null;
-            _loadingAttemptId = null;
-        }
-    }
+    private Task OpenAnswersAsync(QuizAttemptRowViewModel? row) => _answers.OpenAsync(row);
 
     [RelayCommand]
     private async Task DeleteAttemptAsync(QuizAttemptRowViewModel? row)
@@ -446,7 +382,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
         _disposed = true;
         _lifetime.Cancel();
-        CloseOpenAnswers();
+        _answers.CloseOpen();
         _lifetime.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -616,7 +552,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
-        CloseOpenAnswers();
+        _answers.CloseOpen();
         Attempts.Clear();
         HasAttempts = false;
         HasSubmittedAttempts = false;
@@ -730,132 +666,14 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         }
     }
 
-    private void NotifyOpenAnswersUnlocked(IReadOnlyList<QuizAttemptSummary> summaries)
-    {
-        QuizAttemptAnswersViewModel? open;
-        lock (_answersGate)
-        {
-            open = _openAnswers;
-        }
-
-        if (open is null)
-        {
-            return;
-        }
-
-        var matching = summaries.FirstOrDefault(item => item.Id == open.AttemptId);
-        open.NotifyListRevision(matching);
-    }
-
-    private void CloseOpenAnswers()
-    {
-        bool close;
-        lock (_answersGate)
-        {
-            CancelAnswersLoad();
-            ReleaseAnswersSnapshot();
-            close = _openAnswers is not null || _answersWindow is not null;
-            _openAnswers = null;
-        }
-
-        if (close)
-        {
-            CloseAnswers();
-        }
-    }
+    private void NotifyOpenAnswersUnlocked(IReadOnlyList<QuizAttemptSummary> summaries) =>
+        _answers.NotifyListRevision(summaries);
 
     /// <summary>
     /// Test seam and window <c>Closed</c> handler: drop the snapshot and
     /// invalidate any in-flight <see cref="IQuizAttemptService.GetDetail"/>.
     /// </summary>
-    internal void NotifyAnswersWindowClosed()
-    {
-        lock (_answersGate)
-        {
-            CancelAnswersLoad();
-            ReleaseAnswersSnapshot();
-            _answersWindow = null;
-            _openAnswers = null;
-        }
-    }
-
-    private int CancelAnswersLoad()
-    {
-        var generation = Interlocked.Increment(ref _answersLoadGeneration);
-        _loadingAttemptId = null;
-        if (_answersLoadCts is not null)
-        {
-            _answersLoadCts.Cancel();
-            _answersLoadCts.Dispose();
-            _answersLoadCts = null;
-        }
-
-        return generation;
-    }
-
-    private void ReleaseAnswersSnapshot()
-    {
-        if (_answersSnapshotCts is null)
-        {
-            return;
-        }
-
-        _answersSnapshotCts.Cancel();
-        _answersSnapshotCts.Dispose();
-        _answersSnapshotCts = null;
-    }
-
-    private void ShowAnswersCore(QuizAttemptAnswersViewModel viewModel)
-    {
-        if (_answersWindow is null)
-        {
-            var window = new QuizAttemptAnswersWindow
-            {
-                DataContext = viewModel
-            };
-            window.Closed += OnAnswersWindowClosed;
-            _answersWindow = window;
-            var owner = ShellDialogs.GetOwnerWindow();
-            if (owner is not null)
-            {
-                window.Show(owner);
-            }
-            else
-            {
-                window.Show();
-            }
-
-            return;
-        }
-
-        _answersWindow.DataContext = viewModel;
-        _answersWindow.Activate();
-    }
-
-    private void ActivateAnswersCore() => _answersWindow?.Activate();
-
-    private void CloseAnswersCore()
-    {
-        var window = _answersWindow;
-        if (window is null)
-        {
-            return;
-        }
-
-        _answersWindow = null;
-        window.Closed -= OnAnswersWindowClosed;
-        window.Close();
-    }
-
-    private void OnAnswersWindowClosed(object? sender, EventArgs e)
-    {
-        if (sender is Window window)
-        {
-            window.Closed -= OnAnswersWindowClosed;
-        }
-
-        NotifyAnswersWindowClosed();
-    }
+    internal void NotifyAnswersWindowClosed() => _answers.NotifyWindowClosed();
 
     private void NotifyTabHeaderChanged() => OnPropertyChanged(nameof(TabHeader));
 

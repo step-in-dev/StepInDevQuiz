@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Runtime.Versioning;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,22 +10,17 @@ using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Desktop.Hosting;
-using StepInDev.Quiz.Desktop.Network;
 using StepInDev.Quiz.Desktop.Notifications;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Quizzes;
-using StepInDev.Quiz.Hosting;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
-    private readonly DesktopWebServer? _webServer;
+    private readonly WebServerController _web;
     private readonly DesktopReviewServer? _reviewServer;
-    private readonly DebounceGate _portSave = new();
     private readonly DebounceGate _savedFadeGate = new();
-    private bool _suppressPortSave;
-    private bool _suppressStartWebServerOnLaunchSave;
 
     public MainViewModel()
         : this(null)
@@ -40,7 +34,7 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel(DesktopWebServer? webServer, DesktopReviewServer? reviewServer)
     {
-        _webServer = webServer;
+        _web = new WebServerController(this, webServer);
         _reviewServer = reviewServer;
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
@@ -48,7 +42,7 @@ public partial class MainViewModel : ViewModelBase
         QuizWorkspace = new QuizWorkspaceViewModel(this);
         CrosswordWorkspace = new CrosswordWorkspaceViewModel(this);
         CurrentPage = QuizWorkspace;
-        RebuildUrls();
+        _web.RebuildUrls();
     }
 
     internal DesktopReviewServer? ReviewServer => _reviewServer;
@@ -180,12 +174,12 @@ public partial class MainViewModel : ViewModelBase
             var services = await Task.Run(DesktopComposition.BuildServiceProvider).ConfigureAwait(true);
             onServicesBuilt(services);
             Services.Attach(services);
-            await LoadUiPreferencesAsync().ConfigureAwait(true);
+            await _web.LoadUiPreferencesAsync().ConfigureAwait(true);
             await ReloadMarkScalesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
             {
-                await StartServerAsync().ConfigureAwait(true);
+                await _web.StartAsync().ConfigureAwait(true);
             }
         }
         catch (Exception ex)
@@ -599,252 +593,41 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand(CanExecute = nameof(CanConfigureFirewall))]
-    private async Task ConfigureFirewallAsync()
-    {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        await ConfigureWindowsFirewallAsync();
-    }
-
-    [SupportedOSPlatform("windows")]
-    private async Task ConfigureWindowsFirewallAsync()
-    {
-        IsConfiguringFirewall = true;
-        try
-        {
-            var exePath = Environment.ProcessPath ?? string.Empty;
-            var elevatedRunner = new WindowsElevatedProcessRunner();
-            var result = await Task.Run(() => WindowsFirewall.Configure(exePath, elevatedRunner));
-
-            var message = result switch
-            {
-                FirewallConfigResult.Success =>
-                    "Теперь StepInDev Quiz сможет принимать подключения с других устройств в локальной сети, в том числе в сетях, которые Windows считает общедоступными.",
-                FirewallConfigResult.Cancelled =>
-                    "Чтобы изменить брандмауэр, нужны права администратора.",
-                FirewallConfigResult.ExeNotFound =>
-                    $"Исполняемый файл не найден:\n{exePath}",
-                _ => "Не удалось обновить правила брандмауэра."
-            };
-
-            await ShellDialogs.ShowMessageAsync("Брандмауэр Windows", message);
-        }
-        finally
-        {
-            IsConfiguringFirewall = false;
-        }
-    }
+    private Task ConfigureFirewallAsync() => _web.ConfigureFirewallAsync();
 
     [RelayCommand(CanExecute = nameof(CanStartServer))]
-    private async Task StartServerAsync()
-    {
-        if (_webServer is null)
-        {
-            return;
-        }
-
-        var port = NormalizePort(Port);
-        IsBusy = true;
-        OnPropertyChanged(nameof(IsPortEnabled));
-        try
-        {
-            await PersistPortNowAsync(port);
-            await _webServer.StartAsync(port);
-            Port = port;
-            RebuildUrls();
-            IsServerRunning = true;
-        }
-        catch (OperationCanceledException)
-        {
-            IsServerRunning = false;
-        }
-        catch (Exception ex)
-        {
-            IsServerRunning = false;
-            NotifyCaughtError(ex);
-        }
-        finally
-        {
-            IsBusy = false;
-            OnPropertyChanged(nameof(IsPortEnabled));
-        }
-    }
+    private Task StartServerAsync() => _web.StartAsync();
 
     [RelayCommand(CanExecute = nameof(CanStopServer))]
-    private async Task StopServerAsync()
-    {
-        if (_webServer is null)
-        {
-            return;
-        }
-
-        IsBusy = true;
-        OnPropertyChanged(nameof(IsPortEnabled));
-        try
-        {
-            await _webServer.StopAsync();
-            IsServerRunning = false;
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-        finally
-        {
-            IsBusy = false;
-            OnPropertyChanged(nameof(IsPortEnabled));
-        }
-    }
+    private Task StopServerAsync() => _web.StopAsync();
 
     [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
-    private async Task CopyUrlAsync()
-    {
-        if (string.IsNullOrWhiteSpace(SelectedUrl))
-        {
-            return;
-        }
-
-        await TakeCodeShareActions.CopyTextAsync(SelectedUrl);
-    }
+    private Task CopyUrlAsync() => _web.CopyUrlAsync();
 
     [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
-    private async Task OpenUrlAsync()
-    {
-        if (string.IsNullOrWhiteSpace(SelectedUrl))
-        {
-            return;
-        }
+    private Task OpenUrlAsync() => _web.OpenUrlAsync();
 
-        try
-        {
-            await ShellDialogs.OpenUriAsync(SelectedUrl);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    partial void OnPortChanged(decimal? value)
-    {
-        // NumericUpDown clears to null while editing; Assist restores on LostFocus.
-        if (value is null)
-        {
-            return;
-        }
-
-        RebuildUrls();
-        if (_suppressPortSave || !Services.IsReady)
-        {
-            return;
-        }
-
-        _ = PersistPortDebouncedAsync(NormalizePort(value));
-    }
+    partial void OnPortChanged(decimal? value) => _web.OnPortChanged(value);
 
     [RelayCommand]
-    private void ToggleStartWebServerOnLaunch()
-    {
-        StartWebServerOnLaunch = !StartWebServerOnLaunch;
-    }
+    private void ToggleStartWebServerOnLaunch() => _web.ToggleStartWebServerOnLaunch();
 
-    partial void OnStartWebServerOnLaunchChanged(bool value)
-    {
-        if (_suppressStartWebServerOnLaunchSave || !Services.IsReady)
-        {
-            return;
-        }
-
-        _ = PersistStartWebServerOnLaunchAsync(value);
-    }
+    partial void OnStartWebServerOnLaunchChanged(bool value) =>
+        _web.OnStartWebServerOnLaunchChanged(value);
 
     partial void OnIsServerRunningChanged(bool value) => OnPropertyChanged(nameof(IsPortEnabled));
 
-    private bool CanStartServer() =>
-        _webServer is not null && !IsServerRunning && !IsBusy && !IsInitializing && Port is not null;
+    private bool CanStartServer() => _web.CanStart();
 
-    private bool CanStopServer() =>
-        _webServer is not null && IsServerRunning && !IsBusy && !IsInitializing;
+    private bool CanStopServer() => _web.CanStop();
 
-    private bool CanUseSelectedUrl() =>
-        IsServerRunning && !string.IsNullOrWhiteSpace(SelectedUrl);
+    private bool CanUseSelectedUrl() => _web.CanUseSelectedUrl();
 
-    private bool CanConfigureFirewall() =>
-        IsWindowsFirewallAvailable && !IsConfiguringFirewall;
+    private bool CanConfigureFirewall() => _web.CanConfigureFirewall();
 
-    private async Task LoadUiPreferencesAsync()
-    {
-        var preferences = await Services.For<IUiPreferencesStore>().UseAsync(store => store.Load());
-        var normalized = preferences.Normalized();
-        _suppressPortSave = true;
-        _suppressStartWebServerOnLaunchSave = true;
-        try
-        {
-            Port = normalized.Port;
-            StartWebServerOnLaunch = normalized.StartWebServerOnLaunch;
-        }
-        finally
-        {
-            _suppressPortSave = false;
-            _suppressStartWebServerOnLaunchSave = false;
-        }
+    internal void NotifyPortEnabledChanged() => OnPropertyChanged(nameof(IsPortEnabled));
 
-        RebuildUrls();
-    }
-
-    private async Task PersistStartWebServerOnLaunchAsync(bool startWebServerOnLaunch)
-    {
-        try
-        {
-            await Services.For<IUiPreferencesStore>().UseAsync(store =>
-                store.Update(current => current with { StartWebServerOnLaunch = startWebServerOnLaunch }));
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    private async Task PersistPortDebouncedAsync(int port)
-    {
-        try
-        {
-            await _portSave.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await PersistPortCoreAsync(port, cancellationToken);
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    private async Task PersistPortNowAsync(int port)
-    {
-        try
-        {
-            await _portSave.RunAsync(cancellationToken => PersistPortCoreAsync(port, cancellationToken));
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    private void NotifyCaughtError(Exception ex) =>
+    internal void NotifyCaughtError(Exception ex) =>
         Notifier.Show(ExceptionText.Format(ex), NotificationType.Error);
 
     private async Task FadeSavedStatusAsync()
@@ -864,46 +647,6 @@ public partial class MainViewModel : ViewModelBase
         {
             Debug.WriteLine(ex);
         }
-    }
-
-    private Task<UiPreferences> PersistPortCoreAsync(int port, CancellationToken cancellationToken) =>
-        Services.For<IUiPreferencesStore>().UseAsync(store =>
-            store.Update(current => current with { Port = port }, cancellationToken));
-
-    private void RebuildUrls()
-    {
-        var port = NormalizePort(Port);
-        var previous = SelectedUrl;
-        var urls = HostListenUrls.Build(
-            AvailableIps.GetIps(),
-            MdnsHostName.TryGetLocalUrlHost(out var mdns) ? mdns : null,
-            port);
-
-        Urls.Clear();
-        foreach (var url in urls)
-        {
-            Urls.Add(url);
-        }
-
-        if (previous is not null && urls.Contains(previous, StringComparer.Ordinal))
-        {
-            SelectedUrl = previous;
-        }
-        else
-        {
-            SelectedUrl = urls.Count > 0 ? urls[0] : null;
-        }
-    }
-
-    private static int NormalizePort(decimal? port)
-    {
-        if (port is null)
-        {
-            return UiPreferences.DefaultPort;
-        }
-
-        var value = (int)port.Value;
-        return new UiPreferences(UiPreferences.DefaultTreePaneWidth, value).Normalized().Port;
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Llm;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 

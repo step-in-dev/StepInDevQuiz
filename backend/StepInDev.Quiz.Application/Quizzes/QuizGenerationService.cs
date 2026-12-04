@@ -57,26 +57,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
             throw new QuizGenerationException("Выберите хотя бы один тип вопросов.");
         }
 
-        var configured = settings.Normalized();
-        if (!configured.IsConfigured)
-        {
-            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
-        }
-
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
         var questionCount = ClampQuestionCount(request.QuestionCount);
-        var tools = CreateMaterialTools(request.MaterialsFolderPath);
-        string? teacherInstructions = null;
-        if (tools is MaterialFolderTools materialTools)
-        {
-            teacherInstructions = materialTools.ReadRootAgentsFile();
-        }
-
-        if (tools is not null && toolProgress is not null)
-        {
-            tools = new ReportingLlmToolSession(tools, toolProgress);
-        }
-
-        var hasMaterials = tools is not null;
+        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+            request.MaterialsFolderPath,
+            toolProgress);
         var systemPrompt = BuildSystemPrompt(
             request.Difficulty,
             questionTypes,
@@ -90,31 +75,16 @@ public sealed class QuizGenerationService : IQuizGenerationService
             questionTypes,
             questionCount,
             hasMaterials);
-        var content = await _chatClient.CompleteJsonAsync(
+        var generated = await LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
             systemPrompt,
             userPrompt,
             configured,
             tools,
             toolProgress,
+            content => ParseOrThrowEmpty(content, questionCount, request.AssignPoints),
+            LlmRepairKind.Quiz,
             cancellationToken: cancellationToken);
-
-        GeneratedQuiz generated;
-        try
-        {
-            generated = ParseOrThrowEmpty(content, questionCount, request.AssignPoints);
-        }
-        catch (QuizGenerationException ex)
-        {
-            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
-            var repaired = await _chatClient.CompleteJsonAsync(
-                systemPrompt,
-                BuildRepairUserPrompt(userPrompt, content, ex.Message),
-                configured,
-                tools: null,
-                progress: null,
-                cancellationToken: cancellationToken);
-            generated = ParseOrThrowEmpty(repaired, questionCount, request.AssignPoints);
-        }
 
         var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
             generated.Questions,
@@ -146,30 +116,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
     }
 
-    internal static ILlmToolSession? CreateMaterialTools(string? materialsFolderPath)
-    {
-        var path = materialsFolderPath?.Trim() ?? string.Empty;
-        if (path.Length == 0)
-        {
-            return null;
-        }
-
-        if (!Directory.Exists(path))
-        {
-            throw new QuizGenerationException("Папка с материалами не найдена.");
-        }
-
-        return new MaterialFolderTools(path);
-    }
-
     internal static GeneratedQuiz Parse(string content, int questionCount, bool assignPoints = true)
     {
         var document = GeneratedQuizParser.DeserializeDocument(content);
         return ToGeneratedQuiz(document, ClampQuestionCount(questionCount), assignPoints);
     }
-
-    internal static string StripMarkdownFence(string content) =>
-        GeneratedQuizParser.StripMarkdownFence(content);
 
     internal static string BuildUserPrompt(
         string prompt,
@@ -194,31 +145,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {BuildQuestionPlan(questionCount, questionTypes)}
             Topic and focus:
             {prompt}
-            """;
-    }
-
-    internal static string BuildRepairUserPrompt(
-        string originalUserPrompt,
-        string? previousContent,
-        string errorMessage)
-    {
-        var previous = string.IsNullOrWhiteSpace(previousContent)
-            ? "(empty)"
-            : previousContent.Trim();
-        var error = string.IsNullOrWhiteSpace(errorMessage)
-            ? "The previous quiz JSON was invalid."
-            : errorMessage.Trim();
-
-        return $"""
-            The previous quiz JSON failed validation.
-            Error: {error}
-            Return a corrected quiz as a json object only. Do not call tools. Keep the same topic, question plan, and language. Fix only what the error requires.
-
-            Original request:
-            {originalUserPrompt.Trim()}
-
-            Previous response:
-            {previous}
             """;
     }
 

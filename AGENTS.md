@@ -27,7 +27,7 @@ Entry files for the main features. `tools/` holds standalone offline author scri
 | Mark scales | `Quizzes/MarkScale.cs` | `Quizzes/MarkScaleService.cs` | — | `MarkScaleSettingsViewModel.cs` | — |
 | Packages / `.docx` | — | `Quizzes/QuizPackageService.cs`, `QuizDocxWriter.cs` | — | `QuizWorkspaceViewModel.cs` | — |
 | Prompt images / code / tables | `Quizzes/Question.cs` | `Quizzes/QuizDocxWriter.cs` | `Endpoints/QuizEndpoints.cs` | `QuestionEditorViewModel.cs` | `player/prompt-dom.ts` |
-| LLM generation | — | `Quizzes/QuizGenerationService.cs`, `MaterialFolderTools.cs` | — | `GenerateQuizViewModel.cs` | — |
+| LLM generation | — | `Quizzes/QuizGenerationService.cs`, `Llm/MaterialFolderTools.cs` | — | `GenerateQuizViewModel.cs` | — |
 | Crossword LLM | — | `Crosswords/CrosswordLlmService.cs` | — | `GenerateCrosswordViewModel.cs` | — |
 
 Paths under Domain / Application are relative to `backend/StepInDev.Quiz.{Domain,Application}/`. Desktop paths are under `desktop/StepInDev.Quiz.Desktop/`. Player paths are under `frontend/stepindev-quiz-player/src/`.

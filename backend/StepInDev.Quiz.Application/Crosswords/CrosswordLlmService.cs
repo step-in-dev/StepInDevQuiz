@@ -33,9 +33,9 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             throw new QuizGenerationException("Опишите тему кроссворда.");
         }
 
-        var configured = RequireConfigured(settings);
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
         var wordCount = ClampWordCount(request.WordCount);
-        var (tools, teacherInstructions, hasMaterials) = CreateTools(
+        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
         var systemPrompt = BuildWordsSystemPrompt(wordCount, hasMaterials, teacherInstructions);
@@ -67,9 +67,9 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             throw new QuizGenerationException("Нет слов без описания.");
         }
 
-        var configured = RequireConfigured(settings);
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
         var prompt = request.Prompt?.Trim() ?? string.Empty;
-        var (tools, teacherInstructions, hasMaterials) = CreateTools(
+        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
         var systemPrompt = BuildCluesSystemPrompt(hasMaterials, teacherInstructions);
@@ -99,7 +99,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         return Math.Clamp(wordCount, MinWordCount, MaxWordCount);
     }
 
-    private async Task<T> CompleteAsync<T>(
+    private Task<T> CompleteAsync<T>(
         string systemPrompt,
         string userPrompt,
         LlmSettings configured,
@@ -107,65 +107,18 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         IProgress<LlmToolActivity>? toolProgress,
         string writingStatus,
         Func<GeneratedCrosswordDocument, T> convert,
-        CancellationToken cancellationToken)
-    {
-        var content = await _chatClient.CompleteJsonAsync(
+        CancellationToken cancellationToken) =>
+        LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
             systemPrompt,
             userPrompt,
             configured,
             tools,
             toolProgress,
+            content => convert(ParseDocument(content)),
+            LlmRepairKind.Crossword,
             writingStatus,
             cancellationToken);
-
-        try
-        {
-            return convert(ParseDocument(content));
-        }
-        catch (QuizGenerationException ex)
-        {
-            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
-            var repaired = await _chatClient.CompleteJsonAsync(
-                systemPrompt,
-                BuildRepairUserPrompt(userPrompt, content, ex.Message),
-                configured,
-                tools: null,
-                progress: null,
-                writingStatus,
-                cancellationToken);
-            return convert(ParseDocument(repaired));
-        }
-    }
-
-    private static LlmSettings RequireConfigured(LlmSettings settings)
-    {
-        var configured = settings.Normalized();
-        if (!configured.IsConfigured)
-        {
-            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
-        }
-
-        return configured;
-    }
-
-    private static (ILlmToolSession? Tools, string? TeacherInstructions, bool HasMaterials) CreateTools(
-        string? materialsFolderPath,
-        IProgress<LlmToolActivity>? toolProgress)
-    {
-        var tools = QuizGenerationService.CreateMaterialTools(materialsFolderPath);
-        string? teacherInstructions = null;
-        if (tools is MaterialFolderTools materialTools)
-        {
-            teacherInstructions = materialTools.ReadRootAgentsFile();
-        }
-
-        if (tools is not null && toolProgress is not null)
-        {
-            tools = new ReportingLlmToolSession(tools, toolProgress);
-        }
-
-        return (tools, teacherInstructions, tools is not null);
-    }
 
     internal static GeneratedCrosswordDocument ParseDocument(string? content)
     {
@@ -174,7 +127,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             throw new QuizGenerationException("Модель вернула пустой ответ.");
         }
 
-        var json = GeneratedQuizParser.StripMarkdownFence(content);
+        var json = LlmGenerationHelper.StripMarkdownFence(content);
         try
         {
             return JsonSerializer.Deserialize(json, GeneratedCrosswordJsonContext.Default.GeneratedCrosswordDocument)
@@ -528,28 +481,4 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             """;
     }
 
-    internal static string BuildRepairUserPrompt(
-        string originalUserPrompt,
-        string? previousContent,
-        string errorMessage)
-    {
-        var previous = string.IsNullOrWhiteSpace(previousContent)
-            ? "(empty)"
-            : previousContent.Trim();
-        var error = string.IsNullOrWhiteSpace(errorMessage)
-            ? "The previous crossword JSON was invalid."
-            : errorMessage.Trim();
-
-        return $"""
-            The previous crossword JSON failed validation.
-            Error: {error}
-            Return a corrected crossword as a json object only. Do not call tools. Keep the same topic, words, and language. Fix only what the error requires.
-
-            Original request:
-            {originalUserPrompt.Trim()}
-
-            Previous response:
-            {previous}
-            """;
-    }
 }

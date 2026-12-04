@@ -55,11 +55,7 @@ public sealed class QuizVariantService : IQuizVariantService
             throw new QuizGenerationException("В тесте должен быть хотя бы один вопрос.");
         }
 
-        var configured = settings.Normalized();
-        if (!configured.IsConfigured)
-        {
-            throw new QuizGenerationException("Укажите адрес провайдера, ключ API и модель в настройках.");
-        }
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
 
         var imageSlots = new List<(int Index, QuestionContent Question)>();
         var textSlots = new List<(int Index, QuestionContent Question)>();
@@ -82,46 +78,21 @@ public sealed class QuizVariantService : IQuizVariantService
                 "Все вопросы этого теста содержат изображение. Вариант для таких вопросов не создаётся.");
         }
 
-        var tools = QuizGenerationService.CreateMaterialTools(request.MaterialsFolderPath);
-        string? teacherInstructions = null;
-        if (tools is MaterialFolderTools materialTools)
-        {
-            teacherInstructions = materialTools.ReadRootAgentsFile();
-        }
-
-        if (tools is not null && toolProgress is not null)
-        {
-            tools = new ReportingLlmToolSession(tools, toolProgress);
-        }
-
-        var hasMaterials = tools is not null;
+        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+            request.MaterialsFolderPath,
+            toolProgress);
         var systemPrompt = BuildSystemPrompt(hasMaterials, teacherInstructions);
         var userPrompt = BuildUserPrompt(source.Title, textSlots, hasMaterials);
-        var content = await _chatClient.CompleteJsonAsync(
+        var variant = await LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
             systemPrompt,
             userPrompt,
             configured,
             tools,
             toolProgress,
+            content => ParseAndValidate(content, source, textSlots, imageSlots),
+            LlmRepairKind.Variant,
             cancellationToken: cancellationToken);
-
-        GeneratedQuiz variant;
-        try
-        {
-            variant = ParseAndValidate(content, source, textSlots, imageSlots);
-        }
-        catch (QuizGenerationException ex)
-        {
-            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
-            var repaired = await _chatClient.CompleteJsonAsync(
-                systemPrompt,
-                BuildRepairUserPrompt(userPrompt, content, ex.Message),
-                configured,
-                tools: null,
-                progress: null,
-                cancellationToken: cancellationToken);
-            variant = ParseAndValidate(repaired, source, textSlots, imageSlots);
-        }
 
         var sources = new QuestionContent?[variant.Questions.Count];
         foreach (var (index, question) in textSlots)
@@ -307,31 +278,6 @@ public sealed class QuizVariantService : IQuizVariantService
         builder.AppendLine("Source questions (JSON array; reply with a quiz object whose questions array matches this length and order):");
         builder.AppendLine(SerializeSourceQuestions(textSlots));
         return builder.ToString().TrimEnd();
-    }
-
-    internal static string BuildRepairUserPrompt(
-        string originalUserPrompt,
-        string? previousContent,
-        string errorMessage)
-    {
-        var previous = string.IsNullOrWhiteSpace(previousContent)
-            ? "(empty)"
-            : previousContent.Trim();
-        var error = string.IsNullOrWhiteSpace(errorMessage)
-            ? "The previous quiz JSON was invalid."
-            : errorMessage.Trim();
-
-        return $"""
-            The previous variant JSON failed validation.
-            Error: {error}
-            Return a corrected quiz as a json object only. Do not call tools. Keep the same number of questions, types, and language. Fix only what the error requires. Every non-matching prompt must differ from the source; matching may keep the stem when pairs differ. Multiple-choice correct sets, order steps, and matching pairs must differ; an open-text or single-choice fixed term may stay the same. Do not make an answer wrong to make it differ.
-
-            Original request:
-            {originalUserPrompt.Trim()}
-
-            Previous response:
-            {previous}
-            """;
     }
 
     private static string SerializeSourceQuestions(

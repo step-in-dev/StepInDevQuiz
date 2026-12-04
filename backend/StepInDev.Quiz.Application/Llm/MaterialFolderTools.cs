@@ -1,9 +1,9 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Application.Quizzes;
+namespace StepInDev.Quiz.Application.Llm;
 
 public sealed class MaterialFolderTools : ILlmToolSession
 {

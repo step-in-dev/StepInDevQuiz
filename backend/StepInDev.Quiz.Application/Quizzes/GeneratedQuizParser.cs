@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
@@ -13,29 +14,8 @@ internal static class GeneratedQuizParser
     public const int MaxGeneratedOrderStepCount = 5;
     public const int MaxGeneratedMatchingPairCount = QuizLimits.MaxMatchingPairs;
 
-    public static string StripMarkdownFence(string content)
-    {
-        var text = content.Trim();
-        if (!text.StartsWith("```", StringComparison.Ordinal))
-        {
-            return text;
-        }
-
-        var firstLineEnd = text.IndexOf('\n');
-        if (firstLineEnd < 0)
-        {
-            return text;
-        }
-
-        text = text[(firstLineEnd + 1)..];
-        var fence = text.LastIndexOf("```", StringComparison.Ordinal);
-        if (fence >= 0)
-        {
-            text = text[..fence];
-        }
-
-        return text.Trim();
-    }
+    public static string StripMarkdownFence(string content) =>
+        LlmGenerationHelper.StripMarkdownFence(content);
 
     public static GeneratedQuizDocument DeserializeDocument(string content)
     {

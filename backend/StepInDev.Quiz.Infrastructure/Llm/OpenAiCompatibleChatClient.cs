@@ -125,41 +125,14 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         ];
 
         ReportStatus(call, call.WritingStatus);
-        try
-        {
-            return ExtractRequiredText(
-                await CompleteTurnAsync(
-                    client,
-                    messages,
-                    includeProviderExtras: true,
-                    jsonObject: true,
-                    tools: null,
-                    call,
-                    cancellationToken));
-        }
-        catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest && ShouldRetryWithoutProviderExtras(ex))
-        {
-            try
-            {
-                return ExtractRequiredText(
-                    await CompleteTurnAsync(
-                        client,
-                        messages,
-                        includeProviderExtras: false,
-                        jsonObject: false,
-                        tools: null,
-                        call,
-                        cancellationToken));
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception retryEx)
-            {
-                throw Wrap(retryEx);
-            }
-        }
+        return ExtractRequiredText(
+            await CompleteTurnWithRetryAsync(
+                client,
+                messages,
+                jsonObject: true,
+                tools: null,
+                call,
+                cancellationToken));
     }
 
     private async Task<string> CompleteWithToolsAsync(
@@ -445,29 +418,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             || (completion.ToolCalls is { Count: > 0 });
     }
 
-    private static bool LooksLikeJsonObject(string text)
-    {
-        var trimmed = text.Trim();
-        if (trimmed.StartsWith("```", StringComparison.Ordinal))
-        {
-            var firstLineEnd = trimmed.IndexOf('\n');
-            if (firstLineEnd < 0)
-            {
-                return false;
-            }
-
-            trimmed = trimmed[(firstLineEnd + 1)..];
-            var fence = trimmed.LastIndexOf("```", StringComparison.Ordinal);
-            if (fence >= 0)
-            {
-                trimmed = trimmed[..fence];
-            }
-
-            trimmed = trimmed.Trim();
-        }
-
-        return trimmed.StartsWith('{');
-    }
+    private static bool LooksLikeJsonObject(string text) =>
+        LlmGenerationHelper.StripMarkdownFence(text).StartsWith('{');
 
     private static QuizGenerationException ToolsUnsupported(Exception exception)
     {
