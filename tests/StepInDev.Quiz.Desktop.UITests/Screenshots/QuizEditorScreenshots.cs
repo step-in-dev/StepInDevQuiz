@@ -22,6 +22,7 @@ using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
+
 /// <summary>
 /// Visual evidence for desktop UI changes. Run with <c>STEPINDEV_SCREENSHOT_DIR</c> set to get PNGs;
 /// add or adjust a scenario for the screen you changed.

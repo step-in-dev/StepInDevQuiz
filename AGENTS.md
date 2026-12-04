@@ -16,21 +16,21 @@ Entry files for the main features. `tools/` holds standalone offline author scri
 
 | Feature | Domain | Application | Hosting | Desktop | Player |
 | --- | --- | --- | --- | --- | --- |
-| Quiz editor | `Quizzes/Quiz.cs` | `Quizzes/QuizService.cs` | — | `QuizEditorViewModel.cs` | — |
-| Quiz folders | `Quizzes/QuizFolder.cs` | `Quizzes/QuizFolderService.cs` | — | `QuizWorkspaceViewModel.cs` | — |
-| Classroom take | `Quizzes/QuizAttempt.cs` | `Quizzes/QuizTakingService.cs`, `QuizAttemptService.cs` | `QuizWebHost.cs`, `Endpoints/QuizEndpoints.cs` | `Hosting/DesktopWebServer.cs` | `player/player-element.ts`, `session/quiz-session-element.ts` |
-| Practice / control | `Quizzes/Quiz.cs` (`Mode`) | `Quizzes/TakingSettings.cs` | `StudentHost/` | `QuizEditorViewModel.cs` | `player/render.ts` |
-| Results / attempts | — | `Quizzes/QuizAttemptService.cs` | — | `QuizAttemptsPanelViewModel.cs` | — |
-| Error analysis | — | `Quizzes/QuizAnalyticsService.cs` | `ReviewWebHost.cs`, `Endpoints/ReviewEndpoints.cs` | `QuizErrorAnalysisViewModel.cs`, `Hosting/DesktopReviewServer.cs` | `review/review-element.ts` |
-| Crosswords | `Crosswords/Crossword.cs` | `Crosswords/CrosswordService.cs`, `CrosswordTakingService.cs` | `Endpoints/QuizEndpoints.cs` | `CrosswordWorkspaceViewModel.cs` | `crossword/crossword-element.ts` |
-| Quiz variants | — | `Quizzes/QuizVariantService.cs` | — | `CreateVariantViewModel.cs` | — |
-| Mark scales | `Quizzes/MarkScale.cs` | `Quizzes/MarkScaleService.cs` | — | `MarkScaleSettingsViewModel.cs` | — |
-| Packages / `.docx` | — | `Quizzes/QuizPackageService.cs`, `QuizDocxWriter.cs` | — | `QuizWorkspaceViewModel.cs` | — |
-| Prompt images / code / tables | `Quizzes/Question.cs` | `Quizzes/QuizDocxWriter.cs` | `Endpoints/QuizEndpoints.cs` | `QuestionEditorViewModel.cs` | `player/prompt-dom.ts` |
-| LLM generation | — | `Quizzes/QuizGenerationService.cs`, `Llm/MaterialFolderTools.cs` | — | `GenerateQuizViewModel.cs` | — |
-| Crossword LLM | — | `Crosswords/CrosswordLlmService.cs` | — | `GenerateCrosswordViewModel.cs` | — |
+| Quiz editor | `Quizzes/Quiz.cs` | `Quizzes/QuizService.cs` | — | `ViewModels/QuizEditorViewModel.cs` | — |
+| Quiz folders | `Quizzes/QuizFolder.cs` | `Quizzes/QuizFolderService.cs` | — | `ViewModels/QuizWorkspaceViewModel.cs` | — |
+| Classroom take | `Attempts/QuizAttempt.cs` | `Quizzes/QuizTakingService.cs`, `QuizAttemptService.cs` | `QuizWebHost.cs`, `Endpoints/QuizEndpoints.cs` | `Hosting/DesktopWebServer.cs` | `player/player-element.ts`, `session/quiz-session-element.ts` |
+| Practice / control | `Quizzes/Quiz.cs` (`Mode`) | `Quizzes/TakingSettings.cs` | `StudentHost/` | `ViewModels/QuizEditorViewModel.cs` | `player/render.ts` |
+| Results / attempts | — | `Quizzes/QuizAttemptService.cs` | — | `ViewModels/QuizAttemptsPanelViewModel.cs` | — |
+| Error analysis | — | `Quizzes/QuizAnalyticsService.cs` | `ReviewWebHost.cs`, `Endpoints/ReviewEndpoints.cs` | `ViewModels/QuizErrorAnalysisViewModel.cs`, `Hosting/DesktopReviewServer.cs` | `review/review-element.ts` |
+| Crosswords | `Crosswords/Crossword.cs` | `Crosswords/CrosswordService.cs`, `CrosswordTakingService.cs` | `Endpoints/QuizEndpoints.cs` | `ViewModels/CrosswordWorkspaceViewModel.cs` | `crossword/crossword-element.ts` |
+| Quiz variants | — | `Quizzes/QuizVariantService.cs` | — | `ViewModels/CreateVariantViewModel.cs` | — |
+| Mark scales | `Quizzes/MarkScale.cs` | `Quizzes/MarkScaleService.cs` | — | `ViewModels/MarkScaleSettingsViewModel.cs` | — |
+| Packages / `.docx` | — | `Quizzes/QuizPackageService.cs`, `QuizDocxWriter.cs` | — | `ViewModels/QuizWorkspaceViewModel.cs` | — |
+| Prompt images / code / tables | `Quizzes/Question.cs` | `Quizzes/QuizDocxWriter.cs` | `Endpoints/QuizEndpoints.cs` | `ViewModels/QuestionEditorViewModel.cs` | `player/prompt-dom.ts` |
+| LLM generation | — | `Quizzes/QuizGenerationService.cs`, `Llm/MaterialFolderTools.cs` | — | `ViewModels/GenerateQuizViewModel.cs` | — |
+| Crossword LLM | — | `Crosswords/CrosswordLlmService.cs` | — | `ViewModels/GenerateCrosswordViewModel.cs` | — |
 
-Paths under Domain / Application are relative to `backend/StepInDev.Quiz.{Domain,Application}/`. Desktop paths are under `desktop/StepInDev.Quiz.Desktop/`. Player paths are under `frontend/stepindev-quiz-player/src/`.
+Paths under Domain / Application are relative to `backend/StepInDev.Quiz.{Domain,Application}/`. Hosting paths are relative to `backend/StepInDev.Quiz.Hosting/`. Desktop paths are under `desktop/StepInDev.Quiz.Desktop/`. Player paths are under `frontend/stepindev-quiz-player/src/`.
 
 ## Save integrity vs. quiz readiness
 

@@ -19,7 +19,7 @@ public sealed class CrosswordDetailsViewModelTests
             CopyTextAsync = text =>
             {
                 copied = text;
-                return Task.CompletedTask;
+                return Task.FromResult(true);
             }
         };
 
@@ -27,6 +27,21 @@ public sealed class CrosswordDetailsViewModelTests
 
         Assert.That(copied, Is.EqualTo(details.Code));
         Assert.That(host.Notifier.Successes, Does.Contain("Код скопирован"));
+    }
+
+    [Test]
+    public async Task CopyCodeCommand_WhenCopyFails_DoesNotNotify()
+    {
+        using var host = new EditorTestHost();
+        var details = CrosswordFixtures.Details("Кот");
+        var viewModel = new CrosswordDetailsViewModel(host.Shell, host.Shell.CrosswordWorkspace, details)
+        {
+            CopyTextAsync = _ => Task.FromResult(false)
+        };
+
+        await viewModel.CopyCodeCommand.ExecuteAsync(null);
+
+        Assert.That(host.Notifier.Successes, Is.Empty);
     }
 
     [Test]
@@ -41,7 +56,7 @@ public sealed class CrosswordDetailsViewModelTests
             CopyTextAsync = text =>
             {
                 copied = text;
-                return Task.CompletedTask;
+                return Task.FromResult(true);
             }
         };
 

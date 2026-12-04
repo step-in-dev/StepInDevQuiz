@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
-using Avalonia.Controls.Notifications;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.Network;

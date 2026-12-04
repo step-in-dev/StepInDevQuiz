@@ -443,4 +443,34 @@ public sealed class EfQuizRepositoryTests
             new EfQuizRepository(loserDb).AddFolder(QuizFolder.Create("Алгебра", time)));
         Assert.That(ex!.Message, Is.EqualTo("Папка «Алгебра» уже существует."));
     }
+
+    [Test]
+    public async Task DuplicateFolderRename_MapsToInvalidQuizException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        Guid geometryId;
+        await using (var winnerDb = new SqliteQuizDbContext(options))
+        {
+            await winnerDb.Database.EnsureCreatedAsync();
+            var repository = new EfQuizRepository(winnerDb);
+            await repository.AddFolder(QuizFolder.Create("Алгебра", time));
+            var geometry = QuizFolder.Create("Геометрия", time);
+            await repository.AddFolder(geometry);
+            geometryId = geometry.Id;
+        }
+
+        await using var loserDb = new SqliteQuizDbContext(options);
+        var loser = new EfQuizRepository(loserDb);
+        var folder = await loser.GetFolderById(geometryId);
+        Assert.That(folder, Is.Not.Null);
+        folder!.Rename("Алгебра", time.GetUtcNow());
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(() => loser.SaveChanges());
+        Assert.That(ex!.Message, Is.EqualTo("Папка «Алгебра» уже существует."));
+    }
 }

@@ -160,6 +160,10 @@ public sealed class EfQuizRepository : IQuizRepository
             .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
             .Select(entry => entry.Entity)
             .ToList();
+        if (pendingFolders.Count == 0)
+        {
+            return;
+        }
 
         var existingFolders = await _db.QuizFolders
             .AsNoTracking()

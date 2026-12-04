@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Tests.Support;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -8,7 +9,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ListFiles_ReturnsRelativeTextFiles()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "syllabus.md"), "# Fractions\n");
         Directory.CreateDirectory(Path.Combine(folder.Path, "unit1"));
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "unit1", "notes.txt"), "Equivalent fractions\n");
@@ -23,7 +24,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ListFiles_SkipsPdfGitAndBinaryFiles()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "keep.md"), "keep");
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "handout.pdf"), "%PDF-1.4 syllabus");
         Directory.CreateDirectory(Path.Combine(folder.Path, ".git"));
@@ -41,7 +42,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Tools_HideRootAgentsFileAndKeepNestedCopy()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         await File.WriteAllTextAsync(
             Path.Combine(folder.Path, "AGENTS.md"),
             "Avoid asking which colour fill(0, 80, 255) produces.\n");
@@ -86,7 +87,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Grep_FindsMatchingLines()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         await File.WriteAllTextAsync(
             Path.Combine(folder.Path, "syllabus.md"),
             "Week 1: place value\nWeek 2: equivalent fractions\nWeek 3: decimals\n");
@@ -103,7 +104,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Grep_ClipsLongLineAroundMatch()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var line = new string('a', 200) + "MATCH" + new string('b', 200);
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line + "\n");
 
@@ -122,7 +123,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Grep_FindsMatchPastReadFileByteCap()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var path = Path.Combine(folder.Path, "textbook.txt");
         await using (var writer = new StreamWriter(path))
         {
@@ -148,7 +149,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ReadFile_StartsAtColumnOnLongLine()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var line = new string('a', 200) + "MATCH" + new string('b', 200);
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line + "\n");
 
@@ -166,7 +167,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ReadFile_ShortensLineOverByteBudget()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var line = new string('x', MaterialFolderTools.MaxReadBytes + 1024);
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "notes.txt"), line);
 
@@ -184,7 +185,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ReadFile_ReturnsRequestedLines()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         await File.WriteAllTextAsync(
             Path.Combine(folder.Path, "notes.txt"),
             "one\ntwo\nthree\nfour\n");
@@ -203,7 +204,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task ReadFile_RejectsPathTraversal()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var secret = Path.Combine(Path.GetDirectoryName(folder.Path)!, "secret.md");
         await File.WriteAllTextAsync(secret, "do not read");
         await File.WriteAllTextAsync(Path.Combine(folder.Path, "ok.md"), "inside");
@@ -227,7 +228,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Grep_RejectsPathTraversal()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var secret = Path.Combine(Path.GetDirectoryName(folder.Path)!, "secret.md");
         await File.WriteAllTextAsync(secret, "classified fractions");
 
@@ -250,7 +251,7 @@ public sealed class MaterialFolderToolsTests
     [Test]
     public async Task Execute_UnknownToolAndInvalidRegex_ReturnErrors()
     {
-        using var folder = MaterialFolder.Create();
+        using var folder = new TempDirectory();
         var tools = new MaterialFolderTools(folder.Path);
 
         var unknown = await tools.ExecuteAsync("delete_file", "{}", CancellationToken.None);
@@ -258,33 +259,5 @@ public sealed class MaterialFolderToolsTests
 
         Assert.That(unknown, Does.Contain("Unknown tool"));
         Assert.That(invalid, Does.Contain("Invalid regular expression"));
-    }
-
-    private sealed class MaterialFolder : IDisposable
-    {
-        public string Path { get; }
-
-        private MaterialFolder(string path)
-        {
-            Path = path;
-        }
-
-        public static MaterialFolder Create()
-        {
-            var path = System.IO.Path.Combine(
-                System.IO.Path.GetTempPath(),
-                "stepindev-quiz-tests",
-                Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(path);
-            return new MaterialFolder(path);
-        }
-
-        public void Dispose()
-        {
-            if (Directory.Exists(Path))
-            {
-                Directory.Delete(Path, recursive: true);
-            }
-        }
     }
 }

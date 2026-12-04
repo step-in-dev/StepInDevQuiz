@@ -1,5 +1,4 @@
 export interface ConfirmDialog {
-  overlay: HTMLElement;
   close: (restoreFocus?: boolean) => void;
 }
 
@@ -80,5 +79,5 @@ export function openConfirmDialog(options: {
   options.wrapper.append(overlay);
   confirm.focus();
 
-  return { overlay, close };
+  return { close };
 }

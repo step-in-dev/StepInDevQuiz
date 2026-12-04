@@ -157,10 +157,9 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
         Assert.Fail("Timed out waiting for attempts panel to update.");
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         Panel.Dispose();
-        _provider.Dispose();
-        return ValueTask.CompletedTask;
+        await _provider.DisposeAsync();
     }
 }

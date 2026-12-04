@@ -26,7 +26,7 @@ public static class ShellDialogs
         await launcher.LaunchUriAsync(uri);
     }
 
-    public static async Task CopyTextToClipboardAsync(string text)
+    public static async Task<bool> CopyTextToClipboardAsync(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -34,10 +34,11 @@ public static class ShellDialogs
         var clipboard = TopLevel.GetTopLevel(owner)?.Clipboard;
         if (clipboard is null)
         {
-            return;
+            return false;
         }
 
         await clipboard.SetTextAsync(text);
+        return true;
     }
 
     public static async Task<string?> PickOpenImagePathAsync()

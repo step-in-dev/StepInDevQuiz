@@ -80,6 +80,7 @@ The player registers four custom elements: `<stepindev-player>`, `<stepindev-qui
 │   ├── StepInDev.Quiz.Application.Tests/
 │   ├── StepInDev.Quiz.Hosting.Tests/
 │   ├── StepInDev.Quiz.Desktop.Tests/
+│   ├── StepInDev.Quiz.Desktop.TestSupport/
 │   ├── StepInDev.Quiz.Desktop.UITests/
 │   └── fixtures/
 │
@@ -99,6 +100,7 @@ The player registers four custom elements: `<stepindev-player>`, `<stepindev-qui
 | `StepInDev.Quiz.Application.Tests` | NUnit tests for Domain and Application |
 | `StepInDev.Quiz.Hosting.Tests` | NUnit HTTP/host integration tests for the student host |
 | `StepInDev.Quiz.Desktop.Tests` | NUnit tests for the Avalonia desktop app and view models |
+| `StepInDev.Quiz.Desktop.TestSupport` | Shared fakes and editor host for Desktop tests and UITests |
 | `StepInDev.Quiz.Desktop.UITests` | Avalonia Headless UI tests for the desktop editor |
 
 Package intent: [`frontend/stepindev-quiz-player/README.md`](frontend/stepindev-quiz-player/README.md).

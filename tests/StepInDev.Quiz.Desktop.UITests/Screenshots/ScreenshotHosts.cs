@@ -1,33 +1,23 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Headless;
-using Avalonia.Headless.NUnit;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
-using StepInDev.Quiz.Application.Crosswords;
-using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
-using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
-using StepInDev.Quiz.Domain;
-using StepInDev.Quiz.Domain.Attempts;
-using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
+
 internal static class ScreenshotHosts
 {
-internal static readonly string[] ExpectedQuestionShuffleMenuHeaders =
+    internal static readonly string[] ExpectedQuestionShuffleMenuHeaders =
         ["Как есть", "По баллам", "Все"];
 
-internal static string InlineText(TextBlock block)
+    internal static string InlineText(TextBlock block)
     {
         if (block.Inlines is { Count: > 0 } inlines)
         {
@@ -37,7 +27,7 @@ internal static string InlineText(TextBlock block)
         return block.Text ?? string.Empty;
     }
 
-internal static string InlineText(Inline inline) =>
+    internal static string InlineText(Inline inline) =>
         inline switch
         {
             Run run => run.Text ?? string.Empty,
@@ -46,7 +36,7 @@ internal static string InlineText(Inline inline) =>
             _ => string.Empty
         };
 
-internal static Window ShowEditor(EditorTestHost host)
+    internal static Window ShowEditor(EditorTestHost host)
     {
         var window = new Window
         {
@@ -59,7 +49,7 @@ internal static Window ShowEditor(EditorTestHost host)
         return window;
     }
 
-internal static (Window Window, ItemsControl QuestionsList) ShowEditorWithList(EditorTestHost host)
+    internal static (Window Window, ItemsControl QuestionsList) ShowEditorWithList(EditorTestHost host)
     {
         var editor = new QuizEditorView { DataContext = host.Editor };
         var window = new Window
@@ -76,13 +66,13 @@ internal static (Window Window, ItemsControl QuestionsList) ShowEditorWithList(E
         return (window, questionsList);
     }
 
-internal static QuizContent RemovalScreenshotQuiz() =>
+    internal static QuizContent RemovalScreenshotQuiz() =>
         QuizContentFixtures.TwoQuestionsQuiz(
             title: "Удаление вопроса",
             firstPrompt: "Первый вопрос — его удалят",
             secondPrompt: "Второй вопрос останется на месте");
 
-internal static Bitmap CreateSolidPreviewBitmap(int width, int height)
+    internal static Bitmap CreateSolidPreviewBitmap(int width, int height)
     {
         using var skBitmap = new SKBitmap(width, height);
         using (var canvas = new SKCanvas(skBitmap))
@@ -98,7 +88,7 @@ internal static Bitmap CreateSolidPreviewBitmap(int width, int height)
         return new Bitmap(stream);
     }
 
-internal sealed class NewQuizSettingsScreenshotHost : IAsyncDisposable
+    internal sealed class NewQuizSettingsScreenshotHost : IAsyncDisposable
     {
         private readonly ServiceProvider _provider;
 
@@ -135,14 +125,13 @@ internal sealed class NewQuizSettingsScreenshotHost : IAsyncDisposable
             return new NewQuizSettingsScreenshotHost(provider, shell, viewModel);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
-            _provider.Dispose();
-            return ValueTask.CompletedTask;
+            await _provider.DisposeAsync();
         }
     }
 
-internal sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable
+    internal sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable
     {
         private readonly ServiceProvider _provider;
 
@@ -169,10 +158,9 @@ internal sealed class MarkScaleSettingsScreenshotHost : IAsyncDisposable
             return new MarkScaleSettingsScreenshotHost(provider, viewModel);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
-            _provider.Dispose();
-            return ValueTask.CompletedTask;
+            await _provider.DisposeAsync();
         }
     }
 }

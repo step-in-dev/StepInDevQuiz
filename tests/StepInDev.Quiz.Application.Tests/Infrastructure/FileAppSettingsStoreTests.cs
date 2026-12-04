@@ -31,6 +31,24 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
+    public async Task Save_MissingDirectory_CreatesParentDirectory()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.File(Path.Combine("nested", "settings.json"));
+        var store = new FileAppSettingsStore(path);
+
+        await store.Save(new LlmSettings(
+            "https://api.deepseek.com/v1",
+            "secret-key",
+            "deepseek-flash"));
+
+        Assert.That(File.Exists(path), Is.True);
+        ILlmSettingsStore llm = store;
+        var loaded = await llm.Load();
+        Assert.That(loaded.ApiKey, Is.EqualTo("secret-key"));
+    }
+
+    [Test]
     public async Task SaveAndLoad_RoundTripsMaterialsFolder()
     {
         using var temp = new TempDirectory();
@@ -582,8 +600,6 @@ public sealed class FileAppSettingsStoreTests
         Assert.That(loadedUi, Is.EqualTo(UiPreferences.Empty));
         Assert.That(loadedNewQuiz, Is.EqualTo(NewQuizDefaults.Empty));
     }
-
-
 
     [Test]
     public async Task SaveAndLoad_RoundTripsNewQuizDefaults()

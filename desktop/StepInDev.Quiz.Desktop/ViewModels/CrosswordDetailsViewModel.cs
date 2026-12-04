@@ -39,7 +39,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         Preview.ApplyLayout(details.Layout);
     }
 
-    internal Func<string, Task>? CopyTextAsync { get; set; }
+    internal Func<string, Task<bool>>? CopyTextAsync { get; set; }
 
     internal Func<string, Task>? OpenUriAsync { get; set; }
 

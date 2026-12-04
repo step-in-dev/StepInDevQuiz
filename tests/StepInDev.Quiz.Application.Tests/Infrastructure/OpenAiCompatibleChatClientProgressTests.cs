@@ -2,6 +2,7 @@ using System.ClientModel.Primitives;
 using System.Net;
 using System.Text;
 using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Infrastructure.Llm;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -256,10 +257,5 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             progress.Report(LlmToolActivity.FromCall(name, argumentsJson));
             return inner.ExecuteAsync(name, argumentsJson, cancellationToken);
         }
-    }
-
-    private sealed class CollectingProgress(List<LlmToolActivity> items) : IProgress<LlmToolActivity>
-    {
-        public void Report(LlmToolActivity value) => items.Add(value);
     }
 }

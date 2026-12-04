@@ -111,6 +111,7 @@
     <Style Selector="Border.choice-slot.dropBelow Border.drop-indicator.below">
         <Setter Property="IsVisible" Value="True" />
     </Style>
+    <!-- ContentTemplate keys are DataTemplates in QuizEditorView.axaml (parent resource scope). -->
     <Style Selector="ContentControl.question-body">
         <Setter Property="ContentTemplate" Value="{StaticResource ChoicesBodyTemplate}" />
     </Style>

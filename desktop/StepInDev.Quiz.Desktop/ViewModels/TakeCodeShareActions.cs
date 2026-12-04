@@ -27,7 +27,7 @@ internal static class TakeCodeShareActions
 
     public static async Task CopyTextAsync(
         string? text,
-        Func<string, Task>? copy = null,
+        Func<string, Task<bool>>? copy = null,
         Action<string>? notifySuccess = null,
         string? successMessage = null)
     {
@@ -37,7 +37,11 @@ internal static class TakeCodeShareActions
         }
 
         var copyText = copy ?? ShellDialogs.CopyTextToClipboardAsync;
-        await copyText(text);
+        if (!await copyText(text))
+        {
+            return;
+        }
+
         if (notifySuccess is not null && !string.IsNullOrEmpty(successMessage))
         {
             notifySuccess(successMessage);
@@ -50,7 +54,7 @@ internal static class TakeCodeShareActions
         string missingUrlMessage,
         Action<string> notifyWarning,
         Action<string> notifySuccess,
-        Func<string, Task>? copy = null)
+        Func<string, Task<bool>>? copy = null)
     {
         if (!TryBuildTakeUrl(selectedUrl, code, missingUrlMessage, notifyWarning, out var url))
         {

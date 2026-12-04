@@ -222,7 +222,7 @@ public sealed class CrosswordLlmServiceTests
     [Test]
     public void GenerateWords_FewerThanRequested_RetriesThenThrows()
     {
-        var client = new FakeLlmChatClient(TwoWordsJson());
+        var client = new FakeLlmChatClient(TwoWordsJson()) { RepeatLastResponse = true };
         var service = new CrosswordLlmService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>

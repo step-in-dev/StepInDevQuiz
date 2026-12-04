@@ -17,9 +17,20 @@ internal sealed class TempDirectory : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path))
+        try
         {
-            Directory.Delete(Path, recursive: true);
+            if (Directory.Exists(Path))
+            {
+                Directory.Delete(Path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+            // Locked files on Windows must not mask the original test failure.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Locked files on Windows must not mask the original test failure.
         }
     }
 }

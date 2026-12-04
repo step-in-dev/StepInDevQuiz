@@ -14,7 +14,7 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
 
     public bool ExecuteListFiles { get; init; }
 
-    public bool RepeatLastResponse { get; init; } = true;
+    public bool RepeatLastResponse { get; init; }
 
     public int CallCount { get; private set; }
 
