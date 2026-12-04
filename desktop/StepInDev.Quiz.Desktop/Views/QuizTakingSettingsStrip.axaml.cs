@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace StepInDev.Quiz.Desktop.Views;
 
-public partial class ImportCrosswordPackageWindow : Window
+public partial class QuizTakingSettingsStrip : UserControl
 {
-    public ImportCrosswordPackageWindow()
+    public QuizTakingSettingsStrip()
     {
         InitializeComponent();
     }

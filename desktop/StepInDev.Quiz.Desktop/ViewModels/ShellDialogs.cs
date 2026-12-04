@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Views;
+using StepInDev.Quiz.Domain.Crosswords;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
@@ -264,25 +265,21 @@ public static class ShellDialogs
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
-
-        var viewModel = new ImportPackageViewModel(document);
-        var window = new ImportPackageWindow
-        {
-            DataContext = viewModel
-        };
-        QuizPackageImportSelection? selection = null;
-        viewModel.CloseRequested = result =>
-        {
-            selection = result;
-            window.Close();
-        };
-        await window.ShowDialog(owner);
-        return selection;
+        var items = (document.Quizzes ?? [])
+            .Select((entry, index) => new ImportPackageItem(
+                index,
+                string.IsNullOrWhiteSpace(entry.Title) ? "Без названия" : entry.Title,
+                entry.Questions?.Count ?? 0,
+                entry.FolderName))
+            .ToList();
+        var selection = await ShowImportPackageCoreAsync(
+            "Импорт тестов",
+            "Выберите тесты и папки для импорта",
+            document.Folders ?? [],
+            items);
+        return selection is null
+            ? null
+            : new QuizPackageImportSelection(selection.ItemIndexes, selection.FolderNames);
     }
 
     public static async Task<CrosswordPackageImportSelection?> ShowImportCrosswordPackageAsync(
@@ -290,18 +287,41 @@ public static class ShellDialogs
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        var items = (document.Crosswords ?? [])
+            .Select((entry, index) => new ImportPackageItem(
+                index,
+                CrosswordText.DisplayTitle(entry.Title),
+                entry.Placements?.Count ?? 0,
+                entry.FolderName))
+            .ToList();
+        var selection = await ShowImportPackageCoreAsync(
+            "Импорт кроссвордов",
+            "Выберите кроссворды и папки для импорта",
+            document.Folders ?? [],
+            items);
+        return selection is null
+            ? null
+            : new CrosswordPackageImportSelection(selection.ItemIndexes, selection.FolderNames);
+    }
+
+    private static async Task<ImportPackageSelection?> ShowImportPackageCoreAsync(
+        string windowTitle,
+        string headerText,
+        IReadOnlyList<string> folders,
+        IReadOnlyList<ImportPackageItem> items)
+    {
         var owner = GetOwnerWindow();
         if (owner is null)
         {
             return null;
         }
 
-        var viewModel = new ImportCrosswordPackageViewModel(document);
-        var window = new ImportCrosswordPackageWindow
+        var viewModel = new ImportPackageViewModel(windowTitle, headerText, folders, items);
+        var window = new ImportPackageWindow
         {
             DataContext = viewModel
         };
-        CrosswordPackageImportSelection? selection = null;
+        ImportPackageSelection? selection = null;
         viewModel.CloseRequested = result =>
         {
             selection = result;

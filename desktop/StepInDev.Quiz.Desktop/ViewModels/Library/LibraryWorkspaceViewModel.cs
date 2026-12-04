@@ -813,4 +813,46 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         var cleaned = new string(name.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
         return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
+
+    protected (IReadOnlyList<Guid> ItemIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
+    {
+        var itemIds = new HashSet<Guid>();
+        var folderNames = new List<string>();
+
+        foreach (var node in EffectiveSelectedNodes)
+        {
+            switch (node)
+            {
+                case LibraryItemNodeViewModel item:
+                    itemIds.Add(item.Id);
+                    break;
+                case LibraryFolderNodeViewModel folder:
+                    folderNames.Add(folder.Name);
+                    foreach (var nested in folder.Items)
+                    {
+                        itemIds.Add(nested.Id);
+                    }
+
+                    break;
+            }
+        }
+
+        return (itemIds.ToList(), folderNames.Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    protected string SuggestExportFileName(string itemFallback, string extension, string multiDefaultName)
+    {
+        var selected = EffectiveSelectedNodes;
+        if (selected.Count == 1 && selected[0] is LibraryItemNodeViewModel item)
+        {
+            return SanitizeFileName(item.DisplayTitle, itemFallback) + extension;
+        }
+
+        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
+        {
+            return SanitizeFileName(folder.Name, itemFallback) + extension;
+        }
+
+        return multiDefaultName;
+    }
 }

@@ -367,47 +367,8 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private QuizNodeViewModel? GetSingleSelectedQuiz() => GetSingleSelectedItem() as QuizNodeViewModel;
 
-    private (IReadOnlyList<Guid> QuizIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
-    {
-        var quizIds = new HashSet<Guid>();
-        var folderNames = new List<string>();
-
-        foreach (var node in EffectiveSelectedNodes)
-        {
-            switch (node)
-            {
-                case QuizNodeViewModel quiz:
-                    quizIds.Add(quiz.Id);
-                    break;
-                case LibraryFolderNodeViewModel folder:
-                    folderNames.Add(folder.Name);
-                    foreach (var nested in folder.Items)
-                    {
-                        quizIds.Add(nested.Id);
-                    }
-
-                    break;
-            }
-        }
-
-        return (quizIds.ToList(), folderNames.Distinct(StringComparer.Ordinal).ToList());
-    }
-
-    private string SuggestExportFileName()
-    {
-        var selected = EffectiveSelectedNodes;
-        if (selected.Count == 1 && selected[0] is QuizNodeViewModel quiz)
-        {
-            return SanitizeFileName(quiz.DisplayTitle, "quiz") + ".sidquiz";
-        }
-
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
-        {
-            return SanitizeFileName(folder.Name, "quiz") + ".sidquiz";
-        }
-
-        return "quizzes.sidquiz";
-    }
+    private string SuggestExportFileName() =>
+        SuggestExportFileName("quiz", ".sidquiz", "quizzes.sidquiz");
 
     private static string SuggestDocxFileName(QuizNodeViewModel quiz) =>
         SanitizeFileName(quiz.DisplayTitle, "quiz") + ".docx";

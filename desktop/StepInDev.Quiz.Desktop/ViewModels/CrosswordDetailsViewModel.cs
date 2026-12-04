@@ -122,49 +122,32 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task CopyCodeAsync()
-    {
-        if (string.IsNullOrWhiteSpace(Code))
-        {
-            return;
-        }
-
-        var copy = CopyTextAsync ?? ShellDialogs.CopyTextToClipboardAsync;
-        await copy(Code);
-        _workspace.NotifySuccess("Код скопирован");
-    }
+    private Task CopyCodeAsync() =>
+        TakeCodeShareActions.CopyTextAsync(
+            Code,
+            CopyTextAsync,
+            _workspace.NotifySuccess,
+            "Код скопирован");
 
     [RelayCommand]
-    private async Task CopyCrosswordUrlAsync()
-    {
-        if (!TryBuildTakeUrl(out var url))
-        {
-            return;
-        }
-
-        var copy = CopyTextAsync ?? ShellDialogs.CopyTextToClipboardAsync;
-        await copy(url);
-        _workspace.NotifySuccess("Адрес скопирован");
-    }
+    private Task CopyCrosswordUrlAsync() =>
+        TakeCodeShareActions.CopyTakeUrlAsync(
+            _shell.SelectedUrl,
+            Code,
+            "Нет адреса для кроссворда",
+            _workspace.NotifyWarning,
+            _workspace.NotifySuccess,
+            CopyTextAsync);
 
     [RelayCommand]
-    private async Task TakeInBrowserAsync()
-    {
-        if (!TryBuildTakeUrl(out var url))
-        {
-            return;
-        }
-
-        try
-        {
-            var open = OpenUriAsync ?? ShellDialogs.OpenUriAsync;
-            await open(url);
-        }
-        catch (Exception ex)
-        {
-            _workspace.NotifyError(ex.Message);
-        }
-    }
+    private Task TakeInBrowserAsync() =>
+        TakeCodeShareActions.OpenTakeUrlAsync(
+            _shell.SelectedUrl,
+            Code,
+            "Нет адреса для кроссворда",
+            _workspace.NotifyWarning,
+            _workspace.NotifyError,
+            OpenUriAsync);
 
     [RelayCommand]
     private async Task RegenerateCodeAsync()
@@ -192,24 +175,6 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         {
             _workspace.NotifyError(ExceptionText.Format(ex));
         }
-    }
-
-    private bool TryBuildTakeUrl(out string url)
-    {
-        url = string.Empty;
-        if (string.IsNullOrWhiteSpace(_shell.SelectedUrl))
-        {
-            _workspace.NotifyWarning("Нет адреса для кроссворда");
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(Code))
-        {
-            return false;
-        }
-
-        url = $"{_shell.SelectedUrl.TrimEnd('/')}/take/{Code}";
-        return true;
     }
 
     private async Task PersistNowAsync(CancellationToken cancellationToken)

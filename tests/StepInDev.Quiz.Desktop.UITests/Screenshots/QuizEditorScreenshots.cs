@@ -138,8 +138,7 @@ public sealed class QuizEditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var badge = editor.FindControl<Button>("MarkScaleBadge")
-            ?? throw new AssertionException("MarkScaleBadge should be present");
+        var badge = TakingSettingsHelpers.RequireBadge<Button>(editor, "MarkScaleBadge");
         badge.Flyout?.ShowAt(badge);
         Dispatcher.UIThread.RunJobs();
 
@@ -179,8 +178,7 @@ public sealed class QuizEditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var badge = editor.FindControl<Button>("MarkScaleBadge")
-            ?? throw new AssertionException("MarkScaleBadge should be present");
+        var badge = TakingSettingsHelpers.RequireBadge<Button>(editor, "MarkScaleBadge");
         var flyout = badge.Flyout as MenuFlyout
             ?? throw new AssertionException("MarkScaleBadge should use MenuFlyout");
 
@@ -240,8 +238,7 @@ public sealed class QuizEditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var modeBadge = editor.FindControl<Button>("ModeBadge")
-            ?? throw new AssertionException("ModeBadge should be present");
+        var modeBadge = TakingSettingsHelpers.RequireBadge<Button>(editor, "ModeBadge");
         var tip = ToolTip.GetTip(modeBadge) as StackPanel
             ?? throw new AssertionException("ModeBadge tip should be a StackPanel");
         var tipText = string.Join(
@@ -281,8 +278,7 @@ public sealed class QuizEditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var shuffleBadge = editor.FindControl<Button>("QuestionShuffleBadge")
-            ?? throw new AssertionException("QuestionShuffleBadge should be present");
+        var shuffleBadge = TakingSettingsHelpers.RequireBadge<Button>(editor, "QuestionShuffleBadge");
         Assert.That(shuffleBadge.IsVisible, Is.True);
 
         var flyout = shuffleBadge.Flyout as MenuFlyout
@@ -331,8 +327,7 @@ public sealed class QuizEditorScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var timeBadge = editor.FindControl<Button>("TimeLimitBadge")
-            ?? throw new AssertionException("TimeLimitBadge should be present");
+        var timeBadge = TakingSettingsHelpers.RequireBadge<Button>(editor, "TimeLimitBadge");
         timeBadge.Flyout?.ShowAt(timeBadge);
         Dispatcher.UIThread.RunJobs();
 

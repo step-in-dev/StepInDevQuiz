@@ -707,7 +707,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        await ShellDialogs.CopyTextToClipboardAsync(SelectedUrl);
+        await TakeCodeShareActions.CopyTextAsync(SelectedUrl);
     }
 
     [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]

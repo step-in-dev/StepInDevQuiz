@@ -1,0 +1,135 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Border.question-card">
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.question-card.hasIssues">
+        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="15" />
+    </Style>
+    <Style Selector="Border.question-card.justMoved">
+        <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="15" />
+    </Style>
+    <Style Selector="Border.question-card.dragOverImage">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="15" />
+    </Style>
+    <Style Selector="TextBox.question-prompt">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="MinHeight" Value="56" />
+        <Setter Property="MaxHeight" Value="400" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="Button.add-inline">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.add-inline /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.add-inline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.add-inline:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Button.add-inline:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+    <Style Selector="Border.choice-row">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,4" />
+    </Style>
+    <Style Selector="Border.choice-row.correct">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.choice-row.dragging">
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Border.choice-row TextBox">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="MaxHeight" Value="160" />
+    </Style>
+    <Style Selector="Border.choice-drag-handle">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="2,4" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Border.choice-drag-handle PathIcon">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+    <Style Selector="Border.choice-slot">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0,4" />
+    </Style>
+    <Style Selector="Border.choice-slot Border.drop-indicator">
+        <Setter Property="Height" Value="2" />
+        <Setter Property="Background" Value="{StaticResource AppPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="1" />
+        <Setter Property="IsVisible" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="ZIndex" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.choice-slot Border.drop-indicator.above">
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Margin" Value="0,-4,0,0" />
+    </Style>
+    <Style Selector="Border.choice-slot Border.drop-indicator.below">
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,0,-4" />
+    </Style>
+    <Style Selector="Border.choice-slot.dropAbove Border.drop-indicator.above">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.choice-slot.dropBelow Border.drop-indicator.below">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="ContentControl.question-body">
+        <Setter Property="ContentTemplate" Value="{StaticResource ChoicesBodyTemplate}" />
+    </Style>
+    <Style Selector="ContentControl.question-body.openText">
+        <Setter Property="ContentTemplate" Value="{StaticResource OpenTextBodyTemplate}" />
+    </Style>
+    <Style Selector="ItemsControl.choice-list">
+        <Setter Property="ItemTemplate" Value="{StaticResource SingleChoiceRowTemplate}" />
+    </Style>
+    <Style Selector="ItemsControl.choice-list.singleChoice">
+        <Setter Property="ItemTemplate" Value="{StaticResource SingleChoiceRowTemplate}" />
+    </Style>
+    <Style Selector="ItemsControl.choice-list.multipleChoice">
+        <Setter Property="ItemTemplate" Value="{StaticResource MultipleChoiceRowTemplate}" />
+    </Style>
+    <Style Selector="ItemsControl.choice-list.order">
+        <Setter Property="ItemTemplate" Value="{StaticResource OrderRowTemplate}" />
+    </Style>
+    <Style Selector="ItemsControl.choice-list.matching">
+        <Setter Property="ItemTemplate" Value="{StaticResource MatchingRowTemplate}" />
+    </Style>
+</Styles>

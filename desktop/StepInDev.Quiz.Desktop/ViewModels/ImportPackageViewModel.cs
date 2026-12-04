@@ -1,36 +1,51 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
+public sealed record ImportPackageItem(int Index, string Title, int ItemCount, string? FolderName);
+
+public sealed record ImportPackageSelection(IReadOnlyList<int> ItemIndexes, IReadOnlyList<string> FolderNames);
+
 public partial class ImportPackageViewModel : ViewModelBase
 {
-    public ImportPackageViewModel(QuizPackageDocument document)
+    public ImportPackageViewModel(
+        string windowTitle,
+        string headerText,
+        IReadOnlyList<string>? folders,
+        IReadOnlyList<ImportPackageItem> items)
     {
-        ArgumentNullException.ThrowIfNull(document);
-        BuildTree(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(windowTitle);
+        ArgumentException.ThrowIfNullOrWhiteSpace(headerText);
+        ArgumentNullException.ThrowIfNull(items);
+        WindowTitle = windowTitle;
+        HeaderText = headerText;
+        BuildTree(folders ?? [], items);
     }
+
+    public string WindowTitle { get; }
+
+    public string HeaderText { get; }
 
     public ObservableCollection<ViewModelBase> Roots { get; } = [];
 
-    public Action<QuizPackageImportSelection?>? CloseRequested { get; set; }
+    public Action<ImportPackageSelection?>? CloseRequested { get; set; }
 
-    public QuizPackageImportSelection BuildSelection()
+    public ImportPackageSelection BuildSelection()
     {
-        var quizIndexes = new List<int>();
+        var itemIndexes = new List<int>();
         var emptyFolderNames = new List<string>();
 
         foreach (var root in Roots)
         {
             switch (root)
             {
-                case ImportQuizNodeViewModel quiz when quiz.IsChecked:
-                    quizIndexes.Add(quiz.Index);
+                case ImportItemNodeViewModel item when item.IsChecked:
+                    itemIndexes.Add(item.Index);
                     break;
                 case ImportFolderNodeViewModel folder:
-                    if (folder.Quizzes.Count == 0)
+                    if (folder.Items.Count == 0)
                     {
                         if (folder.IsChecked)
                         {
@@ -40,16 +55,16 @@ public partial class ImportPackageViewModel : ViewModelBase
                         break;
                     }
 
-                    foreach (var quiz in folder.Quizzes.Where(item => item.IsChecked))
+                    foreach (var nested in folder.Items.Where(node => node.IsChecked))
                     {
-                        quizIndexes.Add(quiz.Index);
+                        itemIndexes.Add(nested.Index);
                     }
 
                     break;
             }
         }
 
-        return new QuizPackageImportSelection(quizIndexes, emptyFolderNames);
+        return new ImportPackageSelection(itemIndexes, emptyFolderNames);
     }
 
     [RelayCommand(CanExecute = nameof(CanImport))]
@@ -67,54 +82,52 @@ public partial class ImportPackageViewModel : ViewModelBase
     private bool CanImport()
     {
         var selection = BuildSelection();
-        return selection.QuizIndexes.Count > 0 || selection.FolderNames.Count > 0;
+        return selection.ItemIndexes.Count > 0 || selection.FolderNames.Count > 0;
     }
 
     internal void NotifySelectionChanged() => ImportCommand.NotifyCanExecuteChanged();
 
-    private void BuildTree(QuizPackageDocument document)
+    private void BuildTree(IReadOnlyList<string> folders, IReadOnlyList<ImportPackageItem> items)
     {
-        var quizzes = document.Quizzes ?? [];
-        var folderNames = (document.Folders ?? [])
+        var folderNames = folders
             .Select(name => name?.Trim() ?? string.Empty)
             .Where(name => name.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        var quizzesByFolder = new Dictionary<string, List<(int Index, QuizPackageEntry Entry)>>(StringComparer.Ordinal);
-        var rootQuizzes = new List<(int Index, QuizPackageEntry Entry)>();
+        var itemsByFolder = new Dictionary<string, List<ImportPackageItem>>(StringComparer.Ordinal);
+        var rootItems = new List<ImportPackageItem>();
 
-        for (var index = 0; index < quizzes.Count; index++)
+        foreach (var item in items)
         {
-            var entry = quizzes[index];
-            var folderName = entry.FolderName?.Trim() ?? string.Empty;
+            var folderName = item.FolderName?.Trim() ?? string.Empty;
             if (folderName.Length == 0)
             {
-                rootQuizzes.Add((index, entry));
+                rootItems.Add(item);
                 continue;
             }
 
-            if (!quizzesByFolder.TryGetValue(folderName, out var list))
+            if (!itemsByFolder.TryGetValue(folderName, out var list))
             {
                 list = [];
-                quizzesByFolder[folderName] = list;
+                itemsByFolder[folderName] = list;
             }
 
-            list.Add((index, entry));
+            list.Add(item);
         }
 
-        foreach (var folderName in folderNames.Union(quizzesByFolder.Keys, StringComparer.Ordinal)
+        foreach (var folderName in folderNames.Union(itemsByFolder.Keys, StringComparer.Ordinal)
                      .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
         {
             var folder = new ImportFolderNodeViewModel(folderName, this);
-            if (quizzesByFolder.TryGetValue(folderName, out var nested))
+            if (itemsByFolder.TryGetValue(folderName, out var nested))
             {
-                foreach (var (index, entry) in nested
-                             .OrderBy(item => FormatTitle(item.Entry.Title), StringComparer.CurrentCultureIgnoreCase)
-                             .ThenBy(item => item.Index))
+                foreach (var item in nested
+                             .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
+                             .ThenBy(entry => entry.Index))
                 {
-                    folder.Quizzes.Add(CreateQuizNode(index, entry, folder));
+                    folder.Items.Add(CreateItemNode(item, folder));
                 }
             }
 
@@ -122,22 +135,16 @@ public partial class ImportPackageViewModel : ViewModelBase
             Roots.Add(folder);
         }
 
-        foreach (var (index, entry) in rootQuizzes
-                     .OrderBy(item => FormatTitle(item.Entry.Title), StringComparer.CurrentCultureIgnoreCase)
-                     .ThenBy(item => item.Index))
+        foreach (var item in rootItems
+                     .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
+                     .ThenBy(entry => entry.Index))
         {
-            Roots.Add(CreateQuizNode(index, entry, parent: null));
+            Roots.Add(CreateItemNode(item, parent: null));
         }
     }
 
-    private ImportQuizNodeViewModel CreateQuizNode(int index, QuizPackageEntry entry, ImportFolderNodeViewModel? parent)
-    {
-        var questionCount = entry.Questions?.Count ?? 0;
-        return new ImportQuizNodeViewModel(index, FormatTitle(entry.Title), questionCount, this, parent);
-    }
-
-    private static string FormatTitle(string? title) =>
-        string.IsNullOrWhiteSpace(title) ? "Без названия" : title;
+    private ImportItemNodeViewModel CreateItemNode(ImportPackageItem item, ImportFolderNodeViewModel? parent) =>
+        new(item.Index, item.Title, item.ItemCount, this, parent);
 }
 
 public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeNode
@@ -153,7 +160,7 @@ public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeN
 
     public string Name { get; }
 
-    public ObservableCollection<ImportQuizNodeViewModel> Quizzes { get; } = [];
+    public ObservableCollection<ImportItemNodeViewModel> Items { get; } = [];
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; } = true;
@@ -171,9 +178,9 @@ public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeN
         _suppress = true;
         try
         {
-            foreach (var quiz in Quizzes)
+            foreach (var item in Items)
             {
-                quiz.SetCheckedFromParent(value);
+                item.SetCheckedFromParent(value);
             }
         }
         finally
@@ -186,7 +193,7 @@ public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeN
 
     public void SyncFromChildren()
     {
-        if (Quizzes.Count == 0)
+        if (Items.Count == 0)
         {
             return;
         }
@@ -194,7 +201,7 @@ public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeN
         _suppress = true;
         try
         {
-            IsChecked = Quizzes.All(quiz => quiz.IsChecked);
+            IsChecked = Items.All(item => item.IsChecked);
         }
         finally
         {
@@ -203,22 +210,22 @@ public partial class ImportFolderNodeViewModel : ViewModelBase, IExpandableTreeN
     }
 }
 
-public partial class ImportQuizNodeViewModel : ViewModelBase, IExpandableTreeNode
+public partial class ImportItemNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     private readonly ImportPackageViewModel _owner;
     private readonly ImportFolderNodeViewModel? _parent;
     private bool _suppress;
 
-    public ImportQuizNodeViewModel(
+    public ImportItemNodeViewModel(
         int index,
         string title,
-        int questionCount,
+        int itemCount,
         ImportPackageViewModel owner,
         ImportFolderNodeViewModel? parent)
     {
         Index = index;
         Title = title;
-        QuestionCount = questionCount;
+        ItemCount = itemCount;
         _owner = owner;
         _parent = parent;
     }
@@ -227,11 +234,11 @@ public partial class ImportQuizNodeViewModel : ViewModelBase, IExpandableTreeNod
 
     public string Title { get; }
 
-    public int QuestionCount { get; }
+    public int ItemCount { get; }
 
-    public string DisplayLabel => $"{Title} ({QuestionCount})";
+    public string DisplayLabel => $"{Title} ({ItemCount})";
 
-    /// <summary>Unused for quizzes; present so TreeViewItem IsExpanded binding is safe.</summary>
+    /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
     public bool IsExpanded { get; set; }
 
     [ObservableProperty]

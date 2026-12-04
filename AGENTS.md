@@ -67,7 +67,7 @@ Map duplicate-key races with catch `DbUpdateException` → existence check → a
 
 Avalonia UI icons use Fluent UI System Icons (regular). Search for the next icon at
 https://github.com/microsoft/fluentui-system-icons/blob/main/icons_regular.md
-and paste the SVG path into a `StreamGeometry` resource (shared in `App.axaml`, or local to a view).
+and paste the SVG path into a `StreamGeometry` resource (shared in `desktop/StepInDev.Quiz.Desktop/Resources/Icons.axaml`, or local to a view).
 
 ## Verify before finishing
 

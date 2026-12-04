@@ -3,8 +3,6 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Input.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -275,7 +273,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     [RelayCommand]
     private async Task ConfigureMarkScalesAsync()
     {
-        var owner = GetOwnerWindow();
+        var owner = ShellDialogs.GetOwnerWindow();
         if (owner is null)
         {
             return;
@@ -747,53 +745,26 @@ public partial class QuizEditorViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task CopyCodeAsync()
-    {
-        var clipboard = GetClipboard();
-        if (clipboard is null || string.IsNullOrWhiteSpace(Code))
-        {
-            return;
-        }
-
-        await clipboard.SetTextAsync(Code);
-        _workspace.NotifySuccess("Код скопирован");
-    }
+    private Task CopyCodeAsync() =>
+        TakeCodeShareActions.CopyTextAsync(Code, notifySuccess: _workspace.NotifySuccess, successMessage: "Код скопирован");
 
     [RelayCommand]
-    private async Task CopyQuizUrlAsync()
-    {
-        if (!TryBuildTakeUrl(out var url))
-        {
-            return;
-        }
-
-        var clipboard = GetClipboard();
-        if (clipboard is null)
-        {
-            return;
-        }
-
-        await clipboard.SetTextAsync(url);
-        _workspace.NotifySuccess("Адрес скопирован");
-    }
+    private Task CopyQuizUrlAsync() =>
+        TakeCodeShareActions.CopyTakeUrlAsync(
+            _shell.SelectedUrl,
+            Code,
+            "Нет адреса для теста",
+            _workspace.NotifyWarning,
+            _workspace.NotifySuccess);
 
     [RelayCommand]
-    private async Task TakeInBrowserAsync()
-    {
-        if (!TryBuildTakeUrl(out var url))
-        {
-            return;
-        }
-
-        try
-        {
-            await ShellDialogs.OpenUriAsync(url);
-        }
-        catch (Exception ex)
-        {
-            _workspace.NotifyError(ex.Message);
-        }
-    }
+    private Task TakeInBrowserAsync() =>
+        TakeCodeShareActions.OpenTakeUrlAsync(
+            _shell.SelectedUrl,
+            Code,
+            "Нет адреса для теста",
+            _workspace.NotifyWarning,
+            _workspace.NotifyError);
 
     [RelayCommand]
     private async Task RegenerateCodeAsync()
@@ -821,37 +792,6 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             _workspace.NotifyError(ExceptionText.Format(ex));
         }
-    }
-
-    private bool TryBuildTakeUrl(out string url)
-    {
-        url = string.Empty;
-        if (string.IsNullOrWhiteSpace(_shell.SelectedUrl))
-        {
-            _workspace.NotifyWarning("Нет адреса для теста");
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(Code))
-        {
-            return false;
-        }
-
-        url = $"{_shell.SelectedUrl.TrimEnd('/')}/take/{Code}";
-        return true;
-    }
-
-    private static IClipboard? GetClipboard()
-    {
-        var owner = GetOwnerWindow();
-        return TopLevel.GetTopLevel(owner)?.Clipboard;
-    }
-
-    private static Window? GetOwnerWindow()
-    {
-        return Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
-            ? desktop.MainWindow
-            : null;
     }
 
     public QuizContent ToContent()

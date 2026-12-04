@@ -277,45 +277,6 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     private CrosswordNodeViewModel? GetSingleSelectedCrossword() =>
         GetSingleSelectedItem() as CrosswordNodeViewModel;
 
-    private (IReadOnlyList<Guid> CrosswordIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
-    {
-        var crosswordIds = new HashSet<Guid>();
-        var folderNames = new List<string>();
-
-        foreach (var node in EffectiveSelectedNodes)
-        {
-            switch (node)
-            {
-                case CrosswordNodeViewModel crossword:
-                    crosswordIds.Add(crossword.Id);
-                    break;
-                case LibraryFolderNodeViewModel folder:
-                    folderNames.Add(folder.Name);
-                    foreach (var nested in folder.Items)
-                    {
-                        crosswordIds.Add(nested.Id);
-                    }
-
-                    break;
-            }
-        }
-
-        return (crosswordIds.ToList(), folderNames.Distinct(StringComparer.Ordinal).ToList());
-    }
-
-    private string SuggestExportFileName()
-    {
-        var selected = EffectiveSelectedNodes;
-        if (selected.Count == 1 && selected[0] is CrosswordNodeViewModel crossword)
-        {
-            return SanitizeFileName(crossword.DisplayTitle, "crossword") + ".sidcross";
-        }
-
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
-        {
-            return SanitizeFileName(folder.Name, "crossword") + ".sidcross";
-        }
-
-        return "crosswords.sidcross";
-    }
+    private string SuggestExportFileName() =>
+        SuggestExportFileName("crossword", ".sidcross", "crosswords.sidcross");
 }

@@ -127,27 +127,9 @@
                                            TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center" />
                                 <GridSplitter Grid.Column="1"
-                                              ResizeDirection="Columns"
-                                              ResizeBehavior="PreviousAndNext"
-                                              Width="12"
+                                              Classes="pane"
                                               Background="{StaticResource AppCardBrush}"
-                                              ToolTip.Tip="Перетащите, чтобы изменить ширину колонки"
-                                              HorizontalAlignment="Stretch">
-                                    <GridSplitter.Template>
-                                        <ControlTemplate>
-                                            <Border Background="{TemplateBinding Background}"
-                                                    Cursor="SizeWestEast">
-                                                <PathIcon Data="{StaticResource MoreVerticalIcon}"
-                                                          Width="12"
-                                                          Height="12"
-                                                          HorizontalAlignment="Center"
-                                                          VerticalAlignment="Center"
-                                                          Foreground="{StaticResource AppIconDisabledForegroundBrush}"
-                                                          IsHitTestVisible="False" />
-                                            </Border>
-                                        </ControlTemplate>
-                                    </GridSplitter.Template>
-                                </GridSplitter>
+                                              ToolTip.Tip="Перетащите, чтобы изменить ширину колонки" />
                                 <!-- Left-align every header with its cells. No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
                                 <Grid Grid.Column="2">
                                     <Grid.ColumnDefinitions>

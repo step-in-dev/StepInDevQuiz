@@ -33,10 +33,8 @@ public sealed class TakingSettingsBadgeLayoutTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var modeBadge = editor.FindControl<Button>("ModeBadge")
-            ?? throw new AssertionException("ModeBadge should be present");
-        var timeBadge = editor.FindControl<Button>("TimeLimitBadge")
-            ?? throw new AssertionException("TimeLimitBadge should be present");
+        var modeBadge = TakingSettingsHelpers.RequireBadge<Button>(editor, "ModeBadge");
+        var timeBadge = TakingSettingsHelpers.RequireBadge<Button>(editor, "TimeLimitBadge");
 
         Assert.That(host.Editor.ModeText, Is.EqualTo("Практика"));
         Assert.That(timeBadge.IsVisible, Is.False);
