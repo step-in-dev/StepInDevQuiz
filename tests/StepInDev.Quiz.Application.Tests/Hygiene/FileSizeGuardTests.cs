@@ -141,8 +141,8 @@ public sealed class FileSizeGuardTests
         var expected = LoadBaselineMap(repoRoot)
             .Where(pair => pair.Key.StartsWith(PlayerPrefix, StringComparison.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        var actual = LoadBiomeFileSizeOverrides(repoRoot);
         var problems = new List<string>();
+        var actual = LoadBiomeFileSizeOverrides(repoRoot, problems);
         foreach (var pair in expected)
         {
             if (!actual.TryGetValue(pair.Key, out int maxLines))
@@ -229,7 +229,7 @@ public sealed class FileSizeGuardTests
                     }
 
                     var relativePath = ToRelativePath(repoRoot, fullPath);
-                    files.Add(new SourceFile(relativePath, fullPath, CountLines(fullPath)));
+                    files.Add(new SourceFile(relativePath, CountLines(fullPath)));
                 }
             }
         }
@@ -286,7 +286,7 @@ public sealed class FileSizeGuardTests
         return entries;
     }
 
-    private static Dictionary<string, int> LoadBiomeFileSizeOverrides(string repoRoot)
+    private static Dictionary<string, int> LoadBiomeFileSizeOverrides(string repoRoot, List<string> problems)
     {
         var path = Path.Combine(repoRoot, "frontend", "stepindev-quiz-player", "biome.json");
         using var document = JsonDocument.Parse(File.ReadAllText(path));
@@ -299,61 +299,76 @@ public sealed class FileSizeGuardTests
 
         foreach (var item in overridesElement.EnumerateArray())
         {
-            if (!TryGetSingleFileInclude(item, out var include)
-                || !TryGetMaxLines(item, out int maxLines))
+            if (!TryGetMaxLines(item, out int maxLines))
             {
                 continue;
             }
 
-            overrides[PlayerPrefix + include] = maxLines;
+            var fileIncludes = GetFileIncludes(item);
+            if (fileIncludes.Count == 0)
+            {
+                continue;
+            }
+
+            if (fileIncludes.Count != 1)
+            {
+                problems.Add(
+                    "biome.json: give each grandfathered file its own noExcessiveLinesPerFile override instead of grouping "
+                    + string.Join(", ", fileIncludes));
+                continue;
+            }
+
+            var key = PlayerPrefix + fileIncludes[0];
+            if (overrides.TryGetValue(key, out int existing))
+            {
+                problems.Add($"{key}: duplicate biome.json noExcessiveLinesPerFile override (maxLines {existing} and {maxLines})");
+                continue;
+            }
+
+            overrides[key] = maxLines;
         }
 
         return overrides;
     }
 
-    private static bool TryGetSingleFileInclude(JsonElement overrideElement, out string include)
+    private static List<string> GetFileIncludes(JsonElement overrideElement)
     {
-        include = string.Empty;
+        var files = new List<string>();
         if (!overrideElement.TryGetProperty("includes", out var includes)
             || includes.ValueKind != JsonValueKind.Array)
         {
-            return false;
+            return files;
         }
 
-        var paths = new List<string>();
         foreach (var entry in includes.EnumerateArray())
         {
-            if (entry.ValueKind == JsonValueKind.String)
+            if (entry.ValueKind != JsonValueKind.String)
             {
-                var value = entry.GetString();
-                if (!string.IsNullOrEmpty(value))
-                {
-                    paths.Add(value);
-                }
+                continue;
             }
+
+            var value = entry.GetString();
+            if (string.IsNullOrEmpty(value))
+            {
+                continue;
+            }
+
+            var candidate = value.StartsWith("**/", StringComparison.Ordinal) ? value[3..] : value;
+            if (IsGlob(candidate))
+            {
+                continue;
+            }
+
+            files.Add(candidate);
         }
 
-        if (paths.Count != 1)
-        {
-            return false;
-        }
-
-        var candidate = paths[0];
-        if (candidate.StartsWith("**/", StringComparison.Ordinal))
-        {
-            candidate = candidate[3..];
-        }
-
-        if (candidate.Contains('*', StringComparison.Ordinal)
-            || candidate.Contains('?', StringComparison.Ordinal)
-            || candidate.Contains('[', StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        include = candidate;
-        return true;
+        return files;
     }
+
+    private static bool IsGlob(string path) =>
+        path.Contains('*', StringComparison.Ordinal)
+        || path.Contains('?', StringComparison.Ordinal)
+        || path.Contains('[', StringComparison.Ordinal);
 
     private static bool TryGetMaxLines(JsonElement overrideElement, out int maxLines)
     {
@@ -373,7 +388,7 @@ public sealed class FileSizeGuardTests
         return true;
     }
 
-    private readonly record struct SourceFile(string RelativePath, string FullPath, int LineCount);
+    private readonly record struct SourceFile(string RelativePath, int LineCount);
 
     private readonly record struct BaselineEntry(string Path, int Ceiling);
 }
