@@ -125,7 +125,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
                 return;
             }
 
-            Items = WrapItems(items);
+            var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
+            Items = WrapItems(items, submitted);
             lock (_revisionGate)
             {
                 ApplyGrade(correct, total);
@@ -345,12 +346,13 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     }
 
     private List<AttemptAnswerItemViewModel> WrapItems(
-        IReadOnlyList<AttemptAnswerReviewItem> items)
+        IReadOnlyList<AttemptAnswerReviewItem> items,
+        bool submitted)
     {
         var wrapped = new List<AttemptAnswerItemViewModel>(items.Count);
         foreach (var item in items)
         {
-            var viewModel = new AttemptAnswerItemViewModel(item, IsSubmitted, BuildCommands());
+            var viewModel = new AttemptAnswerItemViewModel(item, submitted, BuildCommands());
             if (_promoteCounts.TryGetValue(item.QuestionId, out var count))
             {
                 viewModel.ApplyPromoteState(count);

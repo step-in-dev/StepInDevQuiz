@@ -255,13 +255,44 @@ public sealed class QuizAttemptRegradeTests
         var broken = await host.Attempts.GetById(second.AttemptId);
         broken!.ApplyRegrade(0, 1, "{not-json");
 
-        var rejected = await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "42 см");
-        Assert.That(rejected.AddedToQuiz, Is.False);
-        Assert.That(rejected.RegradedAttemptsCount, Is.EqualTo(0));
+        var rejected = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "42 см"));
+        Assert.That(rejected!.Message, Is.EqualTo("В ключ числового вопроса можно добавить только число."));
 
         var accepted = await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "43");
         Assert.That(accepted.AddedToQuiz, Is.True);
         Assert.That(accepted.RegradedAttemptsCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AcceptOpenTextAnswer_AlreadyInKey_StillRegradesOlderAttempts()
+    {
+        var host = new QuizTestHarness();
+        var (quizId, questionId, attemptId) = await SeedSubmittedOpenText(host, "Paris", "Париж", points: 1);
+        var content = await host.QuizService.GetById(quizId);
+        var edited = content.Questions[0] with
+        {
+            OpenTextRule = new OpenTextRule(AdditionalAcceptedAnswers: ["Париж"])
+        };
+        await host.QuizService.Save(content with { Questions = [edited] });
+
+        var result = await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "Париж");
+        Assert.That(result.AddedToQuiz, Is.False);
+        Assert.That(result.RegradedAttemptsCount, Is.EqualTo(1));
+        var detail = await host.AttemptService.GetDetail(attemptId);
+        var grade = JsonSerializer.Deserialize(detail.GradeJson!, QuizSnapshotJsonContext.Default.QuizGrade)!;
+        Assert.That(grade.Correct, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AcceptOpenTextAnswer_ThrowsWhenQuestionIsGone()
+    {
+        var host = new QuizTestHarness();
+        var (quizId, _, _) = await SeedSubmittedOpenText(host, "Paris", "Lyon", points: 1);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, Guid.NewGuid(), "Lyon"));
+        Assert.That(ex!.Message, Is.EqualTo("Вопрос удалён из теста или больше не с открытым ответом."));
     }
 
     [Test]

@@ -177,7 +177,14 @@ internal static class AttemptAnswersReview
 
         if (question.Type == QuestionType.OpenText)
         {
-            return string.IsNullOrWhiteSpace(answer.Text) ? "—" : answer.Text.Trim();
+            if (string.IsNullOrWhiteSpace(answer.Text))
+            {
+                return "—";
+            }
+
+            return question.OpenTextRule?.Mode == OpenTextMode.ProgramOutput
+                ? answer.Text.TrimEnd()
+                : answer.Text.Trim();
         }
 
         if (answer.ChoiceIds is null || answer.ChoiceIds.Count == 0)

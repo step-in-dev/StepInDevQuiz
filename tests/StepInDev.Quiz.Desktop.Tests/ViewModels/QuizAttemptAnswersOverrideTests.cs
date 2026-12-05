@@ -228,6 +228,145 @@ public sealed class QuizAttemptAnswersOverrideTests
         Assert.That(vm.Items[0].ShowPromoteBanner, Is.False);
     }
 
+    [Test]
+    public async Task RefreshAfterSubmit_EnablesOverride()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var opened = DateTimeOffset.UtcNow;
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Opened,
+            0,
+            1,
+            opened,
+            (_, _) => Task.FromResult(Detail(attemptId, questionId, "Lyon", isCorrect: false)),
+            actions: UnusedActions());
+        await vm.LoadSnapshotAsync();
+        Assert.That(vm.Items[0].CanOverride, Is.False);
+
+        vm.NotifyListRevision(new QuizAttemptSummary(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            opened,
+            opened.AddMinutes(1),
+            0,
+            1,
+            ProgressUpdatedAt: opened.AddMinutes(1)));
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.That(vm.IsSubmitted, Is.True);
+        Assert.That(vm.Items[0].CanOverride, Is.True);
+        Assert.That(vm.Items[0].ShowAccept, Is.True);
+    }
+
+    [Test]
+    public async Task Promote_ShowsServiceRejectionMessage()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var actions = new AttemptAnswerActions(
+            Guid.NewGuid(),
+            (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(0, 1, 0)),
+            (_, _, _, _) => Task.FromException<AcceptOpenTextKeyResult>(
+                new QuizAttemptInvalidException("Вопрос удалён из теста или больше не с открытым ответом.")),
+            null,
+            null);
+        var vm = await LoadSubmitted(attemptId, questionId, actions);
+
+        await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
+        Assert.That(vm.ErrorText, Is.EqualTo("Вопрос удалён из теста или больше не с открытым ответом."));
+    }
+
+    [Test]
+    public async Task Promote_WarnsWhenEditorCannotMerge()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var actions = new AttemptAnswerActions(
+            Guid.NewGuid(),
+            (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(0, 1, 0)),
+            (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(true, null, 1)),
+            (_, _) => false,
+            null);
+        var vm = await LoadSubmitted(attemptId, questionId, actions);
+
+        await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
+        Assert.That(vm.ErrorText, Does.Contain("в открытом редакторе этот вопрос изменён"));
+    }
+
+    [Test]
+    public async Task Promote_ReportsWhenAnswerAlreadyInKey()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var actions = new AttemptAnswerActions(
+            Guid.NewGuid(),
+            (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(0, 1, 0)),
+            (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(false, null, 0)),
+            null,
+            null);
+        var vm = await LoadSubmitted(attemptId, questionId, actions);
+
+        await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
+        Assert.That(vm.ErrorText, Is.EqualTo("Этот ответ уже есть в ключе теста."));
+    }
+
+    [Test]
+    public async Task ProgramOutputAnswer_KeepsLeadingIndentAndUsesMonospace()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var detail = Detail(
+            attemptId,
+            questionId,
+            "  42\n",
+            isCorrect: false,
+            rule: new OpenTextRule(OpenTextMode.ProgramOutput));
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            0,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(detail),
+            actions: UnusedActions());
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.Items[0].AnswerText, Is.EqualTo("  42"));
+        Assert.That(vm.Items[0].IsProgramOutput, Is.True);
+    }
+
+    [TestCase(1, "ученика")]
+    [TestCase(2, "учеников")]
+    [TestCase(5, "учеников")]
+    [TestCase(11, "учеников")]
+    [TestCase(21, "ученика")]
+    [TestCase(111, "учеников")]
+    public void StudentsGenitive_FollowsRussianPlural(int count, string expected) =>
+        Assert.That(AttemptAnswerItemViewModel.StudentsGenitive(count), Is.EqualTo(expected));
+
+    private static async Task<QuizAttemptAnswersViewModel> LoadSubmitted(
+        Guid attemptId,
+        Guid questionId,
+        AttemptAnswerActions actions)
+    {
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            0,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(Detail(attemptId, questionId, "Lyon", isCorrect: false)),
+            actions: actions);
+        await vm.LoadSnapshotAsync();
+        return vm;
+    }
+
     private static AttemptAnswerActions UnusedActions() =>
         new(
             Guid.NewGuid(),

@@ -21,6 +21,9 @@
         <Style Selector="TextBlock.verdict.partial">
             <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
         </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="ui-monospace, Cascadia Mono, Consolas, monospace" />
+        </Style>
     </Window.Styles>
     <DockPanel Margin="16">
         <Border DockPanel.Dock="Top"
@@ -112,10 +115,6 @@
                                             Classes="quiet"
                                             Command="{Binding RevertCommand}"
                                             IsVisible="{Binding ShowRevert}" />
-                                    <Button Content="{Binding QuietPromoteText}"
-                                            Classes="quiet"
-                                            Command="{Binding PromoteToQuizKeyCommand}"
-                                            IsVisible="{Binding ShowQuietPromoteLink}" />
                                 </StackPanel>
                                 <TextBlock Text="{Binding Verdict}"
                                            Classes="verdict"
@@ -128,13 +127,21 @@
                             <TextBlock Text="Ответ:"
                                        Opacity="0.7" />
                             <TextBlock Text="{Binding AnswerText}"
+                                       Classes.mono="{Binding IsProgramOutput}"
                                        TextWrapping="Wrap"
                                        Margin="16,0,0,0" />
                             <TextBlock Text="{Binding ExpectedAnswerText, StringFormat=Эталон: {0}}"
+                                       Classes.mono="{Binding IsProgramOutput}"
                                        Opacity="0.55"
                                        TextWrapping="Wrap"
                                        Margin="16,0,0,0"
                                        IsVisible="{Binding ShowExpected}" />
+                            <Button Content="{Binding QuietPromoteText}"
+                                    Classes="quiet"
+                                    HorizontalAlignment="Left"
+                                    Margin="10,0,0,0"
+                                    Command="{Binding PromoteToQuizKeyCommand}"
+                                    IsVisible="{Binding ShowQuietPromoteLink}" />
                             <Border Background="{StaticResource AppWarningWashBrush}"
                                     BorderBrush="{StaticResource AppWarningBrush}"
                                     BorderThickness="1"

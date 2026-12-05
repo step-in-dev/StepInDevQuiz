@@ -21,7 +21,16 @@ public sealed record OpenTextRule(
         && NumericTolerance is null
         && (AdditionalAcceptedAnswers is null || AdditionalAcceptedAnswers.Count == 0);
 
-    public OpenTextRule? NormalizeForStorage() => IsDefault ? null : this;
+    public OpenTextRule? NormalizeForStorage()
+    {
+        var scoped = this with
+        {
+            CaseSensitive = Mode == OpenTextMode.Text && CaseSensitive,
+            IgnoreWhitespace = Mode == OpenTextMode.ProgramOutput && IgnoreWhitespace,
+            NumericTolerance = Mode == OpenTextMode.Numeric ? NumericTolerance : null
+        };
+        return scoped.IsDefault ? null : scoped;
+    }
 
     public IReadOnlyList<string> AllAcceptedAnswers(string primary)
     {

@@ -118,7 +118,7 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
             Mode,
             CaseSensitive,
             IgnoreWhitespace,
-            Mode == OpenTextMode.Numeric ? tolerance : null,
+            tolerance,
             extras.Count == 0 ? null : extras).NormalizeForStorage();
     }
 

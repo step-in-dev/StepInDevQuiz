@@ -119,6 +119,28 @@ public sealed class OpenTextMatcherTests
     }
 
     [Test]
+    public void NormalizeForStorage_DropsFlagsHiddenByMode()
+    {
+        Assert.That(
+            new OpenTextRule(OpenTextMode.Text, IgnoreWhitespace: true).NormalizeForStorage(),
+            Is.Null);
+        var numeric = new OpenTextRule(OpenTextMode.Numeric, CaseSensitive: true, NumericTolerance: 0.1m)
+            .NormalizeForStorage();
+        Assert.That(numeric!.CaseSensitive, Is.False);
+        Assert.That(numeric.NumericTolerance, Is.EqualTo(0.1m));
+        Assert.That(
+            new OpenTextRule(OpenTextMode.ProgramOutput, NumericTolerance: 1m).NormalizeForStorage()!.NumericTolerance,
+            Is.Null);
+    }
+
+    [Test]
+    public void GroupingKey_NumericIgnoresLeakedCaseSensitiveFlag()
+    {
+        var leaked = new OpenTextRule(OpenTextMode.Numeric, CaseSensitive: true);
+        Assert.That(OpenTextMatcher.GroupingKey("Нет", leaked), Is.EqualTo(OpenTextMatcher.GroupingKey("нет", leaked)));
+    }
+
+    [Test]
     public void TryPrepareAcceptedAnswer_RejectsNonNumericAndKeepsProgramIndent()
     {
         Assert.That(

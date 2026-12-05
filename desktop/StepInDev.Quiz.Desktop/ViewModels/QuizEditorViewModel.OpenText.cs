@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Domain.Quizzes;
+
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class QuizEditorViewModel
@@ -12,7 +14,7 @@ public partial class QuizEditorViewModel
 
         if (!question.OpenText.TryAddAcceptedAnswer(answerText))
         {
-            return false;
+            return OpenTextMatcher.IsMatch(answerText, question.AcceptedAnswer, question.OpenText.ToRule());
         }
 
         if (IsDirty)

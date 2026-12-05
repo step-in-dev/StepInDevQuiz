@@ -10,7 +10,7 @@ public sealed record AttemptAnswerActions(
     Guid QuizId,
     Func<Guid, Guid, int?, CancellationToken, Task<QuizAttemptRegradeResult>> OverrideGrade,
     Func<Guid, Guid, string, CancellationToken, Task<AcceptOpenTextKeyResult>> AcceptKey,
-    Action<Guid, string>? MergeIntoEditor,
+    Func<Guid, string, bool>? MergeIntoEditor,
     Action? AfterRegrade);
 
 public sealed record AttemptAnswerCommands(
@@ -20,7 +20,7 @@ public sealed record AttemptAnswerCommands(
     Func<Guid, Guid, string, CancellationToken, Task<AcceptOpenTextKeyResult>> AcceptKey,
     Func<Guid, int, Task> ReloadAfterOverride,
     Func<Task> ReloadAfterPromote,
-    Action<Guid, string>? MergeIntoEditor,
+    Func<Guid, string, bool>? MergeIntoEditor,
     Action<Guid>? DismissPromote,
     Action<string> ReportError);
 
@@ -69,6 +69,9 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
     public Guid QuestionId => _item.QuestionId;
 
     public bool IsManualOverride => _item.IsManualOverride;
+
+    public bool IsProgramOutput =>
+        _item.QuestionType == QuestionType.OpenText && _item.OpenTextMode == OpenTextMode.ProgramOutput;
 
     public int TotalPoints => _item.TotalPoints;
 
@@ -134,14 +137,25 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
                 _item.QuestionId,
                 _item.RawSubmittedText,
                 CancellationToken.None);
-            if (result.AddedToQuiz)
-            {
-                _commands.MergeIntoEditor?.Invoke(_item.QuestionId, _item.RawSubmittedText);
-            }
+            var merged = !result.AddedToQuiz
+                || _commands.MergeIntoEditor?.Invoke(_item.QuestionId, _item.RawSubmittedText) != false;
 
             _commands.DismissPromote?.Invoke(_item.QuestionId);
             ShowPromoteBanner = false;
             await _commands.ReloadAfterPromote();
+            if (!merged)
+            {
+                _commands.ReportError(
+                    "Ответ добавлен в ключ, но в открытом редакторе этот вопрос изменён — проверьте его перед сохранением.");
+            }
+            else if (!result.AddedToQuiz && result.RegradedAttemptsCount == 0)
+            {
+                _commands.ReportError("Этот ответ уже есть в ключе теста.");
+            }
+        }
+        catch (QuizAttemptInvalidException ex)
+        {
+            _commands.ReportError(ex.Message);
         }
         catch (Exception)
         {
@@ -189,12 +203,15 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
         var truncated = Truncate(_item.RawSubmittedText);
         PromoteBannerText = string.Create(
             CultureInfo.CurrentCulture,
-            $"Такой же ответ ещё у {otherMatchingWrongCount} учеников.");
+            $"Такой же ответ ещё у {otherMatchingWrongCount} {StudentsGenitive(otherMatchingWrongCount)}.");
         PromoteButtonText = string.Create(
             CultureInfo.CurrentCulture,
             $"Добавить «{truncated}» в ключ и пересчитать ({otherMatchingWrongCount + 1})");
         ShowPromoteBanner = true;
     }
+
+    internal static string StudentsGenitive(int count) =>
+        count % 10 == 1 && count % 100 != 11 ? "ученика" : "учеников";
 
     private static string Truncate(string text)
     {

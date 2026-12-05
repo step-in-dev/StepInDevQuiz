@@ -144,11 +144,16 @@ public sealed class QuizAttemptService : IQuizAttemptService
     {
         var quiz = await _quizzes.GetById(quizId, cancellationToken)
             ?? throw new QuizNotFoundException(quizId);
-        var added = quiz.TryAddOpenTextAcceptedAnswer(questionId, answerText, _timeProvider.GetUtcNow());
         var question = quiz.Questions.FirstOrDefault(item => item.Id == questionId);
-        if (!added || question is null)
+        if (question is not { Type: QuestionType.OpenText })
         {
-            return new AcceptOpenTextKeyResult(false, question?.OpenTextRule, 0);
+            throw new QuizAttemptInvalidException("Вопрос удалён из теста или больше не с открытым ответом.");
+        }
+
+        var added = quiz.TryAddOpenTextAcceptedAnswer(questionId, answerText, _timeProvider.GetUtcNow());
+        if (!added && !OpenTextMatcher.IsMatch(answerText, question.AcceptedAnswer, question.OpenTextRule))
+        {
+            throw new QuizAttemptInvalidException(AcceptKeyRejectionMessage(question, answerText));
         }
 
         var attempts = await _attempts.ListSubmittedByQuizId(quizId, cancellationToken);
@@ -177,9 +182,27 @@ public sealed class QuizAttemptService : IQuizAttemptService
             regraded++;
         }
 
-        await _quizzes.SaveChanges(cancellationToken);
+        if (added)
+        {
+            await _quizzes.SaveChanges(cancellationToken);
+        }
+
         await _attempts.SaveChanges(cancellationToken);
-        return new AcceptOpenTextKeyResult(true, question.OpenTextRule, regraded);
+        return new AcceptOpenTextKeyResult(added, question.OpenTextRule, regraded);
+    }
+
+    private static string AcceptKeyRejectionMessage(Question question, string answerText)
+    {
+        if (!OpenTextMatcher.TryPrepareAcceptedAnswer(answerText, question.OpenTextRule, out _))
+        {
+            return question.OpenTextRule?.Mode == OpenTextMode.Numeric
+                ? "В ключ числового вопроса можно добавить только число."
+                : "Пустой ответ нельзя добавить в ключ.";
+        }
+
+        return question.OpenTextRule?.AdditionalAcceptedAnswers?.Count >= QuizLimits.MaxAdditionalAcceptedAnswers
+            ? $"В ключе уже {QuizLimits.MaxAdditionalAcceptedAnswers} дополнительных ответов — удалите лишние в редакторе."
+            : "Не удалось добавить ответ в ключ.";
     }
 
     internal async Task EnsureOpenAttempt(

@@ -20,7 +20,9 @@ public sealed partial class QuizAttemptsPanelViewModel
                 _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                     service.AcceptOpenTextAnswerForQuiz(quiz, questionId, answer, cancellationToken)),
             (questionId, answer) =>
-                _selectedEditor()?.TryMergePromotedOpenTextAnswer(questionId, answer),
+                _selectedEditor() is not { } editor
+                || editor.Id != quizId
+                || editor.TryMergePromotedOpenTextAnswer(questionId, answer),
             () =>
             {
                 RefreshNow();

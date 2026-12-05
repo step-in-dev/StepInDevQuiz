@@ -101,6 +101,23 @@ public sealed class OpenTextEditorViewModelTests
     }
 
     [Test]
+    public void ModeSwitch_DropsHiddenFlagsFromSavedRule()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.OpenTextQuiz());
+        var question = host.Editor.Questions[0];
+        question.OpenText.Mode = OpenTextMode.ProgramOutput;
+        question.OpenText.IgnoreWhitespace = true;
+        question.OpenText.Mode = OpenTextMode.Text;
+        Assert.That(question.ToContent().OpenTextRule, Is.Null);
+
+        question.OpenText.CaseSensitive = true;
+        question.OpenText.Mode = OpenTextMode.Numeric;
+        var rule = question.ToContent().OpenTextRule;
+        Assert.That(rule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
+        Assert.That(rule.CaseSensitive, Is.False);
+    }
+
+    [Test]
     public void TryAddAcceptedAnswer_KeepsProgramOutputIndent()
     {
         using var host = new EditorTestHost(QuizContentFixtures.OpenTextQuiz());

@@ -366,7 +366,10 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             .Select(group => new WrongTextFrequency(group.BestText, group.Total))
             .ToList();
         var other = ranked.Skip(MaxOpenTextWrongAnswers).Sum(group => group.Total);
-        return new OpenTextAnalytics(bucket.CorrectnessSource.AcceptedAnswer, top, other);
+        var key = OpenTextKeyFormatter.Format(
+            bucket.CorrectnessSource.AcceptedAnswer,
+            bucket.CorrectnessSource.OpenTextRule);
+        return new OpenTextAnalytics(key, top, other);
     }
 
     private static MatchingAnalytics? BuildMatching(QuestionBucket bucket)
