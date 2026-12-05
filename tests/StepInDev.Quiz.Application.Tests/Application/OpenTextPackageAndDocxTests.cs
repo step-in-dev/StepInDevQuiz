@@ -181,8 +181,18 @@ public sealed class OpenTextPackageAndDocxTests
         Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("1\n2\nтакже:\n1\n\n2"));
         Assert.That(answers.Select(paragraph => paragraph.InnerText), Is.EqualTo(OutputWithExtraAnswerTexts));
         Assert.That(answers[3].ParagraphProperties?.Shading, Is.Null);
+        Assert.That(answers[3].ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("240"));
         Assert.That(answers[5].ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
         Assert.That(AllTexts(answers), Has.None.Contains("\n"));
+    }
+
+    [TestCase("42\n", "1. 42")]
+    [TestCase("1\r\n2\r\n\r\n", "2")]
+    public void Docx_ProgramOutputTrailingNewlines_AreNotRenderedAsEmptyLines(string output, string lastParagraph)
+    {
+        var answers = AnswerParagraphs(ProgramOutputQuiz(output));
+
+        Assert.That(answers[^1].InnerText, Is.EqualTo(lastParagraph));
     }
 
     [Test]

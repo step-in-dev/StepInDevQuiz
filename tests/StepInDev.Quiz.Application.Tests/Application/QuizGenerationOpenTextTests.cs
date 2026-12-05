@@ -25,10 +25,13 @@ public sealed class QuizGenerationOpenTextTests
     {
         var withTolerance = await GenerateSingle(
             OpenTextQuizJson("1.41", """{ "mode": "numeric", "numericTolerance": 0.01 }"""));
+        var withStringTolerance = await GenerateSingle(
+            OpenTextQuizJson("1.41", """{ "mode": "numeric", "numericTolerance": "0.01" }"""));
         var withZero = await GenerateSingle(
             OpenTextQuizJson("4", """{ "mode": "number", "numericTolerance": 0 }"""));
 
         Assert.That(withTolerance.OpenTextRule!.NumericTolerance, Is.EqualTo(0.01m));
+        Assert.That(withStringTolerance.OpenTextRule!.NumericTolerance, Is.EqualTo(0.01m));
         Assert.That(withZero.OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
         Assert.That(withZero.OpenTextRule.NumericTolerance, Is.Null);
     }
@@ -222,12 +225,11 @@ public sealed class QuizGenerationOpenTextTests
     }
 
     [Test]
-    public void BuildSystemPrompt_DocumentsOpenTextModes()
+    public async Task BuildSystemPrompt_DocumentsOpenTextModes()
     {
         var client = new FakeLlmChatClient(OpenTextQuizJson("4", """{ "mode": "numeric" }"""));
 
-        Assert.DoesNotThrowAsync(() =>
-            new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings));
+        await new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
         var prompt = client.LastSystemPrompt;
         Assert.That(prompt, Does.Contain("Its \"mode\" is \"text\", \"numeric\", or \"program-output\""));

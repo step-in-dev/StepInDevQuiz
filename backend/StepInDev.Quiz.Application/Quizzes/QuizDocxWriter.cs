@@ -129,7 +129,9 @@ public static partial class QuizDocxWriter
             body.AppendChild(CreateParagraph([new QuizDocxSegment(QuizDocxSegmentKind.Text, $"{answer.Number}.")]));
             foreach (var line in lines)
             {
-                body.AppendChild(CreateParagraph(line));
+                body.AppendChild(CreateParagraph(
+                    line,
+                    leftIndentTwips: IsCodeBlockParagraph(line) ? null : OptionIndentTwips));
             }
 
             return;
