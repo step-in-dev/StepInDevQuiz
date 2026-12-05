@@ -140,11 +140,16 @@ public sealed class QuizVariantService : IQuizVariantService
         for (var i = 0; i < textSlots.Count; i++)
         {
             var (sourceIndex, sourceQuestion) = textSlots[i];
+            var enforcedRule = PreserveOpenTextRule(sourceQuestion);
+            var (maxOutputLines, maxOutputChars) = ProgramOutputLimits(sourceQuestion);
             var parsed = GeneratedQuizParser.ToQuestion(
                 document.Questions[i],
                 i,
                 assignPoints: true,
-                dropLongOpenText: false)
+                dropLongOpenText: false,
+                enforcedOpenTextRule: enforcedRule ?? new OpenTextRule(),
+                maxProgramOutputLines: maxOutputLines,
+                maxProgramOutputChars: maxOutputChars)
                 ?? throw new QuizGenerationException($"У вопроса {i + 1} нет формулировки.");
 
             if (parsed.Type != sourceQuestion.Type)
@@ -163,7 +168,7 @@ public sealed class QuizVariantService : IQuizVariantService
             generatedBySlot[sourceIndex] = parsed with
             {
                 Points = sourceQuestion.Points,
-                OpenTextRule = PreserveOpenTextRule(sourceQuestion)
+                OpenTextRule = enforcedRule
             };
         }
 
@@ -250,6 +255,7 @@ public sealed class QuizVariantService : IQuizVariantService
             - Do not include a points field; points are copied from the source.
             - Every non-matching prompt must differ from the source prompt. Matching may keep the same stem when the pairs differ.
             - open-text: a computed value must differ from the source; a fixed lesson term may stay the same when the stem is rewritten.
+            - open-text with openTextRule in the source: keep the same kind of answer, because the source rule is copied onto the variant and you do not need to repeat it. "numeric" needs one bare number on a similar scale; "program-output" needs the exact printed text, with its line breaks and spacing; "caseSensitive" text keeps the exact letter case.
             - multiple-choice: the set of correct option texts must differ from the source, without making any option wrong.
             - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
             - matching: the term/meaning pairs must differ from the source; replace at least one term when the topic allows, otherwise reword meanings accurately.
@@ -306,7 +312,8 @@ public sealed class QuizVariantService : IQuizVariantService
                 number,
                 type,
                 question.Prompt,
-                AcceptedAnswer: question.AcceptedAnswer),
+                AcceptedAnswer: question.AcceptedAnswer,
+                OpenTextRule: ToSourceOpenTextRule(question)),
             QuestionType.Matching => new VariantSourceQuestionPayload(
                 number,
                 type,
@@ -329,6 +336,20 @@ public sealed class QuizVariantService : IQuizVariantService
                     .Select(choice => new VariantSourceChoicePayload(choice.Text, IsCorrect: choice.IsCorrect))
                     .ToList())
         };
+    }
+
+    private static VariantSourceOpenTextRulePayload? ToSourceOpenTextRule(QuestionContent question)
+    {
+        if (PreserveOpenTextRule(question) is not { } normalized)
+        {
+            return null;
+        }
+
+        return new VariantSourceOpenTextRulePayload(
+            GeneratedOpenTextParser.ToJsonModeName(normalized.Mode),
+            normalized.CaseSensitive ? true : null,
+            normalized.IgnoreWhitespace ? true : null,
+            normalized.NumericTolerance);
     }
 
     private static bool AcceptOrderRewrite(
@@ -420,6 +441,16 @@ public sealed class QuizVariantService : IQuizVariantService
             rule.CaseSensitive,
             rule.IgnoreWhitespace,
             rule.NumericTolerance).NormalizeForStorage();
+    }
+
+    private static (int Lines, int Chars) ProgramOutputLimits(QuestionContent source)
+    {
+        var answer = (source.AcceptedAnswer ?? string.Empty)
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n');
+        return (
+            Math.Max(GeneratedOpenTextParser.MaxGeneratedProgramOutputLines, answer.Split('\n').Length + 2),
+            Math.Max(GeneratedOpenTextParser.MaxGeneratedProgramOutputChars, answer.Length * 2));
     }
 
     private static HashSet<string> CorrectChoiceTexts(QuestionContent question) =>

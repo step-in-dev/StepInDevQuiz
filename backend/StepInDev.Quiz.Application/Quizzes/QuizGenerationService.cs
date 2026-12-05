@@ -275,7 +275,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
               """
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
-            ? "- points: required integer from 1 to 5 on every question, after choices or acceptedAnswer."
+            ? "- points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule."
             : "- Do not include a points field on questions.";
 
         return $$"""
@@ -302,7 +302,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
             - For Predict and Fill the gap, prefer an outcome the student must work out. For What changed, the outcome is the effect of the one change, not the second result on its own. Use a definition only on the Define slot or a Matching pair. Order, Next step, Apply, Disagree, Matching, and Define keep the jobs defined below.
             - The JSON samples show the schema and five different forms. They are not the only forms.
-            - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. If more than one line is printed, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
+            - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. A numeric answer uses openTextRule mode "numeric". A short output of a few lines may be the answer with openTextRule mode "program-output". If the program prints more than a few short lines, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
             - The value the student must give does not appear in the prompt's own sentences, neither as a digit nor as a word. Five and 5 are the same value, and so are пять and 5. A program or a calculation may contain that value once, as an input, inside a code fence or inline code. The sentences around it do not use it as a wish, a goal, or an expected result. Bad: "The student wants the action done five times" above a loop `for i in range(5)`, with accepted answer 5. Good: "The student wants the action done on each pass" above that same loop; the sentence has neither five nor 5. A stated result may appear once when the student must choose which option produces it, because that result is the target, not the answer.
             {{GeneratedQuizWritingRules.OrderStyle}}
             - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake. The shown code, calculation, or steps produce that failure. The correct choice is a change those lines do not already have. Bad: the prompt says those steps failed, but they already match the correct choice. Good: the shown steps contain the mistake, and the correct choice is the change that removes it.
@@ -488,7 +488,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             if (droppedLongOpenText > 0)
             {
                 throw new QuizGenerationException(
-                    "Все открытые вопросы отброшены: верный ответ должен содержать не больше двух токенов. Сократите ответ или сделайте вопрос с вариантами.");
+                    $"Все открытые вопросы отброшены: верный ответ должен содержать не больше двух токенов, а вывод программы — не больше {GeneratedOpenTextParser.MaxGeneratedProgramOutputLines} строк и {GeneratedOpenTextParser.MaxGeneratedProgramOutputChars} символов. Сократите ответ или сделайте вопрос с вариантами.");
             }
 
             throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");

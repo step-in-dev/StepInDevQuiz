@@ -32,14 +32,18 @@ internal static class GeneratedQuizParser
     }
 
     /// <summary>
-    /// Converts one generated question. Returns <c>null</c> when an open-text answer has more
-    /// than two tokens and <paramref name="dropLongOpenText"/> is true; otherwise throws.
+    /// Converts one generated question. Returns <c>null</c> when an open-text answer is too long
+    /// for its mode (more than two tokens, or program output over the line/character caps) and
+    /// <paramref name="dropLongOpenText"/> is true; otherwise throws.
     /// </summary>
     public static QuestionContent? ToQuestion(
         GeneratedQuestionDocument question,
         int index,
         bool assignPoints,
-        bool dropLongOpenText = true)
+        bool dropLongOpenText = true,
+        OpenTextRule? enforcedOpenTextRule = null,
+        int maxProgramOutputLines = GeneratedOpenTextParser.MaxGeneratedProgramOutputLines,
+        int maxProgramOutputChars = GeneratedOpenTextParser.MaxGeneratedProgramOutputChars)
     {
         var prompt = question.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
@@ -53,6 +57,10 @@ internal static class GeneratedQuizParser
         var points = assignPoints
             ? ClampPoints(question.Points)
             : QuizLimits.DefaultQuestionPoints;
+        if (type != QuestionType.OpenText && question.OpenTextRule is not null)
+        {
+            throw new QuizGenerationException($"Вопрос {index + 1} не открытый и не должен содержать openTextRule.");
+        }
 
         switch (type)
         {
@@ -67,28 +75,15 @@ internal static class GeneratedQuizParser
                     ToChoices(choices, type, index),
                     points);
             case QuestionType.OpenText:
-                if (choices.Count > 0)
-                {
-                    throw new QuizGenerationException($"Вопрос {index + 1} — открытый и не должен содержать варианты.");
-                }
-
-                if (acceptedAnswer.Length == 0)
-                {
-                    throw new QuizGenerationException($"У вопроса {index + 1} нет верного ответа.");
-                }
-
-                if (!TryNormalizeOpenTextAnswer(acceptedAnswer, out var normalized))
-                {
-                    if (dropLongOpenText)
-                    {
-                        return null;
-                    }
-
-                    throw new QuizGenerationException(
-                        $"У вопроса {index + 1} верный ответ должен содержать не больше двух токенов.");
-                }
-
-                return new QuestionContent(Guid.NewGuid(), prompt, type, normalized, [], points);
+                return GeneratedOpenTextParser.ParseQuestion(
+                    question,
+                    index,
+                    prompt,
+                    points,
+                    dropLongOpenText,
+                    enforcedOpenTextRule,
+                    maxProgramOutputLines,
+                    maxProgramOutputChars);
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
                 return new QuestionContent(
@@ -148,19 +143,6 @@ internal static class GeneratedQuizParser
         points is null
             ? QuizLimits.DefaultQuestionPoints
             : QuizLimits.NormalizeQuestionPoints(points.Value);
-
-    private static bool TryNormalizeOpenTextAnswer(string acceptedAnswer, out string normalized)
-    {
-        var tokens = acceptedAnswer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length is 1 or 2)
-        {
-            normalized = string.Join(' ', tokens);
-            return true;
-        }
-
-        normalized = string.Empty;
-        return false;
-    }
 
     private static QuestionType ParseQuestionType(string? type, int index)
     {
@@ -336,6 +318,9 @@ internal sealed class GeneratedQuestionDocument
 
     [JsonPropertyName("points")]
     public int? Points { get; set; }
+
+    [JsonPropertyName("openTextRule")]
+    public GeneratedOpenTextRuleDocument? OpenTextRule { get; set; }
 
     [JsonPropertyName("choices")]
     public List<GeneratedChoiceDocument>? Choices { get; set; }

@@ -219,7 +219,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("do not prefix it with a meta-label"));
         Assert.That(client.LastSystemPrompt, Does.Contain("New situation:"));
         Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\",\n                  \"points\": 2"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5 on every question, after choices or acceptedAnswer"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule"));
     }
 
     [Test]

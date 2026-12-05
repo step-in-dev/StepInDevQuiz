@@ -9,8 +9,11 @@ internal static class GeneratedQuizWritingRules
     /// Open-text answer format and backtick / fence rules that both prompts must keep consistent.
     /// </summary>
     public const string SharedStyle = """
-        - Open-text: prefer a one-token acceptedAnswer (Paris, TTS, 3.14). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer.
-        - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: one token means that value only; two tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one acceptedAnswer. If the result needs a sentence or more than two tokens, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
+        - Open-text questions may carry an optional "openTextRule" object that says how the answer is checked. Its "mode" is "text", "numeric", or "program-output". Omit openTextRule for a plain text answer with default checking.
+        - Text mode (the default): prefer a one-token acceptedAnswer (Paris, TTS, cd). Two tokens are allowed when that is the real term (синтез речи, New York). Do not glue words together (синтезречи is wrong). A two-token answer is a name or a fixed term, not several values from program output (not 1 3). If the true answer needs more than two tokens, rewrite the question or use a choice question. Do not drop words from a longer answer. Add "caseSensitive": true only when letter case separates right from wrong (True vs true). "additionalAcceptedAnswers" lists other forms that are also correct, such as an abbreviation or an alternate term; never list case, spacing, ё/е, or decimal-separator variants, because the checker already accepts them.
+        - Numeric mode ("openTextRule": { "mode": "numeric" }): acceptedAnswer is one bare number (4, -12, 3.14) with no units; the prompt names the unit when one is needed («в байтах»). The checker accepts 3,14 for 3.14 and 4.0 for 4. Add a positive "numericTolerance" (such as 0.01) only when the answer is rounded or approximate; omit it for exact values. Use numeric mode for every open-text answer that is a number.
+        - Program-output mode ("openTextRule": { "mode": "program-output" }): acceptedAnswer is the exact text a short program prints, with a newline character between printed lines ("1\n2\n3") or spaces between values on one line (1 2 3). Keep it to at most 5 short lines. Checking is case-sensitive and keeps indentation; add "ignoreWhitespace": true only when spaces and indentation do not matter. Never use program-output for prose or explanations.
+        - Open-text answers are the bare value (42, Hello, 0): no quotes, no units, no sentence. The prompt says how to write it, in the same wording as the question: a number only (and its unit if any), the exact program output, or the bare term; two text tokens mean one line with a single space between them (New York, not NewYork and not a quoted "New York"). Do not join printed lines into one text-mode acceptedAnswer; use program-output mode for printed lines. If the result needs a sentence, use a choice question. Wrong choices are nearby mistakes (off by one, the other variable, the tool applied to the wrong layer).
         - Prompt and choice text are plain sentences; code inside them is marked as below. Any question that references tabular data — a truth table, a spreadsheet fragment (`A1:C4`), a database table, or an adjacency/weight matrix — puts that data in a Markdown pipe table in the prompt rather than listing the values in prose or in a fence. Never put a table in choice text, order steps, or matching terms/meanings.
         - A command, flag, operator, variable, index, assignment, or short expression is wrapped in single backticks, as in `print(a + 2)`, `a[i]`, `k := 0`, and `a[i] mod x = 0`. Wrap the whole fragment once, not each token. The same applies to choice text, order steps, matching terms, and matching meanings. One statement or expression only; a program goes in a fence.
         - Do not leave those fragments unmarked. Bad: "увеличивать счётчик, когда a[i] mod x = 0". Good: "увеличивать счётчик, когда `a[i] mod x = 0`".
@@ -82,7 +85,8 @@ internal static class GeneratedQuizWritingRules
     public const string TypeConstraints = """
         - single-choice: at least three choices, exactly one with isCorrect true, no acceptedAnswer.
         - multiple-choice: at least three choices, at least one with isCorrect true, no acceptedAnswer.
-        - open-text: no choices, non-empty acceptedAnswer of at most two tokens. The prompt says how to write that answer.
+        - open-text: no choices, non-empty acceptedAnswer, optional openTextRule (mode "text", "numeric", or "program-output"). Text mode uses at most two tokens; numeric mode uses a bare number; program-output uses short exact output. The prompt says how to write that answer.
+        - Only open-text questions may include openTextRule.
         - order: 3 to 5 choices, each one step, listed in the only order that works, no isCorrect, no acceptedAnswer.
         - matching: 3 to 6 choices, text is the term, match is the meaning, no isCorrect, no acceptedAnswer.
         """;
@@ -123,6 +127,7 @@ internal static class GeneratedQuizWritingRules
                 {
                   "prompt": "What does this print? Write the number only.\n```python\na = 2\nprint(a + 2)\n```",
                   "type": "open-text",
+                  "openTextRule": { "mode": "numeric" },
                   "acceptedAnswer": "4"{{pointsJson2}}
                 },
                 {

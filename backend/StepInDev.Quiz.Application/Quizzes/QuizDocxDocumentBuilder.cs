@@ -5,6 +5,8 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizDocxDocumentBuilder
 {
+    private static readonly QuizDocxSegment LineBreak = new(QuizDocxSegmentKind.Text, "\n");
+
     private readonly Random _random;
 
     public QuizDocxDocumentBuilder(Random? random = null)
@@ -133,9 +135,68 @@ public sealed class QuizDocxDocumentBuilder
                 question.Points),
             new QuizDocxAnswer(
                 number,
-                QuizDocxPlainText.AnswerSegments(
-                    OpenTextKeyFormatter.Format(question.AcceptedAnswer, question.OpenTextRule))));
+                question.OpenTextRule is { Mode: OpenTextMode.ProgramOutput } rule
+                    ? ProgramOutputAnswerSegments(question.AcceptedAnswer, rule)
+                    : QuizDocxPlainText.AnswerSegments(
+                        OpenTextKeyFormatter.Format(question.AcceptedAnswer, question.OpenTextRule))));
     }
+
+    // Program output is literal text: no Markdown parsing, monospace, line breaks kept.
+    private static List<QuizDocxSegment> ProgramOutputAnswerSegments(string? primary, OpenTextRule rule)
+    {
+        var answers = new List<string> { NormalizeLineEndings(primary ?? string.Empty) };
+        answers.AddRange((rule.AdditionalAcceptedAnswers ?? [])
+            .Where(extra => !string.IsNullOrWhiteSpace(extra))
+            .Select(NormalizeLineEndings));
+        var segments = new List<QuizDocxSegment>();
+        if (answers.All(answer => !answer.Contains('\n', StringComparison.Ordinal)))
+        {
+            segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[0]));
+            if (answers.Count > 1)
+            {
+                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, " (также: "));
+                for (var index = 1; index < answers.Count; index++)
+                {
+                    if (index > 1)
+                    {
+                        segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ", "));
+                    }
+
+                    segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[index]));
+                }
+
+                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ")"));
+            }
+
+            return segments;
+        }
+
+        for (var index = 0; index < answers.Count; index++)
+        {
+            if (index > 0)
+            {
+                segments.Add(LineBreak);
+                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, "также:"));
+                segments.Add(LineBreak);
+            }
+
+            var lines = answers[index].Split('\n');
+            for (var line = 0; line < lines.Length; line++)
+            {
+                if (line > 0)
+                {
+                    segments.Add(LineBreak);
+                }
+
+                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.CodeLine, lines[line]));
+            }
+        }
+
+        return segments;
+    }
+
+    private static string NormalizeLineEndings(string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOrder(int number, Question question)
     {

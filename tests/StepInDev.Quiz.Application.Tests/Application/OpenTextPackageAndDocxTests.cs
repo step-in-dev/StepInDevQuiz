@@ -1,18 +1,26 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
 using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 using static StepInDev.Quiz.Application.Tests.Support.QuizDocxTestHelpers;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
 [TestFixture]
 public sealed class OpenTextPackageAndDocxTests
 {
+    private static readonly string[] TriangleAnswerTexts = ["1.", "  *", " **", "***"];
+    private static readonly string[] SingleLineCodeRuns = ["1 2 3", "1, 2, 3"];
+    private static readonly string[] OutputWithExtraAnswerTexts = ["1.", "1", "2", "также:", "1", "", "2"];
+
     [Test]
     public async Task Package_RoundTripsOpenTextRule()
     {
@@ -118,6 +126,102 @@ public sealed class OpenTextPackageAndDocxTests
         Assert.That(answer, Does.Contain("3,14"));
         Assert.That(answer, Does.Contain("также"));
     }
+
+    [Test]
+    public void Docx_MultiLineProgramOutput_WritesCodeLinesWithoutRawNewlines()
+    {
+        var answers = AnswerParagraphs(ProgramOutputQuiz("  *\n **\n***"));
+
+        Assert.That(answers.Select(paragraph => paragraph.InnerText), Is.EqualTo(TriangleAnswerTexts));
+        foreach (var codeLine in answers.Skip(1))
+        {
+            Assert.That(codeLine.ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+            Assert.That(codeLine.Descendants<RunFonts>().Single().Ascii?.Value, Is.EqualTo("Courier New"));
+        }
+
+        var leading = answers[1].Descendants<Text>().Single();
+        Assert.That(leading.Space?.Value, Is.EqualTo(SpaceProcessingModeValues.Preserve));
+        Assert.That(AllTexts(answers), Has.None.Contains("\n"));
+    }
+
+    [Test]
+    public void Docx_ProgramOutput_KeepsBackticksLiteral()
+    {
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(ProgramOutputQuiz("`a` and **b**"));
+
+        Assert.That(document.Answers[0].Segments, Is.EqualTo(new[]
+        {
+            new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, "`a` and **b**")
+        }));
+    }
+
+    [Test]
+    public void Docx_SingleLineProgramOutput_UsesMonospaceAndListsExtras()
+    {
+        var quiz = ProgramOutputQuiz("1 2 3", ["1, 2, 3"]);
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var answers = AnswerParagraphs(quiz);
+
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("1 2 3 (также: 1, 2, 3)"));
+        Assert.That(answers, Has.Count.EqualTo(1));
+        Assert.That(answers[0].InnerText, Is.EqualTo("1. 1 2 3 (также: 1, 2, 3)"));
+        var codeRuns = answers[0].Elements<Run>()
+            .Where(run => run.RunProperties?.RunFonts?.Ascii?.Value == "Courier New")
+            .Select(run => run.InnerText);
+        Assert.That(codeRuns, Is.EqualTo(SingleLineCodeRuns));
+    }
+
+    [Test]
+    public void Docx_MultiLineProgramOutputWithExtras_ListsEachOutputBlock()
+    {
+        var quiz = ProgramOutputQuiz("1\n2", ["1\r\n\r\n2"]);
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var answers = AnswerParagraphs(quiz);
+
+        Assert.That(QuizDocxPlainText.Flatten(document.Answers[0].Segments), Is.EqualTo("1\n2\nтакже:\n1\n\n2"));
+        Assert.That(answers.Select(paragraph => paragraph.InnerText), Is.EqualTo(OutputWithExtraAnswerTexts));
+        Assert.That(answers[3].ParagraphProperties?.Shading, Is.Null);
+        Assert.That(answers[5].ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+        Assert.That(AllTexts(answers), Has.None.Contains("\n"));
+    }
+
+    [Test]
+    public void Docx_MultiLineTextAnswer_UsesLineBreaksInsteadOfRawNewlines()
+    {
+        var quiz = CreateQuiz(
+            "Ключ",
+            Question.Create(Guid.NewGuid(), "Строки?", QuestionType.OpenText, "первая\nвторая", []));
+        var answers = AnswerParagraphs(quiz);
+
+        Assert.That(answers, Has.Count.EqualTo(1));
+        Assert.That(answers[0].Descendants<Break>().Count(), Is.EqualTo(1));
+        Assert.That(answers[0].InnerText, Is.EqualTo("1. перваявторая"));
+        Assert.That(AllTexts(answers), Has.None.Contains("\n"));
+    }
+
+    private static QuizAggregate ProgramOutputQuiz(string output, IReadOnlyList<string>? extras = null) =>
+        CreateQuiz(
+            "Вывод",
+            Question.Create(
+                Guid.NewGuid(),
+                "Что напечатает программа?",
+                QuestionType.OpenText,
+                output,
+                [],
+                openTextRule: new OpenTextRule(OpenTextMode.ProgramOutput, AdditionalAcceptedAnswers: extras)));
+
+    private static List<Paragraph> AnswerParagraphs(QuizAggregate quiz)
+    {
+        var bytes = QuizDocxWriter.Write(new QuizDocxDocumentBuilder(new Random(1)).Build(quiz));
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var paragraphs = word.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().ToList();
+        var heading = paragraphs.FindIndex(paragraph => paragraph.InnerText == "Ответы");
+        return paragraphs.Skip(heading + 1).Select(paragraph => (Paragraph)paragraph.CloneNode(true)).ToList();
+    }
+
+    private static List<string> AllTexts(IEnumerable<Paragraph> paragraphs) =>
+        paragraphs.SelectMany(paragraph => paragraph.Descendants<Text>()).Select(text => text.Text).ToList();
 
     private static QuizPackageImportSelection SelectAll(QuizPackageDocument document)
     {

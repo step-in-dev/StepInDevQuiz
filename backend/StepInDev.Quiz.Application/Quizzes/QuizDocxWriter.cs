@@ -112,18 +112,65 @@ public static partial class QuizDocxWriter
 
             foreach (var answer in document.Answers)
             {
-                var segments = new List<QuizDocxSegment>(answer.Segments.Count + 1)
-                {
-                    new(QuizDocxSegmentKind.Text, $"{answer.Number}. ")
-                };
-                segments.AddRange(answer.Segments);
-                body.AppendChild(CreateParagraph(segments));
+                AppendAnswer(body, answer);
             }
 
             main.Document.Save();
         }
 
         return stream.ToArray();
+    }
+
+    private static void AppendAnswer(Body body, QuizDocxAnswer answer)
+    {
+        var lines = SplitAnswerLines(answer.Segments);
+        if (IsCodeBlockParagraph(lines[0]))
+        {
+            body.AppendChild(CreateParagraph([new QuizDocxSegment(QuizDocxSegmentKind.Text, $"{answer.Number}.")]));
+            foreach (var line in lines)
+            {
+                body.AppendChild(CreateParagraph(line));
+            }
+
+            return;
+        }
+
+        var first = new List<QuizDocxSegment>(lines[0].Count + 1)
+        {
+            new(QuizDocxSegmentKind.Text, $"{answer.Number}. ")
+        };
+        first.AddRange(lines[0]);
+        var paragraph = CreateParagraph(first);
+        foreach (var line in lines.Skip(1))
+        {
+            var lineBreak = new Run();
+            lineBreak.AppendChild(new Break());
+            paragraph.AppendChild(lineBreak);
+            foreach (var segment in line)
+            {
+                paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold: false, fontSize: null));
+            }
+        }
+
+        body.AppendChild(paragraph);
+    }
+
+    private static List<List<QuizDocxSegment>> SplitAnswerLines(IReadOnlyList<QuizDocxSegment> segments)
+    {
+        var lines = new List<List<QuizDocxSegment>> { new() };
+        foreach (var segment in segments)
+        {
+            if (segment is { Kind: QuizDocxSegmentKind.Text, Text: "\n" })
+            {
+                lines.Add([]);
+            }
+            else
+            {
+                lines[^1].Add(segment);
+            }
+        }
+
+        return lines;
     }
 
     private static void AppendPrompt(
@@ -329,7 +376,7 @@ public static partial class QuizDocxWriter
         run.AppendChild(runProperties);
 
         var textElement = new Text(text);
-        if (text.Length > 0 && (text[0] == ' ' || text[^1] == ' ' || text.Contains(' ', StringComparison.Ordinal)))
+        if (text.Contains(' ', StringComparison.Ordinal) || text.Contains('\t', StringComparison.Ordinal))
         {
             textElement.Space = SpaceProcessingModeValues.Preserve;
         }
