@@ -100,17 +100,33 @@ internal static class PromptFormatting
     }
 
     /// <summary>
-    /// Inserts a new block at <paramref name="position"/>. Prose on the very next line is pushed one
-    /// line further down: a table directly followed by a line with «|» would absorb it as a body row.
+    /// Inserts a new block at <paramref name="position"/>, keeping a blank line between it and an
+    /// adjacent table above or prose below: tables directly touching each other or a following line
+    /// with «|» merge into one table.
     /// </summary>
     public static TextEditResult InsertBlock(string? source, int position, string blockMarkdown)
     {
         var text = source ?? string.Empty;
         var at = Math.Clamp(position, 0, text.Length);
         var result = ReplaceRangeWithBlock(text, at, at, blockMarkdown);
+        if (HasTextOnNextLine(text, at))
+        {
+            result = result with { Text = result.Text.Insert(result.SelectionEnd, "\n") };
+        }
+
+        if (EndsTableOnPreviousLine(text, at))
+        {
+            result = new TextEditResult(result.Text.Insert(at, "\n"), result.SelectionStart + 1, result.SelectionEnd + 1);
+        }
+
+        return result;
+    }
+
+    private static bool HasTextOnNextLine(string text, int at)
+    {
         if (at == text.Length || !IsLineBreak(text[at]))
         {
-            return result;
+            return false;
         }
 
         var nextLineStart = text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n' ? at + 2 : at + 1;
@@ -120,9 +136,18 @@ internal static class PromptFormatting
             nextLineEnd += 1;
         }
 
-        return string.IsNullOrWhiteSpace(text[nextLineStart..nextLineEnd])
-            ? result
-            : result with { Text = result.Text.Insert(result.SelectionEnd, "\n") };
+        return !string.IsNullOrWhiteSpace(text[nextLineStart..nextLineEnd]);
+    }
+
+    private static bool EndsTableOnPreviousLine(string text, int at)
+    {
+        if (at == 0 || !IsLineBreak(text[at - 1]))
+        {
+            return false;
+        }
+
+        var previousLineEnd = text[at - 1] == '\n' && at >= 2 && text[at - 2] == '\r' ? at - 2 : at - 1;
+        return PromptTableCodec.TryFindTableAtCaret(text, previousLineEnd) is not null;
     }
 
     private static (int Start, int End) Normalize(string text, int selectionStart, int selectionEnd)

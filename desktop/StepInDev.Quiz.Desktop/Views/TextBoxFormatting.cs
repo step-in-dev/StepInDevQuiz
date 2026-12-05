@@ -38,6 +38,8 @@ internal static class TextBoxFormatting
             }
         }
 
+        // Setting CaretIndex collapses a selection, so it goes first.
+        box.CaretIndex = result.SelectionEnd;
         box.SelectionStart = result.SelectionStart;
         box.SelectionEnd = result.SelectionEnd;
         box.Focus();

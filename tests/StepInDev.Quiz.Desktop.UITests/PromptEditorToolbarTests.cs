@@ -41,6 +41,7 @@ public sealed class PromptEditorToolbarTests
         Click(editor.InlineCodeButton);
         Assert.That(question.Prompt, Is.EqualTo("Что выведет `print(x)`?"));
         Assert.That(editor.PromptBox.SelectedText, Is.EqualTo("print(x)"));
+        Assert.That(editor.PromptBox.CaretIndex, Is.EqualTo(21), "Caret follows the selection end");
 
         Click(editor.InlineCodeButton);
         Assert.That(question.Prompt, Is.EqualTo(prompt));

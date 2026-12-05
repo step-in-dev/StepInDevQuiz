@@ -123,6 +123,19 @@ public sealed class PromptFormattingTests
         Assert.That(result.SelectionStart, Is.EqualTo(5 + 1 + "| X | Y |\n| --- | --- |".Length));
     }
 
+    [TestCase("| A | B |\n| --- | --- |\n| 1 | 2 |\n", "| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| X | Y |\n| --- | --- |")]
+    [TestCase("| A | B |\n| --- | --- |\n| 1 | 2 |\nОтвет:", "| A | B |\n| --- | --- |\n| 1 | 2 |\n\n| X | Y |\n| --- | --- |\n\nОтвет:")]
+    [TestCase("| A | B |\r\n| --- | --- |\r\n| 1 | 2 |\r\n", "| A | B |\r\n| --- | --- |\r\n| 1 | 2 |\r\n\n| X | Y |\n| --- | --- |")]
+    public void InsertBlock_RightAfterTable_SeparatesTablesWithBlankLine(string source, string expected)
+    {
+        var at = source.EndsWith("Ответ:", StringComparison.Ordinal) ? source.Length - "Ответ:".Length : source.Length;
+
+        var result = PromptFormatting.InsertBlock(source, at, "| X | Y |\n| --- | --- |");
+
+        Assert.That(result.Text, Is.EqualTo(expected));
+        Assert.That(result.Text[..result.SelectionStart], Does.EndWith("| X | Y |\n| --- | --- |"));
+    }
+
     [TestCase("Дано:\n\nНайдите", "Дано:\n| X | Y |\n| --- | --- |\n\nНайдите")]
     [TestCase("Дано:", "Дано:\n| X | Y |\n| --- | --- |")]
     public void InsertBlock_BeforeBlankLineOrAtEnd_AddsNoExtraLine(string source, string expected)
