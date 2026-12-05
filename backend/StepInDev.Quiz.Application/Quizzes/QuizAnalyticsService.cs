@@ -366,9 +366,16 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             .Select(group => new WrongTextFrequency(group.BestText, group.Total))
             .ToList();
         var other = ranked.Skip(MaxOpenTextWrongAnswers).Sum(group => group.Total);
-        var key = OpenTextKeyFormatter.Format(
-            bucket.CorrectnessSource.AcceptedAnswer,
-            bucket.CorrectnessSource.OpenTextRule);
+        var source = bucket.CorrectnessSource;
+        var keyRule = source.OpenTextRule;
+        if (!bucket.IsDeleted
+            && bucket.Definition.Type == QuestionType.OpenText
+            && string.Equals(bucket.Definition.AcceptedAnswer, source.AcceptedAnswer, StringComparison.Ordinal))
+        {
+            keyRule = bucket.Definition.OpenTextRule;
+        }
+
+        var key = OpenTextKeyFormatter.Format(source.AcceptedAnswer, keyRule);
         return new OpenTextAnalytics(key, top, other);
     }
 

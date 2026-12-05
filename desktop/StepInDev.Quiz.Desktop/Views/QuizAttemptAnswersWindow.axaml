@@ -77,6 +77,17 @@
                        TextWrapping="Wrap"
                        VerticalAlignment="Center" />
         </DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource AppWarningWashBrush}"
+                BorderBrush="{StaticResource AppWarningBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,8"
+                IsVisible="{Binding HasActionMessage}">
+            <TextBlock Text="{Binding ActionMessage}"
+                       TextWrapping="Wrap" />
+        </Border>
         <TextBlock DockPanel.Dock="Top"
                    Text="Загрузка…"
                    Opacity="0.7"

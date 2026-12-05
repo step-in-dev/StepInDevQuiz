@@ -277,7 +277,7 @@ public sealed class QuizAttemptAnswersOverrideTests
         var vm = await LoadSubmitted(attemptId, questionId, actions);
 
         await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
-        Assert.That(vm.ErrorText, Is.EqualTo("Вопрос удалён из теста или больше не с открытым ответом."));
+        Assert.That(vm.ActionMessage, Is.EqualTo("Вопрос удалён из теста или больше не с открытым ответом."));
     }
 
     [Test]
@@ -294,7 +294,7 @@ public sealed class QuizAttemptAnswersOverrideTests
         var vm = await LoadSubmitted(attemptId, questionId, actions);
 
         await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
-        Assert.That(vm.ErrorText, Does.Contain("в открытом редакторе этот вопрос изменён"));
+        Assert.That(vm.ActionMessage, Does.Contain("в открытом редакторе этот вопрос изменён"));
     }
 
     [Test]
@@ -311,7 +311,9 @@ public sealed class QuizAttemptAnswersOverrideTests
         var vm = await LoadSubmitted(attemptId, questionId, actions);
 
         await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
-        Assert.That(vm.ErrorText, Is.EqualTo("Этот ответ уже есть в ключе теста."));
+        Assert.That(vm.ActionMessage, Is.EqualTo("Этот ответ уже есть в ключе теста."));
+        Assert.That(vm.HasError, Is.False);
+        Assert.That(vm.ShowErrorRetry, Is.False);
     }
 
     [Test]

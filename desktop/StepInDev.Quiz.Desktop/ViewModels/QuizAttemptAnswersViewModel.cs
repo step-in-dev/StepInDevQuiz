@@ -87,6 +87,12 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     public partial string ErrorText { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActionMessage))]
+    public partial string ActionMessage { get; set; } = string.Empty;
+
+    public bool HasActionMessage => ActionMessage.Length > 0;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowLoading))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsLoading { get; set; }
@@ -114,6 +120,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     {
         IsLoading = true;
         ErrorText = string.Empty;
+        ActionMessage = string.Empty;
         var pendingAtStart = _pendingSummary;
         var keepLoadingOnCancel = false;
         try
@@ -342,7 +349,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             },
             _actions.MergeIntoEditor,
             DismissPromote,
-            message => ErrorText = message);
+            message => ActionMessage = message);
     }
 
     private List<AttemptAnswerItemViewModel> WrapItems(

@@ -93,6 +93,28 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         Assert.That(open!.AcceptedAnswer, Is.EqualTo("42 (± 0,1) (также: 43)"));
     }
 
+    [Test]
+    public async Task GetReport_KeyIncludesAnswerPromotedAfterSubmission()
+    {
+        var host = new QuizTestHarness();
+        var questionId = Guid.NewGuid();
+        var quizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [new QuestionContent(questionId, "Capital?", QuestionType.OpenText, "Paris", [])]));
+        var content = await host.QuizService.GetById(quizId);
+        await Submit(host, content.Code, questionId, "Париж");
+        await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "Париж");
+
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
+        Assert.That(open!.AcceptedAnswer, Is.EqualTo("Paris (также: Париж)"));
+    }
+
     private static async Task Submit(QuizTestHarness host, string code, Guid questionId, string text)
     {
         var created = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
