@@ -254,6 +254,72 @@ public sealed class PromptEditorToolbarTests
     }
 
     [AvaloniaTest]
+    public void TableButton_SelectionFromProseIntoTable_EditsThatTableInsteadOfSplittingIt()
+    {
+        const string prompt = "Дано:\n| A | B |\n| --- | --- |\n| 1 | 2 |";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: prompt));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        editor.PromptBox.SelectionStart = 2;
+        editor.PromptBox.SelectionEnd = prompt.IndexOf("| 1", StringComparison.Ordinal) + 2;
+
+        Click(editor.TableButton);
+        Assert.That(editor.TableEditor.TitleText.Text, Is.EqualTo("Редактировать таблицу"));
+        Click(editor.TableEditor.SubmitButton);
+
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo(prompt));
+    }
+
+    [AvaloniaTest]
+    public void TableEditor_AlignmentCycleAndRowRemoval_AreSerialized()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        Click(editor.TableButton);
+        var table = editor.TableEditor;
+
+        Click(CellsGridButton(table, row: 0, column: 0));
+        Click(CellsGridButton(table, row: 0, column: 1));
+        Click(CellsGridButton(table, row: 0, column: 1));
+        Click(CellsGridButton(table, row: 2, column: 2));
+        Click(table.SubmitButton);
+
+        Assert.That(
+            host.Editor.Questions[0].Prompt,
+            Is.EqualTo("| Столбец 1 | Столбец 2 |\n| :---: | ---: |\n|  |  |"));
+    }
+
+    [AvaloniaTest]
+    public void TableEditor_CtrlEnter_SubmitsTable()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+        var flyout = PressInOpenTableEditor(host, Key.Enter, KeyModifiers.Control);
+
+        Assert.That(flyout.IsOpen, Is.False);
+        Assert.That(
+            host.Editor.Questions[0].Prompt,
+            Is.EqualTo("| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n|  |  |"));
+    }
+
+    [AvaloniaTest]
+    public void TableEditor_Escape_ClosesWithoutChangingPrompt()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var flyout = PressInOpenTableEditor(host, Key.Escape, KeyModifiers.None);
+
+        Assert.That(flyout.IsOpen, Is.False);
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
+    }
+
+    [AvaloniaTest]
+    public void Preview_SingleLineCodeBlock_HasNoLineNumbers()
+    {
+        Assert.That(CodeBlockTextBlockCount("```python\nprint(1)\n```"), Is.EqualTo(1), "One code line, no gutter");
+        Assert.That(CodeBlockTextBlockCount("```python\nx = 1\nprint(x)\n```"), Is.EqualTo(4), "Two code lines plus two line numbers");
+    }
+
+    [AvaloniaTest]
     public void InlineCodeButton_PromptNeverFocused_InsertsAtEnd()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Выведите "));
@@ -362,6 +428,37 @@ public sealed class PromptEditorToolbarTests
         Dispatcher.UIThread.RunJobs();
         var editor = window.GetVisualDescendants().OfType<PromptEditorControl>().First();
         return (window, editor);
+    }
+
+    private static FlyoutBase PressInOpenTableEditor(EditorTestHost host, Key key, KeyModifiers modifiers)
+    {
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        Click(editor.TableButton);
+        editor.TableEditor.RowBoxes[0][0].RaiseEvent(new KeyEventArgs
+        {
+            RoutedEvent = InputElement.KeyDownEvent,
+            Key = key,
+            KeyModifiers = modifiers,
+        });
+        Dispatcher.UIThread.RunJobs();
+        return FlyoutBase.GetAttachedFlyout(editor.TableButton)!;
+    }
+
+    private static int CodeBlockTextBlockCount(string prompt)
+    {
+        var preview = new PromptPreviewControl();
+        var window = new Window { Width = 600, Height = 400, Content = preview };
+        window.Show();
+        preview.Update(prompt);
+        Dispatcher.UIThread.RunJobs();
+        return preview.Blocks.Children.Single().GetVisualDescendants().OfType<TextBlock>().Count();
+    }
+
+    private static Button CellsGridButton(TableEditorFlyoutControl table, int row, int column)
+    {
+        var cell = table.CellsGrid.Children.Single(child => Grid.GetRow(child) == row && Grid.GetColumn(child) == column);
+        return cell as Button ?? ((Panel)cell).Children.OfType<Button>().First();
     }
 
     private static void Click(Button button)

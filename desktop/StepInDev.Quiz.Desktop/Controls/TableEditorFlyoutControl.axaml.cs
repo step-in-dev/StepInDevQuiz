@@ -227,7 +227,9 @@ public partial class TableEditorFlyoutControl : UserControl
 
             _rowBoxes.Add(boxes);
             var rowIndex = row;
-            Place(ToolButton(DismissIcon, "Удалить строку", _rows.Count > PromptTableCodec.MinBodyRows, () => RemoveRow(rowIndex)), row + 2, columns);
+            var removeRow = ToolButton(DismissIcon, "Удалить строку", _rows.Count > PromptTableCodec.MinBodyRows, () => RemoveRow(rowIndex));
+            removeRow.Margin = new Thickness(0, 0, 0, 6);
+            Place(removeRow, row + 2, columns);
         }
 
         AddColumnButton.IsEnabled = columns < PromptTableCodec.MaxColumns;

@@ -22,7 +22,7 @@
             <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
         </Style>
         <Style Selector="TextBlock.mono">
-            <Setter Property="FontFamily" Value="ui-monospace, Cascadia Mono, Consolas, monospace" />
+            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, monospace" />
         </Style>
     </Window.Styles>
     <DockPanel Margin="16">

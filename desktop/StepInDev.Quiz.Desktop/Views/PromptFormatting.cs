@@ -133,11 +133,14 @@ internal static class PromptFormatting
     }
 
     /// <summary>Backticks or a nested fence inside a code block would change the code itself.</summary>
-    private static bool TouchesCodeFence(string text, int start, int end) =>
-        PromptPaste.IsInsideCodeFence(text, start)
-        || PromptPaste.IsInsideCodeFence(text, end)
-        || PromptMarkdownSyntax.SplitLines(text).Any(line =>
-            line.Start <= end && line.End >= start && PromptMarkdownSyntax.IsFenceLine(line.Text));
+    private static bool TouchesCodeFence(string text, int start, int end)
+    {
+        var last = start < end ? end - 1 : end;
+        return PromptPaste.IsInsideCodeFence(text, start)
+            || PromptPaste.IsInsideCodeFence(text, last)
+            || PromptMarkdownSyntax.SplitLines(text).Any(line =>
+                line.Start <= last && line.End >= start && PromptMarkdownSyntax.IsFenceLine(line.Text));
+    }
 
     private static string TrimOneOuterLineBreak(string value)
     {

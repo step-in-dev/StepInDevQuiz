@@ -15,7 +15,7 @@ public partial class PromptPreviewControl : UserControl
 {
     internal const string EmptyPromptText = "Текст вопроса пока пуст";
 
-    private static readonly FontFamily MonospaceFont = new("ui-monospace, Cascadia Mono, Consolas, monospace");
+    private static readonly FontFamily MonospaceFont = new("Consolas, Cascadia Mono, monospace");
     private static readonly IBrush TextBrush = Brush.Parse("#1D2A3A");
     private static readonly IBrush CodeBackground = Brush.Parse("#F6F9F8");
     private static readonly IBrush CodeForeground = Brush.Parse("#0A3D38");

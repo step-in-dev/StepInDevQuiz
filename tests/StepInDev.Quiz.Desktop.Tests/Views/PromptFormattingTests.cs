@@ -104,6 +104,17 @@ public sealed class PromptFormattingTests
     }
 
     [Test]
+    public void SelectedLineWithItsBreakBeforeCodeBlock_IsStillFormatted()
+    {
+        const string source = "Дано:\n```\nx = 1\n```";
+
+        var result = PromptFormatting.InsertCodeBlock(source, 0, 6, language: null);
+
+        Assert.That(result.Text, Is.EqualTo("```\nДано:\n```\n```\nx = 1\n```"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("Дано:"));
+    }
+
+    [Test]
     public void InsertBlock_BeforeProseLine_SeparatesItWithBlankLine()
     {
         var result = PromptFormatting.InsertBlock("Дано:\nНайдите A | B", 5, "| X | Y |\n| --- | --- |");

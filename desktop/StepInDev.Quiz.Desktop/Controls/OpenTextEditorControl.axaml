@@ -6,7 +6,7 @@
              x:DataType="vm:QuestionEditorViewModel">
     <UserControl.Styles>
         <Style Selector="TextBox.multiline">
-            <Setter Property="FontFamily" Value="ui-monospace, Cascadia Mono, Consolas, monospace" />
+            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, monospace" />
             <Setter Property="MinHeight" Value="72" />
         </Style>
     </UserControl.Styles>
@@ -80,7 +80,7 @@
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  MinHeight="96"
-                 FontFamily="ui-monospace, Cascadia Mono, Consolas, monospace"
+                 FontFamily="Consolas, Cascadia Mono, monospace"
                  IsVisible="{Binding OpenText.IsMultiline}"
                  KeyDown="OnFieldKeyDown" />
 

@@ -155,7 +155,8 @@ public partial class PromptEditorControl : UserControl
     {
         MoveCaretToEndIfNeverFocused();
         var text = PromptBox.Text ?? string.Empty;
-        var caret = Math.Clamp(Math.Min(PromptBox.SelectionStart, PromptBox.SelectionEnd), 0, text.Length);
+        // Same anchor as the insert in OnTableSubmitted, so a new table never lands inside an existing one.
+        var caret = Math.Clamp(Math.Max(PromptBox.SelectionStart, PromptBox.SelectionEnd), 0, text.Length);
         var located = PromptTableCodec.TryFindTableAtCaret(text, caret);
         _editingTableRange = located is null ? null : (located.StartOffset, located.EndOffset);
         TableEditor.Load(located?.Table ?? PromptTableCodec.CreateDefault(), isEditingExisting: located is not null);
