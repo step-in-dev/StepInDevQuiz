@@ -492,13 +492,6 @@
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="4"
                                                         VerticalAlignment="Center">
-                                                <Button ToolTip.Tip="{Binding ImageToolbarTooltip}"
-                                                        Classes="icon quiet"
-                                                        Command="{Binding AddImageCommand}">
-                                                    <PathIcon Data="{StaticResource ImageAddIcon}"
-                                                              Width="16"
-                                                              Height="16" />
-                                                </Button>
                                                 <Button ToolTip.Tip="Выше"
                                                         Classes="icon quiet"
                                                         Command="{Binding Editor.MoveQuestionUpCommand}"
@@ -533,14 +526,7 @@
                                             </StackPanel>
                                         </StackPanel>
                                     </controls:PairWrapPanel>
-                                    <TextBox x:Name="PromptBox"
-                                             Classes="question-prompt"
-                                             Text="{Binding Prompt}"
-                                             PlaceholderText="Текст вопроса"
-                                             AcceptsReturn="True"
-                                             TextWrapping="Wrap"
-                                             KeyDown="OnQuestionFieldKeyDown"
-                                             PastingFromClipboard="OnPromptPastingFromClipboard" />
+                                    <controls:PromptEditorControl />
                                     <Panel IsVisible="{Binding HasImage}"
                                            HorizontalAlignment="Left">
                                         <Image Source="{Binding ImagePreview}"

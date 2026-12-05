@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StepInDev.Quiz.Desktop.Controls.TableEditorFlyoutControl"
+             KeyDown="OnKeyDown">
+    <UserControl.Styles>
+        <Style Selector="Grid#CellsGrid TextBox">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+            <Setter Property="MinWidth" Value="110" />
+            <Setter Property="MaxWidth" Value="200" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style Selector="Grid#CellsGrid TextBox.header">
+            <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Grid#CellsGrid TextBox:disabled /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+        </Style>
+        <Style Selector="Grid#CellsGrid TextBox.rowHeader">
+            <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.table-tool">
+            <Setter Property="MinWidth" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="4,2" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="10"
+                MinWidth="380">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="4">
+                <Button x:Name="AddColumnButton"
+                        Classes="icon quiet"
+                        Click="OnAddColumnClick">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <PathIcon Data="{StaticResource AddIcon}" Width="14" Height="14" />
+                        <TextBlock Text="Столбец" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="AddRowButton"
+                        Classes="icon quiet"
+                        Click="OnAddRowClick">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <PathIcon Data="{StaticResource AddIcon}" Width="14" Height="14" />
+                        <TextBlock Text="Строка" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="TitleText"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+        <CheckBox x:Name="RowHeadersCheckBox"
+                  Content="Заголовки строк"
+                  ToolTip.Tip="Первый столбец будет выделен как заголовки строк, а верхняя левая ячейка останется пустой"
+                  IsCheckedChanged="OnRowHeadersChanged" />
+        <ScrollViewer MaxWidth="640"
+                      MaxHeight="320"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="CellsGrid" />
+        </ScrollViewer>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <Button x:Name="CancelButton"
+                        Content="Отмена"
+                        Click="OnCancelClick" />
+                <Button x:Name="SubmitButton"
+                        Classes="primary"
+                        ToolTip.Tip="Ctrl+Enter"
+                        Click="OnSubmitClick" />
+            </StackPanel>
+            <TextBlock Text="Совет: таблицу из Excel можно вставить прямо через Ctrl+V"
+                       FontSize="11"
+                       Opacity="0.65"
+                       TextWrapping="Wrap"
+                       Margin="0,0,12,0"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:StepInDev.Quiz.Desktop.Views">
     <Style Selector="Border.question-card">
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -21,12 +22,43 @@
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="Padding" Value="15" />
     </Style>
-    <Style Selector="TextBox.question-prompt">
+    <Style Selector="Border.prompt-editor-frame">
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.prompt-editor-frame:focus-within">
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Border.prompt-toolbar">
+        <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="CornerRadius" Value="3,3,0,0" />
+        <Setter Property="Padding" Value="6,3" />
+    </Style>
+    <Style Selector="Button.prompt-tool, ToggleButton.prompt-tool">
+        <Setter Property="Height" Value="26" />
+        <Setter Property="MinWidth" Value="26" />
+        <Setter Property="Padding" Value="5,2" />
+    </Style>
+    <Style Selector="TextBox.question-prompt">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0,0,3,3" />
         <Setter Property="MinHeight" Value="56" />
         <Setter Property="MaxHeight" Value="400" />
         <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="TextBox.question-prompt:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="TextBox.question-prompt:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="Button.add-inline">
         <Setter Property="Background" Value="White" />
@@ -75,6 +107,7 @@
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         <Setter Property="MaxHeight" Value="160" />
+        <Setter Property="views:TextBoxFormattingMenu.IsEnabled" Value="True" />
     </Style>
     <Style Selector="Border.choice-drag-handle">
         <Setter Property="Background" Value="Transparent" />

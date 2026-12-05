@@ -248,7 +248,7 @@ internal static partial class PromptPaste
         builder.Append(" |");
     }
 
-    private static string EscapePipes(string cell)
+    internal static string EscapePipes(string cell)
     {
         var builder = new StringBuilder(cell.Length);
         var index = 0;

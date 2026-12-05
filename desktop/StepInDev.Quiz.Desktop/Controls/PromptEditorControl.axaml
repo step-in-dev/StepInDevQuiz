@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Controls.PromptEditorControl"
+             x:DataType="vm:QuestionEditorViewModel">
+    <UserControl.Styles>
+        <Style Selector="FlyoutPresenter.table-editor">
+            <Setter Property="MaxWidth" Value="760" />
+            <Setter Property="MaxHeight" Value="560" />
+        </Style>
+        <Style Selector="ToggleButton.prompt-tool:checked">
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.prompt-tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="prompt-editor-frame">
+        <StackPanel>
+            <Border Classes="prompt-toolbar">
+                <DockPanel>
+                    <ToggleButton x:Name="PreviewToggleButton"
+                                  DockPanel.Dock="Right"
+                                  Classes="icon quiet prompt-tool"
+                                  ToolTip.Tip="Показать, как вопрос увидят ученики"
+                                  IsCheckedChanged="OnPreviewToggleChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <PathIcon Data="{StaticResource EyeIcon}" Width="14" Height="14" />
+                            <TextBlock Text="Предпросмотр" FontSize="12" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button x:Name="InlineCodeButton"
+                                Classes="icon quiet prompt-tool"
+                                ToolTip.Tip="Код в строке (Ctrl+E)"
+                                Click="OnInlineCodeClick">
+                            <PathIcon Data="{StaticResource CodeIcon}" Width="16" Height="16" />
+                        </Button>
+                        <Button x:Name="CodeBlockButton"
+                                Classes="icon quiet prompt-tool"
+                                ToolTip.Tip="Блок кода (Ctrl+Shift+E)">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <PathIcon Data="{StaticResource CodeBlockIcon}" Width="16" Height="16" />
+                                <PathIcon Data="{StaticResource ChevronDownIcon}" Width="10" Height="10" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuItem Header="Python" Tag="python" Click="OnCodeBlockLanguageClick" />
+                                    <MenuItem Header="Pascal" Tag="pascal" Click="OnCodeBlockLanguageClick" />
+                                    <MenuItem Header="Без подсветки" Tag="" Click="OnCodeBlockLanguageClick" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button x:Name="TableButton"
+                                Classes="icon quiet prompt-tool"
+                                ToolTip.Tip="Таблица: вставить новую или изменить ту, где стоит курсор"
+                                Click="OnTableButtonClick">
+                            <PathIcon Data="{StaticResource TableAddIcon}" Width="16" Height="16" />
+                            <FlyoutBase.AttachedFlyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft"
+                                        FlyoutPresenterClasses="table-editor">
+                                    <controls:TableEditorFlyoutControl x:Name="TableEditor" />
+                                </Flyout>
+                            </FlyoutBase.AttachedFlyout>
+                        </Button>
+                        <Border Width="1"
+                                Height="16"
+                                Margin="4,0"
+                                Background="{StaticResource AppBorderSubtleBrush}" />
+                        <Button x:Name="ImageButton"
+                                Classes="icon quiet prompt-tool"
+                                Command="{Binding AddImageCommand}"
+                                ToolTip.Tip="{Binding ImageToolbarTooltip}">
+                            <PathIcon Data="{StaticResource ImageAddIcon}" Width="16" Height="16" />
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <TextBox x:Name="PromptBox"
+                     Classes="question-prompt"
+                     Text="{Binding Prompt}"
+                     PlaceholderText="Текст вопроса"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     ClearSelectionOnLostFocus="False"
+                     views:TextBoxFormattingMenu.IsEnabled="True"
+                     KeyDown="OnPromptKeyDown"
+                     PastingFromClipboard="OnPromptPastingFromClipboard" />
+            <controls:PromptPreviewControl x:Name="PromptPreview"
+                                           IsVisible="False" />
+        </StackPanel>
+    </Border>
+</UserControl>

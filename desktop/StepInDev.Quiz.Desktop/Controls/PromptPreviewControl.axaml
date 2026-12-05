@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StepInDev.Quiz.Desktop.Controls.PromptPreviewControl">
+    <Border Padding="10,8"
+            MinHeight="56"
+            Background="White">
+        <StackPanel x:Name="BlocksPanel"
+                    Spacing="10" />
+    </Border>
+</UserControl>

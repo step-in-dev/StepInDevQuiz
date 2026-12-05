@@ -13,7 +13,6 @@ public partial class QuizEditorView : UserControl
 {
     private readonly IncrementalQuestionList _incrementalQuestions = new();
     private readonly ChoiceReorderInteraction _choiceReorder = new();
-    private readonly PromptClipboardPaste _promptPaste = new();
     private readonly QuestionImageDragHighlight _imageDrag = new();
     private readonly QuestionRemovalAnimator _removal;
     private readonly QuestionListNavigator _navigator;
@@ -39,10 +38,7 @@ public partial class QuizEditorView : UserControl
         "S2325:Methods and properties that don't access instance data should be static",
         Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnQuestionFieldKeyDown(object? sender, KeyEventArgs e) =>
-        QuestionFieldKeyboard.KeepArrowKeysInField(e);
-
-    private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
-        await _promptPaste.HandleAsync(sender, e);
+        QuestionFieldKeyboard.HandleKeyDown(sender, e);
 
     private void OnChoiceHandlePointerPressed(object? sender, PointerPressedEventArgs e) =>
         _choiceReorder.OnHandlePointerPressed(sender, e);

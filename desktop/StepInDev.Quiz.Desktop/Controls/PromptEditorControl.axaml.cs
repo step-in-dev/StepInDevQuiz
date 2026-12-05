@@ -1,0 +1,173 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Desktop.Views;
+
+namespace StepInDev.Quiz.Desktop.Controls;
+
+/// <summary>
+/// Question prompt editor: Markdown text box with a formatting toolbar, a visual table editor,
+/// and a preview that renders the prompt the way students see it.
+/// </summary>
+public partial class PromptEditorControl : UserControl
+{
+    private readonly PromptClipboardPaste _promptPaste = new();
+    private QuestionEditorViewModel? _question;
+    private (int Start, int End)? _editingTableRange;
+
+    public PromptEditorControl()
+    {
+        InitializeComponent();
+        TableEditor.Submitted += OnTableSubmitted;
+        TableEditor.Cancelled += OnTableCancelled;
+        DataContextChanged += OnDataContextChanged;
+    }
+
+    internal bool IsPreviewing => PreviewToggleButton.IsChecked == true;
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (_question is not null)
+        {
+            _question.PropertyChanged -= OnQuestionPropertyChanged;
+        }
+
+        _question = DataContext as QuestionEditorViewModel;
+        if (_question is not null)
+        {
+            _question.PropertyChanged += OnQuestionPropertyChanged;
+        }
+
+        HideTableFlyout();
+        PreviewToggleButton.IsChecked = false;
+    }
+
+    private void OnQuestionPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (IsPreviewing && e.PropertyName == nameof(QuestionEditorViewModel.Prompt))
+        {
+            PromptPreview.Update(_question?.Prompt);
+        }
+    }
+
+    private void OnPreviewToggleChanged(object? sender, RoutedEventArgs e)
+    {
+        var preview = IsPreviewing;
+        if (preview)
+        {
+            HideTableFlyout();
+            PromptPreview.Update(PromptBox.Text);
+        }
+
+        PromptBox.IsVisible = !preview;
+        PromptPreview.IsVisible = preview;
+        InlineCodeButton.IsEnabled = !preview;
+        CodeBlockButton.IsEnabled = !preview;
+        TableButton.IsEnabled = !preview;
+        if (!preview && PreviewToggleButton.IsFocused)
+        {
+            PromptBox.Focus();
+        }
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance",
+        "S2325:Methods and properties that don't access instance data should be static",
+        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnPromptKeyDown(object? sender, KeyEventArgs e) =>
+        QuestionFieldKeyboard.HandleKeyDown(sender, e);
+
+    private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
+        await _promptPaste.HandleAsync(sender, e);
+
+    private void OnInlineCodeClick(object? sender, RoutedEventArgs e) =>
+        TextBoxFormatting.ToggleInlineCode(PromptBox);
+
+    private void OnCodeBlockLanguageClick(object? sender, RoutedEventArgs e)
+    {
+        var language = (sender as MenuItem)?.Tag as string;
+        TextBoxFormatting.LastCodeLanguage = string.IsNullOrEmpty(language) ? null : language;
+        // The menu flyout returns focus to the button as it closes; edit after that settles.
+        Dispatcher.UIThread.Post(() => TextBoxFormatting.InsertCodeBlock(PromptBox, language));
+    }
+
+    private void OnTableButtonClick(object? sender, RoutedEventArgs e)
+    {
+        var text = PromptBox.Text ?? string.Empty;
+        var caret = Math.Clamp(Math.Min(PromptBox.SelectionStart, PromptBox.SelectionEnd), 0, text.Length);
+        var located = PromptTableCodec.TryFindTableAtCaret(text, caret);
+        _editingTableRange = located is null ? null : (located.StartOffset, located.EndOffset);
+        TableEditor.Load(located?.Table ?? PromptTableCodec.CreateDefault(), isEditingExisting: located is not null);
+        FlyoutBase.ShowAttachedFlyout(TableButton);
+        Dispatcher.UIThread.Post(TableEditor.FocusFirstCell, DispatcherPriority.Loaded);
+    }
+
+    private void OnTableSubmitted(object? sender, EditableMarkdownTable table)
+    {
+        var markdown = PromptTableCodec.Serialize(table);
+        var range = _editingTableRange;
+        HideTableFlyout();
+        TextBoxFormatting.Apply(PromptBox, (text, start, end) =>
+        {
+            if (range is { } existing)
+            {
+                return PromptFormatting.ReplaceRangeWithBlock(text, existing.Start, existing.End, markdown);
+            }
+
+            var insertAt = InsertionPointOutsideCodeFence(text ?? string.Empty, start, end);
+            return PromptFormatting.ReplaceRangeWithBlock(text, insertAt.Start, insertAt.End, markdown);
+        });
+    }
+
+    private void OnTableCancelled(object? sender, EventArgs e)
+    {
+        HideTableFlyout();
+        PromptBox.Focus();
+    }
+
+    private void HideTableFlyout()
+    {
+        _editingTableRange = null;
+        FlyoutBase.GetAttachedFlyout(TableButton)?.Hide();
+    }
+
+    /// <summary>
+    /// A table typed inside a code fence would render as code, so it goes after the closing fence
+    /// (or at the end of the prompt when the fence is unclosed).
+    /// </summary>
+    private static (int Start, int End) InsertionPointOutsideCodeFence(string text, int start, int end)
+    {
+        var caret = Math.Clamp(Math.Min(start, end), 0, text.Length);
+        if (!PromptPaste.IsInsideCodeFence(text, caret))
+        {
+            return (start, end);
+        }
+
+        var lines = PromptMarkdownSyntax.SplitLines(text);
+        var caretLine = lines.Count - 1;
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (caret <= lines[index].End)
+            {
+                caretLine = index;
+                break;
+            }
+        }
+
+        var openingIsCaretLine = PromptMarkdownSyntax.IsFenceLine(lines[caretLine].Text)
+            && lines.Take(caretLine).Count(line => PromptMarkdownSyntax.IsFenceLine(line.Text)) % 2 == 0;
+        for (var index = openingIsCaretLine ? caretLine + 1 : caretLine; index < lines.Count; index++)
+        {
+            if (PromptMarkdownSyntax.IsFenceLine(lines[index].Text))
+            {
+                return (lines[index].End, lines[index].End);
+            }
+        }
+
+        return (text.Length, text.Length);
+    }
+}

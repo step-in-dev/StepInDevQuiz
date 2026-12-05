@@ -1,0 +1,141 @@
+using StepInDev.Quiz.Desktop.Views;
+
+namespace StepInDev.Quiz.Desktop.Tests.Views;
+
+[TestFixture]
+public sealed class PromptFormattingTests
+{
+    [Test]
+    public void ToggleInlineCode_EmptySelection_InsertsPlaceholderAndSelectsIt()
+    {
+        var result = PromptFormatting.ToggleInlineCode("Выведите ", 9, 9);
+
+        Assert.That(result.Text, Is.EqualTo("Выведите `код`"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("код"));
+    }
+
+    [Test]
+    public void ToggleInlineCode_SingleLineSelection_WrapsAndKeepsInnerSelection()
+    {
+        var result = PromptFormatting.ToggleInlineCode("Что выведет print(x)?", 12, 20);
+
+        Assert.That(result.Text, Is.EqualTo("Что выведет `print(x)`?"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("print(x)"));
+    }
+
+    [Test]
+    public void ToggleInlineCode_TwiceOnInnerSelection_RoundTrips()
+    {
+        const string source = "Что выведет print(x)?";
+        var wrapped = PromptFormatting.ToggleInlineCode(source, 12, 20);
+
+        var unwrapped = PromptFormatting.ToggleInlineCode(wrapped.Text, wrapped.SelectionStart, wrapped.SelectionEnd);
+
+        Assert.That(unwrapped.Text, Is.EqualTo(source));
+        Assert.That(unwrapped.Text[unwrapped.SelectionStart..unwrapped.SelectionEnd], Is.EqualTo("print(x)"));
+    }
+
+    [Test]
+    public void ToggleInlineCode_SelectionIncludingBackticks_Unwraps()
+    {
+        var result = PromptFormatting.ToggleInlineCode("a `x + 1` b", 2, 9);
+
+        Assert.That(result.Text, Is.EqualTo("a x + 1 b"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("x + 1"));
+    }
+
+    [Test]
+    public void ToggleInlineCode_MultiLineSelection_PromotesToCodeBlock()
+    {
+        var result = PromptFormatting.ToggleInlineCode("a = 1\nb = 2", 0, 11);
+
+        Assert.That(result.Text, Is.EqualTo("```\na = 1\nb = 2\n```"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("a = 1\nb = 2"));
+    }
+
+    [Test]
+    public void ToggleInlineCode_ClampsOutOfRangeAndReversedSelection()
+    {
+        var result = PromptFormatting.ToggleInlineCode("abc", 99, 1);
+
+        Assert.That(result.Text, Is.EqualTo("a`bc`"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("bc"));
+    }
+
+    [TestCase("python", "```python\nкод\n```")]
+    [TestCase("Pascal", "```pascal\nкод\n```")]
+    [TestCase(null, "```\nкод\n```")]
+    [TestCase("  ", "```\nкод\n```")]
+    public void InsertCodeBlock_EmptyPrompt_UsesLanguageTagAndSelectsPlaceholder(string? language, string expected)
+    {
+        var result = PromptFormatting.InsertCodeBlock(string.Empty, 0, 0, language);
+
+        Assert.That(result.Text, Is.EqualTo(expected));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("код"));
+    }
+
+    [Test]
+    public void InsertCodeBlock_InsideProseLine_PutsFencesOnOwnLines()
+    {
+        var result = PromptFormatting.InsertCodeBlock("Дано:print(1)Что выведет?", 5, 13, "python");
+
+        Assert.That(result.Text, Is.EqualTo("Дано:\n```python\nprint(1)\n```\nЧто выведет?"));
+        Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("print(1)"));
+    }
+
+    [Test]
+    public void InsertCodeBlock_OnBlankLine_DoesNotAddExtraNewlines()
+    {
+        var result = PromptFormatting.InsertCodeBlock("Дано:\n\nЧто выведет?", 6, 6, null);
+
+        Assert.That(result.Text, Is.EqualTo("Дано:\n```\nкод\n```\nЧто выведет?"));
+    }
+
+    [Test]
+    public void InsertCodeBlock_SelectionWithOuterNewlines_StripsOneEachSide()
+    {
+        var result = PromptFormatting.InsertCodeBlock("x\nline\ny", 1, 7, null);
+
+        Assert.That(result.Text, Is.EqualTo("x\n```\nline\n```\ny"));
+    }
+
+    [Test]
+    public void InsertCodeBlock_CaretInsideExistingFence_LeavesTextUnchanged()
+    {
+        const string source = "```python\nprint(1)\n```";
+
+        var result = PromptFormatting.InsertCodeBlock(source, 12, 12, "python");
+
+        Assert.That(result.Text, Is.EqualTo(source));
+        Assert.That(result.SelectionStart, Is.EqualTo(12));
+    }
+
+    [Test]
+    public void ReplaceRangeWithBlock_EmptyPrompt_InsertsBlockAndPutsCaretAfterIt()
+    {
+        var result = PromptFormatting.ReplaceRangeWithBlock(string.Empty, 0, 0, "| A | B |");
+
+        Assert.That(result.Text, Is.EqualTo("| A | B |"));
+        Assert.That(result.SelectionStart, Is.EqualTo(result.Text.Length));
+    }
+
+    [Test]
+    public void ReplaceRangeWithBlock_MidLine_SeparatesFollowingProseWithBlankLine()
+    {
+        var result = PromptFormatting.ReplaceRangeWithBlock("Дано:Найдите | сумму", 5, 5, "| A | B |\n| --- | --- |\n| 1 | 2 |");
+
+        Assert.That(result.Text, Is.EqualTo("Дано:\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nНайдите | сумму"));
+    }
+
+    [Test]
+    public void ReplaceRangeWithBlock_ExistingTableRange_ReplacesInPlace()
+    {
+        const string source = "Дано:\n| A | B |\n| --- | --- |\n| 1 | 2 |\nНайдите сумму.";
+        var start = source.IndexOf("| A", StringComparison.Ordinal);
+        var end = source.IndexOf("\nНайдите", StringComparison.Ordinal);
+
+        var result = PromptFormatting.ReplaceRangeWithBlock(source, start, end, "| A | C |\n| --- | ---: |\n| 1 | 3 |");
+
+        Assert.That(result.Text, Is.EqualTo("Дано:\n| A | C |\n| --- | ---: |\n| 1 | 3 |\nНайдите сумму."));
+    }
+}

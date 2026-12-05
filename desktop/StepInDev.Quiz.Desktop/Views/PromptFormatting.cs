@@ -1,0 +1,122 @@
+namespace StepInDev.Quiz.Desktop.Views;
+
+internal readonly record struct TextEditResult(
+    string Text,
+    int SelectionStart,
+    int SelectionEnd);
+
+/// <summary>
+/// Pure Markdown edits behind the prompt toolbar and the Ctrl+E / Ctrl+Shift+E shortcuts.
+/// </summary>
+internal static class PromptFormatting
+{
+    public const string InlineCodePlaceholder = "код";
+    public const string CodeBlockPlaceholder = "код";
+
+    public static TextEditResult ToggleInlineCode(string? source, int selectionStart, int selectionEnd)
+    {
+        var text = source ?? string.Empty;
+        var (start, end) = Normalize(text, selectionStart, selectionEnd);
+        if (start == end)
+        {
+            var inserted = text.Insert(start, $"`{InlineCodePlaceholder}`");
+            return new TextEditResult(inserted, start + 1, start + 1 + InlineCodePlaceholder.Length);
+        }
+
+        var selected = text[start..end];
+        if (selected.Contains('\n') || selected.Contains('\r'))
+        {
+            return InsertCodeBlock(text, start, end, language: null);
+        }
+
+        if (selected.Length >= 3
+            && selected[0] == '`'
+            && selected[^1] == '`'
+            && !selected[1..^1].Contains('`'))
+        {
+            var inner = selected[1..^1];
+            return new TextEditResult(text.Remove(start, selected.Length).Insert(start, inner), start, start + inner.Length);
+        }
+
+        if (start > 0
+            && end < text.Length
+            && text[start - 1] == '`'
+            && text[end] == '`'
+            && !selected.Contains('`'))
+        {
+            var unwrapped = text.Remove(end, 1).Remove(start - 1, 1);
+            return new TextEditResult(unwrapped, start - 1, end - 1);
+        }
+
+        var wrapped = text.Insert(end, "`").Insert(start, "`");
+        return new TextEditResult(wrapped, start + 1, end + 1);
+    }
+
+    public static TextEditResult InsertCodeBlock(string? source, int selectionStart, int selectionEnd, string? language)
+    {
+        var text = source ?? string.Empty;
+        var (start, end) = Normalize(text, selectionStart, selectionEnd);
+        if (start == end && PromptPaste.IsInsideCodeFence(text, start))
+        {
+            return new TextEditResult(text, start, end);
+        }
+
+        var tag = string.IsNullOrWhiteSpace(language) ? string.Empty : language.Trim().ToLowerInvariant();
+        var body = start < end ? TrimOneOuterLineBreak(text[start..end]) : string.Empty;
+        if (body.Length == 0)
+        {
+            body = CodeBlockPlaceholder;
+        }
+
+        var prefix = start > 0 && !IsLineBreak(text[start - 1]) ? "\n" : string.Empty;
+        var suffix = end < text.Length && !IsLineBreak(text[end]) ? "\n" : string.Empty;
+        var opening = $"{prefix}```{tag}\n";
+        var block = $"{opening}{body}\n```{suffix}";
+        var bodyStart = start + opening.Length;
+        return new TextEditResult(text[..start] + block + text[end..], bodyStart, bodyStart + body.Length);
+    }
+
+    /// <summary>
+    /// Puts a block (table) on its own lines. Prose that followed on the same line is pushed
+    /// past a blank line so it is not read as another table row.
+    /// </summary>
+    public static TextEditResult ReplaceRangeWithBlock(string? source, int replaceStart, int replaceEnd, string blockMarkdown)
+    {
+        ArgumentNullException.ThrowIfNull(blockMarkdown);
+
+        var text = source ?? string.Empty;
+        var (start, end) = Normalize(text, replaceStart, replaceEnd);
+        var prefix = start > 0 && !IsLineBreak(text[start - 1]) ? "\n" : string.Empty;
+        var suffix = end < text.Length && !IsLineBreak(text[end]) ? "\n\n" : string.Empty;
+        var caret = start + prefix.Length + blockMarkdown.Length;
+        return new TextEditResult(text[..start] + prefix + blockMarkdown + suffix + text[end..], caret, caret);
+    }
+
+    private static (int Start, int End) Normalize(string text, int selectionStart, int selectionEnd)
+    {
+        var start = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, text.Length);
+        var end = Math.Clamp(Math.Max(selectionStart, selectionEnd), 0, text.Length);
+        return (start, end);
+    }
+
+    private static string TrimOneOuterLineBreak(string value)
+    {
+        if (value.StartsWith("\r\n", StringComparison.Ordinal))
+        {
+            value = value[2..];
+        }
+        else if (value.Length > 0 && IsLineBreak(value[0]))
+        {
+            value = value[1..];
+        }
+
+        if (value.EndsWith("\r\n", StringComparison.Ordinal))
+        {
+            return value[..^2];
+        }
+
+        return value.Length > 0 && IsLineBreak(value[^1]) ? value[..^1] : value;
+    }
+
+    private static bool IsLineBreak(char character) => character is '\n' or '\r';
+}

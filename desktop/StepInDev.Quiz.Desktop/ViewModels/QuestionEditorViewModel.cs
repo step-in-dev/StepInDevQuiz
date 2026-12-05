@@ -138,7 +138,7 @@ public partial class QuestionEditorViewModel : ViewModelBase
     public bool HasImage => !string.IsNullOrWhiteSpace(ImageId);
 
     public string ImageToolbarTooltip =>
-        HasImage ? "Заменить изображение" : "Добавить изображение";
+        HasImage ? "Заменить изображение (или Ctrl+V / перетащите файл)" : "Добавить изображение (или Ctrl+V / перетащите файл)";
 
     [ObservableProperty]
     public partial string Prompt { get; set; }
