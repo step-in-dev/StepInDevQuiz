@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              x:Class="StepInDev.Quiz.Desktop.Controls.OpenTextEditorControl"
              x:Name="Root"
              x:DataType="vm:QuestionEditorViewModel">
     <UserControl.Styles>
         <Style Selector="TextBox.multiline">
-            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, monospace" />
+            <Setter Property="FontFamily" Value="{x:Static controls:CodeFonts.Monospace}" />
             <Setter Property="MinHeight" Value="72" />
         </Style>
     </UserControl.Styles>
@@ -80,7 +81,7 @@
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
                  MinHeight="96"
-                 FontFamily="Consolas, Cascadia Mono, monospace"
+                 FontFamily="{x:Static controls:CodeFonts.Monospace}"
                  IsVisible="{Binding OpenText.IsMultiline}"
                  KeyDown="OnFieldKeyDown" />
 

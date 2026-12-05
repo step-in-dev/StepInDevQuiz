@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
         xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
         x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptAnswersWindow"
         x:DataType="vm:QuizAttemptAnswersViewModel"
@@ -22,7 +23,7 @@
             <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
         </Style>
         <Style Selector="TextBlock.mono">
-            <Setter Property="FontFamily" Value="Consolas, Cascadia Mono, monospace" />
+            <Setter Property="FontFamily" Value="{x:Static controls:CodeFonts.Monospace}" />
         </Style>
     </Window.Styles>
     <DockPanel Margin="16">

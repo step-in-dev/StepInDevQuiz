@@ -15,7 +15,6 @@ public partial class PromptPreviewControl : UserControl
 {
     internal const string EmptyPromptText = "Текст вопроса пока пуст";
 
-    private static readonly FontFamily MonospaceFont = new("Consolas, Cascadia Mono, monospace");
     private static readonly IBrush TextBrush = Brush.Parse("#1D2A3A");
     private static readonly IBrush CodeBackground = Brush.Parse("#F6F9F8");
     private static readonly IBrush CodeForeground = Brush.Parse("#0A3D38");
@@ -87,7 +86,7 @@ public partial class PromptPreviewControl : UserControl
 
             inlines.Add(new Run($"\u2009{run.Text}\u2009")
             {
-                FontFamily = MonospaceFont,
+                FontFamily = CodeFonts.Monospace,
                 Background = InlineCodeBackground,
                 Foreground = TextBrush,
                 FontSize = 13,
@@ -153,7 +152,7 @@ public partial class PromptPreviewControl : UserControl
     {
         var text = new TextBlock
         {
-            FontFamily = MonospaceFont,
+            FontFamily = CodeFonts.Monospace,
             FontSize = 13,
             LineHeight = 20,
             Foreground = CodeForeground,
