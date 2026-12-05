@@ -61,7 +61,7 @@ internal sealed class QuestionBucket
 
     public Dictionary<Guid, string> OrphanChoiceText { get; } = [];
 
-    public Dictionary<string, TextGroup> WrongTexts { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, TextGroup> WrongTexts { get; } = new(StringComparer.Ordinal);
 
     public Dictionary<Guid, MatchingTermStats> MatchingTerms { get; } = [];
 
@@ -142,9 +142,7 @@ internal sealed class QuestionBucket
             case QuestionType.OpenText:
                 if (!isCorrect && hasAnswer)
                 {
-                    AddWrongText(
-                        WrongTexts,
-                        OpenTextMatcher.NormalizeForGrouping(answer!.Text, snapshotQuestion.OpenTextRule));
+                    AddOpenTextWrong(snapshotQuestion, answer!.Text);
                 }
 
                 break;
@@ -284,21 +282,45 @@ internal sealed class QuestionBucket
         }
     }
 
+    private void AddOpenTextWrong(QuizSnapshotQuestion snapshotQuestion, string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+        {
+            return;
+        }
+
+        var display = snapshotQuestion.OpenTextRule?.Mode == OpenTextMode.ProgramOutput
+            ? raw
+            : raw.Trim();
+        var key = OpenTextMatcher.GroupingKey(raw, snapshotQuestion.OpenTextRule);
+        if (display.Length == 0 || key.Length == 0)
+        {
+            return;
+        }
+
+        AddWrongText(WrongTexts, key, display);
+    }
+
     private static void AddWrongText(Dictionary<string, TextGroup> groups, string? text)
     {
         var trimmed = text?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
+        AddWrongText(groups, trimmed, trimmed);
+    }
+
+    private static void AddWrongText(Dictionary<string, TextGroup> groups, string? key, string? display)
+    {
+        if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(display))
         {
             return;
         }
 
-        if (!groups.TryGetValue(trimmed, out var group))
+        if (!groups.TryGetValue(key, out var group))
         {
-            groups[trimmed] = new TextGroup(trimmed);
+            groups[key] = new TextGroup(display);
             return;
         }
 
-        group.Add(trimmed);
+        group.Add(display);
     }
 }
 

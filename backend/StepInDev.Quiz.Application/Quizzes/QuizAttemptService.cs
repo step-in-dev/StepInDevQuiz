@@ -122,14 +122,17 @@ public sealed class QuizAttemptService : IQuizAttemptService
         attempt.ApplyRegrade(updated.Correct, updated.Total, QuizAttemptGradeJson.Serialize(updated));
         await _attempts.SaveChanges(cancellationToken);
 
-        var snapshotQuestion = snapshot.Questions.FirstOrDefault(item => item.Id == questionId);
-        var others = await _attempts.ListSubmittedDetailsByQuizId(attempt.QuizId, cancellationToken);
-        var matchingWrong = QuizAttemptGradeJson.CountOtherMatchingWrong(
-            others,
-            attempt.Id,
-            questionId,
-            QuizAttemptGradeJson.SubmittedText(submission, questionId),
-            snapshotQuestion?.OpenTextRule);
+        var snapshotQuestion = snapshot.Questions.LastOrDefault(item => item.Id == questionId);
+        var updatedQuestion = updated.Questions.LastOrDefault(item => item.QuestionId == questionId);
+        var totalPoints = updatedQuestion?.TotalPoints ?? snapshotQuestion?.Points ?? 0;
+        var matchingWrong = earnedPoints is int pts && pts > 0 && pts == totalPoints
+            ? QuizAttemptGradeJson.CountOtherMatchingWrong(
+                await _attempts.ListSubmittedDetailsByQuizId(attempt.QuizId, cancellationToken),
+                attempt.Id,
+                questionId,
+                QuizAttemptGradeJson.SubmittedText(submission, questionId),
+                snapshotQuestion?.OpenTextRule)
+            : 0;
         return new QuizAttemptRegradeResult(updated.Correct, updated.Total, matchingWrong);
     }
 

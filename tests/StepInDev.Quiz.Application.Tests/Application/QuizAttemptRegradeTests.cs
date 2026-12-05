@@ -121,6 +121,159 @@ public sealed class QuizAttemptRegradeTests
 
         var result = await host.AttemptService.OverrideQuestionGrade(first.AttemptId, questionId, 1);
         Assert.That(result.OtherMatchingWrongCount, Is.EqualTo(1));
+
+        var reverted = await host.AttemptService.OverrideQuestionGrade(first.AttemptId, questionId, null);
+        Assert.That(reverted.OtherMatchingWrongCount, Is.EqualTo(0));
+
+        var zero = await host.AttemptService.OverrideQuestionGrade(first.AttemptId, questionId, 0);
+        Assert.That(zero.OtherMatchingWrongCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Override_OnLegacyGrade_PreservesOtherQuestionPoints()
+    {
+        var host = new QuizTestHarness();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var quizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [
+                new QuestionContent(firstId, "Capital?", QuestionType.OpenText, "Paris", [], 2),
+                new QuestionContent(secondId, "Color?", QuestionType.OpenText, "Blue", [], 3)
+            ]));
+        var content = await host.QuizService.GetById(quizId);
+        var created = await host.AttemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        await host.Taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [
+                    new SubmittedAnswer(firstId, null, "Paris"),
+                    new SubmittedAnswer(secondId, null, "Red")
+                ],
+                created.AttemptId));
+
+        var stored = await host.Attempts.GetById(created.AttemptId);
+        Assert.That(stored, Is.Not.Null);
+        var (_, grade, _) = QuizAttemptGradeJson.Parse(stored!);
+        var legacy = new QuizGrade(
+            grade.Correct,
+            grade.Total,
+            grade.Questions.Select(item => new QuestionGrade(item.QuestionId, item.IsCorrect)).ToList());
+        stored!.ApplyRegrade(grade.Correct, grade.Total, QuizAttemptGradeJson.Serialize(legacy));
+
+        var awarded = await host.AttemptService.OverrideQuestionGrade(created.AttemptId, secondId, 3);
+        Assert.That(awarded.Correct, Is.EqualTo(5));
+        Assert.That(awarded.Total, Is.EqualTo(5));
+    }
+
+    [Test]
+    public async Task Override_RevertOnLegacyCorrect_RestoresSnapshotPoints()
+    {
+        var host = new QuizTestHarness();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var quizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [
+                new QuestionContent(firstId, "Capital?", QuestionType.OpenText, "Paris", [], 2),
+                new QuestionContent(secondId, "Color?", QuestionType.OpenText, "Blue", [], 3)
+            ]));
+        var content = await host.QuizService.GetById(quizId);
+        var created = await host.AttemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        await host.Taking.Grade(
+            content.Code,
+            new QuizSubmission(
+                [
+                    new SubmittedAnswer(firstId, null, "Paris"),
+                    new SubmittedAnswer(secondId, null, "Red")
+                ],
+                created.AttemptId));
+
+        var stored = await host.Attempts.GetById(created.AttemptId);
+        Assert.That(stored, Is.Not.Null);
+        var (_, grade, _) = QuizAttemptGradeJson.Parse(stored!);
+        var legacy = new QuizGrade(
+            grade.Correct,
+            grade.Total,
+            grade.Questions.Select(item => new QuestionGrade(item.QuestionId, item.IsCorrect)).ToList());
+        stored!.ApplyRegrade(grade.Correct, grade.Total, QuizAttemptGradeJson.Serialize(legacy));
+
+        var rejected = await host.AttemptService.OverrideQuestionGrade(created.AttemptId, firstId, 0);
+        Assert.That(rejected.Correct, Is.EqualTo(0));
+        Assert.That(rejected.Total, Is.EqualTo(5));
+
+        var reverted = await host.AttemptService.OverrideQuestionGrade(created.AttemptId, firstId, null);
+        Assert.That(reverted.Correct, Is.EqualTo(2));
+        Assert.That(reverted.Total, Is.EqualTo(5));
+        var after = JsonSerializer.Deserialize(
+            (await host.AttemptService.GetDetail(created.AttemptId)).GradeJson!,
+            QuizSnapshotJsonContext.Default.QuizGrade)!;
+        Assert.That(after.Questions.Single(item => item.QuestionId == firstId).IsCorrect, Is.True);
+        Assert.That(after.Questions.Single(item => item.QuestionId == firstId).EarnedPoints, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task AcceptOpenTextAnswer_RejectsNonNumericAndSkipsMalformedGrade()
+    {
+        var host = new QuizTestHarness();
+        var questionId = Guid.NewGuid();
+        var quizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [
+                new QuestionContent(
+                    questionId,
+                    "Value?",
+                    QuestionType.OpenText,
+                    "42",
+                    [],
+                    OpenTextRule: new OpenTextRule(OpenTextMode.Numeric))
+            ]));
+        var content = await host.QuizService.GetById(quizId);
+        var first = await host.AttemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Ann"));
+        await host.Taking.Grade(
+            content.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, null, "43")], first.AttemptId));
+        var second = await host.AttemptService.CreateAttempt(content.Code, new CreateAttemptRequest("Bob"));
+        await host.Taking.Grade(
+            content.Code,
+            new QuizSubmission([new SubmittedAnswer(questionId, null, "43")], second.AttemptId));
+        var broken = await host.Attempts.GetById(second.AttemptId);
+        broken!.ApplyRegrade(0, 1, "{not-json");
+
+        var rejected = await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "42 см");
+        Assert.That(rejected.AddedToQuiz, Is.False);
+        Assert.That(rejected.RegradedAttemptsCount, Is.EqualTo(0));
+
+        var accepted = await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "43");
+        Assert.That(accepted.AddedToQuiz, Is.True);
+        Assert.That(accepted.RegradedAttemptsCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SubmittedText_KeepsLastDuplicate()
+    {
+        var questionId = Guid.NewGuid();
+        var submission = new QuizSubmission(
+        [
+            new SubmittedAnswer(questionId, null, "first"),
+            new SubmittedAnswer(questionId, null, "last")
+        ]);
+        Assert.That(QuizAttemptGradeJson.SubmittedText(submission, questionId), Is.EqualTo("last"));
     }
 
     private static async Task<(Guid QuizId, Guid QuestionId, Guid AttemptId)> SeedSubmittedOpenText(

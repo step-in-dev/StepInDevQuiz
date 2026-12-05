@@ -17,20 +17,27 @@ internal static class QuizAttemptGradeJson
             throw new QuizAttemptInvalidException("У попытки нет сохранённых ответов.");
         }
 
-        var submission = JsonSerializer.Deserialize(
-                attempt.AnswersJson,
-                QuizSnapshotJsonContext.Default.QuizSubmission)
-            ?? throw new QuizAttemptInvalidException("Не удалось прочитать ответы попытки.");
-        var grade = JsonSerializer.Deserialize(
-                attempt.GradeJson,
-                QuizSnapshotJsonContext.Default.QuizGrade)
-            ?? throw new QuizAttemptInvalidException("Не удалось прочитать оценку попытки.");
-        var snapshot = JsonSerializer.Deserialize(
-                attempt.QuizSnapshotJson,
-                QuizSnapshotJsonContext.Default.QuizSnapshot)
-            ?.WithNormalizedQuestionPoints()
-            ?? throw new QuizAttemptInvalidException("Не удалось прочитать снимок теста.");
-        return (submission, grade, snapshot);
+        try
+        {
+            var submission = JsonSerializer.Deserialize(
+                    attempt.AnswersJson,
+                    QuizSnapshotJsonContext.Default.QuizSubmission)
+                ?? throw new QuizAttemptInvalidException("Не удалось прочитать ответы попытки.");
+            var grade = JsonSerializer.Deserialize(
+                    attempt.GradeJson,
+                    QuizSnapshotJsonContext.Default.QuizGrade)
+                ?? throw new QuizAttemptInvalidException("Не удалось прочитать оценку попытки.");
+            var snapshot = JsonSerializer.Deserialize(
+                    attempt.QuizSnapshotJson,
+                    QuizSnapshotJsonContext.Default.QuizSnapshot)
+                ?.WithNormalizedQuestionPoints()
+                ?? throw new QuizAttemptInvalidException("Не удалось прочитать снимок теста.");
+            return (submission, grade, snapshot);
+        }
+        catch (JsonException)
+        {
+            throw new QuizAttemptInvalidException("Не удалось прочитать ответы попытки.");
+        }
     }
 
     public static string Serialize(QuizGrade grade) =>
@@ -38,15 +45,16 @@ internal static class QuizAttemptGradeJson
 
     public static string? SubmittedText(QuizSubmission submission, Guid questionId)
     {
+        string? text = null;
         foreach (var answer in submission.Answers)
         {
             if (answer.QuestionId == questionId)
             {
-                return answer.Text;
+                text = answer.Text;
             }
         }
 
-        return null;
+        return text;
     }
 
     public static int CountOtherMatchingWrong(
@@ -61,7 +69,7 @@ internal static class QuizAttemptGradeJson
             return 0;
         }
 
-        var key = OpenTextMatcher.NormalizeForGrouping(rawText, rule);
+        var key = OpenTextMatcher.GroupingKey(rawText, rule);
         var count = 0;
         foreach (var row in rows)
         {
@@ -96,14 +104,14 @@ internal static class QuizAttemptGradeJson
             var text = SubmittedText(submission, questionId);
             if (string.IsNullOrWhiteSpace(text)
                 || !string.Equals(
-                    OpenTextMatcher.NormalizeForGrouping(text, rule),
+                    OpenTextMatcher.GroupingKey(text, rule),
                     key,
-                    GroupingComparison(rule)))
+                    StringComparison.Ordinal))
             {
                 continue;
             }
 
-            var questionGrade = grade.Questions.FirstOrDefault(item => item.QuestionId == questionId);
+            var questionGrade = grade.Questions.LastOrDefault(item => item.QuestionId == questionId);
             var totalPoints = questionGrade?.TotalPoints ?? 0;
             var earned = questionGrade?.EarnedPoints ?? 0;
             if (questionGrade is not { IsCorrect: true } || earned < totalPoints)
@@ -113,16 +121,5 @@ internal static class QuizAttemptGradeJson
         }
 
         return count;
-    }
-
-    private static StringComparison GroupingComparison(OpenTextRule? rule)
-    {
-        var mode = rule?.Mode ?? OpenTextMode.Text;
-        if (mode == OpenTextMode.ProgramOutput || (mode == OpenTextMode.Text && rule?.CaseSensitive == true))
-        {
-            return StringComparison.Ordinal;
-        }
-
-        return StringComparison.OrdinalIgnoreCase;
     }
 }

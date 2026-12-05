@@ -64,13 +64,12 @@ public sealed class Question
             return false;
         }
 
-        var trimmed = (answer ?? string.Empty).Trim();
-        if (trimmed.Length == 0)
+        if (!OpenTextMatcher.TryPrepareAcceptedAnswer(answer, OpenTextRule, out var canonical))
         {
             return false;
         }
 
-        if (OpenTextMatcher.IsSingleKeyMatch(trimmed, AcceptedAnswer, OpenTextRule))
+        if (OpenTextMatcher.IsSingleKeyMatch(canonical, AcceptedAnswer, OpenTextRule))
         {
             return false;
         }
@@ -83,14 +82,14 @@ public sealed class Question
                 return false;
             }
 
-            if (extras.Any(extra => OpenTextMatcher.IsSingleKeyMatch(trimmed, extra, OpenTextRule)))
+            if (extras.Any(extra => OpenTextMatcher.IsSingleKeyMatch(canonical, extra, OpenTextRule)))
             {
                 return false;
             }
         }
 
         var next = extras is null ? new List<string>() : extras.ToList();
-        next.Add(trimmed);
+        next.Add(canonical);
         var current = OpenTextRule ?? new OpenTextRule();
         OpenTextRule = current with { AdditionalAcceptedAnswers = next };
         return true;

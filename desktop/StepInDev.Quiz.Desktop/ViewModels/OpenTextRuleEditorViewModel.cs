@@ -109,7 +109,7 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
     {
         var extras = AdditionalAnswers.Select(item => item.Text ?? string.Empty).ToList();
         decimal? tolerance = null;
-        if (OpenTextMatcher.TryParseNumber(NumericToleranceText, out var parsed))
+        if (OpenTextMatcher.TryParseNumber(NumericToleranceText, out var parsed) && parsed >= 0m)
         {
             tolerance = parsed;
         }
@@ -124,19 +124,18 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
 
     public bool TryAddAcceptedAnswer(string answer)
     {
-        var trimmed = (answer ?? string.Empty).Trim();
-        if (trimmed.Length == 0)
-        {
-            return false;
-        }
-
         var rule = ToRule();
-        if (OpenTextMatcher.IsSingleKeyMatch(trimmed, PrimaryAnswer, rule))
+        if (!OpenTextMatcher.TryPrepareAcceptedAnswer(answer, rule, out var canonical))
         {
             return false;
         }
 
-        if (AdditionalAnswers.Any(extra => OpenTextMatcher.IsSingleKeyMatch(trimmed, extra.Text, rule)))
+        if (OpenTextMatcher.IsSingleKeyMatch(canonical, PrimaryAnswer, rule))
+        {
+            return false;
+        }
+
+        if (AdditionalAnswers.Any(extra => OpenTextMatcher.IsSingleKeyMatch(canonical, extra.Text, rule)))
         {
             return false;
         }
@@ -149,7 +148,7 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
         _suppress = true;
         try
         {
-            AdditionalAnswers.Add(new OpenTextAcceptedAnswerItemViewModel(this, trimmed));
+            AdditionalAnswers.Add(new OpenTextAcceptedAnswerItemViewModel(this, canonical));
         }
         finally
         {
@@ -236,15 +235,30 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
             return string.Empty;
         }
 
-        if (!OpenTextMatcher.TryParseNumber(PrimaryAnswer, out var expected)
-            || !OpenTextMatcher.TryParseNumber(NumericToleranceText, out var tolerance)
-            || tolerance < 0m)
+        if (string.IsNullOrWhiteSpace(NumericToleranceText))
         {
             return string.Empty;
         }
 
-        var from = (expected - tolerance).ToString(Russian);
-        var to = (expected + tolerance).ToString(Russian);
-        return $"Зачтутся значения от {from} до {to} (точка и запятая равнозначны)";
+        if (!OpenTextMatcher.TryParseNumber(NumericToleranceText, out var tolerance) || tolerance < 0m)
+        {
+            return "Укажите неотрицательное число — точка и запятая равнозначны.";
+        }
+
+        if (!OpenTextMatcher.TryParseNumber(PrimaryAnswer, out var expected))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var from = (expected - tolerance).ToString(Russian);
+            var to = (expected + tolerance).ToString(Russian);
+            return $"Зачтутся значения от {from} до {to} (точка и запятая равнозначны)";
+        }
+        catch (OverflowException)
+        {
+            return string.Empty;
+        }
     }
 }

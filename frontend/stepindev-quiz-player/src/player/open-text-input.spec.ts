@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { answerTextMaxLength } from '../attempt-limits';
-import { parseTestDocument } from '../document';
+import { parseTestDocument, type Question } from '../document';
 import { clearPlayerDom, mountEmbedded, waitFor } from '../test/player-harness';
 import { answersStorageKey } from './order';
 import { definePlayerElement } from './player-element';
+import { createOpenTextInput } from './question-cards';
 
 definePlayerElement();
 
@@ -85,5 +86,20 @@ describe('open-text input kinds', () => {
     textarea.value = '1\n2\n3';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
     expect(textarea.value).toContain('\n');
+  });
+
+  it('omits the multiline hint when showHint is false', () => {
+    const question: Question = {
+      id: 'q1',
+      prompt: 'Answer',
+      type: 'open-text',
+      choices: [],
+      terms: [],
+      openTextInput: 'multiline',
+    };
+    const field = createOpenTextInput(document, question, '', { showHint: false });
+    expect(field.querySelector('.open-text-multiline-hint')).toBeNull();
+    const withHint = createOpenTextInput(document, question, '');
+    expect(withHint.querySelector('.open-text-multiline-hint')?.textContent).toContain('построчно');
   });
 });

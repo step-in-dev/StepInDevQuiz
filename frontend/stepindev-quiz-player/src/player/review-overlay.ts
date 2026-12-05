@@ -87,7 +87,7 @@ function paintOpenTextOverlay(
   question: Question,
   overlay: Extract<ReviewOverlay, { variant: 'text' }>,
 ): void {
-  const field = createOpenTextInput(ownerDocument, question, overlay.text);
+  const field = createOpenTextInput(ownerDocument, question, overlay.text, { showHint: false });
   const input = openTextControl(field);
   if (input) {
     input.readOnly = true;

@@ -4,6 +4,12 @@
              x:Class="StepInDev.Quiz.Desktop.Controls.OpenTextEditorControl"
              x:Name="Root"
              x:DataType="vm:QuestionEditorViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBox.multiline">
+            <Setter Property="FontFamily" Value="ui-monospace, Cascadia Mono, Consolas, monospace" />
+            <Setter Property="MinHeight" Value="72" />
+        </Style>
+    </UserControl.Styles>
     <StackPanel Spacing="8">
         <DockPanel>
             <StackPanel DockPanel.Dock="Right"
@@ -74,6 +80,7 @@
                                  BorderBrush="{StaticResource AppBorderBrush}"
                                  PlaceholderText="Дополнительный ответ"
                                  AcceptsReturn="{Binding IsMultiline}"
+                                 Classes.multiline="{Binding IsMultiline}"
                                  TextWrapping="Wrap"
                                  KeyDown="OnFieldKeyDown" />
                         <Button Grid.Column="1"

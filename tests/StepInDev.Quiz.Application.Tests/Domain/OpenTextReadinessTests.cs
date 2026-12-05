@@ -113,4 +113,29 @@ public sealed class OpenTextReadinessTests
         var issues = QuizReadiness.Evaluate([question]);
         Assert.That(issues.Select(issue => issue.Message), Does.Contain("У вопроса 1 верный ответ должен быть числом."));
     }
+
+    [Test]
+    public void TryAddAcceptedAnswer_RejectsNonNumericAndKeepsProgramIndent()
+    {
+        var numeric = Question.Create(
+            Guid.NewGuid(),
+            "Value",
+            QuestionType.OpenText,
+            "42",
+            [],
+            openTextRule: new OpenTextRule(OpenTextMode.Numeric));
+        Assert.That(numeric.TryAddAcceptedAnswer("42 см"), Is.False);
+        Assert.That(numeric.TryAddAcceptedAnswer("43"), Is.True);
+        Assert.That(numeric.OpenTextRule!.AdditionalAcceptedAnswers, Does.Contain("43"));
+
+        var program = Question.Create(
+            Guid.NewGuid(),
+            "Output",
+            QuestionType.OpenText,
+            "hello",
+            [],
+            openTextRule: new OpenTextRule(OpenTextMode.ProgramOutput));
+        Assert.That(program.TryAddAcceptedAnswer("  indented"), Is.True);
+        Assert.That(program.OpenTextRule!.AdditionalAcceptedAnswers, Does.Contain("  indented"));
+    }
 }

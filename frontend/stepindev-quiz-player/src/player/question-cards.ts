@@ -56,6 +56,7 @@ export function createOpenTextInput(
   ownerDocument: globalThis.Document,
   question: Question,
   value: string,
+  options?: { showHint?: boolean },
 ): HTMLInputElement | HTMLTextAreaElement | HTMLDivElement {
   if (question.openTextInput === 'multiline') {
     const wrap = ownerDocument.createElement('div');
@@ -68,10 +69,13 @@ export function createOpenTextInput(
     input.autocomplete = 'off';
     input.className = 'open-text-multiline';
     input.value = value;
-    const hint = ownerDocument.createElement('p');
-    hint.className = 'open-text-multiline-hint';
-    hint.textContent = 'Если вывод в несколько строк — пишите построчно';
-    wrap.append(input, hint);
+    wrap.append(input);
+    if (options?.showHint !== false) {
+      const hint = ownerDocument.createElement('p');
+      hint.className = 'open-text-multiline-hint';
+      hint.textContent = 'Если вывод в несколько строк — пишите построчно';
+      wrap.append(hint);
+    }
     return wrap;
   }
 

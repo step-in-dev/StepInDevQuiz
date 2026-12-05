@@ -14,14 +14,14 @@ internal static class QuizAttemptRegrader
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var questions = current.Questions.ToList();
-        var index = questions.FindIndex(item => item.QuestionId == questionId);
+        var index = questions.FindLastIndex(item => item.QuestionId == questionId);
         if (index < 0)
         {
             throw new QuizAttemptInvalidException("Вопрос не найден в попытке.");
         }
 
         var existing = questions[index];
-        var snapshotQuestion = snapshot.Questions.FirstOrDefault(item => item.Id == questionId);
+        var snapshotQuestion = snapshot.Questions.LastOrDefault(item => item.Id == questionId);
         var totalPoints = existing.TotalPoints is int stored && stored > 0
             ? stored
             : snapshotQuestion?.Points ?? QuizLimits.DefaultQuestionPoints;
@@ -48,7 +48,9 @@ internal static class QuizAttemptRegrader
         }
         else
         {
-            var auto = existing.AutoEarnedPoints ?? existing.EarnedPoints ?? 0;
+            var auto = existing.AutoEarnedPoints
+                ?? existing.EarnedPoints
+                ?? (existing.IsCorrect ? totalPoints : 0);
             updated = existing with
             {
                 EarnedPoints = auto,
@@ -60,7 +62,7 @@ internal static class QuizAttemptRegrader
         }
 
         questions[index] = updated;
-        return Rebuild(questions);
+        return Rebuild(questions, snapshot);
     }
 
     public static QuizGrade? RegradeOpenTextQuestion(
@@ -75,18 +77,18 @@ internal static class QuizAttemptRegrader
         ArgumentNullException.ThrowIfNull(updatedQuestion);
 
         var questions = current.Questions.ToList();
-        var index = questions.FindIndex(item => item.QuestionId == updatedQuestion.Id);
+        var index = questions.FindLastIndex(item => item.QuestionId == updatedQuestion.Id);
         if (index < 0)
         {
             return null;
         }
 
         var existing = questions[index];
-        var snapshotQuestion = snapshot.Questions.FirstOrDefault(item => item.Id == updatedQuestion.Id);
+        var snapshotQuestion = snapshot.Questions.LastOrDefault(item => item.Id == updatedQuestion.Id);
         var totalPoints = existing.TotalPoints is int stored && stored > 0
             ? stored
             : snapshotQuestion?.Points ?? updatedQuestion.Points;
-        var answer = submission.Answers.FirstOrDefault(item => item.QuestionId == updatedQuestion.Id);
+        var answer = submission.Answers.LastOrDefault(item => item.QuestionId == updatedQuestion.Id);
         var matches = OpenTextMatcher.IsMatch(answer?.Text, updatedQuestion.AcceptedAnswer, updatedQuestion.OpenTextRule);
         var autoEarned = matches ? totalPoints : 0;
 
@@ -127,7 +129,7 @@ internal static class QuizAttemptRegrader
         }
 
         questions[index] = updated;
-        return Rebuild(questions);
+        return Rebuild(questions, snapshot);
     }
 
     private static bool GradeEquals(QuestionGrade left, QuestionGrade right) =>
@@ -137,14 +139,23 @@ internal static class QuizAttemptRegrader
         && left.IsManualOverride == right.IsManualOverride
         && left.AutoEarnedPoints == right.AutoEarnedPoints;
 
-    private static QuizGrade Rebuild(IReadOnlyList<QuestionGrade> questions)
+    private static QuizGrade Rebuild(IReadOnlyList<QuestionGrade> questions, QuizSnapshot snapshot)
     {
+        var snapshotPoints = new Dictionary<Guid, int>();
+        foreach (var question in snapshot.Questions)
+        {
+            snapshotPoints[question.Id] = question.Points;
+        }
+
         var earned = 0;
         var total = 0;
         foreach (var item in questions)
         {
-            earned += item.EarnedPoints ?? 0;
-            total += item.TotalPoints ?? 0;
+            var itemTotal = item.TotalPoints is int stored && stored > 0
+                ? stored
+                : snapshotPoints.GetValueOrDefault(item.QuestionId, QuizLimits.DefaultQuestionPoints);
+            earned += item.EarnedPoints ?? (item.IsCorrect ? itemTotal : 0);
+            total += itemTotal;
         }
 
         return new QuizGrade(earned, total, questions);

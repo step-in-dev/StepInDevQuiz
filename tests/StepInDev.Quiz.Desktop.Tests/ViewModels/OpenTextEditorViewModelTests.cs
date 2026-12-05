@@ -80,4 +80,33 @@ public sealed class OpenTextEditorViewModelTests
         Assert.That(host.Editor.IsDirty, Is.False);
         Assert.That(question.OpenText.AdditionalAnswers.Select(item => item.Text), Does.Contain("Paris"));
     }
+
+    [Test]
+    public void TryAddAcceptedAnswer_RejectsNonNumericAndIgnoresInvalidTolerance()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.OpenTextQuiz());
+        var question = host.Editor.Questions[0];
+        question.AcceptedAnswer = "42";
+        question.OpenText.Mode = OpenTextMode.Numeric;
+
+        Assert.That(question.OpenText.TryAddAcceptedAnswer("42 см"), Is.False);
+        Assert.That(question.OpenText.TryAddAcceptedAnswer("43"), Is.True);
+
+        question.OpenText.NumericToleranceText = "-0,1";
+        Assert.That(question.OpenText.ToRule()!.NumericTolerance, Is.Null);
+        Assert.That(question.OpenText.ToleranceHintText, Does.Contain("неотрицательное"));
+
+        question.OpenText.NumericToleranceText = "abc";
+        Assert.That(question.OpenText.ToRule()!.NumericTolerance, Is.Null);
+    }
+
+    [Test]
+    public void TryAddAcceptedAnswer_KeepsProgramOutputIndent()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.OpenTextQuiz());
+        var question = host.Editor.Questions[0];
+        question.OpenText.Mode = OpenTextMode.ProgramOutput;
+        Assert.That(question.OpenText.TryAddAcceptedAnswer("  indented"), Is.True);
+        Assert.That(question.OpenText.AdditionalAnswers[0].Text, Is.EqualTo("  indented"));
+    }
 }

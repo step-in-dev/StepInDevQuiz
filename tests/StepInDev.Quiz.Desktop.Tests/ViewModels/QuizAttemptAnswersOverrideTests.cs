@@ -121,12 +121,129 @@ public sealed class QuizAttemptAnswersOverrideTests
         Assert.That(awarded, Is.EqualTo(2));
     }
 
+    [Test]
+    public async Task CorrectAnswer_HidesAcceptAndQuietPromote()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            1,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(Detail(attemptId, questionId, "Paris", isCorrect: true)),
+            actions: UnusedActions());
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.Items[0].ShowAccept, Is.False);
+        Assert.That(vm.Items[0].ShowQuietPromoteLink, Is.False);
+        Assert.That(vm.Items[0].ShowPromoteBanner, Is.False);
+    }
+
+    [Test]
+    public async Task NumericGarbage_HidesPromote()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            0,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(
+                Detail(
+                    attemptId,
+                    questionId,
+                    "42 см",
+                    isCorrect: false,
+                    rule: new OpenTextRule(OpenTextMode.Numeric))),
+            actions: UnusedActions());
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.Items[0].ShowAccept, Is.True);
+        Assert.That(vm.Items[0].ShowQuietPromoteLink, Is.False);
+    }
+
+    [Test]
+    public async Task Promote_DismissesBannerAfterReload()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var detail = Detail(attemptId, questionId, "Lyon", isCorrect: false);
+        var actions = new AttemptAnswerActions(
+            Guid.NewGuid(),
+            (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(1, 1, 2)),
+            (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(true, null, 1)),
+            null,
+            null);
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            0,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(detail),
+            actions: actions);
+        await vm.LoadSnapshotAsync();
+        await vm.Items[0].AcceptCommand.ExecuteAsync(null);
+        Assert.That(vm.Items[0].ShowPromoteBanner, Is.True);
+
+        await vm.Items[0].PromoteToQuizKeyCommand.ExecuteAsync(null);
+        Assert.That(vm.Items[0].ShowPromoteBanner, Is.False);
+        Assert.That(vm.Items[0].ShowQuietPromoteLink, Is.True);
+    }
+
+    [Test]
+    public async Task Revert_DoesNotShowPromoteBanner()
+    {
+        var questionId = Guid.NewGuid();
+        var attemptId = Guid.NewGuid();
+        var detail = Detail(attemptId, questionId, "Lyon", isCorrect: false);
+        var actions = new AttemptAnswerActions(
+            Guid.NewGuid(),
+            (_, _, points, _) => Task.FromResult(
+                new QuizAttemptRegradeResult(points ?? 0, 1, points == 1 ? 2 : 0)),
+            (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(false, null, 0)),
+            null,
+            null);
+        var vm = new QuizAttemptAnswersViewModel(
+            attemptId,
+            "Ann",
+            QuizAttemptStatus.Submitted,
+            0,
+            1,
+            DateTimeOffset.UtcNow,
+            (_, _) => Task.FromResult(detail),
+            actions: actions);
+        await vm.LoadSnapshotAsync();
+        await vm.Items[0].AcceptCommand.ExecuteAsync(null);
+        Assert.That(vm.Items[0].ShowPromoteBanner, Is.True);
+
+        await vm.Items[0].RevertCommand.ExecuteAsync(null);
+        Assert.That(vm.Items[0].ShowPromoteBanner, Is.False);
+    }
+
+    private static AttemptAnswerActions UnusedActions() =>
+        new(
+            Guid.NewGuid(),
+            (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(0, 1, 0)),
+            (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(false, null, 0)),
+            null,
+            null);
+
     private static QuizAttemptDetail Detail(
         Guid attemptId,
         Guid questionId,
         string answerText,
         bool isCorrect,
-        int points = 1)
+        int points = 1,
+        OpenTextRule? rule = null,
+        bool isManualOverride = false)
     {
         var snapshot = new QuizSnapshot(
             Guid.NewGuid(),
@@ -139,13 +256,21 @@ public sealed class QuizAttemptAnswersOverrideTests
                     QuestionType.OpenText,
                     "Paris",
                     [],
-                    points)
+                    points,
+                    rule)
             ]);
         var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, answerText)]);
         var grade = new QuizGrade(
             isCorrect ? points : 0,
             points,
-            [new QuestionGrade(questionId, isCorrect, isCorrect ? points : 0, points)]);
+            [
+                new QuestionGrade(
+                    questionId,
+                    isCorrect,
+                    isCorrect ? points : 0,
+                    points,
+                    isManualOverride ? true : null)
+            ]);
         return new QuizAttemptDetail(
             attemptId,
             JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),

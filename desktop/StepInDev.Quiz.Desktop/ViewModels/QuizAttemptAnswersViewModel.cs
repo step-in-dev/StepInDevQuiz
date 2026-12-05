@@ -295,9 +295,16 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     internal async Task ReloadAfterTeacherActionAsync(Guid? promoteQuestionId = null, int? matchingWrong = null)
     {
-        if (promoteQuestionId is Guid id && matchingWrong is int count)
+        if (promoteQuestionId is Guid id)
         {
-            _promoteCounts[id] = count;
+            if (matchingWrong is int count && count > 0)
+            {
+                _promoteCounts[id] = count;
+            }
+            else
+            {
+                _promoteCounts.Remove(id);
+            }
         }
 
         lock (_revisionGate)

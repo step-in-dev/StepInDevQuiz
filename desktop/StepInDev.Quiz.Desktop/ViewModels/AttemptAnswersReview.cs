@@ -17,7 +17,8 @@ public sealed record AttemptAnswerReviewItem(
     string RawSubmittedText = "",
     int EarnedPoints = 0,
     int TotalPoints = 1,
-    bool IsManualOverride = false)
+    bool IsManualOverride = false,
+    OpenTextMode OpenTextMode = OpenTextMode.Text)
 {
     public string NumberedPrompt =>
         string.Create(CultureInfo.CurrentCulture, $"{Number}. {Prompt}");
@@ -75,8 +76,8 @@ internal static class AttemptAnswersReview
                 return false;
             }
 
-            var answersByQuestion = submission.Answers.ToDictionary(answer => answer.QuestionId);
-            var gradesByQuestion = grade.Questions.ToDictionary(item => item.QuestionId);
+            var answersByQuestion = LastWins(submission.Answers, answer => answer.QuestionId);
+            var gradesByQuestion = LastWins(grade.Questions, item => item.QuestionId);
             var built = new List<AttemptAnswerReviewItem>(snapshot.Questions.Count);
             var number = 1;
             foreach (var question in snapshot.Questions)
@@ -105,7 +106,8 @@ internal static class AttemptAnswersReview
                     question.Type == QuestionType.OpenText ? answer?.Text ?? string.Empty : string.Empty,
                     earned,
                     totalPoints,
-                    questionGrade?.IsManualOverride == true));
+                    questionGrade?.IsManualOverride == true,
+                    question.OpenTextRule?.Mode ?? OpenTextMode.Text));
                 number++;
             }
 
@@ -242,6 +244,17 @@ internal static class AttemptAnswersReview
         return parts.Count == 0
             ? "—"
             : string.Join(Environment.NewLine, parts);
+    }
+
+    private static Dictionary<Guid, T> LastWins<T>(IEnumerable<T> items, Func<T, Guid> key)
+    {
+        var map = new Dictionary<Guid, T>();
+        foreach (var item in items)
+        {
+            map[key(item)] = item;
+        }
+
+        return map;
     }
 
     private static string FormatUnalignedMatchingMeanings(

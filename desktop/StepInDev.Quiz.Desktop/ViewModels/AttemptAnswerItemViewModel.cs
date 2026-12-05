@@ -84,14 +84,11 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
         && _item.QuestionType == QuestionType.OpenText
         && _commands is not null;
 
-    public bool ShowAccept => CanOverride && !_item.IsManualOverride;
+    public bool ShowAccept => CanOverride && !_item.IsManualOverride && !_item.IsCorrect;
 
     public bool ShowRevert => CanOverride && _item.IsManualOverride;
 
-    public bool ShowQuietPromoteLink =>
-        CanOverride
-        && !ShowPromoteBanner
-        && !string.IsNullOrWhiteSpace(_item.RawSubmittedText);
+    public bool ShowQuietPromoteLink => CanPromoteToKey && !ShowPromoteBanner;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowQuietPromoteLink))]
@@ -142,6 +139,7 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
                 _commands.MergeIntoEditor?.Invoke(_item.QuestionId, _item.RawSubmittedText);
             }
 
+            _commands.DismissPromote?.Invoke(_item.QuestionId);
             ShowPromoteBanner = false;
             await _commands.ReloadAfterPromote();
         }
@@ -173,15 +171,16 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
         }
     }
 
+    private bool CanPromoteToKey =>
+        CanOverride
+        && !string.IsNullOrWhiteSpace(_item.RawSubmittedText)
+        && (!_item.IsCorrect || _item.IsManualOverride)
+        && (_item.OpenTextMode != OpenTextMode.Numeric
+            || OpenTextMatcher.TryParseNumber(_item.RawSubmittedText, out _));
+
     internal void ApplyPromoteState(int otherMatchingWrongCount)
     {
-        if (string.IsNullOrWhiteSpace(_item.RawSubmittedText))
-        {
-            ShowPromoteBanner = false;
-            return;
-        }
-
-        if (otherMatchingWrongCount <= 0)
+        if (!CanPromoteToKey || otherMatchingWrongCount <= 0)
         {
             ShowPromoteBanner = false;
             return;

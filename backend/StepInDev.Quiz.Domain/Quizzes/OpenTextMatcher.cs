@@ -118,11 +118,54 @@ public static class OpenTextMatcher
         return mode switch
         {
             OpenTextMode.Numeric => TryParseNumber(text, out var value)
-                ? value.ToString(CultureInfo.InvariantCulture)
+                ? FormatNumberForGrouping(value)
                 : NormalizeText(text),
             OpenTextMode.ProgramOutput => NormalizeProgramOutput(text, rule?.IgnoreWhitespace == true),
             _ => NormalizeText(text)
         };
+    }
+
+    public static string GroupingKey(string? text, OpenTextRule? rule)
+    {
+        var normalized = NormalizeForGrouping(text, rule);
+        var mode = rule?.Mode ?? OpenTextMode.Text;
+        if (mode == OpenTextMode.Numeric
+            || mode == OpenTextMode.ProgramOutput
+            || rule?.CaseSensitive == true)
+        {
+            return normalized;
+        }
+
+        return normalized.ToLowerInvariant();
+    }
+
+    public static bool TryPrepareAcceptedAnswer(string? answer, OpenTextRule? rule, out string canonical)
+    {
+        canonical = string.Empty;
+        if (answer is null)
+        {
+            return false;
+        }
+
+        if (rule?.Mode == OpenTextMode.ProgramOutput)
+        {
+            if (answer.Trim().Length == 0)
+            {
+                return false;
+            }
+
+            canonical = answer;
+        }
+        else
+        {
+            canonical = answer.Trim();
+            if (canonical.Length == 0)
+            {
+                return false;
+            }
+        }
+
+        return rule?.Mode != OpenTextMode.Numeric || TryParseNumber(canonical, out _);
     }
 
     private static bool MatchText(string? submitted, string expected, bool caseSensitive)
@@ -142,7 +185,24 @@ public static class OpenTextMatcher
             return false;
         }
 
-        return Math.Abs(submittedValue - expectedValue) <= tolerance;
+        try
+        {
+            return Math.Abs(submittedValue - expectedValue) <= tolerance;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
+
+    private static string FormatNumberForGrouping(decimal value)
+    {
+        if (value == 0m)
+        {
+            return "0";
+        }
+
+        return value.ToString("0.############################", CultureInfo.InvariantCulture);
     }
 
     private static bool MatchProgramOutput(string? submitted, string expected, bool ignoreWhitespace)

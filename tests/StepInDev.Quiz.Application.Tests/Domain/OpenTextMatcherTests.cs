@@ -1,3 +1,4 @@
+using System.Globalization;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Domain;
@@ -89,5 +90,44 @@ public sealed class OpenTextMatcherTests
         Assert.That(
             OpenTextMatcher.NormalizeForGrouping("  Paris  ", null),
             Is.EqualTo(OpenTextMatcher.NormalizeForGrouping("paris", null)).IgnoreCase);
+    }
+
+    [Test]
+    public void Numeric_DoesNotThrowOnOverflowingDifference()
+    {
+        var huge = decimal.MaxValue.ToString(CultureInfo.InvariantCulture);
+        Assert.That(
+            OpenTextMatcher.IsMatch(huge, "-1", new OpenTextRule(OpenTextMode.Numeric)),
+            Is.False);
+    }
+
+    [Test]
+    public void GroupingKey_CollapsesNumericScaleAndRespectsCase()
+    {
+        var numeric = new OpenTextRule(OpenTextMode.Numeric);
+        Assert.That(OpenTextMatcher.GroupingKey("42.0", numeric), Is.EqualTo("42"));
+        Assert.That(OpenTextMatcher.GroupingKey("42,00", numeric), Is.EqualTo("42"));
+        Assert.That(OpenTextMatcher.GroupingKey("-0.0", numeric), Is.EqualTo("0"));
+
+        var sensitive = new OpenTextRule(CaseSensitive: true);
+        Assert.That(
+            OpenTextMatcher.GroupingKey("True", sensitive),
+            Is.Not.EqualTo(OpenTextMatcher.GroupingKey("true", sensitive)));
+        Assert.That(OpenTextMatcher.GroupingKey("True", null), Is.EqualTo(OpenTextMatcher.GroupingKey("true", null)));
+    }
+
+    [Test]
+    public void TryPrepareAcceptedAnswer_RejectsNonNumericAndKeepsProgramIndent()
+    {
+        Assert.That(
+            OpenTextMatcher.TryPrepareAcceptedAnswer("42 см", new OpenTextRule(OpenTextMode.Numeric), out _),
+            Is.False);
+        Assert.That(
+            OpenTextMatcher.TryPrepareAcceptedAnswer(
+                "  hello",
+                new OpenTextRule(OpenTextMode.ProgramOutput),
+                out var canonical),
+            Is.True);
+        Assert.That(canonical, Is.EqualTo("  hello"));
     }
 }
