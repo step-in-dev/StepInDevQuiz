@@ -20,6 +20,7 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
     ];
 
     private bool _suppress;
+    private decimal? _tolerance;
     private readonly Action _onEdited;
 
     public OpenTextRuleEditorViewModel(Action onEdited)
@@ -92,6 +93,7 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
             NumericToleranceText = rule?.NumericTolerance is decimal tolerance
                 ? tolerance.ToString(Russian)
                 : string.Empty;
+            _tolerance = rule?.NumericTolerance;
             AdditionalAnswers.Clear();
             foreach (var extra in rule?.AdditionalAcceptedAnswers ?? [])
             {
@@ -108,17 +110,11 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
     public OpenTextRule? ToRule()
     {
         var extras = AdditionalAnswers.Select(item => item.Text ?? string.Empty).ToList();
-        decimal? tolerance = null;
-        if (OpenTextMatcher.TryParseNumber(NumericToleranceText, out var parsed) && parsed >= 0m)
-        {
-            tolerance = parsed;
-        }
-
         return new OpenTextRule(
             Mode,
             CaseSensitive,
             IgnoreWhitespace,
-            tolerance,
+            _tolerance,
             extras.Count == 0 ? null : extras).NormalizeForStorage();
     }
 
@@ -199,7 +195,22 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
 
     partial void OnIgnoreWhitespaceChanged(bool value) => NotifyEdited();
 
-    partial void OnNumericToleranceTextChanged(string value) => NotifyEdited();
+    partial void OnNumericToleranceTextChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            _tolerance = null;
+        }
+        else if (TryParseTolerance(value, out var parsed))
+        {
+            _tolerance = parsed;
+        }
+
+        NotifyEdited();
+    }
+
+    private static bool TryParseTolerance(string text, out decimal tolerance) =>
+        OpenTextMatcher.TryParseNumber(text, out tolerance) && tolerance >= 0m;
 
     private void OnAdditionalAnswersChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         NotifyDerived();
@@ -240,9 +251,11 @@ public sealed partial class OpenTextRuleEditorViewModel : ViewModelBase
             return string.Empty;
         }
 
-        if (!OpenTextMatcher.TryParseNumber(NumericToleranceText, out var tolerance) || tolerance < 0m)
+        if (!TryParseTolerance(NumericToleranceText, out var tolerance))
         {
-            return "Укажите неотрицательное число — точка и запятая равнозначны.";
+            return _tolerance is decimal kept
+                ? $"Укажите неотрицательное число — точка и запятая равнозначны. Пока сохранено ± {kept.ToString(Russian)}."
+                : "Укажите неотрицательное число — точка и запятая равнозначны. Пока ответ проверяется точно.";
         }
 
         if (!OpenTextMatcher.TryParseNumber(PrimaryAnswer, out var expected))

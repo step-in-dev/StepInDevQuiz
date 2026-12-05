@@ -1,4 +1,4 @@
-import type { QuestionType } from '../document';
+import { type OpenTextInputKind, parseOpenTextInput, type QuestionType } from '../document';
 
 export type ReviewSort = 'order' | 'hardest';
 
@@ -25,6 +25,7 @@ export interface ReviewOpenText {
   acceptedAnswer: string;
   wrongAnswers: ReviewWrongText[];
   otherWrongCount: number;
+  input?: OpenTextInputKind;
 }
 
 export interface ReviewMatchingTerm {
@@ -162,12 +163,14 @@ function parseChoice(payload: Record<string, unknown>): ReviewChoiceFrequency {
 }
 
 function parseOpenText(payload: Record<string, unknown>): ReviewOpenText {
+  const input = parseOpenTextInput(payload.input);
   return {
     acceptedAnswer: readString(payload.acceptedAnswer),
     wrongAnswers: Array.isArray(payload.wrongAnswers)
       ? payload.wrongAnswers.filter(isRecord).map(parseWrongText)
       : [],
     otherWrongCount: readNumber(payload.otherWrongCount),
+    ...(input === undefined ? {} : { input }),
   };
 }
 

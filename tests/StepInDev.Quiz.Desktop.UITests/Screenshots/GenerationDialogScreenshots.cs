@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class GenerationDialogScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CreateVariantDialog_Idle()
     {
         using var host = new EditorTestHost(
@@ -51,7 +51,7 @@ public sealed class GenerationDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateQuizDialog_Idle()
     {
         using var host = new EditorTestHost();
@@ -68,7 +68,7 @@ public sealed class GenerationDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-idle"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateQuizDialog_Busy()
     {
         using var host = new EditorTestHost();
@@ -104,7 +104,7 @@ public sealed class GenerationDialogScreenshots
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateQuizDialog_LongPrompt()
     {
         using var host = new EditorTestHost();
@@ -126,7 +126,7 @@ public sealed class GenerationDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-long-prompt"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CreateVariantDialog_Busy()
     {
         using var host = new EditorTestHost(
@@ -160,7 +160,7 @@ public sealed class GenerationDialogScreenshots
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateCrosswordDialog_WordsAndCluesIdle()
     {
         using var host = new EditorTestHost();
@@ -184,7 +184,7 @@ public sealed class GenerationDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-words"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateCrosswordDialog_CluesOnlyIdle()
     {
         using var host = new EditorTestHost();
@@ -205,7 +205,7 @@ public sealed class GenerationDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-crossword-dialog-clues"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void GenerateCrosswordDialog_Busy()
     {
         using var host = new EditorTestHost();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { paintReviewOverlay } from '../player/review-overlay';
 import { buildCorrectOverlay, buildWrongOverlay, toReviewDocument } from './review-document';
-import type { ReviewQuestion, ReviewReport } from './review-types';
+import { parseReviewReport, type ReviewQuestion, type ReviewReport } from './review-types';
 
 describe('toReviewDocument', () => {
   it('maps all five question types into a review document and presentation', () => {
@@ -35,6 +36,47 @@ describe('toReviewDocument', () => {
 
     const order = document.questions[4]!;
     expect(order.choices.map((choice) => choice.id)).toEqual(['step-0', 'step-1']);
+  });
+
+  it('keeps newlines in program-output overlays by rendering a textarea', () => {
+    const question = openQuestion();
+    question.openText = {
+      acceptedAnswer: '1\n2\n3',
+      wrongAnswers: [{ text: '3\n2\n1', count: 2 }],
+      otherWrongCount: 0,
+      input: 'multiline',
+    };
+    const { document: reviewDocument } = toReviewDocument(report([question]), [question], () => '');
+    const mapped = reviewDocument.questions[0]!;
+    expect(mapped.openTextInput).toBe('multiline');
+
+    for (const [overlay, expected, tone] of [
+      [buildWrongOverlay(question)!, '3\n2\n1', 'is-review-wrong'],
+      [buildCorrectOverlay(question), '1\n2\n3', 'is-review-correct'],
+    ] as const) {
+      const fieldset = document.createElement('fieldset');
+      paintReviewOverlay(document, fieldset, mapped, overlay);
+      const textarea = fieldset.querySelector('textarea');
+      expect(textarea?.value).toBe(expected);
+      expect(textarea?.readOnly).toBe(true);
+      expect(textarea?.classList.contains(tone)).toBe(true);
+      expect(fieldset.querySelector('input')).toBeNull();
+    }
+  });
+
+  it('parses the open-text input kind from the report and ignores unknown values', () => {
+    const payload = (input: unknown) => ({
+      questions: [
+        {
+          questionId: 'q',
+          type: 'open-text',
+          openText: { acceptedAnswer: '1', wrongAnswers: [], otherWrongCount: 0, input },
+        },
+      ],
+    });
+    expect(parseReviewReport(payload('multiline')).questions[0]?.openText?.input).toBe('multiline');
+    expect(parseReviewReport(payload('numeric')).questions[0]?.openText?.input).toBe('numeric');
+    expect(parseReviewReport(payload('bogus')).questions[0]?.openText).not.toHaveProperty('input');
   });
 
   it('deterministically shuffles order and matching so they do not open already solved', () => {

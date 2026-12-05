@@ -27,7 +27,8 @@ public sealed record OpenTextRule(
         {
             CaseSensitive = Mode == OpenTextMode.Text && CaseSensitive,
             IgnoreWhitespace = Mode == OpenTextMode.ProgramOutput && IgnoreWhitespace,
-            NumericTolerance = Mode == OpenTextMode.Numeric ? NumericTolerance : null
+            NumericTolerance = Mode == OpenTextMode.Numeric ? NumericTolerance : null,
+            AdditionalAcceptedAnswers = AdditionalAcceptedAnswers is { Count: > 0 } ? AdditionalAcceptedAnswers : null
         };
         return scoped.IsDefault ? null : scoped;
     }

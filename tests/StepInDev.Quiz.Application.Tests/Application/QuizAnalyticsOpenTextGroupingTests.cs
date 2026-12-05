@@ -31,6 +31,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         Assert.That(open!.WrongAnswers, Has.Count.EqualTo(1));
         Assert.That(open.WrongAnswers[0].Count, Is.EqualTo(3));
         Assert.That(open.WrongAnswers[0].Text, Is.EqualTo("ёлка"));
+        Assert.That(open.Input, Is.Null);
     }
 
     [Test]
@@ -69,6 +70,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         var grouped = open.WrongAnswers.Single(item => item.Text is "[1, 2]" or "[1,2]");
         Assert.That(grouped.Count, Is.EqualTo(2));
         Assert.That(grouped.Text, Is.EqualTo("[1, 2]"));
+        Assert.That(open.Input, Is.EqualTo("multiline"));
     }
 
     [Test]
@@ -91,6 +93,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
         var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
         Assert.That(open!.AcceptedAnswer, Is.EqualTo("42 (± 0,1) (также: 43)"));
+        Assert.That(open.Input, Is.EqualTo("numeric"));
     }
 
     [Test]

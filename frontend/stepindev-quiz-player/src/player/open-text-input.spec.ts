@@ -85,7 +85,12 @@ describe('open-text input kinds', () => {
 
     textarea.value = '1\n2\n3';
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(textarea.value).toContain('\n');
+    await waitFor(
+      () => sessionStorage.getItem(answersStorageKey(document))?.includes('3') === true,
+    );
+    expect(JSON.parse(sessionStorage.getItem(answersStorageKey(document))!)).toEqual({
+      q1: { type: 'open-text', value: '1\n2\n3' },
+    });
   });
 
   it('omits the multiline hint when showHint is false', () => {

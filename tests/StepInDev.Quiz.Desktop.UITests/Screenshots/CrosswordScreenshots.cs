@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class CrosswordScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_SharedPrefixWords()
     {
         using var host = new EditorTestHost();
@@ -63,7 +63,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-shared-prefix"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_DigitsAndHyphen()
     {
         using var host = new EditorTestHost();
@@ -91,7 +91,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-digits-hyphen"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_LongStatusIsCapped()
     {
         using var host = new EditorTestHost();
@@ -121,7 +121,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-long-status"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_PlaceholderUsesHyphen()
     {
         using var host = new EditorTestHost();
@@ -141,7 +141,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-placeholder"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_EmptyStatusFillsWords()
     {
         using var host = new EditorTestHost();
@@ -170,7 +170,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-empty-status"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_Generated()
     {
         using var host = new EditorTestHost();
@@ -209,7 +209,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-generated"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDialog_SaveUnplacedConfirm()
     {
         var window = new ConfirmWindow
@@ -226,7 +226,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-dialog-save-unplaced-confirm"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Shell_CrosswordSectionTabs()
     {
         using var host = new EditorTestHost();
@@ -245,7 +245,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-crossword-section-tabs"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordWorkspace_TreeLongNamesEllipsis()
     {
         using var host = new EditorTestHost();
@@ -263,7 +263,7 @@ public sealed class CrosswordScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "crossword-tree-long-names-ellipsis"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void CrosswordDetails_PreviewWithLetters()
     {
         using var host = new EditorTestHost();

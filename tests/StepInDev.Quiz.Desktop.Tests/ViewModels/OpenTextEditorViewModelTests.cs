@@ -98,6 +98,25 @@ public sealed class OpenTextEditorViewModelTests
 
         question.OpenText.NumericToleranceText = "abc";
         Assert.That(question.OpenText.ToRule()!.NumericTolerance, Is.Null);
+        Assert.That(question.OpenText.ToleranceHintText, Does.Contain("проверяется точно"));
+    }
+
+    [Test]
+    public void InvalidToleranceText_KeepsLastValidToleranceUntilCleared()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.OpenTextQuiz());
+        var question = host.Editor.Questions[0];
+        question.AcceptedAnswer = "42";
+        question.OpenText.Mode = OpenTextMode.Numeric;
+        question.OpenText.NumericToleranceText = "0,1";
+
+        question.OpenText.NumericToleranceText = "-";
+        Assert.That(question.ToContent().OpenTextRule!.NumericTolerance, Is.EqualTo(0.1m));
+        Assert.That(question.OpenText.ToleranceHintText, Is.EqualTo(
+            "Укажите неотрицательное число — точка и запятая равнозначны. Пока сохранено ± 0,1."));
+
+        question.OpenText.NumericToleranceText = string.Empty;
+        Assert.That(question.ToContent().OpenTextRule!.NumericTolerance, Is.Null);
     }
 
     [Test]

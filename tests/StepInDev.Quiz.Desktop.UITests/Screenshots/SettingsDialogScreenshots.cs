@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class SettingsDialogScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public async Task NewQuizSettingsDialog()
     {
         await using var host = await ScreenshotHosts.NewQuizSettingsScreenshotHost.CreateAsync();
@@ -45,7 +45,7 @@ public sealed class SettingsDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-dialog"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public async Task NewQuizSettingsDialog_LongScaleNameDropdown()
     {
         var longName = "Новая шкала Новая шкала Новая шкала Новая шкала Новая шкала";
@@ -97,7 +97,7 @@ public sealed class SettingsDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "new-quiz-settings-long-scale-dropdown"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public async Task MarkScaleSettingsDialog_WithScales()
     {
         await using var host = await ScreenshotHosts.MarkScaleSettingsScreenshotHost.CreateAsync(
@@ -124,7 +124,7 @@ public sealed class SettingsDialogScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "mark-scale-settings-with-scales"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public async Task MarkScaleSettingsDialog_Empty()
     {
         await using var host = await ScreenshotHosts.MarkScaleSettingsScreenshotHost.CreateAsync();

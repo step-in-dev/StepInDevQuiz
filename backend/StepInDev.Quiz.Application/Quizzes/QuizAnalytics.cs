@@ -44,7 +44,9 @@ public sealed record ChoiceFrequency(
 public sealed record OpenTextAnalytics(
     string AcceptedAnswer,
     IReadOnlyList<WrongTextFrequency> WrongAnswers,
-    int OtherWrongCount);
+    int OtherWrongCount,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? Input = null);
 
 public sealed record WrongTextFrequency(string Text, int Count);
 

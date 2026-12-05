@@ -63,12 +63,12 @@ internal static class StudentContent
 
     private static string? ToOpenTextInput(Question question)
     {
-        if (question.Type != QuestionType.OpenText)
-        {
-            return null;
-        }
+        return question.Type == QuestionType.OpenText ? OpenTextInputKind(question.OpenTextRule) : null;
+    }
 
-        return question.OpenTextRule?.Mode switch
+    internal static string? OpenTextInputKind(OpenTextRule? rule)
+    {
+        return rule?.Mode switch
         {
             OpenTextMode.Numeric => "numeric",
             OpenTextMode.ProgramOutput => "multiline",

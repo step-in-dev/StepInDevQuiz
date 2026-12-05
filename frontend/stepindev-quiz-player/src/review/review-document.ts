@@ -160,8 +160,16 @@ function toQuestion(question: ReviewQuestion, imageUrl: (imageId: string) => str
   };
 
   switch (question.type) {
-    case 'open-text':
-      return { ...base, type: 'open-text', choices: [], terms: [] };
+    case 'open-text': {
+      const openTextInput = question.openText?.input;
+      return {
+        ...base,
+        type: 'open-text',
+        choices: [],
+        terms: [],
+        ...(openTextInput === undefined ? {} : { openTextInput }),
+      };
+    }
     case 'order': {
       const sequence = question.order?.correctSequence ?? [];
       return {

@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class WorkspaceScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Shell_SaveStatusOnServerToolbar()
     {
         using var host = new EditorTestHost(
@@ -54,7 +54,7 @@ public sealed class WorkspaceScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-failed"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Workspace_ToolbarQuietIcons()
     {
         using var host = new EditorTestHost();
@@ -70,7 +70,7 @@ public sealed class WorkspaceScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-toolbar-quiet-icons"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Workspace_TreePaneSplitter()
     {
         using var host = new EditorTestHost();
@@ -86,7 +86,7 @@ public sealed class WorkspaceScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-pane-splitter"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Workspace_TreeLongNamesEllipsis()
     {
         using var host = new EditorTestHost();

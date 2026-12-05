@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class QuizEditorScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ReadySingleChoiceQuiz()
     {
         using var host = new EditorTestHost(
@@ -40,7 +40,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-single-choice"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ReadyMultipleChoiceQuiz()
     {
         using var host = new EditorTestHost(
@@ -52,7 +52,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-multiple-choice"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ReadyOrderQuiz()
     {
         using var host = new EditorTestHost(
@@ -64,7 +64,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-order"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ReadyMatchingQuiz()
     {
         using var host = new EditorTestHost(
@@ -76,7 +76,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-matching"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ReadyOpenTextQuiz()
     {
         using var host = new EditorTestHost(
@@ -88,7 +88,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-ready-open-text"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_OpenTextNumericWithVariants()
     {
         using var host = new EditorTestHost(
@@ -105,7 +105,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-open-text-numeric-variants"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_Control()
     {
         using var host = new EditorTestHost(
@@ -126,7 +126,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-control"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_MarkScaleFlyoutOpen()
     {
         var starter = FakeMarkScaleService.Starter();
@@ -164,7 +164,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-mark-scale-flyout"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_MarkScaleFlyout_ShowsScaleAddedAfterFirstOpen()
     {
         var starter = FakeMarkScaleService.Starter();
@@ -221,7 +221,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-mark-scale-flyout-after-library-add"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_Practice()
     {
         using var host = new EditorTestHost(
@@ -237,7 +237,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-practice"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_ModeTooltipShowsBothModes()
     {
         using var host = new EditorTestHost(
@@ -277,7 +277,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-mode-tooltip"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_QuestionShuffleTooltipShowsAllOptions()
     {
         using var host = new EditorTestHost(
@@ -326,7 +326,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-shuffle-tooltip"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_TakingModeChips_TimeFlyoutOpen()
     {
         using var host = new EditorTestHost(
@@ -353,7 +353,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-taking-mode-chips-time-flyout"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_LongPromptAndChoiceMaxHeight()
     {
         var longPrompt = string.Join(
@@ -382,7 +382,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-long-prompt-choice-max-height"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_ChoiceDragDropIndicator()
     {
         using var host = new EditorTestHost(
@@ -411,7 +411,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-choice-drag-indicator"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_MultipleChoiceQuiz()
     {
         using var host = new EditorTestHost(
@@ -424,7 +424,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-multiple-choice"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_AddChoiceDisabledAtLimit()
     {
         using var host = new EditorTestHost(
@@ -443,7 +443,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-add-choice-disabled"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_QuestionWithReadinessIssues()
     {
         using var host = new EditorTestHost(
@@ -454,7 +454,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-readiness-issues"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_QuestionWithImage()
     {
         using var host = new EditorTestHost(
@@ -472,7 +472,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-image"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_QuestionWithTallImage()
     {
         using var host = new EditorTestHost(
@@ -489,7 +489,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-question-with-tall-image"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_PromptTextSelection()
     {
         const string prompt = "Выделите часть этого текста — выделение должно быть светлым";
@@ -508,7 +508,7 @@ public sealed class QuizEditorScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-prompt-text-selection"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_QuestionRemovalMidFade()
     {
         using var host = new EditorTestHost(ScreenshotHosts.RemovalScreenshotQuiz());
@@ -525,7 +525,7 @@ public sealed class QuizEditorScreenshots
         UiPump.Until(() => host.Editor.Questions.Count == 1, TimeSpan.FromSeconds(2));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Editor_QuestionRestoredAfterUndo()
     {
         using var host = new EditorTestHost(ScreenshotHosts.RemovalScreenshotQuiz());

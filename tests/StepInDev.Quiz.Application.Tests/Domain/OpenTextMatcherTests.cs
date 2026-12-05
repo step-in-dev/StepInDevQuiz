@@ -131,6 +131,10 @@ public sealed class OpenTextMatcherTests
         Assert.That(
             new OpenTextRule(OpenTextMode.ProgramOutput, NumericTolerance: 1m).NormalizeForStorage()!.NumericTolerance,
             Is.Null);
+        Assert.That(
+            new OpenTextRule(OpenTextMode.Numeric, AdditionalAcceptedAnswers: []).NormalizeForStorage()!
+                .AdditionalAcceptedAnswers,
+            Is.Null);
     }
 
     [Test]

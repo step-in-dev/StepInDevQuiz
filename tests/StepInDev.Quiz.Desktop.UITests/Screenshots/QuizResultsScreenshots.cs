@@ -30,7 +30,7 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 [TestFixture]
 public sealed class QuizResultsScreenshots
 {
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_NameColumnSplitter()
     {
         using var host = new EditorTestHost();
@@ -84,7 +84,7 @@ public sealed class QuizResultsScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-name-column-splitter"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_ErrorAnalysis()
     {
         using var host = new EditorTestHost();
@@ -206,7 +206,7 @@ public sealed class QuizResultsScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-error-analysis"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_AnswersWindowLongMatchingWraps()
     {
         using var host = new EditorTestHost();
@@ -273,7 +273,7 @@ public sealed class QuizResultsScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-long-matching"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_AnswersWindowKeepsPromptNewlines()
     {
         using var host = new EditorTestHost();
@@ -330,7 +330,7 @@ public sealed class QuizResultsScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-prompt-newlines"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_AnswersWindowVerdictColors()
     {
         using var host = new EditorTestHost();
@@ -432,7 +432,7 @@ public sealed class QuizResultsScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-verdicts"));
     }
 
-[AvaloniaTest]
+    [AvaloniaTest]
     public void Results_AnswersWindowOpenTextOverrideAndPromote()
     {
         using var host = new EditorTestHost();

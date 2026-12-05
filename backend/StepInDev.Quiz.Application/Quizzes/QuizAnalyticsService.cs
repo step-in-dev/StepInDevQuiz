@@ -376,7 +376,7 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
         }
 
         var key = OpenTextKeyFormatter.Format(source.AcceptedAnswer, keyRule);
-        return new OpenTextAnalytics(key, top, other);
+        return new OpenTextAnalytics(key, top, other, StudentContent.OpenTextInputKind(keyRule));
     }
 
     private static MatchingAnalytics? BuildMatching(QuestionBucket bucket)

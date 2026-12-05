@@ -307,7 +307,7 @@ function parseTerms(value: unknown, questionIndex: number, expectedLength: numbe
   });
 }
 
-function parseOpenTextInput(value: unknown): OpenTextInputKind | undefined {
+export function parseOpenTextInput(value: unknown): OpenTextInputKind | undefined {
   if (value === 'numeric' || value === 'multiline') {
     return value;
   }
