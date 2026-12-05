@@ -129,9 +129,12 @@ public static class OpenTextMatcher
     {
         var normalized = NormalizeForGrouping(text, rule);
         var mode = rule?.Mode ?? OpenTextMode.Text;
-        if (mode == OpenTextMode.Numeric
-            || mode == OpenTextMode.ProgramOutput
-            || rule?.CaseSensitive == true)
+        if (mode == OpenTextMode.ProgramOutput || rule?.CaseSensitive == true)
+        {
+            return normalized;
+        }
+
+        if (mode == OpenTextMode.Numeric && TryParseNumber(text, out _))
         {
             return normalized;
         }

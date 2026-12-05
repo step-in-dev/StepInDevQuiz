@@ -108,6 +108,8 @@ public sealed class OpenTextMatcherTests
         Assert.That(OpenTextMatcher.GroupingKey("42.0", numeric), Is.EqualTo("42"));
         Assert.That(OpenTextMatcher.GroupingKey("42,00", numeric), Is.EqualTo("42"));
         Assert.That(OpenTextMatcher.GroupingKey("-0.0", numeric), Is.EqualTo("0"));
+        Assert.That(OpenTextMatcher.GroupingKey("Нет", numeric), Is.EqualTo(OpenTextMatcher.GroupingKey("нет", numeric)));
+        Assert.That(OpenTextMatcher.GroupingKey("нет", numeric), Is.EqualTo(OpenTextMatcher.GroupingKey("Нет", numeric)));
 
         var sensitive = new OpenTextRule(CaseSensitive: true);
         Assert.That(
