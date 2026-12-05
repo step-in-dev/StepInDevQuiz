@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.Controls;
@@ -54,18 +53,18 @@ public sealed class PromptEditorScreenshots
     }
 
     [AvaloniaTest]
-    public void Editor_TableEditorFlyout_Open()
+    public void Editor_TableEditorDialog_Open()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(title: "Таблица", prompt: RichPrompt));
         var (window, editor) = Show(host);
         editor.PromptBox.Focus();
         editor.PromptBox.CaretIndex = RichPrompt.IndexOf("Петя", StringComparison.Ordinal);
 
-        editor.TableButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Dispatcher.UIThread.RunJobs();
+        var dialog = TableDialogHarness.OpenTableDialog(window, editor);
 
-        Assert.That(editor.TableEditor.IsEditingExisting, Is.True);
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-table-editor-flyout-open"));
+        Assert.That(dialog.TableEditor.IsEditingExisting, Is.True);
+        Assert.That(dialog.Title, Is.EqualTo("Редактировать таблицу"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(dialog, "editor-table-editor-dialog-open"));
     }
 
     private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host)

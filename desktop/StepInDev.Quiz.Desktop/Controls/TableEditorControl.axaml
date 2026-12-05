@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="StepInDev.Quiz.Desktop.Controls.TableEditorFlyoutControl"
+             x:Class="StepInDev.Quiz.Desktop.Controls.TableEditorControl"
              KeyDown="OnKeyDown">
     <UserControl.Styles>
         <Style Selector="Grid#CellsGrid TextBox">
@@ -28,9 +28,9 @@
             <Setter Property="Padding" Value="4,2" />
         </Style>
     </UserControl.Styles>
-    <StackPanel Spacing="10"
-                MinWidth="380">
-        <DockPanel>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <DockPanel Grid.Row="0"
+                   Margin="0,0,0,10">
             <StackPanel DockPanel.Dock="Right"
                         Orientation="Horizontal"
                         Spacing="4">
@@ -51,39 +51,38 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
-            <TextBlock x:Name="TitleText"
-                       FontSize="15"
-                       FontWeight="SemiBold"
-                       VerticalAlignment="Center" />
+            <CheckBox x:Name="RowHeadersCheckBox"
+                      Content="Заголовки строк"
+                      VerticalAlignment="Center"
+                      ToolTip.Tip="Первый столбец будет выделен как заголовки строк, а верхняя левая ячейка останется пустой"
+                      IsCheckedChanged="OnRowHeadersChanged" />
         </DockPanel>
-        <CheckBox x:Name="RowHeadersCheckBox"
-                  Content="Заголовки строк"
-                  ToolTip.Tip="Первый столбец будет выделен как заголовки строк, а верхняя левая ячейка останется пустой"
-                  IsCheckedChanged="OnRowHeadersChanged" />
-        <ScrollViewer MaxWidth="640"
-                      MaxHeight="320"
+        <ScrollViewer Grid.Row="1"
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto">
             <Grid x:Name="CellsGrid" />
         </ScrollViewer>
-        <DockPanel>
+        <DockPanel Grid.Row="2"
+                   Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right"
                         Orientation="Horizontal"
                         Spacing="8">
                 <Button x:Name="CancelButton"
                         Content="Отмена"
+                        MinWidth="80"
                         Click="OnCancelClick" />
                 <Button x:Name="SubmitButton"
                         Classes="primary"
+                        MinWidth="80"
                         ToolTip.Tip="Ctrl+Enter"
                         Click="OnSubmitClick" />
             </StackPanel>
-            <TextBlock Text="Совет: таблицу из Excel можно вставить прямо через Ctrl+V"
+            <TextBlock Text="Таблицу из Excel можно вставить прямо в ячейку через Ctrl+V"
                        FontSize="11"
                        Opacity="0.65"
                        TextWrapping="Wrap"
                        Margin="0,0,12,0"
                        VerticalAlignment="Center" />
         </DockPanel>
-    </StackPanel>
+    </Grid>
 </UserControl>

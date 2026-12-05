@@ -1,6 +1,4 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -9,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 
@@ -83,13 +82,13 @@ public sealed class PromptEditorToolbarTests
     public void TableButton_EmptyPrompt_InsertsEditedTableAsOneUndoStep()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         var question = host.Editor.Questions[0];
         editor.PromptBox.Focus();
 
-        Click(editor.TableButton);
-        var table = editor.TableEditor;
-        Assert.That(table.TitleText.Text, Is.EqualTo("Новая таблица"));
+        var dialog = OpenTableDialog(window, editor);
+        var table = dialog.TableEditor;
+        Assert.That(dialog.Title, Is.EqualTo("Новая таблица"));
         Assert.That(table.SubmitButton.Content, Is.EqualTo("Вставить"));
         Click(table.AddColumnButton);
         Click(table.AddRowButton);
@@ -100,6 +99,7 @@ public sealed class PromptEditorToolbarTests
         table.RowBoxes[0][2].Text = "a | b";
         Click(table.SubmitButton);
 
+        Assert.That(dialog.IsVisible, Is.False);
         Assert.That(
             question.Prompt,
             Is.EqualTo("|  | Столбец 2 | Столбец 3 |\n| --- | --- | --- |\n| Петя |  | a \\| b |\n|  |  |  |\n|  |  |  |"));
@@ -115,14 +115,14 @@ public sealed class PromptEditorToolbarTests
     {
         const string prompt = "Дано:\n| A | B |\n| --- | ---: |\n| 1 | 2 |\nНайдите сумму.";
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: prompt));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         var question = host.Editor.Questions[0];
         editor.PromptBox.Focus();
         editor.PromptBox.CaretIndex = prompt.IndexOf("| 1", StringComparison.Ordinal) + 2;
 
-        Click(editor.TableButton);
-        var table = editor.TableEditor;
-        Assert.That(table.TitleText.Text, Is.EqualTo("Редактировать таблицу"));
+        var dialog = OpenTableDialog(window, editor);
+        var table = dialog.TableEditor;
+        Assert.That(dialog.Title, Is.EqualTo("Редактировать таблицу"));
         Assert.That(table.HeaderBoxes.Select(static box => box.Text), Is.EqualTo(ExistingHeaders));
         Assert.That(table.RowBoxes[0][1].Text, Is.EqualTo("2"));
         table.RowBoxes[0][1].Text = "3";
@@ -206,14 +206,13 @@ public sealed class PromptEditorToolbarTests
     public void TableButton_WithSelection_InsertsTableAfterItInsteadOfReplacingIt()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Найдите x."));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         var question = host.Editor.Questions[0];
         editor.PromptBox.Focus();
         editor.PromptBox.SelectionStart = 8;
         editor.PromptBox.SelectionEnd = 9;
 
-        Click(editor.TableButton);
-        Click(editor.TableEditor.SubmitButton);
+        Click(OpenTableDialog(window, editor).TableEditor.SubmitButton);
 
         Assert.That(
             question.Prompt,
@@ -225,12 +224,11 @@ public sealed class PromptEditorToolbarTests
     {
         const string prompt = "```\nx = 1\n```\nНайдите A | B";
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: prompt));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
         editor.PromptBox.CaretIndex = 5;
 
-        Click(editor.TableButton);
-        Click(editor.TableEditor.SubmitButton);
+        Click(OpenTableDialog(window, editor).TableEditor.SubmitButton);
 
         Assert.That(
             host.Editor.Questions[0].Prompt,
@@ -259,14 +257,14 @@ public sealed class PromptEditorToolbarTests
     {
         const string prompt = "Дано:\n| A | B |\n| --- | --- |\n| 1 | 2 |";
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: prompt));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
         editor.PromptBox.SelectionStart = 2;
         editor.PromptBox.SelectionEnd = prompt.IndexOf("| 1", StringComparison.Ordinal) + 2;
 
-        Click(editor.TableButton);
-        Assert.That(editor.TableEditor.TitleText.Text, Is.EqualTo("Редактировать таблицу"));
-        Click(editor.TableEditor.SubmitButton);
+        var dialog = OpenTableDialog(window, editor);
+        Assert.That(dialog.Title, Is.EqualTo("Редактировать таблицу"));
+        Click(dialog.TableEditor.SubmitButton);
 
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo(prompt));
     }
@@ -275,10 +273,9 @@ public sealed class PromptEditorToolbarTests
     public void TableEditor_AlignmentCycleAndRowRemoval_AreSerialized()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
-        Click(editor.TableButton);
-        var table = editor.TableEditor;
+        var table = OpenTableDialog(window, editor).TableEditor;
 
         Click(CellsGridButton(table, row: 0, column: 0));
         Click(CellsGridButton(table, row: 0, column: 1));
@@ -295,9 +292,9 @@ public sealed class PromptEditorToolbarTests
     public void TableEditor_CtrlEnter_SubmitsTable()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
-        var flyout = PressInOpenTableEditor(host, Key.Enter, KeyModifiers.Control);
+        var dialog = PressInOpenTableEditor(host, Key.Enter, KeyModifiers.Control);
 
-        Assert.That(flyout.IsOpen, Is.False);
+        Assert.That(dialog.IsVisible, Is.False);
         Assert.That(
             host.Editor.Questions[0].Prompt,
             Is.EqualTo("| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n|  |  |"));
@@ -307,9 +304,9 @@ public sealed class PromptEditorToolbarTests
     public void TableEditor_Escape_ClosesWithoutChangingPrompt()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
-        var flyout = PressInOpenTableEditor(host, Key.Escape, KeyModifiers.None);
+        var dialog = PressInOpenTableEditor(host, Key.Escape, KeyModifiers.None);
 
-        Assert.That(flyout.IsOpen, Is.False);
+        Assert.That(dialog.IsVisible, Is.False);
         Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
     }
 
@@ -335,10 +332,9 @@ public sealed class PromptEditorToolbarTests
     public void TableEditor_RowHeadersOnThenOff_KeepsCustomFirstHeader()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
-        Click(editor.TableButton);
-        var table = editor.TableEditor;
+        var table = OpenTableDialog(window, editor).TableEditor;
         table.HeaderBoxes[0].Text = "Имя";
 
         table.RowHeadersCheckBox.IsChecked = true;
@@ -353,10 +349,9 @@ public sealed class PromptEditorToolbarTests
     public void TableEditor_RemoveRowHeaderColumn_KeepsNextColumnHeader()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
-        Click(editor.TableButton);
-        var table = editor.TableEditor;
+        var table = OpenTableDialog(window, editor).TableEditor;
         Click(table.AddColumnButton);
         table.HeaderBoxes[1].Text = "Возраст";
         table.RowHeadersCheckBox.IsChecked = true;
@@ -370,24 +365,6 @@ public sealed class PromptEditorToolbarTests
         Assert.That(
             host.Editor.Questions[0].Prompt,
             Does.StartWith("| Возраст | Столбец 3 |\n"));
-    }
-
-    [AvaloniaTest]
-    public void TableFlyout_ClickOutside_ClosesWithoutChangingPrompt()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
-        var (window, editor) = Show(host);
-        editor.PromptBox.Focus();
-        Click(editor.TableButton);
-        var flyout = FlyoutBase.GetAttachedFlyout(editor.TableButton)!;
-        Assert.That(flyout.IsOpen, Is.True);
-
-        window.MouseDown(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
-        window.MouseUp(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.That(flyout.IsOpen, Is.False);
-        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
     }
 
     [AvaloniaTest]
@@ -417,33 +394,25 @@ public sealed class PromptEditorToolbarTests
         Assert.That(choices[1].Text, Is.EqualTo("`y = 2`"));
     }
 
-    private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host)
-    {
-        var window = new Window
-        {
-            Width = 960,
-            Height = 720,
-            Content = new QuizEditorView { DataContext = host.Editor },
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        var editor = window.GetVisualDescendants().OfType<PromptEditorControl>().First();
-        return (window, editor);
-    }
+    private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host) =>
+        TableDialogHarness.ShowEditor(host);
 
-    private static FlyoutBase PressInOpenTableEditor(EditorTestHost host, Key key, KeyModifiers modifiers)
+    private static TableEditorWindow OpenTableDialog(Window owner, PromptEditorControl editor) =>
+        TableDialogHarness.OpenTableDialog(owner, editor);
+
+    private static TableEditorWindow PressInOpenTableEditor(EditorTestHost host, Key key, KeyModifiers modifiers)
     {
-        var (_, editor) = Show(host);
+        var (window, editor) = Show(host);
         editor.PromptBox.Focus();
-        Click(editor.TableButton);
-        editor.TableEditor.RowBoxes[0][0].RaiseEvent(new KeyEventArgs
+        var dialog = OpenTableDialog(window, editor);
+        dialog.TableEditor.RowBoxes[0][0].RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyDownEvent,
             Key = key,
             KeyModifiers = modifiers,
         });
         Dispatcher.UIThread.RunJobs();
-        return FlyoutBase.GetAttachedFlyout(editor.TableButton)!;
+        return dialog;
     }
 
     private static int CodeBlockTextBlockCount(string prompt)
@@ -456,7 +425,7 @@ public sealed class PromptEditorToolbarTests
         return preview.Blocks.Children.Single().GetVisualDescendants().OfType<TextBlock>().Count();
     }
 
-    private static Button CellsGridButton(TableEditorFlyoutControl table, int row, int column)
+    private static Button CellsGridButton(TableEditorControl table, int row, int column)
     {
         var cell = table.CellsGrid.Children.Single(child => Grid.GetRow(child) == row && Grid.GetColumn(child) == column);
         return cell as Button ?? ((Panel)cell).Children.OfType<Button>().First();

@@ -119,6 +119,31 @@ public sealed class PromptTableCodecTests
     }
 
     [Test]
+    public void AreEqual_SameContentInDifferentInstances_IsTrue()
+    {
+        Assert.That(PromptTableCodec.AreEqual(PromptTableCodec.CreateDefault(), PromptTableCodec.CreateDefault()), Is.True);
+        Assert.That(PromptTableCodec.AreEqual(null, null), Is.True);
+    }
+
+    [Test]
+    public void AreEqual_AnyStructuralDifference_IsFalse()
+    {
+        var original = PromptTableCodec.CreateDefault();
+        var differentHeader = original with { Headers = ["Имя", "Столбец 2"] };
+        var differentCell = original with { Rows = [["1", string.Empty], [string.Empty, string.Empty]] };
+        var differentAlignment = original with { Alignments = [QuizDocxTableAlignment.Left, QuizDocxTableAlignment.Right] };
+        var extraRow = PromptTableCodec.CreateDefault(bodyRows: 3);
+        var extraColumn = PromptTableCodec.CreateDefault(columns: 3);
+
+        foreach (var changed in new[] { differentHeader, differentCell, differentAlignment, extraRow, extraColumn })
+        {
+            Assert.That(PromptTableCodec.AreEqual(original, changed), Is.False);
+        }
+
+        Assert.That(PromptTableCodec.AreEqual(original, null), Is.False);
+    }
+
+    [Test]
     public void TryFindTableAtCaret_ParseEditSerialize_PreservesSurroundingText()
     {
         const string source = "Дано:\n|  | Пн | Вт |\n| --- | :---: | ---: |\n| Петя | 1 | 2 |\nНайдите сумму.";

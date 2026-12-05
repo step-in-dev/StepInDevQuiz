@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Views;
 
@@ -11,8 +12,9 @@ namespace StepInDev.Quiz.Desktop.Controls;
 /// <summary>
 /// Visual editor for a Markdown pipe table: cells, column alignment, and the
 /// «empty top-left cell = row headers» convention used by the student player.
+/// Cells navigate like a spreadsheet and accept a range pasted from Excel.
 /// </summary>
-public partial class TableEditorFlyoutControl : UserControl
+public partial class TableEditorControl : UserControl
 {
     private const string DismissIcon = "DismissIcon";
 
@@ -21,9 +23,11 @@ public partial class TableEditorFlyoutControl : UserControl
     private readonly List<List<string>> _rows = [];
     private readonly List<TextBox> _headerBoxes = [];
     private readonly List<List<TextBox>> _rowBoxes = [];
+    private readonly TableCellClipboardPaste _cellPaste = new();
+    private EditableMarkdownTable? _initialTable;
     private bool _loading;
 
-    public TableEditorFlyoutControl()
+    public TableEditorControl()
     {
         InitializeComponent();
         Load(PromptTableCodec.CreateDefault(), isEditingExisting: false);
@@ -43,12 +47,13 @@ public partial class TableEditorFlyoutControl : UserControl
 
     internal IReadOnlyList<IReadOnlyList<TextBox>> RowBoxes => _rowBoxes;
 
+    internal bool HasUnsavedChanges => !PromptTableCodec.AreEqual(_initialTable, BuildTable());
+
     internal void Load(EditableMarkdownTable table, bool isEditingExisting)
     {
         ArgumentNullException.ThrowIfNull(table);
 
         IsEditingExisting = isEditingExisting;
-        TitleText.Text = isEditingExisting ? "Редактировать таблицу" : "Новая таблица";
         SubmitButton.Content = isEditingExisting ? "Применить" : "Вставить";
 
         var columns = table.Headers.Count;
@@ -65,13 +70,18 @@ public partial class TableEditorFlyoutControl : UserControl
         RowHeadersCheckBox.IsChecked = table.HasRowHeaders;
         _loading = false;
         Rebuild();
+        _initialTable = BuildTable();
     }
 
+    /// <summary>A new table selects its first header so typing replaces «Столбец 1».</summary>
     internal void FocusFirstCell()
     {
-        var first = _headerBoxes.FirstOrDefault(static box => box.IsEnabled)
-            ?? _rowBoxes.SelectMany(static row => row).FirstOrDefault();
-        first?.Focus();
+        var selectAll = !IsEditingExisting;
+        if (!TryFocusCell(new TableCellPosition(0, 0), selectAll)
+            && !TryFocusCell(new TableCellPosition(0, 1), selectAll))
+        {
+            TryFocusCell(new TableCellPosition(1, 0), selectAll);
+        }
     }
 
     internal EditableMarkdownTable BuildTable()
@@ -106,9 +116,10 @@ public partial class TableEditorFlyoutControl : UserControl
         }
 
         Rebuild();
+        TryFocusCell(new TableCellPosition(0, _headers.Count - 1), selectAll: true);
     }
 
-    internal void AddRow()
+    internal void AddRow(int focusColumn = 0)
     {
         Capture();
         if (_rows.Count >= PromptTableCodec.MaxBodyRows)
@@ -118,6 +129,7 @@ public partial class TableEditorFlyoutControl : UserControl
 
         _rows.Add(Enumerable.Repeat(string.Empty, _headers.Count).ToList());
         Rebuild();
+        TryFocusCell(new TableCellPosition(_rows.Count, Math.Clamp(focusColumn, 0, _headers.Count - 1)), selectAll: false);
     }
 
     internal void RemoveColumn(int column)
@@ -203,13 +215,11 @@ public partial class TableEditorFlyoutControl : UserControl
         for (var column = 0; column < columns; column++)
         {
             Place(CreateColumnTools(column, columns), 0, column);
-            var header = new TextBox
-            {
-                Text = rowHeaders && column == 0 ? string.Empty : _headers[column],
-                PlaceholderText = rowHeaders && column == 0 ? string.Empty : PromptTableCodec.DefaultHeader(column),
-                IsEnabled = !(rowHeaders && column == 0),
-                Classes = { "header" },
-            };
+            var corner = rowHeaders && column == 0;
+            var header = CreateCell(new TableCellPosition(0, column), corner ? string.Empty : _headers[column]);
+            header.PlaceholderText = corner ? string.Empty : PromptTableCodec.DefaultHeader(column);
+            header.IsEnabled = !corner;
+            header.Classes.Add("header");
             _headerBoxes.Add(header);
             Place(header, 1, column);
         }
@@ -219,7 +229,8 @@ public partial class TableEditorFlyoutControl : UserControl
             var boxes = new List<TextBox>(columns);
             for (var column = 0; column < columns; column++)
             {
-                var cell = new TextBox { Text = _rows[row][column], PlaceholderText = "Значение" };
+                var cell = CreateCell(new TableCellPosition(row + 1, column), _rows[row][column]);
+                cell.PlaceholderText = "Значение";
                 cell.Classes.Set("rowHeader", rowHeaders && column == 0);
                 boxes.Add(cell);
                 Place(cell, row + 2, column);
@@ -234,6 +245,14 @@ public partial class TableEditorFlyoutControl : UserControl
 
         AddColumnButton.IsEnabled = columns < PromptTableCodec.MaxColumns;
         AddRowButton.IsEnabled = _rows.Count < PromptTableCodec.MaxBodyRows;
+    }
+
+    private TextBox CreateCell(TableCellPosition position, string text)
+    {
+        var box = new TextBox { Text = text };
+        box.KeyDown += (_, e) => OnCellKeyDown(position, e);
+        box.PastingFromClipboard += (_, e) => OnCellPastingFromClipboard(position, box, e);
+        return box;
     }
 
     private StackPanel CreateColumnTools(int column, int columns)
@@ -258,6 +277,8 @@ public partial class TableEditorFlyoutControl : UserControl
         {
             Classes = { "icon", "quiet", "table-tool" },
             IsEnabled = enabled,
+            // Tab walks the cells, not the per-column and per-row icon buttons.
+            IsTabStop = false,
             VerticalAlignment = VerticalAlignment.Center,
             Content = icon,
         };
@@ -271,6 +292,125 @@ public partial class TableEditorFlyoutControl : UserControl
         Grid.SetRow(control, row);
         Grid.SetColumn(control, column);
         CellsGrid.Children.Add(control);
+    }
+
+    private TextBox? CellAt(TableCellPosition position)
+    {
+        if (position.Column < 0 || position.Column >= _headerBoxes.Count)
+        {
+            return null;
+        }
+
+        if (position.Row == 0)
+        {
+            return _headerBoxes[position.Column];
+        }
+
+        return position.Row >= 1 && position.Row <= _rowBoxes.Count ? _rowBoxes[position.Row - 1][position.Column] : null;
+    }
+
+    private bool TryFocusCell(TableCellPosition position, bool selectAll)
+    {
+        if (CellAt(position) is not { IsEnabled: true } target)
+        {
+            return false;
+        }
+
+        target.Focus();
+        if (selectAll)
+        {
+            target.SelectAll();
+        }
+
+        // A row or column added a moment ago is laid out only after this pass.
+        Dispatcher.UIThread.Post(() => target.BringIntoView(), DispatcherPriority.Loaded);
+        return true;
+    }
+
+    private void OnCellKeyDown(TableCellPosition position, KeyEventArgs e)
+    {
+        switch (e.Key, e.KeyModifiers)
+        {
+            case (Key.Enter, KeyModifiers.None):
+                e.Handled = true;
+                if (position.Row < _rows.Count)
+                {
+                    TryFocusCell(position with { Row = position.Row + 1 }, selectAll: true);
+                }
+                else
+                {
+                    AddRow(position.Column);
+                }
+
+                break;
+            case (Key.Enter, KeyModifiers.Shift):
+                e.Handled = true;
+                TryFocusCell(position with { Row = position.Row - 1 }, selectAll: true);
+                break;
+            case (Key.Tab, KeyModifiers.None):
+                e.Handled = FocusNextCell(position);
+                break;
+            case (Key.Tab, KeyModifiers.Shift):
+                e.Handled = FocusPreviousCell(position);
+                break;
+        }
+    }
+
+    /// <summary>Leaves the bottom-right cell of a full-height table to the footer buttons.</summary>
+    private bool FocusNextCell(TableCellPosition position)
+    {
+        if (position.Column + 1 < _headers.Count)
+        {
+            return TryFocusCell(position with { Column = position.Column + 1 }, selectAll: true);
+        }
+
+        if (position.Row < _rows.Count)
+        {
+            return TryFocusCell(new TableCellPosition(position.Row + 1, 0), selectAll: true);
+        }
+
+        if (_rows.Count < PromptTableCodec.MaxBodyRows)
+        {
+            AddRow();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The first header (or the disabled row-header corner) hands focus back to the toolbar.</summary>
+    private bool FocusPreviousCell(TableCellPosition position)
+    {
+        if (position.Column > 0)
+        {
+            return TryFocusCell(position with { Column = position.Column - 1 }, selectAll: true);
+        }
+
+        return position.Row > 0
+            && TryFocusCell(new TableCellPosition(position.Row - 1, _headers.Count - 1), selectAll: true);
+    }
+
+    private async void OnCellPastingFromClipboard(TableCellPosition position, TextBox box, RoutedEventArgs e) =>
+        await _cellPaste.HandleAsync(box, e, pastedRows => PasteGrid(position, pastedRows));
+
+    private void PasteGrid(TableCellPosition position, IReadOnlyList<string[]> pastedRows)
+    {
+        Capture();
+        // The raw first header goes in: the paste never writes the row-header corner, so the header it hides survives.
+        var current = new EditableMarkdownTable(
+            _alignments.ToList(),
+            _headers.ToList(),
+            _rows.Select(static row => (IReadOnlyList<string>)row.ToList()).ToList());
+        var result = TableGridPaste.Apply(current, position, pastedRows, hasRowHeaders: RowHeadersCheckBox.IsChecked == true);
+
+        _alignments.Clear();
+        _alignments.AddRange(result.Table.Alignments);
+        _headers.Clear();
+        _headers.AddRange(result.Table.Headers);
+        _rows.Clear();
+        _rows.AddRange(result.Table.Rows.Select(static row => row.ToList()));
+        Rebuild();
+        TryFocusCell(result.FocusCell, selectAll: false);
     }
 
     private void OnRowHeadersChanged(object? sender, RoutedEventArgs e)

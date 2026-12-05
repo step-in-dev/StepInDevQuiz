@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -18,14 +17,12 @@ public partial class PromptEditorControl : UserControl
 {
     private readonly PromptClipboardPaste _promptPaste = new();
     private QuestionEditorViewModel? _question;
-    private (int Start, int End)? _editingTableRange;
     private bool _promptFocusedOnce;
+    private bool _isTableDialogOpen;
 
     public PromptEditorControl()
     {
         InitializeComponent();
-        TableEditor.Submitted += OnTableSubmitted;
-        TableEditor.Cancelled += OnTableCancelled;
         PromptBox.KeyDown += QuestionFieldKeyboard.HandleKeyDown;
         PromptBox.GotFocus += (_, _) => _promptFocusedOnce = true;
         DataContextChanged += OnDataContextChanged;
@@ -47,7 +44,6 @@ public partial class PromptEditorControl : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         Subscribe(null);
-        HideTableFlyout();
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
@@ -58,7 +54,6 @@ public partial class PromptEditorControl : UserControl
         }
 
         _promptFocusedOnce = false;
-        HideTableFlyout();
         PreviewToggleButton.IsChecked = false;
     }
 
@@ -94,7 +89,6 @@ public partial class PromptEditorControl : UserControl
         var preview = IsPreviewing;
         if (preview)
         {
-            HideTableFlyout();
             PromptPreview.Update(PromptBox.Text);
         }
 
@@ -151,47 +145,62 @@ public partial class PromptEditorControl : UserControl
         });
     }
 
-    private void OnTableButtonClick(object? sender, RoutedEventArgs e)
+    private async void OnTableButtonClick(object? sender, RoutedEventArgs e)
     {
+        if (_isTableDialogOpen || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
         MoveCaretToEndIfNeverFocused();
+        var question = DataContext;
         var text = PromptBox.Text ?? string.Empty;
-        // Same anchor as the insert in OnTableSubmitted, so a new table never lands inside an existing one.
+        // Same anchor as the insert in ApplyEditedTable, so a new table never lands inside an existing one.
         var caret = Math.Clamp(Math.Max(PromptBox.SelectionStart, PromptBox.SelectionEnd), 0, text.Length);
         var located = PromptTableCodec.TryFindTableAtCaret(text, caret);
-        _editingTableRange = located is null ? null : (located.StartOffset, located.EndOffset);
-        TableEditor.Load(located?.Table ?? PromptTableCodec.CreateDefault(), isEditingExisting: located is not null);
-        FlyoutBase.ShowAttachedFlyout(TableButton);
-        Dispatcher.UIThread.Post(TableEditor.FocusFirstCell, DispatcherPriority.Loaded);
+        var dialog = new TableEditorWindow(
+            located?.Table ?? PromptTableCodec.CreateDefault(),
+            isEditingExisting: located is not null);
+
+        _isTableDialogOpen = true;
+        EditableMarkdownTable? edited;
+        try
+        {
+            edited = await dialog.ShowDialog<EditableMarkdownTable?>(owner);
+        }
+        finally
+        {
+            _isTableDialogOpen = false;
+        }
+
+        if (!this.IsAttachedToVisualTree() || IsPreviewing || !ReferenceEquals(DataContext, question))
+        {
+            return;
+        }
+
+        if (edited is null)
+        {
+            PromptBox.Focus();
+            return;
+        }
+
+        ApplyEditedTable(edited, located);
     }
 
-    private void OnTableSubmitted(object? sender, EditableMarkdownTable table)
+    private void ApplyEditedTable(EditableMarkdownTable table, LocatedMarkdownTable? located)
     {
         var markdown = PromptTableCodec.Serialize(table);
-        var range = _editingTableRange;
-        HideTableFlyout();
         TextBoxFormatting.Apply(PromptBox, (text, start, end) =>
         {
-            if (range is { } existing)
+            if (located is not null)
             {
-                return PromptFormatting.ReplaceRangeWithBlock(text, existing.Start, existing.End, markdown);
+                return PromptFormatting.ReplaceRangeWithBlock(text, located.StartOffset, located.EndOffset, markdown);
             }
 
             var after = Math.Max(start, end);
             var insertAt = InsertionPointOutsideCodeFence(text ?? string.Empty, after, after);
             return PromptFormatting.InsertBlock(text, insertAt.Start, markdown);
         });
-    }
-
-    private void OnTableCancelled(object? sender, EventArgs e)
-    {
-        HideTableFlyout();
-        PromptBox.Focus();
-    }
-
-    private void HideTableFlyout()
-    {
-        _editingTableRange = null;
-        FlyoutBase.GetAttachedFlyout(TableButton)?.Hide();
     }
 
     /// <summary>

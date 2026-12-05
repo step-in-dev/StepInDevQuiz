@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+        x:Class="StepInDev.Quiz.Desktop.Views.TableEditorWindow"
+        Width="660"
+        Height="420"
+        MinWidth="460"
+        MinHeight="280"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <controls:TableEditorControl x:Name="TableEditor"
+                                 Margin="16" />
+</Window>

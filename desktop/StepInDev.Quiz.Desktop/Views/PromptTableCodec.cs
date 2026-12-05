@@ -47,6 +47,24 @@ internal static class PromptTableCodec
         return new EditableMarkdownTable(alignments, headers, rows);
     }
 
+    public static bool AreEqual(EditableMarkdownTable? left, EditableMarkdownTable? right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || right is null
+            || !left.Alignments.SequenceEqual(right.Alignments)
+            || !left.Headers.SequenceEqual(right.Headers, StringComparer.Ordinal)
+            || left.Rows.Count != right.Rows.Count)
+        {
+            return false;
+        }
+
+        return left.Rows.Zip(right.Rows).All(static pair => pair.First.SequenceEqual(pair.Second, StringComparer.Ordinal));
+    }
+
     public static LocatedMarkdownTable? TryFindTableAtCaret(string? source, int caretOffset)
     {
         var text = source ?? string.Empty;

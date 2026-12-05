@@ -6,10 +6,6 @@
              x:Class="StepInDev.Quiz.Desktop.Controls.PromptEditorControl"
              x:DataType="vm:QuestionEditorViewModel">
     <UserControl.Styles>
-        <Style Selector="FlyoutPresenter.table-editor">
-            <Setter Property="MaxWidth" Value="760" />
-            <Setter Property="MaxHeight" Value="560" />
-        </Style>
         <Style Selector="ToggleButton.prompt-tool:checked">
             <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
         </Style>
@@ -58,12 +54,6 @@
                                 ToolTip.Tip="Таблица: вставить новую или изменить ту, где стоит курсор"
                                 Click="OnTableButtonClick">
                             <PathIcon Data="{StaticResource TableAddIcon}" Width="16" Height="16" />
-                            <FlyoutBase.AttachedFlyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft"
-                                        FlyoutPresenterClasses="table-editor">
-                                    <controls:TableEditorFlyoutControl x:Name="TableEditor" />
-                                </Flyout>
-                            </FlyoutBase.AttachedFlyout>
                         </Button>
                         <Border Width="1"
                                 Height="16"
