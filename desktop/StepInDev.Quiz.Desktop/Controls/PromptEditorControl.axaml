@@ -86,7 +86,6 @@
                      TextWrapping="Wrap"
                      ClearSelectionOnLostFocus="False"
                      views:TextBoxFormattingMenu.IsEnabled="True"
-                     KeyDown="OnPromptKeyDown"
                      PastingFromClipboard="OnPromptPastingFromClipboard" />
             <controls:PromptPreviewControl x:Name="PromptPreview"
                                            IsVisible="False" />

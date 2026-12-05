@@ -1,9 +1,10 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 
@@ -18,32 +19,66 @@ public partial class PromptEditorControl : UserControl
     private readonly PromptClipboardPaste _promptPaste = new();
     private QuestionEditorViewModel? _question;
     private (int Start, int End)? _editingTableRange;
+    private bool _promptFocusedOnce;
 
     public PromptEditorControl()
     {
         InitializeComponent();
         TableEditor.Submitted += OnTableSubmitted;
         TableEditor.Cancelled += OnTableCancelled;
+        PromptBox.KeyDown += QuestionFieldKeyboard.HandleKeyDown;
+        PromptBox.GotFocus += (_, _) => _promptFocusedOnce = true;
         DataContextChanged += OnDataContextChanged;
     }
 
     internal bool IsPreviewing => PreviewToggleButton.IsChecked == true;
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Subscribe(DataContext as QuestionEditorViewModel);
+        if (IsPreviewing)
+        {
+            PromptPreview.Update(PromptBox.Text);
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Subscribe(null);
+        HideTableFlyout();
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        if (this.IsAttachedToVisualTree())
+        {
+            Subscribe(DataContext as QuestionEditorViewModel);
+        }
+
+        _promptFocusedOnce = false;
+        HideTableFlyout();
+        PreviewToggleButton.IsChecked = false;
+    }
+
+    private void Subscribe(QuestionEditorViewModel? question)
+    {
+        if (ReferenceEquals(question, _question))
+        {
+            return;
+        }
+
         if (_question is not null)
         {
             _question.PropertyChanged -= OnQuestionPropertyChanged;
         }
 
-        _question = DataContext as QuestionEditorViewModel;
+        _question = question;
         if (_question is not null)
         {
             _question.PropertyChanged += OnQuestionPropertyChanged;
         }
-
-        HideTableFlyout();
-        PreviewToggleButton.IsChecked = false;
     }
 
     private void OnQuestionPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -74,29 +109,44 @@ public partial class PromptEditorControl : UserControl
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
-    private void OnPromptKeyDown(object? sender, KeyEventArgs e) =>
-        QuestionFieldKeyboard.HandleKeyDown(sender, e);
-
     private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
         await _promptPaste.HandleAsync(sender, e);
 
-    private void OnInlineCodeClick(object? sender, RoutedEventArgs e) =>
+    private void OnInlineCodeClick(object? sender, RoutedEventArgs e)
+    {
+        MoveCaretToEndIfNeverFocused();
         TextBoxFormatting.ToggleInlineCode(PromptBox);
+    }
+
+    /// <summary>
+    /// A prompt that was never clicked into has its caret at 0; toolbar inserts belong after the
+    /// question text, not before it.
+    /// </summary>
+    private void MoveCaretToEndIfNeverFocused()
+    {
+        if (_promptFocusedOnce)
+        {
+            return;
+        }
+
+        var length = PromptBox.Text?.Length ?? 0;
+        PromptBox.SelectionStart = length;
+        PromptBox.SelectionEnd = length;
+        PromptBox.CaretIndex = length;
+    }
 
     private void OnCodeBlockLanguageClick(object? sender, RoutedEventArgs e)
     {
         var language = (sender as MenuItem)?.Tag as string;
         TextBoxFormatting.LastCodeLanguage = string.IsNullOrEmpty(language) ? null : language;
+        MoveCaretToEndIfNeverFocused();
         // The menu flyout returns focus to the button as it closes; edit after that settles.
         Dispatcher.UIThread.Post(() => TextBoxFormatting.InsertCodeBlock(PromptBox, language));
     }
 
     private void OnTableButtonClick(object? sender, RoutedEventArgs e)
     {
+        MoveCaretToEndIfNeverFocused();
         var text = PromptBox.Text ?? string.Empty;
         var caret = Math.Clamp(Math.Min(PromptBox.SelectionStart, PromptBox.SelectionEnd), 0, text.Length);
         var located = PromptTableCodec.TryFindTableAtCaret(text, caret);
@@ -118,7 +168,8 @@ public partial class PromptEditorControl : UserControl
                 return PromptFormatting.ReplaceRangeWithBlock(text, existing.Start, existing.End, markdown);
             }
 
-            var insertAt = InsertionPointOutsideCodeFence(text ?? string.Empty, start, end);
+            var after = Math.Max(start, end);
+            var insertAt = InsertionPointOutsideCodeFence(text ?? string.Empty, after, after);
             return PromptFormatting.ReplaceRangeWithBlock(text, insertAt.Start, insertAt.End, markdown);
         });
     }

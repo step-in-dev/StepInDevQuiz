@@ -17,6 +17,11 @@ internal static class PromptFormatting
     {
         var text = source ?? string.Empty;
         var (start, end) = Normalize(text, selectionStart, selectionEnd);
+        if (TouchesCodeFence(text, start, end))
+        {
+            return new TextEditResult(text, start, end);
+        }
+
         if (start == end)
         {
             var inserted = text.Insert(start, $"`{InlineCodePlaceholder}`");
@@ -32,7 +37,8 @@ internal static class PromptFormatting
         if (selected.Length >= 3
             && selected[0] == '`'
             && selected[^1] == '`'
-            && !selected[1..^1].Contains('`'))
+            && !selected[1..^1].Contains('`')
+            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start, end - 1))
         {
             var inner = selected[1..^1];
             return new TextEditResult(text.Remove(start, selected.Length).Insert(start, inner), start, start + inner.Length);
@@ -42,7 +48,8 @@ internal static class PromptFormatting
             && end < text.Length
             && text[start - 1] == '`'
             && text[end] == '`'
-            && !selected.Contains('`'))
+            && !selected.Contains('`')
+            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start - 1, end))
         {
             var unwrapped = text.Remove(end, 1).Remove(start - 1, 1);
             return new TextEditResult(unwrapped, start - 1, end - 1);
@@ -56,7 +63,7 @@ internal static class PromptFormatting
     {
         var text = source ?? string.Empty;
         var (start, end) = Normalize(text, selectionStart, selectionEnd);
-        if (start == end && PromptPaste.IsInsideCodeFence(text, start))
+        if (TouchesCodeFence(text, start, end))
         {
             return new TextEditResult(text, start, end);
         }
@@ -98,6 +105,10 @@ internal static class PromptFormatting
         var end = Math.Clamp(Math.Max(selectionStart, selectionEnd), 0, text.Length);
         return (start, end);
     }
+
+    /// <summary>Backticks or a nested fence inside a code block would change the code itself.</summary>
+    private static bool TouchesCodeFence(string text, int start, int end) =>
+        PromptPaste.IsInsideCodeFence(text, start) || PromptPaste.IsInsideCodeFence(text, end);
 
     private static string TrimOneOuterLineBreak(string value)
     {

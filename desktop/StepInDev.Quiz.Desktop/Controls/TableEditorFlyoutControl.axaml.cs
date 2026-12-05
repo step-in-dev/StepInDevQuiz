@@ -120,7 +120,7 @@ public partial class TableEditorFlyoutControl : UserControl
         Rebuild();
     }
 
-    private void RemoveColumn(int column)
+    internal void RemoveColumn(int column)
     {
         Capture();
         if (_headers.Count <= PromptTableCodec.MinColumns)
@@ -133,6 +133,14 @@ public partial class TableEditorFlyoutControl : UserControl
         foreach (var row in _rows)
         {
             row.RemoveAt(column);
+        }
+
+        if (column == 0 && RowHeadersCheckBox.IsChecked == true)
+        {
+            // The row-header column is gone; the next column keeps its own header.
+            _loading = true;
+            RowHeadersCheckBox.IsChecked = false;
+            _loading = false;
         }
 
         Rebuild();
@@ -166,7 +174,11 @@ public partial class TableEditorFlyoutControl : UserControl
     {
         for (var column = 0; column < _headerBoxes.Count && column < _headers.Count; column++)
         {
-            _headers[column] = _headerBoxes[column].Text ?? string.Empty;
+            // The disabled row-header corner shows blank; keep the header it hides for when row headers go off.
+            if (_headerBoxes[column].IsEnabled)
+            {
+                _headers[column] = _headerBoxes[column].Text ?? string.Empty;
+            }
         }
 
         for (var row = 0; row < _rowBoxes.Count && row < _rows.Count; row++)

@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Avalonia.Platform.Storage;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -15,7 +14,7 @@ internal enum PromptPasteKind
 /// Chooses how paste into a question prompt should behave when the clipboard
 /// may contain an image file, text, and/or a raw bitmap.
 /// </summary>
-internal static partial class PromptPaste
+internal static class PromptPaste
 {
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -182,7 +181,7 @@ internal static partial class PromptPaste
             lineEnd += 1;
         }
 
-        if (FenceLineRegex().IsMatch(text[lineStart..lineEnd]))
+        if (PromptMarkdownSyntax.IsFenceLine(text[lineStart..lineEnd]))
         {
             return true;
         }
@@ -205,7 +204,7 @@ internal static partial class PromptPaste
             return false;
         }
 
-        return before.Split('\n').Count(FenceLineRegex().IsMatch) % 2 == 1;
+        return before.Split('\n').Count(PromptMarkdownSyntax.IsFenceLine) % 2 == 1;
     }
 
     public static bool IsSupportedImagePath(string? path)
@@ -290,10 +289,4 @@ internal static partial class PromptPaste
 
         return builder.ToString();
     }
-
-    [GeneratedRegex(
-        @"^[ \t]*```(?:[ \t]*[A-Za-z0-9_+-]+)?[ \t]*$",
-        RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 1000)]
-    private static partial Regex FenceLineRegex();
 }

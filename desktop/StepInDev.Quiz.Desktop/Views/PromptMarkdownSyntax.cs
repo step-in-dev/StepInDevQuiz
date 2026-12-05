@@ -130,6 +130,49 @@ internal static partial class PromptMarkdownSyntax
         return runs;
     }
 
+    /// <summary>
+    /// True when the backticks at <paramref name="open"/> and <paramref name="close"/> pair up as one
+    /// inline code span under <see cref="SplitInline"/> rules, not the end of one span and the start of the next.
+    /// </summary>
+    public static bool IsInlineCodeSpan(string source, int open, int close)
+    {
+        var index = open;
+        while (index > 0 && source[index - 1] is not ('\n' or '\r'))
+        {
+            index -= 1;
+        }
+
+        while (index <= open)
+        {
+            var tick = source.IndexOf('`', index);
+            if (tick < 0 || tick > open)
+            {
+                return false;
+            }
+
+            var pair = NextBacktickOnLine(source, tick + 1);
+            if (pair < 0)
+            {
+                return false;
+            }
+
+            if (pair == tick + 1)
+            {
+                index = tick + 1;
+                continue;
+            }
+
+            if (tick == open)
+            {
+                return pair == close;
+            }
+
+            index = pair + 1;
+        }
+
+        return false;
+    }
+
     /// <summary>Table cell text as the player shows it: <c>\|</c> outside inline code becomes <c>|</c>.</summary>
     public static IReadOnlyList<PromptInlineRun> ParseTableCell(string cell) =>
         SplitInline(cell)

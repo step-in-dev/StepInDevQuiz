@@ -8,13 +8,12 @@ namespace StepInDev.Quiz.Desktop.Tests.Views;
 public sealed class PromptPreviewParserTests
 {
     [Test]
-    public void Parse_PlainProse_IsOneParagraphWithoutRichFormatting()
+    public void Parse_PlainProse_IsOneParagraph()
     {
         var blocks = PromptPreviewParser.Parse("Сколько будет 2 + 2?");
 
         var paragraph = (PromptParagraphBlock)blocks.Single();
         Assert.That(paragraph.Runs, Is.EqualTo(new[] { new PromptInlineRun(false, "Сколько будет 2 + 2?") }));
-        Assert.That(PromptPreviewParser.HasRichFormatting("Сколько будет 2 + 2?"), Is.False);
     }
 
     [Test]
@@ -28,7 +27,6 @@ public sealed class PromptPreviewParserTests
             new PromptInlineRun(true, "print(x)"),
             new PromptInlineRun(false, "?"),
         }));
-        Assert.That(PromptPreviewParser.HasRichFormatting("Что выведет `print(x)`?"), Is.True);
     }
 
     [Test]

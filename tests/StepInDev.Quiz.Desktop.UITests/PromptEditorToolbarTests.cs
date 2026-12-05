@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -197,6 +199,121 @@ public sealed class PromptEditorToolbarTests
         Assert.That(
             menu!.Items.OfType<MenuItem>().Select(static item => item.Header as string),
             Is.EqualTo(ContextMenuHeaders));
+    }
+
+    [AvaloniaTest]
+    public void TableButton_WithSelection_InsertsTableAfterItInsteadOfReplacingIt()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Найдите x."));
+        var (_, editor) = Show(host);
+        var question = host.Editor.Questions[0];
+        editor.PromptBox.Focus();
+        editor.PromptBox.SelectionStart = 8;
+        editor.PromptBox.SelectionEnd = 9;
+
+        Click(editor.TableButton);
+        Click(editor.TableEditor.SubmitButton);
+
+        Assert.That(
+            question.Prompt,
+            Is.EqualTo("Найдите x\n| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n|  |  |\n\n."));
+    }
+
+    [AvaloniaTest]
+    public void InlineCodeButton_PromptNeverFocused_InsertsAtEnd()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Выведите "));
+        var (_, editor) = Show(host);
+
+        Click(editor.InlineCodeButton);
+
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Выведите `код`"));
+    }
+
+    [AvaloniaTest]
+    public void TableEditor_RowHeadersOnThenOff_KeepsCustomFirstHeader()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        Click(editor.TableButton);
+        var table = editor.TableEditor;
+        table.HeaderBoxes[0].Text = "Имя";
+
+        table.RowHeadersCheckBox.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        table.RowHeadersCheckBox.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(table.HeaderBoxes[0].Text, Is.EqualTo("Имя"));
+    }
+
+    [AvaloniaTest]
+    public void TableEditor_RemoveRowHeaderColumn_KeepsNextColumnHeader()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        Click(editor.TableButton);
+        var table = editor.TableEditor;
+        Click(table.AddColumnButton);
+        table.HeaderBoxes[1].Text = "Возраст";
+        table.RowHeadersCheckBox.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        table.RemoveColumn(0);
+        Dispatcher.UIThread.RunJobs();
+        Click(table.SubmitButton);
+
+        Assert.That(table.RowHeadersCheckBox.IsChecked, Is.False);
+        Assert.That(
+            host.Editor.Questions[0].Prompt,
+            Does.StartWith("| Возраст | Столбец 3 |\n"));
+    }
+
+    [AvaloniaTest]
+    public void TableFlyout_ClickOutside_ClosesWithoutChangingPrompt()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var (window, editor) = Show(host);
+        editor.PromptBox.Focus();
+        Click(editor.TableButton);
+        var flyout = FlyoutBase.GetAttachedFlyout(editor.TableButton)!;
+        Assert.That(flyout.IsOpen, Is.True);
+
+        window.MouseDown(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
+        window.MouseUp(new Point(window.Width - 4, window.Height - 4), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(flyout.IsOpen, Is.False);
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
+    }
+
+    [AvaloniaTest]
+    public void ContextMenu_IsSharedAndActsOnTheBoxItWasOpenedFor()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
+        var (window, _) = Show(host);
+        var choices = host.Editor.Questions[0].Choices;
+        choices[1].Text = "y = 2";
+        Dispatcher.UIThread.RunJobs();
+        var box = window.GetVisualDescendants().OfType<TextBox>()
+            .Single(candidate => ReferenceEquals(candidate.DataContext, choices[1]) && candidate.Text == "y = 2");
+        var firstBox = window.GetVisualDescendants().OfType<TextBox>()
+            .First(candidate => ReferenceEquals(candidate.DataContext, choices[0]));
+        box.Focus();
+        box.SelectAll();
+
+        var menu = (MenuFlyout)box.ContextFlyout!;
+        Assert.That(firstBox.ContextFlyout, Is.SameAs(menu));
+        menu.ShowAt(box);
+        Dispatcher.UIThread.RunJobs();
+        menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == "Код в строке")
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        menu.Hide();
+
+        Assert.That(choices[1].Text, Is.EqualTo("`y = 2`"));
     }
 
     private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host)

@@ -130,26 +130,13 @@ public partial class PromptPreviewControl : UserControl
             grid.Children.Add(line);
         }
 
-        var content = new Panel();
-        content.Children.Add(new ScrollViewer
+        var content = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = grid,
             Padding = new Thickness(0, 8),
-        });
-        if (language != PromptCodeLanguage.None)
-        {
-            content.Children.Add(new TextBlock
-            {
-                Text = language.ToString(),
-                FontSize = 11,
-                Foreground = CommentBrush,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 4, 8, 0),
-            });
-        }
+        };
 
         return new Border
         {

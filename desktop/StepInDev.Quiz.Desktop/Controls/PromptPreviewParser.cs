@@ -49,13 +49,6 @@ internal static class PromptPreviewParser
         return result;
     }
 
-    public static bool HasRichFormatting(string? source) =>
-        Parse(source).Any(static block => block switch
-        {
-            PromptParagraphBlock paragraph => paragraph.Runs.Any(static run => run.IsCode),
-            _ => true,
-        });
-
     private static void AddParagraph(List<IPromptPreviewBlock> result, string text)
     {
         var trimmed = text.Trim('\n');

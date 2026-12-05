@@ -53,6 +53,46 @@ public sealed class PromptFormattingTests
         Assert.That(result.Text[result.SelectionStart..result.SelectionEnd], Is.EqualTo("a = 1\nb = 2"));
     }
 
+    [TestCase(3, 8, TestName = "ToggleInlineCode_ProseBetweenTwoSpans_WrapsInsteadOfMerging")]
+    [TestCase(2, 9, TestName = "ToggleInlineCode_ProseBetweenTwoSpansWithTheirTicks_WrapsInsteadOfMerging")]
+    public void ToggleInlineCode_ProseBetweenTwoSpans_WrapsInsteadOfMerging(int start, int end)
+    {
+        var result = PromptFormatting.ToggleInlineCode("`x` and `y`", start, end);
+
+        Assert.That(result.Text, Is.Not.EqualTo("`x and y`"));
+        Assert.That(result.Text, Is.EqualTo("`x`` and ``y`"));
+    }
+
+    [TestCase(7, 8)]
+    [TestCase(6, 9)]
+    public void ToggleInlineCode_SecondSpanOnLine_StillUnwraps(int start, int end)
+    {
+        var result = PromptFormatting.ToggleInlineCode("`a` b `c`", start, end);
+
+        Assert.That(result.Text, Is.EqualTo("`a` b c"));
+    }
+
+    [TestCase(6, 6)]
+    [TestCase(4, 9)]
+    public void ToggleInlineCode_InsideCodeFence_LeavesTextUnchanged(int start, int end)
+    {
+        const string source = "```\nx = 1\n```";
+
+        var result = PromptFormatting.ToggleInlineCode(source, start, end);
+
+        Assert.That(result.Text, Is.EqualTo(source));
+    }
+
+    [Test]
+    public void InsertCodeBlock_SelectionInsideExistingFence_DoesNotNestFence()
+    {
+        const string source = "```python\nx = 1\ny = 2\n```";
+
+        var result = PromptFormatting.InsertCodeBlock(source, 10, 21, language: null);
+
+        Assert.That(result.Text, Is.EqualTo(source));
+    }
+
     [Test]
     public void ToggleInlineCode_ClampsOutOfRangeAndReversedSelection()
     {
