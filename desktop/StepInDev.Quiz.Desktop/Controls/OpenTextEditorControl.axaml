@@ -12,10 +12,25 @@
     </UserControl.Styles>
     <StackPanel Spacing="8">
         <DockPanel>
-            <StackPanel DockPanel.Dock="Right"
+            <StackPanel x:Name="OpenTextModeSelector"
+                        DockPanel.Dock="Right"
                         Orientation="Horizontal"
                         Spacing="8"
-                        VerticalAlignment="Center">
+                        VerticalAlignment="Center"
+                        Background="Transparent">
+                <ToolTip.Tip>
+                    <StackPanel MaxWidth="340" Spacing="12">
+                        <TextBlock TextWrapping="Wrap">
+                            <Bold>Режим «Текст»</Bold>: для слов и фраз — лишние пробелы и разница между «ё» и «е» не учитываются; регистр проверяется только с галочкой «Учитывать регистр»
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Bold>Режим «Число»</Bold>: сравнивает ответы как числа (42 = 42,0 = 42.0), точка и запятая равнозначны, единицы измерения не допускаются; при необходимости можно задать точность ±
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap">
+                            <Bold>Режим «Вывод программы»</Bold>: многострочное моноширинное поле у ученика, регистр и отступы всегда учитываются, пробелы в конце строк и пустые строки в конце игнорируются; галочка «Без учёта пробелов» убирает пробелы и табы, сохраняя переносы строк
+                        </TextBlock>
+                    </StackPanel>
+                </ToolTip.Tip>
                 <TextBlock Text="Проверка:"
                            Opacity="0.75"
                            VerticalAlignment="Center" />
