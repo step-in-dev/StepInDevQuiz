@@ -26,7 +26,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
         string acceptedAnswer,
         IReadOnlyList<ChoiceContent> choices,
         int points = QuizLimits.DefaultQuestionPoints,
-        string? imageId = null)
+        string? imageId = null,
+        OpenTextRule? openTextRule = null)
     {
         _suppressSideEffects = true;
         Editor = editor;
@@ -37,7 +38,10 @@ public partial class QuestionEditorViewModel : ViewModelBase
         _committedPoints = QuizLimits.NormalizeQuestionPoints(points);
         Points = _committedPoints;
         AddChoices(choices);
+        OpenText = new OpenTextRuleEditorViewModel(NotifyEditedIfActive);
         AcceptedAnswer = acceptedAnswer;
+        OpenText.PrimaryAnswer = acceptedAnswer;
+        OpenText.LoadFrom(openTextRule);
         ImageId = imageId;
         _suppressSideEffects = false;
 
@@ -142,6 +146,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
     [ObservableProperty]
     public partial string AcceptedAnswer { get; set; }
 
+    public OpenTextRuleEditorViewModel OpenText { get; }
+
     [ObservableProperty]
     public partial decimal? Points { get; set; }
 
@@ -233,7 +239,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
             content.AcceptedAnswer,
             content.Choices,
             content.Points,
-            content.ImageId);
+            content.ImageId,
+            content.OpenTextRule);
     }
 
     public QuestionContent ToContent()
@@ -245,7 +252,8 @@ public partial class QuestionEditorViewModel : ViewModelBase
             AcceptedAnswer ?? string.Empty,
             Choices.Select(choice => choice.ToContent()).ToList(),
             _committedPoints,
-            ImageId);
+            ImageId,
+            Type == QuestionType.OpenText ? OpenText.ToRule() : null);
     }
 
     internal void ApplyContent(QuestionContent content)
@@ -262,6 +270,9 @@ public partial class QuestionEditorViewModel : ViewModelBase
             {
                 AcceptedAnswer = content.AcceptedAnswer;
             }
+
+            OpenText.PrimaryAnswer = content.AcceptedAnswer;
+            OpenText.LoadFrom(content.Type == QuestionType.OpenText ? content.OpenTextRule : null);
 
             var points = QuizLimits.NormalizeQuestionPoints(content.Points);
             _committedPoints = points;
@@ -311,7 +322,11 @@ public partial class QuestionEditorViewModel : ViewModelBase
 
     partial void OnPromptChanged(string value) => NotifyEditedIfActive();
 
-    partial void OnAcceptedAnswerChanged(string value) => NotifyEditedIfActive();
+    partial void OnAcceptedAnswerChanged(string value)
+    {
+        OpenText.PrimaryAnswer = value;
+        NotifyEditedIfActive();
+    }
 
     private void NotifyEditedIfActive()
     {
@@ -546,89 +561,6 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
     }
 
-    partial void OnTypeChanged(QuestionType value)
-    {
-        if (_suppressSideEffects)
-        {
-            return;
-        }
-
-        if (value == QuestionType.OpenText)
-        {
-            Choices.Clear();
-            NotifyChoiceAddabilityChanged();
-            Editor.NotifyEdited();
-            return;
-        }
-
-        AcceptedAnswer = string.Empty;
-
-        if (value != QuestionType.Matching)
-        {
-            ClearMatches();
-        }
-
-        if (value == QuestionType.Order)
-        {
-            ClearCorrectMarks();
-            EnsureOrderStepCount();
-        }
-        else if (value == QuestionType.Matching)
-        {
-            ClearCorrectMarks();
-            EnsureMatchingPairCount();
-        }
-        else if (value == QuestionType.SingleChoice)
-        {
-            CollapseToSingleCorrectChoice();
-        }
-
-        foreach (var choice in Choices)
-        {
-            choice.NotifyRadioGroupNameChanged();
-        }
-
-        NotifyChoiceAddabilityChanged();
-        Editor.NotifyEdited();
-    }
-
-    private void ClearCorrectMarks()
-    {
-        foreach (var choice in Choices)
-        {
-            if (choice.IsCorrect)
-            {
-                choice.IsCorrect = false;
-            }
-        }
-    }
-
-    private void ClearMatches()
-    {
-        foreach (var choice in Choices)
-        {
-            if (choice.Match.Length > 0)
-            {
-                choice.Match = string.Empty;
-            }
-        }
-    }
-
-    private void EnsureMatchingPairCount()
-    {
-        while (Choices.Count < QuizLimits.MinMatchingPairs)
-        {
-            Choices.Add(ChoiceEditorViewModel.CreateNew(this));
-        }
-
-        while (Choices.Count > QuizLimits.MaxMatchingPairs)
-        {
-            Choices.RemoveAt(Choices.Count - 1);
-        }
-
-        NotifyChoiceAddabilityChanged();
-    }
-
     private void NotifyChoiceAddabilityChanged()
     {
         OnPropertyChanged(nameof(CanAddMatchingPair));
@@ -703,41 +635,5 @@ public partial class QuestionEditorViewModel : ViewModelBase
         }
 
         return -1;
-    }
-
-    private void EnsureOrderStepCount()
-    {
-        while (Choices.Count < QuizLimits.MinOrderSteps)
-        {
-            Choices.Add(ChoiceEditorViewModel.CreateNew(this));
-        }
-
-        while (Choices.Count > QuizLimits.MaxChoicesPerQuestion)
-        {
-            Choices.RemoveAt(Choices.Count - 1);
-        }
-
-        NotifyChoiceAddabilityChanged();
-    }
-
-    private void CollapseToSingleCorrectChoice()
-    {
-        var kept = false;
-        foreach (var choice in Choices)
-        {
-            if (!choice.IsCorrect)
-            {
-                continue;
-            }
-
-            if (kept)
-            {
-                choice.IsCorrect = false;
-            }
-            else
-            {
-                kept = true;
-            }
-        }
     }
 }

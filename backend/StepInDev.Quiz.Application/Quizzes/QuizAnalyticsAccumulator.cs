@@ -82,7 +82,8 @@ internal sealed class QuestionBucket
                     choice.IsCorrect,
                     choice.Match))
                 .ToList(),
-            question.Points);
+            question.Points,
+            question.OpenTextRule);
         return new QuestionBucket(question.Id, definition, isDeleted: false, question.ImageId);
     }
 
@@ -141,7 +142,9 @@ internal sealed class QuestionBucket
             case QuestionType.OpenText:
                 if (!isCorrect && hasAnswer)
                 {
-                    AddWrongText(WrongTexts, answer!.Text);
+                    AddWrongText(
+                        WrongTexts,
+                        OpenTextMatcher.NormalizeForGrouping(answer!.Text, snapshotQuestion.OpenTextRule));
                 }
 
                 break;

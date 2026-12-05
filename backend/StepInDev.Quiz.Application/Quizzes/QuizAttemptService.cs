@@ -104,6 +104,81 @@ public sealed class QuizAttemptService : IQuizAttemptService
     public async Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
         await _attempts.DeleteByQuizId(quizId, cancellationToken);
 
+    public async Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
+        Guid attemptId,
+        Guid questionId,
+        int? earnedPoints,
+        CancellationToken cancellationToken = default)
+    {
+        var attempt = await _attempts.GetById(attemptId, cancellationToken)
+            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+        if (attempt.Status != QuizAttemptStatus.Submitted)
+        {
+            throw new QuizAttemptInvalidException("Пересчитать можно только завершённую попытку.");
+        }
+
+        var (submission, grade, snapshot) = QuizAttemptGradeJson.Parse(attempt);
+        var updated = QuizAttemptRegrader.ApplyManualOverride(grade, snapshot, questionId, earnedPoints);
+        attempt.ApplyRegrade(updated.Correct, updated.Total, QuizAttemptGradeJson.Serialize(updated));
+        await _attempts.SaveChanges(cancellationToken);
+
+        var snapshotQuestion = snapshot.Questions.FirstOrDefault(item => item.Id == questionId);
+        var others = await _attempts.ListSubmittedDetailsByQuizId(attempt.QuizId, cancellationToken);
+        var matchingWrong = QuizAttemptGradeJson.CountOtherMatchingWrong(
+            others,
+            attempt.Id,
+            questionId,
+            QuizAttemptGradeJson.SubmittedText(submission, questionId),
+            snapshotQuestion?.OpenTextRule);
+        return new QuizAttemptRegradeResult(updated.Correct, updated.Total, matchingWrong);
+    }
+
+    public async Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
+        Guid quizId,
+        Guid questionId,
+        string answerText,
+        CancellationToken cancellationToken = default)
+    {
+        var quiz = await _quizzes.GetById(quizId, cancellationToken)
+            ?? throw new QuizNotFoundException(quizId);
+        var added = quiz.TryAddOpenTextAcceptedAnswer(questionId, answerText, _timeProvider.GetUtcNow());
+        var question = quiz.Questions.FirstOrDefault(item => item.Id == questionId);
+        if (!added || question is null)
+        {
+            return new AcceptOpenTextKeyResult(false, question?.OpenTextRule, 0);
+        }
+
+        var attempts = await _attempts.ListSubmittedByQuizId(quizId, cancellationToken);
+        var regraded = 0;
+        foreach (var attempt in attempts)
+        {
+            QuizSubmission submission;
+            QuizGrade grade;
+            QuizSnapshot snapshot;
+            try
+            {
+                (submission, grade, snapshot) = QuizAttemptGradeJson.Parse(attempt);
+            }
+            catch (QuizAttemptInvalidException)
+            {
+                continue;
+            }
+
+            var updated = QuizAttemptRegrader.RegradeOpenTextQuestion(grade, submission, snapshot, question);
+            if (updated is null)
+            {
+                continue;
+            }
+
+            attempt.ApplyRegrade(updated.Correct, updated.Total, QuizAttemptGradeJson.Serialize(updated));
+            regraded++;
+        }
+
+        await _quizzes.SaveChanges(cancellationToken);
+        await _attempts.SaveChanges(cancellationToken);
+        return new AcceptOpenTextKeyResult(true, question.OpenTextRule, regraded);
+    }
+
     internal async Task EnsureOpenAttempt(
         QuizAggregate quiz,
         Guid attemptId,

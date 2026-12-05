@@ -18,6 +18,8 @@ public static class QuizLimits
 
     public const int DefaultQuestionPoints = 1;
 
+    public const int MaxAdditionalAcceptedAnswers = 16;
+
     public static int NormalizeQuestionPoints(int points) =>
         points is >= MinQuestionPoints and <= MaxQuestionPoints
             ? points

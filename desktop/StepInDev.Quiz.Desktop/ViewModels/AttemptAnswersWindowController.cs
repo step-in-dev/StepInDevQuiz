@@ -32,6 +32,8 @@ internal sealed class AttemptAnswersWindowController
 
     internal QuizAttemptAnswersViewModel? OpenAnswersViewModel => _openAnswers;
 
+    internal Func<AttemptAnswerActions?>? ActionsFactory { get; set; }
+
     internal Action<QuizAttemptAnswersViewModel> ShowAnswers { get; set; }
 
     internal Action ActivateAnswers { get; set; }
@@ -79,7 +81,11 @@ internal sealed class AttemptAnswersWindowController
             var loadCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime());
             _loadCts = loadCts;
             _loadingAttemptId = row.Id;
-            viewModel = new QuizAttemptAnswersViewModel(row, _loadDetail, loadCts.Token);
+            viewModel = new QuizAttemptAnswersViewModel(
+                row,
+                _loadDetail,
+                ActionsFactory?.Invoke(),
+                loadCts.Token);
             viewModel.IsLoading = true;
             _openAnswers = viewModel;
             ShowAnswers(viewModel);

@@ -77,6 +77,19 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         return Task.FromResult(attempts);
     }
 
+    public Task<IReadOnlyList<QuizAttempt>> ListSubmittedByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<QuizAttempt> attempts = _items.Values
+            .Where(attempt =>
+                attempt.QuizId == quizId
+                && attempt.Status == QuizAttemptStatus.Submitted)
+            .OrderByDescending(attempt => attempt.SubmittedAt)
+            .ToList();
+        return Task.FromResult(attempts);
+    }
+
     public Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_items.Remove(id));

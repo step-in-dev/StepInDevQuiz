@@ -67,16 +67,7 @@
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="OpenTextBodyTemplate" x:DataType="vm:QuestionEditorViewModel">
-            <StackPanel Spacing="8">
-                <TextBlock Text="Верный ответ"
-                           FontWeight="SemiBold"
-                           Foreground="{StaticResource AppPrimaryBrush}" />
-                <TextBox Text="{Binding AcceptedAnswer}"
-                         Background="White"
-                         BorderBrush="{StaticResource AppBorderBrush}"
-                         PlaceholderText="Верный ответ"
-                         KeyDown="OnQuestionFieldKeyDown" />
-            </StackPanel>
+            <controls:OpenTextEditorControl />
         </DataTemplate>
         <DataTemplate x:Key="SingleChoiceRowTemplate" x:DataType="vm:ChoiceEditorViewModel">
             <Border Classes="choice-slot"

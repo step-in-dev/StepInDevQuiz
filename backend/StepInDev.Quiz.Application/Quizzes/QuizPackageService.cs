@@ -261,7 +261,8 @@ public sealed class QuizPackageService : IQuizPackageService
                 .Select(choice => new QuizPackageChoice(choice.Text, choice.IsCorrect, choice.Match))
                 .ToList(),
             question.Points,
-            imagePath);
+            imagePath,
+            question.OpenTextRule?.NormalizeForStorage());
     }
 
     private async Task<List<Question>> ToQuestions(
@@ -303,7 +304,8 @@ public sealed class QuizPackageService : IQuizPackageService
                         choice.Match ?? string.Empty))
                     .ToList(),
                 QuizLimits.NormalizeQuestionPoints(content.Points),
-                imageId));
+                imageId,
+                content.OpenTextRule));
         }
 
         return result;

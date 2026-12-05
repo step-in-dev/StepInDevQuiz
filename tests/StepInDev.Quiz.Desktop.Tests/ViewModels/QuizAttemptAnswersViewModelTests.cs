@@ -75,7 +75,7 @@ public sealed class QuizAttemptAnswersViewModelTests
                 await gate.Task.WaitAsync(ct);
                 return Detail(id, "Paris");
             },
-            cts.Token);
+            cancellationToken: cts.Token);
 
         var load = vm.LoadSnapshotAsync();
         await WaitForAsync(() => vm.IsLoading);

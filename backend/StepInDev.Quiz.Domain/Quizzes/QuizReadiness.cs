@@ -39,11 +39,7 @@ public static class QuizReadiness
                 AddChoiceQuestionIssues(question, questionNumber, issues, requireExactlyOneCorrect: false);
                 break;
             case QuestionType.OpenText:
-                if (string.IsNullOrWhiteSpace(question.AcceptedAnswer))
-                {
-                    issues.Add(Issue(question, questionNumber, $"У вопроса {questionNumber} не указан верный ответ."));
-                }
-
+                AddOpenTextIssues(question, questionNumber, issues);
                 break;
             case QuestionType.Order:
                 if (question.Choices.Count < QuizLimits.MinOrderSteps)
@@ -92,6 +88,46 @@ public static class QuizReadiness
                 }
 
                 break;
+        }
+    }
+
+    private static void AddOpenTextIssues(Question question, int questionNumber, List<QuizIssue> issues)
+    {
+        if (string.IsNullOrWhiteSpace(question.AcceptedAnswer))
+        {
+            issues.Add(Issue(question, questionNumber, $"У вопроса {questionNumber} не указан верный ответ."));
+        }
+
+        var extras = question.OpenTextRule?.AdditionalAcceptedAnswers;
+        if (extras is not null && extras.Any(string.IsNullOrWhiteSpace))
+        {
+            issues.Add(Issue(
+                question,
+                questionNumber,
+                $"У вопроса {questionNumber} есть пустой дополнительный ответ."));
+        }
+
+        if (question.OpenTextRule?.Mode != OpenTextMode.Numeric)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(question.AcceptedAnswer)
+            && !OpenTextMatcher.TryParseNumber(question.AcceptedAnswer, out _))
+        {
+            issues.Add(Issue(
+                question,
+                questionNumber,
+                $"У вопроса {questionNumber} верный ответ должен быть числом."));
+        }
+
+        if (extras is not null
+            && extras.Any(extra => !string.IsNullOrWhiteSpace(extra) && !OpenTextMatcher.TryParseNumber(extra, out _)))
+        {
+            issues.Add(Issue(
+                question,
+                questionNumber,
+                $"У вопроса {questionNumber} дополнительный ответ должен быть числом."));
         }
     }
 

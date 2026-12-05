@@ -32,6 +32,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             () => _disposed,
             () => _lifetime.Token,
             LoadAttemptDetailAsync);
+        _answers.ActionsFactory = CreateAttemptActions;
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
             (quizId, cancellationToken) =>
@@ -43,7 +44,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _ = LoadNameColumnWidthAsync();
         _ = PollLoopAsync(_lifetime.Token);
     }
-
     public QuizErrorAnalysisViewModel ErrorAnalysis { get; }
 
     /// <summary>

@@ -201,7 +201,8 @@ public sealed class QuizService : IQuizService
             question.AcceptedAnswer,
             question.Choices.OrderBy(choice => choice.Order).Select(choice => new ChoiceContent(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
             question.Points,
-            question.ImageId);
+            question.ImageId,
+            question.OpenTextRule);
     }
 
     private static List<Question> ToQuestions(IReadOnlyList<QuestionContent> questions)
@@ -216,7 +217,8 @@ public sealed class QuizService : IQuizService
                 question.AcceptedAnswer,
                 question.Choices.Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match)).ToList(),
                 question.Points,
-                question.ImageId))
+                question.ImageId,
+                question.OpenTextRule))
             .ToList();
     }
 }

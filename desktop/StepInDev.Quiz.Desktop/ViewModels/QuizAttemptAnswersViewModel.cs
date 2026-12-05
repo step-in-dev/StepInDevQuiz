@@ -11,12 +11,15 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
     private readonly CancellationToken _cancellationToken;
     private readonly object _revisionGate = new();
+    private readonly Dictionary<Guid, int> _promoteCounts = [];
+    private readonly AttemptAnswerActions? _actions;
     private QuizAttemptSummary? _pendingSummary;
     private bool _frozen;
 
     public QuizAttemptAnswersViewModel(
         QuizAttemptRowViewModel row,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
+        AttemptAnswerActions? actions = null,
         CancellationToken cancellationToken = default)
         : this(
             row.Id,
@@ -26,6 +29,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             row.Total,
             row.ProgressUpdatedAt,
             loadDetail,
+            actions,
             cancellationToken)
     {
     }
@@ -38,6 +42,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         int? total,
         DateTimeOffset? progressUpdatedAt,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
+        AttemptAnswerActions? actions = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
@@ -46,6 +51,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         FullName = fullName;
         _loadDetail = loadDetail;
         _cancellationToken = cancellationToken;
+        _actions = actions;
         Items = [];
         ErrorText = string.Empty;
         StaleMessage = string.Empty;
@@ -72,7 +78,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
     public partial string StatusText { get; set; } = "В процессе";
 
     [ObservableProperty]
-    public partial IReadOnlyList<AttemptAnswerReviewItem> Items { get; set; }
+    public partial IReadOnlyList<AttemptAnswerItemViewModel> Items { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -119,7 +125,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
                 return;
             }
 
-            Items = items;
+            Items = WrapItems(items);
             lock (_revisionGate)
             {
                 ApplyGrade(correct, total);
@@ -285,6 +291,68 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         StaleMessage = string.Empty;
         CanRefresh = false;
         _pendingSummary = null;
+    }
+
+    internal async Task ReloadAfterTeacherActionAsync(Guid? promoteQuestionId = null, int? matchingWrong = null)
+    {
+        if (promoteQuestionId is Guid id && matchingWrong is int count)
+        {
+            _promoteCounts[id] = count;
+        }
+
+        lock (_revisionGate)
+        {
+            _frozen = false;
+        }
+
+        await LoadSnapshotAsync();
+    }
+
+    internal void DismissPromote(Guid questionId) => _promoteCounts.Remove(questionId);
+
+    private AttemptAnswerCommands? BuildCommands()
+    {
+        if (_actions is null)
+        {
+            return null;
+        }
+
+        return new AttemptAnswerCommands(
+            _actions.QuizId,
+            AttemptId,
+            _actions.OverrideGrade,
+            _actions.AcceptKey,
+            async (questionId, count) =>
+            {
+                await ReloadAfterTeacherActionAsync(questionId, count);
+                _actions.AfterRegrade?.Invoke();
+            },
+            async () =>
+            {
+                await ReloadAfterTeacherActionAsync();
+                _actions.AfterRegrade?.Invoke();
+            },
+            _actions.MergeIntoEditor,
+            DismissPromote,
+            message => ErrorText = message);
+    }
+
+    private List<AttemptAnswerItemViewModel> WrapItems(
+        IReadOnlyList<AttemptAnswerReviewItem> items)
+    {
+        var wrapped = new List<AttemptAnswerItemViewModel>(items.Count);
+        foreach (var item in items)
+        {
+            var viewModel = new AttemptAnswerItemViewModel(item, IsSubmitted, BuildCommands());
+            if (_promoteCounts.TryGetValue(item.QuestionId, out var count))
+            {
+                viewModel.ApplyPromoteState(count);
+            }
+
+            wrapped.Add(viewModel);
+        }
+
+        return wrapped;
     }
 
     private static bool IsNewer(DateTimeOffset? listed, DateTimeOffset? snapshot)

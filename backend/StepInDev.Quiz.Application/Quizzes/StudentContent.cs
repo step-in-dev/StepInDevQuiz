@@ -57,7 +57,23 @@ internal static class StudentContent
             choices,
             Terms(question.Type, orderedChoices),
             ToStudentImage(question.ImageId, images),
-            question.Points);
+            question.Points,
+            ToOpenTextInput(question));
+    }
+
+    private static string? ToOpenTextInput(Question question)
+    {
+        if (question.Type != QuestionType.OpenText)
+        {
+            return null;
+        }
+
+        return question.OpenTextRule?.Mode switch
+        {
+            OpenTextMode.Numeric => "numeric",
+            OpenTextMode.ProgramOutput => "multiline",
+            _ => null
+        };
     }
 
     private static StudentImage? ToStudentImage(

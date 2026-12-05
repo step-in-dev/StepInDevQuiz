@@ -125,7 +125,8 @@ public static class QuizContentFixtures
     public static QuizContent OpenTextQuiz(
         string title = "Open text quiz",
         string prompt = "Столица Франции?",
-        string acceptedAnswer = "Париж")
+        string acceptedAnswer = "Париж",
+        OpenTextRule? openTextRule = null)
     {
         return new QuizContent(
             Guid.NewGuid(),
@@ -133,7 +134,15 @@ public static class QuizContentFixtures
             "AAAA2B",
             CreatedAt,
             CreatedAt,
-            [new QuestionContent(Guid.NewGuid(), prompt, QuestionType.OpenText, acceptedAnswer, [])]);
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    prompt,
+                    QuestionType.OpenText,
+                    acceptedAnswer,
+                    [],
+                    OpenTextRule: openTextRule)
+            ]);
     }
 
     public static QuizContent ManyQuestionsQuiz(

@@ -535,7 +535,7 @@ public sealed class QuestionListStabilityTests
             card.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("choice-drop-host")),
             Is.False);
         Assert.That(card.GetVisualDescendants().OfType<RadioButton>().Any(), Is.False);
-        Assert.That(card.GetVisualDescendants().OfType<CheckBox>().Any(), Is.False);
+        Assert.That(card.GetVisualDescendants().OfType<CheckBox>().Any(box => box.Content is null), Is.False);
     }
 
     private static List<TextBox> FindMatchBoxes(Visual root) =>

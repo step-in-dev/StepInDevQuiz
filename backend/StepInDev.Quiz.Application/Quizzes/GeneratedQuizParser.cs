@@ -140,7 +140,8 @@ internal static class GeneratedQuizParser
                     choice.Match ?? string.Empty))
                 .ToList(),
             source.Points,
-            source.ImageId);
+            source.ImageId,
+            source.OpenTextRule);
     }
 
     private static int ClampPoints(int? points) =>

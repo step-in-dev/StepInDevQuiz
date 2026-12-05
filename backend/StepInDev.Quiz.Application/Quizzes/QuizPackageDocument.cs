@@ -27,7 +27,8 @@ public sealed record QuizPackageQuestion(
     string AcceptedAnswer,
     IReadOnlyList<QuizPackageChoice> Choices,
     int Points = QuizLimits.DefaultQuestionPoints,
-    string? Image = null);
+    string? Image = null,
+    OpenTextRule? OpenTextRule = null);
 
 public sealed record QuizPackageChoice(
     string Text,

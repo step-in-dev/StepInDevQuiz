@@ -21,4 +21,16 @@ public interface IQuizAttemptService
     Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default);
 
     Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
+
+    Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
+        Guid attemptId,
+        Guid questionId,
+        int? earnedPoints,
+        CancellationToken cancellationToken = default);
+
+    Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
+        Guid quizId,
+        Guid questionId,
+        string answerText,
+        CancellationToken cancellationToken = default);
 }

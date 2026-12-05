@@ -18,7 +18,9 @@ public static class QuizContentReadiness
                 question.Choices
                     .Select(choice => Choice.Create(choice.Id, choice.Text, choice.IsCorrect, choice.Match))
                     .ToList(),
-                question.Points))
+                question.Points,
+                question.ImageId,
+                question.OpenTextRule))
             .ToList();
 
         return QuizReadiness.Evaluate(questions);

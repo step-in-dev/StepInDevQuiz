@@ -84,24 +84,77 @@
                       VerticalScrollBarVisibility="Auto">
             <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:AttemptAnswerReviewItem">
+                    <DataTemplate x:DataType="vm:AttemptAnswerItemViewModel">
                         <StackPanel Margin="0,0,0,16"
                                     Spacing="4">
                             <TextBlock Text="{Binding NumberedPrompt}"
                                        TextWrapping="Wrap"
                                        FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Verdict}"
-                                       Classes="verdict"
-                                       Classes.correct="{Binding IsCorrect}"
-                                       Classes.incorrect="{Binding IsIncorrect}"
-                                       Classes.partial="{Binding IsPartial}"
-                                       FontWeight="SemiBold"
-                                       IsVisible="{Binding HasVerdict}" />
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right"
+                                            Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding CanOverride}">
+                                    <ComboBox ItemsSource="{Binding PointOptions}"
+                                              SelectedIndex="{Binding SelectedPoints}"
+                                              MinWidth="56"
+                                              IsVisible="{Binding ShowPointsPicker}" />
+                                    <Button Content="Поставить"
+                                            Classes="quiet"
+                                            Command="{Binding ApplySelectedPointsCommand}"
+                                            IsVisible="{Binding ShowPointsPicker}" />
+                                    <Button Content="Зачесть"
+                                            Classes="quiet"
+                                            Command="{Binding AcceptCommand}"
+                                            IsVisible="{Binding ShowAccept}" />
+                                    <Button Content="Отменить"
+                                            Classes="quiet"
+                                            Command="{Binding RevertCommand}"
+                                            IsVisible="{Binding ShowRevert}" />
+                                    <Button Content="{Binding QuietPromoteText}"
+                                            Classes="quiet"
+                                            Command="{Binding PromoteToQuizKeyCommand}"
+                                            IsVisible="{Binding ShowQuietPromoteLink}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Verdict}"
+                                           Classes="verdict"
+                                           Classes.correct="{Binding IsCorrect}"
+                                           Classes.incorrect="{Binding IsIncorrect}"
+                                           Classes.partial="{Binding IsPartial}"
+                                           FontWeight="SemiBold"
+                                           IsVisible="{Binding HasVerdict}" />
+                            </DockPanel>
                             <TextBlock Text="Ответ:"
                                        Opacity="0.7" />
                             <TextBlock Text="{Binding AnswerText}"
                                        TextWrapping="Wrap"
                                        Margin="16,0,0,0" />
+                            <TextBlock Text="{Binding ExpectedAnswerText, StringFormat=Эталон: {0}}"
+                                       Opacity="0.55"
+                                       TextWrapping="Wrap"
+                                       Margin="16,0,0,0"
+                                       IsVisible="{Binding ShowExpected}" />
+                            <Border Background="{StaticResource AppWarningWashBrush}"
+                                    BorderBrush="{StaticResource AppWarningBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="10,8"
+                                    Margin="0,8,0,0"
+                                    IsVisible="{Binding ShowPromoteBanner}">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{Binding PromoteBannerText}"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="{Binding PromoteButtonText}"
+                                                Classes="primary"
+                                                Command="{Binding PromoteToQuizKeyCommand}" />
+                                        <Button Content="Скрыть"
+                                                Classes="quiet"
+                                                Command="{Binding DismissPromoteBannerCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

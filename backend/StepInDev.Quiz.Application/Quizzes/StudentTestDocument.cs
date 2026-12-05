@@ -20,7 +20,9 @@ public sealed record StudentQuestion(
     IReadOnlyList<StudentChoice> Choices,
     IReadOnlyList<string> Terms,
     StudentImage? Image = null,
-    int Points = QuizLimits.DefaultQuestionPoints);
+    int Points = QuizLimits.DefaultQuestionPoints,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? OpenTextInput = null);
 
 public sealed record StudentChoice(string Id, string Text);
 
@@ -42,4 +44,8 @@ public sealed record QuestionGrade(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     int? EarnedPoints = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    int? TotalPoints = null);
+    int? TotalPoints = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    bool? IsManualOverride = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? AutoEarnedPoints = null);

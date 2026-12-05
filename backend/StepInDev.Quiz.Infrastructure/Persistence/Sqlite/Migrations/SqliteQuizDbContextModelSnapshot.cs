@@ -218,6 +218,10 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OpenTextRule")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("OpenTextRuleJson");
+
                     b.Property<int>("Order")
                         .HasColumnType("INTEGER");
 

@@ -49,6 +49,17 @@ public sealed class ReplaceTakingSettingsWithModeMigrationTests
                     "TimeLimitMinutes" INTEGER NULL,
                     CONSTRAINT "FK_Quizzes_QuizFolders_FolderId" FOREIGN KEY ("FolderId") REFERENCES "QuizFolders" ("Id") ON DELETE SET NULL
                 );
+                CREATE TABLE "Questions" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_Questions" PRIMARY KEY,
+                    "Prompt" TEXT NOT NULL,
+                    "Type" TEXT NOT NULL,
+                    "AcceptedAnswer" TEXT NOT NULL,
+                    "Points" INTEGER NOT NULL DEFAULT 1,
+                    "Order" INTEGER NOT NULL,
+                    "QuizId" TEXT NOT NULL,
+                    "ImageId" TEXT NULL,
+                    CONSTRAINT "FK_Questions_Quizzes_QuizId" FOREIGN KEY ("QuizId") REFERENCES "Quizzes" ("Id") ON DELETE CASCADE
+                );
                 CREATE TABLE "QuizAttempts" (
                     "Id" TEXT NOT NULL CONSTRAINT "PK_QuizAttempts" PRIMARY KEY,
                     "QuizId" TEXT NOT NULL,

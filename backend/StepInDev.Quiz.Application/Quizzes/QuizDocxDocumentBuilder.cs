@@ -131,7 +131,10 @@ public sealed class QuizDocxDocumentBuilder
                 [],
                 [],
                 question.Points),
-            new QuizDocxAnswer(number, QuizDocxPlainText.AnswerSegments(question.AcceptedAnswer)));
+            new QuizDocxAnswer(
+                number,
+                QuizDocxPlainText.AnswerSegments(
+                    OpenTextKeyFormatter.Format(question.AcceptedAnswer, question.OpenTextRule))));
     }
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildOrder(int number, Question question)

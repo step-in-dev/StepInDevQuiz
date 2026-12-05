@@ -431,4 +431,64 @@ public sealed class QuizResultsScreenshots
         Assert.That(viewModel.StatusText, Is.EqualTo("В процессе"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-verdicts"));
     }
+
+[AvaloniaTest]
+    public void Results_AnswersWindowOpenTextOverrideAndPromote()
+    {
+        using var host = new EditorTestHost();
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        var questionId = Guid.NewGuid();
+        var snapshot = new QuizSnapshot(
+            Guid.NewGuid(),
+            "Столицы",
+            "AAAA2B",
+            [
+                new QuizSnapshotQuestion(
+                    questionId,
+                    "Столица Франции?",
+                    QuestionType.OpenText,
+                    "Париж",
+                    [])
+            ]);
+        var submission = new QuizSubmission([new SubmittedAnswer(questionId, null, "Paris")]);
+        var grade = new QuizGrade(0, 1, [new QuestionGrade(questionId, false, 0, 1)]);
+        var detail = new QuizAttemptDetail(
+            Guid.NewGuid(),
+            System.Text.Json.JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            System.Text.Json.JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            System.Text.Json.JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot));
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            detail.Id,
+            "Иванов Иван",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(4),
+            Correct: 0,
+            Total: 1,
+            ProgressUpdatedAt: openedAt.AddMinutes(4)));
+        var viewModel = new QuizAttemptAnswersViewModel(
+            row,
+            (_, _) => Task.FromResult(detail),
+            new AttemptAnswerActions(
+                snapshot.Id,
+                (_, _, _, _) => Task.FromResult(new QuizAttemptRegradeResult(0, 1, 2)),
+                (_, _, _, _) => Task.FromResult(new AcceptOpenTextKeyResult(false, null, 0)),
+                null,
+                null));
+        viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
+        viewModel.Items[0].ApplyPromoteState(2);
+
+        var window = new QuizAttemptAnswersWindow
+        {
+            Width = 720,
+            Height = 480,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Items[0].ShowExpected, Is.True);
+        Assert.That(viewModel.Items[0].ShowPromoteBanner, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-open-text-promote"));
+    }
 }

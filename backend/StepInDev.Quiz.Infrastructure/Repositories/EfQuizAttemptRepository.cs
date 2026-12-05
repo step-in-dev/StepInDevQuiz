@@ -92,6 +92,20 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
             .ToList();
     }
 
+    public async Task<IReadOnlyList<QuizAttempt>> ListSubmittedByQuizId(
+        Guid quizId,
+        CancellationToken cancellationToken = default)
+    {
+        var attempts = await _db.QuizAttempts
+            .Where(attempt =>
+                attempt.QuizId == quizId
+                && attempt.Status == QuizAttemptStatus.Submitted)
+            .ToListAsync(cancellationToken);
+        return attempts
+            .OrderByDescending(attempt => attempt.SubmittedAt)
+            .ToList();
+    }
+
     public async Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default)
     {
         var deleted = await _db.QuizAttempts

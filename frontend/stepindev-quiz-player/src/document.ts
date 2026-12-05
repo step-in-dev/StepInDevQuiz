@@ -10,6 +10,8 @@ import {
 
 export type QuestionType = 'single-choice' | 'multiple-choice' | 'open-text' | 'order' | 'matching';
 
+export type OpenTextInputKind = 'text' | 'numeric' | 'multiline';
+
 /** How Контроль orders questions. Missing or anything else means `all`. */
 export type QuestionShuffle = 'all' | 'none' | 'byPoints';
 
@@ -33,6 +35,8 @@ export interface Question {
   image?: QuestionImage;
   /** Weight for by-points shuffle and grading; missing means 1. */
   points?: number;
+  /** Student-safe input hint for open-text questions. Missing means `text`. */
+  openTextInput?: OpenTextInputKind;
 }
 
 /** Quiz payload the classroom host sends to the player. */
@@ -165,6 +169,7 @@ function parseQuestion(value: unknown, index: number): Question {
     }
 
     ensureNoTerms(value, index);
+    const openTextInput = parseOpenTextInput(value.openTextInput);
     return {
       id: value.id,
       prompt: value.prompt,
@@ -173,6 +178,7 @@ function parseQuestion(value: unknown, index: number): Question {
       terms: [],
       ...(image ? { image } : {}),
       ...(points === undefined ? {} : { points }),
+      ...(openTextInput === undefined ? {} : { openTextInput }),
     };
   }
 
@@ -299,6 +305,14 @@ function parseTerms(value: unknown, questionIndex: number, expectedLength: numbe
 
     return term;
   });
+}
+
+function parseOpenTextInput(value: unknown): OpenTextInputKind | undefined {
+  if (value === 'numeric' || value === 'multiline') {
+    return value;
+  }
+
+  return undefined;
 }
 
 function ensureNoTerms(value: Record<string, unknown>, index: number): void {

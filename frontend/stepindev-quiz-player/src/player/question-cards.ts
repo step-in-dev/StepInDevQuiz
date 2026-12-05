@@ -56,12 +56,42 @@ export function createOpenTextInput(
   ownerDocument: globalThis.Document,
   question: Question,
   value: string,
-): HTMLInputElement {
+): HTMLInputElement | HTMLTextAreaElement | HTMLDivElement {
+  if (question.openTextInput === 'multiline') {
+    const wrap = ownerDocument.createElement('div');
+    wrap.className = 'open-text-multiline-wrap';
+    const input = ownerDocument.createElement('textarea');
+    input.name = fieldName(question);
+    input.maxLength = answerTextMaxLength;
+    input.rows = 4;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.className = 'open-text-multiline';
+    input.value = value;
+    const hint = ownerDocument.createElement('p');
+    hint.className = 'open-text-multiline-hint';
+    hint.textContent = 'Если вывод в несколько строк — пишите построчно';
+    wrap.append(input, hint);
+    return wrap;
+  }
+
   const input = ownerDocument.createElement('input');
   input.type = 'text';
   input.name = fieldName(question);
   input.autocomplete = 'off';
   input.maxLength = answerTextMaxLength;
   input.value = value;
+  if (question.openTextInput === 'numeric') {
+    input.inputMode = 'decimal';
+  }
+
   return input;
+}
+
+export function openTextControl(root: HTMLElement): HTMLInputElement | HTMLTextAreaElement | null {
+  if (root instanceof HTMLInputElement || root instanceof HTMLTextAreaElement) {
+    return root;
+  }
+
+  return root.querySelector('textarea, input[type="text"]');
 }

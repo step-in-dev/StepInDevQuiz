@@ -1,0 +1,205 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public sealed record AttemptAnswerActions(
+    Guid QuizId,
+    Func<Guid, Guid, int?, CancellationToken, Task<QuizAttemptRegradeResult>> OverrideGrade,
+    Func<Guid, Guid, string, CancellationToken, Task<AcceptOpenTextKeyResult>> AcceptKey,
+    Action<Guid, string>? MergeIntoEditor,
+    Action? AfterRegrade);
+
+public sealed record AttemptAnswerCommands(
+    Guid QuizId,
+    Guid AttemptId,
+    Func<Guid, Guid, int?, CancellationToken, Task<QuizAttemptRegradeResult>> OverrideGrade,
+    Func<Guid, Guid, string, CancellationToken, Task<AcceptOpenTextKeyResult>> AcceptKey,
+    Func<Guid, int, Task> ReloadAfterOverride,
+    Func<Task> ReloadAfterPromote,
+    Action<Guid, string>? MergeIntoEditor,
+    Action<Guid>? DismissPromote,
+    Action<string> ReportError);
+
+public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
+{
+    private readonly AttemptAnswerReviewItem _item;
+    private readonly AttemptAnswerCommands? _commands;
+    private readonly bool _attemptSubmitted;
+
+    public AttemptAnswerItemViewModel(
+        AttemptAnswerReviewItem item,
+        bool attemptSubmitted,
+        AttemptAnswerCommands? commands = null)
+    {
+        _item = item;
+        _attemptSubmitted = attemptSubmitted;
+        _commands = commands;
+        PointOptions = Enumerable.Range(0, Math.Max(item.TotalPoints, 0) + 1).ToList();
+        SelectedPoints = item.EarnedPoints;
+    }
+
+    public int Number => _item.Number;
+
+    public string Prompt => _item.Prompt;
+
+    public string NumberedPrompt => _item.NumberedPrompt;
+
+    public string HeaderText => _item.HeaderText;
+
+    public string Verdict => _item.Verdict;
+
+    public string AnswerText => _item.AnswerText;
+
+    public bool IsPartial => _item.IsPartial;
+
+    public bool HasVerdict => _item.HasVerdict;
+
+    public bool IsCorrect => _item.IsCorrect;
+
+    public bool IsIncorrect => _item.IsIncorrect;
+
+    public bool ShowExpected => _item.ShowExpected;
+
+    public string ExpectedAnswerText => _item.ExpectedAnswerText;
+
+    public Guid QuestionId => _item.QuestionId;
+
+    public bool IsManualOverride => _item.IsManualOverride;
+
+    public int TotalPoints => _item.TotalPoints;
+
+    public bool ShowPointsPicker => CanOverride && TotalPoints > 1;
+
+    public IReadOnlyList<int> PointOptions { get; }
+
+    [ObservableProperty]
+    public partial int SelectedPoints { get; set; }
+
+    public bool CanOverride =>
+        _attemptSubmitted
+        && _item.QuestionType == QuestionType.OpenText
+        && _commands is not null;
+
+    public bool ShowAccept => CanOverride && !_item.IsManualOverride;
+
+    public bool ShowRevert => CanOverride && _item.IsManualOverride;
+
+    public bool ShowQuietPromoteLink =>
+        CanOverride
+        && !ShowPromoteBanner
+        && !string.IsNullOrWhiteSpace(_item.RawSubmittedText);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowQuietPromoteLink))]
+    public partial bool ShowPromoteBanner { get; set; }
+
+    [ObservableProperty]
+    public partial string PromoteBannerText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string PromoteButtonText { get; set; } = string.Empty;
+
+    public string QuietPromoteText =>
+        string.Create(CultureInfo.CurrentCulture, $"Добавить «{Truncate(_item.RawSubmittedText)}» в ключ теста");
+
+    [RelayCommand]
+    private Task AcceptAsync() => OverrideAsync(_item.TotalPoints);
+
+    [RelayCommand]
+    private Task ApplySelectedPointsAsync() => OverrideAsync(SelectedPoints);
+
+    [RelayCommand]
+    private Task RevertAsync() => OverrideAsync(null);
+
+    [RelayCommand]
+    private void DismissPromoteBanner()
+    {
+        ShowPromoteBanner = false;
+        _commands?.DismissPromote?.Invoke(_item.QuestionId);
+    }
+
+    [RelayCommand]
+    private async Task PromoteToQuizKeyAsync()
+    {
+        if (_commands is null || string.IsNullOrWhiteSpace(_item.RawSubmittedText))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.AcceptKey(
+                _commands.QuizId,
+                _item.QuestionId,
+                _item.RawSubmittedText,
+                CancellationToken.None);
+            if (result.AddedToQuiz)
+            {
+                _commands.MergeIntoEditor?.Invoke(_item.QuestionId, _item.RawSubmittedText);
+            }
+
+            ShowPromoteBanner = false;
+            await _commands.ReloadAfterPromote();
+        }
+        catch (Exception)
+        {
+            _commands.ReportError("Не удалось добавить ответ в ключ.");
+        }
+    }
+
+    private async Task OverrideAsync(int? earnedPoints)
+    {
+        if (_commands is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.OverrideGrade(
+                _commands.AttemptId,
+                _item.QuestionId,
+                earnedPoints,
+                CancellationToken.None);
+            await _commands.ReloadAfterOverride(_item.QuestionId, result.OtherMatchingWrongCount);
+        }
+        catch (Exception)
+        {
+            _commands.ReportError("Не удалось обновить оценку.");
+        }
+    }
+
+    internal void ApplyPromoteState(int otherMatchingWrongCount)
+    {
+        if (string.IsNullOrWhiteSpace(_item.RawSubmittedText))
+        {
+            ShowPromoteBanner = false;
+            return;
+        }
+
+        if (otherMatchingWrongCount <= 0)
+        {
+            ShowPromoteBanner = false;
+            return;
+        }
+
+        var truncated = Truncate(_item.RawSubmittedText);
+        PromoteBannerText = string.Create(
+            CultureInfo.CurrentCulture,
+            $"Такой же ответ ещё у {otherMatchingWrongCount} учеников.");
+        PromoteButtonText = string.Create(
+            CultureInfo.CurrentCulture,
+            $"Добавить «{truncated}» в ключ и пересчитать ({otherMatchingWrongCount + 1})");
+        ShowPromoteBanner = true;
+    }
+
+    private static string Truncate(string text)
+    {
+        var flat = text.ReplaceLineEndings(" ").Trim();
+        return flat.Length <= 40 ? flat : $"{flat[..39]}…";
+    }
+}

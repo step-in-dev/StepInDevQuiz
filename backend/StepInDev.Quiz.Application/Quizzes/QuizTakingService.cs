@@ -108,13 +108,12 @@ public sealed class QuizTakingService : IQuizTakingService
     {
         ArgumentNullException.ThrowIfNull(submission);
 
-        // Trim texts before limit check / grade / persist so whitespace padding cannot
-        // inflate AnswersJson (same idea as FullName: normalize, then store).
-        submission = NormalizeAnswerTexts(submission);
+        EnsureAnswerTextLengths(submission);
         EnsureSubmissionShape(submission);
 
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
+        submission = NormalizeAnswerTexts(submission, quiz);
 
         var settings = QuizAttemptService.ResolveSettings(quiz);
         var attemptId = submission.AttemptId;
@@ -163,11 +162,12 @@ public sealed class QuizTakingService : IQuizTakingService
     {
         ArgumentNullException.ThrowIfNull(submission);
 
-        submission = NormalizeAnswerTexts(submission);
+        EnsureAnswerTextLengths(submission);
         EnsureSubmissionShape(submission);
 
         var quiz = await LoadQuiz(code, cancellationToken);
         EnsureReady(quiz);
+        submission = NormalizeAnswerTexts(submission, quiz);
 
         var settings = QuizAttemptService.ResolveSettings(quiz);
         var attemptId = submission.AttemptId;
@@ -211,21 +211,33 @@ public sealed class QuizTakingService : IQuizTakingService
         }
     }
 
-    private static QuizSubmission NormalizeAnswerTexts(QuizSubmission submission)
+    private static void EnsureAnswerTextLengths(QuizSubmission submission)
+    {
+        // Reject oversize raw payloads before Trim so a padded megabyte never sits in memory
+        // longer than the request body already required, and cannot pass a trim-only check.
+        if ((submission.Answers ?? []).Any(answer =>
+                answer.Text is { Length: > QuizAttemptLimits.AnswerTextMaxLength }))
+        {
+            throw new QuizAttemptInvalidException(
+                $"Ответ не длиннее {QuizAttemptLimits.AnswerTextMaxLength} символов.");
+        }
+    }
+
+    private static QuizSubmission NormalizeAnswerTexts(QuizSubmission submission, QuizAggregate quiz)
     {
         var answers = submission.Answers ?? [];
+        var byId = quiz.Questions.ToDictionary(question => question.Id);
         var normalized = new List<SubmittedAnswer>(answers.Count);
         foreach (var answer in answers)
         {
-            // Reject oversize raw payloads before Trim so a padded megabyte never sits in memory
-            // longer than the request body already required, and cannot pass a trim-only check.
-            if (answer.Text is { Length: > QuizAttemptLimits.AnswerTextMaxLength })
+            var text = answer.Text;
+            if (text is not null)
             {
-                throw new QuizAttemptInvalidException(
-                    $"Ответ не длиннее {QuizAttemptLimits.AnswerTextMaxLength} символов.");
+                var preserveIndent = byId.TryGetValue(answer.QuestionId, out var question)
+                    && question.OpenTextRule?.Mode == OpenTextMode.ProgramOutput;
+                text = preserveIndent ? text : text.Trim();
             }
 
-            var text = answer.Text?.Trim();
             normalized.Add(new SubmittedAnswer(answer.QuestionId, answer.ChoiceIds, text));
         }
 
@@ -365,12 +377,8 @@ public sealed class QuizTakingService : IQuizTakingService
         return net * question.Points / correct.Count;
     }
 
-    private static bool GradeOpenText(Question question, SubmittedAnswer? answer)
-    {
-        var submitted = (answer?.Text ?? string.Empty).Trim();
-        var accepted = question.AcceptedAnswer.Trim();
-        return string.Equals(submitted, accepted, StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool GradeOpenText(Question question, SubmittedAnswer? answer) =>
+        OpenTextMatcher.IsMatch(answer?.Text, question.AcceptedAnswer, question.OpenTextRule);
 
     private static bool GradeOrder(Question question, SubmittedAnswer? answer)
     {

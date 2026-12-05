@@ -1,3 +1,5 @@
+using StepInDev.Quiz.Domain.Quizzes;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizEditHistory
@@ -63,6 +65,12 @@ public sealed class QuizEditHistory
         return next;
     }
 
+    public void ReplaceTip(QuizContent tip)
+    {
+        ArgumentNullException.ThrowIfNull(tip);
+        Tip = tip;
+    }
+
     public void ResetTo(QuizContent tip)
     {
         ArgumentNullException.ThrowIfNull(tip);
@@ -112,6 +120,7 @@ public sealed class QuizEditHistory
             || left.AcceptedAnswer != right.AcceptedAnswer
             || left.Points != right.Points
             || left.ImageId != right.ImageId
+            || !OpenTextRule.ValuesEqual(left.OpenTextRule, right.OpenTextRule)
             || left.Choices.Count != right.Choices.Count)
         {
             return false;

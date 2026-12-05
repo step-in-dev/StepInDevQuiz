@@ -4,6 +4,7 @@ import {
   createMeaningCard,
   createOpenTextInput,
   createStepCard,
+  openTextControl,
 } from './question-cards';
 
 export type ReviewOverlay =
@@ -86,9 +87,13 @@ function paintOpenTextOverlay(
   question: Question,
   overlay: Extract<ReviewOverlay, { variant: 'text' }>,
 ): void {
-  const input = createOpenTextInput(ownerDocument, question, overlay.text);
-  input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
-  fieldset.append(input);
+  const field = createOpenTextInput(ownerDocument, question, overlay.text);
+  const input = openTextControl(field);
+  if (input) {
+    input.readOnly = true;
+    input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
+  }
+  fieldset.append(field);
   if (overlay.kind === 'wrong') {
     fieldset.append(reviewCaption(ownerDocument, overlay.caption));
   }

@@ -89,6 +89,23 @@ public sealed class QuizEditorScreenshots
     }
 
 [AvaloniaTest]
+    public void Editor_OpenTextNumericWithVariants()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.OpenTextQuiz(
+                title: "Число с вариантами",
+                prompt: "Чему равно π с точностью до сотых?",
+                acceptedAnswer: "3,14",
+                openTextRule: new OpenTextRule(
+                    OpenTextMode.Numeric,
+                    NumericTolerance: 0.01m,
+                    AdditionalAcceptedAnswers: ["3.14", "3,141"])));
+        var window = ScreenshotHosts.ShowEditor(host);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-open-text-numeric-variants"));
+    }
+
+[AvaloniaTest]
     public void Editor_TakingModeChips_Control()
     {
         using var host = new EditorTestHost(

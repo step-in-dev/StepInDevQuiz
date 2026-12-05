@@ -20,6 +20,8 @@ public sealed class Question
 
     public string? ImageId { get; private set; }
 
+    public OpenTextRule? OpenTextRule { get; private set; }
+
     public int Order { get; private set; }
 
     public IReadOnlyList<Choice> Choices => _choices;
@@ -31,7 +33,8 @@ public sealed class Question
         string acceptedAnswer,
         IReadOnlyList<Choice> choices,
         int points = QuizLimits.DefaultQuestionPoints,
-        string? imageId = null)
+        string? imageId = null,
+        OpenTextRule? openTextRule = null)
     {
         if (id == Guid.Empty)
         {
@@ -47,10 +50,50 @@ public sealed class Question
             Type = type,
             AcceptedAnswer = acceptedAnswer ?? string.Empty,
             Points = points,
-            ImageId = NormalizeImageId(imageId)
+            ImageId = NormalizeImageId(imageId),
+            OpenTextRule = openTextRule?.NormalizeForStorage()
         };
         question.ReplaceChoices(choices);
         return question;
+    }
+
+    public bool TryAddAcceptedAnswer(string answer)
+    {
+        if (Type != QuestionType.OpenText)
+        {
+            return false;
+        }
+
+        var trimmed = (answer ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+        {
+            return false;
+        }
+
+        if (OpenTextMatcher.IsSingleKeyMatch(trimmed, AcceptedAnswer, OpenTextRule))
+        {
+            return false;
+        }
+
+        var extras = OpenTextRule?.AdditionalAcceptedAnswers;
+        if (extras is not null)
+        {
+            if (extras.Count >= QuizLimits.MaxAdditionalAcceptedAnswers)
+            {
+                return false;
+            }
+
+            if (extras.Any(extra => OpenTextMatcher.IsSingleKeyMatch(trimmed, extra, OpenTextRule)))
+            {
+                return false;
+            }
+        }
+
+        var next = extras is null ? new List<string>() : extras.ToList();
+        next.Add(trimmed);
+        var current = OpenTextRule ?? new OpenTextRule();
+        OpenTextRule = current with { AdditionalAcceptedAnswers = next };
+        return true;
     }
 
     internal void ReplaceWith(Question incoming, int order)
@@ -60,6 +103,7 @@ public sealed class Question
         AcceptedAnswer = incoming.AcceptedAnswer;
         Points = incoming.Points;
         ImageId = incoming.ImageId;
+        OpenTextRule = incoming.OpenTextRule;
         Order = order;
         ReplaceChoices(incoming.Choices);
     }

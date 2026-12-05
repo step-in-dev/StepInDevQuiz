@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
@@ -9,4 +10,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 [JsonSerializable(typeof(QuizSnapshot))]
 [JsonSerializable(typeof(QuizSubmission))]
 [JsonSerializable(typeof(QuizGrade))]
+[JsonSerializable(typeof(OpenTextRule))]
+[JsonSerializable(typeof(OpenTextMode))]
 public sealed partial class QuizSnapshotJsonContext : JsonSerializerContext;

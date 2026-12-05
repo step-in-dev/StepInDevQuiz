@@ -128,4 +128,22 @@ public sealed class QuizAttempt
             ? null
             : clientIpAddress.Trim();
     }
+
+    public void ApplyRegrade(int correct, int total, string gradeJson)
+    {
+        if (Status != QuizAttemptStatus.Submitted)
+        {
+            throw new InvalidOperationException("Пересчитать можно только завершённую попытку.");
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(gradeJson);
+        if (correct < 0 || total < 0 || correct > total)
+        {
+            throw new ArgumentOutOfRangeException(nameof(correct));
+        }
+
+        Correct = correct;
+        Total = total;
+        GradeJson = gradeJson;
+    }
 }

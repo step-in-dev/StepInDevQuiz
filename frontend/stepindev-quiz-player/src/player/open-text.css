@@ -1,0 +1,47 @@
+textarea.open-text-multiline {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 6.5rem;
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.8rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1em;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  resize: vertical;
+}
+
+textarea.open-text-multiline:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-color: var(--teal);
+}
+
+textarea.open-text-multiline.is-review-wrong {
+  border-color: var(--bad);
+  background: var(--bad-wash);
+}
+
+textarea.open-text-multiline.is-review-correct {
+  border-color: var(--good);
+  background: var(--good-wash);
+}
+
+.question textarea.open-text-multiline {
+  user-select: text;
+}
+
+.question.is-read-only textarea.open-text-multiline:disabled,
+.question.is-read-only textarea.open-text-multiline:read-only {
+  opacity: 1;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+}
+
+.open-text-multiline-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}

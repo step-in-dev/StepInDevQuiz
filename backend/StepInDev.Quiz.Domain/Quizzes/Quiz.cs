@@ -164,6 +164,18 @@ public sealed class Quiz
         OrderedCollection.Sync(_questions, next);
     }
 
+    public bool TryAddOpenTextAcceptedAnswer(Guid questionId, string answer, DateTimeOffset now)
+    {
+        var question = _questions.FirstOrDefault(item => item.Id == questionId);
+        if (question is null || !question.TryAddAcceptedAnswer(answer))
+        {
+            return false;
+        }
+
+        UpdatedAt = now;
+        return true;
+    }
+
     public IReadOnlyList<QuizIssue> EvaluateReadiness() => QuizReadiness.Evaluate(_questions);
 
     public bool IsReady() => QuizReadiness.IsReady(_questions);
@@ -218,6 +230,11 @@ public sealed class Quiz
 
     private static void EnsureQuestionIntegrity(Question question, int questionNumber, HashSet<Guid> choiceIds)
     {
+        if (question.Type != QuestionType.OpenText && question.OpenTextRule is not null)
+        {
+            throw new InvalidQuizException($"У вопроса {questionNumber} заданы настройки открытого ответа.");
+        }
+
         switch (question.Type)
         {
             case QuestionType.SingleChoice:
@@ -240,6 +257,7 @@ public sealed class Quiz
                     throw new InvalidQuizException($"У вопроса {questionNumber} есть варианты.");
                 }
 
+                EnsureOpenTextRule(question, questionNumber);
                 break;
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(question, questionNumber);
@@ -260,6 +278,29 @@ public sealed class Quiz
                 break;
             default:
                 throw new InvalidQuizException($"У вопроса {questionNumber} неподдерживаемый тип «{question.Type}».");
+        }
+    }
+
+    private static void EnsureOpenTextRule(Question question, int questionNumber)
+    {
+        if (question.OpenTextRule is not { } rule)
+        {
+            return;
+        }
+
+        if (!Enum.IsDefined(rule.Mode))
+        {
+            throw new InvalidQuizException($"У вопроса {questionNumber} неверный режим открытого ответа.");
+        }
+
+        if (rule.AdditionalAcceptedAnswers is { Count: > QuizLimits.MaxAdditionalAcceptedAnswers })
+        {
+            throw new InvalidQuizException($"У вопроса {questionNumber} слишком много дополнительных ответов.");
+        }
+
+        if (rule.NumericTolerance is < 0m)
+        {
+            throw new InvalidQuizException($"У вопроса {questionNumber} точность не может быть отрицательной.");
         }
     }
 

@@ -13,6 +13,7 @@ import {
 import { type ConfirmDialog, openConfirmDialog } from './confirm-dialog';
 import { clearFocusLossStorage, createFocusLossTracker } from './focus-loss';
 import { createMatches } from './match-question';
+import openTextStyles from './open-text.css';
 import { identityPresentation, type Presentation, presentQuestions } from './order';
 import playerStyles from './player.css';
 import { runPracticeCheck as postPracticeCheck } from './practice-check';
@@ -22,7 +23,7 @@ import { createChoiceLabel, createOpenTextInput } from './question-cards';
 import { paintReviewOverlay, type ReviewOverlay } from './review-overlay';
 import { createSteps } from './step-reorder';
 
-const playerSheet = themeStyles + promptStyles + playerStyles;
+const playerSheet = themeStyles + promptStyles + playerStyles + openTextStyles;
 
 export type { AnswerMap, AnswerValue, GradeResult, QuestionGrade } from './answers';
 export type { ReviewOverlay } from './review-overlay';
@@ -122,8 +123,7 @@ export function renderPlayer(
   progress.className = 'progress';
 
   const timer = root.ownerDocument.createElement('p');
-  timer.className = 'timer';
-  timer.hidden = true;
+  Object.assign(timer, { className: 'timer', hidden: true });
 
   progressRow.append(progress, timer);
 

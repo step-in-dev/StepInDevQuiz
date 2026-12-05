@@ -10,7 +10,14 @@ public sealed record AttemptAnswerReviewItem(
     string Prompt,
     string Verdict,
     string AnswerText,
-    bool IsPartial = false)
+    bool IsPartial = false,
+    Guid QuestionId = default,
+    QuestionType QuestionType = QuestionType.SingleChoice,
+    string ExpectedAnswerText = "",
+    string RawSubmittedText = "",
+    int EarnedPoints = 0,
+    int TotalPoints = 1,
+    bool IsManualOverride = false)
 {
     public string NumberedPrompt =>
         string.Create(CultureInfo.CurrentCulture, $"{Number}. {Prompt}");
@@ -22,9 +29,11 @@ public sealed record AttemptAnswerReviewItem(
 
     public bool HasVerdict => Verdict.Length > 0;
 
-    public bool IsCorrect => Verdict == "верно";
+    public bool IsCorrect => Verdict is "верно" or "зачтено вручную";
 
-    public bool IsIncorrect => Verdict == "неверно";
+    public bool IsIncorrect => Verdict is "неверно" or "неверно · вручную";
+
+    public bool ShowExpected => !IsCorrect && ExpectedAnswerText.Length > 0;
 }
 
 internal static class AttemptAnswersReview
@@ -80,12 +89,23 @@ internal static class AttemptAnswersReview
                     questionGrade,
                     SubmittedAnswerRules.HasReceivedAnswer(question, answer));
                 var prompt = question.Prompt.Trim();
+                var earned = questionGrade?.EarnedPoints ?? (questionGrade?.IsCorrect == true ? question.Points : 0);
+                var totalPoints = questionGrade?.TotalPoints is int stored && stored > 0
+                    ? stored
+                    : question.Points;
                 built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
                     verdict,
                     answerText,
-                    isPartial));
+                    isPartial,
+                    question.Id,
+                    question.Type,
+                    OpenTextKeyFormatter.Format(question.AcceptedAnswer, question.OpenTextRule),
+                    question.Type == QuestionType.OpenText ? answer?.Text ?? string.Empty : string.Empty,
+                    earned,
+                    totalPoints,
+                    questionGrade?.IsManualOverride == true));
                 number++;
             }
 
@@ -110,22 +130,37 @@ internal static class AttemptAnswersReview
         QuestionGrade? questionGrade,
         bool hasAnswer)
     {
+        var totalPoints = questionGrade?.TotalPoints is int stored && stored > 0
+            ? stored
+            : question.Points;
+        var earned = questionGrade?.EarnedPoints ?? 0;
+        if (questionGrade?.IsManualOverride == true)
+        {
+            if (earned == totalPoints)
+            {
+                return ("зачтено вручную", false);
+            }
+
+            if (earned > 0)
+            {
+                return (
+                    string.Create(CultureInfo.CurrentCulture, $"частично · вручную ({earned} из {totalPoints})"),
+                    true);
+            }
+
+            return ("неверно · вручную", false);
+        }
+
         if (questionGrade?.IsCorrect == true)
         {
             return ("верно", false);
         }
 
-        if (questionGrade?.EarnedPoints is int earned && earned > 0)
+        if (earned > 0 && earned < totalPoints)
         {
-            var totalPoints = questionGrade.TotalPoints is int total && total > 0
-                ? total
-                : question.Points;
-            if (earned < totalPoints)
-            {
-                return (
-                    string.Create(CultureInfo.CurrentCulture, $"частично ({earned} из {totalPoints})"),
-                    true);
-            }
+            return (
+                string.Create(CultureInfo.CurrentCulture, $"частично ({earned} из {totalPoints})"),
+                true);
         }
 
         return (hasAnswer ? "неверно" : string.Empty, false);

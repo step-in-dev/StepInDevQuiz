@@ -127,6 +127,34 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return Task.CompletedTask;
     }
 
+    public List<(Guid AttemptId, Guid QuestionId, int? EarnedPoints)> OverrideCalls { get; } = [];
+
+    public List<(Guid QuizId, Guid QuestionId, string Answer)> AcceptKeyCalls { get; } = [];
+
+    public QuizAttemptRegradeResult OverrideResult { get; set; } = new(0, 0, 0);
+
+    public AcceptOpenTextKeyResult AcceptKeyResult { get; set; } = new(false, null, 0);
+
+    public Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
+        Guid attemptId,
+        Guid questionId,
+        int? earnedPoints,
+        CancellationToken cancellationToken = default)
+    {
+        OverrideCalls.Add((attemptId, questionId, earnedPoints));
+        return Task.FromResult(OverrideResult);
+    }
+
+    public Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
+        Guid quizId,
+        Guid questionId,
+        string answerText,
+        CancellationToken cancellationToken = default)
+    {
+        AcceptKeyCalls.Add((quizId, questionId, answerText));
+        return Task.FromResult(AcceptKeyResult);
+    }
+
     private static TakingSettingsResponse ToResponse(QuizContent content)
     {
         var practice = content.Mode == QuizMode.Practice;

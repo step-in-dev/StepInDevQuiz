@@ -160,7 +160,11 @@ public sealed class QuizVariantService : IQuizVariantService
 
             EnsureAnswerDiffers(sourceQuestion, parsed, i);
 
-            generatedBySlot[sourceIndex] = parsed with { Points = sourceQuestion.Points };
+            generatedBySlot[sourceIndex] = parsed with
+            {
+                Points = sourceQuestion.Points,
+                OpenTextRule = PreserveOpenTextRule(sourceQuestion)
+            };
         }
 
         foreach (var (index, question) in imageSlots)
@@ -402,6 +406,20 @@ public sealed class QuizVariantService : IQuizVariantService
                 break;
             }
         }
+    }
+
+    private static OpenTextRule? PreserveOpenTextRule(QuestionContent source)
+    {
+        if (source.Type != QuestionType.OpenText || source.OpenTextRule is not { } rule)
+        {
+            return null;
+        }
+
+        return new OpenTextRule(
+            rule.Mode,
+            rule.CaseSensitive,
+            rule.IgnoreWhitespace,
+            rule.NumericTolerance).NormalizeForStorage();
     }
 
     private static HashSet<string> CorrectChoiceTexts(QuestionContent question) =>

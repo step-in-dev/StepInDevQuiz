@@ -74,6 +74,20 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(question => question.Points).IsRequired().HasDefaultValue(QuizLimits.DefaultQuestionPoints);
         builder.Property(question => question.ImageId).HasMaxLength(QuizImage.IdLength);
         builder.Property(question => question.Order).IsRequired();
+
+        var converter = new ValueConverter<OpenTextRule?, string?>(
+            rule => SerializeOpenTextRule(rule),
+            json => DeserializeOpenTextRule(json));
+        var comparer = new ValueComparer<OpenTextRule?>(
+            (left, right) => OpenTextRule.ValuesEqual(left, right),
+            rule => OpenTextRule.ValuesHash(rule),
+            rule => OpenTextRule.Copy(rule));
+        builder.Property(question => question.OpenTextRule)
+            .HasColumnName("OpenTextRuleJson")
+            .HasConversion(converter)
+            .IsRequired(false)
+            .Metadata.SetValueComparer(comparer);
+
         builder.HasIndex("QuizId", nameof(Question.Order));
         builder.HasIndex(question => question.ImageId);
 
@@ -91,6 +105,24 @@ public sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Navigation(question => question.Choices)
             .HasField("_choices")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    private static string? SerializeOpenTextRule(OpenTextRule? rule)
+    {
+        var stored = rule?.NormalizeForStorage();
+        return stored is null
+            ? null
+            : JsonSerializer.Serialize(stored, OpenTextRuleJsonContext.Default.OpenTextRule);
+    }
+
+    private static OpenTextRule? DeserializeOpenTextRule(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize(json, OpenTextRuleJsonContext.Default.OpenTextRule);
     }
 }
 

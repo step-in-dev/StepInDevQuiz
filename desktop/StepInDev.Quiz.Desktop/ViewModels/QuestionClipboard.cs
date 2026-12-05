@@ -24,7 +24,8 @@ internal static class QuestionClipboard
                     choice.Match ?? string.Empty))
                 .ToList(),
             source.Points,
-            source.ImageId);
+            source.ImageId,
+            source.OpenTextRule);
     }
 
     public static string FormatPreview(QuestionContent content)
