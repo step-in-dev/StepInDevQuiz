@@ -19,11 +19,157 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 25
+          }
+        }
+      },
       "style": {
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 500
+          }
+        }
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 600 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/crossword/crossword-element.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 619 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/crossword/crossword-render.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 551 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/crossword/crossword-state.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 737 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/player/player-submit.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 649 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/player/player.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 610 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/player/render.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 758 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/review/review-element.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 673 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/review/review-element.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 664 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/session/quiz-session.spec.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 628 }
+            }
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single",

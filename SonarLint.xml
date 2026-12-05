@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AnalysisInput xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <Settings />
+  <Rules>
+    <Rule>
+      <Key>S138</Key>
+      <Parameters>
+        <Parameter>
+          <Key>max</Key>
+          <Value>100</Value>
+        </Parameter>
+      </Parameters>
+    </Rule>
+  </Rules>
+  <Files />
+</AnalysisInput>

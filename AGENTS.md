@@ -69,6 +69,24 @@ Avalonia UI icons use Fluent UI System Icons (regular). Search for the next icon
 https://github.com/microsoft/fluentui-system-icons/blob/main/icons_regular.md
 and paste the SVG path into a `StreamGeometry` resource (shared in `desktop/StepInDev.Quiz.Desktop/Resources/Icons.axaml`, or local to a view).
 
+## File size, complexity, and reuse guardrails
+
+Automated limits (enforced in CI/local verification):
+
+- File length (`FileSizeGuardTests` + Biome `noExcessiveLinesPerFile`): **500 lines** for production files (`.cs`, `.axaml`, `.ts`, `.css`, `.py`, `.mjs`), **600 lines** for test files (`tests/**/*.cs`, `**/*.spec.ts`). Existing oversized files are capped at their current line counts in `tests/StepInDev.Quiz.Application.Tests/Hygiene/file-size-baseline.json` (and mirrored in `frontend/stepindev-quiz-player/biome.json` for player files).
+- Function/method complexity & size: C# methods `<= 100` LOC (`S138` via `SonarLint.xml`), frontend TS cognitive complexity `<= 25` (Biome `noExcessiveCognitiveComplexity`).
+
+Non-bypass rule:
+
+- Never raise a ceiling, add a new file to `file-size-baseline.json` / `biome.json` overrides, or suppress `S138`, `noExcessiveLinesPerFile`, or `noExcessiveCognitiveComplexity` without explicit user approval.
+- When you shrink a baselined file below the default cap, remove it from `file-size-baseline.json` (and `biome.json` if frontend); when you significantly shrink one that remains above cap, lower its ceiling.
+
+How to split cleanly:
+
+- Production C# / TS: extract a cohesive collaborator, controller, or helper module (e.g., `WebServerController`, `player-storage.ts`) rather than mechanically splitting one class into arbitrary `partial` files. Reserve `partial` splits for distinct, cohesive sub-domains of one type (like `QuizDocxWriter.{CodeBlocks,Images,Tables}.cs`).
+- Tests: split by scenario or sub-feature into sibling `*Tests.cs` / `*.spec.ts` files, and reuse shared fakes/harnesses in `StepInDev.Quiz.Desktop.TestSupport`, `tests/StepInDev.Quiz.Application.Tests/Support/`, or `frontend/stepindev-quiz-player/src/test/` instead of duplicating them.
+- Shared desktop UI: before copying XAML, icons, or dialog scaffolding across Quiz and Crossword, check `desktop/StepInDev.Quiz.Desktop/Resources/` and shared base ViewModels (e.g., `GenerationDialogViewModelBase`).
+
 ## Verify before finishing
 
 After implementing or changing code, leave the tree build-clean and warning-clean so we do not accumulate tech debt.

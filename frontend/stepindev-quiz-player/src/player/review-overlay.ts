@@ -58,64 +58,17 @@ export function paintReviewOverlay(
   overlay: ReviewOverlay,
 ): void {
   if (question.type === 'open-text' && overlay.variant === 'text') {
-    const input = createOpenTextInput(ownerDocument, question, overlay.text);
-    input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
-    fieldset.append(input);
-    if (overlay.kind === 'wrong') {
-      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
-    }
+    paintOpenTextOverlay(ownerDocument, fieldset, question, overlay);
     return;
   }
 
   if (question.type === 'order' && overlay.variant === 'order') {
-    const list = ownerDocument.createElement('div');
-    list.className = 'steps';
-    list.setAttribute('role', 'list');
-    const tone = overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct';
-    for (const text of overlay.sequence) {
-      list.append(createStepCard(ownerDocument, text, tone));
-    }
-
-    fieldset.append(list);
-    if (overlay.kind === 'wrong') {
-      fieldset.append(reviewCaption(ownerDocument, overlay.caption));
-    }
+    paintOrderOverlay(ownerDocument, fieldset, overlay);
     return;
   }
 
   if (question.type === 'matching' && overlay.variant === 'matching') {
-    const list = ownerDocument.createElement('div');
-    list.className = 'matches';
-    list.setAttribute('role', 'group');
-    for (const [index, term] of question.terms.entries()) {
-      const row = ownerDocument.createElement('div');
-      row.className = 'match';
-      const termText = ownerDocument.createElement('span');
-      termText.className = 'match-term';
-      termText.textContent = term;
-      const slot = ownerDocument.createElement('div');
-      slot.className = 'match-slot';
-      if (overlay.kind === 'wrong') {
-        const match = overlay.termMatches[index];
-        if (match) {
-          slot.append(reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', match.badge));
-        }
-      } else {
-        const text = overlay.matches[index];
-        if (text) {
-          slot.append(reviewMatchCard(ownerDocument, text, 'is-review-correct'));
-        }
-      }
-
-      row.append(termText, slot);
-      list.append(row);
-    }
-
-    const pool = ownerDocument.createElement('div');
-    pool.className = 'match-pool';
-    pool.hidden = true;
-    list.append(pool);
-    fieldset.append(list);
+    paintMatchingOverlay(ownerDocument, fieldset, question, overlay);
     return;
   }
 
@@ -123,26 +76,108 @@ export function paintReviewOverlay(
     (question.type === 'single-choice' || question.type === 'multiple-choice') &&
     overlay.variant === 'choice'
   ) {
-    const choices = ownerDocument.createElement('div');
-    choices.className = 'choices';
-    for (const choice of question.choices) {
-      const checked =
-        overlay.kind === 'wrong'
-          ? choice.id === overlay.choiceId
-          : overlay.choiceIds.includes(choice.id);
-      const label = createChoiceLabel(ownerDocument, question, choice, checked);
-      if (overlay.kind === 'wrong' && choice.id === overlay.choiceId) {
-        label.classList.add('is-review-wrong');
-        label.append(reviewPill(ownerDocument, overlay.badge));
-      } else if (overlay.kind === 'correct' && overlay.choiceIds.includes(choice.id)) {
-        label.classList.add('is-review-correct');
-      }
+    paintChoiceOverlay(ownerDocument, fieldset, question, overlay);
+  }
+}
 
-      choices.append(label);
+function paintOpenTextOverlay(
+  ownerDocument: globalThis.Document,
+  fieldset: HTMLFieldSetElement,
+  question: Question,
+  overlay: Extract<ReviewOverlay, { variant: 'text' }>,
+): void {
+  const input = createOpenTextInput(ownerDocument, question, overlay.text);
+  input.classList.add(overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct');
+  fieldset.append(input);
+  if (overlay.kind === 'wrong') {
+    fieldset.append(reviewCaption(ownerDocument, overlay.caption));
+  }
+}
+
+function paintOrderOverlay(
+  ownerDocument: globalThis.Document,
+  fieldset: HTMLFieldSetElement,
+  overlay: Extract<ReviewOverlay, { variant: 'order' }>,
+): void {
+  const list = ownerDocument.createElement('div');
+  list.className = 'steps';
+  list.setAttribute('role', 'list');
+  const tone = overlay.kind === 'wrong' ? 'is-review-wrong' : 'is-review-correct';
+  for (const text of overlay.sequence) {
+    list.append(createStepCard(ownerDocument, text, tone));
+  }
+
+  fieldset.append(list);
+  if (overlay.kind === 'wrong') {
+    fieldset.append(reviewCaption(ownerDocument, overlay.caption));
+  }
+}
+
+function paintMatchingOverlay(
+  ownerDocument: globalThis.Document,
+  fieldset: HTMLFieldSetElement,
+  question: Question,
+  overlay: Extract<ReviewOverlay, { variant: 'matching' }>,
+): void {
+  const list = ownerDocument.createElement('div');
+  list.className = 'matches';
+  list.setAttribute('role', 'group');
+  for (const [index, term] of question.terms.entries()) {
+    const row = ownerDocument.createElement('div');
+    row.className = 'match';
+    const termText = ownerDocument.createElement('span');
+    termText.className = 'match-term';
+    termText.textContent = term;
+    const slot = ownerDocument.createElement('div');
+    slot.className = 'match-slot';
+    if (overlay.kind === 'wrong') {
+      const match = overlay.termMatches[index];
+      if (match) {
+        slot.append(reviewMatchCard(ownerDocument, match.text, 'is-review-wrong', match.badge));
+      }
+    } else {
+      const text = overlay.matches[index];
+      if (text) {
+        slot.append(reviewMatchCard(ownerDocument, text, 'is-review-correct'));
+      }
     }
 
-    fieldset.append(choices);
+    row.append(termText, slot);
+    list.append(row);
   }
+
+  const pool = ownerDocument.createElement('div');
+  pool.className = 'match-pool';
+  pool.hidden = true;
+  list.append(pool);
+  fieldset.append(list);
+}
+
+function paintChoiceOverlay(
+  ownerDocument: globalThis.Document,
+  fieldset: HTMLFieldSetElement,
+  question: Question,
+  overlay: Extract<ReviewOverlay, { variant: 'choice' }>,
+): void {
+  const choices = ownerDocument.createElement('div');
+  choices.className = 'choices';
+  for (const choice of question.choices) {
+    const checked =
+      overlay.kind === 'wrong'
+        ? choice.id === overlay.choiceId
+        : overlay.choiceIds.includes(choice.id);
+    const label = createChoiceLabel(ownerDocument, question, choice, checked);
+    if (overlay.kind === 'wrong' && choice.id === overlay.choiceId) {
+      label.classList.add('is-review-wrong');
+      label.append(reviewPill(ownerDocument, overlay.badge));
+    } else if (overlay.kind === 'correct' && overlay.choiceIds.includes(choice.id)) {
+      label.classList.add('is-review-correct');
+    }
+
+    choices.append(label);
+  }
+
+  fieldset.append(choices);
 }
 
 function reviewPill(ownerDocument: globalThis.Document, text: string): HTMLElement {
