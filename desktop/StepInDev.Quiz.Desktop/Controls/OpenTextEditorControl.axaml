@@ -54,13 +54,13 @@
                            VerticalAlignment="Center" />
                 <Button Classes="add-inline"
                         Command="{Binding OpenText.AddVariantCommand}"
-                        ToolTip.Tip="Добавить вариант ответа"
+                        ToolTip.Tip="Добавить вариант верного ответа"
                         ToolTip.ShowOnDisabled="True">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <PathIcon Data="{StaticResource AddIcon}"
                                   Width="14"
                                   Height="14" />
-                        <TextBlock Text="Добавить вариант"
+                        <TextBlock Text="Добавить"
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
