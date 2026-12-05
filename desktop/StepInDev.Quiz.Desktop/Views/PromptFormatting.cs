@@ -99,6 +99,32 @@ internal static class PromptFormatting
         return new TextEditResult(text[..start] + prefix + blockMarkdown + suffix + text[end..], caret, caret);
     }
 
+    /// <summary>
+    /// Inserts a new block at <paramref name="position"/>. Prose on the very next line is pushed one
+    /// line further down: a table directly followed by a line with «|» would absorb it as a body row.
+    /// </summary>
+    public static TextEditResult InsertBlock(string? source, int position, string blockMarkdown)
+    {
+        var text = source ?? string.Empty;
+        var at = Math.Clamp(position, 0, text.Length);
+        var result = ReplaceRangeWithBlock(text, at, at, blockMarkdown);
+        if (at == text.Length || !IsLineBreak(text[at]))
+        {
+            return result;
+        }
+
+        var nextLineStart = text[at] == '\r' && at + 1 < text.Length && text[at + 1] == '\n' ? at + 2 : at + 1;
+        var nextLineEnd = nextLineStart;
+        while (nextLineEnd < text.Length && !IsLineBreak(text[nextLineEnd]))
+        {
+            nextLineEnd += 1;
+        }
+
+        return string.IsNullOrWhiteSpace(text[nextLineStart..nextLineEnd])
+            ? result
+            : result with { Text = result.Text.Insert(result.SelectionEnd, "\n") };
+    }
+
     private static (int Start, int End) Normalize(string text, int selectionStart, int selectionEnd)
     {
         var start = Math.Clamp(Math.Min(selectionStart, selectionEnd), 0, text.Length);
@@ -108,7 +134,10 @@ internal static class PromptFormatting
 
     /// <summary>Backticks or a nested fence inside a code block would change the code itself.</summary>
     private static bool TouchesCodeFence(string text, int start, int end) =>
-        PromptPaste.IsInsideCodeFence(text, start) || PromptPaste.IsInsideCodeFence(text, end);
+        PromptPaste.IsInsideCodeFence(text, start)
+        || PromptPaste.IsInsideCodeFence(text, end)
+        || PromptMarkdownSyntax.SplitLines(text).Any(line =>
+            line.Start <= end && line.End >= start && PromptMarkdownSyntax.IsFenceLine(line.Text));
 
     private static string TrimOneOuterLineBreak(string value)
     {

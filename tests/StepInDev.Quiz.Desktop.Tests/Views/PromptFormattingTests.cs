@@ -84,6 +84,44 @@ public sealed class PromptFormattingTests
     }
 
     [Test]
+    public void SelectionSpanningWholeCodeBlock_LeavesTextUnchanged()
+    {
+        const string source = "Дано:\n```python\nx = 1\n```\nОтвет:";
+
+        var block = PromptFormatting.InsertCodeBlock(source, 0, source.Length, language: null);
+        var inline = PromptFormatting.ToggleInlineCode(source, 0, source.Length);
+
+        Assert.That(block.Text, Is.EqualTo(source));
+        Assert.That(inline.Text, Is.EqualTo(source));
+    }
+
+    [TestCase("`a\r`b`", 0, 3, false)]
+    [TestCase("`a\n`b`", 0, 3, false)]
+    [TestCase("`a`\r`b`", 4, 6, true)]
+    public void IsInlineCodeSpan_NeverPairsAcrossLineBreak(string source, int open, int close, bool expected)
+    {
+        Assert.That(PromptMarkdownSyntax.IsInlineCodeSpan(source, open, close), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void InsertBlock_BeforeProseLine_SeparatesItWithBlankLine()
+    {
+        var result = PromptFormatting.InsertBlock("Дано:\nНайдите A | B", 5, "| X | Y |\n| --- | --- |");
+
+        Assert.That(result.Text, Is.EqualTo("Дано:\n| X | Y |\n| --- | --- |\n\nНайдите A | B"));
+        Assert.That(result.SelectionStart, Is.EqualTo(5 + 1 + "| X | Y |\n| --- | --- |".Length));
+    }
+
+    [TestCase("Дано:\n\nНайдите", "Дано:\n| X | Y |\n| --- | --- |\n\nНайдите")]
+    [TestCase("Дано:", "Дано:\n| X | Y |\n| --- | --- |")]
+    public void InsertBlock_BeforeBlankLineOrAtEnd_AddsNoExtraLine(string source, string expected)
+    {
+        var result = PromptFormatting.InsertBlock(source, 5, "| X | Y |\n| --- | --- |");
+
+        Assert.That(result.Text, Is.EqualTo(expected));
+    }
+
+    [Test]
     public void InsertCodeBlock_SelectionInsideExistingFence_DoesNotNestFence()
     {
         const string source = "```python\nx = 1\ny = 2\n```";

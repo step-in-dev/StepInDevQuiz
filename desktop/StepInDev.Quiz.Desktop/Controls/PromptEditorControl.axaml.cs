@@ -141,7 +141,14 @@ public partial class PromptEditorControl : UserControl
         TextBoxFormatting.LastCodeLanguage = string.IsNullOrEmpty(language) ? null : language;
         MoveCaretToEndIfNeverFocused();
         // The menu flyout returns focus to the button as it closes; edit after that settles.
-        Dispatcher.UIThread.Post(() => TextBoxFormatting.InsertCodeBlock(PromptBox, language));
+        var question = DataContext;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (this.IsAttachedToVisualTree() && !IsPreviewing && ReferenceEquals(DataContext, question))
+            {
+                TextBoxFormatting.InsertCodeBlock(PromptBox, language);
+            }
+        });
     }
 
     private void OnTableButtonClick(object? sender, RoutedEventArgs e)
@@ -170,7 +177,7 @@ public partial class PromptEditorControl : UserControl
 
             var after = Math.Max(start, end);
             var insertAt = InsertionPointOutsideCodeFence(text ?? string.Empty, after, after);
-            return PromptFormatting.ReplaceRangeWithBlock(text, insertAt.Start, insertAt.End, markdown);
+            return PromptFormatting.InsertBlock(text, insertAt.Start, markdown);
         });
     }
 

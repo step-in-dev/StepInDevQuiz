@@ -220,6 +220,40 @@ public sealed class PromptEditorToolbarTests
     }
 
     [AvaloniaTest]
+    public void TableButton_CaretInCodeBlockBeforePipeProse_KeepsProseOutOfTable()
+    {
+        const string prompt = "```\nx = 1\n```\nНайдите A | B";
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: prompt));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        editor.PromptBox.CaretIndex = 5;
+
+        Click(editor.TableButton);
+        Click(editor.TableEditor.SubmitButton);
+
+        Assert.That(
+            host.Editor.Questions[0].Prompt,
+            Is.EqualTo("```\nx = 1\n```\n| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n|  |  |\n\nНайдите A | B"));
+    }
+
+    [AvaloniaTest]
+    public void CodeBlockMenu_PreviewTurnedOnBeforeDeferredEdit_LeavesPromptUnchanged()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var (_, editor) = Show(host);
+        editor.PromptBox.Focus();
+        editor.PromptBox.CaretIndex = 5;
+
+        var python = ((MenuFlyout)editor.CodeBlockButton.Flyout!).Items.OfType<MenuItem>()
+            .Single(item => (string?)item.Header == "Python");
+        python.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        editor.PreviewToggleButton.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
+    }
+
+    [AvaloniaTest]
     public void InlineCodeButton_PromptNeverFocused_InsertsAtEnd()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Выведите "));

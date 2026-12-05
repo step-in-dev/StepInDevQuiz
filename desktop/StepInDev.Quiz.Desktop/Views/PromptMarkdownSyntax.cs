@@ -361,7 +361,7 @@ internal static partial class PromptMarkdownSyntax
         {
             switch (source[index])
             {
-                case '\n':
+                case '\n' or '\r':
                     return -1;
                 case '`':
                     return index;
