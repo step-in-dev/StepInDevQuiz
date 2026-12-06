@@ -45,7 +45,13 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
     {
         var items = await _db.Crosswords
             .AsNoTracking()
-            .Select(item => new CrosswordLibraryEntry(item.Id, item.Title, item.UpdatedAt, item.FolderId))
+            .Select(item => new CrosswordLibraryEntry(
+                item.Id,
+                item.Title,
+                item.UpdatedAt,
+                item.FolderId,
+                item.CreatedAt,
+                item.Code))
             .ToListAsync(cancellationToken);
 
         return items

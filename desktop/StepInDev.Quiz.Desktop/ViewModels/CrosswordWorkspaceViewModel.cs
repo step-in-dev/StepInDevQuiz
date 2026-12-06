@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
@@ -29,9 +30,28 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            _selectedDetails?.Detach();
+            if (_selectedDetails is not null)
+            {
+                _selectedDetails.PropertyChanged -= OnDetailsPropertyChanged;
+                _selectedDetails.Detach();
+            }
+
             _selectedDetails = value;
             OnPropertyChanged();
+            if (_selectedDetails is not null)
+            {
+                _selectedDetails.PropertyChanged += OnDetailsPropertyChanged;
+            }
+        }
+    }
+
+    private void OnDetailsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(CrosswordDetailsViewModel.Code)
+            && sender is CrosswordDetailsViewModel details
+            && FindItemNode(details.Id) is CrosswordNodeViewModel node)
+        {
+            node.UpdateCode(details.Code);
         }
     }
 
@@ -91,6 +111,11 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids) =>
         current with { CrosswordCollapsedFolderIds = ids };
+
+    protected override LibrarySortOrder ReadSortOrder(UiPreferences preferences) => preferences.CrosswordSortOrder;
+
+    protected override UiPreferences WithSortOrder(UiPreferences current, LibrarySortOrder order) =>
+        current with { CrosswordSortOrder = order };
 
     protected override void NotifySelectionDependentCommandsChanged()
     {

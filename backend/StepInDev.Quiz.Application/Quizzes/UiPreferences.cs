@@ -11,7 +11,9 @@ public sealed record UiPreferences(
     bool WindowMaximized = false,
     double AttemptsNameColumnWidth = 200,
     IReadOnlyList<Guid>? QuizCollapsedFolderIds = null,
-    IReadOnlyList<Guid>? CrosswordCollapsedFolderIds = null)
+    IReadOnlyList<Guid>? CrosswordCollapsedFolderIds = null,
+    LibrarySortOrder QuizSortOrder = LibrarySortOrder.Title,
+    LibrarySortOrder CrosswordSortOrder = LibrarySortOrder.Title)
 {
     private static readonly IReadOnlyList<Guid> NoCollapsedFolders = [];
 
@@ -77,7 +79,11 @@ public sealed record UiPreferences(
             WindowMaximized,
             Math.Clamp(nameWidth, MinAttemptsNameColumnWidth, MaxAttemptsNameColumnWidth),
             NormalizeFolderIds(QuizCollapsedFolderIds),
-            NormalizeFolderIds(CrosswordCollapsedFolderIds));
+            NormalizeFolderIds(CrosswordCollapsedFolderIds),
+            Enum.IsDefined(QuizSortOrder) ? QuizSortOrder : LibrarySortOrder.Title,
+            CrosswordSortOrder is LibrarySortOrder.UpdatedNewest
+                ? LibrarySortOrder.UpdatedNewest
+                : LibrarySortOrder.Title);
     }
 
     public bool Equals(UiPreferences? other)
@@ -97,7 +103,9 @@ public sealed record UiPreferences(
             && WindowMaximized == other.WindowMaximized
             && EqualityComparer<double>.Default.Equals(AttemptsNameColumnWidth, other.AttemptsNameColumnWidth)
             && FolderIdsEqual(QuizCollapsedFolderIds, other.QuizCollapsedFolderIds)
-            && FolderIdsEqual(CrosswordCollapsedFolderIds, other.CrosswordCollapsedFolderIds);
+            && FolderIdsEqual(CrosswordCollapsedFolderIds, other.CrosswordCollapsedFolderIds)
+            && QuizSortOrder == other.QuizSortOrder
+            && CrosswordSortOrder == other.CrosswordSortOrder;
     }
 
     public override int GetHashCode()
@@ -114,6 +122,8 @@ public sealed record UiPreferences(
         hash.Add(AttemptsNameColumnWidth);
         AddFolderIds(ref hash, QuizCollapsedFolderIds);
         AddFolderIds(ref hash, CrosswordCollapsedFolderIds);
+        hash.Add(QuizSortOrder);
+        hash.Add(CrosswordSortOrder);
         return hash.ToHashCode();
     }
 

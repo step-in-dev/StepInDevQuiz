@@ -41,7 +41,13 @@ internal sealed class FakeCrosswordRepository : ICrosswordRepository
     {
         IReadOnlyList<CrosswordLibraryEntry> entries = _items.Values
             .OrderByDescending(item => item.UpdatedAt)
-            .Select(item => new CrosswordLibraryEntry(item.Id, item.Title, item.UpdatedAt, item.FolderId))
+            .Select(item => new CrosswordLibraryEntry(
+                item.Id,
+                item.Title,
+                item.UpdatedAt,
+                item.FolderId,
+                item.CreatedAt,
+                item.Code))
             .ToList();
         return Task.FromResult(entries);
     }

@@ -3,8 +3,12 @@
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              xmlns:local="using:StepInDev.Quiz.Desktop.Views"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.LibraryTreeView"
              x:DataType="vm:LibraryWorkspaceViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/LibraryTreeStyles.axaml" />
+    </UserControl.Styles>
     <Panel x:Name="DragOverlayHost">
         <Border x:Name="DropHost"
                 Background="{StaticResource AppCardBrush}"
@@ -18,6 +22,77 @@
                                 HorizontalAlignment="Center"
                                 Margin="0,0,0,4"
                                 Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}" />
+                <Grid DockPanel.Dock="Top"
+                      ColumnDefinitions="*,Auto"
+                      ColumnSpacing="4"
+                      Margin="2,0,2,4">
+                    <TextBox x:Name="SearchBox"
+                             Grid.Column="0"
+                             Classes="library-search"
+                             Text="{Binding SearchText}"
+                             PlaceholderText="Поиск…"
+                             VerticalContentAlignment="Center">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource SearchIcon}"
+                                      Width="13"
+                                      Height="13"
+                                      Margin="8,0,0,0"
+                                      Opacity="0.6"
+                                      IsHitTestVisible="False" />
+                        </TextBox.InnerLeftContent>
+                        <TextBox.InnerRightContent>
+                            <Button x:Name="ClearSearchButton"
+                                    Classes="icon quiet"
+                                    Width="24"
+                                    Height="24"
+                                    MinWidth="24"
+                                    Padding="0"
+                                    IsVisible="{Binding HasSearchText}"
+                                    ToolTip.Tip="Очистить поиск"
+                                    Command="{Binding ClearSearchCommand}">
+                                <PathIcon Data="{StaticResource DismissIcon}"
+                                          Width="12"
+                                          Height="12" />
+                            </Button>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
+                    <Button x:Name="SortButton"
+                            Grid.Column="1"
+                            Classes="icon quiet"
+                            Classes.sort-active="{Binding IsNonDefaultSort}"
+                            Width="28"
+                            Height="28"
+                            MinWidth="28"
+                            Padding="4"
+                            ToolTip.Tip="{Binding SortButtonTooltip}">
+                        <PathIcon Data="{StaticResource ArrowSortIcon}"
+                                  Width="15"
+                                  Height="15" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="По названию"
+                                          Command="{Binding SetSortOrderCommand}"
+                                          CommandParameter="{x:Static quizzes:LibrarySortOrder.Title}"
+                                          ToggleType="Radio"
+                                          GroupName="LibrarySort"
+                                          IsChecked="{Binding IsSortByTitle, Mode=OneWay}" />
+                                <MenuItem Header="Сначала новые"
+                                          Command="{Binding SetSortOrderCommand}"
+                                          CommandParameter="{x:Static quizzes:LibrarySortOrder.UpdatedNewest}"
+                                          ToggleType="Radio"
+                                          GroupName="LibrarySort"
+                                          IsChecked="{Binding IsSortByUpdatedNewest, Mode=OneWay}" />
+                                <MenuItem Header="Недавно проведённые"
+                                          IsVisible="{Binding SupportsLastAttemptSort}"
+                                          Command="{Binding SetSortOrderCommand}"
+                                          CommandParameter="{x:Static quizzes:LibrarySortOrder.LastAttemptNewest}"
+                                          ToggleType="Radio"
+                                          GroupName="LibrarySort"
+                                          IsChecked="{Binding IsSortByLastAttemptNewest, Mode=OneWay}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
                 <Border x:Name="RootDropZone"
                         DockPanel.Dock="Bottom"
                         IsVisible="False"
@@ -30,6 +105,20 @@
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Border>
+                <StackPanel x:Name="EmptySearchState"
+                            DockPanel.Dock="Top"
+                            IsVisible="{Binding HasNoSearchResults}"
+                            HorizontalAlignment="Center"
+                            Margin="8,24,8,0"
+                            Spacing="8">
+                    <TextBlock Text="Ничего не найдено"
+                               Opacity="0.65"
+                               HorizontalAlignment="Center" />
+                    <Button Classes="sub-tab"
+                            HorizontalAlignment="Center"
+                            Content="Сбросить поиск"
+                            Command="{Binding ClearSearchCommand}" />
+                </StackPanel>
                 <TreeView x:Name="LibraryTree"
                           ItemsSource="{Binding TreeRoots}"
                           SelectedItem="{Binding SelectedNode}"
@@ -115,20 +204,43 @@
                             </Grid>
                         </TreeDataTemplate>
                         <DataTemplate DataType="vm:LibraryItemNodeViewModel">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <PathIcon Grid.Column="0"
-                                          Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
-                                          Width="16"
-                                          Height="16"
-                                          Margin="0,0,8,0"
-                                          VerticalAlignment="Center"
-                                          Foreground="#3D4F5F" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding DisplayTitle}"
+                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                  RowDefinitions="Auto,Auto"
+                                  Background="Transparent"
+                                  ToolTip.Tip="{Binding ToolTipText}">
+                                <Panel Grid.Column="0"
+                                       Grid.RowSpan="2"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center">
+                                    <PathIcon Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                              IsVisible="{Binding !IsPracticeMode}"
+                                              Width="16"
+                                              Height="16"
+                                              Foreground="#3D4F5F" />
+                                    <PathIcon Data="{StaticResource BookOpenIcon}"
+                                              IsVisible="{Binding IsPracticeMode}"
+                                              Width="16"
+                                              Height="16"
+                                              Foreground="{StaticResource AppAccentBrush}" />
+                                </Panel>
+                                <TextBlock x:Name="ItemTitle"
+                                           Grid.Column="1"
+                                           Text="{Binding TreeTitle}"
                                            TextWrapping="NoWrap"
                                            TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"
-                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                           VerticalAlignment="Center" />
+                                <Border x:Name="VariantBadge"
+                                        Grid.Column="2"
+                                        Classes="variant-badge"
+                                        IsVisible="{Binding HasVariantBadge}">
+                                    <TextBlock Text="{Binding VariantBadgeText}" />
+                                </Border>
+                                <TextBlock Grid.Row="1"
+                                           Grid.Column="1"
+                                           Grid.ColumnSpan="2"
+                                           Classes="tree-item-subtitle"
+                                           Text="{Binding SubtitleText}"
+                                           IsVisible="{Binding HasSubtitle}" />
                             </Grid>
                         </DataTemplate>
                     </TreeView.DataTemplates>

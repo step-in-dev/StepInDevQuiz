@@ -6,6 +6,7 @@ public sealed class FakeQuizService : IQuizService
 {
     private readonly Dictionary<Guid, QuizContent> _quizzes = [];
     private readonly Dictionary<Guid, Guid?> _folderIds = [];
+    private readonly Dictionary<Guid, (int Count, DateTimeOffset? LastAt)> _attemptStats = [];
 
     public IReadOnlyDictionary<Guid, QuizContent> Quizzes => _quizzes;
 
@@ -23,6 +24,9 @@ public sealed class FakeQuizService : IQuizService
         _quizzes[content.Id] = content;
         _folderIds[content.Id] = folderId;
     }
+
+    public void SeedAttemptStats(Guid quizId, int attemptCount, DateTimeOffset? lastAttemptAt) =>
+        _attemptStats[quizId] = (attemptCount, lastAttemptAt);
 
     public Task<Guid> Create(Guid? folderId = null, CancellationToken cancellationToken = default)
     {
@@ -72,11 +76,21 @@ public sealed class FakeQuizService : IQuizService
     {
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<QuizLibraryEntry> list = _quizzes.Values
-            .Select(content => new QuizLibraryEntry(
-                content.Id,
-                content.Title,
-                content.UpdatedAt,
-                _folderIds.GetValueOrDefault(content.Id)))
+            .Select(content =>
+            {
+                var stats = _attemptStats.GetValueOrDefault(content.Id);
+                return new QuizLibraryEntry(
+                    content.Id,
+                    content.Title,
+                    content.UpdatedAt,
+                    _folderIds.GetValueOrDefault(content.Id),
+                    content.CreatedAt,
+                    content.Code,
+                    content.Mode,
+                    content.Questions.Count,
+                    stats.Count,
+                    stats.LastAt);
+            })
             .ToList();
         return Task.FromResult(list);
     }

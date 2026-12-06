@@ -1,0 +1,121 @@
+using System.Collections.ObjectModel;
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+/// <summary>
+/// Displayed tree roots plus the cached library snapshot they are projected from, so search and
+/// sort changes re-project in memory and lookups still find items hidden by a search.
+/// </summary>
+public sealed class LibraryTreeState
+{
+    private List<LibraryItemNodeViewModel> _items = [];
+
+    public ObservableCollection<ViewModelBase> Roots { get; } = [];
+
+    public IReadOnlyList<(Guid Id, string Name)> Folders { get; private set; } = [];
+
+    public IReadOnlyList<LibraryItemNodeViewModel> Items => _items;
+
+    /// <summary>True while <see cref="Roots"/> shows a search result (folders forced open).</summary>
+    public bool IsFiltered { get; set; }
+
+    public HashSet<Guid> CollapsedFolderIds { get; set; } = [];
+
+    public void SetSnapshot(IReadOnlyList<(Guid Id, string Name)> folders, IEnumerable<LibraryItemNodeViewModel> items)
+    {
+        Folders = folders;
+        _items = [.. items];
+    }
+
+    public LibraryTreeProjectionResult Project(LibrarySortOrder sortOrder, string searchText)
+    {
+        // Filtered trees force folders open, so only an unfiltered tree carries the user's fold state.
+        var expanded = IsFiltered
+            ? null
+            : RootFolders().ToDictionary(folder => folder.Id, folder => folder.IsExpanded);
+        return LibraryTreeProjection.BuildRoots(Folders, _items, sortOrder, searchText, CollapsedFolderIds, expanded);
+    }
+
+    public bool IsHiddenTarget(LibraryTreeProjectionResult projection, Guid? itemId, Guid? folderId)
+    {
+        if (itemId is Guid id)
+        {
+            return _items.Any(item => item.Id == id)
+                && !projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
+                && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id));
+        }
+
+        return folderId is Guid fid
+            && Folders.Any(folder => folder.Id == fid)
+            && projection.Folders.All(folder => folder.Id != fid);
+    }
+
+    public IEnumerable<LibraryFolderNodeViewModel> RootFolders() => Roots.OfType<LibraryFolderNodeViewModel>();
+
+    public LibraryFolderNodeViewModel? FindFolder(Guid folderId) =>
+        RootFolders().FirstOrDefault(folder => folder.Id == folderId);
+
+    /// <summary>Finds the item in the tree, or in the cached snapshot when the search hides it.</summary>
+    public LibraryItemNodeViewModel? FindItem(Guid itemId) =>
+        FindVisibleItem(itemId) ?? _items.FirstOrDefault(item => item.Id == itemId);
+
+    public LibraryItemNodeViewModel? FindVisibleItem(Guid itemId)
+    {
+        foreach (var root in Roots)
+        {
+            if (root is LibraryItemNodeViewModel item && item.Id == itemId)
+            {
+                return item;
+            }
+
+            if (root is LibraryFolderNodeViewModel folder)
+            {
+                var nested = folder.Items.FirstOrDefault(node => node.Id == itemId);
+                if (nested is not null)
+                {
+                    return nested;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>All items of the folder, including ones hidden by the current search.</summary>
+    public IEnumerable<LibraryItemNodeViewModel> ItemsInFolder(LibraryFolderNodeViewModel folder) =>
+        folder.Items.Union(_items.Where(item => item.FolderId == folder.Id));
+
+    public IEnumerable<ViewModelBase> EnumerateInDisplayOrder()
+    {
+        foreach (var root in Roots)
+        {
+            yield return root;
+
+            if (root is LibraryFolderNodeViewModel folder)
+            {
+                foreach (var item in folder.Items)
+                {
+                    yield return item;
+                }
+            }
+        }
+    }
+
+    public Guid[] CollectCollapsedFolderIds() =>
+        RootFolders()
+            .Where(folder => !folder.IsExpanded)
+            .Select(folder => folder.Id)
+            .ToArray();
+
+    public Guid[] CollapsedFolderIdsAfterRebuild()
+    {
+        var treeFolders = RootFolders().ToList();
+        var presentIds = treeFolders.Select(folder => folder.Id).ToHashSet();
+        return treeFolders
+            .Where(folder => !folder.IsExpanded)
+            .Select(folder => folder.Id)
+            .Union(CollapsedFolderIds.Where(presentIds.Contains))
+            .ToArray();
+    }
+}

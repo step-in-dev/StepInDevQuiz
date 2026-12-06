@@ -1,0 +1,130 @@
+using StepInDev.Quiz.Application.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.ViewModels;
+
+public sealed record LibraryTreeProjectionResult(
+    IReadOnlyList<ViewModelBase> Roots,
+    IReadOnlyList<LibraryFolderNodeViewModel> Folders,
+    bool IsFiltered);
+
+/// <summary>
+/// Builds library tree roots from a cached snapshot: natural folder order, item sort order,
+/// and search filtering (title, join code, or folder name).
+/// </summary>
+public static class LibraryTreeProjection
+{
+    private static readonly NaturalStringComparer Natural = NaturalStringComparer.CurrentCultureIgnoreCase;
+
+    public static int CompareFolders(string left, string right) => Natural.Compare(left, right);
+
+    public static int CompareItems(
+        LibraryItemNodeViewModel left,
+        LibraryItemNodeViewModel right,
+        LibrarySortOrder sortOrder)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+
+        var cmp = sortOrder switch
+        {
+            LibrarySortOrder.UpdatedNewest => right.UpdatedAt.CompareTo(left.UpdatedAt),
+            LibrarySortOrder.LastAttemptNewest => CompareByActivity(left, right),
+            _ => 0
+        };
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+
+        var titleCmp = Natural.Compare(left.DisplayTitle, right.DisplayTitle);
+        return titleCmp != 0 ? titleCmp : left.Id.CompareTo(right.Id);
+    }
+
+    public static bool MatchesSearch(LibraryItemNodeViewModel item, string query)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return ContainsQuery(item.DisplayTitle, query) || ContainsQuery(item.SearchCode, query);
+    }
+
+    public static LibraryTreeProjectionResult BuildRoots(
+        IReadOnlyList<(Guid Id, string Name)> folders,
+        IReadOnlyList<LibraryItemNodeViewModel> items,
+        LibrarySortOrder sortOrder,
+        string? searchText,
+        IReadOnlySet<Guid> collapsedFolderIds,
+        IReadOnlyDictionary<Guid, bool>? previousExpanded)
+    {
+        ArgumentNullException.ThrowIfNull(folders);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(collapsedFolderIds);
+
+        var query = searchText?.Trim() ?? string.Empty;
+        var isFiltered = query.Length > 0;
+        var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, sortOrder));
+
+        var folderNodes = new List<LibraryFolderNodeViewModel>();
+        foreach (var folder in folders.OrderBy(folder => folder.Name, Natural))
+        {
+            var folderItems = items.Where(item => item.FolderId == folder.Id);
+            if (isFiltered && !ContainsQuery(folder.Name, query))
+            {
+                folderItems = folderItems.Where(item => MatchesSearch(item, query));
+            }
+
+            var sorted = folderItems.Order(itemComparer).ToList();
+            if (isFiltered && sorted.Count == 0 && !ContainsQuery(folder.Name, query))
+            {
+                continue;
+            }
+
+            var node = new LibraryFolderNodeViewModel(folder.Id, folder.Name)
+            {
+                IsExpanded = isFiltered || ResolveExpanded(folder.Id, collapsedFolderIds, previousExpanded)
+            };
+            foreach (var item in sorted)
+            {
+                node.Items.Add(item);
+            }
+
+            folderNodes.Add(node);
+        }
+
+        var rootItems = items
+            .Where(item => item.FolderId is null)
+            .Where(item => !isFiltered || MatchesSearch(item, query))
+            .Order(itemComparer);
+
+        var roots = new List<ViewModelBase>(folderNodes);
+        roots.AddRange(rootItems);
+        return new LibraryTreeProjectionResult(roots, folderNodes, isFiltered);
+    }
+
+    private static int CompareByActivity(LibraryItemNodeViewModel left, LibraryItemNodeViewModel right)
+    {
+        if (left.SortActivityAt is DateTimeOffset leftAt && right.SortActivityAt is DateTimeOffset rightAt)
+        {
+            var activityCmp = rightAt.CompareTo(leftAt);
+            if (activityCmp != 0)
+            {
+                return activityCmp;
+            }
+        }
+        else if (left.SortActivityAt.HasValue != right.SortActivityAt.HasValue)
+        {
+            return left.SortActivityAt.HasValue ? -1 : 1;
+        }
+
+        return right.UpdatedAt.CompareTo(left.UpdatedAt);
+    }
+
+    private static bool ResolveExpanded(
+        Guid folderId,
+        IReadOnlySet<Guid> collapsedFolderIds,
+        IReadOnlyDictionary<Guid, bool>? previousExpanded) =>
+        previousExpanded is not null && previousExpanded.TryGetValue(folderId, out var wasExpanded)
+            ? wasExpanded
+            : !collapsedFolderIds.Contains(folderId);
+
+    private static bool ContainsQuery(string? text, string query) =>
+        !string.IsNullOrEmpty(text) && text.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+}

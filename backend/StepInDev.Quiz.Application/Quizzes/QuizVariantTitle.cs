@@ -46,21 +46,36 @@ public static partial class QuizVariantTitle
         return match.Success ? match.Groups["base"].Value.TrimEnd() : trimmed;
     }
 
-    private static bool TryGetVariantNumber(string title, string baseTitle, out int number)
+    /// <summary>
+    /// Splits «X — вариант N» (N ≥ 2) into its base title and number.
+    /// </summary>
+    public static bool TryParseVariant(string title, out string baseTitle, out int variantNumber)
     {
-        number = 0;
+        baseTitle = string.Empty;
+        variantNumber = 0;
         var trimmed = (title ?? string.Empty).Trim();
         var match = VariantSuffixPattern().Match(trimmed);
-        if (!match.Success)
+        if (!match.Success
+            || !int.TryParse(match.Groups["n"].Value, out variantNumber)
+            || variantNumber < 2)
         {
+            variantNumber = 0;
             return false;
         }
 
-        if (!string.Equals(match.Groups["base"].Value.TrimEnd(), baseTitle, StringComparison.Ordinal))
+        baseTitle = match.Groups["base"].Value.TrimEnd();
+        return baseTitle.Length > 0;
+    }
+
+    private static bool TryGetVariantNumber(string title, string baseTitle, out int number)
+    {
+        if (TryParseVariant(title, out var parsedBase, out number)
+            && string.Equals(parsedBase, baseTitle, StringComparison.Ordinal))
         {
-            return false;
+            return true;
         }
 
-        return int.TryParse(match.Groups["n"].Value, out number) && number >= 2;
+        number = 0;
+        return false;
     }
 }

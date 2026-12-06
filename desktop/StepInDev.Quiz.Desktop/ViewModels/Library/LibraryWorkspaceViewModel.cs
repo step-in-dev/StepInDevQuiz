@@ -11,11 +11,11 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 {
-    private static readonly StringComparer TitleComparer = StringComparer.CurrentCultureIgnoreCase;
-
     private bool _suppressTreePaneWidthSave;
     private bool _suppressCollapsedFolderSave;
-    private HashSet<Guid> _collapsedFolderIds = [];
+    private bool _suppressSortSave;
+    private bool _suppressSearchProjection;
+    private readonly LibraryTreeState _tree = new();
     private readonly DebounceGate _treePaneWidthSave = new();
 
     protected LibraryWorkspaceViewModel(MainViewModel shell)
@@ -27,7 +27,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected bool SuppressSelectionHandler { get; set; }
 
-    public ObservableCollection<ViewModelBase> TreeRoots { get; } = [];
+    public ObservableCollection<ViewModelBase> TreeRoots => _tree.Roots;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
@@ -42,6 +42,42 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchText))]
+    public partial string SearchText { get; set; } = string.Empty;
+
+    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+
+    [ObservableProperty]
+    public partial bool HasNoSearchResults { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSortByTitle))]
+    [NotifyPropertyChangedFor(nameof(IsSortByUpdatedNewest))]
+    [NotifyPropertyChangedFor(nameof(IsSortByLastAttemptNewest))]
+    [NotifyPropertyChangedFor(nameof(IsNonDefaultSort))]
+    [NotifyPropertyChangedFor(nameof(SortButtonTooltip))]
+    public partial LibrarySortOrder SortOrder { get; set; } = LibrarySortOrder.Title;
+
+    public bool IsSortByTitle => SortOrder == LibrarySortOrder.Title;
+
+    public bool IsSortByUpdatedNewest => SortOrder == LibrarySortOrder.UpdatedNewest;
+
+    public bool IsSortByLastAttemptNewest => SortOrder == LibrarySortOrder.LastAttemptNewest;
+
+    public bool IsNonDefaultSort => SortOrder != LibrarySortOrder.Title;
+
+    public string SortButtonTooltip => SortOrder switch
+    {
+        LibrarySortOrder.UpdatedNewest => "Сортировка: сначала новые",
+        LibrarySortOrder.LastAttemptNewest => "Сортировка: недавно проведённые",
+        _ => "Сортировка: по названию"
+    };
+
+    public virtual bool SupportsLastAttemptSort => false;
+
+    protected IReadOnlyList<LibraryItemNodeViewModel> AllItems => _tree.Items;
 
     protected abstract string ItemKindSingular { get; }
 
@@ -70,7 +106,12 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
 
         node.UpdateTitle(title);
-        ReorderItemNode(node);
+        OnItemTitleUpdated(node);
+        // Date orders keep the row in place while the title is being typed.
+        if (SortOrder == LibrarySortOrder.Title)
+        {
+            ReorderItemNode(node);
+        }
     }
 
     public async Task LoadAsync()
@@ -154,7 +195,19 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected abstract UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids);
 
+    protected abstract LibrarySortOrder ReadSortOrder(UiPreferences preferences);
+
+    protected abstract UiPreferences WithSortOrder(UiPreferences current, LibrarySortOrder order);
+
     protected virtual void OnItemsDeleted(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> folderIds)
+    {
+    }
+
+    protected virtual void OnItemsSnapshotReady(IReadOnlyList<LibraryItemNodeViewModel> items)
+    {
+    }
+
+    protected virtual void OnItemTitleUpdated(LibraryItemNodeViewModel node)
     {
     }
 
@@ -179,7 +232,60 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             _suppressTreePaneWidthSave = false;
         }
 
-        _collapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
+        _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
+        _suppressSortSave = true;
+        try
+        {
+            SortOrder = ReadSortOrder(preferences);
+        }
+        finally
+        {
+            _suppressSortSave = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
+    [RelayCommand]
+    private void SetSortOrder(LibrarySortOrder order) => SortOrder = order;
+
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_suppressSearchProjection)
+        {
+            _ = ReprojectKeepingSelectionAsync();
+        }
+    }
+
+    partial void OnSortOrderChanged(LibrarySortOrder value)
+    {
+        if (_suppressSortSave)
+        {
+            return;
+        }
+
+        _ = ReprojectKeepingSelectionAsync();
+        _ = PersistSortOrderAsync(value);
+    }
+
+    private Task ReprojectKeepingSelectionAsync()
+    {
+        var folder = SelectedNode as LibraryFolderNodeViewModel;
+        return ApplyTreeProjectionAsync(folder is null ? OpenedItemId : null, folder?.Id, false, revealTarget: false);
+    }
+
+    private async Task PersistSortOrderAsync(LibrarySortOrder order)
+    {
+        try
+        {
+            await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
+                store.Update(current => WithSortOrder(current, order)));
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
     }
 
     partial void OnTreePaneWidthChanged(double value)
@@ -276,7 +382,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        var node = FindItemNode(openId);
+        var node = _tree.FindVisibleItem(openId);
         if (node is null || ReferenceEquals(SelectedNode, node))
         {
             return;
@@ -294,7 +400,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
     }
 
-    private void ReorderItemNode(LibraryItemNodeViewModel node)
+    protected void ReorderItemNode(LibraryItemNodeViewModel node)
     {
         if (node.FolderId is Guid folderId)
         {
@@ -364,11 +470,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
     }
 
-    private static int CompareItemNodes(LibraryItemNodeViewModel left, LibraryItemNodeViewModel right)
-    {
-        var titleCmp = TitleComparer.Compare(left.DisplayTitle, right.DisplayTitle);
-        return titleCmp != 0 ? titleCmp : left.Id.CompareTo(right.Id);
-    }
+    private int CompareItemNodes(LibraryItemNodeViewModel left, LibraryItemNodeViewModel right) =>
+        LibraryTreeProjection.CompareItems(left, right, SortOrder);
 
     [RelayCommand]
     private async Task NewFolderAsync()
@@ -426,7 +529,9 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await ShellDialogs.ConfirmAsync("Удалить", BuildDeleteConfirmMessage());
+            var confirmed = await ShellDialogs.ConfirmAsync(
+                "Удалить",
+                LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural));
             if (!confirmed)
             {
                 return;
@@ -434,14 +539,14 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
             var openItemId = OpenedItemId;
             var deletingOpenItem = openItemId is Guid openId &&
-                (itemIds.Contains(openId) || IsItemInDeletedFolder(openId, folderIds));
+                (itemIds.Contains(openId) || LibrarySelection.IsItemInDeletedFolder(openId, folderIds, _tree));
 
             if (!deletingOpenItem)
             {
                 await EnsureCurrentSavedAsync();
             }
 
-            var historyItemIds = CollectDeletedItemIds(folderIds, itemIds);
+            var historyItemIds = LibrarySelection.CollectDeletedItemIds(folderIds, itemIds, _tree);
             foreach (var itemId in itemIds)
             {
                 await DeleteItemCoreAsync(itemId);
@@ -509,123 +614,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             ? item
             : null;
 
-    private (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> ItemIds) ResolveDeleteSet()
-    {
-        var folderIds = new HashSet<Guid>();
-        var itemIds = new HashSet<Guid>();
+    private (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> ItemIds) ResolveDeleteSet() =>
+        LibrarySelection.ResolveDeleteSet(EffectiveSelectedNodes, _tree);
 
-        foreach (var node in EffectiveSelectedNodes)
-        {
-            switch (node)
-            {
-                case LibraryFolderNodeViewModel folder:
-                    folderIds.Add(folder.Id);
-                    break;
-                case LibraryItemNodeViewModel item:
-                    itemIds.Add(item.Id);
-                    break;
-            }
-        }
-
-        itemIds.RemoveWhere(itemId =>
-        {
-            var node = FindItemNode(itemId);
-            return node?.FolderId is Guid folderId && folderIds.Contains(folderId);
-        });
-
-        return (folderIds.ToList(), itemIds.ToList());
-    }
-
-    private List<Guid> CollectDeletedItemIds(
-        IReadOnlyList<Guid> folderIds,
-        IReadOnlyList<Guid> itemIds)
-    {
-        var ids = new HashSet<Guid>(itemIds);
-        foreach (var folderId in folderIds)
-        {
-            var folder = FindFolderNode(folderId);
-            if (folder is null)
-            {
-                continue;
-            }
-
-            foreach (var item in folder.Items)
-            {
-                ids.Add(item.Id);
-            }
-        }
-
-        return ids.ToList();
-    }
-
-    private string BuildDeleteConfirmMessage()
-    {
-        var selected = EffectiveSelectedNodes;
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
-        {
-            return $"Удалить папку «{folder.Name}» и все {ItemKindPlural} в ней?";
-        }
-
-        if (selected.Count == 1 && selected[0] is LibraryItemNodeViewModel item)
-        {
-            return $"Удалить {ItemKindSingular} «{item.DisplayTitle}»?";
-        }
-
-        return $"Удалить выбранные элементы? Папки и {ItemKindPlural} будут удалены безвозвратно.";
-    }
-
-    private bool IsItemInDeletedFolder(Guid itemId, IReadOnlyList<Guid> folderIds)
-    {
-        if (folderIds.Count == 0)
-        {
-            return false;
-        }
-
-        var node = FindItemNode(itemId);
-        return node?.FolderId is Guid folderId && folderIds.Contains(folderId);
-    }
-
-    protected Guid? ResolveTargetFolderId()
-    {
-        var selected = EffectiveSelectedNodes;
-        if (selected.Count == 0)
-        {
-            return null;
-        }
-
-        var selectedSet = selected.ToHashSet();
-        var lowest = EnumerateTreeNodesInDisplayOrder()
-            .LastOrDefault(selectedSet.Contains);
-
-        // Ignore stale selection left over after tree rebuild/delete (nodes no longer in TreeRoots).
-        if (lowest is null)
-        {
-            return null;
-        }
-
-        return lowest switch
-        {
-            LibraryFolderNodeViewModel folder => folder.Id,
-            LibraryItemNodeViewModel item => item.FolderId,
-            _ => null
-        };
-    }
-
-    private IEnumerable<ViewModelBase> EnumerateTreeNodesInDisplayOrder()
-    {
-        foreach (var root in TreeRoots)
-        {
-            yield return root;
-
-            if (root is LibraryFolderNodeViewModel folder)
-            {
-                foreach (var item in folder.Items)
-                {
-                    yield return item;
-                }
-            }
-        }
-    }
+    protected Guid? ResolveTargetFolderId() =>
+        LibrarySelection.ResolveTargetFolderId(EffectiveSelectedNodes, _tree);
 
     protected async Task RebuildTreeAsync(
         Guid? selectItemId = null,
@@ -634,40 +627,59 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         var folders = await ListFoldersAsync();
         var items = await ListItemNodesAsync();
+        _tree.SetSnapshot(folders, items);
+        OnItemsSnapshotReady(_tree.Items);
+        await ApplyTreeProjectionAsync(selectItemId, selectFolderId, expandSelectedParent, revealTarget: true);
+    }
 
-        // Snapshot after the queries so a fold click during the await is not overwritten.
-        var expanded = TreeRoots
-            .OfType<LibraryFolderNodeViewModel>()
-            .ToDictionary(folder => folder.Id, folder => folder.IsExpanded);
-
-        var folderNodes = folders
-            .OrderBy(folder => folder.Name, TitleComparer)
-            .Select(folder =>
-            {
-                var node = new LibraryFolderNodeViewModel(folder.Id, folder.Name)
-                {
-                    IsExpanded = expanded.TryGetValue(folder.Id, out var wasExpanded)
-                        ? wasExpanded
-                        : !_collapsedFolderIds.Contains(folder.Id)
-                };
-                node.PropertyChanged += OnFolderNodePropertyChanged;
-                return node;
-            })
-            .ToDictionary(folder => folder.Id);
-
-        foreach (var item in items
-                     .Where(node => node.FolderId is Guid folderId && folderNodes.ContainsKey(folderId))
-                     .OrderBy(node => node, Comparer<LibraryItemNodeViewModel>.Create(CompareItemNodes)))
+    private async Task ApplyTreeProjectionAsync(
+        Guid? selectItemId,
+        Guid? selectFolderId,
+        bool expandSelectedParent,
+        bool revealTarget)
+    {
+        var droppedCollapsedParent = ApplyTreeProjection(selectItemId, selectFolderId, expandSelectedParent, revealTarget);
+        if (_tree.IsFiltered)
         {
-            folderNodes[item.FolderId!.Value].Items.Add(item);
+            // Filtered trees hide folders; only the explicit parent expand is worth saving.
+            if (droppedCollapsedParent)
+            {
+                await PersistCollapsedFoldersAsync([.. _tree.CollapsedFolderIds]);
+            }
         }
+        else if (droppedCollapsedParent)
+        {
+            // In-memory set already matches the tree; IfChanged would skip the disk write.
+            await PersistCollapsedFoldersAsync(_tree.CollapsedFolderIdsAfterRebuild());
+        }
+        else
+        {
+            await PersistCollapsedFoldersIfChangedAsync();
+        }
+    }
 
-        var roots = new List<ViewModelBase>();
-        roots.AddRange(folderNodes.Values);
-        roots.AddRange(
-            items
-                .Where(item => item.FolderId is null)
-                .OrderBy(item => item, Comparer<LibraryItemNodeViewModel>.Create(CompareItemNodes)));
+    private bool ApplyTreeProjection(
+        Guid? selectItemId,
+        Guid? selectFolderId,
+        bool expandSelectedParent,
+        bool revealTarget)
+    {
+        var projection = _tree.Project(SortOrder, SearchText);
+        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, selectItemId, selectFolderId))
+        {
+            // A newly created/imported/moved item must be visible and selected, so drop the filter.
+            _suppressSearchProjection = true;
+            try
+            {
+                SearchText = string.Empty;
+            }
+            finally
+            {
+                _suppressSearchProjection = false;
+            }
+
+            projection = _tree.Project(SortOrder, SearchText);
+        }
 
         var droppedCollapsedParent = false;
         _suppressCollapsedFolderSave = true;
@@ -675,35 +687,39 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         try
         {
             TreeRoots.Clear();
-            foreach (var root in roots)
+            _tree.IsFiltered = projection.IsFiltered;
+            foreach (var folder in projection.Folders)
+            {
+                folder.PropertyChanged += OnFolderNodePropertyChanged;
+            }
+
+            foreach (var root in projection.Roots)
             {
                 TreeRoots.Add(root);
             }
+
+            HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
 
             // Tree rebuild replaces node instances; keep SelectedNodes in sync so create
             // cannot target a folder/item that no longer exists (e.g. after deleting the only folder).
             ViewModelBase? target = null;
             if (selectItemId is Guid itemId)
             {
-                target = FindItemNode(itemId);
+                target = _tree.FindVisibleItem(itemId);
                 if (expandSelectedParent &&
                     target is LibraryItemNodeViewModel item &&
-                    item.FolderId is Guid parentFolderId)
+                    item.FolderId is Guid parentFolderId &&
+                    _tree.FindFolder(parentFolderId) is { } folder)
                 {
-                    var folder = TreeRoots.OfType<LibraryFolderNodeViewModel>()
-                        .FirstOrDefault(node => node.Id == parentFolderId);
-                    if (folder is not null)
-                    {
-                        folder.IsExpanded = true;
-                        // Drop before persist: CollapsedFolderIdsAfterRebuild unions saved ids
-                        // back in, which would keep the expand from sticking.
-                        droppedCollapsedParent = _collapsedFolderIds.Remove(parentFolderId);
-                    }
+                    folder.IsExpanded = true;
+                    // Drop before persist: CollapsedFolderIdsAfterRebuild unions saved ids
+                    // back in, which would keep the expand from sticking.
+                    droppedCollapsedParent = _tree.CollapsedFolderIds.Remove(parentFolderId);
                 }
             }
-            else if (selectFolderId is Guid folderId && folderNodes.TryGetValue(folderId, out var folderNode))
+            else if (selectFolderId is Guid folderId)
             {
-                target = folderNode;
+                target = _tree.FindFolder(folderId);
             }
 
             SelectedNode = target;
@@ -715,50 +731,26 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             _suppressCollapsedFolderSave = false;
         }
 
-        if (droppedCollapsedParent)
-        {
-            // In-memory set already matches the tree; IfChanged would skip the disk write.
-            await PersistCollapsedFoldersAsync(CollapsedFolderIdsAfterRebuild());
-        }
-        else
-        {
-            await PersistCollapsedFoldersIfChangedAsync();
-        }
+        return droppedCollapsedParent;
     }
 
     private void OnFolderNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // Search auto-expands folders; that must not overwrite the saved collapsed state.
         if (e.PropertyName != nameof(LibraryFolderNodeViewModel.IsExpanded)
-            || _suppressCollapsedFolderSave)
+            || _suppressCollapsedFolderSave
+            || _tree.IsFiltered)
         {
             return;
         }
 
-        _ = PersistCollapsedFoldersAsync();
-    }
-
-    private Guid[] CollectCollapsedFolderIds() =>
-        TreeRoots
-            .OfType<LibraryFolderNodeViewModel>()
-            .Where(folder => !folder.IsExpanded)
-            .Select(folder => folder.Id)
-            .ToArray();
-
-    private Guid[] CollapsedFolderIdsAfterRebuild()
-    {
-        var treeFolders = TreeRoots.OfType<LibraryFolderNodeViewModel>().ToList();
-        var presentIds = treeFolders.Select(folder => folder.Id).ToHashSet();
-        return treeFolders
-            .Where(folder => !folder.IsExpanded)
-            .Select(folder => folder.Id)
-            .Union(_collapsedFolderIds.Where(presentIds.Contains))
-            .ToArray();
+        _ = PersistCollapsedFoldersAsync(_tree.CollectCollapsedFolderIds());
     }
 
     private async Task PersistCollapsedFoldersIfChangedAsync()
     {
-        var collapsed = CollapsedFolderIdsAfterRebuild();
-        if (_collapsedFolderIds.SetEquals(collapsed))
+        var collapsed = _tree.CollapsedFolderIdsAfterRebuild();
+        if (_tree.CollapsedFolderIds.SetEquals(collapsed))
         {
             return;
         }
@@ -766,15 +758,13 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         await PersistCollapsedFoldersAsync(collapsed);
     }
 
-    private Task PersistCollapsedFoldersAsync() => PersistCollapsedFoldersAsync(CollectCollapsedFolderIds());
-
     private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
     {
         try
         {
             await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
                 store.Update(current => WithCollapsedFolderIds(current, collapsed)));
-            _collapsedFolderIds = [.. collapsed];
+            _tree.CollapsedFolderIds = [.. collapsed];
         }
         catch (Exception ex)
         {
@@ -782,77 +772,17 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
     }
 
-    protected LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) =>
-        TreeRoots.OfType<LibraryFolderNodeViewModel>().FirstOrDefault(folder => folder.Id == folderId);
+    protected LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => _tree.FindFolder(folderId);
 
-    protected LibraryItemNodeViewModel? FindItemNode(Guid itemId)
-    {
-        foreach (var root in TreeRoots)
-        {
-            if (root is LibraryItemNodeViewModel item && item.Id == itemId)
-            {
-                return item;
-            }
+    protected LibraryItemNodeViewModel? FindItemNode(Guid itemId) => _tree.FindItem(itemId);
 
-            if (root is LibraryFolderNodeViewModel folder)
-            {
-                var nested = folder.Items.FirstOrDefault(node => node.Id == itemId);
-                if (nested is not null)
-                {
-                    return nested;
-                }
-            }
-        }
+    protected static string SanitizeFileName(string name, string fallback) =>
+        LibrarySelection.SanitizeFileName(name, fallback);
 
-        return null;
-    }
+    protected (IReadOnlyList<Guid> ItemIds, IReadOnlyList<string> FolderNames) ResolveExportSet() =>
+        LibrarySelection.ResolveExportSet(EffectiveSelectedNodes, _tree);
 
-    protected static string SanitizeFileName(string name, string fallback)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(name.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
-        return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
-    }
-
-    protected (IReadOnlyList<Guid> ItemIds, IReadOnlyList<string> FolderNames) ResolveExportSet()
-    {
-        var itemIds = new HashSet<Guid>();
-        var folderNames = new List<string>();
-
-        foreach (var node in EffectiveSelectedNodes)
-        {
-            switch (node)
-            {
-                case LibraryItemNodeViewModel item:
-                    itemIds.Add(item.Id);
-                    break;
-                case LibraryFolderNodeViewModel folder:
-                    folderNames.Add(folder.Name);
-                    foreach (var nested in folder.Items)
-                    {
-                        itemIds.Add(nested.Id);
-                    }
-
-                    break;
-            }
-        }
-
-        return (itemIds.ToList(), folderNames.Distinct(StringComparer.Ordinal).ToList());
-    }
-
-    protected string SuggestExportFileName(string itemFallback, string extension, string multiDefaultName)
-    {
-        var selected = EffectiveSelectedNodes;
-        if (selected.Count == 1 && selected[0] is LibraryItemNodeViewModel item)
-        {
-            return SanitizeFileName(item.DisplayTitle, itemFallback) + extension;
-        }
-
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
-        {
-            return SanitizeFileName(folder.Name, itemFallback) + extension;
-        }
-
-        return multiDefaultName;
-    }
+    protected string SuggestExportFileName(string itemFallback, string extension, string multiDefaultName) =>
+        LibrarySelection.SuggestExportFileName(EffectiveSelectedNodes, itemFallback, extension, multiDefaultName);
 }
+

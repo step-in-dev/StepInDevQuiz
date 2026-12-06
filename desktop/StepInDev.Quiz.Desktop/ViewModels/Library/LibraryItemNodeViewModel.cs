@@ -9,19 +9,65 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
         Id = id;
         FolderId = folderId;
         DisplayTitle = displayTitle;
+        TreeTitle = displayTitle;
     }
 
     public Guid Id { get; }
 
     public Guid? FolderId { get; protected set; }
 
+    public DateTimeOffset UpdatedAt { get; protected set; }
+
+    public DateTimeOffset? CreatedAt { get; protected set; }
+
+    /// <summary>Activity timestamp for «Недавно проведённые»; null when the item was never taken.</summary>
+    public virtual DateTimeOffset? SortActivityAt => null;
+
+    public string SearchCode { get; protected set; } = string.Empty;
+
+    public virtual bool IsPracticeMode => false;
+
+    /// <summary>Full title, used by dialogs, exports, search, and sorting.</summary>
     [ObservableProperty]
     public partial string DisplayTitle { get; set; }
+
+    /// <summary>Title shown in the tree row; may omit a suffix rendered as <see cref="VariantBadgeText"/>.</summary>
+    [ObservableProperty]
+    public partial string TreeTitle { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSubtitle))]
+    public partial string SubtitleText { get; set; } = string.Empty;
+
+    public bool HasSubtitle => !string.IsNullOrEmpty(SubtitleText);
+
+    [ObservableProperty]
+    public partial string ToolTipText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVariantBadge))]
+    public partial string VariantBadgeText { get; set; } = string.Empty;
+
+    public bool HasVariantBadge => !string.IsNullOrEmpty(VariantBadgeText);
 
     /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
     public bool IsExpanded { get; set; }
 
-    public void UpdateTitle(string title) => DisplayTitle = FormatDisplayTitle(title);
+    public void UpdateTitle(string title)
+    {
+        DisplayTitle = FormatDisplayTitle(title);
+        TreeTitle = DisplayTitle;
+        VariantBadgeText = string.Empty;
+        RefreshMetadataText();
+    }
+
+    public void ApplyVariantDisplay(string treeTitle, string variantBadgeText)
+    {
+        TreeTitle = treeTitle;
+        VariantBadgeText = variantBadgeText;
+    }
 
     protected abstract string FormatDisplayTitle(string title);
+
+    protected abstract void RefreshMetadataText();
 }

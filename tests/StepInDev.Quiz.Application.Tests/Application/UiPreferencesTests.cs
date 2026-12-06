@@ -230,4 +230,47 @@ public sealed class UiPreferencesTests
         Assert.That(left.GetHashCode(), Is.EqualTo(right.GetHashCode()));
         Assert.That(ReferenceEquals(left.QuizCollapsedFolderIds, right.QuizCollapsedFolderIds), Is.False);
     }
+
+    [Test]
+    public void Normalized_SortOrders_KeepsValidAndRejectsLastAttemptForCrosswords()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizSortOrder: LibrarySortOrder.LastAttemptNewest,
+            CrosswordSortOrder: LibrarySortOrder.LastAttemptNewest).Normalized();
+
+        Assert.That(normalized.QuizSortOrder, Is.EqualTo(LibrarySortOrder.LastAttemptNewest));
+        Assert.That(normalized.CrosswordSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+        Assert.That(
+            new UiPreferences(UiPreferences.DefaultTreePaneWidth, CrosswordSortOrder: LibrarySortOrder.UpdatedNewest)
+                .Normalized().CrosswordSortOrder,
+            Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+    }
+
+    [Test]
+    public void Normalized_UndefinedSortOrder_FallsBackToTitle()
+    {
+        var normalized = new UiPreferences(
+            UiPreferences.DefaultTreePaneWidth,
+            QuizSortOrder: (LibrarySortOrder)42,
+            CrosswordSortOrder: (LibrarySortOrder)(-1)).Normalized();
+
+        Assert.That(normalized.QuizSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+        Assert.That(normalized.CrosswordSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+    }
+
+    [Test]
+    public void Equals_IncludesSortOrders()
+    {
+        var baseline = UiPreferences.Empty;
+        var quizSorted = baseline with { QuizSortOrder = LibrarySortOrder.UpdatedNewest };
+        var crosswordSorted = baseline with { CrosswordSortOrder = LibrarySortOrder.UpdatedNewest };
+
+        Assert.That(quizSorted, Is.Not.EqualTo(baseline));
+        Assert.That(crosswordSorted, Is.Not.EqualTo(baseline));
+        Assert.That(quizSorted, Is.EqualTo(baseline with { QuizSortOrder = LibrarySortOrder.UpdatedNewest }));
+        Assert.That(
+            quizSorted.GetHashCode(),
+            Is.EqualTo((baseline with { QuizSortOrder = LibrarySortOrder.UpdatedNewest }).GetHashCode()));
+    }
 }

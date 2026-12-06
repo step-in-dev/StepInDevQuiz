@@ -1,0 +1,228 @@
+using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class LibrarySearchAndSortTests
+{
+    private static readonly DateTimeOffset Day = new(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid GeometryId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    [Test]
+    public async Task Load_TitleSort_UsesNaturalOrderAndVariantBadges()
+    {
+        using var host = CreateHost();
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(RootTitles(host.Workspace), Is.EqualTo(
+            ["Открытый тест", "Урок 1", "Урок 1 — вариант 2", "Урок 2", "Урок 10"]));
+        var lesson = RootItem(host.Workspace, "Урок 1");
+        var variant = RootItem(host.Workspace, "Урок 1 — вариант 2");
+        Assert.That(lesson.VariantBadgeText, Is.EqualTo("В1"));
+        Assert.That(variant.VariantBadgeText, Is.EqualTo("В2"));
+        Assert.That(variant.TreeTitle, Is.EqualTo("Урок 1"));
+    }
+
+    [Test]
+    public async Task Search_ByTitle_ExpandsCollapsedFolderWithoutPersistingIt()
+    {
+        using var host = CreateHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { QuizCollapsedFolderIds = [GeometryId] });
+        await host.Workspace.LoadAsync();
+        Assert.That(Folder(host.Workspace).IsExpanded, Is.False);
+
+        host.Workspace.SearchText = "треуг";
+
+        var folder = Folder(host.Workspace);
+        Assert.That(folder.IsExpanded, Is.True);
+        Assert.That(folder.Items.Select(item => item.DisplayTitle).ToList(), Is.EqualTo(["Треугольники"]));
+        Assert.That(RootTitles(host.Workspace), Is.Empty);
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { GeometryId }));
+
+        folder.IsExpanded = false;
+        folder.IsExpanded = true;
+        host.Workspace.ClearSearchCommand.Execute(null);
+
+        Assert.That(Folder(host.Workspace).IsExpanded, Is.False, "Saved collapsed state returns after search.");
+        Assert.That(Folder(host.Workspace).Items, Has.Count.EqualTo(2));
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { GeometryId }));
+    }
+
+    [Test]
+    public async Task Search_ByFolderName_ShowsAllFolderItems()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+
+        host.Workspace.SearchText = "Геометр";
+
+        Assert.That(Folder(host.Workspace).Items, Has.Count.EqualTo(2));
+        Assert.That(RootTitles(host.Workspace), Is.Empty);
+    }
+
+    [Test]
+    public async Task Search_ByJoinCode_FindsQuiz()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+
+        host.Workspace.SearchText = "zx9q";
+
+        Assert.That(RootTitles(host.Workspace), Is.EqualTo(["Урок 10"]));
+        Assert.That(host.Workspace.HasNoSearchResults, Is.False);
+    }
+
+    [Test]
+    public async Task Search_NoMatches_ShowsEmptyStateUntilCleared()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+
+        host.Workspace.SearchText = "несуществующий";
+
+        Assert.That(host.Workspace.TreeRoots, Is.Empty);
+        Assert.That(host.Workspace.HasNoSearchResults, Is.True);
+
+        host.Workspace.ClearSearchCommand.Execute(null);
+
+        Assert.That(host.Workspace.HasNoSearchResults, Is.False);
+        Assert.That(host.Workspace.TreeRoots, Is.Not.Empty);
+        Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<QuizNodeViewModel>(), "Opened quiz is reselected.");
+    }
+
+    [Test]
+    public async Task NewQuiz_WhileSearchHidesIt_ClearsSearchAndSelectsNewQuiz()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.SearchText = "Урок";
+
+        await host.Workspace.NewQuizCommand.ExecuteAsync(null);
+
+        Assert.That(host.Workspace.SearchText, Is.Empty);
+        Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<QuizNodeViewModel>());
+        Assert.That(((QuizNodeViewModel)host.Workspace.SelectedNode!).DisplayTitle, Is.EqualTo("Новый квиз"));
+    }
+
+    [Test]
+    public async Task SetSortOrder_UpdatedNewest_ReordersAndPersists()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        Assert.That(RootTitles(host.Workspace), Is.EqualTo(
+            ["Урок 10", "Урок 2", "Урок 1 — вариант 2", "Урок 1", "Открытый тест"]));
+        Assert.That(host.Workspace.IsNonDefaultSort, Is.True);
+        Assert.That((await host.UiPreferences.Load()).QuizSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+    }
+
+    [Test]
+    public async Task SetSortOrder_LastAttemptNewest_PutsTakenFirstThenNewestUpdated()
+    {
+        using var host = CreateHost();
+        host.QuizService.SeedAttemptStats(Id(host, "Урок 1"), 4, Day.AddDays(20));
+        host.QuizService.SeedAttemptStats(Id(host, "Урок 2"), 1, Day.AddDays(30));
+        await host.Workspace.LoadAsync();
+
+        host.Workspace.SortOrder = LibrarySortOrder.LastAttemptNewest;
+
+        Assert.That(RootTitles(host.Workspace), Is.EqualTo(
+            ["Урок 2", "Урок 1", "Урок 10", "Урок 1 — вариант 2", "Открытый тест"]));
+    }
+
+    [Test]
+    public async Task Load_RestoresPersistedSortOrder()
+    {
+        using var host = CreateHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { QuizSortOrder = LibrarySortOrder.UpdatedNewest });
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(host.Workspace.SortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Урок 10"));
+    }
+
+    [Test]
+    public async Task OpenedQuiz_EditorChangesAndAttemptStats_SyncToTreeNode()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        var node = (QuizNodeViewModel)host.Workspace.SelectedNode!;
+        Assert.That(node.Id, Is.EqualTo(host.Editor.Id));
+
+        host.Editor.Mode = QuizMode.Practice;
+        host.Editor.AddQuestionCommand.Execute(null);
+
+        Assert.That(node.IsPracticeMode, Is.True);
+        Assert.That(node.QuestionCount, Is.EqualTo(1));
+        Assert.That(node.SubtitleText, Does.StartWith("Практика · "));
+        Assert.That(node.ToolTipText, Does.Contain("Режим: Практика · 1 вопрос"));
+
+        host.Workspace.SyncQuizAttemptStats(node.Id, 3, Day.AddDays(40));
+
+        Assert.That(node.AttemptCount, Is.EqualTo(3));
+        Assert.That(node.ToolTipText, Does.Contain("3 попытки"));
+    }
+
+    [Test]
+    public async Task Crosswords_SortPersistsSeparatelyAndSearchMatchesCode()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        host.CrosswordService.Seed(Crossword("Животные", "ANML42", Day));
+        host.CrosswordService.Seed(Crossword("Растения", "PLNT77", Day.AddDays(1)));
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+
+        workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        workspace.SearchText = "anml";
+
+        var preferences = await host.UiPreferences.Load();
+        Assert.That(preferences.CrosswordSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
+        Assert.That(preferences.QuizSortOrder, Is.EqualTo(LibrarySortOrder.Title));
+        Assert.That(workspace.SupportsLastAttemptSort, Is.False);
+        Assert.That(RootTitles(workspace), Is.EqualTo(["Животные"]));
+        Assert.That(((CrosswordNodeViewModel)workspace.TreeRoots[0]).ToolTipText, Does.Contain("Код: ANML42"));
+    }
+
+    private static EditorTestHost CreateHost()
+    {
+        var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));
+        host.Folders.Seed(new QuizFolderSummary(GeometryId, "Геометрия", Day));
+        Seed(host, "Урок 1", Day.AddDays(1));
+        Seed(host, "Урок 1 — вариант 2", Day.AddDays(2));
+        Seed(host, "Урок 2", Day.AddDays(3));
+        Seed(host, "Урок 10", Day.AddDays(4), code: "ZX9Q2B");
+        Seed(host, "Треугольники", Day, GeometryId);
+        Seed(host, "Окружности", Day, GeometryId);
+        return host;
+    }
+
+    private static void Seed(EditorTestHost host, string title, DateTimeOffset updatedAt, Guid? folderId = null, string code = "AAAA2B")
+    {
+        var content = QuizContentFixtures.EmptyQuiz(title) with { UpdatedAt = updatedAt, Code = code };
+        host.QuizService.Seed(content, folderId);
+    }
+
+    private static CrosswordDetails Crossword(string title, string code, DateTimeOffset updatedAt) =>
+        CrosswordFixtures.Details(title) with { Code = code, UpdatedAt = updatedAt };
+
+    private static Guid Id(EditorTestHost host, string title) =>
+        host.QuizService.Quizzes.Values.Single(quiz => quiz.Title == title).Id;
+
+    private static LibraryFolderNodeViewModel Folder(LibraryWorkspaceViewModel workspace) =>
+        workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
+
+    private static LibraryItemNodeViewModel RootItem(LibraryWorkspaceViewModel workspace, string title) =>
+        workspace.TreeRoots.OfType<LibraryItemNodeViewModel>().Single(item => item.DisplayTitle == title);
+
+    private static List<string> RootTitles(LibraryWorkspaceViewModel workspace) =>
+        workspace.TreeRoots.OfType<LibraryItemNodeViewModel>().Select(item => item.DisplayTitle).ToList();
+}

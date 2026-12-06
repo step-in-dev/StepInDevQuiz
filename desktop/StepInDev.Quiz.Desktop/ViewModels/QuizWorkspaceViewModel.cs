@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -17,6 +19,8 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     }
 
     public QuizAttemptsPanelViewModel AttemptsPanel { get; }
+
+    public override bool SupportsLastAttemptSort => true;
 
     protected override string ItemKindSingular => "тест";
 
@@ -96,6 +100,8 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged -= OnEditorTitleChanged;
+                _selectedEditor.PropertyChanged -= OnEditorPropertyChanged;
+                _selectedEditor.Questions.CollectionChanged -= OnEditorQuestionsChanged;
                 _selectedEditor.Detach();
             }
 
@@ -105,7 +111,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             if (_selectedEditor is not null)
             {
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
+                _selectedEditor.PropertyChanged += OnEditorPropertyChanged;
+                _selectedEditor.Questions.CollectionChanged += OnEditorQuestionsChanged;
                 _selectedEditor.NotifyPasteAvailabilityChanged();
+                SyncSelectedNodeMetadata();
             }
 
             AttemptsPanel.NotifySelectedEditorChanged();
@@ -170,8 +179,37 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids) =>
         current with { QuizCollapsedFolderIds = ids };
 
+    protected override LibrarySortOrder ReadSortOrder(UiPreferences preferences) => preferences.QuizSortOrder;
+
+    protected override UiPreferences WithSortOrder(UiPreferences current, LibrarySortOrder order) =>
+        current with { QuizSortOrder = order };
+
     protected override void OnItemsDeleted(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> folderIds) =>
         DiscardEditHistories(itemIds);
+
+    protected override void OnItemsSnapshotReady(IReadOnlyList<LibraryItemNodeViewModel> items)
+    {
+        QuizVariantBadgeResolver.Apply(items);
+        SyncSelectedNodeMetadata();
+    }
+
+    protected override void OnItemTitleUpdated(LibraryItemNodeViewModel node) =>
+        QuizVariantBadgeResolver.Apply(AllItems.Contains(node) ? AllItems : [node]);
+
+    /// <summary>Keeps the tree row's attempt count/date live while the results panel polls.</summary>
+    internal void SyncQuizAttemptStats(Guid quizId, int attemptCount, DateTimeOffset? lastAttemptAt)
+    {
+        if (FindItemNode(quizId) is not QuizNodeViewModel node
+            || !node.UpdateAttemptStats(attemptCount, lastAttemptAt))
+        {
+            return;
+        }
+
+        if (SortOrder == LibrarySortOrder.LastAttemptNewest)
+        {
+            ReorderItemNode(node);
+        }
+    }
 
     protected override void NotifySelectionDependentCommandsChanged()
     {
@@ -194,6 +232,25 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     }
 
     private void OnEditorTitleChanged(object? sender, EventArgs e) => SyncSelectedNodeTitle();
+
+    private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code))
+        {
+            SyncSelectedNodeMetadata();
+        }
+    }
+
+    private void OnEditorQuestionsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        SyncSelectedNodeMetadata();
+
+    private void SyncSelectedNodeMetadata()
+    {
+        if (SelectedEditor is { } editor && FindItemNode(editor.Id) is QuizNodeViewModel node)
+        {
+            node.UpdateFromEditor(editor.Mode, editor.Questions.Count, editor.Code);
+        }
+    }
 
     private void SyncSelectedNodeTitle()
     {

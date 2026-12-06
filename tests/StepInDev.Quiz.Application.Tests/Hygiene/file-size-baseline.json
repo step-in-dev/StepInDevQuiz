@@ -7,7 +7,7 @@
   "backend/StepInDev.Quiz.Application/Quizzes/QuizGenerationService.cs": 509,
   "backend/StepInDev.Quiz.Infrastructure/Llm/OpenAiCompatibleChatClient.cs": 512,
   "desktop/StepInDev.Quiz.Desktop/App.axaml": 502,
-  "desktop/StepInDev.Quiz.Desktop/ViewModels/Library/LibraryWorkspaceViewModel.cs": 858,
+  "desktop/StepInDev.Quiz.Desktop/ViewModels/Library/LibraryWorkspaceViewModel.cs": 788,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/MainViewModel.cs": 657,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuestionEditorViewModel.cs": 639,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuizAttemptsPanelViewModel.cs": 617,

@@ -113,7 +113,13 @@ public sealed class FakeCrosswordService : ICrosswordService
     {
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<CrosswordLibraryEntry> list = _items.Values
-            .Select(item => new CrosswordLibraryEntry(item.Id, item.Title, item.UpdatedAt, item.FolderId))
+            .Select(item => new CrosswordLibraryEntry(
+                item.Id,
+                item.Title,
+                item.UpdatedAt,
+                item.FolderId,
+                item.CreatedAt,
+                item.Code))
             .ToList();
         return Task.FromResult(list);
     }

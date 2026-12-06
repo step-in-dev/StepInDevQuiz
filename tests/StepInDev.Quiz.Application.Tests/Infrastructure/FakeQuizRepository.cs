@@ -48,7 +48,15 @@ internal sealed class FakeQuizRepository : IQuizRepository
     {
         IReadOnlyList<QuizLibraryEntry> entries = _items.Values
             .OrderByDescending(quiz => quiz.UpdatedAt)
-            .Select(quiz => new QuizLibraryEntry(quiz.Id, quiz.Title, quiz.UpdatedAt, quiz.FolderId))
+            .Select(quiz => new QuizLibraryEntry(
+                quiz.Id,
+                quiz.Title,
+                quiz.UpdatedAt,
+                quiz.FolderId,
+                quiz.CreatedAt,
+                quiz.Code,
+                quiz.Mode,
+                quiz.Questions.Count))
             .ToList();
         return Task.FromResult(entries);
     }

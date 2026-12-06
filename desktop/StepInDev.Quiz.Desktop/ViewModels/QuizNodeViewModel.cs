@@ -1,36 +1,78 @@
-using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public partial class QuizNodeViewModel : LibraryItemNodeViewModel
+public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
 {
     public QuizNodeViewModel(QuizLibraryEntry entry)
         : base(entry.Id, entry.FolderId, FormatTitle(entry.Title))
     {
         UpdatedAt = entry.UpdatedAt;
-        UpdatedAtText = FormatUpdatedAt(entry.UpdatedAt);
+        CreatedAt = entry.CreatedAt;
+        SearchCode = entry.Code;
+        Mode = entry.Mode;
+        QuestionCount = entry.QuestionCount;
+        AttemptCount = entry.AttemptCount;
+        LastAttemptAt = entry.LastAttemptAt;
+        RefreshMetadataText();
     }
 
-    public DateTimeOffset UpdatedAt { get; private set; }
+    public QuizMode Mode { get; private set; }
 
-    [ObservableProperty]
-    public partial string UpdatedAtText { get; set; }
+    public int QuestionCount { get; private set; }
 
-    public void Apply(QuizLibraryEntry entry)
+    public int AttemptCount { get; private set; }
+
+    public DateTimeOffset? LastAttemptAt { get; private set; }
+
+    public override DateTimeOffset? SortActivityAt => LastAttemptAt;
+
+    public override bool IsPracticeMode => Mode == QuizMode.Practice;
+
+    public void UpdateFromEditor(QuizMode mode, int questionCount, string code)
     {
-        FolderId = entry.FolderId;
-        UpdatedAt = entry.UpdatedAt;
-        DisplayTitle = FormatTitle(entry.Title);
-        UpdatedAtText = FormatUpdatedAt(entry.UpdatedAt);
+        if (Mode == mode && QuestionCount == questionCount && SearchCode == code)
+        {
+            return;
+        }
+
+        var modeChanged = Mode != mode;
+        Mode = mode;
+        QuestionCount = questionCount;
+        SearchCode = code;
+        if (modeChanged)
+        {
+            OnPropertyChanged(nameof(IsPracticeMode));
+        }
+
+        RefreshMetadataText();
+    }
+
+    /// <returns><see langword="true"/> when the stats changed.</returns>
+    public bool UpdateAttemptStats(int attemptCount, DateTimeOffset? lastAttemptAt)
+    {
+        if (AttemptCount == attemptCount && LastAttemptAt == lastAttemptAt)
+        {
+            return false;
+        }
+
+        AttemptCount = attemptCount;
+        LastAttemptAt = lastAttemptAt;
+        RefreshMetadataText();
+        return true;
     }
 
     protected override string FormatDisplayTitle(string title) => FormatTitle(title);
 
+    protected override void RefreshMetadataText()
+    {
+        SubtitleText = LibraryItemFormatting.FormatQuizSubtitle(
+            Mode, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount, DateTimeOffset.Now);
+        ToolTipText = LibraryItemFormatting.FormatQuizToolTip(
+            DisplayTitle, Mode, CreatedAt, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount, SearchCode);
+    }
+
     public static string FormatTitle(string title) =>
         string.IsNullOrWhiteSpace(title) ? "Без названия" : title;
-
-    private static string FormatUpdatedAt(DateTimeOffset updatedAt) =>
-        updatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
 }

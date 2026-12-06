@@ -236,8 +236,15 @@ public sealed partial class FileAppSettingsStore :
             stored.WindowMaximized ?? false,
             stored.AttemptsNameColumnWidth ?? UiPreferences.DefaultAttemptsNameColumnWidth,
             stored.QuizCollapsedFolderIds,
-            stored.CrosswordCollapsedFolderIds).Normalized();
+            stored.CrosswordCollapsedFolderIds,
+            ParseSortOrder(stored.QuizSortOrder),
+            ParseSortOrder(stored.CrosswordSortOrder)).Normalized();
     }
+
+    private static LibrarySortOrder ParseSortOrder(string? value) =>
+        Enum.TryParse(value, ignoreCase: true, out LibrarySortOrder parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : LibrarySortOrder.Title;
 
     private void WriteUiPreferences(UiPreferences preferences)
     {
@@ -254,7 +261,9 @@ public sealed partial class FileAppSettingsStore :
             WindowMaximized = preferences.WindowMaximized,
             AttemptsNameColumnWidth = preferences.AttemptsNameColumnWidth,
             QuizCollapsedFolderIds = ToStoredFolderIds(preferences.QuizCollapsedFolderIds),
-            CrosswordCollapsedFolderIds = ToStoredFolderIds(preferences.CrosswordCollapsedFolderIds)
+            CrosswordCollapsedFolderIds = ToStoredFolderIds(preferences.CrosswordCollapsedFolderIds),
+            QuizSortOrder = preferences.QuizSortOrder.ToString(),
+            CrosswordSortOrder = preferences.CrosswordSortOrder.ToString()
         };
         WriteDocument(document);
     }
@@ -386,6 +395,10 @@ public sealed partial class FileAppSettingsStore :
         public List<Guid>? QuizCollapsedFolderIds { get; set; }
 
         public List<Guid>? CrosswordCollapsedFolderIds { get; set; }
+
+        public string? QuizSortOrder { get; set; }
+
+        public string? CrosswordSortOrder { get; set; }
     }
 
     internal sealed class StoredNewQuizDefaults

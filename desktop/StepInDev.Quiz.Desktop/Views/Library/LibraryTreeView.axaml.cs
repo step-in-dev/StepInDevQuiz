@@ -47,6 +47,16 @@ public partial class LibraryTreeView : UserControl
         DropHost.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
         DropHost.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
         DropHost.AddHandler(DragDrop.DropEvent, OnTreeDrop);
+        SearchBox.KeyDown += OnSearchBoxKeyDown;
+    }
+
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DataContext is LibraryWorkspaceViewModel { HasSearchText: true } workspace)
+        {
+            workspace.SearchText = string.Empty;
+            e.Handled = true;
+        }
     }
 
     public object? Toolbar

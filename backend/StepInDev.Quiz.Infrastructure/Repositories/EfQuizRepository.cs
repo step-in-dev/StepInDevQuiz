@@ -75,10 +75,44 @@ public sealed class EfQuizRepository : IQuizRepository
     {
         var quizzes = await _db.Quizzes
             .AsNoTracking()
-            .Select(quiz => new QuizLibraryEntry(quiz.Id, quiz.Title, quiz.UpdatedAt, quiz.FolderId))
+            .Select(quiz => new QuizLibraryEntry(
+                quiz.Id,
+                quiz.Title,
+                quiz.UpdatedAt,
+                quiz.FolderId,
+                quiz.CreatedAt,
+                quiz.Code,
+                quiz.Mode,
+                quiz.Questions.Count,
+                0,
+                null))
             .ToListAsync(cancellationToken);
 
+        // SQLite cannot translate MAX/ORDER BY over DateTimeOffset; aggregate attempts in memory.
+        var attempts = await _db.QuizAttempts
+            .AsNoTracking()
+            .Select(attempt => new AttemptActivityRow(attempt.QuizId, attempt.OpenedAt, attempt.SubmittedAt))
+            .ToListAsync(cancellationToken);
+
+        var attemptStats = new Dictionary<Guid, (int Count, DateTimeOffset LastAt)>();
+        foreach (var attempt in attempts)
+        {
+            var activityAt = attempt.SubmittedAt ?? attempt.OpenedAt;
+            if (attemptStats.TryGetValue(attempt.QuizId, out var existing))
+            {
+                var lastAt = activityAt > existing.LastAt ? activityAt : existing.LastAt;
+                attemptStats[attempt.QuizId] = (existing.Count + 1, lastAt);
+            }
+            else
+            {
+                attemptStats[attempt.QuizId] = (1, activityAt);
+            }
+        }
+
         return quizzes
+            .Select(quiz => attemptStats.TryGetValue(quiz.Id, out var stats)
+                ? quiz with { AttemptCount = stats.Count, LastAttemptAt = stats.LastAt }
+                : quiz)
             .OrderByDescending(quiz => quiz.UpdatedAt)
             .ToList();
     }
@@ -249,4 +283,6 @@ public sealed class EfQuizRepository : IQuizRepository
             }
         }
     }
+
+    private sealed record AttemptActivityRow(Guid QuizId, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
 }

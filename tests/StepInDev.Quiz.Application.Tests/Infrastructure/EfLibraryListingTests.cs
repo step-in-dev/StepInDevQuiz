@@ -1,0 +1,89 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Crosswords;
+using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
+using StepInDev.Quiz.Infrastructure.Repositories;
+using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
+
+namespace StepInDev.Quiz.Application.Tests.Infrastructure;
+
+[TestFixture]
+public sealed class EfLibraryListingTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 10, 10, 9, 0, 0, TimeSpan.Zero);
+
+    [Test]
+    public async Task QuizListLibrary_ReturnsMetadataAndAttemptStatsOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = await CreateDbAsync(connection);
+
+        var time = new StubTimeProvider(Start);
+        var taken = QuizAggregate.Create(time, code: "K7M2P4");
+        taken.ReplaceContent(
+            "Дроби",
+            [
+                Question.Create(Guid.NewGuid(), "Первый", QuestionType.SingleChoice, string.Empty, []),
+                Question.Create(Guid.NewGuid(), "Второй", QuestionType.SingleChoice, string.Empty, [])
+            ],
+            Start.AddHours(1));
+        var practice = QuizAggregate.Create(time, mode: QuizMode.Practice, code: "PR4CT9");
+        db.Quizzes.AddRange(taken, practice);
+        await db.SaveChangesAsync();
+
+        var submitted = QuizAttempt.Open(taken.Id, "Анна", Start.AddDays(1));
+        submitted.Submit(1, 2, "{}", "{}", "{}", Start.AddDays(3));
+        var laterOpenedOnly = QuizAttempt.Open(taken.Id, "Борис", Start.AddDays(2));
+        db.QuizAttempts.AddRange(submitted, laterOpenedOnly);
+        await db.SaveChangesAsync();
+
+        var library = await new EfQuizRepository(db).ListLibrary();
+
+        var takenEntry = library.Single(entry => entry.Id == taken.Id);
+        Assert.That(takenEntry.Title, Is.EqualTo("Дроби"));
+        Assert.That(takenEntry.Code, Is.EqualTo("K7M2P4"));
+        Assert.That(takenEntry.CreatedAt, Is.EqualTo(Start));
+        Assert.That(takenEntry.UpdatedAt, Is.EqualTo(Start.AddHours(1)));
+        Assert.That(takenEntry.Mode, Is.EqualTo(QuizMode.Control));
+        Assert.That(takenEntry.QuestionCount, Is.EqualTo(2));
+        Assert.That(takenEntry.AttemptCount, Is.EqualTo(2));
+        Assert.That(takenEntry.LastAttemptAt, Is.EqualTo(Start.AddDays(3)), "SubmittedAt wins over a later OpenedAt.");
+
+        var practiceEntry = library.Single(entry => entry.Id == practice.Id);
+        Assert.That(practiceEntry.Mode, Is.EqualTo(QuizMode.Practice));
+        Assert.That(practiceEntry.QuestionCount, Is.Zero);
+        Assert.That(practiceEntry.AttemptCount, Is.Zero);
+        Assert.That(practiceEntry.LastAttemptAt, Is.Null);
+    }
+
+    [Test]
+    public async Task CrosswordListLibrary_ReturnsCreatedAtAndCodeOnSqlite()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var db = await CreateDbAsync(connection);
+
+        var crossword = Crossword.Create("Кот", null, SampleLayouts.CatAndCurrent(), new StubTimeProvider(Start), "CRS234");
+        db.Crosswords.Add(crossword);
+        await db.SaveChangesAsync();
+
+        var entry = (await new EfCrosswordRepository(db).ListLibrary()).Single();
+
+        Assert.That(entry.CreatedAt, Is.EqualTo(Start));
+        Assert.That(entry.Code, Is.EqualTo("CRS234"));
+    }
+
+    private static async Task<SqliteQuizDbContext> CreateDbAsync(SqliteConnection connection)
+    {
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        return db;
+    }
+}

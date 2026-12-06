@@ -4,7 +4,17 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record QuizSummary(Guid Id, string Title, DateTimeOffset UpdatedAt);
 
-public sealed record QuizLibraryEntry(Guid Id, string Title, DateTimeOffset UpdatedAt, Guid? FolderId);
+public sealed record QuizLibraryEntry(
+    Guid Id,
+    string Title,
+    DateTimeOffset UpdatedAt,
+    Guid? FolderId,
+    DateTimeOffset? CreatedAt = null,
+    string Code = "",
+    QuizMode Mode = QuizMode.Control,
+    int QuestionCount = 0,
+    int AttemptCount = 0,
+    DateTimeOffset? LastAttemptAt = null);
 
 public sealed record QuizFolderSummary(Guid Id, string Name, DateTimeOffset UpdatedAt);
 

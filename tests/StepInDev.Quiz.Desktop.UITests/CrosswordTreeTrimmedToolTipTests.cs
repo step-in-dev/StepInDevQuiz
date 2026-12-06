@@ -23,7 +23,7 @@ public sealed class CrosswordTreeTrimmedToolTipTests
         "Очень длинное название папки которое не помещается даже в максимально открытую панель дерева";
 
     [AvaloniaTest]
-    public void Tip_IsSetOnlyWhenTreeLabelIsCollapsed()
+    public void FolderTipIsTrimOnly_ItemRowsAlwaysShowRichTip()
     {
         using var host = new EditorTestHost();
         SeedTree(host.Shell.CrosswordWorkspace);
@@ -42,10 +42,11 @@ public sealed class CrosswordTreeTrimmedToolTipTests
         var longNestedLabel = FindLabel(window, LongNestedCrosswordTitle);
         var longFolderLabel = FindLabel(window, LongFolderName);
 
-        Assert.That(ToolTip.GetTip(shortLabel), Is.Null);
-        Assert.That(ToolTip.GetTip(longCrosswordLabel), Is.EqualTo(LongCrosswordTitle));
-        Assert.That(ToolTip.GetTip(longNestedLabel), Is.EqualTo(LongNestedCrosswordTitle));
         Assert.That(ToolTip.GetTip(longFolderLabel), Is.EqualTo(LongFolderName));
+        Assert.That(RowTip(shortLabel), Does.StartWith(ShortTitle + "\nИзменён: "));
+        Assert.That(RowTip(longCrosswordLabel), Does.StartWith(LongCrosswordTitle + "\nИзменён: "));
+        Assert.That(RowTip(longCrosswordLabel), Does.Contain("\nКод: CRS234"));
+        Assert.That(RowTip(longNestedLabel), Does.StartWith(LongNestedCrosswordTitle + "\n"));
     }
 
     internal static void SeedTree(CrosswordWorkspaceViewModel workspace)
@@ -62,9 +63,11 @@ public sealed class CrosswordTreeTrimmedToolTipTests
         workspace.TreeRoots.Add(new CrosswordNodeViewModel(
             new CrosswordLibraryEntry(Guid.NewGuid(), ShortTitle, now, FolderId: null)));
         workspace.TreeRoots.Add(new CrosswordNodeViewModel(
-            new CrosswordLibraryEntry(Guid.NewGuid(), LongCrosswordTitle, now, FolderId: null)));
+            new CrosswordLibraryEntry(Guid.NewGuid(), LongCrosswordTitle, now, FolderId: null, now, "CRS234")));
         workspace.TreeRoots.Add(folder);
     }
+
+    private static string? RowTip(TextBlock label) => ToolTip.GetTip((Control)label.Parent!) as string;
 
     private static TextBlock FindLabel(Window window, string text) =>
         window.GetVisualDescendants()
