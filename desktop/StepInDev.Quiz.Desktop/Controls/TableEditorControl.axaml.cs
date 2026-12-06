@@ -157,6 +157,7 @@ public partial class TableEditorControl : UserControl
         }
 
         Rebuild();
+        FocusNear(0, column);
     }
 
     private void RemoveRow(int row)
@@ -169,6 +170,7 @@ public partial class TableEditorControl : UserControl
 
         _rows.RemoveAt(row);
         Rebuild();
+        FocusNear(row + 1, 0);
     }
 
     private void CycleAlignment(int column)
@@ -181,6 +183,17 @@ public partial class TableEditorControl : UserControl
             _ => QuizDocxTableAlignment.Left,
         };
         Rebuild();
+        FocusNear(0, column);
+    }
+
+    /// <summary>The clicked tool button went away with the rebuilt grid; keep keyboard focus on a cell.</summary>
+    private void FocusNear(int row, int column)
+    {
+        var target = new TableCellPosition(Math.Clamp(row, 0, _rows.Count), Math.Clamp(column, 0, _headers.Count - 1));
+        if (!TryFocusCell(target, selectAll: false))
+        {
+            TryFocusCell(target with { Row = 1 }, selectAll: false);
+        }
     }
 
     private void Capture()
@@ -457,18 +470,4 @@ public partial class TableEditorControl : UserControl
     private void OnSubmitClick(object? sender, RoutedEventArgs e) => Submitted?.Invoke(this, BuildTable());
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
-
-    private void OnKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control)
-        {
-            e.Handled = true;
-            Submitted?.Invoke(this, BuildTable());
-        }
-        else if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            Cancelled?.Invoke(this, EventArgs.Empty);
-        }
-    }
 }

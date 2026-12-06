@@ -20,6 +20,7 @@ public sealed class TableGridPasteTests
     private static readonly string[] QuotedSecondRow = ["say \"hi\"", "x y"];
     private static readonly string[] LiteralQuoteRow = ["\"a\" b", "c"];
     private static readonly string[] UnclosedQuoteRow = ["\"open", "1"];
+    private static readonly string[] FlattenedCell = ["a b"];
 
     [TestCase(null)]
     [TestCase("")]
@@ -72,6 +73,15 @@ public sealed class TableGridPasteTests
 
         Assert.That(rows![0], Is.EqualTo(LiteralQuoteRow));
         Assert.That(rows[1], Is.EqualTo(UnclosedQuoteRow));
+    }
+
+    [Test]
+    public void TryParseTabularText_SingleQuotedMultilineCell_IsOneFlattenedCell()
+    {
+        var rows = TableGridPaste.TryParseTabularText("\"a\r\nb\"\r\n");
+
+        Assert.That(rows, Has.Count.EqualTo(1));
+        Assert.That(rows![0], Is.EqualTo(FlattenedCell));
     }
 
     [Test]

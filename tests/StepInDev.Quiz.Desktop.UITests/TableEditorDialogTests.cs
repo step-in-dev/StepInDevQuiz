@@ -168,6 +168,63 @@ public sealed class TableEditorDialogTests
         }
     }
 
+    [AvaloniaTest]
+    public void KeysAfterToolButtonClick_StillSubmitAndCancel()
+    {
+        foreach (var submit in new[] { true, false })
+        {
+            using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+            var (dialog, confirmations) = OpenWithConfirmAnswer(host, answer: true);
+            dialog.TableEditor.RowBoxes[0][0].Text = "Петя";
+            var align = ToolButtons(dialog).First(button => (string?)ToolTip.GetTip(button) == "Выравнивание: по левому краю");
+            align.Focus();
+            Click(align);
+
+            PressSubmitOrCancel(dialog, submit);
+
+            Assert.That(dialog.IsVisible, Is.False, $"submit: {submit}");
+            Assert.That(confirmations, Has.Count.EqualTo(submit ? 0 : 1), $"submit: {submit}");
+            Assert.That(
+                host.Editor.Questions[0].Prompt,
+                Is.EqualTo(submit ? "| Столбец 1 | Столбец 2 |\n| :---: | --- |\n| Петя |  |\n|  |  |" : string.Empty),
+                $"submit: {submit}");
+        }
+    }
+
+    [AvaloniaTest]
+    public void KeysAfterFocusLeavesTheEditor_StillSubmitAndCancel()
+    {
+        foreach (var submit in new[] { true, false })
+        {
+            using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: string.Empty));
+            var (dialog, _) = OpenWithConfirmAnswer(host, answer: true);
+            var align = ToolButtons(dialog).First();
+            align.Focus();
+            dialog.TableEditor.Load(PromptTableCodec.CreateDefault(), isEditingExisting: false);
+            Assert.That(dialog.FocusManager?.GetFocusedElement(), Is.Not.InstanceOf<TextBox>(), "Rebuild drops the focused tool button");
+
+            PressSubmitOrCancel(dialog, submit);
+
+            Assert.That(dialog.IsVisible, Is.False, $"submit: {submit}");
+            Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo(submit ? "| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n|  |  |" : string.Empty));
+        }
+    }
+
+    private static IEnumerable<Button> ToolButtons(TableEditorWindow dialog) =>
+        dialog.TableEditor.CellsGrid.GetVisualDescendants().OfType<Button>();
+
+    private static void PressSubmitOrCancel(TableEditorWindow dialog, bool submit)
+    {
+        if (submit)
+        {
+            Press(dialog, PhysicalKey.Enter, RawInputModifiers.Control);
+        }
+        else
+        {
+            Press(dialog, PhysicalKey.Escape);
+        }
+    }
+
     private static (TableEditorWindow Dialog, List<string> Confirmations) OpenWithConfirmAnswer(EditorTestHost host, bool answer)
     {
         var (window, editor) = ShowEditor(host);

@@ -99,6 +99,25 @@ public sealed class TableEditorKeyboardTests
     }
 
     [AvaloniaTest]
+    public void FullHeightTable_TabLeavesForFooter_EnterStaysOnLastRow()
+    {
+        using var host = NewHost();
+        var dialog = OpenNewTable(host);
+        var table = dialog.TableEditor;
+        table.Load(PromptTableCodec.CreateDefault(bodyRows: PromptTableCodec.MaxBodyRows), isEditingExisting: false);
+        var lastRow = table.RowBoxes[^1];
+
+        lastRow[0].Focus();
+        Press(dialog, PhysicalKey.Enter);
+        Assert.That(lastRow[0].IsFocused, Is.True, "Enter on the last allowed row stays put");
+
+        lastRow[^1].Focus();
+        Press(dialog, PhysicalKey.Tab);
+        Assert.That(table.CancelButton.IsFocused, Is.True, "Tab from the bottom-right cell goes to the footer");
+        Assert.That(table.BodyRowCount, Is.EqualTo(PromptTableCodec.MaxBodyRows));
+    }
+
+    [AvaloniaTest]
     public void ShiftTab_WalksBack_AndLeavesGridInsteadOfFocusingCorner()
     {
         using var host = NewHost();

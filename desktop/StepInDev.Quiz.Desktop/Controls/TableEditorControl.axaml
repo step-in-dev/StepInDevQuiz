@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="StepInDev.Quiz.Desktop.Controls.TableEditorControl"
-             KeyDown="OnKeyDown">
+             x:Class="StepInDev.Quiz.Desktop.Controls.TableEditorControl">
     <UserControl.Styles>
         <Style Selector="Grid#CellsGrid TextBox">
             <Setter Property="Background" Value="White" />

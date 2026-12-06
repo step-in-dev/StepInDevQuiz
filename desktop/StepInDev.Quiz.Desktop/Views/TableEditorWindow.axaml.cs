@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -28,6 +29,7 @@ public partial class TableEditorWindow : Window
         TableEditor.Cancelled += (_, _) => Close(null);
         Opened += (_, _) => Dispatcher.UIThread.Post(TableEditor.FocusFirstCell, DispatcherPriority.Loaded);
         Closing += OnClosing;
+        KeyDown += OnKeyDown;
     }
 
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; }
@@ -36,6 +38,21 @@ public partial class TableEditorWindow : Window
     {
         _allowClose = true;
         Close(table);
+    }
+
+    /// <summary>On the window, not the editor: keys still arrive when focus is on no control at all.</summary>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            OnSubmitted(this, TableEditor.BuildTable());
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close(null);
+        }
     }
 
     /// <summary>«Отмена», Esc, and the title-bar close button all end up here.</summary>
