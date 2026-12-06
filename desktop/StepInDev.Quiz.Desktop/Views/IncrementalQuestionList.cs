@@ -50,7 +50,7 @@ internal sealed class IncrementalQuestionList
     public void FlushTo(int count)
     {
         AppendUntil(count);
-        if (IsFullyLoaded)
+        if (IsPreloaded)
         {
             CancelPending();
         }
@@ -208,6 +208,9 @@ internal sealed class IncrementalQuestionList
         {
             Items.RemoveAt(e.OldStartingIndex);
         }
+
+        // Deleting realized cards can leave too few to scroll, and scrolling is what loads the rest.
+        ScheduleBackgroundLoad();
     }
 
     private void HandleMove(NotifyCollectionChangedEventArgs e)

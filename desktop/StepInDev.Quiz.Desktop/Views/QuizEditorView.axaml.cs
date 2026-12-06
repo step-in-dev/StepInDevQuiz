@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -32,6 +33,8 @@ public partial class QuizEditorView : UserControl
         QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
         _incrementalQuestions.PreloadCompleted += OnIncrementalPreloadCompleted;
+        QuestionsList.SizeChanged += OnQuestionsListSizeChanged;
+        QuestionsList.PropertyChanged += OnQuestionsListPropertyChanged;
     }
 
     internal void FlushAllQuestionsForTests() => _incrementalQuestions.FlushAll();
@@ -228,12 +231,42 @@ public partial class QuizEditorView : UserControl
         }
     }
 
+    private void OnIncrementalPreloadCompleted(object? sender, EventArgs e) =>
+        EnsureQuestionsListScrollable();
+
+    private void OnQuestionsListSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        ScheduleEnsureQuestionsListScrollable();
+
+    private void OnQuestionsListPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty)
+        {
+            ScheduleEnsureQuestionsListScrollable();
+        }
+    }
+
+    private void ScheduleEnsureQuestionsListScrollable()
+    {
+        if (_incrementalQuestions.IsPreloaded && !_incrementalQuestions.IsFullyLoaded && QuestionsList.IsVisible)
+        {
+            Dispatcher.UIThread.Post(EnsureQuestionsListScrollable, DispatcherPriority.Background);
+        }
+    }
+
     /// <summary>
     /// On very tall screens the preloaded cards may fit without a scrollbar; keep realizing
     /// until the list scrolls, since scroll-driven loading never starts otherwise.
     /// </summary>
-    private void OnIncrementalPreloadCompleted(object? sender, EventArgs e)
+    private void EnsureQuestionsListScrollable()
     {
+        // A hidden list is not laid out, so its extent and viewport are stale.
+        if (!QuestionsList.IsEffectivelyVisible
+            || !_incrementalQuestions.IsPreloaded
+            || _incrementalQuestions.IsFullyLoaded)
+        {
+            return;
+        }
+
         HookQuestionsScrollViewer();
         if (_questionsScrollViewer is null)
         {

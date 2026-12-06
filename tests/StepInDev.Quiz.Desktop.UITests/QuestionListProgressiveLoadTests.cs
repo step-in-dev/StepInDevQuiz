@@ -100,6 +100,27 @@ public sealed class QuestionListProgressiveLoadTests
     }
 
     [AvaloniaTest]
+    public void IncrementalList_DeletingRealizedQuestions_RefillsPreloadedPrefix()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(20));
+        var list = new IncrementalQuestionList();
+        list.Attach(host.Editor.Questions);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+
+        for (var i = 0; i < 5; i++)
+        {
+            host.Editor.Questions.RemoveAt(0);
+        }
+
+        Assert.That(list.Items, Has.Count.EqualTo(1));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+        AssertPrefix(list, host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
     public void IncrementalList_Suspend_StopsBackgroundLoad_ResumePreloads()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
@@ -155,6 +176,41 @@ public sealed class QuestionListProgressiveLoadTests
             scrollViewer.Extent.Height,
             Is.GreaterThan(scrollViewer.Viewport.Height),
             "The user must be able to scroll to reach the remaining questions");
+    }
+
+    [AvaloniaTest]
+    public void LargeQuiz_UltraTallWindow_PreloadOnResultsTab_TopsUpOnReturnToQuestions()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, window) = ShowEditor(host, height: 4000, runJobs: false);
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            questionsList.ItemCount,
+            Is.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit),
+            "A hidden list has stale sizes and must not be topped up");
+
+        host.Editor.SelectQuestionsTabCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.That(questionsList.ItemCount, Is.InRange(IncrementalQuestionList.BackgroundPreloadLimit + 1, 24));
+        Assert.That(scrollViewer.Extent.Height, Is.GreaterThan(scrollViewer.Viewport.Height));
+    }
+
+    [AvaloniaTest]
+    public void LargeQuiz_WindowGrowsTallerAfterPreload_TopsUpUntilScrollable()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, window) = ShowEditor(host);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+
+        window.Height = 4000;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        Assert.That(questionsList.ItemCount, Is.InRange(IncrementalQuestionList.BackgroundPreloadLimit + 1, 24));
+        Assert.That(scrollViewer.Extent.Height, Is.GreaterThan(scrollViewer.Viewport.Height));
     }
 
     private static void AssertPrefix(IncrementalQuestionList list, ObservableCollection<QuestionEditorViewModel> source) =>
