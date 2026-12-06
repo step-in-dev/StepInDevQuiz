@@ -431,8 +431,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
 
         // Avalonia TreeView can clear SelectedItem when the selected node is moved
-        // (avaloniaui/avalonia#16279); suppress save-on-deselect and reselect the same instance.
-        MoveKeepingItemSelection(() => TreeRoots.Move(oldIndex, newIndex), node);
+        // (avaloniaui/avalonia#16279); suppress save-on-deselect and restore the previous selection.
+        MoveKeepingSelection(() => TreeRoots.Move(oldIndex, newIndex));
     }
 
     private void ReorderInItemList(
@@ -452,17 +452,19 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             return;
         }
 
-        MoveKeepingItemSelection(() => items.Move(oldIndex, before), node);
+        MoveKeepingSelection(() => items.Move(oldIndex, before));
     }
 
-    private void MoveKeepingItemSelection(Action move, LibraryItemNodeViewModel node)
+    private void MoveKeepingSelection(Action move)
     {
+        var selectedNode = SelectedNode;
+        var selectedNodes = SelectedNodes;
         SuppressSelectionHandler = true;
         try
         {
             move();
-            SelectedNode = node;
-            SetSelectedNodes([node]);
+            SelectedNode = selectedNode;
+            SetSelectedNodes(selectedNodes);
         }
         finally
         {
@@ -686,18 +688,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         SuppressSelectionHandler = true;
         try
         {
-            TreeRoots.Clear();
-            _tree.IsFiltered = projection.IsFiltered;
-            foreach (var folder in projection.Folders)
-            {
-                folder.PropertyChanged += OnFolderNodePropertyChanged;
-            }
-
-            foreach (var root in projection.Roots)
-            {
-                TreeRoots.Add(root);
-            }
-
+            _tree.ShowProjection(projection, OnFolderNodePropertyChanged);
             HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
 
             // Tree rebuild replaces node instances; keep SelectedNodes in sync so create

@@ -79,10 +79,10 @@ public sealed class LibraryTreeScreenshots
     private static EditorTestHost CreateQuizHost()
     {
         var now = DateTimeOffset.Now;
-        var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест") with { UpdatedAt = now.AddDays(-1) });
+        var opened = QuizContentFixtures.TwoQuestionsQuiz("Урок 1. Дроби — вариант 2") with { UpdatedAt = now.AddDays(-19) };
+        var host = new EditorTestHost(opened);
         host.Folders.Seed(new QuizFolderSummary(GeometryId, "Геометрия", now));
         var lesson1 = Seed(host, "Урок 1. Дроби", now.AddDays(-20));
-        Seed(host, "Урок 1. Дроби — вариант 2", now.AddDays(-19));
         Seed(host, "Урок 1. Дроби — вариант 3", now.AddDays(-19));
         var lesson10 = Seed(host, "Урок 10. Проценты", now.AddDays(-2));
         Seed(host, "Урок 2. Повторение перед контрольной работой", now.AddDays(-400), mode: QuizMode.Practice);

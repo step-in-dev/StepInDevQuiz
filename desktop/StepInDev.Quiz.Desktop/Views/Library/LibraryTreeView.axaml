@@ -114,7 +114,7 @@
                     <TextBlock Text="Ничего не найдено"
                                Opacity="0.65"
                                HorizontalAlignment="Center" />
-                    <Button Classes="sub-tab"
+                    <Button Classes="clear-search"
                             HorizontalAlignment="Center"
                             Content="Сбросить поиск"
                             Command="{Binding ClearSearchCommand}" />

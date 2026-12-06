@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -37,18 +38,37 @@ public sealed class LibraryTreeState
         return LibraryTreeProjection.BuildRoots(Folders, _items, sortOrder, searchText, CollapsedFolderIds, expanded);
     }
 
-    public bool IsHiddenTarget(LibraryTreeProjectionResult projection, Guid? itemId, Guid? folderId)
+    /// <summary>Replaces <see cref="Roots"/>, moving the folder change handler from old folder nodes to new ones.</summary>
+    public void ShowProjection(LibraryTreeProjectionResult projection, PropertyChangedEventHandler folderChanged)
     {
-        if (itemId is Guid id)
+        foreach (var folder in RootFolders())
         {
-            return _items.Any(item => item.Id == id)
-                && !projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
-                && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id));
+            folder.PropertyChanged -= folderChanged;
         }
 
-        return folderId is Guid fid
+        Roots.Clear();
+        IsFiltered = projection.IsFiltered;
+        foreach (var folder in projection.Folders)
+        {
+            folder.PropertyChanged += folderChanged;
+        }
+
+        foreach (var root in projection.Roots)
+        {
+            Roots.Add(root);
+        }
+    }
+
+    public bool IsHiddenTarget(LibraryTreeProjectionResult projection, Guid? itemId, Guid? folderId)
+    {
+        var itemHidden = itemId is Guid id
+            && _items.Any(item => item.Id == id)
+            && !projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
+            && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id));
+        var folderHidden = folderId is Guid fid
             && Folders.Any(folder => folder.Id == fid)
             && projection.Folders.All(folder => folder.Id != fid);
+        return itemHidden || folderHidden;
     }
 
     public IEnumerable<LibraryFolderNodeViewModel> RootFolders() => Roots.OfType<LibraryFolderNodeViewModel>();

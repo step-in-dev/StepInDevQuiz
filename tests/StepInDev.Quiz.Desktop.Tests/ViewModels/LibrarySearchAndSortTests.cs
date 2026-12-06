@@ -192,6 +192,54 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(((CrosswordNodeViewModel)workspace.TreeRoots[0]).ToolTipText, Does.Contain("Код: ANML42"));
     }
 
+    [Test]
+    public async Task AttemptStatsReorder_KeepsFolderSelection()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
+        var folder = Folder(host.Workspace);
+        host.Workspace.SelectedNode = folder;
+        host.Workspace.SetSelectedNodes([folder]);
+
+        host.Workspace.SyncQuizAttemptStats(host.Editor.Id, 1, Day.AddDays(50));
+
+        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(host.Workspace.SelectedNode, Is.SameAs(folder));
+        Assert.That(host.Workspace.SelectedNodes, Is.EqualTo(new[] { folder }));
+    }
+
+    [Test]
+    public async Task EditorSave_RefreshesOpenedRowUpdatedAtAndReorders()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var node = (QuizNodeViewModel)host.Workspace.SelectedNode!;
+        Assert.That(RootTitles(host.Workspace)[^1], Is.EqualTo("Открытый тест"));
+        var before = DateTimeOffset.UtcNow;
+
+        host.Editor.Mode = QuizMode.Practice;
+        await host.Editor.SaveQuietAsync();
+
+        Assert.That(node.UpdatedAt, Is.GreaterThanOrEqualTo(before));
+        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(host.Workspace.SelectedNode, Is.SameAs(node));
+    }
+
+    [Test]
+    public void IsHiddenTarget_NewFolderHiddenBySearch_EvenWhenOpenQuizIsVisible()
+    {
+        var quiz = new QuizNodeViewModel(new QuizLibraryEntry(Guid.NewGuid(), "Урок 1", Day, FolderId: null));
+        var tree = new LibraryTreeState();
+        tree.SetSnapshot([(GeometryId, "Геометрия")], [quiz]);
+
+        var projection = tree.Project(LibrarySortOrder.Title, "Урок");
+
+        Assert.That(tree.IsHiddenTarget(projection, quiz.Id, GeometryId), Is.True);
+        Assert.That(tree.IsHiddenTarget(projection, quiz.Id, folderId: null), Is.False);
+    }
+
     private static EditorTestHost CreateHost()
     {
         var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));

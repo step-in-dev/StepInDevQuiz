@@ -154,6 +154,14 @@ public sealed partial class QuizAttemptsPanelViewModel
             var summaries = await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.ListByQuizId(activeQuizId, cancellationToken));
             SyncAttempts(summaries, generation, activeQuizId);
+            lock (_gate)
+            {
+                if (IsStale(generation) || _quizId != activeQuizId)
+                {
+                    return;
+                }
+            }
+
             DateTimeOffset? lastAt = summaries.Count > 0
                 ? summaries.Max(summary => summary.SubmittedAt ?? summary.OpenedAt)
                 : null;

@@ -16,6 +16,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         : base(shell)
     {
         AttemptsPanel = new QuizAttemptsPanelViewModel(shell, () => SelectedEditor);
+        shell.PropertyChanged += OnShellPropertyChanged;
     }
 
     public QuizAttemptsPanelViewModel AttemptsPanel { get; }
@@ -206,6 +207,25 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         }
 
         if (SortOrder == LibrarySortOrder.LastAttemptNewest)
+        {
+            ReorderItemNode(node);
+        }
+    }
+
+    /// <summary>Keeps the opened quiz row's «Изменён» date live after each editor save.</summary>
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.SaveState)
+            || Shell.SaveState != SaveState.Saved
+            || !Shell.IsQuizzesSection
+            || SelectedEditor is not { } editor
+            || FindItemNode(editor.Id) is not QuizNodeViewModel node)
+        {
+            return;
+        }
+
+        node.MarkUpdated(DateTimeOffset.UtcNow);
+        if (SortOrder != LibrarySortOrder.Title)
         {
             ReorderItemNode(node);
         }

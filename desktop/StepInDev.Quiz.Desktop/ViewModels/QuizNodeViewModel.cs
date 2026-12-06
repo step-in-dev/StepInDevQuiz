@@ -63,6 +63,12 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
         return true;
     }
 
+    public void MarkUpdated(DateTimeOffset updatedAt)
+    {
+        UpdatedAt = updatedAt;
+        RefreshMetadataText();
+    }
+
     protected override string FormatDisplayTitle(string title) => FormatTitle(title);
 
     protected override void RefreshMetadataText()

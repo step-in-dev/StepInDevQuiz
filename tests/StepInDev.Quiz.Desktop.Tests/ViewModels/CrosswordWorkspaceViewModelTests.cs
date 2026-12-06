@@ -25,14 +25,16 @@ public sealed class CrosswordWorkspaceViewModelTests
 
         var details = new CrosswordDetailsViewModel(host.Shell, workspace, alpha);
         workspace.AttachDetailsForTests(details);
+        var alphaNode = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single(node => node.Id == alpha.Id);
+        workspace.SelectedNode = alphaNode;
+        workspace.SetSelectedNodes([alphaNode]);
         details.Title = "Zebra";
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saving));
         Assert.That(
             workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Select(node => node.DisplayTitle).ToList(),
             Is.EqualTo(ExpectedReorderedTitles));
-        Assert.That(workspace.SelectedNode, Is.InstanceOf<CrosswordNodeViewModel>());
-        Assert.That(((CrosswordNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(alpha.Id));
+        Assert.That(workspace.SelectedNode, Is.SameAs(alphaNode));
 
         await workspace.EnsureCurrentSavedAsync();
         Assert.That(host.CrosswordService.RenameCallCount, Is.EqualTo(1));
