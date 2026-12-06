@@ -16,7 +16,6 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         : base(shell)
     {
         AttemptsPanel = new QuizAttemptsPanelViewModel(shell, () => SelectedEditor);
-        shell.PropertyChanged += OnShellPropertyChanged;
     }
 
     public QuizAttemptsPanelViewModel AttemptsPanel { get; }
@@ -212,19 +211,14 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    /// <summary>Keeps the opened quiz row's «Изменён» date live after each editor save.</summary>
-    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>Editor save hook: shows «Сохранено» and refreshes the saved quiz row's «Изменён» date.</summary>
+    internal void MarkQuizSaved(Guid quizId)
     {
-        if (e.PropertyName != nameof(MainViewModel.SaveState)
-            || Shell.SaveState != SaveState.Saved
-            || !Shell.IsQuizzesSection
-            || SelectedEditor is not { } editor
-            || FindItemNode(editor.Id) is not { } node)
+        Shell.MarkSaved();
+        if (FindItemNode(quizId) is { } node)
         {
-            return;
+            MarkItemUpdated(node);
         }
-
-        MarkItemUpdated(node);
     }
 
     protected override void NotifySelectionDependentCommandsChanged()

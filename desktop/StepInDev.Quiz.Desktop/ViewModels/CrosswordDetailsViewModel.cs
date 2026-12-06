@@ -191,7 +191,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
                 _savedTitle = title.Trim();
             }
 
-            _shell.MarkSaved();
+            _workspace.MarkCrosswordSaved(Id);
         }
         catch (OperationCanceledException)
         {

@@ -56,25 +56,86 @@ public sealed class LibraryTreeState
         return LibraryTreeProjection.BuildRoots(Folders, _items, sortOrder, searchText, CollapsedFolderIds, expanded);
     }
 
-    /// <summary>Replaces <see cref="Roots"/>, moving the folder change handler from old folder nodes to new ones.</summary>
+    /// <summary>
+    /// Shows the projection with minimal collection changes: shown folder nodes are reused by id and rows
+    /// are inserted/removed/moved in place, so the TreeView keeps the containers of unchanged rows
+    /// (search typing would otherwise rebuild every row). The handler follows folders in and out.
+    /// </summary>
     public void ShowProjection(LibraryTreeProjectionResult projection, PropertyChangedEventHandler folderChanged)
     {
-        foreach (var folder in RootFolders())
-        {
-            folder.PropertyChanged -= folderChanged;
-        }
-
-        Roots.Clear();
-        IsFiltered = projection.IsFiltered;
-        foreach (var folder in projection.Folders)
-        {
-            folder.PropertyChanged += folderChanged;
-        }
-
+        var shown = RootFolders().ToDictionary(folder => folder.Id);
+        var target = new List<ViewModelBase>(projection.Roots.Count);
         foreach (var root in projection.Roots)
         {
-            Roots.Add(root);
+            if (root is LibraryFolderNodeViewModel projected && shown.Remove(projected.Id, out var folder))
+            {
+                folder.Name = projected.Name;
+                folder.IsExpanded = projected.IsExpanded;
+                SyncInPlace(folder.Items, projected.Items);
+                target.Add(folder);
+                continue;
+            }
+
+            if (root is LibraryFolderNodeViewModel added)
+            {
+                added.PropertyChanged += folderChanged;
+            }
+
+            target.Add(root);
         }
+
+        foreach (var removed in shown.Values)
+        {
+            removed.PropertyChanged -= folderChanged;
+        }
+
+        IsFiltered = projection.IsFiltered;
+        SyncInPlace(Roots, target);
+    }
+
+    private static void SyncInPlace<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
+        where T : class
+    {
+        var keep = new HashSet<T>(target, ReferenceEqualityComparer.Instance);
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(list[i]))
+            {
+                list.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < target.Count; i++)
+        {
+            if (i < list.Count && ReferenceEquals(list[i], target[i]))
+            {
+                continue;
+            }
+
+            var from = IndexOfReference(list, target[i], i);
+            if (from >= 0)
+            {
+                list.Move(from, i);
+            }
+            else
+            {
+                list.Insert(i, target[i]);
+            }
+        }
+    }
+
+    private static int IndexOfReference<T>(ObservableCollection<T> list, T value, int start)
+        where T : class
+    {
+        for (var i = start; i < list.Count; i++)
+        {
+            if (ReferenceEquals(list[i], value))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public bool IsHiddenTarget(LibraryTreeProjectionResult projection, Guid? itemId, Guid? folderId)

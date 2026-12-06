@@ -3,6 +3,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
@@ -46,4 +47,40 @@ public sealed class LibraryTreeSelectionTests
             host.Workspace.SelectedNodes,
             Is.EquivalentTo(tree.SelectedItems.OfType<ViewModelBase>().ToList()));
     }
+
+    [AvaloniaTest]
+    public async Task SearchTyping_KeepsContainersOfRowsThatStayVisible()
+    {
+        var folderId = Guid.NewGuid();
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Геометрия", Day));
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 1"), folderId);
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 2"), folderId);
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 3"), null);
+        await host.Workspace.LoadAsync();
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var nestedRow = TitleBlock(window, "Урок 2");
+        var rootRow = TitleBlock(window, "Урок 3");
+
+        foreach (var text in new[] { "у", "ур", "урок", "ур", "" })
+        {
+            host.Workspace.SearchText = text;
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.That(TitleBlock(window, "Урок 2"), Is.SameAs(nestedRow));
+        Assert.That(TitleBlock(window, "Урок 3"), Is.SameAs(rootRow));
+    }
+
+    private static TextBlock TitleBlock(Window window, string title) =>
+        window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Name == "ItemTitle" && block.Text == title);
 }

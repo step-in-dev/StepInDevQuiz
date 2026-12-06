@@ -275,16 +275,23 @@ public sealed class LibrarySearchAndSortTests
         host.CrosswordService.Seed(alpha);
         host.CrosswordService.Seed(Crossword("Растения", "PLNT77", Day.AddDays(1)));
         host.CrosswordService.Seed(Crossword("Столицы", "CPTL55", Day.AddDays(2)));
-        host.Shell.SelectedSection = WorkspaceSection.Crosswords;
+        Seed(host, "Новый тест", Day.AddDays(10));
         var workspace = host.Shell.CrosswordWorkspace;
         await workspace.LoadAsync();
+        await host.Workspace.LoadAsync();
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var quizOrder = RootTitles(host.Workspace);
         var details = new CrosswordDetailsViewModel(host.Shell, workspace, alpha);
         workspace.AttachDetailsForTests(details);
         Assert.That(RootTitles(workspace), Is.EqualTo(["Столицы", "Растения", "Животные"]));
 
-        host.Shell.MarkSaved();
-        Assert.That(RootTitles(workspace)[0], Is.EqualTo("Животные"));
+        details.Title = "Животные и птицы";
+        await host.Shell.FlushOpenWorkspacesAsync();
+
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(RootTitles(workspace)[0], Is.EqualTo("Животные и птицы"));
+        Assert.That(RootTitles(host.Workspace), Is.EqualTo(quizOrder), "a crossword save must not stamp the quiz row");
 
         details.Code = "NEWC2B";
         var node = (CrosswordNodeViewModel)workspace.TreeRoots[0];

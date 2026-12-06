@@ -12,7 +12,6 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     public CrosswordWorkspaceViewModel(MainViewModel shell)
         : base(shell)
     {
-        shell.PropertyChanged += OnShellPropertyChanged;
     }
 
     protected override string ItemKindSingular => "кроссворд";
@@ -58,14 +57,11 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    /// <summary>Keeps the opened crossword row's «Изменён» date live after each save.</summary>
-    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>Details save hook: shows «Сохранено» and refreshes the saved crossword row's «Изменён» date.</summary>
+    internal void MarkCrosswordSaved(Guid crosswordId)
     {
-        if (e.PropertyName == nameof(MainViewModel.SaveState)
-            && Shell.SaveState == SaveState.Saved
-            && Shell.IsCrosswordsSection
-            && SelectedDetails is { } details
-            && FindItemNode(details.Id) is { } node)
+        Shell.MarkSaved();
+        if (FindItemNode(crosswordId) is { } node)
         {
             MarkItemUpdated(node);
         }

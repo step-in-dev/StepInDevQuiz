@@ -862,7 +862,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
 
         _saveFailureNotified = false;
-        _shell.MarkSaved();
+        _workspace.MarkQuizSaved(_id);
         _workspace.AttemptsPanel.NotifyQuizContentChanged();
         _workspace.AttemptsPanel.RefreshNow();
     }
