@@ -32,9 +32,7 @@ public partial class PromptEditorControl : UserControl
 
     internal bool IsPreviewing => PreviewToggleButton.IsChecked == true;
 
-    internal bool HasPromptPreview => _promptPreview is not null;
-
-    internal PromptPreviewControl PromptPreview => EnsurePreview();
+    internal PromptPreviewControl? PromptPreview => _promptPreview;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

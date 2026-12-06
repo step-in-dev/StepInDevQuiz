@@ -215,6 +215,13 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
+        // Deletes, type switches or preview can shrink the list until it no longer scrolls.
+        // Sizes here can be stale, so re-check after layout instead of flushing now.
+        if (_questionsScrollViewer.Extent.Height <= _questionsScrollViewer.Viewport.Height)
+        {
+            ScheduleEnsureQuestionsListScrollable();
+        }
+
         // Layout at offset 0 also raises ScrollChanged. Extent <= 2×viewport is the first
         // screen, not "near the bottom" — only prefetch after the user has scrolled.
         if (_questionsScrollViewer.Offset.Y <= 0)

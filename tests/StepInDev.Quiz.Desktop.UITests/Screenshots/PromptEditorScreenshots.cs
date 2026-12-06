@@ -48,7 +48,7 @@ public sealed class PromptEditorScreenshots
         editor.PreviewToggleButton.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(editor.PromptPreview.Blocks.Children, Has.Count.EqualTo(4));
+        Assert.That(editor.PromptPreview!.Blocks.Children, Has.Count.EqualTo(4));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-prompt-preview-code-table-inline"));
     }
 

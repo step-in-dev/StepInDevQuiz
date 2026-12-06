@@ -143,19 +143,20 @@ public sealed class PromptEditorToolbarTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(editor.PromptBox.IsVisible, Is.False);
-        Assert.That(editor.PromptPreview.IsVisible, Is.True);
+        var preview = editor.PromptPreview!;
+        Assert.That(preview.IsVisible, Is.True);
         Assert.That(editor.InlineCodeButton.IsEnabled, Is.False);
         Assert.That(editor.CodeBlockButton.IsEnabled, Is.False);
         Assert.That(editor.TableButton.IsEnabled, Is.False);
         Assert.That(editor.ImageButton.IsEnabled, Is.True);
-        var blocks = editor.PromptPreview.Blocks.Children;
+        var blocks = preview.Blocks.Children;
         Assert.That(blocks, Has.Count.EqualTo(3));
         Assert.That(blocks[1].Classes, Does.Contain("prompt-preview-code"));
         Assert.That(blocks[2].Classes, Does.Contain("prompt-preview-table"));
 
         host.Editor.UndoCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        var paragraph = (TextBlock)editor.PromptPreview.Blocks.Children.Single();
+        var paragraph = (TextBlock)preview.Blocks.Children.Single();
         Assert.That(paragraph.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Single().Text, Is.EqualTo("Старый текст"));
 
         editor.PreviewToggleButton.IsChecked = false;
@@ -395,7 +396,7 @@ public sealed class PromptEditorToolbarTests
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано: `x`"));
         var (window, editor) = Show(host);
-        Assert.That(editor.HasPromptPreview, Is.False);
+        Assert.That(editor.PromptPreview, Is.Null);
 
         var content = window.Content;
         window.Content = null;
@@ -403,12 +404,12 @@ public sealed class PromptEditorToolbarTests
         window.Content = content;
         editor.PreviewToggleButton.IsChecked = false;
         Dispatcher.UIThread.RunJobs();
-        Assert.That(editor.HasPromptPreview, Is.False, "Re-attaching or unchecking must not build the preview");
+        Assert.That(editor.PromptPreview, Is.Null, "Re-attaching or unchecking must not build the preview");
 
         editor.PreviewToggleButton.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
-        Assert.That(editor.HasPromptPreview, Is.True);
-        Assert.That(editor.PromptPreview.IsVisible, Is.True);
+        Assert.That(editor.PromptPreview, Is.Not.Null);
+        Assert.That(editor.PromptPreview!.IsVisible, Is.True);
         Assert.That(editor.PromptPreview.Blocks.Children, Has.Count.EqualTo(1));
     }
 
@@ -432,11 +433,17 @@ public sealed class PromptEditorToolbarTests
     {
         Click(editor.CodeBlockButton);
         var menu = PromptCodeBlockMenu.Shared;
-        Assert.That(menu.IsOpen, Is.True);
-        Assert.That(menu.Target, Is.SameAs(editor.CodeBlockButton));
-        menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == header)
-            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        menu.Hide();
+        try
+        {
+            Assert.That(menu.IsOpen, Is.True);
+            Assert.That(menu.Target, Is.SameAs(editor.CodeBlockButton));
+            menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == header)
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        }
+        finally
+        {
+            menu.Hide();
+        }
     }
 
     private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host) =>

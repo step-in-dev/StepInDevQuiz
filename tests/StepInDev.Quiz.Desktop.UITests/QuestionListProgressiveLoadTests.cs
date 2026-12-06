@@ -213,6 +213,27 @@ public sealed class QuestionListProgressiveLoadTests
         Assert.That(scrollViewer.Extent.Height, Is.GreaterThan(scrollViewer.Viewport.Height));
     }
 
+    [AvaloniaTest]
+    public void LargeQuiz_UltraTallWindow_DeletingToppedUpCards_KeepsListScrollable()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
+        var (_, questionsList, scrollViewer, window) = ShowEditor(host, height: 4000);
+        window.UpdateLayout();
+        Assert.That(questionsList.ItemCount, Is.GreaterThan(IncrementalQuestionList.BackgroundPreloadLimit));
+
+        for (var i = 0; i < 4; i++)
+        {
+            host.Editor.RemoveQuestionCommand.Execute(host.Editor.Questions[0]);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.That(
+                scrollViewer.Extent.Height,
+                Is.GreaterThan(scrollViewer.Viewport.Height),
+                $"After delete {i + 1}: {questionsList.ItemCount} of {host.Editor.Questions.Count} cards loaded but nothing to scroll");
+        }
+    }
+
     private static void AssertPrefix(IncrementalQuestionList list, ObservableCollection<QuestionEditorViewModel> source) =>
         AssertPrefix(list.Items, source);
 
