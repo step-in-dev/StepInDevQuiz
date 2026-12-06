@@ -1,0 +1,58 @@
+# Glossary
+
+Shared vocabulary for StepInDev Quiz: maps English code concepts to their canonical Russian UI copy, names desktop/player surfaces, and disambiguates overloaded terms. Add entries here when a term collides or gets a canonical Russian label — skip obvious words.
+
+## Domain & Russian UI copy
+
+| Term (EN / code) | Russian UI copy | Meaning | Don’t confuse with |
+| --- | --- | --- | --- |
+| `Quiz` | тест | Teacher-authored test entity (use «тест», not «викторина» / «опрос») | automated NUnit / Vitest tests |
+| `QuizVariant` (`QuizVariantService`) | вариант (Создать вариант…) | LLM-generated parallel quiz with different numbers/wording and the same difficulty and question types | `Choice` (вариант ответа) or `QuestionShuffle` |
+| `Question` / `Prompt` | вопрос / текст вопроса | Question text supporting inline code, fenced code blocks, markdown tables, and one attached image | — |
+| `QuestionType` | Один вариант (`SingleChoice`), Несколько вариантов (`MultipleChoice`), По порядку (`Order`), Соответствие (`Matching`), Открытый вопрос (`OpenText`) | Five supported question types | — |
+| `Choice` | Варианты / Шаги / Пары | Stored in `Question.Choices`; labeled «Варианты» (choice questions), «Шаги» (`Order`), or «Пары» (`Matching`, left `Text` + right «Значение» `Match`) | `QuizVariant` |
+| `OpenTextMode` | Текст (`Text`), Число (`Numeric`), Вывод программы (`ProgramOutput`) | Grading mode for open-text questions, with primary «Верный ответ» (`AcceptedAnswer`) + «Дополнительный ответ» variants | — |
+| `QuizMode` | Контроль (`Control`), Практика (`Practice`) | Control collects attempts with timer/shuffle/mark scale and no going back; Practice is untimed, ungraded, repeatable check | «тренировка» (not used in UI) |
+| `QuestionShuffle` | Как есть (`None`), По баллам (`ByPoints`), Все (`All`) | Control-mode question ordering; `ByPoints` shuffles only within equal-point groups | `QuizVariant` |
+| `Points` (`Question.Points`) | баллы | Per-question weight (1–5) and attempt score (`Correct` из `Total`) | `Mark` («отметка») |
+| `Mark` / `MarkScale` / `MarkScaleBand` | отметка / шкала отметок / диапазон | Maps attempt percentage (`От %` — `До %`) to a grade label (e.g. `10` or `A`) in Control mode. Use «отметка», not «оценка» | `Points` («баллы») |
+| `JoinCode` (`Code`) | код | Short code students enter on the Join page or open via `/take/{code}`; applies to both quizzes and crosswords | — |
+| `QuizAttempt` / `QuizAttemptStatus` | результат / попытка; `Opened` = «В процессе», `Submitted` = «Завершено» | A student’s Control-mode run; stores answers, score, IP, timestamps, and focus-loss count | Practice runs (not stored as attempts) |
+| Focus loss (`FocusLossCount`) | Уходы | Count of tab/app blur events during an attempt (soft signal, not proof of cheating) | — |
+| Manual override / Promote to key | Зачесть / Поставить / Отменить; «Добавить … в ключ теста» | Per-attempt manual points override on an open-text answer; promoting adds that answer to the quiz key and regrades matching attempts | — |
+| Save integrity vs. Readiness | «Готов к прохождению» (`QuizReadiness`) | Save integrity (`Quiz.EnsureIntegrity`) allows saving incomplete drafts; readiness gates whether students can take a quiz | Mixing readiness rules into save validation |
+| Package vs. Word export | Пакет (`.sidquiz`, `.sidcross`) vs. Экспорт в Word (`.docx`) | Packages are lossless zip/JSON import-export archives (with images for quizzes); `.docx` is a printable sheet (`QuizDocxWriter`) | — |
+| `Crossword` / `CrosswordEntry` | кроссворд / слова и описания | Grid generated from `WORD - clue` lines; students solve it in the browser without attempt collection | `Quiz` |
+| Materials folder | Папка с материалами | Optional folder of text files searched by LLM tools (`MaterialFolderTools`) during quiz/variant/crossword generation (PDFs skipped) | — |
+
+## Hosts & player surfaces
+
+| Term | Route / tag / class | Role |
+| --- | --- | --- |
+| Classroom student host | `QuizWebHost` (desktop in-process Kestrel, configurable port) | Serves student join/take/crossword pages and `/api/quizzes/*`, `/api/crosswords/*` |
+| Join page | `GET /` (`POST /join`) | Landing page where students type a `JoinCode` |
+| Take page | `GET /take/{code}` | Hosts `<stepindev-quiz-session>` (for quizzes) or `<stepindev-crossword>` (for crosswords) |
+| Session gate | `<stepindev-quiz-session>` (`session/quiz-session-element.ts`) | Collects ФИО, creates/resumes a per-tab `sessionStorage` attempt, locks already-submitted tabs, then mounts `<stepindev-player>` |
+| Student player | `<stepindev-player>` (`player/player-element.ts`) | Renders quiz questions, timer, practice checks, and answer recovery |
+| Crossword player | `<stepindev-crossword>` (`crossword/crossword-element.ts`) | Renders interactive student crossword grid and clues |
+| Class-discussion host (review) | `ReviewWebHost`, `GET /review/{quizId}` + `<stepindev-quiz-review>` | Loopback-only browser view opened via «Обсудить с классом» for projector discussion; toggles «Частая ошибка» and «Верный ответ» overlays and sorts «По порядку» / «Сначала сложные» |
+
+## Desktop UI regions
+
+| Region | Russian UI label / context | View |
+| --- | --- | --- |
+| Top server bar | Запустить / Остановить веб-сервер, Порт, Адрес, save-status pill | `MainWindow.axaml` |
+| Section rail | Left switcher: «Тесты» / «Кроссворды» | `MainWindow.axaml` |
+| Library tree | Left folder/item pane with toolbar (Создать, Сгенерировать, Новая папка, Импорт) and context menu | `LibraryTreeView.axaml` (inside `QuizWorkspaceView` / `CrosswordWorkspaceView`) |
+| Quiz editor header | Readiness dot, «Название теста», Add/Paste/Undo/Redo, Code pill, Open in browser, `Ещё` menu | `QuizEditorView.axaml` |
+| Quiz editor tabs | «Вопросы» / «Результаты» | `QuizEditorView.axaml` |
+| Taking settings strip | Right-aligned pill bar next to tabs: Mode, Time limit («Время на тест»), Question shuffle, Mark scale | `QuizTakingSettingsStrip.axaml` |
+| Prompt editor | Framed question text box with toolbar (inline code, code block, table, image, «Предпросмотр») | `PromptEditorControl.axaml` |
+| Results panel | Sub-tabs «По ученикам» (attempts table) and «Разбор ошибок» (per-question accuracy bars), plus «Обсудить с классом» | `QuizAttemptsPanelView.axaml`, `QuizErrorAnalysisView.axaml` |
+| Attempt answers window | Modal opened from a student row («Ответы»): shows answers, «Эталон», manual override, and promote-to-key banner | `QuizAttemptAnswersWindow.axaml` |
+| Crossword details / editor | Right-pane preview (`CrosswordDetailsView`) vs. modal editor (`CrosswordWindow`) for editing words, clues, and regenerating layout | `CrosswordDetailsView.axaml`, `CrosswordWindow.axaml` |
+
+## Copy reminders
+
+- Russian UI uses «кавычки-ёлочки», em-dash `—`, and ellipsis `…` on menu items that open a dialog.
+- Prefer «тест» (not «викторина»), «отметка» (for mark-scale grade, not «оценка»), «баллы» (for points), and «Практика» / «Контроль» (not «тренировка»).

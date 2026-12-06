@@ -5,6 +5,7 @@
 | When working on… | Read |
 | --- | --- |
 | Product modes / overall design | [README.md](README.md) |
+| Terminology, Russian UI copy & UI regions | [GLOSSARY.md](GLOSSARY.md) |
 | Student player | [frontend/stepindev-quiz-player/README.md](frontend/stepindev-quiz-player/README.md) |
 | Icons / EF conflicts / trimming / build hygiene | this file (below) |
 
