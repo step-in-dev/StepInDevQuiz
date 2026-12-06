@@ -55,9 +55,7 @@ public sealed class PromptEditorToolbarTests
         editor.PromptBox.Focus();
         editor.PromptBox.CaretIndex = 5;
 
-        var python = ((MenuFlyout)editor.CodeBlockButton.Flyout!).Items.OfType<MenuItem>()
-            .Single(item => (string?)item.Header == "Python");
-        python.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        PickCodeBlockLanguage(editor, "Python");
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(question.Prompt, Is.EqualTo("Дано:\n```python\nкод\n```"));
@@ -243,9 +241,7 @@ public sealed class PromptEditorToolbarTests
         editor.PromptBox.Focus();
         editor.PromptBox.CaretIndex = 5;
 
-        var python = ((MenuFlyout)editor.CodeBlockButton.Flyout!).Items.OfType<MenuItem>()
-            .Single(item => (string?)item.Header == "Python");
-        python.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        PickCodeBlockLanguage(editor, "Python");
         editor.PreviewToggleButton.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
 
@@ -392,6 +388,55 @@ public sealed class PromptEditorToolbarTests
         menu.Hide();
 
         Assert.That(choices[1].Text, Is.EqualTo("`y = 2`"));
+    }
+
+    [AvaloniaTest]
+    public void PromptPreview_IsCreatedLazilyOnFirstToggle()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано: `x`"));
+        var (window, editor) = Show(host);
+        Assert.That(editor.HasPromptPreview, Is.False);
+
+        var content = window.Content;
+        window.Content = null;
+        Dispatcher.UIThread.RunJobs();
+        window.Content = content;
+        editor.PreviewToggleButton.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(editor.HasPromptPreview, Is.False, "Re-attaching or unchecking must not build the preview");
+
+        editor.PreviewToggleButton.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(editor.HasPromptPreview, Is.True);
+        Assert.That(editor.PromptPreview.IsVisible, Is.True);
+        Assert.That(editor.PromptPreview.Blocks.Children, Has.Count.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public void CodeBlockMenu_IsSharedAcrossCardsAndActsOnOpenedCard()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(2));
+        var window = TableDialogHarness.ShowEditor(host).Window;
+        var editors = window.GetVisualDescendants().OfType<PromptEditorControl>().ToList();
+        Assert.That(editors, Has.Count.EqualTo(2));
+        Assert.That(editors.Select(static editor => editor.CodeBlockButton.Flyout), Is.All.Null);
+
+        PickCodeBlockLanguage(editors[1], "Python");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Question 1"));
+        Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("Question 2\n```python\nкод\n```"));
+    }
+
+    private static void PickCodeBlockLanguage(PromptEditorControl editor, string header)
+    {
+        Click(editor.CodeBlockButton);
+        var menu = PromptCodeBlockMenu.Shared;
+        Assert.That(menu.IsOpen, Is.True);
+        Assert.That(menu.Target, Is.SameAs(editor.CodeBlockButton));
+        menu.Items.OfType<MenuItem>().Single(item => (string?)item.Header == header)
+            .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
     }
 
     private static (Window Window, PromptEditorControl Editor) Show(EditorTestHost host) =>

@@ -44,6 +44,12 @@
         <Setter Property="MinWidth" Value="26" />
         <Setter Property="Padding" Value="5,2" />
     </Style>
+    <Style Selector="ToggleButton.prompt-tool:checked">
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.prompt-tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
     <Style Selector="TextBox.question-prompt">
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderThickness" Value="0" />

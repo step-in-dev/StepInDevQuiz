@@ -1,10 +1,36 @@
 using Avalonia.Controls;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.UITests.Support;
 
 internal static class QuestionListHelpers
 {
+    public static (QuizEditorView Editor, ItemsControl QuestionsList, ScrollViewer ScrollViewer, Window Window)
+        ShowEditor(EditorTestHost host, double height = 720, bool runJobs = true)
+    {
+        var editor = new QuizEditorView { DataContext = host.Editor };
+        var window = new Window
+        {
+            Width = 720,
+            Height = height,
+            Content = editor,
+        };
+        window.Show();
+        if (runJobs)
+        {
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        var questionsList = editor.FindControl<ItemsControl>("QuestionsList")
+            ?? throw new AssertionException("QuestionsList should be present");
+        var scrollViewer = questionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()
+            ?? throw new AssertionException("QuestionsList ScrollViewer should be present");
+        return (editor, questionsList, scrollViewer, window);
+    }
+
     public static Button FindQuestionDeleteButton(ItemsControl questionsList, int index)
     {
         var card = FindQuestionCard(questionsList, index);

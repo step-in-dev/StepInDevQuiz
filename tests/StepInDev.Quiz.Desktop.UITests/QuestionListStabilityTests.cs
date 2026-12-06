@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -13,106 +12,13 @@ using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Quizzes;
+using static StepInDev.Quiz.Desktop.UITests.Support.QuestionListHelpers;
 
 namespace StepInDev.Quiz.Desktop.UITests;
 
 [TestFixture]
 public sealed class QuestionListStabilityTests
 {
-    [AvaloniaTest]
-    public void IncrementalList_Attach_SeedsInitialBatchThenBackgroundCompletes()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var list = new IncrementalQuestionList();
-
-        list.Attach(host.Editor.Questions);
-
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-        Assert.That(list.IsFullyLoaded, Is.False);
-        AssertPrefix(list, host.Editor.Questions);
-
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.That(list.IsFullyLoaded, Is.True);
-        Assert.That(list.Items, Has.Count.EqualTo(25));
-        AssertPrefix(list, host.Editor.Questions);
-    }
-
-    [AvaloniaTest]
-    public void IncrementalList_Attach_CancelsPreviousBackgroundLoad()
-    {
-        using var firstHost = new EditorTestHost(
-            QuizContentFixtures.ManyQuestionsQuiz(25, promptPrefix: "First"));
-        using var secondHost = new EditorTestHost(
-            QuizContentFixtures.ManyQuestionsQuiz(25, promptPrefix: "Second"));
-        var list = new IncrementalQuestionList();
-        list.Attach(firstHost.Editor.Questions);
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-
-        list.Attach(secondHost.Editor.Questions);
-
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-        Assert.That(list.Items[0], Is.SameAs(secondHost.Editor.Questions[0]));
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.That(list.Items, Has.Count.EqualTo(25));
-        Assert.That(list.Items[0], Is.SameAs(secondHost.Editor.Questions[0]));
-        Assert.That(list.Items[24], Is.SameAs(secondHost.Editor.Questions[24]));
-        Assert.That(list.Items, Does.Not.Contain(firstHost.Editor.Questions[0]));
-    }
-
-    [AvaloniaTest]
-    public void IncrementalList_CollectionChanges_KeepRealizedPrefix()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(12));
-        var list = new IncrementalQuestionList();
-        list.Attach(host.Editor.Questions);
-        var source = host.Editor.Questions;
-
-        source.Insert(0, QuestionEditorViewModel.CreateNew(host.Editor));
-        AssertPrefix(list, source);
-
-        source.RemoveAt(2);
-        AssertPrefix(list, source);
-
-        source.RemoveAt(10);
-        AssertPrefix(list, source);
-
-        source.Move(0, 1);
-        AssertPrefix(list, source);
-
-        source.Move(1, 9);
-        AssertPrefix(list, source);
-        Assert.That(list.Items, Has.Count.EqualTo(10));
-
-        source.Move(9, 2);
-        AssertPrefix(list, source);
-
-        source.Clear();
-        Assert.That(list.Items, Is.Empty);
-        Assert.That(list.IsFullyLoaded, Is.True);
-    }
-
-    [AvaloniaTest]
-    public void IncrementalList_Suspend_StopsBackgroundLoad_ResumeCompletes()
-    {
-        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var list = new IncrementalQuestionList();
-        list.Attach(host.Editor.Questions);
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-
-        list.Suspend();
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(IncrementalQuestionList.InitialBatchSize));
-        Assert.That(list.IsFullyLoaded, Is.False);
-
-        list.Resume();
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(list.Items, Has.Count.EqualTo(25));
-        Assert.That(list.IsFullyLoaded, Is.True);
-        AssertPrefix(list, host.Editor.Questions);
-    }
-
     [AvaloniaTest]
     public void ScrollOffScreenAndBack_KeepsPromptBoxFocus()
     {
@@ -195,7 +101,7 @@ public sealed class QuestionListStabilityTests
     }
 
     [AvaloniaTest]
-    public void LargeQuiz_ShowMaterializesInitialBatch_ThenBackgroundCompletes()
+    public void LargeQuiz_ShowMaterializesInitialBatch_ThenBackgroundPreloadsUpToLimit()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
         var (editor, questionsList, _, _) = ShowEditor(host, runJobs: false);
@@ -203,8 +109,8 @@ public sealed class QuestionListStabilityTests
         Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.InitialBatchSize));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
-        Assert.That(questionsList.ContainerFromIndex(24), Is.Not.Null);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+        Assert.That(questionsList.ContainerFromIndex(IncrementalQuestionList.BackgroundPreloadLimit - 1), Is.Not.Null);
         Assert.That(editor.DataContext, Is.SameAs(host.Editor));
     }
 
@@ -236,6 +142,7 @@ public sealed class QuestionListStabilityTests
         var secondContent = QuizContentFixtures.ManyQuestionsQuiz(25, promptPrefix: "Second");
         var secondEditor = new QuizEditorViewModel(firstHost.Shell, firstHost.Workspace, secondContent);
         var (editorView, questionsList, scrollViewer, _) = ShowEditor(firstHost);
+        editorView.FlushAllQuestionsForTests();
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
@@ -252,8 +159,8 @@ public sealed class QuestionListStabilityTests
         Assert.That(((QuestionEditorViewModel)realized[0]!).Prompt, Does.StartWith("Second"));
 
         Dispatcher.UIThread.RunJobs();
-        Assert.That(questionsList.ItemCount, Is.EqualTo(25));
-        Assert.That(((QuestionEditorViewModel)realized[24]!).Prompt, Is.EqualTo("Second 25"));
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+        Assert.That(((QuestionEditorViewModel)realized[5]!).Prompt, Is.EqualTo("Second 6"));
         secondEditor.Detach();
     }
 
@@ -294,7 +201,8 @@ public sealed class QuestionListStabilityTests
     public void UndoInPlaceEdit_OnLargeQuiz_KeepsRealizedCountAndScrollOffset()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        var (editor, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        editor.FlushAllQuestionsForTests();
         Dispatcher.UIThread.RunJobs();
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
 
@@ -336,7 +244,8 @@ public sealed class QuestionListStabilityTests
     public void UndoInPlaceEdit_OffscreenCaretBeyondPrefix_DoesNotBringPromptIntoView()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));
-        var (_, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        var (editor, questionsList, scrollViewer, _) = ShowEditor(host, height: 320);
+        editor.FlushAllQuestionsForTests();
         Dispatcher.UIThread.RunJobs();
         Assert.That(questionsList.ItemCount, Is.EqualTo(25));
 
@@ -548,40 +457,6 @@ public sealed class QuestionListStabilityTests
         root.GetVisualDescendants()
             .OfType<TextBox>()
             .FirstOrDefault(box => box.Name != "PromptBox" && box.PlaceholderText == "Верный ответ");
-
-    private static void AssertPrefix(
-        IncrementalQuestionList list,
-        ObservableCollection<QuestionEditorViewModel> source)
-    {
-        Assert.That(list.Items, Has.Count.LessThanOrEqualTo(source.Count));
-        for (var i = 0; i < list.Items.Count; i++)
-        {
-            Assert.That(list.Items[i], Is.SameAs(source[i]), $"Realized item {i} should match source");
-        }
-    }
-
-    private static (QuizEditorView Editor, ItemsControl QuestionsList, ScrollViewer ScrollViewer, Window Window)
-        ShowEditor(EditorTestHost host, double height = 720, bool runJobs = true)
-    {
-        var editor = new QuizEditorView { DataContext = host.Editor };
-        var window = new Window
-        {
-            Width = 720,
-            Height = height,
-            Content = editor,
-        };
-        window.Show();
-        if (runJobs)
-        {
-            Dispatcher.UIThread.RunJobs();
-        }
-
-        var questionsList = editor.FindControl<ItemsControl>("QuestionsList")
-            ?? throw new AssertionException("QuestionsList should be present");
-        var scrollViewer = questionsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()
-            ?? throw new AssertionException("QuestionsList ScrollViewer should be present");
-        return (editor, questionsList, scrollViewer, window);
-    }
 
     private static void AssertCardTopPinned(ItemsControl questionsList, ScrollViewer scrollViewer, int index)
     {

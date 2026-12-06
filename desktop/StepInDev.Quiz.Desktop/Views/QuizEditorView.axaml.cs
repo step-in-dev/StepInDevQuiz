@@ -31,7 +31,10 @@ public partial class QuizEditorView : UserControl
         QuestionsList.AttachedToVisualTree += OnQuestionsListAttached;
         QuestionsList.DetachedFromVisualTree += OnQuestionsListDetached;
         DataContextChanged += OnDataContextChanged;
+        _incrementalQuestions.PreloadCompleted += OnIncrementalPreloadCompleted;
     }
+
+    internal void FlushAllQuestionsForTests() => _incrementalQuestions.FlushAll();
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Performance",
@@ -224,6 +227,30 @@ public partial class QuizEditorView : UserControl
             _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize * 2);
         }
     }
+
+    /// <summary>
+    /// On very tall screens the preloaded cards may fit without a scrollbar; keep realizing
+    /// until the list scrolls, since scroll-driven loading never starts otherwise.
+    /// </summary>
+    private void OnIncrementalPreloadCompleted(object? sender, EventArgs e)
+    {
+        HookQuestionsScrollViewer();
+        if (_questionsScrollViewer is null)
+        {
+            return;
+        }
+
+        QuestionsList.UpdateLayout();
+        while (!_incrementalQuestions.IsFullyLoaded && !IsQuestionsListScrollable())
+        {
+            _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize);
+            QuestionsList.UpdateLayout();
+        }
+    }
+
+    private bool IsQuestionsListScrollable() =>
+        _questionsScrollViewer is not { Viewport.Height: > 0 } scrollViewer
+        || scrollViewer.Extent.Height > scrollViewer.Viewport.Height;
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -15,8 +15,9 @@ namespace StepInDev.Quiz.Desktop.Controls;
 /// </summary>
 public partial class PromptEditorControl : UserControl
 {
-    private readonly PromptClipboardPaste _promptPaste = new();
+    private static readonly PromptClipboardPaste SharedPromptPaste = new();
     private QuestionEditorViewModel? _question;
+    private PromptPreviewControl? _promptPreview;
     private bool _promptFocusedOnce;
     private bool _isTableDialogOpen;
 
@@ -25,10 +26,15 @@ public partial class PromptEditorControl : UserControl
         InitializeComponent();
         PromptBox.KeyDown += QuestionFieldKeyboard.HandleKeyDown;
         PromptBox.GotFocus += (_, _) => _promptFocusedOnce = true;
+        PromptBox.PastingFromClipboard += OnPromptPastingFromClipboard;
         DataContextChanged += OnDataContextChanged;
     }
 
     internal bool IsPreviewing => PreviewToggleButton.IsChecked == true;
+
+    internal bool HasPromptPreview => _promptPreview is not null;
+
+    internal PromptPreviewControl PromptPreview => EnsurePreview();
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -36,8 +42,22 @@ public partial class PromptEditorControl : UserControl
         Subscribe(DataContext as QuestionEditorViewModel);
         if (IsPreviewing)
         {
-            PromptPreview.Update(PromptBox.Text);
+            EnsurePreview().Update(PromptBox.Text);
         }
+    }
+
+    /// <summary>
+    /// Most cards are never previewed, so the preview control is built on first use.
+    /// </summary>
+    private PromptPreviewControl EnsurePreview()
+    {
+        if (_promptPreview is null)
+        {
+            _promptPreview = new PromptPreviewControl { IsVisible = false };
+            EditorHost.Children.Add(_promptPreview);
+        }
+
+        return _promptPreview;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -80,7 +100,7 @@ public partial class PromptEditorControl : UserControl
     {
         if (IsPreviewing && e.PropertyName == nameof(QuestionEditorViewModel.Prompt))
         {
-            PromptPreview.Update(_question?.Prompt);
+            EnsurePreview().Update(_question?.Prompt);
         }
     }
 
@@ -89,11 +109,16 @@ public partial class PromptEditorControl : UserControl
         var preview = IsPreviewing;
         if (preview)
         {
-            PromptPreview.Update(PromptBox.Text);
+            var promptPreview = EnsurePreview();
+            promptPreview.Update(PromptBox.Text);
+            promptPreview.IsVisible = true;
+        }
+        else if (_promptPreview is not null)
+        {
+            _promptPreview.IsVisible = false;
         }
 
         PromptBox.IsVisible = !preview;
-        PromptPreview.IsVisible = preview;
         InlineCodeButton.IsEnabled = !preview;
         CodeBlockButton.IsEnabled = !preview;
         TableButton.IsEnabled = !preview;
@@ -103,8 +128,8 @@ public partial class PromptEditorControl : UserControl
         }
     }
 
-    private async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
-        await _promptPaste.HandleAsync(sender, e);
+    private static async void OnPromptPastingFromClipboard(object? sender, RoutedEventArgs e) =>
+        await SharedPromptPaste.HandleAsync(sender, e);
 
     private void OnInlineCodeClick(object? sender, RoutedEventArgs e)
     {
@@ -129,9 +154,11 @@ public partial class PromptEditorControl : UserControl
         PromptBox.CaretIndex = length;
     }
 
-    private void OnCodeBlockLanguageClick(object? sender, RoutedEventArgs e)
+    private void OnCodeBlockButtonClick(object? sender, RoutedEventArgs e) =>
+        PromptCodeBlockMenu.ShowAt(CodeBlockButton);
+
+    internal void InsertCodeBlockFromMenu(string? language)
     {
-        var language = (sender as MenuItem)?.Tag as string;
         TextBoxFormatting.LastCodeLanguage = string.IsNullOrEmpty(language) ? null : language;
         MoveCaretToEndIfNeverFocused();
         // The menu flyout returns focus to the button as it closes; edit after that settles.

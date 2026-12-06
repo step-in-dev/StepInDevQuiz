@@ -2,19 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:views="using:StepInDev.Quiz.Desktop.Views"
-             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              x:Class="StepInDev.Quiz.Desktop.Controls.PromptEditorControl"
              x:DataType="vm:QuestionEditorViewModel">
-    <UserControl.Styles>
-        <Style Selector="ToggleButton.prompt-tool:checked">
-            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-        </Style>
-        <Style Selector="ToggleButton.prompt-tool:checked /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-        </Style>
-    </UserControl.Styles>
     <Border Classes="prompt-editor-frame">
-        <StackPanel>
+        <StackPanel x:Name="EditorHost">
             <Border Classes="prompt-toolbar">
                 <DockPanel>
                     <ToggleButton x:Name="PreviewToggleButton"
@@ -36,18 +27,12 @@
                         </Button>
                         <Button x:Name="CodeBlockButton"
                                 Classes="icon quiet prompt-tool"
-                                ToolTip.Tip="Блок кода (Ctrl+Shift+E)">
+                                ToolTip.Tip="Блок кода (Ctrl+Shift+E)"
+                                Click="OnCodeBlockButtonClick">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <PathIcon Data="{StaticResource CodeBlockIcon}" Width="16" Height="16" />
                                 <PathIcon Data="{StaticResource ChevronDownIcon}" Width="10" Height="10" />
                             </StackPanel>
-                            <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                    <MenuItem Header="Python" Tag="python" Click="OnCodeBlockLanguageClick" />
-                                    <MenuItem Header="Pascal" Tag="pascal" Click="OnCodeBlockLanguageClick" />
-                                    <MenuItem Header="Без подсветки" Tag="" Click="OnCodeBlockLanguageClick" />
-                                </MenuFlyout>
-                            </Button.Flyout>
                         </Button>
                         <Button x:Name="TableButton"
                                 Classes="icon quiet prompt-tool"
@@ -75,10 +60,7 @@
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
                      ClearSelectionOnLostFocus="False"
-                     views:TextBoxFormattingMenu.IsEnabled="True"
-                     PastingFromClipboard="OnPromptPastingFromClipboard" />
-            <controls:PromptPreviewControl x:Name="PromptPreview"
-                                           IsVisible="False" />
+                     views:TextBoxFormattingMenu.IsEnabled="True" />
         </StackPanel>
     </Border>
 </UserControl>

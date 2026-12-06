@@ -11,16 +11,28 @@ namespace StepInDev.Quiz.Desktop.Views;
 /// </summary>
 internal sealed class IncrementalQuestionList
 {
-    public const int InitialBatchSize = 6;
+    public const int InitialBatchSize = 3;
     public const int BatchSize = 4;
+
+    /// <summary>
+    /// Background loading stops at this many cards; the rest are realized as the user scrolls,
+    /// so switching quizzes never builds (or later tears down) a whole long quiz on the UI thread.
+    /// </summary>
+    public const int BackgroundPreloadLimit = 6;
 
     private ObservableCollection<QuestionEditorViewModel>? _source;
     private int _generation;
     private bool _suspended;
 
+    public event EventHandler? PreloadCompleted;
+
     public ObservableCollection<QuestionEditorViewModel> Items { get; } = [];
 
     public bool IsFullyLoaded => _source is null || Items.Count >= _source.Count;
+
+    public bool IsPreloaded => _source is null || Items.Count >= PreloadTarget;
+
+    private int PreloadTarget => _source is null ? 0 : Math.Min(BackgroundPreloadLimit, _source.Count);
 
     public void Attach(ObservableCollection<QuestionEditorViewModel>? source)
     {
@@ -101,7 +113,7 @@ internal sealed class IncrementalQuestionList
 
     private void ScheduleBackgroundLoad()
     {
-        if (_suspended || IsFullyLoaded)
+        if (_suspended || IsPreloaded)
         {
             return;
         }
@@ -110,15 +122,19 @@ internal sealed class IncrementalQuestionList
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (generation != _generation || _suspended || IsFullyLoaded)
+                if (generation != _generation || _suspended || IsPreloaded)
                 {
                     return;
                 }
 
-                FlushNext(BatchSize);
-                if (!IsFullyLoaded)
+                FlushTo(Math.Min(Items.Count + BatchSize, PreloadTarget));
+                if (!IsPreloaded)
                 {
                     ScheduleBackgroundLoad();
+                }
+                else if (!IsFullyLoaded)
+                {
+                    PreloadCompleted?.Invoke(this, EventArgs.Empty);
                 }
             },
             DispatcherPriority.Background);

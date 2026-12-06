@@ -34,7 +34,6 @@
   "tests/StepInDev.Quiz.Desktop.Tests/ViewModels/CrosswordViewModelTests.cs": 663,
   "tests/StepInDev.Quiz.Desktop.Tests/ViewModels/QuizAttemptsPanelAnswersWindowTests.cs": 899,
   "tests/StepInDev.Quiz.Desktop.Tests/ViewModels/QuizEditorViewModelTests.cs": 787,
-  "tests/StepInDev.Quiz.Desktop.UITests/QuestionListStabilityTests.cs": 628,
   "tests/StepInDev.Quiz.Hosting.Tests/QuizTakingApiTests.cs": 840,
   "tools/pdf_to_llm.py": 720
 }
