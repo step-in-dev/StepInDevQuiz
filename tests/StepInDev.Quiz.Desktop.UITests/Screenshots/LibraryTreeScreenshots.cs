@@ -44,6 +44,21 @@ public sealed class LibraryTreeScreenshots
     }
 
     [AvaloniaTest]
+    public async Task QuizLibrary_MinimumPaneWidth()
+    {
+        using var host = CreateQuizHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.TreePaneWidth = UiPreferences.MinTreePaneWidth;
+        var window = ShowQuizWorkspace(host);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "library-tree-min-width"));
+
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
+        host.Workspace.SearchText = "урок 1";
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "library-tree-min-width-search"));
+    }
+
+    [AvaloniaTest]
     public async Task QuizLibrary_EmptySearchState()
     {
         using var host = CreateQuizHost();

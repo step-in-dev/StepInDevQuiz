@@ -37,7 +37,7 @@ public sealed class LibraryItemFormattingTests
     {
         var subtitle = LibraryItemFormatting.FormatQuizSubtitle(QuizMode.Control, Updated, Taken, 10, 18, Now);
 
-        Assert.That(subtitle, Is.EqualTo("12 окт · 10 вопр. · 18 попыток"));
+        Assert.That(subtitle, Is.EqualTo("пров. 12 окт · 10 вопр. · 18 попыток"));
     }
 
     [Test]

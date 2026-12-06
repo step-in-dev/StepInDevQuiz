@@ -27,7 +27,9 @@ public static class LibraryItemFormatting
         int attemptCount,
         DateTimeOffset now)
     {
-        var date = FormatShortDate(lastAttemptAt ?? updatedAt, now);
+        var date = lastAttemptAt is DateTimeOffset lastAt
+            ? "пров. " + FormatShortDate(lastAt, now)
+            : FormatShortDate(updatedAt, now);
         var questions = RussianCopy.QuestionsShort(questionCount);
         if (mode == QuizMode.Practice)
         {
