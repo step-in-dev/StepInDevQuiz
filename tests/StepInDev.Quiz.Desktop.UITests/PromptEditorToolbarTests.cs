@@ -429,6 +429,27 @@ public sealed class PromptEditorToolbarTests
         Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo("Question 2\n```python\nкод\n```"));
     }
 
+    [AvaloniaTest]
+    public void CodeBlockButton_SecondClick_ClosesMenuWithoutInserting()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var (_, editor) = Show(host);
+        var menu = PromptCodeBlockMenu.Shared;
+        try
+        {
+            Click(editor.CodeBlockButton);
+            Assert.That(menu.IsOpen, Is.True);
+
+            Click(editor.CodeBlockButton);
+            Assert.That(menu.IsOpen, Is.False);
+            Assert.That(host.Editor.Questions[0].Prompt, Is.EqualTo("Дано:"));
+        }
+        finally
+        {
+            menu.Hide();
+        }
+    }
+
     private static void PickCodeBlockLanguage(PromptEditorControl editor, string header)
     {
         Click(editor.CodeBlockButton);

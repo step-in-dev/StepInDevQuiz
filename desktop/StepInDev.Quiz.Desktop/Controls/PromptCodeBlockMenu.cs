@@ -36,11 +36,7 @@ internal static class PromptCodeBlockMenu
 
     private static MenuItem Item(MenuFlyout flyout, string header, string language)
     {
-        var item = new MenuItem
-        {
-            Header = header,
-            Tag = language,
-        };
+        var item = new MenuItem { Header = header };
         item.Click += (_, _) =>
         {
             if (flyout.Target is Control target

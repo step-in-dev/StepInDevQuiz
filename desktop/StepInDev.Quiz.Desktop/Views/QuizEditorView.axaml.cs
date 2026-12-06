@@ -20,6 +20,7 @@ public partial class QuizEditorView : UserControl
 
     private QuizEditorViewModel? _subscribedEditor;
     private ScrollViewer? _questionsScrollViewer;
+    private bool _ensureScrollableScheduled;
 
     public QuizEditorView()
     {
@@ -254,9 +255,19 @@ public partial class QuizEditorView : UserControl
 
     private void ScheduleEnsureQuestionsListScrollable()
     {
-        if (_incrementalQuestions.IsPreloaded && !_incrementalQuestions.IsFullyLoaded && QuestionsList.IsVisible)
+        if (!_ensureScrollableScheduled
+            && _incrementalQuestions.IsPreloaded
+            && !_incrementalQuestions.IsFullyLoaded
+            && QuestionsList.IsVisible)
         {
-            Dispatcher.UIThread.Post(EnsureQuestionsListScrollable, DispatcherPriority.Background);
+            _ensureScrollableScheduled = true;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    _ensureScrollableScheduled = false;
+                    EnsureQuestionsListScrollable();
+                },
+                DispatcherPriority.Background);
         }
     }
 
