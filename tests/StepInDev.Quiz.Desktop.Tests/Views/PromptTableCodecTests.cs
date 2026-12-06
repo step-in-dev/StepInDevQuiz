@@ -126,6 +126,15 @@ public sealed class PromptTableCodecTests
     }
 
     [Test]
+    public void AreEqual_WhitespaceTheMarkdownTrims_IsTrue()
+    {
+        var original = PromptTableCodec.CreateDefault();
+        var padded = original with { Headers = ["Столбец 1 ", "Столбец 2"], Rows = [["  ", string.Empty], [string.Empty, string.Empty]] };
+
+        Assert.That(PromptTableCodec.AreEqual(original, padded), Is.True);
+    }
+
+    [Test]
     public void AreEqual_AnyStructuralDifference_IsFalse()
     {
         var original = PromptTableCodec.CreateDefault();

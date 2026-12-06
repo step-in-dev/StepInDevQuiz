@@ -47,6 +47,7 @@ internal static class PromptTableCodec
         return new EditableMarkdownTable(alignments, headers, rows);
     }
 
+    /// <summary>Equal when both serialize to the same Markdown, so edits the prompt would never show do not count.</summary>
     public static bool AreEqual(EditableMarkdownTable? left, EditableMarkdownTable? right)
     {
         if (ReferenceEquals(left, right))
@@ -54,15 +55,9 @@ internal static class PromptTableCodec
             return true;
         }
 
-        if (left is null || right is null
-            || !left.Alignments.SequenceEqual(right.Alignments)
-            || !left.Headers.SequenceEqual(right.Headers, StringComparer.Ordinal)
-            || left.Rows.Count != right.Rows.Count)
-        {
-            return false;
-        }
-
-        return left.Rows.Zip(right.Rows).All(static pair => pair.First.SequenceEqual(pair.Second, StringComparer.Ordinal));
+        return left is not null
+            && right is not null
+            && string.Equals(Serialize(left), Serialize(right), StringComparison.Ordinal);
     }
 
     public static LocatedMarkdownTable? TryFindTableAtCaret(string? source, int caretOffset)

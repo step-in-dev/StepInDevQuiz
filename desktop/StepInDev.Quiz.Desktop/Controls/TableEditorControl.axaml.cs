@@ -55,6 +55,7 @@ public partial class TableEditorControl : UserControl
 
         IsEditingExisting = isEditingExisting;
         SubmitButton.Content = isEditingExisting ? "Применить" : "Вставить";
+        ShowHint(truncated: false);
 
         var columns = table.Headers.Count;
         _alignments.Clear();
@@ -401,7 +402,19 @@ public partial class TableEditorControl : UserControl
             _alignments.ToList(),
             _headers.ToList(),
             _rows.Select(static row => (IReadOnlyList<string>)row.ToList()).ToList());
+        // A range copied with row labels has an empty top-left cell: that is the row-header convention,
+        // not a blank first column title.
+        if (position == new TableCellPosition(0, 0)
+            && pastedRows is [{ Length: > 0 } firstRow, _, ..]
+            && string.IsNullOrWhiteSpace(firstRow[0]))
+        {
+            _loading = true;
+            RowHeadersCheckBox.IsChecked = true;
+            _loading = false;
+        }
+
         var result = TableGridPaste.Apply(current, position, pastedRows, hasRowHeaders: RowHeadersCheckBox.IsChecked == true);
+        ShowHint(result.Truncated);
 
         _alignments.Clear();
         _alignments.AddRange(result.Table.Alignments);
@@ -411,6 +424,14 @@ public partial class TableEditorControl : UserControl
         _rows.AddRange(result.Table.Rows.Select(static row => row.ToList()));
         Rebuild();
         TryFocusCell(result.FocusCell, selectAll: false);
+    }
+
+    private void ShowHint(bool truncated)
+    {
+        HintText.Text = truncated
+            ? $"Вставлено не всё: в таблице может быть не больше {PromptTableCodec.MaxColumns} столбцов и {PromptTableCodec.MaxBodyRows} строк"
+            : "Таблицу из Excel можно вставить прямо в ячейку через Ctrl+V";
+        HintText.Classes.Set("truncated", truncated);
     }
 
     private void OnRowHeadersChanged(object? sender, RoutedEventArgs e)

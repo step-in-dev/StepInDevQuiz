@@ -16,6 +16,10 @@ public sealed class TableGridPasteTests
     private static readonly string[] EmptyRow3 = [string.Empty, string.Empty, string.Empty];
     private static readonly string[] CornerYZ = [string.Empty, "Y", "Z"];
     private static readonly string[] HiddenNameY = ["Имя", "Y"];
+    private static readonly string[] QuotedFirstRow = ["a b", "c"];
+    private static readonly string[] QuotedSecondRow = ["say \"hi\"", "x y"];
+    private static readonly string[] LiteralQuoteRow = ["\"a\" b", "c"];
+    private static readonly string[] UnclosedQuoteRow = ["\"open", "1"];
 
     [TestCase(null)]
     [TestCase("")]
@@ -52,6 +56,25 @@ public sealed class TableGridPasteTests
     }
 
     [Test]
+    public void TryParseTabularText_ExcelQuotedCells_StayWholeWithBreaksAsSpaces()
+    {
+        var rows = TableGridPaste.TryParseTabularText("\"a\r\nb\"\tc\r\n\"say \"\"hi\"\"\"\t\"x\ty\"\r\n");
+
+        Assert.That(rows, Has.Count.EqualTo(2));
+        Assert.That(rows![0], Is.EqualTo(QuotedFirstRow));
+        Assert.That(rows[1], Is.EqualTo(QuotedSecondRow));
+    }
+
+    [Test]
+    public void TryParseTabularText_QuoteNotClosingTheCell_IsLiteralText()
+    {
+        var rows = TableGridPaste.TryParseTabularText("\"a\" b\tc\n\"open\t1");
+
+        Assert.That(rows![0], Is.EqualTo(LiteralQuoteRow));
+        Assert.That(rows[1], Is.EqualTo(UnclosedQuoteRow));
+    }
+
+    [Test]
     public void Apply_RangeAtHeader_FillsHeadersAndBody()
     {
         var result = Paste(PromptTableCodec.CreateDefault(), new TableCellPosition(0, 0), "A\tB\n1\t2");
@@ -74,6 +97,7 @@ public sealed class TableGridPasteTests
         Assert.That(result.Table.Rows[0], Is.EqualTo(ShiftedAB));
         Assert.That(result.Table.Rows[2], Is.EqualTo(ShiftedXY));
         Assert.That(result.FocusCell, Is.EqualTo(new TableCellPosition(3, 2)));
+        Assert.That(result.Truncated, Is.False);
     }
 
     [Test]
@@ -108,6 +132,7 @@ public sealed class TableGridPasteTests
         Assert.That(result.Table.Rows, Has.Count.EqualTo(PromptTableCodec.MaxBodyRows));
         Assert.That(result.Table.Rows.All(static row => row.Count == PromptTableCodec.MaxColumns), Is.True);
         Assert.That(result.Table.Rows[^1][^1], Is.EqualTo("8"));
+        Assert.That(result.Truncated, Is.True);
         Assert.That(
             result.FocusCell,
             Is.EqualTo(new TableCellPosition(PromptTableCodec.MaxBodyRows, PromptTableCodec.MaxColumns - 1)));

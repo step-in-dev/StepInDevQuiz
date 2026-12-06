@@ -143,21 +143,63 @@ public sealed class TableEditorKeyboardTests
     }
 
     [AvaloniaTest]
-    public void PastePlainText_IntoCell_PastesIntoThatCellOnly()
+    public void PasteRangeWithRowLabels_IntoFirstHeader_TurnsRowHeadersOn()
+    {
+        using var host = NewHost();
+        var dialog = OpenNewTable(host);
+        var table = dialog.TableEditor;
+        var header = table.HeaderBoxes[0];
+        header.Focus();
+
+        SetClipboardText(dialog, "\tПн\tВт\r\nПетя\t5\t4\r\n");
+        header.Paste();
+        UiPump.Until(() => table.ColumnCount == 3, TimeSpan.FromSeconds(2));
+        Click(table.SubmitButton);
+
+        Assert.That(table.RowHeadersCheckBox.IsChecked, Is.True);
+        Assert.That(
+            host.Editor.Questions[0].Prompt,
+            Is.EqualTo("|  | Пн | Вт |\n| --- | --- | --- |\n| Петя | 5 | 4 |\n|  |  |  |"));
+    }
+
+    [AvaloniaTest]
+    public void PasteRangeBeyondLimits_ShowsWhatWasDropped()
     {
         using var host = NewHost();
         var dialog = OpenNewTable(host);
         var table = dialog.TableEditor;
         var cell = table.RowBoxes[0][0];
         cell.Focus();
+        Assert.That(table.HintText.Text, Does.StartWith("Таблицу из Excel"));
 
-        SetClipboardText(dialog, "привет");
+        SetClipboardText(dialog, string.Join('\t', Enumerable.Range(1, 10)));
         cell.Paste();
-        UiPump.Until(() => cell.Text == "привет", TimeSpan.FromSeconds(2));
+        UiPump.Until(() => table.ColumnCount == 8, TimeSpan.FromSeconds(2));
 
-        Assert.That(table.ColumnCount, Is.EqualTo(2));
-        Assert.That(table.BodyRowCount, Is.EqualTo(2));
-        Assert.That(table.RowBoxes[0][1].Text, Is.Empty);
+        Assert.That(table.HintText.Text, Is.EqualTo("Вставлено не всё: в таблице может быть не больше 8 столбцов и 15 строк"));
+        Assert.That(table.HintText.Classes, Does.Contain("truncated"));
+    }
+
+    [AvaloniaTest]
+    public void PastePlainText_IntoCell_PastesIntoThatCellOnly()
+    {
+        foreach (var clipboardText in new[] { "привет", "привет\r\n" })
+        {
+            using var host = NewHost();
+            var dialog = OpenNewTable(host);
+            var table = dialog.TableEditor;
+            var cell = table.RowBoxes[0][0];
+            cell.Focus();
+
+            SetClipboardText(dialog, clipboardText);
+            cell.Paste();
+            UiPump.Until(() => !string.IsNullOrEmpty(cell.Text), TimeSpan.FromSeconds(2));
+
+            Assert.That(cell.Text, Is.EqualTo("привет"), clipboardText);
+            Assert.That(table.ColumnCount, Is.EqualTo(2));
+            Assert.That(table.BodyRowCount, Is.EqualTo(2));
+            Assert.That(table.RowBoxes[0][1].Text, Is.Empty);
+        }
     }
 
     private static EditorTestHost NewHost() =>

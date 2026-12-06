@@ -1,3 +1,4 @@
+using System.Text;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -5,7 +6,8 @@ namespace StepInDev.Quiz.Desktop.Views;
 /// <summary>Row 0 is the header row; row N ≥ 1 is body row N − 1.</summary>
 internal readonly record struct TableCellPosition(int Row, int Column);
 
-internal readonly record struct TablePasteResult(EditableMarkdownTable Table, TableCellPosition FocusCell);
+/// <param name="Truncated">Some pasted cells fell outside the table size limits and were dropped.</param>
+internal readonly record struct TablePasteResult(EditableMarkdownTable Table, TableCellPosition FocusCell, bool Truncated);
 
 /// <summary>
 /// Spreadsheet-style paste of a copied cell range into the visual table editor.
@@ -14,6 +16,8 @@ internal static class TableGridPaste
 {
     /// <summary>
     /// Returns <see langword="null"/> for text without tabs or line breaks: that is a plain single-cell paste.
+    /// A cell Excel wrapped in quotes (because it holds a tab, a line break, or a quote) stays one cell,
+    /// with its line breaks turned into spaces — table cells cannot hold them.
     /// </summary>
     public static IReadOnlyList<string[]>? TryParseTabularText(string? text)
     {
@@ -29,10 +33,7 @@ internal static class TableGridPaste
             return null;
         }
 
-        return normalized
-            .Split('\n')
-            .Select(static line => line.Split('\t').Select(static cell => cell.Trim()).ToArray())
-            .ToList();
+        return ParseRows(normalized);
     }
 
     /// <summary>
@@ -73,11 +74,13 @@ internal static class TableGridPaste
         }
 
         var lastWritten = start;
+        var truncated = false;
         for (var r = 0; r < pastedRows.Count; r++)
         {
             var targetRow = start.Row + r;
             if (targetRow > rows.Count)
             {
+                truncated = true;
                 break;
             }
 
@@ -86,6 +89,7 @@ internal static class TableGridPaste
                 var targetColumn = start.Column + c;
                 if (targetColumn >= headers.Count)
                 {
+                    truncated = true;
                     break;
                 }
 
@@ -109,6 +113,81 @@ internal static class TableGridPaste
 
         return new TablePasteResult(
             new EditableMarkdownTable(alignments, headers, rows.Select(static row => (IReadOnlyList<string>)row).ToList()),
-            lastWritten);
+            lastWritten,
+            truncated);
+    }
+
+    private static List<string[]> ParseRows(string text)
+    {
+        var rows = new List<string[]>();
+        var row = new List<string>();
+        var cell = new StringBuilder();
+        var index = 0;
+        while (true)
+        {
+            if (index < text.Length && text[index] == '"' && TryReadQuotedCell(text, index, out var quoted, out var next))
+            {
+                cell.Append(quoted);
+                index = next;
+            }
+
+            while (index < text.Length && text[index] is not ('\t' or '\n'))
+            {
+                cell.Append(text[index++]);
+            }
+
+            row.Add(cell.ToString().Trim());
+            cell.Clear();
+            if (index >= text.Length || text[index] == '\n')
+            {
+                rows.Add([.. row]);
+                row.Clear();
+            }
+
+            if (index >= text.Length)
+            {
+                return rows;
+            }
+
+            index++;
+        }
+    }
+
+    /// <summary>
+    /// A quote that does not close right before a tab, a line break, or the end is literal text,
+    /// not Excel quoting, so the cell is read as-is.
+    /// </summary>
+    private static bool TryReadQuotedCell(string text, int start, out string value, out int next)
+    {
+        var builder = new StringBuilder();
+        var index = start + 1;
+        while (index < text.Length)
+        {
+            var current = text[index];
+            if (current != '"')
+            {
+                builder.Append(current is '\t' or '\n' ? ' ' : current);
+                index++;
+            }
+            else if (index + 1 < text.Length && text[index + 1] == '"')
+            {
+                builder.Append('"');
+                index += 2;
+            }
+            else if (index + 1 == text.Length || text[index + 1] is '\t' or '\n')
+            {
+                value = builder.ToString();
+                next = index + 1;
+                return true;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        value = string.Empty;
+        next = start;
+        return false;
     }
 }

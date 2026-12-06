@@ -123,13 +123,14 @@ public sealed class TableEditorDialogTests
     }
 
     [AvaloniaTest]
-    public void Close_EditRevertedToOriginal_ClosesWithoutConfirmation()
+    public void Close_EditRevertedOrWhitespaceOnly_ClosesWithoutConfirmation()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: Prompt));
         var (dialog, confirmations) = OpenWithConfirmAnswer(host, answer: false);
         var header = dialog.TableEditor.HeaderBoxes[0];
         header.Text = "Имя";
         header.Text = "Столбец 1";
+        dialog.TableEditor.RowBoxes[0][0].Text = "  ";
 
         dialog.Close();
         Dispatcher.UIThread.RunJobs();
