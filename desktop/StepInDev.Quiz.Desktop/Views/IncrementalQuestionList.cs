@@ -22,6 +22,7 @@ internal sealed class IncrementalQuestionList
 
     private ObservableCollection<QuestionEditorViewModel>? _source;
     private int _generation;
+    private int? _scheduledGeneration;
     private bool _suspended;
 
     public event EventHandler? PreloadCompleted;
@@ -113,15 +114,21 @@ internal sealed class IncrementalQuestionList
 
     private void ScheduleBackgroundLoad()
     {
-        if (_suspended || IsPreloaded)
+        if (_suspended || IsPreloaded || _scheduledGeneration == _generation)
         {
             return;
         }
 
         var generation = _generation;
+        _scheduledGeneration = generation;
         Dispatcher.UIThread.Post(
             () =>
             {
+                if (_scheduledGeneration == generation)
+                {
+                    _scheduledGeneration = null;
+                }
+
                 if (generation != _generation || _suspended || IsPreloaded)
                 {
                     return;

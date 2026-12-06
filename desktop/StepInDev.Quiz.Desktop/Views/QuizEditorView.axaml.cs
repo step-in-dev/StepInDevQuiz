@@ -291,11 +291,20 @@ public partial class QuizEditorView : UserControl
             return;
         }
 
-        QuestionsList.UpdateLayout();
-        while (!_incrementalQuestions.IsFullyLoaded && !IsQuestionsListScrollable())
+        // Layout below raises ScrollChanged; this pass already re-checks, so do not queue another.
+        _ensureScrollableScheduled = true;
+        try
         {
-            _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize);
             QuestionsList.UpdateLayout();
+            while (!_incrementalQuestions.IsFullyLoaded && !IsQuestionsListScrollable())
+            {
+                _incrementalQuestions.FlushNext(IncrementalQuestionList.BatchSize);
+                QuestionsList.UpdateLayout();
+            }
+        }
+        finally
+        {
+            _ensureScrollableScheduled = false;
         }
     }
 

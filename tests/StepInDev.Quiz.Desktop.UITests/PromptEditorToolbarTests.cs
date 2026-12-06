@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -448,6 +449,36 @@ public sealed class PromptEditorToolbarTests
         {
             menu.Hide();
         }
+    }
+
+    [AvaloniaTest]
+    public void CodeBlockButton_SecondMouseClick_ClosesMenu()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var (window, editor) = Show(host);
+        var menu = PromptCodeBlockMenu.Shared;
+        var center = editor.CodeBlockButton.TranslatePoint(
+            new Point(editor.CodeBlockButton.Bounds.Width / 2, editor.CodeBlockButton.Bounds.Height / 2),
+            window)!.Value;
+        try
+        {
+            MouseClick(window, center);
+            Assert.That(menu.IsOpen, Is.True);
+
+            MouseClick(window, center);
+            Assert.That(menu.IsOpen, Is.False, "Clicking the button again must close the menu, not reopen it");
+        }
+        finally
+        {
+            menu.Hide();
+        }
+    }
+
+    private static void MouseClick(Window window, Point point)
+    {
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static void PickCodeBlockLanguage(PromptEditorControl editor, string header)
