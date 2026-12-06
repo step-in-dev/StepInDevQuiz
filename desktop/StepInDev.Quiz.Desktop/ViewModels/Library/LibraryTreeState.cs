@@ -23,6 +23,24 @@ public sealed class LibraryTreeState
 
     public HashSet<Guid> CollapsedFolderIds { get; set; } = [];
 
+    /// <summary>
+    /// Records the fold state before the disk write so a re-projection mid-write keeps it. The returned
+    /// rollback restores the previous set after a failed write, so the next rebuild retries the save.
+    /// </summary>
+    public Action RecordCollapsedFolderIds(IEnumerable<Guid> collapsed)
+    {
+        var previous = CollapsedFolderIds;
+        HashSet<Guid> pending = [.. collapsed];
+        CollapsedFolderIds = pending;
+        return () =>
+        {
+            if (ReferenceEquals(CollapsedFolderIds, pending))
+            {
+                CollapsedFolderIds = previous;
+            }
+        };
+    }
+
     public void SetSnapshot(IReadOnlyList<(Guid Id, string Name)> folders, IEnumerable<LibraryItemNodeViewModel> items)
     {
         Folders = folders;
@@ -76,9 +94,12 @@ public sealed class LibraryTreeState
     public LibraryFolderNodeViewModel? FindFolder(Guid folderId) =>
         RootFolders().FirstOrDefault(folder => folder.Id == folderId);
 
-    /// <summary>Finds the item in the tree, or in the cached snapshot when the search hides it.</summary>
+    /// <summary>
+    /// Finds the item in the cached snapshot (including ones hidden by the search). The snapshot is
+    /// the source of truth: during a rebuild <see cref="Roots"/> still holds the previous nodes.
+    /// </summary>
     public LibraryItemNodeViewModel? FindItem(Guid itemId) =>
-        FindVisibleItem(itemId) ?? _items.FirstOrDefault(item => item.Id == itemId);
+        _items.FirstOrDefault(item => item.Id == itemId) ?? FindVisibleItem(itemId);
 
     public LibraryItemNodeViewModel? FindVisibleItem(Guid itemId)
     {

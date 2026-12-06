@@ -404,57 +404,30 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         if (node.FolderId is Guid folderId)
         {
-            var folder = FindFolderNode(folderId);
-            if (folder is null)
+            if (FindFolderNode(folderId) is { } folder
+                && LibraryTreeProjection.SortedMove(folder.Items, node, SortOrder) is { } inFolder)
             {
-                return;
+                MoveKeepingSelection(() => folder.Items.Move(inFolder.From, inFolder.To));
             }
 
-            ReorderInItemList(folder.Items, node);
             return;
         }
 
-        var oldIndex = TreeRoots.IndexOf(node);
-        if (oldIndex < 0)
+        if (LibraryTreeProjection.SortedMove(TreeRoots, node, SortOrder) is { } atRoot)
         {
-            return;
+            MoveKeepingSelection(() => TreeRoots.Move(atRoot.From, atRoot.To));
         }
-
-        var folderCount = TreeRoots.OfType<LibraryFolderNodeViewModel>().Count();
-        var before = TreeRoots
-            .OfType<LibraryItemNodeViewModel>()
-            .Count(other => !ReferenceEquals(other, node) && CompareItemNodes(other, node) < 0);
-        var newIndex = folderCount + before;
-        if (newIndex == oldIndex)
-        {
-            return;
-        }
-
-        // Avalonia TreeView can clear SelectedItem when the selected node is moved
-        // (avaloniaui/avalonia#16279); suppress save-on-deselect and restore the previous selection.
-        MoveKeepingSelection(() => TreeRoots.Move(oldIndex, newIndex));
     }
 
-    private void ReorderInItemList(
-        ObservableCollection<LibraryItemNodeViewModel> items,
-        LibraryItemNodeViewModel node)
+    /// <summary>Stamps the row with a fresh «Изменён» date and re-sorts it when the order depends on it.</summary>
+    protected void MarkItemUpdated(LibraryItemNodeViewModel node)
     {
-        var oldIndex = items.IndexOf(node);
-        if (oldIndex < 0)
-        {
-            return;
-        }
-
-        var before = items.Count(
-            other => !ReferenceEquals(other, node) && CompareItemNodes(other, node) < 0);
-        if (before == oldIndex)
-        {
-            return;
-        }
-
-        MoveKeepingSelection(() => items.Move(oldIndex, before));
+        node.MarkUpdated(DateTimeOffset.UtcNow);
+        ReorderItemNode(node);
     }
 
+    // Avalonia TreeView can clear SelectedItem when the selected node is moved
+    // (avaloniaui/avalonia#16279); suppress save-on-deselect and restore the previous selection.
     private void MoveKeepingSelection(Action move)
     {
         var selectedNode = SelectedNode;
@@ -471,9 +444,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             SuppressSelectionHandler = false;
         }
     }
-
-    private int CompareItemNodes(LibraryItemNodeViewModel left, LibraryItemNodeViewModel right) =>
-        LibraryTreeProjection.CompareItems(left, right, SortOrder);
 
     [RelayCommand]
     private async Task NewFolderAsync()
@@ -667,9 +637,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         bool revealTarget)
     {
         var projection = _tree.Project(SortOrder, SearchText);
-        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, selectItemId, selectFolderId))
+        // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
+        // targets; re-selecting the already opened item on reload or delete must keep the search.
+        var revealItemId = expandSelectedParent ? selectItemId : null;
+        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, revealItemId, selectFolderId))
         {
-            // A newly created/imported/moved item must be visible and selected, so drop the filter.
             _suppressSearchProjection = true;
             try
             {
@@ -751,14 +723,15 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
     {
+        var rollback = _tree.RecordCollapsedFolderIds(collapsed);
         try
         {
             await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
                 store.Update(current => WithCollapsedFolderIds(current, collapsed)));
-            _tree.CollapsedFolderIds = [.. collapsed];
         }
         catch (Exception ex)
         {
+            rollback();
             NotifyCaughtError(ex);
         }
     }

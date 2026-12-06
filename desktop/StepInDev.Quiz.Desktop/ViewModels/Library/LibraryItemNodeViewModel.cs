@@ -61,6 +61,12 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
         RefreshMetadataText();
     }
 
+    public void MarkUpdated(DateTimeOffset updatedAt)
+    {
+        UpdatedAt = updatedAt;
+        RefreshMetadataText();
+    }
+
     public void ApplyVariantDisplay(string treeTitle, string variantBadgeText)
     {
         TreeTitle = treeTitle;

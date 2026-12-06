@@ -1,3 +1,4 @@
+using System.Collections;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -16,6 +17,25 @@ public static class LibraryTreeProjection
     private static readonly NaturalStringComparer Natural = NaturalStringComparer.CurrentCultureIgnoreCase;
 
     public static int CompareFolders(string left, string right) => Natural.Compare(left, right);
+
+    /// <summary>
+    /// Where <paramref name="node"/> must move in a sorted sibling list (folders first, then items),
+    /// or <see langword="null"/> when it is absent or already in place.
+    /// </summary>
+    public static (int From, int To)? SortedMove(IList list, LibraryItemNodeViewModel node, LibrarySortOrder sortOrder)
+    {
+        var from = list.IndexOf(node);
+        if (from < 0)
+        {
+            return null;
+        }
+
+        var siblings = list.Cast<object>().ToList();
+        var to = siblings.Count(sibling => sibling is LibraryFolderNodeViewModel)
+            + siblings.OfType<LibraryItemNodeViewModel>()
+                .Count(other => !ReferenceEquals(other, node) && CompareItems(other, node, sortOrder) < 0);
+        return to == from ? null : (from, to);
+    }
 
     public static int CompareItems(
         LibraryItemNodeViewModel left,

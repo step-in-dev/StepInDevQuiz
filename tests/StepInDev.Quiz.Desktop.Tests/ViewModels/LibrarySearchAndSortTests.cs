@@ -228,6 +228,88 @@ public sealed class LibrarySearchAndSortTests
     }
 
     [Test]
+    public async Task Reload_SyncsOpenedEditorMetadataIntoNewSnapshotNode()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Editor.Mode = QuizMode.Practice;
+
+        await host.Workspace.LoadAsync();
+
+        var node = (QuizNodeViewModel)RootItem(host.Workspace, "Открытый тест");
+        Assert.That(node.IsPracticeMode, Is.True);
+        Assert.That(node.SubtitleText, Does.StartWith("Практика · "));
+    }
+
+    [Test]
+    public async Task Reload_KeepsSearchWhenOpenedQuizIsHidden()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.SearchText = "Урок";
+
+        await host.Workspace.LoadAsync();
+
+        Assert.That(host.Workspace.SearchText, Is.EqualTo("Урок"));
+        Assert.That(RootTitles(host.Workspace), Does.Not.Contain("Открытый тест"));
+    }
+
+    [Test]
+    public async Task RegenerateCode_RefreshesQuizRowUpdatedAt()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        host.Editor.Code = "NEWQ2B";
+
+        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(((QuizNodeViewModel)host.Workspace.SelectedNode!).ToolTipText, Does.Contain("Код: NEWQ2B"));
+    }
+
+    [Test]
+    public async Task Crosswords_SaveAndCodeChange_RefreshOpenedRowUpdatedAt()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
+        var alpha = Crossword("Животные", "ANML42", Day);
+        host.CrosswordService.Seed(alpha);
+        host.CrosswordService.Seed(Crossword("Растения", "PLNT77", Day.AddDays(1)));
+        host.CrosswordService.Seed(Crossword("Столицы", "CPTL55", Day.AddDays(2)));
+        host.Shell.SelectedSection = WorkspaceSection.Crosswords;
+        var workspace = host.Shell.CrosswordWorkspace;
+        await workspace.LoadAsync();
+        workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var details = new CrosswordDetailsViewModel(host.Shell, workspace, alpha);
+        workspace.AttachDetailsForTests(details);
+        Assert.That(RootTitles(workspace), Is.EqualTo(["Столицы", "Растения", "Животные"]));
+
+        host.Shell.MarkSaved();
+        Assert.That(RootTitles(workspace)[0], Is.EqualTo("Животные"));
+
+        details.Code = "NEWC2B";
+        var node = (CrosswordNodeViewModel)workspace.TreeRoots[0];
+        Assert.That(node.ToolTipText, Does.Contain("Код: NEWC2B"));
+        Assert.That(node.UpdatedAt, Is.GreaterThan(Day.AddDays(2)));
+    }
+
+    [Test]
+    public void RecordCollapsedFolderIds_AppliesImmediately_RollsBackOnlyIfNotSuperseded()
+    {
+        var other = Guid.NewGuid();
+        var tree = new LibraryTreeState { CollapsedFolderIds = [other] };
+
+        var rollback = tree.RecordCollapsedFolderIds([GeometryId]);
+        Assert.That(tree.CollapsedFolderIds, Is.EquivalentTo(new[] { GeometryId }));
+        rollback();
+        Assert.That(tree.CollapsedFolderIds, Is.EquivalentTo(new[] { other }));
+
+        var stale = tree.RecordCollapsedFolderIds([GeometryId]);
+        tree.RecordCollapsedFolderIds([]);
+        stale();
+        Assert.That(tree.CollapsedFolderIds, Is.Empty);
+    }
+
+    [Test]
     public void IsHiddenTarget_NewFolderHiddenBySearch_EvenWhenOpenQuizIsVisible()
     {
         var quiz = new QuizNodeViewModel(new QuizLibraryEntry(Guid.NewGuid(), "Урок 1", Day, FolderId: null));

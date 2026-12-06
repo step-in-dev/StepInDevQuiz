@@ -219,16 +219,12 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             || Shell.SaveState != SaveState.Saved
             || !Shell.IsQuizzesSection
             || SelectedEditor is not { } editor
-            || FindItemNode(editor.Id) is not QuizNodeViewModel node)
+            || FindItemNode(editor.Id) is not { } node)
         {
             return;
         }
 
-        node.MarkUpdated(DateTimeOffset.UtcNow);
-        if (SortOrder != LibrarySortOrder.Title)
-        {
-            ReorderItemNode(node);
-        }
+        MarkItemUpdated(node);
     }
 
     protected override void NotifySelectionDependentCommandsChanged()
@@ -258,6 +254,14 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code))
         {
             SyncSelectedNodeMetadata();
+        }
+
+        // Code only changes on «Сменить код», which the service saves with a new UpdatedAt.
+        if (e.PropertyName == nameof(QuizEditorViewModel.Code)
+            && sender is QuizEditorViewModel editor
+            && FindItemNode(editor.Id) is { } node)
+        {
+            MarkItemUpdated(node);
         }
     }
 
