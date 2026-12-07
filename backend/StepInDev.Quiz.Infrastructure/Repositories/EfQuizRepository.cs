@@ -91,13 +91,13 @@ public sealed class EfQuizRepository : IQuizRepository
         // SQLite cannot translate MAX/ORDER BY over DateTimeOffset; aggregate attempts in memory.
         var attempts = await _db.QuizAttempts
             .AsNoTracking()
-            .Select(attempt => new AttemptActivityRow(attempt.QuizId, attempt.OpenedAt, attempt.SubmittedAt))
+            .Select(attempt => new AttemptActivityRow(attempt.QuizId, attempt.SubmittedAt ?? attempt.OpenedAt))
             .ToListAsync(cancellationToken);
 
         var attemptStats = new Dictionary<Guid, (int Count, DateTimeOffset LastAt)>();
         foreach (var attempt in attempts)
         {
-            var activityAt = attempt.SubmittedAt ?? attempt.OpenedAt;
+            var activityAt = attempt.ActivityAt;
             if (attemptStats.TryGetValue(attempt.QuizId, out var existing))
             {
                 var lastAt = activityAt > existing.LastAt ? activityAt : existing.LastAt;
@@ -284,5 +284,5 @@ public sealed class EfQuizRepository : IQuizRepository
         }
     }
 
-    private sealed record AttemptActivityRow(Guid QuizId, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
+    private sealed record AttemptActivityRow(Guid QuizId, DateTimeOffset ActivityAt);
 }
