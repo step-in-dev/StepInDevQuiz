@@ -164,12 +164,13 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(node.IsPracticeMode, Is.True);
         Assert.That(node.QuestionCount, Is.EqualTo(1));
         Assert.That(node.SubtitleText, Does.EndWith(" · Практика"));
-        Assert.That(node.ToolTipText, Does.Contain("Режим: Практика · 1 вопрос"));
+        Assert.That(node.ToolTipText, Does.Contain("Изменён: "));
 
         host.Workspace.SyncQuizAttemptStats(node.Id, 3, Day.AddDays(40));
 
         Assert.That(node.AttemptCount, Is.EqualTo(3));
-        Assert.That(node.ToolTipText, Does.Contain("3 попытки"));
+        Assert.That(node.SubtitleText, Does.Contain("пров. "));
+        Assert.That(node.ToolTipText, Does.Contain("Проведён: "));
     }
 
     [Test]

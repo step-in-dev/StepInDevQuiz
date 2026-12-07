@@ -43,22 +43,11 @@ public static class LibraryItemFormatting
 
     public static string FormatQuizToolTip(
         string displayTitle,
-        QuizMode mode,
         DateTimeOffset? createdAt,
         DateTimeOffset updatedAt,
-        DateTimeOffset? lastAttemptAt,
-        int questionCount,
-        int attemptCount)
+        DateTimeOffset? lastAttemptAt)
     {
         var text = new StringBuilder(displayTitle);
-        var modeLabel = mode == QuizMode.Practice ? "Практика" : "Контроль";
-        text.Append('\n').Append("Режим: ").Append(modeLabel)
-            .Append(Separator).Append(RussianCopy.Questions(questionCount));
-        if (mode != QuizMode.Practice || attemptCount > 0)
-        {
-            text.Append(Separator).Append(RussianCopy.Attempts(attemptCount));
-        }
-
         if (lastAttemptAt is DateTimeOffset lastAt)
         {
             text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt));

@@ -49,30 +49,27 @@ public sealed class LibraryItemFormattingTests
     }
 
     [Test]
-    public void FormatQuizToolTip_Control_ListsTitleModeAndDates()
+    public void FormatQuizToolTip_WithLastAttempt_ListsTitleTakenAndDates()
     {
         var tip = LibraryItemFormatting.FormatQuizToolTip(
-            "Циклы — вариант 2", QuizMode.Control, Created, Updated, Taken, 10, 1);
+            "Циклы — вариант 2", Created, Updated, Taken);
 
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
             "Циклы — вариант 2",
-            "Режим: Контроль · 10 вопросов · 1 попытка",
             $"Проведён: {Full(Taken)}",
             $"Изменён: {Full(Updated)} · Создан: {Full(Created)}"
         }));
     }
 
     [Test]
-    public void FormatQuizToolTip_PracticeWithoutAttempts_OmitsAttemptsAndTakenLine()
+    public void FormatQuizToolTip_WithoutLastAttempt_OmitsTakenLine()
     {
-        var tip = LibraryItemFormatting.FormatQuizToolTip(
-            "Дроби", QuizMode.Practice, null, Updated, null, 2, 0);
+        var tip = LibraryItemFormatting.FormatQuizToolTip("Дроби", null, Updated, null);
 
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
             "Дроби",
-            "Режим: Практика · 2 вопроса",
             $"Изменён: {Full(Updated)}"
         }));
     }

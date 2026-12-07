@@ -36,8 +36,8 @@ public sealed class QuizTreeTrimmedToolTipTests
         var longFolderLabel = FindLabel(window, LongFolderName);
 
         Assert.That(ToolTip.GetTip(longFolderLabel), Is.EqualTo(LongFolderName));
-        Assert.That(RowTip(shortLabel), Does.StartWith(ShortTitle + "\n"));
-        Assert.That(RowTip(shortLabel), Does.Contain("Режим: Контроль"));
+        Assert.That(RowTip(shortLabel), Does.StartWith(ShortTitle + "\nИзменён: "));
+        Assert.That(RowTip(shortLabel), Does.Not.Contain("Режим:"));
         Assert.That(RowTip(longNestedQuizLabel), Does.StartWith(LongNestedQuizTitle + "\n"));
         var longTips = longQuizLabels.Select(RowTip).ToList();
         Assert.That(longTips, Has.Count.EqualTo(2));
