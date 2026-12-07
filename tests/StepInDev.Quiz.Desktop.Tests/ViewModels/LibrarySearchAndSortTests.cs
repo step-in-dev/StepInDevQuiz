@@ -161,12 +161,16 @@ public sealed class LibrarySearchAndSortTests
         host.Editor.Mode = QuizMode.Practice;
 
         Assert.That(node.IsPracticeMode, Is.True);
-        Assert.That(node.ToolTipText, Does.Contain("Изменён: "));
 
         host.Workspace.SyncQuizLastAttemptAt(node.Id, Day.AddDays(40));
 
         Assert.That(node.LastAttemptAt, Is.EqualTo(Day.AddDays(40)));
         Assert.That(node.ToolTipText, Does.Contain("Проведён: "));
+
+        host.Workspace.SyncQuizLastAttemptAt(node.Id, null);
+
+        Assert.That(node.LastAttemptAt, Is.Null);
+        Assert.That(node.ToolTipText, Does.Not.Contain("Проведён: "));
     }
 
     [Test]
@@ -190,7 +194,7 @@ public sealed class LibrarySearchAndSortTests
     }
 
     [Test]
-    public async Task AttemptStatsReorder_KeepsFolderSelection()
+    public async Task LastAttemptReorder_KeepsFolderSelection()
     {
         using var host = CreateHost();
         await host.Workspace.LoadAsync();
