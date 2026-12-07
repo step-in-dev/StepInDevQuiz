@@ -317,6 +317,38 @@ public sealed class LibrarySearchAndSortTests
     }
 
     [Test]
+    public async Task RevealInCollapsedFolder_FailedSave_KeepsCollapsedStateMatchingDisk()
+    {
+        using var host = CreateHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { QuizCollapsedFolderIds = [GeometryId] });
+        await host.Workspace.LoadAsync();
+        host.UiPreferences.FailNextUpdateCount = 1;
+        host.UiPreferences.UpdateFailureMessage = "Диск недоступен";
+
+        await host.Workspace.SelectQuizAsync(Id(host, "Треугольники"));
+
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+        Assert.That(Folder(host.Workspace).IsExpanded, Is.True);
+        host.Workspace.SearchText = "Урок";
+        host.Workspace.ClearSearchCommand.Execute(null);
+        Assert.That(Folder(host.Workspace).IsExpanded, Is.False, "The failed write rolls back to the saved collapsed state.");
+        Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { GeometryId }));
+    }
+
+    [Test]
+    public void FindSelectionTarget_ItemHiddenBySearch_FallsBackToShownFolder()
+    {
+        var quiz = new QuizNodeViewModel(new QuizLibraryEntry(Guid.NewGuid(), "Урок 1", Day, FolderId: null));
+        var tree = new LibraryTreeState();
+        tree.SetSnapshot([(GeometryId, "Геометрия")], [quiz]);
+
+        tree.ShowProjection(tree.Project(LibrarySortOrder.Title, "Геом"), (_, _) => { });
+
+        Assert.That(tree.FindSelectionTarget(quiz.Id, GeometryId), Is.InstanceOf<LibraryFolderNodeViewModel>());
+        Assert.That(tree.FindSelectionTarget(quiz.Id, folderId: null), Is.Null);
+    }
+
+    [Test]
     public void IsHiddenTarget_NewFolderHiddenBySearch_EvenWhenOpenQuizIsVisible()
     {
         var quiz = new QuizNodeViewModel(new QuizLibraryEntry(Guid.NewGuid(), "Урок 1", Day, FolderId: null));

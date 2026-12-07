@@ -184,6 +184,35 @@ public sealed class LibraryTreeState
         return null;
     }
 
+    /// <summary>The shown item, or the shown folder when the item is absent or hidden by the search.</summary>
+    public ViewModelBase? FindSelectionTarget(Guid? itemId, Guid? folderId) =>
+        (itemId is Guid id ? FindVisibleItem(id) : null) as ViewModelBase
+        ?? (folderId is Guid shownFolderId ? FindFolder(shownFolderId) : null);
+
+    /// <summary>
+    /// Rows are updated in place, so the TreeView keeps its multi-selection while the primary row stays
+    /// selected; mirror it (minus removed rows). A new primary row collapses the TreeView selection to it.
+    /// </summary>
+    public IReadOnlyList<ViewModelBase> SelectionAfterProjection(
+        ViewModelBase? currentPrimary,
+        IReadOnlyList<ViewModelBase> currentSelection,
+        ViewModelBase? target)
+    {
+        if (target is not null && ReferenceEquals(currentPrimary, target))
+        {
+            var shown = EnumerateInDisplayOrder().ToHashSet();
+            return [.. currentSelection.Where(shown.Contains)];
+        }
+
+        return target is null ? [] : [target];
+    }
+
+    /// <summary>Collapsed ids to save after <paramref name="expandedFolderId"/> was expanded to reveal a row.</summary>
+    public Guid[] CollapsedFolderIdsExpanding(Guid expandedFolderId) =>
+        (IsFiltered ? [.. CollapsedFolderIds] : CollapsedFolderIdsAfterRebuild())
+        .Where(id => id != expandedFolderId)
+        .ToArray();
+
     /// <summary>All items of the folder, including ones hidden by the current search.</summary>
     public IEnumerable<LibraryItemNodeViewModel> ItemsInFolder(LibraryFolderNodeViewModel folder) =>
         folder.Items.Union(_items.Where(item => item.FolderId == folder.Id));

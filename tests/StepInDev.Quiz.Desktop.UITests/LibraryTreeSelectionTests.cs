@@ -79,6 +79,52 @@ public sealed class LibraryTreeSelectionTests
         Assert.That(TitleBlock(window, "Урок 3"), Is.SameAs(rootRow));
     }
 
+    [AvaloniaTest]
+    [TestCase("search")]
+    [TestCase("move-other")]
+    [TestCase("reload")]
+    public async Task MultiSelection_StaysInSyncWithTreeView(string action)
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Урок открытый"));
+        var other = QuizContentFixtures.EmptyQuiz("Урок 2") with { UpdatedAt = Day };
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 1") with { UpdatedAt = Day }, null);
+        host.QuizService.Seed(other, null);
+        await host.Workspace.LoadAsync();
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var tree = window.GetVisualDescendants().OfType<TreeView>().First();
+        tree.SelectedItems.Add(host.Workspace.TreeRoots.OfType<LibraryItemNodeViewModel>().First(item => item.Id == other.Id));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Workspace.SelectedNodes, Has.Count.EqualTo(2));
+
+        switch (action)
+        {
+            case "search":
+                host.Workspace.SearchText = "урок";
+                break;
+            case "move-other":
+                host.Workspace.SyncQuizAttemptStats(other.Id, 1, Day.AddDays(50));
+                break;
+            default:
+                await host.Workspace.LoadAsync();
+                break;
+        }
+
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(
+            host.Workspace.SelectedNodes,
+            Is.EquivalentTo(tree.SelectedItems.OfType<ViewModelBase>().ToList()));
+        Assert.That(host.Workspace.SelectedNode, Is.SameAs(tree.SelectedItem));
+    }
+
     private static TextBlock TitleBlock(Window window, string title) =>
         window.GetVisualDescendants()
             .OfType<TextBlock>()

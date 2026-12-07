@@ -610,27 +610,21 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         bool expandSelectedParent,
         bool revealTarget)
     {
-        var droppedCollapsedParent = ApplyTreeProjection(selectItemId, selectFolderId, expandSelectedParent, revealTarget);
-        if (_tree.IsFiltered)
+        var expandedParentId = ApplyTreeProjection(selectItemId, selectFolderId, expandSelectedParent, revealTarget);
+        if (expandedParentId is Guid parentId)
         {
-            // Filtered trees hide folders; only the explicit parent expand is worth saving.
-            if (droppedCollapsedParent)
-            {
-                await PersistCollapsedFoldersAsync([.. _tree.CollapsedFolderIds]);
-            }
+            // Excluded explicitly: CollapsedFolderIdsAfterRebuild unions saved ids back in, and the
+            // in-memory set must stay intact until RecordCollapsedFolderIds so a failed write rolls back.
+            await PersistCollapsedFoldersAsync(_tree.CollapsedFolderIdsExpanding(parentId));
         }
-        else if (droppedCollapsedParent)
+        else if (!_tree.IsFiltered)
         {
-            // In-memory set already matches the tree; IfChanged would skip the disk write.
-            await PersistCollapsedFoldersAsync(_tree.CollapsedFolderIdsAfterRebuild());
-        }
-        else
-        {
+            // Filtered trees hide folders; only an explicit parent expand is worth saving there.
             await PersistCollapsedFoldersIfChangedAsync();
         }
     }
 
-    private bool ApplyTreeProjection(
+    private Guid? ApplyTreeProjection(
         Guid? selectItemId,
         Guid? selectFolderId,
         bool expandSelectedParent,
@@ -655,7 +649,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             projection = _tree.Project(SortOrder, SearchText);
         }
 
-        var droppedCollapsedParent = false;
+        Guid? expandedParentId = null;
         _suppressCollapsedFolderSave = true;
         SuppressSelectionHandler = true;
         try
@@ -663,30 +657,20 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             _tree.ShowProjection(projection, OnFolderNodePropertyChanged);
             HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
 
-            // Tree rebuild replaces node instances; keep SelectedNodes in sync so create
-            // cannot target a folder/item that no longer exists (e.g. after deleting the only folder).
-            ViewModelBase? target = null;
-            if (selectItemId is Guid itemId)
+            var target = _tree.FindSelectionTarget(selectItemId, selectFolderId);
+            if (expandSelectedParent &&
+                target is LibraryItemNodeViewModel item &&
+                item.FolderId is Guid parentFolderId &&
+                _tree.FindFolder(parentFolderId) is { } folder)
             {
-                target = _tree.FindVisibleItem(itemId);
-                if (expandSelectedParent &&
-                    target is LibraryItemNodeViewModel item &&
-                    item.FolderId is Guid parentFolderId &&
-                    _tree.FindFolder(parentFolderId) is { } folder)
-                {
-                    folder.IsExpanded = true;
-                    // Drop before persist: CollapsedFolderIdsAfterRebuild unions saved ids
-                    // back in, which would keep the expand from sticking.
-                    droppedCollapsedParent = _tree.CollapsedFolderIds.Remove(parentFolderId);
-                }
-            }
-            else if (selectFolderId is Guid folderId)
-            {
-                target = _tree.FindFolder(folderId);
+                folder.IsExpanded = true;
+                expandedParentId = _tree.CollapsedFolderIds.Contains(parentFolderId) ? parentFolderId : null;
             }
 
+            // Drops removed rows so create cannot target a folder/item that no longer exists.
+            var selection = _tree.SelectionAfterProjection(SelectedNode, SelectedNodes, target);
             SelectedNode = target;
-            SetSelectedNodes(target is null ? [] : [target]);
+            SetSelectedNodes(selection);
         }
         finally
         {
@@ -694,7 +678,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             _suppressCollapsedFolderSave = false;
         }
 
-        return droppedCollapsedParent;
+        return expandedParentId;
     }
 
     private void OnFolderNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
