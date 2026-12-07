@@ -163,7 +163,7 @@ public sealed class LibrarySearchAndSortTests
 
         Assert.That(node.IsPracticeMode, Is.True);
         Assert.That(node.QuestionCount, Is.EqualTo(1));
-        Assert.That(node.SubtitleText, Does.StartWith("Практика · "));
+        Assert.That(node.SubtitleText, Does.EndWith(" · Практика"));
         Assert.That(node.ToolTipText, Does.Contain("Режим: Практика · 1 вопрос"));
 
         host.Workspace.SyncQuizAttemptStats(node.Id, 3, Day.AddDays(40));
@@ -238,7 +238,7 @@ public sealed class LibrarySearchAndSortTests
 
         var node = (QuizNodeViewModel)RootItem(host.Workspace, "Открытый тест");
         Assert.That(node.IsPracticeMode, Is.True);
-        Assert.That(node.SubtitleText, Does.StartWith("Практика · "));
+        Assert.That(node.SubtitleText, Does.EndWith(" · Практика"));
     }
 
     [Test]

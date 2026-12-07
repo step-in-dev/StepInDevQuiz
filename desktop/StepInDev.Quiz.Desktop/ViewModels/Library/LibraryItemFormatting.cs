@@ -33,7 +33,7 @@ public static class LibraryItemFormatting
         var questions = RussianCopy.QuestionsShort(questionCount);
         if (mode == QuizMode.Practice)
         {
-            return $"Практика{Separator}{date}{Separator}{questions}";
+            return $"{date}{Separator}{questions}{Separator}Практика";
         }
 
         return attemptCount > 0

@@ -41,11 +41,11 @@ public sealed class LibraryItemFormattingTests
     }
 
     [Test]
-    public void FormatQuizSubtitle_Practice_PrefixesModeAndOmitsAttempts()
+    public void FormatQuizSubtitle_Practice_AppendsModeAndOmitsAttempts()
     {
         var subtitle = LibraryItemFormatting.FormatQuizSubtitle(QuizMode.Practice, Updated, null, 5, 3, Now);
 
-        Assert.That(subtitle, Is.EqualTo("Практика · обнов. 10 окт · 5 вопр."));
+        Assert.That(subtitle, Is.EqualTo("обнов. 10 окт · 5 вопр. · Практика"));
     }
 
     [Test]
