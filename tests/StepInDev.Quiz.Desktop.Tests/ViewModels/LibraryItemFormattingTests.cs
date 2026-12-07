@@ -29,7 +29,7 @@ public sealed class LibraryItemFormattingTests
     {
         var subtitle = LibraryItemFormatting.FormatQuizSubtitle(QuizMode.Control, Updated, null, 10, 0, Now);
 
-        Assert.That(subtitle, Is.EqualTo("10 окт · 10 вопр."));
+        Assert.That(subtitle, Is.EqualTo("обнов. 10 окт · 10 вопр."));
     }
 
     [Test]
@@ -45,7 +45,7 @@ public sealed class LibraryItemFormattingTests
     {
         var subtitle = LibraryItemFormatting.FormatQuizSubtitle(QuizMode.Practice, Updated, null, 5, 3, Now);
 
-        Assert.That(subtitle, Is.EqualTo("Практика · 10 окт · 5 вопр."));
+        Assert.That(subtitle, Is.EqualTo("Практика · обнов. 10 окт · 5 вопр."));
     }
 
     [Test]
@@ -89,7 +89,7 @@ public sealed class LibraryItemFormattingTests
             $"Изменён: {Full(Updated)} · Создан: {Full(Created)}",
             "Код: CRS234"
         }));
-        Assert.That(LibraryItemFormatting.FormatCrosswordSubtitle(Updated, Now), Is.EqualTo("10 окт"));
+        Assert.That(LibraryItemFormatting.FormatCrosswordSubtitle(Updated, Now), Is.EqualTo("обнов. 10 окт"));
     }
 
     [TestCase(1, "1 попытка")]
