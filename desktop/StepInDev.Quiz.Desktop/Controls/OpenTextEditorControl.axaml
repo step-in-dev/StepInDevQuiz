@@ -33,7 +33,6 @@
                     </StackPanel>
                 </ToolTip.Tip>
                 <TextBlock Text="Проверка:"
-                           Opacity="0.75"
                            VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding OpenText.ModeOptions}"
                           SelectedItem="{Binding OpenText.SelectedModeOption}"
@@ -121,8 +120,7 @@
               ColumnSpacing="8"
               IsVisible="{Binding OpenText.ShowNumeric}">
             <TextBlock Text="Точность ±"
-                       VerticalAlignment="Center"
-                       Opacity="0.75" />
+                       VerticalAlignment="Center" />
             <TextBox Grid.Column="1"
                      Text="{Binding OpenText.NumericToleranceText}"
                      Width="72"
@@ -133,7 +131,6 @@
             <TextBlock Grid.Column="2"
                        Text="{Binding OpenText.ToleranceHintText}"
                        VerticalAlignment="Center"
-                       Opacity="0.65"
                        TextWrapping="Wrap" />
         </Grid>
         <CheckBox Content="Без учёта пробелов"
