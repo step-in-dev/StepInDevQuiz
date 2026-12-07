@@ -28,7 +28,7 @@ public sealed class LibraryTreeSortMenuTests
         await host.Workspace.LoadAsync();
         var window = Show(new QuizWorkspaceView { DataContext = host.Workspace });
 
-        ClickSortItem(window, "Сначала новые");
+        ClickSortItem(window, "Недавно изменённые");
         Assert.That(Titles(host.Workspace), Is.EqualTo(["Б тест", "А тест", "В тест"]));
 
         ClickSortItem(window, "Недавно проведённые");
@@ -48,7 +48,7 @@ public sealed class LibraryTreeSortMenuTests
 
         OpenSortMenu(window);
 
-        Assert.That(MenuItem(window, "Сначала новые").IsVisible, Is.True);
+        Assert.That(MenuItem(window, "Недавно изменённые").IsVisible, Is.True);
         Assert.That(MenuItem(window, "Недавно проведённые").IsVisible, Is.False);
     }
 

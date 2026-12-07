@@ -70,7 +70,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public string SortButtonTooltip => SortOrder switch
     {
-        LibrarySortOrder.UpdatedNewest => "Сортировка: сначала новые",
+        LibrarySortOrder.UpdatedNewest => "Сортировка: недавно изменённые",
         LibrarySortOrder.LastAttemptNewest => "Сортировка: недавно проведённые",
         _ => "Сортировка: по названию"
     };

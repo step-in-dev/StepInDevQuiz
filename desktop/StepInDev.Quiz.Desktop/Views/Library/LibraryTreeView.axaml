@@ -76,7 +76,7 @@
                                           ToggleType="Radio"
                                           GroupName="LibrarySort"
                                           IsChecked="{Binding IsSortByTitle, Mode=OneWay}" />
-                                <MenuItem Header="Сначала новые"
+                                <MenuItem Header="Недавно изменённые"
                                           Command="{Binding SetSortOrderCommand}"
                                           CommandParameter="{x:Static quizzes:LibrarySortOrder.UpdatedNewest}"
                                           ToggleType="Radio"
