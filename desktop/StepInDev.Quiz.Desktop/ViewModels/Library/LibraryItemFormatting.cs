@@ -78,7 +78,7 @@ public static class LibraryItemFormatting
         text.Append('\n').Append("Изменён: ").Append(FormatFullDateTime(updatedAt));
         if (createdAt is DateTimeOffset created)
         {
-            text.Append(Separator).Append("Создан: ").Append(FormatFullDateTime(created));
+            text.Append('\n').Append("Создан: ").Append(FormatFullDateTime(created));
         }
     }
 }

@@ -58,7 +58,8 @@ public sealed class LibraryItemFormattingTests
         {
             "Циклы — вариант 2",
             $"Проведён: {Full(Taken)}",
-            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}"
+            $"Изменён: {Full(Updated)}",
+            $"Создан: {Full(Created)}"
         }));
     }
 
@@ -82,7 +83,8 @@ public sealed class LibraryItemFormattingTests
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
             "Животные",
-            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}"
+            $"Изменён: {Full(Updated)}",
+            $"Создан: {Full(Created)}"
         }));
         Assert.That(LibraryItemFormatting.FormatCrosswordSubtitle(Updated, Now), Is.EqualTo("измен. 10 окт"));
     }
