@@ -29,7 +29,7 @@ public static class LibraryItemFormatting
     {
         var date = lastAttemptAt is DateTimeOffset lastAt
             ? "пров. " + FormatShortDate(lastAt, now)
-            : "обнов. " + FormatShortDate(updatedAt, now);
+            : "измен. " + FormatShortDate(updatedAt, now);
         var questions = RussianCopy.QuestionsShort(questionCount);
         if (mode == QuizMode.Practice)
         {
@@ -58,7 +58,7 @@ public static class LibraryItemFormatting
     }
 
     public static string FormatCrosswordSubtitle(DateTimeOffset updatedAt, DateTimeOffset now) =>
-        "обнов. " + FormatShortDate(updatedAt, now);
+        "измен. " + FormatShortDate(updatedAt, now);
 
     public static string FormatCrosswordToolTip(
         string displayTitle,
