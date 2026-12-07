@@ -12,8 +12,6 @@ public sealed record QuizLibraryEntry(
     DateTimeOffset? CreatedAt = null,
     string Code = "",
     QuizMode Mode = QuizMode.Control,
-    int QuestionCount = 0,
-    int AttemptCount = 0,
     DateTimeOffset? LastAttemptAt = null);
 
 public sealed record QuizFolderSummary(Guid Id, string Name, DateTimeOffset UpdatedAt);

@@ -24,7 +24,7 @@ public sealed class LibraryTreeSortMenuTests
         var older = QuizContentFixtures.EmptyQuiz("А тест") with { UpdatedAt = Day.AddDays(-5) };
         host.QuizService.Seed(older, null);
         host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("В тест") with { UpdatedAt = Day.AddDays(-9) }, null);
-        host.QuizService.SeedAttemptStats(older.Id, 2, Day.AddDays(1));
+        host.QuizService.SeedLastAttemptAt(older.Id, Day.AddDays(1));
         await host.Workspace.LoadAsync();
         var window = Show(new QuizWorkspaceView { DataContext = host.Workspace });
 

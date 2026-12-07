@@ -128,8 +128,8 @@ public sealed class LibrarySearchAndSortTests
     public async Task SetSortOrder_LastAttemptNewest_PutsTakenFirstThenNewestUpdated()
     {
         using var host = CreateHost();
-        host.QuizService.SeedAttemptStats(Id(host, "Урок 1"), 4, Day.AddDays(20));
-        host.QuizService.SeedAttemptStats(Id(host, "Урок 2"), 1, Day.AddDays(30));
+        host.QuizService.SeedLastAttemptAt(Id(host, "Урок 1"), Day.AddDays(20));
+        host.QuizService.SeedLastAttemptAt(Id(host, "Урок 2"), Day.AddDays(30));
         await host.Workspace.LoadAsync();
 
         host.Workspace.SortOrder = LibrarySortOrder.LastAttemptNewest;
@@ -151,7 +151,7 @@ public sealed class LibrarySearchAndSortTests
     }
 
     [Test]
-    public async Task OpenedQuiz_EditorChangesAndAttemptStats_SyncToTreeNode()
+    public async Task OpenedQuiz_EditorChangesAndLastAttempt_SyncToTreeNode()
     {
         using var host = CreateHost();
         await host.Workspace.LoadAsync();
@@ -159,17 +159,13 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(node.Id, Is.EqualTo(host.Editor.Id));
 
         host.Editor.Mode = QuizMode.Practice;
-        host.Editor.AddQuestionCommand.Execute(null);
 
         Assert.That(node.IsPracticeMode, Is.True);
-        Assert.That(node.QuestionCount, Is.EqualTo(1));
-        Assert.That(node.SubtitleText, Does.EndWith(" · Практика"));
         Assert.That(node.ToolTipText, Does.Contain("Изменён: "));
 
-        host.Workspace.SyncQuizAttemptStats(node.Id, 3, Day.AddDays(40));
+        host.Workspace.SyncQuizLastAttemptAt(node.Id, Day.AddDays(40));
 
-        Assert.That(node.AttemptCount, Is.EqualTo(3));
-        Assert.That(node.SubtitleText, Does.Contain("пров. "));
+        Assert.That(node.LastAttemptAt, Is.EqualTo(Day.AddDays(40)));
         Assert.That(node.ToolTipText, Does.Contain("Проведён: "));
     }
 
@@ -203,7 +199,7 @@ public sealed class LibrarySearchAndSortTests
         host.Workspace.SelectedNode = folder;
         host.Workspace.SetSelectedNodes([folder]);
 
-        host.Workspace.SyncQuizAttemptStats(host.Editor.Id, 1, Day.AddDays(50));
+        host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Day.AddDays(50));
 
         Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(folder));
@@ -239,7 +235,6 @@ public sealed class LibrarySearchAndSortTests
 
         var node = (QuizNodeViewModel)RootItem(host.Workspace, "Открытый тест");
         Assert.That(node.IsPracticeMode, Is.True);
-        Assert.That(node.SubtitleText, Does.EndWith(" · Практика"));
     }
 
     [Test]

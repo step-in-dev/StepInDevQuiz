@@ -165,7 +165,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             DateTimeOffset? lastAt = summaries.Count > 0
                 ? summaries.Max(summary => summary.SubmittedAt ?? summary.OpenedAt)
                 : null;
-            _shell.QuizWorkspace.SyncQuizAttemptStats(activeQuizId, summaries.Count, lastAt);
+            _shell.QuizWorkspace.SyncQuizLastAttemptAt(activeQuizId, lastAt);
         }
         catch (OperationCanceledException)
         {

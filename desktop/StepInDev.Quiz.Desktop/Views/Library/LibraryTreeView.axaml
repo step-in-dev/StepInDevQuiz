@@ -205,11 +205,9 @@
                         </TreeDataTemplate>
                         <DataTemplate DataType="vm:LibraryItemNodeViewModel">
                             <Grid ColumnDefinitions="Auto,*,Auto"
-                                  RowDefinitions="Auto,Auto"
                                   Background="Transparent"
                                   ToolTip.Tip="{Binding ToolTipText}">
                                 <Panel Grid.Column="0"
-                                       Grid.RowSpan="2"
                                        Margin="0,0,8,0"
                                        VerticalAlignment="Center">
                                     <PathIcon Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
@@ -235,12 +233,6 @@
                                         IsVisible="{Binding HasVariantBadge}">
                                     <TextBlock Text="{Binding VariantBadgeText}" />
                                 </Border>
-                                <TextBlock Grid.Row="1"
-                                           Grid.Column="1"
-                                           Grid.ColumnSpan="2"
-                                           Classes="tree-item-subtitle"
-                                           Text="{Binding SubtitleText}"
-                                           IsVisible="{Binding HasSubtitle}" />
                             </Grid>
                         </DataTemplate>
                     </TreeView.DataTemplates>

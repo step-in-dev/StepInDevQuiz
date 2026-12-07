@@ -36,12 +36,6 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
     public partial string TreeTitle { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSubtitle))]
-    public partial string SubtitleText { get; set; } = string.Empty;
-
-    public bool HasSubtitle => !string.IsNullOrEmpty(SubtitleText);
-
-    [ObservableProperty]
     public partial string ToolTipText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -58,13 +52,13 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
         DisplayTitle = FormatDisplayTitle(title);
         TreeTitle = DisplayTitle;
         VariantBadgeText = string.Empty;
-        RefreshMetadataText();
+        RefreshToolTip();
     }
 
     public void MarkUpdated(DateTimeOffset updatedAt)
     {
         UpdatedAt = updatedAt;
-        RefreshMetadataText();
+        RefreshToolTip();
     }
 
     public void ApplyVariantDisplay(string treeTitle, string variantBadgeText)
@@ -75,5 +69,5 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
 
     protected abstract string FormatDisplayTitle(string title);
 
-    protected abstract void RefreshMetadataText();
+    protected abstract void RefreshToolTip();
 }

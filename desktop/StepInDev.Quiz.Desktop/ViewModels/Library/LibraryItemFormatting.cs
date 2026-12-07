@@ -1,45 +1,12 @@
 using System.Globalization;
 using System.Text;
-using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public static class LibraryItemFormatting
 {
-    private const string Separator = " · ";
-
-    public static string FormatShortDate(DateTimeOffset value, DateTimeOffset now)
-    {
-        var local = value.ToLocalTime();
-        var format = local.Year == now.ToLocalTime().Year ? "d MMM" : "d MMM yyyy";
-        return local.ToString(format, CultureInfo.CurrentCulture).Replace(".", string.Empty, StringComparison.Ordinal);
-    }
-
     public static string FormatFullDateTime(DateTimeOffset value) =>
         value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
-
-    public static string FormatQuizSubtitle(
-        QuizMode mode,
-        DateTimeOffset updatedAt,
-        DateTimeOffset? lastAttemptAt,
-        int questionCount,
-        int attemptCount,
-        DateTimeOffset now)
-    {
-        var date = lastAttemptAt is DateTimeOffset lastAt
-            ? "пров. " + FormatShortDate(lastAt, now)
-            : "измен. " + FormatShortDate(updatedAt, now);
-        var questions = RussianCopy.QuestionsShort(questionCount);
-        if (mode == QuizMode.Practice)
-        {
-            return $"{date}{Separator}{questions}{Separator}Практика";
-        }
-
-        return attemptCount > 0
-            ? $"{date}{Separator}{questions}{Separator}{RussianCopy.Attempts(attemptCount)}"
-            : $"{date}{Separator}{questions}";
-    }
 
     public static string FormatQuizToolTip(
         string displayTitle,
@@ -56,9 +23,6 @@ public static class LibraryItemFormatting
         AppendDates(text, createdAt, updatedAt);
         return text.ToString();
     }
-
-    public static string FormatCrosswordSubtitle(DateTimeOffset updatedAt, DateTimeOffset now) =>
-        "измен. " + FormatShortDate(updatedAt, now);
 
     public static string FormatCrosswordToolTip(
         string displayTitle,

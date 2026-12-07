@@ -38,7 +38,7 @@ public sealed class LibraryTreeSelectionTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(host.Workspace.SelectedNodes, Has.Count.EqualTo(2));
 
-        host.Workspace.SyncQuizAttemptStats(host.Editor.Id, 1, Day.AddDays(50));
+        host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Day.AddDays(50));
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(host.Workspace.TreeRoots[0], Is.SameAs(opened));
@@ -110,7 +110,7 @@ public sealed class LibraryTreeSelectionTests
                 host.Workspace.SearchText = "урок";
                 break;
             case "move-other":
-                host.Workspace.SyncQuizAttemptStats(other.Id, 1, Day.AddDays(50));
+                host.Workspace.SyncQuizLastAttemptAt(other.Id, Day.AddDays(50));
                 break;
             default:
                 await host.Workspace.LoadAsync();

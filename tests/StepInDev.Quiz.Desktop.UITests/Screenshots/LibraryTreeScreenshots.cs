@@ -12,7 +12,7 @@ using StepInDev.Quiz.Domain.Quizzes;
 namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 
 /// <summary>
-/// Visual evidence for the library tree: variant pills, two-line rows, search and sort.
+/// Visual evidence for the library tree: variant pills, practice icon, search and sort.
 /// </summary>
 [TestFixture]
 [SetCulture("ru-RU")]
@@ -21,7 +21,7 @@ public sealed class LibraryTreeScreenshots
     private static readonly Guid GeometryId = Guid.Parse("6f1c2b4e-1d7a-4c55-9a51-2d7f0c1e9b31");
 
     [AvaloniaTest]
-    public async Task QuizLibrary_VariantsModesAndSubtitles()
+    public async Task QuizLibrary_VariantsAndModes()
     {
         using var host = CreateQuizHost();
         await host.Workspace.LoadAsync();
@@ -103,8 +103,8 @@ public sealed class LibraryTreeScreenshots
         Seed(host, "Урок 2. Повторение перед контрольной работой", now.AddDays(-400), mode: QuizMode.Practice);
         Seed(host, "Треугольники", now.AddDays(-5), GeometryId);
         Seed(host, "Окружности", now.AddDays(-7), GeometryId, QuizMode.Practice);
-        host.QuizService.SeedAttemptStats(lesson1, 28, now.AddDays(-1));
-        host.QuizService.SeedAttemptStats(lesson10, 3, now.AddDays(-2));
+        host.QuizService.SeedLastAttemptAt(lesson1, now.AddDays(-1));
+        host.QuizService.SeedLastAttemptAt(lesson10, now.AddDays(-2));
         return host;
     }
 

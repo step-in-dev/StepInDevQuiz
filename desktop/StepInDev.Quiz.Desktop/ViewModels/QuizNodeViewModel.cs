@@ -12,17 +12,11 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
         CreatedAt = entry.CreatedAt;
         SearchCode = entry.Code;
         Mode = entry.Mode;
-        QuestionCount = entry.QuestionCount;
-        AttemptCount = entry.AttemptCount;
         LastAttemptAt = entry.LastAttemptAt;
-        RefreshMetadataText();
+        RefreshToolTip();
     }
 
     public QuizMode Mode { get; private set; }
-
-    public int QuestionCount { get; private set; }
-
-    public int AttemptCount { get; private set; }
 
     public DateTimeOffset? LastAttemptAt { get; private set; }
 
@@ -30,45 +24,39 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
 
     public override bool IsPracticeMode => Mode == QuizMode.Practice;
 
-    public void UpdateFromEditor(QuizMode mode, int questionCount, string code)
+    public void UpdateFromEditor(QuizMode mode, string code)
     {
-        if (Mode == mode && QuestionCount == questionCount && SearchCode == code)
+        if (Mode == mode && SearchCode == code)
         {
             return;
         }
 
         var modeChanged = Mode != mode;
         Mode = mode;
-        QuestionCount = questionCount;
         SearchCode = code;
         if (modeChanged)
         {
             OnPropertyChanged(nameof(IsPracticeMode));
         }
-
-        RefreshMetadataText();
     }
 
-    /// <returns><see langword="true"/> when the stats changed.</returns>
-    public bool UpdateAttemptStats(int attemptCount, DateTimeOffset? lastAttemptAt)
+    /// <returns><see langword="true"/> when the last-attempt timestamp changed.</returns>
+    public bool UpdateLastAttemptAt(DateTimeOffset? lastAttemptAt)
     {
-        if (AttemptCount == attemptCount && LastAttemptAt == lastAttemptAt)
+        if (LastAttemptAt == lastAttemptAt)
         {
             return false;
         }
 
-        AttemptCount = attemptCount;
         LastAttemptAt = lastAttemptAt;
-        RefreshMetadataText();
+        RefreshToolTip();
         return true;
     }
 
     protected override string FormatDisplayTitle(string title) => FormatTitle(title);
 
-    protected override void RefreshMetadataText()
+    protected override void RefreshToolTip()
     {
-        SubtitleText = LibraryItemFormatting.FormatQuizSubtitle(
-            Mode, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount, DateTimeOffset.Now);
         ToolTipText = LibraryItemFormatting.FormatQuizToolTip(
             DisplayTitle, CreatedAt, UpdatedAt, LastAttemptAt);
     }

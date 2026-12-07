@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -101,7 +100,6 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             {
                 _selectedEditor.TitleChanged -= OnEditorTitleChanged;
                 _selectedEditor.PropertyChanged -= OnEditorPropertyChanged;
-                _selectedEditor.Questions.CollectionChanged -= OnEditorQuestionsChanged;
                 _selectedEditor.Detach();
             }
 
@@ -112,7 +110,6 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             {
                 _selectedEditor.TitleChanged += OnEditorTitleChanged;
                 _selectedEditor.PropertyChanged += OnEditorPropertyChanged;
-                _selectedEditor.Questions.CollectionChanged += OnEditorQuestionsChanged;
                 _selectedEditor.NotifyPasteAvailabilityChanged();
                 SyncSelectedNodeMetadata();
             }
@@ -196,11 +193,11 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override void OnItemTitleUpdated(LibraryItemNodeViewModel node) =>
         QuizVariantBadgeResolver.Apply(AllItems.Contains(node) ? AllItems : [node]);
 
-    /// <summary>Keeps the tree row's attempt count/date live while the results panel polls.</summary>
-    internal void SyncQuizAttemptStats(Guid quizId, int attemptCount, DateTimeOffset? lastAttemptAt)
+    /// <summary>Keeps the tree row's last-attempt date live while the results panel polls.</summary>
+    internal void SyncQuizLastAttemptAt(Guid quizId, DateTimeOffset? lastAttemptAt)
     {
         if (FindItemNode(quizId) is not QuizNodeViewModel node
-            || !node.UpdateAttemptStats(attemptCount, lastAttemptAt))
+            || !node.UpdateLastAttemptAt(lastAttemptAt))
         {
             return;
         }
@@ -259,14 +256,11 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    private void OnEditorQuestionsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
-        SyncSelectedNodeMetadata();
-
     private void SyncSelectedNodeMetadata()
     {
         if (SelectedEditor is { } editor && FindItemNode(editor.Id) is QuizNodeViewModel node)
         {
-            node.UpdateFromEditor(editor.Mode, editor.Questions.Count, editor.Code);
+            node.UpdateFromEditor(editor.Mode, editor.Code);
         }
     }
 

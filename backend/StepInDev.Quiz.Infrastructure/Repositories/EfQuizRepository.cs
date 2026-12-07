@@ -83,8 +83,6 @@ public sealed class EfQuizRepository : IQuizRepository
                 quiz.CreatedAt,
                 quiz.Code,
                 quiz.Mode,
-                quiz.Questions.Count,
-                0,
                 null))
             .ToListAsync(cancellationToken);
 
@@ -94,24 +92,18 @@ public sealed class EfQuizRepository : IQuizRepository
             .Select(attempt => new AttemptActivityRow(attempt.QuizId, attempt.SubmittedAt ?? attempt.OpenedAt))
             .ToListAsync(cancellationToken);
 
-        var attemptStats = new Dictionary<Guid, (int Count, DateTimeOffset LastAt)>();
+        var lastAttemptByQuiz = new Dictionary<Guid, DateTimeOffset>();
         foreach (var attempt in attempts)
         {
-            var activityAt = attempt.ActivityAt;
-            if (attemptStats.TryGetValue(attempt.QuizId, out var existing))
+            if (!lastAttemptByQuiz.TryGetValue(attempt.QuizId, out var existing) || attempt.ActivityAt > existing)
             {
-                var lastAt = activityAt > existing.LastAt ? activityAt : existing.LastAt;
-                attemptStats[attempt.QuizId] = (existing.Count + 1, lastAt);
-            }
-            else
-            {
-                attemptStats[attempt.QuizId] = (1, activityAt);
+                lastAttemptByQuiz[attempt.QuizId] = attempt.ActivityAt;
             }
         }
 
         return quizzes
-            .Select(quiz => attemptStats.TryGetValue(quiz.Id, out var stats)
-                ? quiz with { AttemptCount = stats.Count, LastAttemptAt = stats.LastAt }
+            .Select(quiz => lastAttemptByQuiz.TryGetValue(quiz.Id, out var lastAt)
+                ? quiz with { LastAttemptAt = lastAt }
                 : quiz)
             .OrderByDescending(quiz => quiz.UpdatedAt)
             .ToList();

@@ -11,16 +11,15 @@ public sealed partial class CrosswordNodeViewModel : LibraryItemNodeViewModel
         UpdatedAt = entry.UpdatedAt;
         CreatedAt = entry.CreatedAt;
         SearchCode = entry.Code;
-        RefreshMetadataText();
+        RefreshToolTip();
     }
 
     public void UpdateCode(string code) => SearchCode = code;
 
     protected override string FormatDisplayTitle(string title) => CrosswordText.DisplayTitle(title);
 
-    protected override void RefreshMetadataText()
+    protected override void RefreshToolTip()
     {
-        SubtitleText = LibraryItemFormatting.FormatCrosswordSubtitle(UpdatedAt, DateTimeOffset.Now);
         ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(DisplayTitle, CreatedAt, UpdatedAt);
     }
 }

@@ -16,7 +16,7 @@ public sealed class EfLibraryListingTests
     private static readonly DateTimeOffset Start = new(2026, 10, 10, 9, 0, 0, TimeSpan.Zero);
 
     [Test]
-    public async Task QuizListLibrary_ReturnsMetadataAndAttemptStatsOnSqlite()
+    public async Task QuizListLibrary_ReturnsMetadataAndLastAttemptOnSqlite()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -49,14 +49,10 @@ public sealed class EfLibraryListingTests
         Assert.That(takenEntry.CreatedAt, Is.EqualTo(Start));
         Assert.That(takenEntry.UpdatedAt, Is.EqualTo(Start.AddHours(1)));
         Assert.That(takenEntry.Mode, Is.EqualTo(QuizMode.Control));
-        Assert.That(takenEntry.QuestionCount, Is.EqualTo(2));
-        Assert.That(takenEntry.AttemptCount, Is.EqualTo(2));
         Assert.That(takenEntry.LastAttemptAt, Is.EqualTo(Start.AddDays(3)), "SubmittedAt wins over a later OpenedAt.");
 
         var practiceEntry = library.Single(entry => entry.Id == practice.Id);
         Assert.That(practiceEntry.Mode, Is.EqualTo(QuizMode.Practice));
-        Assert.That(practiceEntry.QuestionCount, Is.Zero);
-        Assert.That(practiceEntry.AttemptCount, Is.Zero);
         Assert.That(practiceEntry.LastAttemptAt, Is.Null);
     }
 
