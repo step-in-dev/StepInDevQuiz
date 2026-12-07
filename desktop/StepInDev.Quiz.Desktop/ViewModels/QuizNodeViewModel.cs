@@ -70,7 +70,7 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
         SubtitleText = LibraryItemFormatting.FormatQuizSubtitle(
             Mode, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount, DateTimeOffset.Now);
         ToolTipText = LibraryItemFormatting.FormatQuizToolTip(
-            DisplayTitle, Mode, CreatedAt, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount, SearchCode);
+            DisplayTitle, Mode, CreatedAt, UpdatedAt, LastAttemptAt, QuestionCount, AttemptCount);
     }
 
     public static string FormatTitle(string title) =>

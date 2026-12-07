@@ -14,22 +14,13 @@ public sealed partial class CrosswordNodeViewModel : LibraryItemNodeViewModel
         RefreshMetadataText();
     }
 
-    public void UpdateCode(string code)
-    {
-        if (SearchCode == code)
-        {
-            return;
-        }
-
-        SearchCode = code;
-        RefreshMetadataText();
-    }
+    public void UpdateCode(string code) => SearchCode = code;
 
     protected override string FormatDisplayTitle(string title) => CrosswordText.DisplayTitle(title);
 
     protected override void RefreshMetadataText()
     {
         SubtitleText = LibraryItemFormatting.FormatCrosswordSubtitle(UpdatedAt, DateTimeOffset.Now);
-        ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(DisplayTitle, CreatedAt, UpdatedAt, SearchCode);
+        ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(DisplayTitle, CreatedAt, UpdatedAt);
     }
 }

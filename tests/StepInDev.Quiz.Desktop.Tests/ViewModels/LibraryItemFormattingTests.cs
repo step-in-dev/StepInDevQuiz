@@ -49,18 +49,17 @@ public sealed class LibraryItemFormattingTests
     }
 
     [Test]
-    public void FormatQuizToolTip_Control_ListsTitleModeDatesAndCode()
+    public void FormatQuizToolTip_Control_ListsTitleModeAndDates()
     {
         var tip = LibraryItemFormatting.FormatQuizToolTip(
-            "Циклы — вариант 2", QuizMode.Control, Created, Updated, Taken, 10, 1, "K7M2P4");
+            "Циклы — вариант 2", QuizMode.Control, Created, Updated, Taken, 10, 1);
 
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
             "Циклы — вариант 2",
             "Режим: Контроль · 10 вопросов · 1 попытка",
             $"Проведён: {Full(Taken)}",
-            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}",
-            "Код: K7M2P4"
+            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}"
         }));
     }
 
@@ -68,7 +67,7 @@ public sealed class LibraryItemFormattingTests
     public void FormatQuizToolTip_PracticeWithoutAttempts_OmitsAttemptsAndTakenLine()
     {
         var tip = LibraryItemFormatting.FormatQuizToolTip(
-            "Дроби", QuizMode.Practice, null, Updated, null, 2, 0, string.Empty);
+            "Дроби", QuizMode.Practice, null, Updated, null, 2, 0);
 
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
@@ -79,15 +78,14 @@ public sealed class LibraryItemFormattingTests
     }
 
     [Test]
-    public void FormatCrosswordToolTip_ListsTitleDatesAndCode()
+    public void FormatCrosswordToolTip_ListsTitleAndDates()
     {
-        var tip = LibraryItemFormatting.FormatCrosswordToolTip("Животные", Created, Updated, "CRS234");
+        var tip = LibraryItemFormatting.FormatCrosswordToolTip("Животные", Created, Updated);
 
         Assert.That(tip.Split('\n'), Is.EqualTo(new[]
         {
             "Животные",
-            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}",
-            "Код: CRS234"
+            $"Изменён: {Full(Updated)} · Создан: {Full(Created)}"
         }));
         Assert.That(LibraryItemFormatting.FormatCrosswordSubtitle(Updated, Now), Is.EqualTo("обнов. 10 окт"));
     }

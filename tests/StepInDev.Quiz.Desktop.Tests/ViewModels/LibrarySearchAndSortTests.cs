@@ -189,7 +189,7 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(preferences.QuizSortOrder, Is.EqualTo(LibrarySortOrder.Title));
         Assert.That(workspace.SupportsLastAttemptSort, Is.False);
         Assert.That(RootTitles(workspace), Is.EqualTo(["Животные"]));
-        Assert.That(((CrosswordNodeViewModel)workspace.TreeRoots[0]).ToolTipText, Does.Contain("Код: ANML42"));
+        Assert.That(((CrosswordNodeViewModel)workspace.TreeRoots[0]).SearchCode, Is.EqualTo("ANML42"));
     }
 
     [Test]
@@ -264,7 +264,7 @@ public sealed class LibrarySearchAndSortTests
         host.Editor.Code = "NEWQ2B";
 
         Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
-        Assert.That(((QuizNodeViewModel)host.Workspace.SelectedNode!).ToolTipText, Does.Contain("Код: NEWQ2B"));
+        Assert.That(((QuizNodeViewModel)host.Workspace.SelectedNode!).SearchCode, Is.EqualTo("NEWQ2B"));
     }
 
     [Test]
@@ -295,7 +295,7 @@ public sealed class LibrarySearchAndSortTests
 
         details.Code = "NEWC2B";
         var node = (CrosswordNodeViewModel)workspace.TreeRoots[0];
-        Assert.That(node.ToolTipText, Does.Contain("Код: NEWC2B"));
+        Assert.That(node.SearchCode, Is.EqualTo("NEWC2B"));
         Assert.That(node.UpdatedAt, Is.GreaterThan(Day.AddDays(2)));
     }
 

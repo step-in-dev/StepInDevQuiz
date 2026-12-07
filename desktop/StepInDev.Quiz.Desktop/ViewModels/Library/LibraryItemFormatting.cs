@@ -48,8 +48,7 @@ public static class LibraryItemFormatting
         DateTimeOffset updatedAt,
         DateTimeOffset? lastAttemptAt,
         int questionCount,
-        int attemptCount,
-        string code)
+        int attemptCount)
     {
         var text = new StringBuilder(displayTitle);
         var modeLabel = mode == QuizMode.Practice ? "Практика" : "Контроль";
@@ -65,7 +64,7 @@ public static class LibraryItemFormatting
             text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt));
         }
 
-        AppendDatesAndCode(text, createdAt, updatedAt, code);
+        AppendDates(text, createdAt, updatedAt);
         return text.ToString();
     }
 
@@ -75,29 +74,22 @@ public static class LibraryItemFormatting
     public static string FormatCrosswordToolTip(
         string displayTitle,
         DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt,
-        string code)
+        DateTimeOffset updatedAt)
     {
         var text = new StringBuilder(displayTitle);
-        AppendDatesAndCode(text, createdAt, updatedAt, code);
+        AppendDates(text, createdAt, updatedAt);
         return text.ToString();
     }
 
-    private static void AppendDatesAndCode(
+    private static void AppendDates(
         StringBuilder text,
         DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt,
-        string code)
+        DateTimeOffset updatedAt)
     {
         text.Append('\n').Append("Изменён: ").Append(FormatFullDateTime(updatedAt));
         if (createdAt is DateTimeOffset created)
         {
             text.Append(Separator).Append("Создан: ").Append(FormatFullDateTime(created));
-        }
-
-        if (!string.IsNullOrWhiteSpace(code))
-        {
-            text.Append('\n').Append("Код: ").Append(code);
         }
     }
 }

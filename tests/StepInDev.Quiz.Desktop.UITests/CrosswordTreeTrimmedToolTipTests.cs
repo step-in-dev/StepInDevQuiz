@@ -45,7 +45,7 @@ public sealed class CrosswordTreeTrimmedToolTipTests
         Assert.That(ToolTip.GetTip(longFolderLabel), Is.EqualTo(LongFolderName));
         Assert.That(RowTip(shortLabel), Does.StartWith(ShortTitle + "\nИзменён: "));
         Assert.That(RowTip(longCrosswordLabel), Does.StartWith(LongCrosswordTitle + "\nИзменён: "));
-        Assert.That(RowTip(longCrosswordLabel), Does.Contain("\nКод: CRS234"));
+        Assert.That(RowTip(longCrosswordLabel), Does.Not.Contain("Код:"));
         Assert.That(RowTip(longNestedLabel), Does.StartWith(LongNestedCrosswordTitle + "\n"));
     }
 
