@@ -451,6 +451,58 @@ describe('stepindev-player question progress', () => {
     }
   });
 
+  it('includes currentQuestion on submit even when pending progress is cancelled', async () => {
+    seedOrder(sample);
+    const player = document.createElement(PLAYER_TAG);
+    player.setAttribute('src', '/api/quizzes/sample');
+    player.setAttribute('attempt-id', attemptId);
+
+    const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+        if (url.endsWith('/progress')) {
+          return new Response(null, { status: 204 });
+        }
+
+        return new Response(
+          JSON.stringify({
+            correct: 0,
+            total: 2,
+            questions: sample.questions.map((question) => ({
+              questionId: question.id,
+              isCorrect: false,
+            })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify(sample), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    try {
+      document.body.append(player);
+      await waitFor(() => player.shadowRoot?.querySelector('form') instanceof HTMLFormElement);
+
+      const next = player.shadowRoot?.querySelector('button.next') as HTMLButtonElement;
+      next.click();
+      // Confirm dialog opens before the progress debounce fires; stop() cancels that pending post.
+      await confirmAndSubmit(player);
+      await waitFor(() => posts.some((post) => post.url.endsWith('/submit')));
+
+      const submitPost = posts.find((post) => post.url.endsWith('/submit'));
+      expect(submitPost?.body.currentQuestion).toBe(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('uses presented order for currentQuestion when shuffled', async () => {
     const firstPresented = sample.questions[1]!;
     const reversed = {

@@ -154,8 +154,13 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                     .SetProperty(attempt => attempt.FocusLossCount, focusLossCount)
                     .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt)
                     .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress)
-                    .SetProperty(attempt => attempt.CurrentQuestion, currentQuestion)
-                    .SetProperty(attempt => attempt.QuestionCount, questionCount),
+                    // null = preserve existing (matches QuizAttempt.SaveProgress omit semantics)
+                    .SetProperty(
+                        attempt => attempt.CurrentQuestion,
+                        attempt => currentQuestion ?? attempt.CurrentQuestion)
+                    .SetProperty(
+                        attempt => attempt.QuestionCount,
+                        attempt => questionCount ?? attempt.QuestionCount),
                 cancellationToken);
 
         var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);

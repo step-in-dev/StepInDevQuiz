@@ -38,7 +38,7 @@ export interface RenderPlayerOptions {
   attemptId?: string | null;
   alreadySubmitted?: boolean;
   onSubmitted?: (() => void) | null;
-  onBeforeSubmit?: (() => void) | null;
+  onBeforeSubmit?: (() => number | null | undefined) | null;
   onFocusLoss?: ((count: number) => void) | null;
   fullName?: string | null;
   startedAt?: number | null;
@@ -387,7 +387,7 @@ export function renderPlayer(
     }
 
     persist();
-    onBeforeSubmit?.();
+    const submitQuestion = onBeforeSubmit?.();
     void handleSubmit(
       form,
       document,
@@ -416,6 +416,7 @@ export function renderPlayer(
         updateForwardOnlyNote();
         onSubmitted?.();
       },
+      typeof submitQuestion === 'number' ? submitQuestion : null,
     );
   };
 
@@ -716,8 +717,7 @@ function createFieldset(
     img.src = question.image.src;
     img.width = question.image.width;
     img.height = question.image.height;
-    img.alt = '';
-    img.decoding = 'async';
+    Object.assign(img, { alt: '', decoding: 'async' });
     fieldset.append(img);
   }
 

@@ -395,6 +395,9 @@ public sealed class QuizAttemptProgressTests
         var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
         Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
         Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+
+        var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Not.Contain("currentQuestion"));
     }
 
     [Test]

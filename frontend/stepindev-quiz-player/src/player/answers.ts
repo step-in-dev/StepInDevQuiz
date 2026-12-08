@@ -109,6 +109,7 @@ export async function handleSubmit(
   focusLossCount: number,
   onGrade: () => void,
   onAlreadySubmitted: () => void,
+  currentQuestion?: number | null,
 ): Promise<void> {
   if (!submitUrl) {
     const answered = Object.keys(answers).length;
@@ -133,7 +134,9 @@ export async function handleSubmit(
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(toSubmission(document, answers, attemptId, fullName, focusLossCount)),
+      body: JSON.stringify(
+        toSubmission(document, answers, attemptId, fullName, focusLossCount, currentQuestion),
+      ),
     });
 
     if (response.status === 409) {

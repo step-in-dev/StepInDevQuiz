@@ -417,6 +417,51 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(listed[0].QuestionCount, Is.EqualTo(12));
     }
 
+    [Test]
+    public async Task TryUpdateProgressIfOpened_OmittingQuestionProgress_PreservesExisting()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+
+        var attempt = QuizAttempt.Open(
+            quiz.Id,
+            "Ann",
+            time.UtcNow,
+            currentQuestion: 7,
+            questionCount: 12);
+        db.QuizAttempts.Add(attempt);
+        await db.SaveChangesAsync();
+
+        var repository = new EfQuizAttemptRepository(db);
+        var saved = await repository.TryUpdateProgressIfOpened(
+            attempt.Id,
+            correct: 1,
+            total: 12,
+            answersJson: ProgressAnswers,
+            gradeJson: ProgressGrade,
+            quizSnapshotJson: SnapshotJson,
+            focusLossCount: 0,
+            progressUpdatedAt: time.UtcNow.AddMinutes(1));
+
+        Assert.That(saved, Is.True);
+        var loaded = await repository.GetById(attempt.Id);
+        Assert.That(loaded!.CurrentQuestion, Is.EqualTo(7));
+        Assert.That(loaded.QuestionCount, Is.EqualTo(12));
+        Assert.That(loaded.Correct, Is.EqualTo(1));
+    }
+
     private const string ProgressAnswers = """{"answers":[{"text":"Lyon"}]}""";
     private const string ProgressGrade = """{"correct":0,"total":1,"questions":[]}""";
     private const string SubmitAnswers = """{"answers":[{"text":"Paris"}]}""";

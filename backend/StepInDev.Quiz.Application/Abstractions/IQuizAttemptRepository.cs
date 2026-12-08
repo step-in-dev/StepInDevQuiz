@@ -33,6 +33,8 @@ public interface IQuizAttemptRepository
     /// <summary>
     /// Writes live progress only while the row is still <see cref="QuizAttemptStatus.Opened"/>.
     /// Returns <see langword="false"/> when no row matched (submitted, missing, or foreign).
+    /// <paramref name="currentQuestion"/> / <paramref name="questionCount"/> null preserves
+    /// the existing column values (same omit semantics as <c>QuizAttempt.SaveProgress</c>).
     /// </summary>
     Task<bool> TryUpdateProgressIfOpened(
         Guid id,

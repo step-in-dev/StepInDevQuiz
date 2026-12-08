@@ -272,7 +272,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         string? clientIpAddress,
         CancellationToken cancellationToken)
     {
-        var answersJson = JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission);
+        var answersJson = SerializeAnswersJson(submission);
         var gradeJson = JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade);
         var snapshotJson = JsonSerializer.Serialize(
             QuizSnapshotBuilder.FromQuiz(quiz),
@@ -341,7 +341,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         string? clientIpAddress,
         CancellationToken cancellationToken)
     {
-        var answersJson = JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission);
+        var answersJson = SerializeAnswersJson(submission);
         var gradeJson = JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade);
         var snapshotJson = JsonSerializer.Serialize(
             QuizSnapshotBuilder.FromQuiz(quiz),
@@ -389,6 +389,14 @@ public sealed class QuizAttemptService : IQuizAttemptService
             throw new QuizAttemptConflictException();
         }
     }
+
+    /// <summary>
+    /// Persist answers without embedding live pacing (<see cref="QuizSubmission.CurrentQuestion"/>).
+    /// </summary>
+    private static string SerializeAnswersJson(QuizSubmission submission) =>
+        JsonSerializer.Serialize(
+            submission with { CurrentQuestion = null },
+            QuizSnapshotJsonContext.Default.QuizSubmission);
 
     internal static string? NormalizeFullName(string? fullName)
     {
