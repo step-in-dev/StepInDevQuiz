@@ -139,6 +139,70 @@ public sealed class QuizProgressQuestionApiTests
         Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
     }
 
+    [Test]
+    public async Task Submit_PersistsCurrentQuestion()
+    {
+        var seeded = await SeedTwoQuestionQuiz();
+        await SetQuizMode(seeded.Code, QuizMode.Control);
+
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Иван Иванов"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(created, Is.Not.Null);
+
+        var submit = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/submit",
+            new QuizSubmission(
+                [
+                    new SubmittedAnswer(seeded.FirstQuestionId, null, "Paris"),
+                    new SubmittedAnswer(seeded.SecondQuestionId, null, "Seine")
+                ],
+                created!.AttemptId,
+                CurrentQuestion: 2),
+            JsonOptions);
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptService>();
+        var repository = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
+        var quiz = await repository.GetByCode(seeded.Code);
+        var listed = await attempts.ListByQuizId(quiz!.Id);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+
+        var detail = await attempts.GetDetail(created.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Not.Contain("currentQuestion"));
+    }
+
+    [Test]
+    public async Task Submit_RejectsNonPositiveCurrentQuestion()
+    {
+        var seeded = await SeedTwoQuestionQuiz();
+        await SetQuizMode(seeded.Code, QuizMode.Control);
+
+        var create = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/attempts",
+            new CreateAttemptRequest("Иван Иванов"),
+            JsonOptions);
+        var created = await create.Content.ReadFromJsonAsync<CreateAttemptResponse>(JsonOptions);
+        Assert.That(created, Is.Not.Null);
+
+        var submit = await _client.PostAsJsonAsync(
+            $"/api/quizzes/{seeded.Code}/submit",
+            new QuizSubmission(
+                [new SubmittedAnswer(seeded.FirstQuestionId, null, "Paris")],
+                created!.AttemptId,
+                CurrentQuestion: 0),
+            JsonOptions);
+
+        Assert.That(submit.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var body = await submit.Content.ReadAsStringAsync();
+        Assert.That(body, Does.Contain("Номер текущего вопроса должен быть положительным."));
+    }
+
     private async Task SetQuizMode(string code, QuizMode mode)
     {
         await using var scope = _factory.Services.CreateAsyncScope();

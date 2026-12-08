@@ -54,7 +54,7 @@ public sealed class QuizResultsScreenshots
             openedAt.AddMinutes(10),
             SubmittedAt: null,
             Correct: 0,
-            Total: 5,
+            Total: 12,
             FocusLossCount: 2,
             ClientIpAddress: "192.168.1.20",
             CurrentQuestion: 1,

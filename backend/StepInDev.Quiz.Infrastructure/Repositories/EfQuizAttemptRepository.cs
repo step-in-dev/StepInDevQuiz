@@ -142,6 +142,21 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         int? questionCount = null,
         CancellationToken cancellationToken = default)
     {
+        // Match QuizAttempt.SaveProgress: shrinking count alone clamps an oversized current.
+        // Service callers already pass both; this path is for direct repository use.
+        if (currentQuestion is null && questionCount is int nextCount)
+        {
+            var existingCurrent = await _db.QuizAttempts
+                .AsNoTracking()
+                .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
+                .Select(attempt => attempt.CurrentQuestion)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (existingCurrent > nextCount)
+            {
+                currentQuestion = nextCount;
+            }
+        }
+
         var updated = await _db.QuizAttempts
             .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
             .ExecuteUpdateAsync(
@@ -154,13 +169,16 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                     .SetProperty(attempt => attempt.FocusLossCount, focusLossCount)
                     .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt)
                     .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress)
-                    // null = preserve existing (matches QuizAttempt.SaveProgress omit semantics)
-                    .SetProperty(
-                        attempt => attempt.CurrentQuestion,
-                        attempt => currentQuestion ?? attempt.CurrentQuestion)
                     .SetProperty(
                         attempt => attempt.QuestionCount,
-                        attempt => questionCount ?? attempt.QuestionCount),
+                        attempt => questionCount ?? attempt.QuestionCount)
+                    .SetProperty(
+                        attempt => attempt.CurrentQuestion,
+                        attempt => currentQuestion != null
+                            ? Math.Min(
+                                currentQuestion.Value,
+                                questionCount ?? attempt.QuestionCount ?? currentQuestion.Value)
+                            : attempt.CurrentQuestion),
                 cancellationToken);
 
         var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);

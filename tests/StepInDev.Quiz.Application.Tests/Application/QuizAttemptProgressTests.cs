@@ -381,6 +381,51 @@ public sealed class QuizAttemptProgressTests
     }
 
     [Test]
+    public async Task Grade_PersistsCurrentQuestionWithoutEmbeddingInAnswersJson()
+    {
+        var fixture = await CreateControlTwoQuestions();
+
+        var grade = await fixture.Taking.Grade(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                CurrentQuestion: 2));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+
+        var detail = await fixture.Attempts.GetDetail(fixture.AttemptId);
+        Assert.That(detail.AnswersJson, Does.Not.Contain("currentQuestion"));
+    }
+
+    [Test]
+    public async Task Grade_AfterAttemptDeleted_RecreatesWithCurrentQuestion()
+    {
+        var fixture = await CreateControlTwoQuestions();
+        await fixture.Attempts.DeleteAttempt(fixture.AttemptId);
+
+        var grade = await fixture.Taking.Grade(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                "Ann",
+                CurrentQuestion: 2));
+
+        Assert.That(grade.Correct, Is.EqualTo(1));
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].Id, Is.EqualTo(fixture.AttemptId));
+        Assert.That(listed[0].Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task SaveProgress_PersistsCurrentQuestion()
     {
         var fixture = await CreateControlTwoQuestions();
