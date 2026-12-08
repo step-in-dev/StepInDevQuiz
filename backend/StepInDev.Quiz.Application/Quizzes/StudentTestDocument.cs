@@ -32,7 +32,8 @@ public sealed record QuizSubmission(
     IReadOnlyList<SubmittedAnswer> Answers,
     Guid? AttemptId = null,
     string? FullName = null,
-    int? FocusLossCount = null);
+    int? FocusLossCount = null,
+    int? CurrentQuestion = null);
 
 public sealed record SubmittedAnswer(Guid QuestionId, IReadOnlyList<Guid>? ChoiceIds, string? Text);
 

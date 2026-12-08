@@ -44,5 +44,7 @@ public interface IQuizAttemptRepository
         int? focusLossCount,
         DateTimeOffset progressUpdatedAt,
         string? clientIpAddress = null,
+        int? currentQuestion = null,
+        int? questionCount = null,
         CancellationToken cancellationToken = default);
 }

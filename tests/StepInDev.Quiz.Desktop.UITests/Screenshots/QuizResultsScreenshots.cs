@@ -56,10 +56,46 @@ public sealed class QuizResultsScreenshots
             Correct: 0,
             Total: 5,
             FocusLossCount: 2,
-            ClientIpAddress: "192.168.1.20")));
+            ClientIpAddress: "192.168.1.20",
+            CurrentQuestion: 1,
+            QuestionCount: 12)));
         panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
             Guid.NewGuid(),
             "Сидоров Пётр",
+            QuizAttemptStatus.Opened,
+            openedAt.AddMinutes(15),
+            SubmittedAt: null,
+            Correct: 3,
+            Total: 12,
+            FocusLossCount: 1,
+            ClientIpAddress: "192.168.1.30",
+            CurrentQuestion: 7,
+            QuestionCount: 12)));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Козлова Мария",
+            QuizAttemptStatus.Opened,
+            openedAt.AddMinutes(18),
+            SubmittedAt: null,
+            Correct: 11,
+            Total: 12,
+            FocusLossCount: 0,
+            ClientIpAddress: "192.168.1.40",
+            CurrentQuestion: 12,
+            QuestionCount: 12)));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Legacy без прогресса",
+            QuizAttemptStatus.Opened,
+            openedAt.AddMinutes(19),
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            FocusLossCount: null,
+            ClientIpAddress: "192.168.1.50")));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Новиков Алексей",
             QuizAttemptStatus.Submitted,
             openedAt.AddMinutes(20),
             openedAt.AddMinutes(28),
@@ -74,7 +110,7 @@ public sealed class QuizResultsScreenshots
         var window = new Window
         {
             Width = 1100,
-            Height = 420,
+            Height = 520,
             Content = new QuizAttemptsPanelView { DataContext = panel },
         };
         window.Show();

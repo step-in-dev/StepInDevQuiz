@@ -368,4 +368,118 @@ public sealed class QuizAttemptProgressTests
         Assert.That(listed[0].ClientIpAddress, Is.EqualTo("10.0.0.8"));
         Assert.That(listed[0].SubmittedAt, Is.Not.Null);
     }
+
+    [Test]
+    public async Task CreateAttempt_InitializesQuestionProgress()
+    {
+        var fixture = await QuizTestHarness.CreateControlOpenText();
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed, Has.Count.EqualTo(1));
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(1));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task SaveProgress_PersistsCurrentQuestion()
+    {
+        var fixture = await CreateControlTwoQuestions();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                CurrentQuestion: 2));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task SaveProgress_OmittingCurrentQuestion_PreservesExisting()
+    {
+        var fixture = await CreateControlTwoQuestions();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                CurrentQuestion: 2));
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task SaveProgress_ClampsCurrentQuestionAboveCount()
+    {
+        var fixture = await CreateControlTwoQuestions();
+
+        await fixture.Taking.SaveProgress(
+            fixture.Code,
+            new QuizSubmission(
+                [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                fixture.AttemptId,
+                CurrentQuestion: 99));
+
+        var listed = await fixture.Attempts.ListByQuizId(fixture.QuizId);
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(2));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task SaveProgress_RejectsNonPositiveCurrentQuestion()
+    {
+        var fixture = await CreateControlTwoQuestions();
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(() =>
+            fixture.Taking.SaveProgress(
+                fixture.Code,
+                new QuizSubmission(
+                    [new SubmittedAnswer(fixture.QuestionId, null, "Paris")],
+                    fixture.AttemptId,
+                    CurrentQuestion: 0)));
+
+        Assert.That(ex!.Message, Is.EqualTo("Номер текущего вопроса должен быть положительным."));
+    }
+
+    private static async Task<ProgressFixture> CreateControlTwoQuestions()
+    {
+        var host = new QuizTestHarness();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var quizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            quizId,
+            "Open",
+            "AAAA2B",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [
+                new QuestionContent(firstId, "Capital?", QuestionType.OpenText, "Paris", []),
+                new QuestionContent(secondId, "River?", QuestionType.OpenText, "Seine", [])
+            ]));
+
+        var content = await host.QuizService.GetById(quizId);
+        var created = await host.AttemptService.CreateAttempt(
+            content.Code,
+            new CreateAttemptRequest("Ann"));
+        return new ProgressFixture(
+            host.Taking,
+            host.AttemptService,
+            host.Attempts,
+            content.Code,
+            quizId,
+            firstId,
+            created.AttemptId);
+    }
 }

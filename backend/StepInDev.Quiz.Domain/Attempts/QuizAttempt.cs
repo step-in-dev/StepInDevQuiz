@@ -28,6 +28,10 @@ public sealed class QuizAttempt
 
     public int? FocusLossCount { get; private set; }
 
+    public int? CurrentQuestion { get; private set; }
+
+    public int? QuestionCount { get; private set; }
+
     public string? ClientIpAddress { get; private set; }
 
     public string? AnswersJson { get; private set; }
@@ -41,9 +45,12 @@ public sealed class QuizAttempt
         string fullName,
         DateTimeOffset openedAt,
         Guid? id = null,
-        string? clientIpAddress = null)
+        string? clientIpAddress = null,
+        int? currentQuestion = null,
+        int? questionCount = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        EnsureQuestionProgressRange(currentQuestion, questionCount);
 
         return new QuizAttempt
         {
@@ -54,7 +61,9 @@ public sealed class QuizAttempt
             OpenedAt = openedAt,
             ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
                 ? null
-                : clientIpAddress.Trim()
+                : clientIpAddress.Trim(),
+            CurrentQuestion = currentQuestion,
+            QuestionCount = questionCount
         };
     }
 
@@ -66,7 +75,9 @@ public sealed class QuizAttempt
         string quizSnapshotJson,
         DateTimeOffset progressUpdatedAt,
         int? focusLossCount = null,
-        string? clientIpAddress = null)
+        string? clientIpAddress = null,
+        int? currentQuestion = null,
+        int? questionCount = null)
     {
         if (Status != QuizAttemptStatus.Opened)
         {
@@ -87,6 +98,16 @@ public sealed class QuizAttempt
             throw new ArgumentOutOfRangeException(nameof(focusLossCount));
         }
 
+        if (questionCount is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(questionCount));
+        }
+
+        if (currentQuestion is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(currentQuestion));
+        }
+
         Correct = correct;
         Total = total;
         FocusLossCount = focusLossCount is int value
@@ -100,6 +121,22 @@ public sealed class QuizAttempt
         {
             ClientIpAddress = clientIpAddress.Trim();
         }
+
+        if (questionCount is int nextCount)
+        {
+            QuestionCount = nextCount;
+        }
+
+        if (currentQuestion is int nextCurrent)
+        {
+            CurrentQuestion = QuestionCount is int max
+                ? Math.Min(nextCurrent, max)
+                : nextCurrent;
+        }
+        else if (CurrentQuestion is int existing && QuestionCount is int max && existing > max)
+        {
+            CurrentQuestion = max;
+        }
     }
 
     public void Submit(
@@ -110,7 +147,9 @@ public sealed class QuizAttempt
         string quizSnapshotJson,
         DateTimeOffset submittedAt,
         int? focusLossCount = null,
-        string? clientIpAddress = null)
+        string? clientIpAddress = null,
+        int? currentQuestion = null,
+        int? questionCount = null)
     {
         SaveProgress(
             correct,
@@ -120,7 +159,9 @@ public sealed class QuizAttempt
             quizSnapshotJson,
             submittedAt,
             focusLossCount,
-            clientIpAddress);
+            clientIpAddress,
+            currentQuestion,
+            questionCount);
 
         Status = QuizAttemptStatus.Submitted;
         SubmittedAt = submittedAt;
@@ -145,5 +186,23 @@ public sealed class QuizAttempt
         Correct = correct;
         Total = total;
         GradeJson = gradeJson;
+    }
+
+    private static void EnsureQuestionProgressRange(int? currentQuestion, int? questionCount)
+    {
+        if (questionCount is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(questionCount));
+        }
+
+        if (currentQuestion is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(currentQuestion));
+        }
+
+        if (currentQuestion is int cur && questionCount is int count && cur > count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(currentQuestion));
+        }
     }
 }

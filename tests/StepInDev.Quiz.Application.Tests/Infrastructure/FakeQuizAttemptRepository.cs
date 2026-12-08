@@ -52,7 +52,9 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.Total,
                 attempt.FocusLossCount,
                 attempt.ClientIpAddress,
-                attempt.ProgressUpdatedAt))
+                attempt.ProgressUpdatedAt,
+                attempt.CurrentQuestion,
+                attempt.QuestionCount))
             .ToList();
         return Task.FromResult(attempts);
     }
@@ -130,6 +132,8 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         int? focusLossCount,
         DateTimeOffset progressUpdatedAt,
         string? clientIpAddress = null,
+        int? currentQuestion = null,
+        int? questionCount = null,
         CancellationToken cancellationToken = default)
     {
         if (BeforeUpdateProgressIfOpened is not null)
@@ -151,7 +155,9 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
             quizSnapshotJson,
             progressUpdatedAt,
             focusLossCount,
-            clientIpAddress);
+            clientIpAddress,
+            currentQuestion,
+            questionCount);
         return true;
     }
 }

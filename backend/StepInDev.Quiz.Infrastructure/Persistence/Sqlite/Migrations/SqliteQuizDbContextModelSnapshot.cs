@@ -33,6 +33,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<int?>("Correct")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("CurrentQuestion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("FocusLossCount")
                         .HasColumnType("INTEGER");
 
@@ -48,6 +51,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
 
                     b.Property<DateTimeOffset?>("ProgressUpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("QuestionCount")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("QuizId")
                         .HasColumnType("TEXT");

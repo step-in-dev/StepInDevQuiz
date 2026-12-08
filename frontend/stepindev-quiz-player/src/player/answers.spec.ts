@@ -165,4 +165,17 @@ describe('toSubmission', () => {
       },
     ]);
   });
+
+  it('includes currentQuestion only when it is a positive integer', () => {
+    const document: TestDocument = {
+      id: 'quiz',
+      title: 'Open',
+      questions: [{ id: 'q1', prompt: 'Q', type: 'open-text', choices: [], terms: [] }],
+    };
+
+    expect(toSubmission(document, {}, null, null, 0, 3).currentQuestion).toBe(3);
+    expect(toSubmission(document, {}, null, null, 0).currentQuestion).toBeUndefined();
+    expect(toSubmission(document, {}, null, null, 0, 0).currentQuestion).toBeUndefined();
+    expect(toSubmission(document, {}, null, null, 0, 1.5).currentQuestion).toBeUndefined();
+  });
 });

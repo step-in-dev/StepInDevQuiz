@@ -95,6 +95,12 @@ export class StepindevPlayerElement extends HTMLElement {
       const alreadySubmitted = document.practice === true ? false : readSubmitted(document);
       const startedAt = resolveStartedAt(document, alreadySubmitted);
       let latestAnswers = answers;
+      const resolveQuestionNumber = (questionId: string | null): number => {
+        const index = questionId ? presentation.questionIds.indexOf(questionId) : -1;
+        return index >= 0 ? index + 1 : 1;
+      };
+      let latestQuestionNumber = resolveQuestionNumber(initialQuestionId);
+      let positionInitialized = false;
       this.#progressSync =
         srcBase && attemptId && document.practice !== true && !alreadySubmitted
           ? createProgressSync({
@@ -106,6 +112,7 @@ export class StepindevPlayerElement extends HTMLElement {
                   attemptId,
                   fullName,
                   this.#renderHandle?.getFocusLossCount() ?? 0,
+                  latestQuestionNumber,
                 ),
             })
           : null;
@@ -119,6 +126,13 @@ export class StepindevPlayerElement extends HTMLElement {
         initialQuestionId,
         onPositionChange: (questionId) => {
           writeStoredPosition(document, questionId);
+          const nextQuestionNumber = resolveQuestionNumber(questionId);
+          const changed = nextQuestionNumber !== latestQuestionNumber;
+          latestQuestionNumber = nextQuestionNumber;
+          if (positionInitialized && changed) {
+            this.#progressSync?.schedule();
+          }
+          positionInitialized = true;
         },
         submitUrl,
         presentation,

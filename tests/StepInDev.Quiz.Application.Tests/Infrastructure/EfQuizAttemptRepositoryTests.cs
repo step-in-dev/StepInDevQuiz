@@ -362,6 +362,61 @@ public sealed class EfQuizAttemptRepositoryTests
         Assert.That(final.FocusLossCount, Is.Null);
     }
 
+    [Test]
+    public async Task ListAndTryUpdate_RoundTripQuestionProgress()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+
+        var attempt = QuizAttempt.Open(
+            quiz.Id,
+            "Ann",
+            time.UtcNow,
+            currentQuestion: 1,
+            questionCount: 12);
+        db.QuizAttempts.Add(attempt);
+        await db.SaveChangesAsync();
+
+        var repository = new EfQuizAttemptRepository(db);
+        var listedBefore = await repository.ListByQuizId(quiz.Id);
+        Assert.That(listedBefore[0].CurrentQuestion, Is.EqualTo(1));
+        Assert.That(listedBefore[0].QuestionCount, Is.EqualTo(12));
+
+        var progressUpdatedAt = time.UtcNow.AddMinutes(1);
+        var saved = await repository.TryUpdateProgressIfOpened(
+            attempt.Id,
+            correct: 0,
+            total: 12,
+            answersJson: ProgressAnswers,
+            gradeJson: ProgressGrade,
+            quizSnapshotJson: SnapshotJson,
+            focusLossCount: 1,
+            progressUpdatedAt,
+            currentQuestion: 7,
+            questionCount: 12);
+
+        Assert.That(saved, Is.True);
+        var loaded = await repository.GetById(attempt.Id);
+        Assert.That(loaded!.CurrentQuestion, Is.EqualTo(7));
+        Assert.That(loaded.QuestionCount, Is.EqualTo(12));
+
+        var listed = await repository.ListByQuizId(quiz.Id);
+        Assert.That(listed[0].CurrentQuestion, Is.EqualTo(7));
+        Assert.That(listed[0].QuestionCount, Is.EqualTo(12));
+    }
+
     private const string ProgressAnswers = """{"answers":[{"text":"Lyon"}]}""";
     private const string ProgressGrade = """{"correct":0,"total":1,"questions":[]}""";
     private const string SubmitAnswers = """{"answers":[{"text":"Paris"}]}""";

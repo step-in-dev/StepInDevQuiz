@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -30,6 +31,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             row.ProgressUpdatedAt,
             loadDetail,
             actions,
+            row.CurrentQuestion,
+            row.QuestionCount,
             cancellationToken)
     {
     }
@@ -43,6 +46,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         DateTimeOffset? progressUpdatedAt,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
         AttemptAnswerActions? actions = null,
+        int? currentQuestion = null,
+        int? questionCount = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
@@ -55,7 +60,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         Items = [];
         ErrorText = string.Empty;
         StaleMessage = string.Empty;
-        ApplySnapshotMeta(status, correct, total, progressUpdatedAt);
+        ApplySnapshotMeta(status, correct, total, progressUpdatedAt, currentQuestion, questionCount);
     }
 
     public Guid AttemptId { get; }
@@ -68,6 +73,10 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     public DateTimeOffset? ProgressUpdatedAt { get; private set; }
 
+    public int? CurrentQuestion { get; private set; }
+
+    public int? QuestionCount { get; private set; }
+
     [ObservableProperty]
     public partial string SnapshotTimeText { get; set; } = "—";
 
@@ -76,6 +85,20 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string StatusText { get; set; } = "В процессе";
+
+    [ObservableProperty]
+    public partial string? StatusTooltipText { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasQuestionProgress { get; set; }
+
+    [ObservableProperty]
+    public partial GridLength QuestionProgressFill { get; set; } =
+        new(0, GridUnitType.Star);
+
+    [ObservableProperty]
+    public partial GridLength QuestionProgressRemainder { get; set; } =
+        new(1, GridUnitType.Star);
 
     [ObservableProperty]
     public partial IReadOnlyList<AttemptAnswerItemViewModel> Items { get; set; }
@@ -236,21 +259,45 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         QuizAttemptStatus status,
         int? correct,
         int? total,
-        DateTimeOffset? progressUpdatedAt)
+        DateTimeOffset? progressUpdatedAt,
+        int? currentQuestion = null,
+        int? questionCount = null)
     {
-        ApplyListRevision(status, progressUpdatedAt);
+        ApplyListRevision(status, progressUpdatedAt, currentQuestion, questionCount);
         ApplyGrade(correct, total);
     }
 
     private void ApplyListRevision(QuizAttemptSummary summary) =>
-        ApplyListRevision(summary.Status, summary.ProgressUpdatedAt);
+        ApplyListRevision(
+            summary.Status,
+            summary.ProgressUpdatedAt,
+            summary.CurrentQuestion,
+            summary.QuestionCount);
 
-    private void ApplyListRevision(QuizAttemptStatus status, DateTimeOffset? progressUpdatedAt)
+    private void ApplyListRevision(
+        QuizAttemptStatus status,
+        DateTimeOffset? progressUpdatedAt,
+        int? currentQuestion = null,
+        int? questionCount = null)
     {
         Status = status;
         ProgressUpdatedAt = progressUpdatedAt;
-        StatusText = status == QuizAttemptStatus.Submitted ? "Завершено" : "В процессе";
+        CurrentQuestion = currentQuestion;
+        QuestionCount = questionCount;
+        StatusText = AttemptStatusFormat.FormatText(status, currentQuestion, questionCount);
+        StatusTooltipText = AttemptStatusFormat.FormatTooltip(status, currentQuestion, questionCount);
+        HasQuestionProgress = AttemptStatusFormat.HasQuestionProgress(
+            status,
+            currentQuestion,
+            questionCount);
+        QuestionProgressFill = AttemptStatusFormat.ProgressFill(status, currentQuestion, questionCount);
+        QuestionProgressRemainder = AttemptStatusFormat.ProgressRemainder(
+            status,
+            currentQuestion,
+            questionCount);
         OnPropertyChanged(nameof(IsSubmitted));
+        OnPropertyChanged(nameof(CurrentQuestion));
+        OnPropertyChanged(nameof(QuestionCount));
         var stampText = progressUpdatedAt is DateTimeOffset stamp
             ? stamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture)
             : "—";

@@ -20,6 +20,8 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.Property(attempt => attempt.Correct);
         builder.Property(attempt => attempt.Total);
         builder.Property(attempt => attempt.FocusLossCount);
+        builder.Property(attempt => attempt.CurrentQuestion);
+        builder.Property(attempt => attempt.QuestionCount);
         builder.Property(attempt => attempt.ClientIpAddress)
             .HasMaxLength(QuizAttemptLimits.ClientIpAddressMaxLength);
         builder.Property(attempt => attempt.AnswersJson);

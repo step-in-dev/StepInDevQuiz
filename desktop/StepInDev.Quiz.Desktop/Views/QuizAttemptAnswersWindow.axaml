@@ -57,9 +57,24 @@
                        Opacity="0.75"
                        VerticalAlignment="Center" />
             <Border Classes="attempt-status"
-                    Classes.submitted="{Binding IsSubmitted}">
-                <TextBlock Text="{Binding StatusText}"
-                           VerticalAlignment="Center" />
+                    Classes.submitted="{Binding IsSubmitted}"
+                    Padding="0"
+                    ClipToBounds="True"
+                    ToolTip.Tip="{Binding StatusTooltipText}">
+                <StackPanel>
+                    <TextBlock Text="{Binding StatusText}"
+                               Margin="8,2"
+                               VerticalAlignment="Center" />
+                    <Grid Height="2"
+                          IsVisible="{Binding HasQuestionProgress}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{Binding QuestionProgressFill}" />
+                            <ColumnDefinition Width="{Binding QuestionProgressRemainder}" />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="{StaticResource AppWarningBrush}"
+                                Opacity="0.65" />
+                    </Grid>
+                </StackPanel>
             </Border>
         </StackPanel>
 

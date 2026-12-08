@@ -199,17 +199,20 @@ export function toSubmission(
   attemptId: string | null,
   fullName: string | null,
   focusLossCount: number,
+  currentQuestion?: number | null,
 ): {
   answers: unknown[];
   attemptId?: string;
   fullName?: string;
   focusLossCount: number;
+  currentQuestion?: number;
 } {
   const payload: {
     answers: unknown[];
     attemptId?: string;
     fullName?: string;
     focusLossCount: number;
+    currentQuestion?: number;
   } = {
     answers: document.questions.map((question) => {
       const value = answers[question.id];
@@ -236,6 +239,14 @@ export function toSubmission(
 
   if (fullName) {
     payload.fullName = fullName;
+  }
+
+  if (
+    typeof currentQuestion === 'number' &&
+    Number.isInteger(currentQuestion) &&
+    currentQuestion >= 1
+  ) {
+    payload.currentQuestion = currentQuestion;
   }
 
   return payload;

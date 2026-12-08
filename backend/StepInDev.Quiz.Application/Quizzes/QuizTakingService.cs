@@ -245,7 +245,8 @@ public sealed class QuizTakingService : IQuizTakingService
             normalized,
             submission.AttemptId,
             submission.FullName,
-            NormalizeFocusLossCount(submission.FocusLossCount));
+            NormalizeFocusLossCount(submission.FocusLossCount),
+            NormalizeCurrentQuestion(submission.CurrentQuestion, quiz.Questions.Count));
     }
 
     private static int? NormalizeFocusLossCount(int? focusLossCount)
@@ -261,6 +262,21 @@ public sealed class QuizTakingService : IQuizTakingService
         }
 
         return Math.Min(focusLossCount.Value, QuizAttemptLimits.MaxFocusLossCount);
+    }
+
+    private static int? NormalizeCurrentQuestion(int? currentQuestion, int questionCount)
+    {
+        if (currentQuestion is null)
+        {
+            return null;
+        }
+
+        if (currentQuestion < 1)
+        {
+            throw new QuizAttemptInvalidException("Номер текущего вопроса должен быть положительным.");
+        }
+
+        return Math.Min(currentQuestion.Value, questionCount);
     }
 
     private static void EnsureSubmissionShape(QuizSubmission submission)

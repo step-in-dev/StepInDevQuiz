@@ -59,7 +59,9 @@ public sealed class QuizAttemptService : IQuizAttemptService
             quiz.Id,
             fullName,
             _timeProvider.GetUtcNow(),
-            clientIpAddress: NormalizeClientIpAddress(clientIpAddress));
+            clientIpAddress: NormalizeClientIpAddress(clientIpAddress),
+            currentQuestion: 1,
+            questionCount: quiz.Questions.Count);
         await _attempts.Add(attempt, cancellationToken);
         return new CreateAttemptResponse(attempt.Id, attempt.OpenedAt);
     }
@@ -80,7 +82,9 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.Total,
                 attempt.FocusLossCount,
                 attempt.ClientIpAddress,
-                attempt.ProgressUpdatedAt))
+                attempt.ProgressUpdatedAt,
+                attempt.CurrentQuestion,
+                attempt.QuestionCount))
             .ToList();
     }
 
@@ -294,7 +298,9 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 snapshotJson,
                 submittedAt,
                 submission.FocusLossCount,
-                normalizedIp);
+                normalizedIp,
+                submission.CurrentQuestion,
+                quiz.Questions.Count);
             await _attempts.SaveChanges(cancellationToken);
             return;
         }
@@ -321,7 +327,9 @@ public sealed class QuizAttemptService : IQuizAttemptService
             snapshotJson,
             submittedAt,
             submission.FocusLossCount,
-            normalizedIp);
+            normalizedIp,
+            submission.CurrentQuestion,
+            quiz.Questions.Count);
         await _attempts.Add(recreated, cancellationToken);
     }
 
@@ -359,7 +367,9 @@ public sealed class QuizAttemptService : IQuizAttemptService
             snapshotJson,
             progressUpdatedAt,
             submission.FocusLossCount,
-            normalizedIp);
+            normalizedIp,
+            submission.CurrentQuestion,
+            quiz.Questions.Count);
 
         var saved = await _attempts.TryUpdateProgressIfOpened(
             attempt.Id,
@@ -371,6 +381,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
             attempt.FocusLossCount,
             progressUpdatedAt,
             attempt.ClientIpAddress,
+            attempt.CurrentQuestion,
+            attempt.QuestionCount,
             cancellationToken);
         if (!saved)
         {

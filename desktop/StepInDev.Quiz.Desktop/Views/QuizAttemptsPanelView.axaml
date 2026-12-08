@@ -117,7 +117,7 @@
                                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                     <ColumnDefinition Width="12" />
                                     <ColumnDefinition Width="*"
-                                                      MinWidth="640" />
+                                                      MinWidth="650" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="ФИО"
                                            FontSize="12"
@@ -133,7 +133,7 @@
                                 <!-- Left-align every header with its cells. No ColumnSpacing: a zero-width Отметка column would still leave double gaps. -->
                                 <Grid Grid.Column="2">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="120" />
                                         <ColumnDefinition Width="80" />
                                         <ColumnDefinition Width="75" />
                                         <ColumnDefinition Width="{Binding ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
@@ -213,7 +213,7 @@
                                                                       MaxWidth="{x:Static quizzes:UiPreferences.MaxAttemptsNameColumnWidth}" />
                                                     <ColumnDefinition Width="12" />
                                                     <ColumnDefinition Width="*"
-                                                                      MinWidth="640" />
+                                                                      MinWidth="650" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Classes="attempt-row"
                                                         Classes.viewable="{Binding CanViewAnswers}"
@@ -245,7 +245,7 @@
                                                 </Border>
                                                     <Grid Grid.Column="2">
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="110" />
+                                                            <ColumnDefinition Width="120" />
                                                             <ColumnDefinition Width="80" />
                                                             <ColumnDefinition Width="75" />
                                                             <ColumnDefinition Width="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).ShowMarkColumn, Converter={x:Static conv:BoolToGridLengthConverter.Instance}, ConverterParameter=65}" />
@@ -256,9 +256,24 @@
                                                         </Grid.ColumnDefinitions>
                                                         <Border Classes="attempt-status"
                                                                 Classes.submitted="{Binding IsSubmitted}"
+                                                                Padding="0"
+                                                                ClipToBounds="True"
+                                                                ToolTip.Tip="{Binding StatusTooltipText}"
                                                                 Margin="0,0,12,0">
-                                                            <TextBlock Text="{Binding StatusText}"
-                                                                       VerticalAlignment="Center" />
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding StatusText}"
+                                                                           Margin="8,2"
+                                                                           VerticalAlignment="Center" />
+                                                                <Grid Height="2"
+                                                                      IsVisible="{Binding HasQuestionProgress}">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="{Binding QuestionProgressFill}" />
+                                                                        <ColumnDefinition Width="{Binding QuestionProgressRemainder}" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <Border Background="{StaticResource AppWarningBrush}"
+                                                                            Opacity="0.65" />
+                                                                </Grid>
+                                                            </StackPanel>
                                                         </Border>
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding ScoreText}"

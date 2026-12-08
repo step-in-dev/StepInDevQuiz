@@ -17,7 +17,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | `Points` (`Question.Points`) | баллы | Per-question weight (1–5) and attempt score (`Correct` из `Total`) | `Mark` («отметка») |
 | `Mark` / `MarkScale` / `MarkScaleBand` | отметка / шкала отметок / диапазон | Maps attempt percentage (`От %` — `До %`) to a grade label (e.g. `10` or `A`) in Control mode. Use «отметка», not «оценка» | `Points` («баллы») |
 | `JoinCode` (`Code`) | код | Short code students enter on the Join page or open via `/take/{code}`; applies to both quizzes and crosswords | — |
-| `QuizAttempt` / `QuizAttemptStatus` | результат / попытка; `Opened` = «В процессе», `Submitted` = «Завершено» | A student’s Control-mode run; stores answers, score, IP, timestamps, and focus-loss count | Practice runs (not stored as attempts) |
+| `QuizAttempt` / `QuizAttemptStatus` | результат / попытка; `Opened` = «Вопрос N/M» (fallback «В процессе»), `Submitted` = «Завершено» | A student’s Control-mode run; stores answers, score, live question position, IP, timestamps, and focus-loss count | Practice runs (not stored as attempts) |
 | Focus loss (`FocusLossCount`) | Уходы | Count of tab/app blur events during an attempt (soft signal, not proof of cheating) | — |
 | Manual override / Promote to key | Зачесть / Поставить / Отменить; «Добавить … в ключ теста» | Per-attempt manual points override on an open-text answer; promoting adds that answer to the quiz key and regrades matching attempts | — |
 | Save integrity vs. Readiness | «Готов к прохождению» (`QuizReadiness`) | Save integrity (`Quiz.EnsureIntegrity`) allows saving incomplete drafts; readiness gates whether students can take a quiz | Mixing readiness rules into save validation |

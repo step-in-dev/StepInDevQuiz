@@ -257,6 +257,40 @@ public sealed class QuizAttemptAnswersViewModelTests
             Is.EqualTo($"Получено: {expectedStamp}"));
     }
 
+    [Test]
+    public async Task StatusPill_OpenedWithQuestionProgress_ShowsFractionAndRefreshUpdates()
+    {
+        var opened = QuizContentFixtures.CreatedAt;
+        var summary = new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 12,
+            ProgressUpdatedAt: opened.AddMinutes(1),
+            CurrentQuestion: 3,
+            QuestionCount: 12);
+        var (vm, _) = await LoadAsync(summary);
+
+        Assert.That(vm.StatusText, Is.EqualTo("Вопрос 3/12"));
+        Assert.That(vm.StatusTooltipText, Is.EqualTo("В процессе — вопрос 3 из 12"));
+        Assert.That(vm.HasQuestionProgress, Is.True);
+
+        var newer = summary with
+        {
+            CurrentQuestion = 7,
+            ProgressUpdatedAt = opened.AddMinutes(2)
+        };
+        vm.NotifyListRevision(newer);
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.That(vm.StatusText, Is.EqualTo("Вопрос 7/12"));
+        Assert.That(vm.CurrentQuestion, Is.EqualTo(7));
+        Assert.That(vm.QuestionCount, Is.EqualTo(12));
+    }
+
     private static QuizAttemptSummary OpenedSummary(
         DateTimeOffset? openedAt = null,
         DateTimeOffset? progressUpdatedAt = null)
@@ -307,7 +341,9 @@ public sealed class QuizAttemptAnswersViewModelTests
             summary.Correct,
             summary.Total,
             summary.ProgressUpdatedAt,
-            loadDetail);
+            loadDetail,
+            currentQuestion: summary.CurrentQuestion,
+            questionCount: summary.QuestionCount);
         await vm.LoadSnapshotAsync();
         Assert.That(vm.HasError, Is.False);
         return (vm, summary);

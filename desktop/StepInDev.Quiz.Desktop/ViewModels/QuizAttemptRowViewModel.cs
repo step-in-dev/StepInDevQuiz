@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Attempts;
@@ -24,6 +25,8 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         Total = summary.Total;
         FocusLossCount = summary.FocusLossCount;
         ClientIpAddress = summary.ClientIpAddress;
+        CurrentQuestion = summary.CurrentQuestion;
+        QuestionCount = summary.QuestionCount;
         _markScale = markScale;
     }
 
@@ -47,6 +50,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public string? ClientIpAddress { get; private set; }
 
+    public int? CurrentQuestion { get; private set; }
+
+    public int? QuestionCount { get; private set; }
+
     /// <summary>
     /// Odd rows (1-based index 2, 4, …) get a light stripe for readability.
     /// </summary>
@@ -65,7 +72,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             && Correct == summary.Correct
             && Total == summary.Total
             && FocusLossCount == summary.FocusLossCount
-            && ClientIpAddress == summary.ClientIpAddress;
+            && ClientIpAddress == summary.ClientIpAddress
+            && CurrentQuestion == summary.CurrentQuestion
+            && QuestionCount == summary.QuestionCount;
     }
 
     /// <summary>
@@ -90,7 +99,9 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             || FocusLossCount != summary.FocusLossCount;
         var revisionChanged = ProgressUpdatedAt != summary.ProgressUpdatedAt;
         var ipChanged = ClientIpAddress != summary.ClientIpAddress;
-        if (!scoreChanged && !revisionChanged && !ipChanged)
+        var positionChanged = CurrentQuestion != summary.CurrentQuestion
+            || QuestionCount != summary.QuestionCount;
+        if (!scoreChanged && !revisionChanged && !ipChanged && !positionChanged)
         {
             return true;
         }
@@ -123,15 +134,38 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             OnPropertyChanged(nameof(ClientIpText));
         }
 
+        if (positionChanged)
+        {
+            CurrentQuestion = summary.CurrentQuestion;
+            QuestionCount = summary.QuestionCount;
+            OnPropertyChanged(nameof(CurrentQuestion));
+            OnPropertyChanged(nameof(QuestionCount));
+            OnPropertyChanged(nameof(StatusText));
+            OnPropertyChanged(nameof(StatusTooltipText));
+            OnPropertyChanged(nameof(HasQuestionProgress));
+            OnPropertyChanged(nameof(QuestionProgressFill));
+            OnPropertyChanged(nameof(QuestionProgressRemainder));
+        }
+
         return true;
     }
 
     public bool IsSubmitted => Status == QuizAttemptStatus.Submitted;
 
     public string StatusText =>
-        IsSubmitted
-            ? "Завершено"
-            : "В процессе";
+        AttemptStatusFormat.FormatText(Status, CurrentQuestion, QuestionCount);
+
+    public string? StatusTooltipText =>
+        AttemptStatusFormat.FormatTooltip(Status, CurrentQuestion, QuestionCount);
+
+    public bool HasQuestionProgress =>
+        AttemptStatusFormat.HasQuestionProgress(Status, CurrentQuestion, QuestionCount);
+
+    public GridLength QuestionProgressFill =>
+        AttemptStatusFormat.ProgressFill(Status, CurrentQuestion, QuestionCount);
+
+    public GridLength QuestionProgressRemainder =>
+        AttemptStatusFormat.ProgressRemainder(Status, CurrentQuestion, QuestionCount);
 
     public string OpenedAtText =>
         OpenedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.CurrentCulture);

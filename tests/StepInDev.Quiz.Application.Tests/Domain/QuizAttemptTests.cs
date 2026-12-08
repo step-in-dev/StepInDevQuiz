@@ -161,4 +161,173 @@ public sealed class QuizAttemptTests
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(attempt.Correct, Is.EqualTo(1));
     }
+
+    [Test]
+    public void Open_StoresQuestionProgress()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            currentQuestion: 1,
+            questionCount: 12);
+
+        Assert.That(attempt.CurrentQuestion, Is.EqualTo(1));
+        Assert.That(attempt.QuestionCount, Is.EqualTo(12));
+    }
+
+    [Test]
+    public void Open_WithoutQuestionProgress_LeavesNull()
+    {
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+
+        Assert.That(attempt.CurrentQuestion, Is.Null);
+        Assert.That(attempt.QuestionCount, Is.Null);
+    }
+
+    [TestCase(0, 12)]
+    [TestCase(-1, 12)]
+    [TestCase(1, 0)]
+    [TestCase(1, -1)]
+    [TestCase(13, 12)]
+    public void Open_RejectsOutOfRangeQuestionProgress(int currentQuestion, int questionCount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            QuizAttempt.Open(
+                Guid.NewGuid(),
+                "Ann",
+                new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero),
+                currentQuestion: currentQuestion,
+                questionCount: questionCount));
+    }
+
+    [Test]
+    public void SaveProgress_UpdatesQuestionProgress()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            currentQuestion: 1,
+            questionCount: 12);
+
+        attempt.SaveProgress(
+            0,
+            12,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            currentQuestion: 7,
+            questionCount: 12);
+
+        Assert.That(attempt.CurrentQuestion, Is.EqualTo(7));
+        Assert.That(attempt.QuestionCount, Is.EqualTo(12));
+    }
+
+    [Test]
+    public void SaveProgress_OmittingCurrentQuestion_PreservesExisting()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            currentQuestion: 3,
+            questionCount: 10);
+
+        attempt.SaveProgress(
+            1,
+            10,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            questionCount: 10);
+
+        Assert.That(attempt.CurrentQuestion, Is.EqualTo(3));
+        Assert.That(attempt.QuestionCount, Is.EqualTo(10));
+    }
+
+    [Test]
+    public void SaveProgress_ClampsCurrentQuestionToQuestionCount()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            currentQuestion: 1,
+            questionCount: 12);
+
+        attempt.SaveProgress(
+            0,
+            11,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            currentQuestion: 12,
+            questionCount: 11);
+
+        Assert.That(attempt.CurrentQuestion, Is.EqualTo(11));
+        Assert.That(attempt.QuestionCount, Is.EqualTo(11));
+    }
+
+    [Test]
+    public void SaveProgress_ShrinksQuestionCount_ClampsExistingCurrentWhenOmitted()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(
+            Guid.NewGuid(),
+            "Ann",
+            openedAt,
+            currentQuestion: 12,
+            questionCount: 12);
+
+        attempt.SaveProgress(
+            0,
+            11,
+            AnswersJson,
+            GradeJson,
+            SnapshotJson,
+            openedAt.AddMinutes(1),
+            questionCount: 11);
+
+        Assert.That(attempt.CurrentQuestion, Is.EqualTo(11));
+        Assert.That(attempt.QuestionCount, Is.EqualTo(11));
+    }
+
+    [Test]
+    public void SaveProgress_RejectsNonPositiveQuestionProgress()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            attempt.SaveProgress(
+                0,
+                1,
+                AnswersJson,
+                GradeJson,
+                SnapshotJson,
+                openedAt.AddMinutes(1),
+                currentQuestion: 0,
+                questionCount: 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            attempt.SaveProgress(
+                0,
+                1,
+                AnswersJson,
+                GradeJson,
+                SnapshotJson,
+                openedAt.AddMinutes(1),
+                currentQuestion: 1,
+                questionCount: 0));
+    }
 }

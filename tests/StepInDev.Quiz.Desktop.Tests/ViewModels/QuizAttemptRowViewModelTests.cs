@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Controls;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -423,6 +424,123 @@ public sealed class QuizAttemptRowViewModelTests
         Assert.That(
             row.TimeTooltipText,
             Is.EqualTo($"Открыт: {expectedOpened}{Environment.NewLine}Отправлен: {expectedSubmitted}"));
+    }
+
+    [Test]
+    public void StatusText_OpenedWithQuestionProgress_ShowsQuestionFraction()
+    {
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Alice",
+            QuizAttemptStatus.Opened,
+            QuizContentFixtures.CreatedAt,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            CurrentQuestion: 7,
+            QuestionCount: 12));
+
+        Assert.That(row.StatusText, Is.EqualTo("Вопрос 7/12"));
+        Assert.That(row.StatusTooltipText, Is.EqualTo("В процессе — вопрос 7 из 12"));
+        Assert.That(row.HasQuestionProgress, Is.True);
+        Assert.That(row.QuestionProgressFill.Value, Is.EqualTo(7));
+        Assert.That(row.QuestionProgressFill.GridUnitType, Is.EqualTo(GridUnitType.Star));
+        Assert.That(row.QuestionProgressRemainder.Value, Is.EqualTo(5));
+    }
+
+    [Test]
+    public void StatusText_OpenedWithoutQuestionProgress_FallsBackToInProgress()
+    {
+        var row = CreateRow("Alice");
+
+        Assert.That(row.StatusText, Is.EqualTo("В процессе"));
+        Assert.That(row.StatusTooltipText, Is.Null);
+        Assert.That(row.HasQuestionProgress, Is.False);
+    }
+
+    [Test]
+    public void Matches_IncludesQuestionProgress()
+    {
+        var id = Guid.NewGuid();
+        var opened = QuizContentFixtures.CreatedAt;
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 12,
+            CurrentQuestion: 3,
+            QuestionCount: 12));
+
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 12,
+                CurrentQuestion: 3,
+                QuestionCount: 12)),
+            Is.True);
+        Assert.That(
+            row.Matches(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 12,
+                CurrentQuestion: 4,
+                QuestionCount: 12)),
+            Is.False);
+    }
+
+    [Test]
+    public void TryApplyOpenedProgress_UpdatesQuestionProgressInPlace()
+    {
+        var id = Guid.NewGuid();
+        var opened = QuizContentFixtures.CreatedAt;
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            id,
+            "Alice",
+            QuizAttemptStatus.Opened,
+            opened,
+            SubmittedAt: null,
+            Correct: 0,
+            Total: 12,
+            CurrentQuestion: 1,
+            QuestionCount: 12));
+
+        var changed = new List<string>();
+        row.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not null)
+            {
+                changed.Add(args.PropertyName);
+            }
+        };
+
+        Assert.That(
+            row.TryApplyOpenedProgress(new QuizAttemptSummary(
+                id,
+                "Alice",
+                QuizAttemptStatus.Opened,
+                opened,
+                SubmittedAt: null,
+                Correct: 0,
+                Total: 12,
+                CurrentQuestion: 7,
+                QuestionCount: 12)),
+            Is.True);
+        Assert.That(row.StatusText, Is.EqualTo("Вопрос 7/12"));
+        Assert.That(row.CurrentQuestion, Is.EqualTo(7));
+        Assert.That(changed, Does.Contain(nameof(QuizAttemptRowViewModel.StatusText)));
+        Assert.That(changed, Does.Contain(nameof(QuizAttemptRowViewModel.QuestionProgressFill)));
     }
 
     private static QuizAttemptRowViewModel CreateRow(string fullName) =>
