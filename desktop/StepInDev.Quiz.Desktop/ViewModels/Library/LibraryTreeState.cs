@@ -105,9 +105,10 @@ public sealed class LibraryTreeState
     /// </summary>
     public HashSet<LibraryItemNodeViewModel> ShowProjection(
         LibraryTreeProjectionResult projection,
-        PropertyChangedEventHandler folderChanged)
+        PropertyChangedEventHandler folderChanged,
+        TimeSpan? displayOffset = null)
     {
-        ApplyToolTipFolderNames(projection.IsDateGrouped);
+        ApplyToolTipContext(projection.IsDateGrouped, displayOffset ?? DateTimeOffset.Now.Offset);
         var parentsBefore = CaptureItemParents();
 
         var shownFolders = RootFolders().ToDictionary(folder => folder.Id);
@@ -195,7 +196,7 @@ public sealed class LibraryTreeState
         return reparented;
     }
 
-    private void ApplyToolTipFolderNames(bool dateGrouped)
+    private void ApplyToolTipContext(bool dateGrouped, TimeSpan displayOffset)
     {
         var folderNames = dateGrouped
             ? Folders.ToDictionary(folder => folder.Id, folder => folder.Name)
@@ -210,7 +211,7 @@ public sealed class LibraryTreeState
                 name = folderName;
             }
 
-            item.SetToolTipFolderName(name);
+            item.ApplyToolTipContext(name, displayOffset);
         }
     }
 

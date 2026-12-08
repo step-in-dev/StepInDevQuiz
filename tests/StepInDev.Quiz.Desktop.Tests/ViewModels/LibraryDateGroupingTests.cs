@@ -312,6 +312,40 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public async Task MoveItemByDrag_WhileDateGrouped_IsNoOp()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        var itemId = Id(host, "Корневой сегодня");
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        Assert.That(host.Workspace.ShowsDateGroups, Is.True);
+        Assert.That(Item(host.Workspace, "Корневой сегодня").FolderId, Is.Null);
+
+        await host.Workspace.MoveItemByDragAsync(itemId, GeometryId);
+
+        Assert.That(host.QuizService.MoveToFolderCallCount, Is.Zero);
+        Assert.That(host.QuizService.GetFolderId(itemId), Is.Null);
+        Assert.That(Item(host.Workspace, "Корневой сегодня").FolderId, Is.Null);
+    }
+
+    [Test]
+    public async Task ToolTipDates_UseNowOffset_MatchingDateBuckets()
+    {
+        // Same DST-edge instant as FormatFullDateTime_UsesDisplayOffset_MatchingDateBucketCalendar.
+        var now = new DateTimeOffset(2025, 3, 10, 12, 0, 0, TimeSpan.FromHours(-4));
+        var edge = new DateTimeOffset(2025, 3, 9, 23, 30, 0, TimeSpan.FromHours(-5));
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый") with { UpdatedAt = now.AddDays(-40) });
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Край") with { UpdatedAt = edge, Code = "EDGE01" });
+        host.Workspace.NowProvider = () => now;
+        await host.Workspace.LoadAsync();
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        Assert.That(TitlesIn(host.Workspace, LibraryDateBucket.Today), Is.EqualTo(["Край"]));
+        Assert.That(Item(host.Workspace, "Край").ToolTipText, Does.Contain("Изменён: 10.03.2025 00:30"));
+    }
+
+    [Test]
     public async Task Crosswords_DateGrouping_ShowsFolderToolTipsAndPreservesCollapse()
     {
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());

@@ -92,5 +92,18 @@ public sealed class LibraryItemFormattingTests
         }));
     }
 
+    [Test]
+    public void FormatFullDateTime_UsesDisplayOffset_MatchingDateBucketCalendar()
+    {
+        // Stored as previous local evening (−05); under today's −04 offset this is after midnight.
+        var value = new DateTimeOffset(2025, 3, 9, 23, 30, 0, TimeSpan.FromHours(-5));
+        var now = new DateTimeOffset(2025, 3, 10, 12, 0, 0, TimeSpan.FromHours(-4));
+
+        Assert.That(LibraryDateBucketClassifier.Classify(value, now), Is.EqualTo(LibraryDateBucket.Today));
+        Assert.That(
+            LibraryItemFormatting.FormatFullDateTime(value, now.Offset),
+            Is.EqualTo("10.03.2025 00:30"));
+    }
+
     private static string Full(DateTimeOffset value) => LibraryItemFormatting.FormatFullDateTime(value);
 }

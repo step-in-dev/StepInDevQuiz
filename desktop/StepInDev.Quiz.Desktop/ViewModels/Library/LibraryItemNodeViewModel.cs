@@ -49,14 +49,26 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
 
     protected string? ToolTipFolderName { get; private set; }
 
-    public void SetToolTipFolderName(string? folderName)
+    protected TimeSpan ToolTipDisplayOffset { get; private set; } = DateTimeOffset.Now.Offset;
+
+    private bool _hasToolTipDisplayOffset;
+
+    /// <summary>
+    /// Folder line (date modes only) plus the calendar offset used for date lines —
+    /// same basis as date-bucket classification.
+    /// </summary>
+    public void ApplyToolTipContext(string? folderName, TimeSpan displayOffset)
     {
-        if (string.Equals(ToolTipFolderName, folderName, StringComparison.Ordinal))
+        var folderChanged = !string.Equals(ToolTipFolderName, folderName, StringComparison.Ordinal);
+        var offsetChanged = !_hasToolTipDisplayOffset || ToolTipDisplayOffset != displayOffset;
+        if (!folderChanged && !offsetChanged)
         {
             return;
         }
 
         ToolTipFolderName = folderName;
+        ToolTipDisplayOffset = displayOffset;
+        _hasToolTipDisplayOffset = true;
         RefreshToolTip();
     }
 

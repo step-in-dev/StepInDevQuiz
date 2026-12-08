@@ -110,7 +110,8 @@ public abstract partial class LibraryWorkspaceViewModel
         bool revealTarget,
         LibraryDateBucket? selectDateBucket = null)
     {
-        var projection = _tree.Project(SortOrder, SearchText, NowProvider());
+        var now = NowProvider();
+        var projection = _tree.Project(SortOrder, SearchText, now);
         // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
         // targets; re-selecting the already opened item on reload or delete must keep the search.
         var revealItemId = expandSelectedParent ? selectItemId : null;
@@ -126,7 +127,8 @@ public abstract partial class LibraryWorkspaceViewModel
                 _suppressSearchProjection = false;
             }
 
-            projection = _tree.Project(SortOrder, SearchText, NowProvider());
+            now = NowProvider();
+            projection = _tree.Project(SortOrder, SearchText, now);
         }
 
         Guid? expandedParentId = null;
@@ -134,7 +136,7 @@ public abstract partial class LibraryWorkspaceViewModel
         SuppressSelectionHandler = true;
         try
         {
-            var reparented = _tree.ShowProjection(projection, OnFolderNodePropertyChanged);
+            var reparented = _tree.ShowProjection(projection, OnFolderNodePropertyChanged, now.Offset);
             OnPropertyChanged(nameof(ShowsDateGroups));
             HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
 

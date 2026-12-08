@@ -162,6 +162,12 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public async Task MoveItemByDragAsync(Guid itemId, Guid? folderId)
     {
+        // Date buckets are not folders; DnD is disabled while roots are date groups.
+        if (ShowsDateGroups)
+        {
+            return;
+        }
+
         var itemNode = FindItemNode(itemId);
         if (itemNode is null || itemNode.FolderId == folderId)
         {

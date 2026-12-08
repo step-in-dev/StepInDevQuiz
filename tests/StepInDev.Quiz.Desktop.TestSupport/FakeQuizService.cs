@@ -12,11 +12,15 @@ public sealed class FakeQuizService : IQuizService
 
     public int SaveCallCount { get; private set; }
 
+    public int MoveToFolderCallCount { get; private set; }
+
     public QuizContent? LastSaved { get; private set; }
 
     public int FailNextSaveCount { get; set; }
 
     public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
+
+    public Guid? GetFolderId(Guid quizId) => _folderIds.GetValueOrDefault(quizId);
 
     public void Seed(QuizContent content, Guid? folderId = null)
     {
@@ -89,8 +93,18 @@ public sealed class FakeQuizService : IQuizService
         return Task.FromResult(list);
     }
 
-    public Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task MoveToFolder(Guid quizId, Guid? folderId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_quizzes.ContainsKey(quizId))
+        {
+            throw new KeyNotFoundException($"Quiz {quizId} was not found.");
+        }
+
+        MoveToFolderCallCount++;
+        _folderIds[quizId] = folderId;
+        return Task.CompletedTask;
+    }
 
     public Task Delete(Guid id, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();

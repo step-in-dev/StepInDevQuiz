@@ -5,24 +5,31 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public static class LibraryItemFormatting
 {
-    public static string FormatFullDateTime(DateTimeOffset value) =>
-        value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// Formats with the same offset basis as <see cref="LibraryDateBucketClassifier.Classify"/>
+    /// (not <see cref="DateTimeOffset.ToLocalTime"/>), so DST near midnight cannot disagree
+    /// with date-bucket membership.
+    /// </summary>
+    public static string FormatFullDateTime(DateTimeOffset value, TimeSpan? displayOffset = null) =>
+        value.ToOffset(displayOffset ?? DateTimeOffset.Now.Offset)
+            .ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
     public static string FormatQuizToolTip(
         string displayTitle,
         DateTimeOffset? createdAt,
         DateTimeOffset updatedAt,
         DateTimeOffset? lastAttemptAt,
-        string? folderName = null)
+        string? folderName = null,
+        TimeSpan? displayOffset = null)
     {
         var text = new StringBuilder(displayTitle);
         AppendFolder(text, folderName);
         if (lastAttemptAt is DateTimeOffset lastAt)
         {
-            text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt));
+            text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt, displayOffset));
         }
 
-        AppendDates(text, createdAt, updatedAt);
+        AppendDates(text, createdAt, updatedAt, displayOffset);
         return text.ToString();
     }
 
@@ -30,11 +37,12 @@ public static class LibraryItemFormatting
         string displayTitle,
         DateTimeOffset? createdAt,
         DateTimeOffset updatedAt,
-        string? folderName = null)
+        string? folderName = null,
+        TimeSpan? displayOffset = null)
     {
         var text = new StringBuilder(displayTitle);
         AppendFolder(text, folderName);
-        AppendDates(text, createdAt, updatedAt);
+        AppendDates(text, createdAt, updatedAt, displayOffset);
         return text.ToString();
     }
 
@@ -49,12 +57,13 @@ public static class LibraryItemFormatting
     private static void AppendDates(
         StringBuilder text,
         DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        TimeSpan? displayOffset)
     {
-        text.Append('\n').Append("Изменён: ").Append(FormatFullDateTime(updatedAt));
+        text.Append('\n').Append("Изменён: ").Append(FormatFullDateTime(updatedAt, displayOffset));
         if (createdAt is DateTimeOffset created)
         {
-            text.Append('\n').Append("Создан: ").Append(FormatFullDateTime(created));
+            text.Append('\n').Append("Создан: ").Append(FormatFullDateTime(created, displayOffset));
         }
     }
 }
