@@ -264,15 +264,15 @@
                                                                 <TextBlock Text="{Binding StatusText}"
                                                                            Margin="8,2"
                                                                            VerticalAlignment="Center" />
-                                                                <Grid Height="2">
+                                                                <Grid Height="2"
+                                                                      IsVisible="{Binding HasQuestionProgress}">
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="{Binding QuestionProgressFill}" />
                                                                         <ColumnDefinition Width="{Binding QuestionProgressRemainder}" />
                                                                     </Grid.ColumnDefinitions>
                                                                     <Border Background="{StaticResource AppWarningBrush}"
                                                                             Opacity="0.65"
-                                                                            CornerRadius="0,0,4,4"
-                                                                            IsVisible="{Binding HasQuestionProgress}" />
+                                                                            CornerRadius="0,0,4,4" />
                                                                 </Grid>
                                                             </StackPanel>
                                                         </Border>

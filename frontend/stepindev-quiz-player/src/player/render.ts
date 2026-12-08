@@ -38,7 +38,7 @@ export interface RenderPlayerOptions {
   attemptId?: string | null;
   alreadySubmitted?: boolean;
   onSubmitted?: (() => void) | null;
-  onBeforeSubmit?: (() => number | null | undefined) | null;
+  onBeforeSubmit?: (() => void) | null;
   onFocusLoss?: ((count: number) => void) | null;
   fullName?: string | null;
   startedAt?: number | null;
@@ -387,7 +387,7 @@ export function renderPlayer(
     }
 
     persist();
-    const submitQuestion = onBeforeSubmit?.();
+    onBeforeSubmit?.();
     void handleSubmit(
       form,
       document,
@@ -416,7 +416,7 @@ export function renderPlayer(
         updateForwardOnlyNote();
         onSubmitted?.();
       },
-      typeof submitQuestion === 'number' ? submitQuestion : null,
+      currentIndex + 1,
     );
   };
 

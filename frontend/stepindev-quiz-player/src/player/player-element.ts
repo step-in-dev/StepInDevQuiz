@@ -140,7 +140,6 @@ export class StepindevPlayerElement extends HTMLElement {
         alreadySubmitted,
         onBeforeSubmit: () => {
           this.#progressSync?.stop();
-          return latestQuestionNumber;
         },
         onFocusLoss: () => {
           this.#progressSync?.schedule();
