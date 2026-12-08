@@ -203,6 +203,30 @@
                                            controls:TrimmedToolTipAssist.IsEnabled="True" />
                             </Grid>
                         </TreeDataTemplate>
+                        <TreeDataTemplate DataType="vm:LibraryDateGroupNodeViewModel"
+                                          ItemsSource="{Binding Items}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{StaticResource CalendarIcon}"
+                                          Width="15"
+                                          Height="15"
+                                          Margin="0,0,8,0"
+                                          VerticalAlignment="Center"
+                                          Foreground="#5B6B7A" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           FontWeight="SemiBold"
+                                           Foreground="#3D4F5F"
+                                           TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           controls:TrimmedToolTipAssist.IsEnabled="True" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding Items.Count}"
+                                           Classes="date-group-count"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </TreeDataTemplate>
                         <DataTemplate DataType="vm:LibraryItemNodeViewModel">
                             <Grid ColumnDefinitions="Auto,*,Auto"
                                   Background="Transparent"

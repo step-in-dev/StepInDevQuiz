@@ -47,6 +47,19 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
     /// <summary>Unused for items; present so TreeViewItem IsExpanded binding is safe.</summary>
     public bool IsExpanded { get; set; }
 
+    protected string? ToolTipFolderName { get; private set; }
+
+    public void SetToolTipFolderName(string? folderName)
+    {
+        if (string.Equals(ToolTipFolderName, folderName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ToolTipFolderName = folderName;
+        RefreshToolTip();
+    }
+
     public void UpdateTitle(string title)
     {
         DisplayTitle = FormatDisplayTitle(title);

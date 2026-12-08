@@ -50,5 +50,47 @@ public sealed class LibraryItemFormattingTests
         }));
     }
 
+    [Test]
+    public void FormatQuizToolTip_WithFolderName_InsertsFolderLineAfterTitle()
+    {
+        var tip = LibraryItemFormatting.FormatQuizToolTip(
+            "Треугольники", Created, Updated, Taken, "Геометрия");
+
+        Assert.That(tip.Split('\n'), Is.EqualTo(new[]
+        {
+            "Треугольники",
+            "Папка: Геометрия",
+            $"Проведён: {Full(Taken)}",
+            $"Изменён: {Full(Updated)}",
+            $"Создан: {Full(Created)}"
+        }));
+    }
+
+    [Test]
+    public void FormatQuizToolTip_WithEmptyFolderName_OmitsFolderLine()
+    {
+        var tip = LibraryItemFormatting.FormatQuizToolTip("Дроби", null, Updated, null, "  ");
+
+        Assert.That(tip.Split('\n'), Is.EqualTo(new[]
+        {
+            "Дроби",
+            $"Изменён: {Full(Updated)}"
+        }));
+    }
+
+    [Test]
+    public void FormatCrosswordToolTip_WithFolderName_InsertsFolderLineAfterTitle()
+    {
+        var tip = LibraryItemFormatting.FormatCrosswordToolTip("Животные", Created, Updated, "Биология");
+
+        Assert.That(tip.Split('\n'), Is.EqualTo(new[]
+        {
+            "Животные",
+            "Папка: Биология",
+            $"Изменён: {Full(Updated)}",
+            $"Создан: {Full(Created)}"
+        }));
+    }
+
     private static string Full(DateTimeOffset value) => LibraryItemFormatting.FormatFullDateTime(value);
 }

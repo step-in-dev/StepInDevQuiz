@@ -6,7 +6,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed record LibraryTreeProjectionResult(
     IReadOnlyList<ViewModelBase> Roots,
     IReadOnlyList<LibraryFolderNodeViewModel> Folders,
-    bool IsFiltered);
+    IReadOnlyList<LibraryDateGroupNodeViewModel> DateGroups,
+    bool IsFiltered,
+    bool IsDateGrouped);
 
 /// <summary>
 /// Builds library tree roots from a cached snapshot: natural folder order, item sort order,
@@ -15,6 +17,8 @@ public sealed record LibraryTreeProjectionResult(
 public static class LibraryTreeProjection
 {
     private static readonly NaturalStringComparer Natural = NaturalStringComparer.CurrentCultureIgnoreCase;
+
+    public static bool IsDateGroupedOrder(LibrarySortOrder sortOrder) => sortOrder != LibrarySortOrder.Title;
 
     public static int CompareFolders(string left, string right) => Natural.Compare(left, right);
 
@@ -72,7 +76,10 @@ public static class LibraryTreeProjection
         LibrarySortOrder sortOrder,
         string? searchText,
         IReadOnlySet<Guid> collapsedFolderIds,
-        IReadOnlyDictionary<Guid, bool>? previousExpanded)
+        IReadOnlyDictionary<Guid, bool>? previousExpanded,
+        IReadOnlySet<LibraryDateBucket>? collapsedDateBuckets = null,
+        IReadOnlyDictionary<LibraryDateBucket, bool>? previousDateExpanded = null,
+        DateTimeOffset? now = null)
     {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(items);
@@ -80,8 +87,25 @@ public static class LibraryTreeProjection
 
         var query = searchText?.Trim() ?? string.Empty;
         var isFiltered = query.Length > 0;
-        var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, sortOrder));
+        if (IsDateGroupedOrder(sortOrder))
+        {
+            return BuildDateGroupedRoots(
+                folders, items, sortOrder, query, isFiltered, collapsedDateBuckets, previousDateExpanded, now);
+        }
 
+        return BuildFolderRoots(folders, items, sortOrder, query, isFiltered, collapsedFolderIds, previousExpanded);
+    }
+
+    private static LibraryTreeProjectionResult BuildFolderRoots(
+        IReadOnlyList<(Guid Id, string Name)> folders,
+        IReadOnlyList<LibraryItemNodeViewModel> items,
+        LibrarySortOrder sortOrder,
+        string query,
+        bool isFiltered,
+        IReadOnlySet<Guid> collapsedFolderIds,
+        IReadOnlyDictionary<Guid, bool>? previousExpanded)
+    {
+        var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, sortOrder));
         var folderNodes = new List<LibraryFolderNodeViewModel>();
         foreach (var folder in folders.OrderBy(folder => folder.Name, Natural))
         {
@@ -116,8 +140,73 @@ public static class LibraryTreeProjection
 
         var roots = new List<ViewModelBase>(folderNodes);
         roots.AddRange(rootItems);
-        return new LibraryTreeProjectionResult(roots, folderNodes, isFiltered);
+        return new LibraryTreeProjectionResult(roots, folderNodes, [], isFiltered, IsDateGrouped: false);
     }
+
+    private static LibraryTreeProjectionResult BuildDateGroupedRoots(
+        IReadOnlyList<(Guid Id, string Name)> folders,
+        IReadOnlyList<LibraryItemNodeViewModel> items,
+        LibrarySortOrder sortOrder,
+        string query,
+        bool isFiltered,
+        IReadOnlySet<LibraryDateBucket>? collapsedDateBuckets,
+        IReadOnlyDictionary<LibraryDateBucket, bool>? previousDateExpanded,
+        DateTimeOffset? now)
+    {
+        var folderNames = folders.ToDictionary(folder => folder.Id, folder => folder.Name);
+        var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, sortOrder));
+        var matching = items.Where(item =>
+            !isFiltered
+            || MatchesSearch(item, query)
+            || (item.FolderId is Guid fid
+                && folderNames.TryGetValue(fid, out var name)
+                && ContainsQuery(name, query)));
+        var sorted = matching.Order(itemComparer).ToList();
+        var referenceNow = now ?? DateTimeOffset.Now;
+        var buckets = new Dictionary<LibraryDateBucket, List<LibraryItemNodeViewModel>>();
+        foreach (var item in sorted)
+        {
+            var bucket = LibraryDateBucketClassifier.Classify(BucketTimestamp(item, sortOrder), referenceNow);
+            if (!buckets.TryGetValue(bucket, out var list))
+            {
+                list = [];
+                buckets[bucket] = list;
+            }
+
+            list.Add(item);
+        }
+
+        var dateGroups = new List<LibraryDateGroupNodeViewModel>();
+        foreach (var bucket in Enum.GetValues<LibraryDateBucket>())
+        {
+            if (!buckets.TryGetValue(bucket, out var bucketItems) || bucketItems.Count == 0)
+            {
+                continue;
+            }
+
+            var node = new LibraryDateGroupNodeViewModel(bucket)
+            {
+                IsExpanded = isFiltered
+                    || ResolveDateExpanded(bucket, collapsedDateBuckets, previousDateExpanded)
+            };
+            foreach (var item in bucketItems)
+            {
+                node.Items.Add(item);
+            }
+
+            dateGroups.Add(node);
+        }
+
+        return new LibraryTreeProjectionResult(
+            dateGroups.Cast<ViewModelBase>().ToList(),
+            [],
+            dateGroups,
+            isFiltered,
+            IsDateGrouped: true);
+    }
+
+    private static DateTimeOffset? BucketTimestamp(LibraryItemNodeViewModel item, LibrarySortOrder sortOrder) =>
+        sortOrder == LibrarySortOrder.LastAttemptNewest ? item.SortActivityAt : item.UpdatedAt;
 
     private static int CompareByActivity(LibraryItemNodeViewModel left, LibraryItemNodeViewModel right)
     {
@@ -144,6 +233,14 @@ public static class LibraryTreeProjection
         previousExpanded is not null && previousExpanded.TryGetValue(folderId, out var wasExpanded)
             ? wasExpanded
             : !collapsedFolderIds.Contains(folderId);
+
+    private static bool ResolveDateExpanded(
+        LibraryDateBucket bucket,
+        IReadOnlySet<LibraryDateBucket>? collapsedDateBuckets,
+        IReadOnlyDictionary<LibraryDateBucket, bool>? previousDateExpanded) =>
+        previousDateExpanded is not null && previousDateExpanded.TryGetValue(bucket, out var wasExpanded)
+            ? wasExpanded
+            : collapsedDateBuckets is null || !collapsedDateBuckets.Contains(bucket);
 
     private static bool ContainsQuery(string? text, string query) =>
         !string.IsNullOrEmpty(text) && text.Contains(query, StringComparison.CurrentCultureIgnoreCase);

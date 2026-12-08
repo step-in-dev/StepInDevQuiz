@@ -20,6 +20,7 @@ public sealed partial class CrosswordNodeViewModel : LibraryItemNodeViewModel
 
     protected override void RefreshToolTip()
     {
-        ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(DisplayTitle, CreatedAt, UpdatedAt);
+        ToolTipText = LibraryItemFormatting.FormatCrosswordToolTip(
+            DisplayTitle, CreatedAt, UpdatedAt, ToolTipFolderName);
     }
 }

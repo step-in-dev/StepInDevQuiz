@@ -128,6 +128,11 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
+        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true })
+        {
+            return;
+        }
+
         var modifiers = e.KeyModifiers;
         if (modifiers.HasFlag(KeyModifiers.Control) || modifiers.HasFlag(KeyModifiers.Shift))
         {
@@ -208,14 +213,14 @@ public partial class LibraryTreeView : UserControl
         // Avalonia only toggles on PART_HeaderPresenter. Double-tap on the rest of the
         // selected row (padding, chevron column) still selects, but would not expand.
         if (FindOwningTreeViewItem(e.Source) is not TreeViewItem item
-            || item.DataContext is not LibraryFolderNodeViewModel folder
-            || folder.Items.Count == 0
+            || item.DataContext is not ILibraryGroupNode group
+            || group.Items.Count == 0
             || IsExpandCollapseChevron(e.Source))
         {
             return;
         }
 
-        folder.IsExpanded = !folder.IsExpanded;
+        group.IsExpanded = !group.IsExpanded;
         e.Handled = true;
     }
 
@@ -256,7 +261,9 @@ public partial class LibraryTreeView : UserControl
 
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
-        if (!TryGetDraggedItemId(e.DataTransfer, out _) || _activeDragTitle is null)
+        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true }
+            || !TryGetDraggedItemId(e.DataTransfer, out _)
+            || _activeDragTitle is null)
         {
             e.DragEffects = DragDropEffects.None;
             e.Handled = true;
@@ -281,13 +288,11 @@ public partial class LibraryTreeView : UserControl
     {
         e.Handled = true;
 
-        if (!TryGetDraggedItemId(e.DataTransfer, out var itemId))
+        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true }
+            || !TryGetDraggedItemId(e.DataTransfer, out var itemId)
+            || DataContext is not LibraryWorkspaceViewModel workspace)
         {
-            return;
-        }
-
-        if (DataContext is not LibraryWorkspaceViewModel workspace)
-        {
+            HideDragTooltip();
             return;
         }
 

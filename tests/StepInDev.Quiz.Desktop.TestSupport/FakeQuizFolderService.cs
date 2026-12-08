@@ -29,12 +29,31 @@ public sealed class FakeQuizFolderService : IQuizFolderService
         return _folders.ToList();
     }
 
-    public Task<Guid> Create(string name, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task<Guid> Create(string name, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Guid.NewGuid();
+        _folders.Add(new QuizFolderSummary(id, name, DateTimeOffset.UtcNow));
+        return Task.FromResult(id);
+    }
 
-    public Task Rename(Guid id, string name, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task Rename(Guid id, string name, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var index = _folders.FindIndex(folder => folder.Id == id);
+        if (index < 0)
+        {
+            throw new InvalidOperationException($"Folder {id} was not found.");
+        }
 
-    public Task Delete(Guid id, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+        _folders[index] = _folders[index] with { Name = name };
+        return Task.CompletedTask;
+    }
+
+    public Task Delete(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _folders.RemoveAll(folder => folder.Id == id);
+        return Task.CompletedTask;
+    }
 }

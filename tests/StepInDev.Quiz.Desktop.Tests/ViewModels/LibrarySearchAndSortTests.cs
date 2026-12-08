@@ -118,9 +118,11 @@ public sealed class LibrarySearchAndSortTests
 
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
 
-        Assert.That(RootTitles(host.Workspace), Is.EqualTo(
-            ["Урок 10", "Урок 2", "Урок 1 — вариант 2", "Урок 1", "Открытый тест"]));
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
+        Assert.That(VisibleItemTitles(host.Workspace), Is.EqualTo(
+            ["Урок 10", "Урок 2", "Урок 1 — вариант 2", "Урок 1", "Окружности", "Треугольники", "Открытый тест"]));
         Assert.That(host.Workspace.IsNonDefaultSort, Is.True);
+        Assert.That(host.Workspace.IsDateGrouped, Is.True);
         Assert.That((await host.UiPreferences.Load()).QuizSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
     }
 
@@ -134,8 +136,11 @@ public sealed class LibrarySearchAndSortTests
 
         host.Workspace.SortOrder = LibrarySortOrder.LastAttemptNewest;
 
-        Assert.That(RootTitles(host.Workspace), Is.EqualTo(
-            ["Урок 2", "Урок 1", "Урок 10", "Урок 1 — вариант 2", "Открытый тест"]));
+        Assert.That(VisibleItemTitles(host.Workspace), Is.EqualTo(
+            ["Урок 2", "Урок 1", "Урок 10", "Урок 1 — вариант 2", "Окружности", "Треугольники", "Открытый тест"]));
+        Assert.That(
+            host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>().Select(group => group.Name),
+            Does.Contain("Не проводились"));
     }
 
     [Test]
@@ -147,7 +152,7 @@ public sealed class LibrarySearchAndSortTests
         await host.Workspace.LoadAsync();
 
         Assert.That(host.Workspace.SortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
-        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Урок 10"));
+        Assert.That(VisibleItemTitles(host.Workspace)[0], Is.EqualTo("Урок 10"));
     }
 
     [Test]
@@ -189,25 +194,28 @@ public sealed class LibrarySearchAndSortTests
         Assert.That(preferences.CrosswordSortOrder, Is.EqualTo(LibrarySortOrder.UpdatedNewest));
         Assert.That(preferences.QuizSortOrder, Is.EqualTo(LibrarySortOrder.Title));
         Assert.That(workspace.SupportsLastAttemptSort, Is.False);
-        Assert.That(RootTitles(workspace), Is.EqualTo(["Животные"]));
-        Assert.That(((CrosswordNodeViewModel)workspace.TreeRoots[0]).SearchCode, Is.EqualTo("ANML42"));
+        Assert.That(VisibleItemTitles(workspace), Is.EqualTo(["Животные"]));
+        Assert.That(VisibleItem(workspace, "Животные").SearchCode, Is.EqualTo("ANML42"));
     }
 
     [Test]
-    public async Task LastAttemptReorder_KeepsFolderSelection()
+    public async Task LastAttemptReorder_KeepsDateGroupSelection()
     {
         using var host = CreateHost();
         await host.Workspace.LoadAsync();
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
-        var folder = Folder(host.Workspace);
-        host.Workspace.SelectedNode = folder;
-        host.Workspace.SetSelectedNodes([folder]);
+        var group = host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
+            .Single(node => node.Items.Any(item => item.Id == host.Editor.Id));
+        host.Workspace.SelectedNode = group;
+        host.Workspace.SetSelectedNodes([group]);
 
         host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Day.AddDays(50));
 
-        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
-        Assert.That(host.Workspace.SelectedNode, Is.SameAs(folder));
-        Assert.That(host.Workspace.SelectedNodes, Is.EqualTo(new[] { folder }));
+        Assert.That(VisibleItemTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(
+            host.Workspace.SelectedNode,
+            Is.InstanceOf<LibraryDateGroupNodeViewModel>()
+                .And.Property(nameof(LibraryDateGroupNodeViewModel.Bucket)).EqualTo(group.Bucket));
     }
 
     [Test]
@@ -217,14 +225,14 @@ public sealed class LibrarySearchAndSortTests
         await host.Workspace.LoadAsync();
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         var node = (QuizNodeViewModel)host.Workspace.SelectedNode!;
-        Assert.That(RootTitles(host.Workspace)[^1], Is.EqualTo("Открытый тест"));
+        Assert.That(VisibleItemTitles(host.Workspace)[^1], Is.EqualTo("Открытый тест"));
         var before = DateTimeOffset.UtcNow;
 
         host.Editor.Mode = QuizMode.Practice;
         await host.Editor.SaveQuietAsync();
 
         Assert.That(node.UpdatedAt, Is.GreaterThanOrEqualTo(before));
-        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(VisibleItemTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(node));
     }
 
@@ -263,7 +271,7 @@ public sealed class LibrarySearchAndSortTests
 
         host.Editor.Code = "NEWQ2B";
 
-        Assert.That(RootTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
+        Assert.That(VisibleItemTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
         Assert.That(((QuizNodeViewModel)host.Workspace.SelectedNode!).SearchCode, Is.EqualTo("NEWQ2B"));
     }
 
@@ -281,20 +289,20 @@ public sealed class LibrarySearchAndSortTests
         await host.Workspace.LoadAsync();
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
-        var quizOrder = RootTitles(host.Workspace);
+        var quizOrder = VisibleItemTitles(host.Workspace);
         var details = new CrosswordDetailsViewModel(host.Shell, workspace, alpha);
         workspace.AttachDetailsForTests(details);
-        Assert.That(RootTitles(workspace), Is.EqualTo(["Столицы", "Растения", "Животные"]));
+        Assert.That(VisibleItemTitles(workspace), Is.EqualTo(["Столицы", "Растения", "Животные"]));
 
         details.Title = "Животные и птицы";
         await host.Shell.FlushOpenWorkspacesAsync();
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
-        Assert.That(RootTitles(workspace)[0], Is.EqualTo("Животные и птицы"));
-        Assert.That(RootTitles(host.Workspace), Is.EqualTo(quizOrder), "a crossword save must not stamp the quiz row");
+        Assert.That(VisibleItemTitles(workspace)[0], Is.EqualTo("Животные и птицы"));
+        Assert.That(VisibleItemTitles(host.Workspace), Is.EqualTo(quizOrder), "a crossword save must not stamp the quiz row");
 
         details.Code = "NEWC2B";
-        var node = (CrosswordNodeViewModel)workspace.TreeRoots[0];
+        var node = (CrosswordNodeViewModel)VisibleItem(workspace, "Животные и птицы");
         Assert.That(node.SearchCode, Is.EqualTo("NEWC2B"));
         Assert.That(node.UpdatedAt, Is.GreaterThan(Day.AddDays(2)));
     }
@@ -394,4 +402,18 @@ public sealed class LibrarySearchAndSortTests
 
     private static List<string> RootTitles(LibraryWorkspaceViewModel workspace) =>
         workspace.TreeRoots.OfType<LibraryItemNodeViewModel>().Select(item => item.DisplayTitle).ToList();
+
+    private static LibraryItemNodeViewModel VisibleItem(LibraryWorkspaceViewModel workspace, string title) =>
+        VisibleItems(workspace).Single(item => item.DisplayTitle == title);
+
+    private static List<string> VisibleItemTitles(LibraryWorkspaceViewModel workspace) =>
+        VisibleItems(workspace).Select(item => item.DisplayTitle).ToList();
+
+    private static IEnumerable<LibraryItemNodeViewModel> VisibleItems(LibraryWorkspaceViewModel workspace) =>
+        workspace.TreeRoots.SelectMany(root => root switch
+        {
+            ILibraryGroupNode group => group.Items,
+            LibraryItemNodeViewModel item => [item],
+            _ => []
+        });
 }

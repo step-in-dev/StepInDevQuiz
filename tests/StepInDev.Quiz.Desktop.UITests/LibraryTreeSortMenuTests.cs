@@ -29,13 +29,17 @@ public sealed class LibraryTreeSortMenuTests
         var window = Show(new QuizWorkspaceView { DataContext = host.Workspace });
 
         ClickSortItem(window, "Недавно изменённые");
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Not.Empty);
         Assert.That(Titles(host.Workspace), Is.EqualTo(["Б тест", "А тест", "В тест"]));
 
         ClickSortItem(window, "Недавно проведённые");
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Not.Empty);
         Assert.That(Titles(host.Workspace), Is.EqualTo(["А тест", "Б тест", "В тест"]));
         Assert.That((await host.UiPreferences.Load()).QuizSortOrder, Is.EqualTo(LibrarySortOrder.LastAttemptNewest));
 
         ClickSortItem(window, "По названию");
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Empty);
         Assert.That(Titles(host.Workspace), Is.EqualTo(["А тест", "Б тест", "В тест"]));
         Assert.That(host.Workspace.SortOrder, Is.EqualTo(LibrarySortOrder.Title));
     }
@@ -87,5 +91,10 @@ public sealed class LibraryTreeSortMenuTests
         ?? throw new AssertionException($"Menu item «{header}» should be in the open flyout.");
 
     private static List<string> Titles(LibraryWorkspaceViewModel workspace) =>
-        workspace.TreeRoots.OfType<LibraryItemNodeViewModel>().Select(item => item.DisplayTitle).ToList();
+        workspace.TreeRoots.SelectMany(root => root switch
+        {
+            ILibraryGroupNode group => group.Items.Select(item => item.DisplayTitle),
+            LibraryItemNodeViewModel item => [item.DisplayTitle],
+            _ => []
+        }).ToList();
 }

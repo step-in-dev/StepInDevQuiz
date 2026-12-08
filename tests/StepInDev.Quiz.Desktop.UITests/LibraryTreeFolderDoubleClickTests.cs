@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -16,6 +17,8 @@ namespace StepInDev.Quiz.Desktop.UITests;
 [TestFixture]
 public sealed class LibraryTreeFolderDoubleClickTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 12, 0, 0, TimeSpan.FromHours(3));
+
     [AvaloniaTest]
     public void DoubleClick_OnSelectionTopEdge_TogglesExpanded()
     {
@@ -102,6 +105,77 @@ public sealed class LibraryTreeFolderDoubleClickTests
         DoubleClick(window, nestedRoot, new Point(nestedRoot.Bounds.Width / 2, 1));
 
         Assert.That(folder.IsExpanded, Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task DoubleClick_OnDateGroup_TogglesExpanded()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Сегодняшний") with { UpdatedAt = Now });
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Вчерашний") with { UpdatedAt = Now.AddDays(-1) }, null);
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var group = host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>().First();
+        Assert.That(group.IsExpanded, Is.True);
+
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var groupItem = window.GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .First(item => ReferenceEquals(item.DataContext, group));
+        var layoutRoot = groupItem.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Name == "PART_LayoutRoot");
+        var label = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(block => block.Text == group.Name);
+        var labelInRoot = label.TranslatePoint(new Point(label.Bounds.Width / 2, 0), layoutRoot)
+            ?? throw new AssertionException("Date group label should be in the row.");
+
+        DoubleClick(window, layoutRoot, new Point(labelInRoot.X, 1));
+
+        Assert.That(group.IsExpanded, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task DateGrouped_PointerPress_DoesNotArmDrag()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Сегодняшний") with { UpdatedAt = Now });
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var item = host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>().First().Items[0];
+        var row = window.GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .First(node => ReferenceEquals(node.DataContext, item));
+        var layoutRoot = row.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Name == "PART_LayoutRoot");
+        var press = TranslateToWindow(window, layoutRoot, new Point(layoutRoot.Bounds.Width / 2, 1));
+
+        window.MouseMove(press);
+        window.MouseDown(press, MouseButton.Left);
+        window.MouseMove(press + new Vector(20, 20));
+        Dispatcher.UIThread.RunJobs();
+
+        var tooltip = treeView.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "DragTooltip");
+        Assert.That(tooltip.IsVisible, Is.False);
+        window.MouseUp(press, MouseButton.Left);
     }
 
     private static (Window Window, LibraryFolderNodeViewModel Folder, Border LayoutRoot, TextBlock Label)

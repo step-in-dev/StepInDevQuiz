@@ -58,7 +58,7 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
     protected override void RefreshToolTip()
     {
         ToolTipText = LibraryItemFormatting.FormatQuizToolTip(
-            DisplayTitle, CreatedAt, UpdatedAt, LastAttemptAt);
+            DisplayTitle, CreatedAt, UpdatedAt, LastAttemptAt, ToolTipFolderName);
     }
 
     public static string FormatTitle(string title) =>

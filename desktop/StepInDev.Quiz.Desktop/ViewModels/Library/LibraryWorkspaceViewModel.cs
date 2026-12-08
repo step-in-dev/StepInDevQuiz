@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -57,6 +56,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsSortByUpdatedNewest))]
     [NotifyPropertyChangedFor(nameof(IsSortByLastAttemptNewest))]
     [NotifyPropertyChangedFor(nameof(IsNonDefaultSort))]
+    [NotifyPropertyChangedFor(nameof(IsDateGrouped))]
     [NotifyPropertyChangedFor(nameof(SortButtonTooltip))]
     public partial LibrarySortOrder SortOrder { get; set; } = LibrarySortOrder.Title;
 
@@ -66,7 +66,14 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public bool IsSortByLastAttemptNewest => SortOrder == LibrarySortOrder.LastAttemptNewest;
 
+    public bool IsDateGrouped => LibraryTreeProjection.IsDateGroupedOrder(SortOrder);
+
     public bool IsNonDefaultSort => SortOrder != LibrarySortOrder.Title;
+
+    internal Func<DateTimeOffset> NowProvider { get; set; } = static () => DateTimeOffset.Now;
+
+    internal Func<string, string, string, string, Task<string?>> PromptTextAsync { get; set; } =
+        ShellDialogs.PromptTextAsync;
 
     public string SortButtonTooltip => SortOrder switch
     {
@@ -269,12 +276,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         _ = PersistSortOrderAsync(value);
     }
 
-    private Task ReprojectKeepingSelectionAsync()
-    {
-        var folder = SelectedNode as LibraryFolderNodeViewModel;
-        return ApplyTreeProjectionAsync(folder is null ? OpenedItemId : null, folder?.Id, false, revealTarget: false);
-    }
-
     private async Task PersistSortOrderAsync(LibrarySortOrder order)
     {
         try
@@ -400,63 +401,35 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         }
     }
 
-    protected void ReorderItemNode(LibraryItemNodeViewModel node)
-    {
-        if (node.FolderId is Guid folderId)
-        {
-            if (FindFolderNode(folderId) is { } folder
-                && LibraryTreeProjection.SortedMove(folder.Items, node, SortOrder) is { } inFolder)
-            {
-                MoveKeepingSelection(() => folder.Items.Move(inFolder.From, inFolder.To));
-            }
-
-            return;
-        }
-
-        if (LibraryTreeProjection.SortedMove(TreeRoots, node, SortOrder) is { } atRoot)
-        {
-            MoveKeepingSelection(() => TreeRoots.Move(atRoot.From, atRoot.To));
-        }
-    }
-
-    /// <summary>Stamps the row with a fresh «Изменён» date and re-sorts it when the order depends on it.</summary>
-    protected void MarkItemUpdated(LibraryItemNodeViewModel node)
-    {
-        node.MarkUpdated(DateTimeOffset.UtcNow);
-        ReorderItemNode(node);
-    }
-
-    // Avalonia TreeView can clear SelectedItem when the selected node is moved
-    // (avaloniaui/avalonia#16279); suppress save-on-deselect and restore the previous selection.
-    private void MoveKeepingSelection(Action move)
-    {
-        var selectedNode = SelectedNode;
-        var selectedNodes = SelectedNodes;
-        SuppressSelectionHandler = true;
-        try
-        {
-            move();
-            SelectedNode = selectedNode;
-            SetSelectedNodes(selectedNodes);
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
-    }
-
     [RelayCommand]
     private async Task NewFolderAsync()
     {
         try
         {
-            var name = await ShellDialogs.PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
+            var name = await PromptTextAsync("Новая папка", "Название папки", string.Empty, "Название");
             if (name is null)
             {
                 return;
             }
 
             var id = await CreateFolderCoreAsync(name);
+            if (IsDateGrouped)
+            {
+                _suppressSortSave = true;
+                try
+                {
+                    SortOrder = LibrarySortOrder.Title;
+                }
+                finally
+                {
+                    _suppressSortSave = false;
+                }
+
+                await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: id);
+                await PersistSortOrderAsync(LibrarySortOrder.Title);
+                return;
+            }
+
             await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: id);
         }
         catch (Exception ex)
@@ -475,7 +448,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var name = await ShellDialogs.PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
+            var name = await PromptTextAsync("Переименовать папку", "Новое название", folder.Name, "Название");
             if (name is null)
             {
                 return;
@@ -591,134 +564,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected Guid? ResolveTargetFolderId() =>
         LibrarySelection.ResolveTargetFolderId(EffectiveSelectedNodes, _tree);
-
-    protected async Task RebuildTreeAsync(
-        Guid? selectItemId = null,
-        Guid? selectFolderId = null,
-        bool expandSelectedParent = false)
-    {
-        var folders = await ListFoldersAsync();
-        var items = await ListItemNodesAsync();
-        _tree.SetSnapshot(folders, items);
-        OnItemsSnapshotReady(_tree.Items);
-        await ApplyTreeProjectionAsync(selectItemId, selectFolderId, expandSelectedParent, revealTarget: true);
-    }
-
-    private async Task ApplyTreeProjectionAsync(
-        Guid? selectItemId,
-        Guid? selectFolderId,
-        bool expandSelectedParent,
-        bool revealTarget)
-    {
-        var expandedParentId = ApplyTreeProjection(selectItemId, selectFolderId, expandSelectedParent, revealTarget);
-        if (expandedParentId is Guid parentId)
-        {
-            // Excluded explicitly: CollapsedFolderIdsAfterRebuild unions saved ids back in, and the
-            // in-memory set must stay intact until RecordCollapsedFolderIds so a failed write rolls back.
-            await PersistCollapsedFoldersAsync(_tree.CollapsedFolderIdsExpanding(parentId));
-        }
-        else if (!_tree.IsFiltered)
-        {
-            // Filtered trees hide folders; only an explicit parent expand is worth saving there.
-            await PersistCollapsedFoldersIfChangedAsync();
-        }
-    }
-
-    private Guid? ApplyTreeProjection(
-        Guid? selectItemId,
-        Guid? selectFolderId,
-        bool expandSelectedParent,
-        bool revealTarget)
-    {
-        var projection = _tree.Project(SortOrder, SearchText);
-        // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
-        // targets; re-selecting the already opened item on reload or delete must keep the search.
-        var revealItemId = expandSelectedParent ? selectItemId : null;
-        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, revealItemId, selectFolderId))
-        {
-            _suppressSearchProjection = true;
-            try
-            {
-                SearchText = string.Empty;
-            }
-            finally
-            {
-                _suppressSearchProjection = false;
-            }
-
-            projection = _tree.Project(SortOrder, SearchText);
-        }
-
-        Guid? expandedParentId = null;
-        _suppressCollapsedFolderSave = true;
-        SuppressSelectionHandler = true;
-        try
-        {
-            _tree.ShowProjection(projection, OnFolderNodePropertyChanged);
-            HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
-
-            var target = _tree.FindSelectionTarget(selectItemId, selectFolderId);
-            if (expandSelectedParent &&
-                target is LibraryItemNodeViewModel item &&
-                item.FolderId is Guid parentFolderId &&
-                _tree.FindFolder(parentFolderId) is { } folder)
-            {
-                folder.IsExpanded = true;
-                expandedParentId = _tree.CollapsedFolderIds.Contains(parentFolderId) ? parentFolderId : null;
-            }
-
-            // Drops removed rows so create cannot target a folder/item that no longer exists.
-            var selection = _tree.SelectionAfterProjection(SelectedNode, SelectedNodes, target);
-            SelectedNode = target;
-            SetSelectedNodes(selection);
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-            _suppressCollapsedFolderSave = false;
-        }
-
-        return expandedParentId;
-    }
-
-    private void OnFolderNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        // Search auto-expands folders; that must not overwrite the saved collapsed state.
-        if (e.PropertyName != nameof(LibraryFolderNodeViewModel.IsExpanded)
-            || _suppressCollapsedFolderSave
-            || _tree.IsFiltered)
-        {
-            return;
-        }
-
-        _ = PersistCollapsedFoldersAsync(_tree.CollectCollapsedFolderIds());
-    }
-
-    private async Task PersistCollapsedFoldersIfChangedAsync()
-    {
-        var collapsed = _tree.CollapsedFolderIdsAfterRebuild();
-        if (_tree.CollapsedFolderIds.SetEquals(collapsed))
-        {
-            return;
-        }
-
-        await PersistCollapsedFoldersAsync(collapsed);
-    }
-
-    private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
-    {
-        var rollback = _tree.RecordCollapsedFolderIds(collapsed);
-        try
-        {
-            await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                store.Update(current => WithCollapsedFolderIds(current, collapsed)));
-        }
-        catch (Exception ex)
-        {
-            rollback();
-            NotifyCaughtError(ex);
-        }
-    }
 
     protected LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => _tree.FindFolder(folderId);
 

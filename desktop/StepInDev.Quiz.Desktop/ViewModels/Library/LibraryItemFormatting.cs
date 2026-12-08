@@ -12,9 +12,11 @@ public static class LibraryItemFormatting
         string displayTitle,
         DateTimeOffset? createdAt,
         DateTimeOffset updatedAt,
-        DateTimeOffset? lastAttemptAt)
+        DateTimeOffset? lastAttemptAt,
+        string? folderName = null)
     {
         var text = new StringBuilder(displayTitle);
+        AppendFolder(text, folderName);
         if (lastAttemptAt is DateTimeOffset lastAt)
         {
             text.Append('\n').Append("Проведён: ").Append(FormatFullDateTime(lastAt));
@@ -27,11 +29,21 @@ public static class LibraryItemFormatting
     public static string FormatCrosswordToolTip(
         string displayTitle,
         DateTimeOffset? createdAt,
-        DateTimeOffset updatedAt)
+        DateTimeOffset updatedAt,
+        string? folderName = null)
     {
         var text = new StringBuilder(displayTitle);
+        AppendFolder(text, folderName);
         AppendDates(text, createdAt, updatedAt);
         return text.ToString();
+    }
+
+    private static void AppendFolder(StringBuilder text, string? folderName)
+    {
+        if (!string.IsNullOrWhiteSpace(folderName))
+        {
+            text.Append('\n').Append("Папка: ").Append(folderName);
+        }
     }
 
     private static void AppendDates(

@@ -11,6 +11,8 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed class LibraryTreeState
 {
     private List<LibraryItemNodeViewModel> _items = [];
+    private HashSet<LibraryDateBucket> _collapsedDateBuckets = [];
+    private LibrarySortOrder? _projectedSortOrder;
 
     public ObservableCollection<ViewModelBase> Roots { get; } = [];
 
@@ -20,6 +22,8 @@ public sealed class LibraryTreeState
 
     /// <summary>True while <see cref="Roots"/> shows a search result (folders forced open).</summary>
     public bool IsFiltered { get; set; }
+
+    public bool IsDateGrouped { get; private set; }
 
     public HashSet<Guid> CollapsedFolderIds { get; set; } = [];
 
@@ -47,32 +51,89 @@ public sealed class LibraryTreeState
         _items = [.. items];
     }
 
-    public LibraryTreeProjectionResult Project(LibrarySortOrder sortOrder, string searchText)
+    public LibraryTreeProjectionResult Project(
+        LibrarySortOrder sortOrder,
+        string searchText,
+        DateTimeOffset? now = null)
     {
-        // Filtered trees force folders open, so only an unfiltered tree carries the user's fold state.
-        var expanded = IsFiltered
-            ? null
-            : RootFolders().ToDictionary(folder => folder.Id, folder => folder.IsExpanded);
-        return LibraryTreeProjection.BuildRoots(Folders, _items, sortOrder, searchText, CollapsedFolderIds, expanded);
+        var willBeDateGrouped = LibraryTreeProjection.IsDateGroupedOrder(sortOrder);
+        var sortChanged = _projectedSortOrder is { } previous && previous != sortOrder;
+
+        // Filtered trees force folders open, so only an unfiltered folder tree carries fold state.
+        var previousExpanded = !IsFiltered && !IsDateGrouped
+            ? RootFolders().ToDictionary(folder => folder.Id, folder => folder.IsExpanded)
+            : null;
+
+        IReadOnlyDictionary<LibraryDateBucket, bool>? previousDateExpanded = null;
+        if (!IsFiltered && IsDateGrouped)
+        {
+            _collapsedDateBuckets = RootDateGroups()
+                .Where(group => !group.IsExpanded)
+                .Select(group => group.Bucket)
+                .ToHashSet();
+            if (willBeDateGrouped && !sortChanged)
+            {
+                previousDateExpanded = RootDateGroups()
+                    .ToDictionary(group => group.Bucket, group => group.IsExpanded);
+            }
+            else if (sortChanged)
+            {
+                _collapsedDateBuckets.Clear();
+            }
+        }
+
+        if (!willBeDateGrouped)
+        {
+            _collapsedDateBuckets.Clear();
+        }
+
+        var projection = LibraryTreeProjection.BuildRoots(
+            Folders,
+            _items,
+            sortOrder,
+            searchText,
+            CollapsedFolderIds,
+            previousExpanded,
+            _collapsedDateBuckets,
+            previousDateExpanded,
+            now);
+        _projectedSortOrder = sortOrder;
+        return projection;
     }
 
     /// <summary>
-    /// Shows the projection with minimal collection changes: shown folder nodes are reused by id and rows
-    /// are inserted/removed/moved in place, so the TreeView keeps the containers of unchanged rows
-    /// (search typing would otherwise rebuild every row). The handler follows folders in and out.
+    /// Shows the projection with minimal collection changes: shown folder/date-group nodes are reused
+    /// and rows are inserted/removed/moved in place, so the TreeView keeps unchanged containers.
+    /// Returns items whose parent collection changed (Avalonia drops those from multi-selection).
     /// </summary>
-    public void ShowProjection(LibraryTreeProjectionResult projection, PropertyChangedEventHandler folderChanged)
+    public HashSet<LibraryItemNodeViewModel> ShowProjection(
+        LibraryTreeProjectionResult projection,
+        PropertyChangedEventHandler folderChanged)
     {
-        var shown = RootFolders().ToDictionary(folder => folder.Id);
+        ApplyToolTipFolderNames(projection.IsDateGrouped);
+        var parentsBefore = CaptureItemParents();
+
+        var shownFolders = RootFolders().ToDictionary(folder => folder.Id);
+        var shownDateGroups = RootDateGroups().ToDictionary(group => group.Bucket);
         var target = new List<ViewModelBase>(projection.Roots.Count);
         foreach (var root in projection.Roots)
         {
-            if (root is LibraryFolderNodeViewModel projected && shown.Remove(projected.Id, out var folder))
+            if (root is LibraryFolderNodeViewModel projectedFolder
+                && shownFolders.Remove(projectedFolder.Id, out var folder))
             {
-                folder.Name = projected.Name;
-                folder.IsExpanded = projected.IsExpanded;
-                SyncInPlace(folder.Items, projected.Items);
+                folder.Name = projectedFolder.Name;
+                folder.IsExpanded = projectedFolder.IsExpanded;
+                SyncInPlace(folder.Items, projectedFolder.Items);
                 target.Add(folder);
+                continue;
+            }
+
+            if (root is LibraryDateGroupNodeViewModel projectedDate
+                && shownDateGroups.Remove(projectedDate.Bucket, out var dateGroup))
+            {
+                dateGroup.IsExpanded = projectedDate.IsExpanded;
+                SyncInPlace(dateGroup.Items, projectedDate.Items);
+                target.Add(dateGroup);
                 continue;
             }
 
@@ -84,13 +145,75 @@ public sealed class LibraryTreeState
             target.Add(root);
         }
 
-        foreach (var removed in shown.Values)
+        foreach (var removed in shownFolders.Values)
         {
             removed.PropertyChanged -= folderChanged;
         }
 
         IsFiltered = projection.IsFiltered;
+        IsDateGrouped = projection.IsDateGrouped;
         SyncInPlace(Roots, target);
+
+        var parentsAfter = CaptureItemParents();
+        var reparented = new HashSet<LibraryItemNodeViewModel>();
+        foreach (var item in _items)
+        {
+            parentsBefore.TryGetValue(item, out var before);
+            parentsAfter.TryGetValue(item, out var after);
+            if (!ReferenceEquals(before, after))
+            {
+                reparented.Add(item);
+            }
+        }
+
+        return reparented;
+    }
+
+    private void ApplyToolTipFolderNames(bool dateGrouped)
+    {
+        var folderNames = dateGrouped
+            ? Folders.ToDictionary(folder => folder.Id, folder => folder.Name)
+            : null;
+        foreach (var item in _items)
+        {
+            string? name = null;
+            if (folderNames is not null
+                && item.FolderId is Guid fid
+                && folderNames.TryGetValue(fid, out var folderName))
+            {
+                name = folderName;
+            }
+
+            item.SetToolTipFolderName(name);
+        }
+    }
+
+    private Dictionary<LibraryItemNodeViewModel, object?> CaptureItemParents()
+    {
+        var parents = new Dictionary<LibraryItemNodeViewModel, object?>(
+            _items.Count,
+            ReferenceEqualityComparer.Instance);
+        foreach (var item in _items)
+        {
+            parents[item] = null;
+        }
+
+        foreach (var root in Roots)
+        {
+            if (root is LibraryItemNodeViewModel rootItem)
+            {
+                parents[rootItem] = Roots;
+            }
+            else if (root is ILibraryGroupNode group)
+            {
+                foreach (var item in group.Items)
+                {
+                    parents[item] = group.Items;
+                }
+            }
+        }
+
+        return parents;
     }
 
     private static void SyncInPlace<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
@@ -143,8 +266,10 @@ public sealed class LibraryTreeState
         var itemHidden = itemId is Guid id
             && _items.Any(item => item.Id == id)
             && !projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
-            && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id));
-        var folderHidden = folderId is Guid fid
+            && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id))
+            && !projection.DateGroups.Any(group => group.Items.Any(item => item.Id == id));
+        var folderHidden = !projection.IsDateGrouped
+            && folderId is Guid fid
             && Folders.Any(folder => folder.Id == fid)
             && projection.Folders.All(folder => folder.Id != fid);
         return itemHidden || folderHidden;
@@ -152,8 +277,29 @@ public sealed class LibraryTreeState
 
     public IEnumerable<LibraryFolderNodeViewModel> RootFolders() => Roots.OfType<LibraryFolderNodeViewModel>();
 
+    public IEnumerable<LibraryDateGroupNodeViewModel> RootDateGroups() =>
+        Roots.OfType<LibraryDateGroupNodeViewModel>();
+
     public LibraryFolderNodeViewModel? FindFolder(Guid folderId) =>
         RootFolders().FirstOrDefault(folder => folder.Id == folderId);
+
+    public LibraryDateGroupNodeViewModel? FindDateGroup(LibraryDateBucket bucket) =>
+        RootDateGroups().FirstOrDefault(group => group.Bucket == bucket);
+
+    public ILibraryGroupNode? FindParentGroup(LibraryItemNodeViewModel item)
+    {
+        foreach (var root in Roots)
+        {
+            if (root is ILibraryGroupNode group && group.Items.Contains(item))
+            {
+                return group;
+            }
+        }
+
+        return null;
+    }
+
+    public void MarkDateBucketExpanded(LibraryDateBucket bucket) => _collapsedDateBuckets.Remove(bucket);
 
     /// <summary>
     /// Finds the item in the cached snapshot (including ones hidden by the search). The snapshot is
@@ -171,9 +317,9 @@ public sealed class LibraryTreeState
                 return item;
             }
 
-            if (root is LibraryFolderNodeViewModel folder)
+            if (root is ILibraryGroupNode group)
             {
-                var nested = folder.Items.FirstOrDefault(node => node.Id == itemId);
+                var nested = group.Items.FirstOrDefault(node => node.Id == itemId);
                 if (nested is not null)
                 {
                     return nested;
@@ -184,24 +330,39 @@ public sealed class LibraryTreeState
         return null;
     }
 
-    /// <summary>The shown item, or the shown folder when the item is absent or hidden by the search.</summary>
-    public ViewModelBase? FindSelectionTarget(Guid? itemId, Guid? folderId) =>
+    /// <summary>The shown item, date group, or folder when the preferred target is absent or hidden.</summary>
+    public ViewModelBase? FindSelectionTarget(
+        Guid? itemId,
+        Guid? folderId,
+        LibraryDateBucket? dateBucket = null) =>
         (itemId is Guid id ? FindVisibleItem(id) : null) as ViewModelBase
+        ?? (dateBucket is LibraryDateBucket bucket ? FindDateGroup(bucket) : null) as ViewModelBase
         ?? (folderId is Guid shownFolderId ? FindFolder(shownFolderId) : null);
 
     /// <summary>
     /// Rows are updated in place, so the TreeView keeps its multi-selection while the primary row stays
-    /// selected; mirror it (minus removed rows). A new primary row collapses the TreeView selection to it.
+    /// selected; mirror it (minus removed/reparented rows). A new primary row collapses selection to it.
     /// </summary>
     public IReadOnlyList<ViewModelBase> SelectionAfterProjection(
         ViewModelBase? currentPrimary,
         IReadOnlyList<ViewModelBase> currentSelection,
-        ViewModelBase? target)
+        ViewModelBase? target,
+        IReadOnlySet<LibraryItemNodeViewModel> reparented)
     {
         if (target is not null && ReferenceEquals(currentPrimary, target))
         {
+            if (target is LibraryItemNodeViewModel targetItem && reparented.Contains(targetItem))
+            {
+                return [targetItem];
+            }
+
             var shown = EnumerateInDisplayOrder().ToHashSet();
-            return [.. currentSelection.Where(shown.Contains)];
+            return
+            [
+                .. currentSelection.Where(node =>
+                    shown.Contains(node)
+                    && (node is not LibraryItemNodeViewModel item || !reparented.Contains(item)))
+            ];
         }
 
         return target is null ? [] : [target];
@@ -223,9 +384,9 @@ public sealed class LibraryTreeState
         {
             yield return root;
 
-            if (root is LibraryFolderNodeViewModel folder)
+            if (root is ILibraryGroupNode group)
             {
-                foreach (var item in folder.Items)
+                foreach (var item in group.Items)
                 {
                     yield return item;
                 }
