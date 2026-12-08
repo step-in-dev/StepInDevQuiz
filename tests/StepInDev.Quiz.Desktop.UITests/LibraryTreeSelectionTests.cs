@@ -16,25 +16,23 @@ public sealed class LibraryTreeSelectionTests
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 12, 0, 0, TimeSpan.FromHours(3));
 
     [AvaloniaTest]
-    public async Task AttemptReorder_ViewModelSelectionMatchesTreeView()
+    public async Task AttemptReorder_SameBucket_ViewModelSelectionMatchesTreeView()
     {
-        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Открытый тест"));
-        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 1") with { UpdatedAt = Day }, null);
-        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 2") with { UpdatedAt = Day }, null);
+        var openedQuiz = QuizContentFixtures.EmptyQuiz("Открытый тест") with { UpdatedAt = Now.AddHours(-2) };
+        var otherQuiz = QuizContentFixtures.EmptyQuiz("Урок 1") with { UpdatedAt = Now.AddHours(-1) };
+        using var host = new EditorTestHost(openedQuiz);
+        host.QuizService.Seed(otherQuiz, null);
+        host.QuizService.SeedLastAttemptAt(openedQuiz.Id, Now.AddHours(-2));
+        host.QuizService.SeedLastAttemptAt(otherQuiz.Id, Now.AddHours(-1));
         await host.Workspace.LoadAsync();
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
-        var window = new Window
-        {
-            Width = 720,
-            Height = 480,
-            Content = new QuizWorkspaceView { DataContext = host.Workspace }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = Show(host);
         var tree = window.GetVisualDescendants().OfType<TreeView>().First();
         var opened = host.Workspace.SelectedNode!;
-        var other = FindItem(host.Workspace, "Урок 2");
+        var other = FindItem(host.Workspace, "Урок 1");
+        Assert.That(ParentBucket(host.Workspace, opened), Is.EqualTo(LibraryDateBucket.Today));
+        Assert.That(ParentBucket(host.Workspace, other), Is.EqualTo(LibraryDateBucket.Today));
         tree.SelectedItems.Add(other);
         Dispatcher.UIThread.RunJobs();
         Assert.That(host.Workspace.SelectedNodes, Has.Count.EqualTo(2));
@@ -42,32 +40,35 @@ public sealed class LibraryTreeSelectionTests
         host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Now);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.That(FindItem(host.Workspace, "Открытый тест"), Is.SameAs(opened));
+        Assert.That(ParentBucket(host.Workspace, opened), Is.EqualTo(LibraryDateBucket.Today));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(opened));
         Assert.That(
             host.Workspace.SelectedNodes,
             Is.EquivalentTo(tree.SelectedItems.OfType<ViewModelBase>().ToList()));
+        Assert.That(host.Workspace.SelectedNodes, Has.Count.EqualTo(2), "Same-bucket reorder keeps multi-selection.");
     }
 
     [AvaloniaTest]
-    public async Task AttemptReorder_CrossBucket_ViewModelSelectionMatchesTreeView()
+    public async Task AttemptReorder_IntoExistingEarlierBucket_ViewModelSelectionMatchesTreeView()
     {
-        using var host = new EditorTestHost(
-            QuizContentFixtures.EmptyQuiz("Открытый тест") with { UpdatedAt = Now.AddDays(-400) });
-        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 2") with { UpdatedAt = Now.AddDays(-400) }, null);
+        var openedQuiz = QuizContentFixtures.EmptyQuiz("Открытый тест") with { UpdatedAt = Now.AddDays(-400) };
+        var todayQuiz = QuizContentFixtures.EmptyQuiz("Уже сегодня") with { UpdatedAt = Now };
+        var otherQuiz = QuizContentFixtures.EmptyQuiz("Урок 2") with { UpdatedAt = Now.AddDays(-400) };
+        using var host = new EditorTestHost(openedQuiz);
+        host.QuizService.Seed(todayQuiz, null);
+        host.QuizService.SeedLastAttemptAt(todayQuiz.Id, Now);
+        host.QuizService.Seed(otherQuiz, null);
         await host.Workspace.LoadAsync();
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
-        var window = new Window
-        {
-            Width = 720,
-            Height = 480,
-            Content = new QuizWorkspaceView { DataContext = host.Workspace }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = Show(host);
         var tree = window.GetVisualDescendants().OfType<TreeView>().First();
         var opened = host.Workspace.SelectedNode!;
+        Assert.That(ParentBucket(host.Workspace, opened), Is.EqualTo(LibraryDateBucket.NeverTaken));
+        Assert.That(
+            host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
+                .Any(group => group.Bucket == LibraryDateBucket.Today),
+            Is.True);
         var other = FindItem(host.Workspace, "Урок 2");
         tree.SelectedItems.Add(other);
         Dispatcher.UIThread.RunJobs();
@@ -75,6 +76,7 @@ public sealed class LibraryTreeSelectionTests
         host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Now);
         Dispatcher.UIThread.RunJobs();
 
+        Assert.That(ParentBucket(host.Workspace, opened), Is.EqualTo(LibraryDateBucket.Today));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(opened));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(tree.SelectedItem));
         Assert.That(
@@ -93,14 +95,7 @@ public sealed class LibraryTreeSelectionTests
         host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 2"), folderId);
         host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Урок 3"), null);
         await host.Workspace.LoadAsync();
-        var window = new Window
-        {
-            Width = 720,
-            Height = 480,
-            Content = new QuizWorkspaceView { DataContext = host.Workspace }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = Show(host);
         var nestedRow = TitleBlock(window, "Урок 2");
         var rootRow = TitleBlock(window, "Урок 3");
 
@@ -127,14 +122,7 @@ public sealed class LibraryTreeSelectionTests
         await host.Workspace.LoadAsync();
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
-        var window = new Window
-        {
-            Width = 720,
-            Height = 480,
-            Content = new QuizWorkspaceView { DataContext = host.Workspace }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = Show(host);
         var tree = window.GetVisualDescendants().OfType<TreeView>().First();
         tree.SelectedItems.Add(FindItem(host.Workspace, "Урок 2"));
         Dispatcher.UIThread.RunJobs();
@@ -159,6 +147,31 @@ public sealed class LibraryTreeSelectionTests
             host.Workspace.SelectedNodes,
             Is.EquivalentTo(tree.SelectedItems.OfType<ViewModelBase>().ToList()));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(tree.SelectedItem));
+    }
+
+    private static Window Show(EditorTestHost host)
+    {
+        var window = new Window
+        {
+            Width = 720,
+            Height = 480,
+            Content = new QuizWorkspaceView { DataContext = host.Workspace }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static LibraryDateBucket ParentBucket(LibraryWorkspaceViewModel workspace, ViewModelBase node)
+    {
+        if (node is not LibraryItemNodeViewModel item)
+        {
+            throw new AssertionException("Expected a library item.");
+        }
+
+        return workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
+            .Single(group => group.Items.Contains(item))
+            .Bucket;
     }
 
     private static LibraryItemNodeViewModel FindItem(LibraryWorkspaceViewModel workspace, string title) =>

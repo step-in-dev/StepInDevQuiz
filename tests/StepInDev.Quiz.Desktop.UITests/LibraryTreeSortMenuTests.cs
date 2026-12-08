@@ -20,27 +20,33 @@ public sealed class LibraryTreeSortMenuTests
     [AvaloniaTest]
     public async Task QuizSortMenu_ClicksApplyEachOrderAndPersist()
     {
+        var folderId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz("Б тест") with { UpdatedAt = Day });
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Геометрия", Day));
         var older = QuizContentFixtures.EmptyQuiz("А тест") with { UpdatedAt = Day.AddDays(-5) };
         host.QuizService.Seed(older, null);
         host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("В тест") with { UpdatedAt = Day.AddDays(-9) }, null);
+        host.QuizService.Seed(QuizContentFixtures.EmptyQuiz("Г в папке") with { UpdatedAt = Day.AddDays(-2) }, folderId);
         host.QuizService.SeedLastAttemptAt(older.Id, Day.AddDays(1));
         await host.Workspace.LoadAsync();
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Select(folder => folder.Name), Is.EqualTo(["Геометрия"]));
         var window = Show(new QuizWorkspaceView { DataContext = host.Workspace });
 
         ClickSortItem(window, "Недавно изменённые");
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
         Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Not.Empty);
-        Assert.That(Titles(host.Workspace), Is.EqualTo(["Б тест", "А тест", "В тест"]));
+        Assert.That(Titles(host.Workspace), Is.EqualTo(["Б тест", "Г в папке", "А тест", "В тест"]));
 
         ClickSortItem(window, "Недавно проведённые");
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
         Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Not.Empty);
-        Assert.That(Titles(host.Workspace), Is.EqualTo(["А тест", "Б тест", "В тест"]));
+        Assert.That(Titles(host.Workspace), Is.EqualTo(["А тест", "Б тест", "Г в папке", "В тест"]));
         Assert.That((await host.UiPreferences.Load()).QuizSortOrder, Is.EqualTo(LibrarySortOrder.LastAttemptNewest));
 
         ClickSortItem(window, "По названию");
-        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>(), Is.Empty);
+        Assert.That(host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Select(folder => folder.Name), Is.EqualTo(["Геометрия"]));
         Assert.That(host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>(), Is.Empty);
-        Assert.That(Titles(host.Workspace), Is.EqualTo(["А тест", "Б тест", "В тест"]));
+        Assert.That(Titles(host.Workspace), Is.EqualTo(["Г в папке", "А тест", "Б тест", "В тест"]));
         Assert.That(host.Workspace.SortOrder, Is.EqualTo(LibrarySortOrder.Title));
     }
 

@@ -10,8 +10,8 @@ public abstract partial class LibraryWorkspaceViewModel
         if (IsDateGrouped)
         {
             var dateBucket = SelectedNode is LibraryDateGroupNodeViewModel group ? group.Bucket : (LibraryDateBucket?)null;
-            return ApplyTreeProjectionAsync(
-                dateBucket is null ? OpenedItemId : null, null, false, revealTarget: false, dateBucket);
+            // OpenedItemId is the fallback when the selected date bucket disappears after reproject.
+            return ApplyTreeProjectionAsync(OpenedItemId, null, false, revealTarget: false, dateBucket);
         }
 
         var folder = SelectedNode as LibraryFolderNodeViewModel;
@@ -24,7 +24,7 @@ public abstract partial class LibraryWorkspaceViewModel
         {
             var dateBucket = SelectedNode is LibraryDateGroupNodeViewModel group ? group.Bucket : (LibraryDateBucket?)null;
             ApplyTreeProjection(
-                dateBucket is null ? OpenedItemId : null, null, expandSelectedParent: false, revealTarget: false, dateBucket);
+                OpenedItemId, null, expandSelectedParent: false, revealTarget: false, dateBucket);
             return;
         }
 

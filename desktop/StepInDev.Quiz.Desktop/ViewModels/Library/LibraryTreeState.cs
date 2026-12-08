@@ -76,13 +76,10 @@ public sealed class LibraryTreeState
                 previousDateExpanded = RootDateGroups()
                     .ToDictionary(group => group.Bucket, group => group.IsExpanded);
             }
-            else if (sortChanged)
-            {
-                _collapsedDateBuckets.Clear();
-            }
         }
 
-        if (!willBeDateGrouped)
+        // Sort changes (including while searching) and leaving date mode must not keep stale buckets.
+        if (sortChanged || !willBeDateGrouped)
         {
             _collapsedDateBuckets.Clear();
         }
@@ -116,6 +113,7 @@ public sealed class LibraryTreeState
         var shownFolders = RootFolders().ToDictionary(folder => folder.Id);
         var shownDateGroups = RootDateGroups().ToDictionary(group => group.Bucket);
         var target = new List<ViewModelBase>(projection.Roots.Count);
+        var itemSyncs = new List<(ObservableCollection<LibraryItemNodeViewModel> Live, IReadOnlyList<LibraryItemNodeViewModel> Desired)>();
         foreach (var root in projection.Roots)
         {
             if (root is LibraryFolderNodeViewModel projectedFolder
@@ -123,7 +121,7 @@ public sealed class LibraryTreeState
             {
                 folder.Name = projectedFolder.Name;
                 folder.IsExpanded = projectedFolder.IsExpanded;
-                SyncInPlace(folder.Items, projectedFolder.Items);
+                itemSyncs.Add((folder.Items, projectedFolder.Items));
                 target.Add(folder);
                 continue;
             }
@@ -132,7 +130,7 @@ public sealed class LibraryTreeState
                 && shownDateGroups.Remove(projectedDate.Bucket, out var dateGroup))
             {
                 dateGroup.IsExpanded = projectedDate.IsExpanded;
-                SyncInPlace(dateGroup.Items, projectedDate.Items);
+                itemSyncs.Add((dateGroup.Items, projectedDate.Items));
                 target.Add(dateGroup);
                 continue;
             }
@@ -145,9 +143,37 @@ public sealed class LibraryTreeState
             target.Add(root);
         }
 
+        // Two-pass: strip leavers (incl. departed groups) before inserts so Avalonia never sees
+        // the same item mounted under two collections during a cross-bucket move.
         foreach (var removed in shownFolders.Values)
         {
             removed.PropertyChanged -= folderChanged;
+            removed.Items.Clear();
+        }
+
+        foreach (var removed in shownDateGroups.Values)
+        {
+            removed.Items.Clear();
+        }
+
+        var keepAtRoot = target.OfType<LibraryItemNodeViewModel>()
+            .ToHashSet(ReferenceEqualityComparer.Instance);
+        for (var i = Roots.Count - 1; i >= 0; i--)
+        {
+            if (Roots[i] is LibraryItemNodeViewModel item && !keepAtRoot.Contains(item))
+            {
+                Roots.RemoveAt(i);
+            }
+        }
+
+        foreach (var (live, desired) in itemSyncs)
+        {
+            RemoveMissing(live, desired);
+        }
+
+        foreach (var (live, desired) in itemSyncs)
+        {
+            SyncInPlace(live, desired);
         }
 
         IsFiltered = projection.IsFiltered;
@@ -216,7 +242,7 @@ public sealed class LibraryTreeState
         return parents;
     }
 
-    private static void SyncInPlace<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
+    private static void RemoveMissing<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
         where T : class
     {
         var keep = new HashSet<T>(target, ReferenceEqualityComparer.Instance);
@@ -227,6 +253,12 @@ public sealed class LibraryTreeState
                 list.RemoveAt(i);
             }
         }
+    }
+
+    private static void SyncInPlace<T>(ObservableCollection<T> list, IReadOnlyList<T> target)
+        where T : class
+    {
+        RemoveMissing(list, target);
 
         for (var i = 0; i < target.Count; i++)
         {
@@ -330,14 +362,24 @@ public sealed class LibraryTreeState
         return null;
     }
 
-    /// <summary>The shown item, date group, or folder when the preferred target is absent or hidden.</summary>
+    /// <summary>
+    /// Prefers a still-visible date bucket when requested, otherwise the item/folder. Callers that
+    /// select a date group should also pass <paramref name="itemId"/> so a vanished bucket falls
+    /// back to the opened item instead of clearing the tree selection.
+    /// </summary>
     public ViewModelBase? FindSelectionTarget(
         Guid? itemId,
         Guid? folderId,
-        LibraryDateBucket? dateBucket = null) =>
-        (itemId is Guid id ? FindVisibleItem(id) : null) as ViewModelBase
-        ?? (dateBucket is LibraryDateBucket bucket ? FindDateGroup(bucket) : null) as ViewModelBase
-        ?? (folderId is Guid shownFolderId ? FindFolder(shownFolderId) : null);
+        LibraryDateBucket? dateBucket = null)
+    {
+        if (dateBucket is LibraryDateBucket bucket && FindDateGroup(bucket) is { } dateGroup)
+        {
+            return dateGroup;
+        }
+
+        return (itemId is Guid id ? FindVisibleItem(id) : null) as ViewModelBase
+            ?? (folderId is Guid shownFolderId ? FindFolder(shownFolderId) : null);
+    }
 
     /// <summary>
     /// Rows are updated in place, so the TreeView keeps its multi-selection while the primary row stays

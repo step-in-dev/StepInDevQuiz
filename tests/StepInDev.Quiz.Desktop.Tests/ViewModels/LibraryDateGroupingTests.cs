@@ -109,6 +109,50 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public async Task SortChange_WhileSearching_DoesNotRestorePriorDateCollapse()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded = false;
+
+        host.Workspace.SearchText = "Свеж";
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
+        host.Workspace.ClearSearchCommand.Execute(null);
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded, Is.True);
+    }
+
+    [Test]
+    public async Task DateGroupSelection_FallsBackToOpenedItem_WhenBucketDisappears()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        var older = DateGroup(host.Workspace, LibraryDateBucket.Older);
+        host.Workspace.SelectedNode = older;
+        host.Workspace.SetSelectedNodes([older]);
+
+        // Empty «Ранее» by moving its last distinct items into «Сегодня».
+        foreach (var title in TitlesIn(host.Workspace, LibraryDateBucket.Older).ToList())
+        {
+            host.Workspace.MarkQuizSaved(Item(host.Workspace, title).Id);
+        }
+
+        Assert.That(
+            host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
+                .Any(group => group.Bucket == LibraryDateBucket.Older),
+            Is.False);
+        Assert.That(
+            host.Workspace.SelectedNode,
+            Is.InstanceOf<LibraryItemNodeViewModel>()
+                .And.Property(nameof(LibraryItemNodeViewModel.Id)).EqualTo(host.Editor.Id));
+    }
+
+    [Test]
     public async Task Search_ByTitleAndJoinCode_FindsItemsInDateBuckets()
     {
         using var host = CreateHost();
