@@ -172,6 +172,30 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public async Task SelectQuiz_ExpandsCollapsedDateGroup_AndKeepsItAfterSearch()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+        DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded = false;
+
+        await host.Workspace.SelectQuizAsync(Id(host, "Свежий"));
+
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded, Is.True);
+        Assert.That(
+            host.Workspace.SelectedNode,
+            Is.InstanceOf<LibraryItemNodeViewModel>()
+                .And.Property(nameof(LibraryItemNodeViewModel.DisplayTitle)).EqualTo("Свежий"));
+
+        host.Workspace.SearchText = "Свеж";
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded, Is.True);
+        host.Workspace.ClearSearchCommand.Execute(null);
+
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Today).IsExpanded, Is.True);
+    }
+
+    [Test]
     public async Task ToolTips_ShowFolderOnlyInDateGroupedView()
     {
         using var host = CreateHost();

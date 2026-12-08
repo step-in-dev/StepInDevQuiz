@@ -73,12 +73,13 @@ public static class LibrarySelection
         string itemKindSingular,
         string itemKindPlural)
     {
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
+        var actionable = ActionableNodes(selected);
+        if (actionable.Count == 1 && actionable[0] is LibraryFolderNodeViewModel folder)
         {
             return $"Удалить папку «{folder.Name}» и все {itemKindPlural} в ней?";
         }
 
-        if (selected.Count == 1 && selected[0] is LibraryItemNodeViewModel item)
+        if (actionable.Count == 1 && actionable[0] is LibraryItemNodeViewModel item)
         {
             return $"Удалить {itemKindSingular} «{item.DisplayTitle}»?";
         }
@@ -139,12 +140,13 @@ public static class LibrarySelection
         string extension,
         string multiDefaultName)
     {
-        if (selected.Count == 1 && selected[0] is LibraryItemNodeViewModel item)
+        var actionable = ActionableNodes(selected);
+        if (actionable.Count == 1 && actionable[0] is LibraryItemNodeViewModel item)
         {
             return SanitizeFileName(item.DisplayTitle, itemFallback) + extension;
         }
 
-        if (selected.Count == 1 && selected[0] is LibraryFolderNodeViewModel folder)
+        if (actionable.Count == 1 && actionable[0] is LibraryFolderNodeViewModel folder)
         {
             return SanitizeFileName(folder.Name, itemFallback) + extension;
         }
@@ -158,4 +160,8 @@ public static class LibrarySelection
         var cleaned = new string(name.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
         return string.IsNullOrWhiteSpace(cleaned) ? fallback : cleaned;
     }
+
+    /// <summary>Folders and items only — virtual date groups are never deleted or exported.</summary>
+    private static List<ViewModelBase> ActionableNodes(IReadOnlyList<ViewModelBase> selected) =>
+        selected.Where(node => node is LibraryFolderNodeViewModel or LibraryItemNodeViewModel).ToList();
 }

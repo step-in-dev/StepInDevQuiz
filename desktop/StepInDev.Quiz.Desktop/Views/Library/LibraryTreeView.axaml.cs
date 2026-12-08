@@ -184,6 +184,12 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
+        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true })
+        {
+            ClearDragState();
+            return;
+        }
+
         var item = _dragItem;
         var press = _dragPress;
         ClearDragState();
