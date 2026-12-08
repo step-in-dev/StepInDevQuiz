@@ -7,7 +7,7 @@
              x:Class="StepInDev.Quiz.Desktop.Views.QuizWorkspaceView"
              x:DataType="vm:QuizWorkspaceViewModel">
     <DockPanel Margin="8,4,8,8"
-               Background="{StaticResource AppCanvasBrush}">
+               Background="Transparent">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
@@ -74,7 +74,7 @@
 
             <GridSplitter Grid.Column="1"
                           Classes="pane"
-                          Background="{StaticResource AppCanvasBrush}" />
+                          Background="Transparent" />
 
             <Panel Grid.Column="2">
                 <TextBlock Text="Выберите тест слева"
