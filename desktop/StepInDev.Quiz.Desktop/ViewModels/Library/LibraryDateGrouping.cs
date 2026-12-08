@@ -29,8 +29,9 @@ public static class LibraryDateBucketClassifier
             return LibraryDateBucket.NeverTaken;
         }
 
-        var today = DateOnly.FromDateTime(now.ToLocalTime().DateTime);
-        var itemDate = DateOnly.FromDateTime(value.ToLocalTime().DateTime);
+        // Classify in now's calendar, not the host TZ — NowProvider/tests inject offsets.
+        var today = DateOnly.FromDateTime(now.DateTime);
+        var itemDate = DateOnly.FromDateTime(value.ToOffset(now.Offset).DateTime);
         var daysAgo = today.DayNumber - itemDate.DayNumber;
 
         return daysAgo switch
@@ -61,6 +62,7 @@ public sealed partial class LibraryDateGroupNodeViewModel : ViewModelBase, ILibr
     {
         Bucket = bucket;
         Name = LibraryDateBucketClassifier.DisplayName(bucket);
+        Items.CollectionChanged += (_, _) => ItemCount = Items.Count;
     }
 
     public LibraryDateBucket Bucket { get; }
@@ -69,6 +71,9 @@ public sealed partial class LibraryDateGroupNodeViewModel : ViewModelBase, ILibr
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int ItemCount { get; set; }
 
     public ObservableCollection<LibraryItemNodeViewModel> Items { get; } = [];
 }

@@ -38,6 +38,22 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public void Classify_FutureTimestamp_IsToday()
+    {
+        Assert.That(
+            LibraryDateBucketClassifier.Classify(Now.AddHours(1), Now),
+            Is.EqualTo(LibraryDateBucket.Today));
+    }
+
+    [Test]
+    public void Classify_UsesNowOffset_NotHostLocalTime()
+    {
+        // 00:30 +03 on the same calendar day as noon +03 must stay «Сегодня» even under TZ=UTC.
+        var early = new DateTimeOffset(Now.Date.AddMinutes(30), Now.Offset);
+        Assert.That(LibraryDateBucketClassifier.Classify(early, Now), Is.EqualTo(LibraryDateBucket.Today));
+    }
+
+    [Test]
     public void Classify_Null_IsNeverTaken()
     {
         Assert.That(LibraryDateBucketClassifier.Classify(null, Now), Is.EqualTo(LibraryDateBucket.NeverTaken));
@@ -93,6 +109,25 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public async Task Search_ByTitleAndJoinCode_FindsItemsInDateBuckets()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        host.Workspace.SearchText = "Недельн";
+        Assert.That(TitlesIn(host.Workspace, LibraryDateBucket.Last7Days), Is.EqualTo(["Недельный"]));
+        Assert.That(
+            host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>().ToList(),
+            Has.Count.EqualTo(1));
+
+        host.Workspace.SearchText = "aaaa2b";
+        Assert.That(VisibleItemTitles(host.Workspace), Does.Contain("Корневой сегодня"));
+        Assert.That(VisibleItemTitles(host.Workspace), Does.Contain("Недельный"));
+    }
+
+    [Test]
     public async Task ToolTips_ShowFolderOnlyInDateGroupedView()
     {
         using var host = CreateHost();
@@ -144,10 +179,14 @@ public sealed class LibraryDateGroupingTests
         host.Workspace.SelectedNode = node;
         host.Workspace.SetSelectedNodes([node]);
 
+        var olderBefore = DateGroup(host.Workspace, LibraryDateBucket.Older).ItemCount;
+        var todayBefore = DateGroup(host.Workspace, LibraryDateBucket.Today).ItemCount;
         host.Workspace.MarkQuizSaved(node.Id);
 
         Assert.That(TitlesIn(host.Workspace, LibraryDateBucket.Today), Does.Contain("Старый A"));
         Assert.That(TitlesIn(host.Workspace, LibraryDateBucket.Older), Does.Not.Contain("Старый A"));
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Today).ItemCount, Is.EqualTo(todayBefore + 1));
+        Assert.That(DateGroup(host.Workspace, LibraryDateBucket.Older).ItemCount, Is.EqualTo(olderBefore - 1));
         Assert.That(host.Workspace.SelectedNode, Is.SameAs(node));
     }
 
@@ -267,9 +306,13 @@ public sealed class LibraryDateGroupingTests
         DateGroup(workspace, bucket).Items.Select(item => item.DisplayTitle).ToList();
 
     private static LibraryItemNodeViewModel Item(LibraryWorkspaceViewModel workspace, string title) =>
-        workspace.TreeRoots
-            .SelectMany(ItemsOf)
-            .Single(item => item.DisplayTitle == title);
+        VisibleItems(workspace).Single(item => item.DisplayTitle == title);
+
+    private static List<string> VisibleItemTitles(LibraryWorkspaceViewModel workspace) =>
+        VisibleItems(workspace).Select(item => item.DisplayTitle).ToList();
+
+    private static IEnumerable<LibraryItemNodeViewModel> VisibleItems(LibraryWorkspaceViewModel workspace) =>
+        workspace.TreeRoots.SelectMany(ItemsOf);
 
     private static IEnumerable<LibraryItemNodeViewModel> ItemsOf(ViewModelBase root) => root switch
     {

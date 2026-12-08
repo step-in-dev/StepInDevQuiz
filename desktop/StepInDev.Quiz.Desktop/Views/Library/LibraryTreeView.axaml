@@ -222,7 +222,7 @@
                                            VerticalAlignment="Center"
                                            controls:TrimmedToolTipAssist.IsEnabled="True" />
                                 <TextBlock Grid.Column="2"
-                                           Text="{Binding Items.Count}"
+                                           Text="{Binding ItemCount}"
                                            Classes="date-group-count"
                                            VerticalAlignment="Center" />
                             </Grid>

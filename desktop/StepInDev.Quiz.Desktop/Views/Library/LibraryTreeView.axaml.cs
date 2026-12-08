@@ -128,7 +128,7 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true })
+        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true })
         {
             return;
         }
@@ -261,7 +261,7 @@ public partial class LibraryTreeView : UserControl
 
     private void OnTreeDragOver(object? sender, DragEventArgs e)
     {
-        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true }
+        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
             || !TryGetDraggedItemId(e.DataTransfer, out _)
             || _activeDragTitle is null)
         {
@@ -288,7 +288,7 @@ public partial class LibraryTreeView : UserControl
     {
         e.Handled = true;
 
-        if (DataContext is LibraryWorkspaceViewModel { IsDateGrouped: true }
+        if (DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
             || !TryGetDraggedItemId(e.DataTransfer, out var itemId)
             || DataContext is not LibraryWorkspaceViewModel workspace)
         {

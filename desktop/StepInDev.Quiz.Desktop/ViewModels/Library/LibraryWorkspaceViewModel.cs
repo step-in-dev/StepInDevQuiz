@@ -66,7 +66,11 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public bool IsSortByLastAttemptNewest => SortOrder == LibrarySortOrder.LastAttemptNewest;
 
+    /// <summary>True when the active sort order is a date mode (may lead the tree briefly during rebuild).</summary>
     public bool IsDateGrouped => LibraryTreeProjection.IsDateGroupedOrder(SortOrder);
+
+    /// <summary>True while tree roots are date buckets — use for DnD/UI that must match the projected tree.</summary>
+    public bool ShowsDateGroups => _tree.IsDateGrouped;
 
     public bool IsNonDefaultSort => SortOrder != LibrarySortOrder.Title;
 

@@ -135,6 +135,7 @@ public abstract partial class LibraryWorkspaceViewModel
         try
         {
             var reparented = _tree.ShowProjection(projection, OnFolderNodePropertyChanged);
+            OnPropertyChanged(nameof(ShowsDateGroups));
             HasNoSearchResults = projection.IsFiltered && projection.Roots.Count == 0;
 
             var target = _tree.FindSelectionTarget(selectItemId, selectFolderId, selectDateBucket);

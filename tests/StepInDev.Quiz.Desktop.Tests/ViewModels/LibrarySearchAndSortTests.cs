@@ -203,13 +203,15 @@ public sealed class LibrarySearchAndSortTests
     {
         using var host = CreateHost();
         await host.Workspace.LoadAsync();
+        var now = Day.AddDays(60);
+        host.Workspace.NowProvider = () => now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
         var group = host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
             .Single(node => node.Items.Any(item => item.Id == host.Editor.Id));
         host.Workspace.SelectedNode = group;
         host.Workspace.SetSelectedNodes([group]);
 
-        host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, Day.AddDays(50));
+        host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, now);
 
         Assert.That(VisibleItemTitles(host.Workspace)[0], Is.EqualTo("Открытый тест"));
         Assert.That(
