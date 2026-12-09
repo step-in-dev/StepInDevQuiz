@@ -255,9 +255,7 @@ public static partial class CrosswordGenerator
                         candidates,
                         slot,
                         grid,
-                        letterRow,
-                        letterCol - wordIndex,
-                        CrosswordDirection.Across,
+                        new CellPlacement(letterRow, letterCol - wordIndex, CrosswordDirection.Across),
                         wordIndex,
                         slotStart);
                 }
@@ -268,9 +266,7 @@ public static partial class CrosswordGenerator
                         candidates,
                         slot,
                         grid,
-                        letterRow - wordIndex,
-                        letterCol,
-                        CrosswordDirection.Down,
+                        new CellPlacement(letterRow - wordIndex, letterCol, CrosswordDirection.Down),
                         wordIndex,
                         slotStart);
                 }
@@ -282,55 +278,51 @@ public static partial class CrosswordGenerator
         List<Candidate> candidates,
         WordSlot slot,
         GridState grid,
-        int row,
-        int column,
-        CrosswordDirection direction,
+        CellPlacement placement,
         int forcedCrossingIndex,
         int slotStart)
     {
         for (var index = slotStart; index < candidates.Count; index++)
         {
             var existing = candidates[index];
-            if (existing.Row == row
-                && existing.Column == column
-                && existing.Direction == direction)
+            if (existing.Row == placement.Row
+                && existing.Column == placement.Column
+                && existing.Direction == placement.Direction)
             {
                 return;
             }
         }
 
-        if (!CanPlace(slot.Answer, row, column, direction, grid, out var crossings, out var area, out var squareness))
+        if (!CanPlace(slot.Answer, placement, grid, out var metrics) || metrics.Crossings == 0)
         {
             return;
         }
 
-        if (crossings == 0)
-        {
-            return;
-        }
-
-        var (crossRow, crossCol) = CellAt(row, column, direction, forcedCrossingIndex);
+        var (crossRow, crossCol) = CellAt(placement.Row, placement.Column, placement.Direction, forcedCrossingIndex);
         if (!grid.TryGet(crossRow, crossCol, out _))
         {
             return;
         }
 
-        candidates.Add(new Candidate(slot.Index, row, column, direction, crossings, area, squareness));
+        candidates.Add(new Candidate(
+            slot.Index,
+            placement.Row,
+            placement.Column,
+            placement.Direction,
+            metrics.Crossings,
+            metrics.Area,
+            metrics.Squareness));
     }
 
     private static bool CanPlace(
         string word,
-        int row,
-        int column,
-        CrosswordDirection direction,
+        CellPlacement placement,
         GridState grid,
-        out int crossings,
-        out int area,
-        out int squareness)
+        out PlacementMetrics metrics)
     {
-        crossings = 0;
-        area = 0;
-        squareness = 0;
+        metrics = default;
+        var (row, column, direction) = placement;
+        var crossings = 0;
 
         int wordMinRow;
         int wordMaxRow;
@@ -427,8 +419,7 @@ public static partial class CrosswordGenerator
 
         var rows = maxRow - minRow + 1;
         var columns = maxCol - minCol + 1;
-        area = rows * columns;
-        squareness = Math.Abs(rows - columns);
+        metrics = new PlacementMetrics(crossings, rows * columns, Math.Abs(rows - columns));
         return true;
     }
 

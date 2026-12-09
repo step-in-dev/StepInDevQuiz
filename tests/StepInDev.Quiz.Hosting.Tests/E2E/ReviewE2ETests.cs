@@ -184,13 +184,13 @@ public sealed class ReviewE2ETests
         QuizGrade grade)
     {
         var attempt = QuizAttempt.Open(quizId, fullName, at);
-        attempt.Submit(
+        attempt.Submit(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,
             JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
             JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
             JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-            at);
+            at));
         await attempts.Add(attempt);
     }
 

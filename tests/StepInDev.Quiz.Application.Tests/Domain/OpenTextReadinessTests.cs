@@ -18,10 +18,10 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             string.Empty,
             [],
-            openTextRule: new OpenTextRule(
+            new QuestionOptions(OpenTextRule: new OpenTextRule(
                 OpenTextMode.Numeric,
                 NumericTolerance: 0.5m,
-                AdditionalAcceptedAnswers: extras));
+                AdditionalAcceptedAnswers: extras)));
 
         Assert.DoesNotThrow(() => quiz.ReplaceContent("Draft", [question], time.UtcNow));
         Assert.That(quiz.IsReady(), Is.False);
@@ -38,7 +38,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.SingleChoice,
             string.Empty,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)],
-            openTextRule: new OpenTextRule(CaseSensitive: true));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(CaseSensitive: true)));
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
         Assert.That(ex!.Message, Is.EqualTo("У вопроса 1 заданы настройки открытого ответа."));
@@ -55,7 +55,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "1",
             [],
-            openTextRule: new OpenTextRule(OpenTextMode.Numeric, NumericTolerance: -0.1m));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.Numeric, NumericTolerance: -0.1m)));
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
         Assert.That(ex!.Message, Is.EqualTo("У вопроса 1 точность не может быть отрицательной."));
@@ -75,7 +75,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "a",
             [],
-            openTextRule: new OpenTextRule(AdditionalAcceptedAnswers: extras));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(AdditionalAcceptedAnswers: extras)));
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
         Assert.That(ex!.Message, Is.EqualTo("У вопроса 1 слишком много дополнительных ответов."));
@@ -91,7 +91,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "  ",
             [],
-            openTextRule: new OpenTextRule(OpenTextMode.Numeric, AdditionalAcceptedAnswers: extras));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.Numeric, AdditionalAcceptedAnswers: extras)));
 
         var issues = QuizReadiness.Evaluate([question]).Select(issue => issue.Message).ToList();
         Assert.That(issues, Does.Contain("У вопроса 1 не указан верный ответ."));
@@ -108,7 +108,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "pi",
             [],
-            openTextRule: new OpenTextRule(OpenTextMode.Numeric));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.Numeric)));
 
         var issues = QuizReadiness.Evaluate([question]);
         Assert.That(issues.Select(issue => issue.Message), Does.Contain("У вопроса 1 верный ответ должен быть числом."));
@@ -123,7 +123,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "42",
             [],
-            openTextRule: new OpenTextRule(OpenTextMode.Numeric));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.Numeric)));
         Assert.That(numeric.TryAddAcceptedAnswer("42 см"), Is.False);
         Assert.That(numeric.TryAddAcceptedAnswer("43"), Is.True);
         Assert.That(numeric.OpenTextRule!.AdditionalAcceptedAnswers, Does.Contain("43"));
@@ -134,7 +134,7 @@ public sealed class OpenTextReadinessTests
             QuestionType.OpenText,
             "hello",
             [],
-            openTextRule: new OpenTextRule(OpenTextMode.ProgramOutput));
+            new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.ProgramOutput)));
         Assert.That(program.TryAddAcceptedAnswer("  indented"), Is.True);
         Assert.That(program.OpenTextRule!.AdditionalAcceptedAnswers, Does.Contain("  indented"));
     }

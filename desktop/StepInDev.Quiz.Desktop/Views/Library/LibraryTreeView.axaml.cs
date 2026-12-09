@@ -388,13 +388,14 @@ public partial class LibraryTreeView : UserControl
             DragTooltipSubtitle.Text = subtitle;
         }
 
+        var shouldMeasure = forceMeasure;
         if (!DragTooltip.IsVisible)
         {
             DragTooltip.IsVisible = true;
-            forceMeasure = true;
+            shouldMeasure = true;
         }
 
-        if (forceMeasure || textChanged)
+        if (shouldMeasure || textChanged)
         {
             DragTooltip.Measure(Size.Infinity);
             DragTooltip.Arrange(new Rect(DragTooltip.DesiredSize));

@@ -36,7 +36,7 @@ public sealed class EfLibraryListingTests
         await db.SaveChangesAsync();
 
         var submitted = QuizAttempt.Open(taken.Id, "Анна", Start.AddDays(1));
-        submitted.Submit(1, 2, "{}", "{}", "{}", Start.AddDays(3));
+        submitted.Submit(new QuizAttemptProgress(1, 2, "{}", "{}", "{}", Start.AddDays(3)));
         var laterOpenedOnly = QuizAttempt.Open(taken.Id, "Борис", Start.AddDays(2));
         db.QuizAttempts.AddRange(submitted, laterOpenedOnly);
         await db.SaveChangesAsync();

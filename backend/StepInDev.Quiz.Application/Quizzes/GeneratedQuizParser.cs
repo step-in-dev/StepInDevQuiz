@@ -80,10 +80,11 @@ internal static class GeneratedQuizParser
                     index,
                     prompt,
                     points,
-                    dropLongOpenText,
-                    enforcedOpenTextRule,
-                    maxProgramOutputLines,
-                    maxProgramOutputChars);
+                    new OpenTextParseOptions(
+                        dropLongOpenText,
+                        enforcedOpenTextRule,
+                        maxProgramOutputLines,
+                        maxProgramOutputChars));
             case QuestionType.Order:
                 EnsureEmptyAcceptedAnswer(acceptedAnswer, index);
                 return new QuestionContent(

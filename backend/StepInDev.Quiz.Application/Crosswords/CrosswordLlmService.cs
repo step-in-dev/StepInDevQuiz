@@ -41,12 +41,13 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var systemPrompt = BuildWordsSystemPrompt(wordCount, hasMaterials, teacherInstructions);
         var userPrompt = BuildWordsUserPrompt(prompt, wordCount, hasMaterials);
         return await CompleteAsync(
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
-            LlmGenerationStatuses.WritingCrosswordWords,
+            new LlmCompletionRequest(
+                systemPrompt,
+                userPrompt,
+                configured,
+                tools,
+                toolProgress,
+                LlmGenerationStatuses.WritingCrosswordWords),
             document => ToGeneratedWords(document, wordCount, requireTitle: true),
             cancellationToken);
     }
@@ -79,12 +80,13 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             prompt,
             hasMaterials);
         return await CompleteAsync(
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
-            LlmGenerationStatuses.WritingCrosswordClues,
+            new LlmCompletionRequest(
+                systemPrompt,
+                userPrompt,
+                configured,
+                tools,
+                toolProgress,
+                LlmGenerationStatuses.WritingCrosswordClues),
             document => ToGeneratedClues(document, request.Words),
             cancellationToken);
     }
@@ -100,24 +102,14 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
     }
 
     private Task<T> CompleteAsync<T>(
-        string systemPrompt,
-        string userPrompt,
-        LlmSettings configured,
-        ILlmToolSession? tools,
-        IProgress<LlmToolActivity>? toolProgress,
-        string writingStatus,
+        LlmCompletionRequest request,
         Func<GeneratedCrosswordDocument, T> convert,
         CancellationToken cancellationToken) =>
         LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
+            request,
             content => convert(ParseDocument(content)),
             LlmRepairKind.Crossword,
-            writingStatus,
             cancellationToken);
 
     internal static GeneratedCrosswordDocument ParseDocument(string? content)

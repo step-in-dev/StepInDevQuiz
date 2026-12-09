@@ -12,6 +12,8 @@ namespace StepInDev.Quiz.Hosting.Endpoints;
 
 public static class QuizEndpoints
 {
+    private const string NoStoreCacheControl = "no-store, no-cache";
+
     public static IEndpointRouteBuilder MapQuizEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var filter = new QuizExceptionEndpointFilter();
@@ -44,7 +46,7 @@ public static class QuizEndpoints
         ICrosswordTakingService taking,
         CancellationToken cancellationToken)
     {
-        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
         return Results.Ok(await taking.GetStudentDocument(code, cancellationToken));
     }
 
@@ -55,7 +57,7 @@ public static class QuizEndpoints
         IQuizTakingService taking,
         CancellationToken cancellationToken)
     {
-        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
         return Results.Ok(await taking.GetStudentDocument(code, attemptId, cancellationToken));
     }
 
@@ -98,7 +100,7 @@ public static class QuizEndpoints
         IQuizAttemptService attempts,
         CancellationToken cancellationToken)
     {
-        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
         return Results.Ok(await attempts.GetTakingSettings(code, cancellationToken));
     }
 
@@ -177,7 +179,7 @@ public static class QuizEndpoints
 
     private static IResult Html(HttpContext httpContext, string body)
     {
-        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
         return Results.Content(body, "text/html; charset=utf-8");
     }
 }

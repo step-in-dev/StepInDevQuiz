@@ -7,7 +7,7 @@ namespace StepInDev.Quiz.Desktop.Hosting;
 
 public static class DesktopComposition
 {
-    public static ServiceProvider BuildServiceProvider()
+    public static async Task<ServiceProvider> BuildServiceProviderAsync()
     {
         var services = new ServiceCollection();
         services.AddDesktopQuizCoreServices();
@@ -16,10 +16,9 @@ public static class DesktopComposition
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
-        scope.ServiceProvider.GetRequiredService<IQuizImageService>()
+        await scope.ServiceProvider.GetRequiredService<IQuizImageService>()
             .PurgeUnreferenced()
-            .GetAwaiter()
-            .GetResult();
+            .ConfigureAwait(false);
 
         return provider;
     }

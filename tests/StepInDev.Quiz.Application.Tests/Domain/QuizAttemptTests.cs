@@ -42,14 +42,14 @@ public sealed class QuizAttemptTests
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
 
         var progressUpdatedAt = openedAt.AddMinutes(2);
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             1,
             2,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             progressUpdatedAt,
-            focusLossCount: 3);
+            FocusLossCount: 3));
 
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Opened));
         Assert.That(attempt.SubmittedAt, Is.Null);
@@ -70,15 +70,15 @@ public sealed class QuizAttemptTests
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             1,
             2,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            focusLossCount: 1,
-            clientIpAddress: "10.0.0.8");
+            FocusLossCount: 1,
+            ClientIpAddress: "10.0.0.8"));
 
         Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Opened));
@@ -89,23 +89,23 @@ public sealed class QuizAttemptTests
     {
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             0,
             1,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            clientIpAddress: "10.0.0.8");
+            ClientIpAddress: "10.0.0.8"));
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             1,
             1,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(2),
-            clientIpAddress: "  ");
+            ClientIpAddress: "  "));
 
         Assert.That(attempt.ClientIpAddress, Is.EqualTo("10.0.0.8"));
     }
@@ -116,26 +116,26 @@ public sealed class QuizAttemptTests
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var submittedAt = openedAt.AddMinutes(5);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             0,
             1,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            focusLossCount: 1);
+            FocusLossCount: 1));
 
         const string submittedAnswers = """{"answers":[{"questionId":"q"}]}""";
         const string submittedGrade = """{"correct":1,"total":1,"questions":[]}""";
-        attempt.Submit(
+        attempt.Submit(new QuizAttemptProgress(
             1,
             1,
             submittedAnswers,
             submittedGrade,
             SnapshotJson,
             submittedAt,
-            focusLossCount: 2,
-            clientIpAddress: "192.168.1.10");
+            FocusLossCount: 2,
+            ClientIpAddress: "192.168.1.10"));
 
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
         Assert.That(attempt.SubmittedAt, Is.EqualTo(submittedAt));
@@ -152,10 +152,10 @@ public sealed class QuizAttemptTests
     {
         var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
-        attempt.Submit(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(1));
+        attempt.Submit(new QuizAttemptProgress(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(1)));
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            attempt.SaveProgress(0, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2)));
+            attempt.SaveProgress(new QuizAttemptProgress(0, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2))));
 
         Assert.That(ex!.Message, Is.EqualTo("Попытка уже отправлена."));
         Assert.That(attempt.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
@@ -216,15 +216,15 @@ public sealed class QuizAttemptTests
             currentQuestion: 1,
             questionCount: 12);
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             0,
             12,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            currentQuestion: 7,
-            questionCount: 12);
+            CurrentQuestion: 7,
+            QuestionCount: 12));
 
         Assert.That(attempt.CurrentQuestion, Is.EqualTo(7));
         Assert.That(attempt.QuestionCount, Is.EqualTo(12));
@@ -241,14 +241,14 @@ public sealed class QuizAttemptTests
             currentQuestion: 3,
             questionCount: 10);
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             1,
             10,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            questionCount: 10);
+            QuestionCount: 10));
 
         Assert.That(attempt.CurrentQuestion, Is.EqualTo(3));
         Assert.That(attempt.QuestionCount, Is.EqualTo(10));
@@ -265,15 +265,15 @@ public sealed class QuizAttemptTests
             currentQuestion: 1,
             questionCount: 12);
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             0,
             11,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            currentQuestion: 12,
-            questionCount: 11);
+            CurrentQuestion: 12,
+            QuestionCount: 11));
 
         Assert.That(attempt.CurrentQuestion, Is.EqualTo(11));
         Assert.That(attempt.QuestionCount, Is.EqualTo(11));
@@ -290,14 +290,14 @@ public sealed class QuizAttemptTests
             currentQuestion: 12,
             questionCount: 12);
 
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             0,
             11,
             AnswersJson,
             GradeJson,
             SnapshotJson,
             openedAt.AddMinutes(1),
-            questionCount: 11);
+            QuestionCount: 11));
 
         Assert.That(attempt.CurrentQuestion, Is.EqualTo(11));
         Assert.That(attempt.QuestionCount, Is.EqualTo(11));
@@ -310,25 +310,25 @@ public sealed class QuizAttemptTests
         var attempt = QuizAttempt.Open(Guid.NewGuid(), "Ann", openedAt);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            attempt.SaveProgress(
+            attempt.SaveProgress(new QuizAttemptProgress(
                 0,
                 1,
                 AnswersJson,
                 GradeJson,
                 SnapshotJson,
                 openedAt.AddMinutes(1),
-                currentQuestion: 0,
-                questionCount: 1));
+                CurrentQuestion: 0,
+                QuestionCount: 1)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            attempt.SaveProgress(
+            attempt.SaveProgress(new QuizAttemptProgress(
                 0,
                 1,
                 AnswersJson,
                 GradeJson,
                 SnapshotJson,
                 openedAt.AddMinutes(1),
-                currentQuestion: 1,
-                questionCount: 0));
+                CurrentQuestion: 1,
+                QuestionCount: 0)));
     }
 
     [Test]
@@ -340,7 +340,7 @@ public sealed class QuizAttemptTests
         attempt.Rename("  Иванов Иван  ");
         Assert.That(attempt.FullName, Is.EqualTo("Иванов Иван"));
 
-        attempt.Submit(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2));
+        attempt.Submit(new QuizAttemptProgress(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2)));
         attempt.Rename("  Петров Пётр  ");
         Assert.That(attempt.FullName, Is.EqualTo("Петров Пётр"));
     }

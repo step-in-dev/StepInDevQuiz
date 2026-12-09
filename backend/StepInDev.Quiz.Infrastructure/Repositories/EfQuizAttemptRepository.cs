@@ -130,18 +130,13 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
 
     public async Task<bool> TryUpdateProgressIfOpened(
         Guid id,
-        int correct,
-        int total,
-        string answersJson,
-        string gradeJson,
-        string quizSnapshotJson,
-        int? focusLossCount,
-        DateTimeOffset progressUpdatedAt,
-        string? clientIpAddress = null,
-        int? currentQuestion = null,
-        int? questionCount = null,
+        QuizAttemptProgress progress,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(progress);
+        var currentQuestion = progress.CurrentQuestion;
+        var questionCount = progress.QuestionCount;
+
         // Match QuizAttempt.SaveProgress: shrinking count alone clamps an oversized current.
         // Service callers already pass both; this path is for direct repository use.
         if (currentQuestion is null && questionCount is int nextCount)
@@ -161,14 +156,14 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
             .Where(attempt => attempt.Id == id && attempt.Status == QuizAttemptStatus.Opened)
             .ExecuteUpdateAsync(
                 setters => setters
-                    .SetProperty(attempt => attempt.Correct, correct)
-                    .SetProperty(attempt => attempt.Total, total)
-                    .SetProperty(attempt => attempt.AnswersJson, answersJson)
-                    .SetProperty(attempt => attempt.GradeJson, gradeJson)
-                    .SetProperty(attempt => attempt.QuizSnapshotJson, quizSnapshotJson)
-                    .SetProperty(attempt => attempt.FocusLossCount, focusLossCount)
-                    .SetProperty(attempt => attempt.ProgressUpdatedAt, progressUpdatedAt)
-                    .SetProperty(attempt => attempt.ClientIpAddress, clientIpAddress)
+                    .SetProperty(attempt => attempt.Correct, progress.Correct)
+                    .SetProperty(attempt => attempt.Total, progress.Total)
+                    .SetProperty(attempt => attempt.AnswersJson, progress.AnswersJson)
+                    .SetProperty(attempt => attempt.GradeJson, progress.GradeJson)
+                    .SetProperty(attempt => attempt.QuizSnapshotJson, progress.QuizSnapshotJson)
+                    .SetProperty(attempt => attempt.FocusLossCount, progress.FocusLossCount)
+                    .SetProperty(attempt => attempt.ProgressUpdatedAt, progress.Timestamp)
+                    .SetProperty(attempt => attempt.ClientIpAddress, progress.ClientIpAddress)
                     .SetProperty(
                         attempt => attempt.QuestionCount,
                         attempt => questionCount ?? attempt.QuestionCount)

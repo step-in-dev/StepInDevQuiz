@@ -45,24 +45,26 @@ internal static class GeneratedOpenTextParser
     }
 
     /// <summary>
-    /// Converts a generated open-text question. When <paramref name="enforcedRule"/> is set, the
+    /// Converts a generated open-text question. When <c>options.EnforcedRule</c> is set, the
     /// model's <c>openTextRule</c> is ignored and that rule decides how the answer is checked.
-    /// Returns <c>null</c> for a too-long answer when <paramref name="dropLongOpenText"/> is true.
+    /// Returns <c>null</c> for a too-long answer when <c>options.DropLongOpenText</c> is true.
     /// </summary>
     public static QuestionContent? ParseQuestion(
         GeneratedQuestionDocument question,
         int index,
         string prompt,
         int points,
-        bool dropLongOpenText,
-        OpenTextRule? enforcedRule = null,
-        int maxProgramOutputLines = MaxGeneratedProgramOutputLines,
-        int maxProgramOutputChars = MaxGeneratedProgramOutputChars)
+        OpenTextParseOptions? options = null)
     {
         if (question.Choices is { Count: > 0 })
         {
             throw new QuizGenerationException($"Вопрос {index + 1} — открытый и не должен содержать варианты.");
         }
+
+        var dropLongOpenText = options?.DropLongOpenText ?? false;
+        var enforcedRule = options?.EnforcedRule;
+        var maxProgramOutputLines = options?.MaxProgramOutputLines ?? MaxGeneratedProgramOutputLines;
+        var maxProgramOutputChars = options?.MaxProgramOutputChars ?? MaxGeneratedProgramOutputChars;
 
         var rule = enforcedRule ?? ParseRule(question.OpenTextRule, index);
         var mode = rule?.Mode ?? OpenTextMode.Text;

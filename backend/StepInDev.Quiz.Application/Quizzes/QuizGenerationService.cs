@@ -75,24 +75,21 @@ public sealed class QuizGenerationService : IQuizGenerationService
             questionTypes,
             questionCount,
             hasMaterials);
+        var completionRequest = new LlmCompletionRequest(
+            systemPrompt, userPrompt, configured, tools, toolProgress);
         var generated = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
+            completionRequest,
             content => ParseOrThrowEmpty(content, questionCount, request.AssignPoints),
             LlmRepairKind.Quiz,
-            cancellationToken: cancellationToken);
+            cancellationToken);
 
         var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
             generated.Questions,
             _chatClient,
             configured,
-            toolProgress,
-            teacherInstructions,
-            cancellationToken: cancellationToken);
+            new OrderQuestionAuditOptions(toolProgress, teacherInstructions),
+            cancellationToken);
         return generated with { Questions = audited };
     }
 

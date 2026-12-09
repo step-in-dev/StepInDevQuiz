@@ -84,7 +84,7 @@ public sealed class QuizSnapshotTests
                     QuestionType.OpenText,
                     "A",
                     [],
-                    imageId: imageId)
+                    new QuestionOptions(ImageId: imageId))
             ],
             time.UtcNow);
 

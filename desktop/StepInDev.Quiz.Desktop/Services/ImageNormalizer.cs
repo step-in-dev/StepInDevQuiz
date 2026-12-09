@@ -15,6 +15,7 @@ public static class ImageNormalizer
     public const int MaxSourcePixels = 12_000_000;
     public const int MaxLongEdgePx = 1600;
     public const int JpegQuality = 85;
+    private const string OpenImageFailedMessage = "Не удалось открыть изображение.";
 
     public static void EnsureSourceFileSize(long byteLength)
     {
@@ -48,7 +49,7 @@ public static class ImageNormalizer
         using var decoded = SKBitmap.Decode(source);
         if (decoded is null)
         {
-            throw new InvalidQuizException("Не удалось открыть изображение.");
+            throw new InvalidQuizException(OpenImageFailedMessage);
         }
 
         using var oriented = ApplyExifOrientation(decoded, source);
@@ -63,13 +64,13 @@ public static class ImageNormalizer
         using var codec = SKCodec.Create(data);
         if (codec is null)
         {
-            throw new InvalidQuizException("Не удалось открыть изображение.");
+            throw new InvalidQuizException(OpenImageFailedMessage);
         }
 
         var info = codec.Info;
         if (info.Width <= 0 || info.Height <= 0)
         {
-            throw new InvalidQuizException("Не удалось открыть изображение.");
+            throw new InvalidQuizException(OpenImageFailedMessage);
         }
 
         if (info.Width > MaxSourceEdgePixels || info.Height > MaxSourceEdgePixels)
@@ -125,7 +126,7 @@ public static class ImageNormalizer
             : image.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
         if (data is null)
         {
-            throw new InvalidQuizException("Не удалось открыть изображение.");
+            throw new InvalidQuizException(OpenImageFailedMessage);
         }
 
         var bytes = data.ToArray();
@@ -140,7 +141,7 @@ public static class ImageNormalizer
             using var jpegData = image.Encode(SKEncodedImageFormat.Jpeg, JpegQuality);
             if (jpegData is null)
             {
-                throw new InvalidQuizException("Не удалось открыть изображение.");
+                throw new InvalidQuizException(OpenImageFailedMessage);
             }
 
             bytes = jpegData.ToArray();
@@ -169,7 +170,7 @@ public static class ImageNormalizer
         if (!source.ScalePixels(scaled, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None)))
         {
             scaled.Dispose();
-            throw new InvalidQuizException("Не удалось открыть изображение.");
+            throw new InvalidQuizException(OpenImageFailedMessage);
         }
 
         return scaled;

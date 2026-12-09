@@ -22,7 +22,7 @@ public sealed class QuizAttemptRenameTests
 
         var opened = QuizAttempt.Open(quiz.Id, "Иванов", time.UtcNow);
         var submitted = QuizAttempt.Open(quiz.Id, "Петров", time.UtcNow.AddMinutes(1));
-        submitted.Submit(1, 1, "{}", "{}", "{}", time.UtcNow.AddMinutes(2));
+        submitted.Submit(new QuizAttemptProgress(1, 1, "{}", "{}", "{}", time.UtcNow.AddMinutes(2)));
         await attempts.Add(opened);
         await attempts.Add(submitted);
 

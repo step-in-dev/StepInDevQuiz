@@ -732,7 +732,7 @@ public sealed class QuizAnalyticsServiceTests
             mutateGrade);
 
         var attempt = QuizAttempt.Open(fixture.Quiz.Id, "Hidden Student", at);
-        attempt.Submit(1, 1, answersJson, gradeJson, snapshotJson, at);
+        attempt.Submit(new QuizAttemptProgress(1, 1, answersJson, gradeJson, snapshotJson, at));
         await fixture.Attempts.Add(attempt);
     }
 
@@ -757,13 +757,13 @@ public sealed class QuizAnalyticsServiceTests
         QuizGrade grade)
     {
         var attempt = QuizAttempt.Open(fixture.Quiz.Id, "Hidden Student", at);
-        attempt.Submit(
+        attempt.Submit(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,
             JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
             JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
             JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-            at);
+            at));
         await fixture.Attempts.Add(attempt);
     }
 

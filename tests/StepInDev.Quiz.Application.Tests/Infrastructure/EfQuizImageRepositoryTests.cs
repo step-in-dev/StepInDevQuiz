@@ -49,7 +49,7 @@ public sealed class EfQuizImageRepositoryTests
                     QuestionType.OpenText,
                     "a",
                     [],
-                    imageId: kept.Id)
+                    new QuestionOptions(ImageId: kept.Id))
             ],
             time.UtcNow);
         await quizzes.Add(quiz);

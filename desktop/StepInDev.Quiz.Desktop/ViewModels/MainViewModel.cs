@@ -171,7 +171,7 @@ public partial class MainViewModel : ViewModelBase
         InitializationError = null;
         try
         {
-            var services = await Task.Run(DesktopComposition.BuildServiceProvider).ConfigureAwait(true);
+            var services = await Task.Run(DesktopComposition.BuildServiceProviderAsync).ConfigureAwait(true);
             onServicesBuilt(services);
             Services.Attach(services);
             await _web.LoadUiPreferencesAsync().ConfigureAwait(true);

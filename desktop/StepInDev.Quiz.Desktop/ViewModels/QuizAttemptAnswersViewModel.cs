@@ -23,44 +23,49 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         AttemptAnswerActions? actions = null,
         CancellationToken cancellationToken = default)
         : this(
-            row.Id,
-            row.FullName,
-            row.Status,
-            row.Correct,
-            row.Total,
-            row.ProgressUpdatedAt,
+            new QuizAttemptSummary(
+                row.Id,
+                row.FullName,
+                row.Status,
+                row.OpenedAt,
+                row.SubmittedAt,
+                row.Correct,
+                row.Total,
+                row.FocusLossCount,
+                row.ClientIpAddress,
+                row.ProgressUpdatedAt,
+                row.CurrentQuestion,
+                row.QuestionCount),
             loadDetail,
             actions,
-            row.CurrentQuestion,
-            row.QuestionCount,
             cancellationToken)
     {
     }
 
     public QuizAttemptAnswersViewModel(
-        Guid attemptId,
-        string fullName,
-        QuizAttemptStatus status,
-        int? correct,
-        int? total,
-        DateTimeOffset? progressUpdatedAt,
+        QuizAttemptSummary summary,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
         AttemptAnswerActions? actions = null,
-        int? currentQuestion = null,
-        int? questionCount = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        ArgumentNullException.ThrowIfNull(summary);
+        ArgumentException.ThrowIfNullOrWhiteSpace(summary.FullName);
         ArgumentNullException.ThrowIfNull(loadDetail);
-        AttemptId = attemptId;
-        FullName = fullName;
+        AttemptId = summary.Id;
+        FullName = summary.FullName;
         _loadDetail = loadDetail;
         _cancellationToken = cancellationToken;
         _actions = actions;
         Items = [];
         ErrorText = string.Empty;
         StaleMessage = string.Empty;
-        ApplySnapshotMeta(status, correct, total, progressUpdatedAt, currentQuestion, questionCount);
+        ApplySnapshotMeta(
+            summary.Status,
+            summary.Correct,
+            summary.Total,
+            summary.ProgressUpdatedAt,
+            summary.CurrentQuestion,
+            summary.QuestionCount);
     }
 
     public Guid AttemptId { get; }

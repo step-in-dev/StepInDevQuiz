@@ -67,67 +67,59 @@ public sealed class QuizAttempt
         };
     }
 
-    public void SaveProgress(
-        int correct,
-        int total,
-        string answersJson,
-        string gradeJson,
-        string quizSnapshotJson,
-        DateTimeOffset progressUpdatedAt,
-        int? focusLossCount = null,
-        string? clientIpAddress = null,
-        int? currentQuestion = null,
-        int? questionCount = null)
+    public void SaveProgress(QuizAttemptProgress progress)
     {
+        ArgumentNullException.ThrowIfNull(progress);
+
         if (Status != QuizAttemptStatus.Opened)
         {
             throw new InvalidOperationException("Попытка уже отправлена.");
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(answersJson);
-        ArgumentException.ThrowIfNullOrWhiteSpace(gradeJson);
-        ArgumentException.ThrowIfNullOrWhiteSpace(quizSnapshotJson);
+        ArgumentException.ThrowIfNullOrWhiteSpace(progress.AnswersJson);
+        ArgumentException.ThrowIfNullOrWhiteSpace(progress.GradeJson);
+        ArgumentException.ThrowIfNullOrWhiteSpace(progress.QuizSnapshotJson);
 
-        if (correct < 0 || total < 0 || correct > total)
+        if (progress.Correct < 0 || progress.Total < 0 || progress.Correct > progress.Total)
         {
-            throw new ArgumentOutOfRangeException(nameof(correct));
+            throw new ArgumentOutOfRangeException(nameof(progress));
         }
 
-        if (focusLossCount is < 0)
+        if (progress.FocusLossCount is < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(focusLossCount));
+            throw new ArgumentOutOfRangeException(nameof(progress));
         }
 
-        if (questionCount is <= 0)
+        if (progress.QuestionCount is <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(questionCount));
+            throw new ArgumentOutOfRangeException(nameof(progress));
         }
 
-        if (currentQuestion is <= 0)
+        if (progress.CurrentQuestion is <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(currentQuestion));
+            throw new ArgumentOutOfRangeException(nameof(progress));
         }
 
-        Correct = correct;
-        Total = total;
-        FocusLossCount = focusLossCount is int value
+        Correct = progress.Correct;
+        Total = progress.Total;
+        FocusLossCount = progress.FocusLossCount is int value
             ? Math.Min(value, MaxFocusLossCount)
             : null;
-        AnswersJson = answersJson;
-        GradeJson = gradeJson;
-        QuizSnapshotJson = quizSnapshotJson;
-        ProgressUpdatedAt = progressUpdatedAt;
-        if (!string.IsNullOrWhiteSpace(clientIpAddress))
+        AnswersJson = progress.AnswersJson;
+        GradeJson = progress.GradeJson;
+        QuizSnapshotJson = progress.QuizSnapshotJson;
+        ProgressUpdatedAt = progress.Timestamp;
+        if (!string.IsNullOrWhiteSpace(progress.ClientIpAddress))
         {
-            ClientIpAddress = clientIpAddress.Trim();
+            ClientIpAddress = progress.ClientIpAddress.Trim();
         }
 
-        if (questionCount is int nextCount)
+        if (progress.QuestionCount is int nextCount)
         {
             QuestionCount = nextCount;
         }
 
-        if (currentQuestion is int nextCurrent)
+        if (progress.CurrentQuestion is int nextCurrent)
         {
             CurrentQuestion = QuestionCount is int max
                 ? Math.Min(nextCurrent, max)
@@ -139,35 +131,15 @@ public sealed class QuizAttempt
         }
     }
 
-    public void Submit(
-        int correct,
-        int total,
-        string answersJson,
-        string gradeJson,
-        string quizSnapshotJson,
-        DateTimeOffset submittedAt,
-        int? focusLossCount = null,
-        string? clientIpAddress = null,
-        int? currentQuestion = null,
-        int? questionCount = null)
+    public void Submit(QuizAttemptProgress progress)
     {
-        SaveProgress(
-            correct,
-            total,
-            answersJson,
-            gradeJson,
-            quizSnapshotJson,
-            submittedAt,
-            focusLossCount,
-            clientIpAddress,
-            currentQuestion,
-            questionCount);
+        SaveProgress(progress);
 
         Status = QuizAttemptStatus.Submitted;
-        SubmittedAt = submittedAt;
-        ClientIpAddress = string.IsNullOrWhiteSpace(clientIpAddress)
+        SubmittedAt = progress.Timestamp;
+        ClientIpAddress = string.IsNullOrWhiteSpace(progress.ClientIpAddress)
             ? null
-            : clientIpAddress.Trim();
+            : progress.ClientIpAddress.Trim();
     }
 
     public void ApplyRegrade(int correct, int total, string gradeJson)

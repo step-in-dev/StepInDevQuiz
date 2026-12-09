@@ -9,6 +9,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizAttemptService : IQuizAttemptService
 {
+    private const string AttemptNotFoundMessage = "Попытка не найдена.";
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
     private readonly TimeProvider _timeProvider;
@@ -93,7 +94,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken = default)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
 
         return new QuizAttemptDetail(
             attempt.Id,
@@ -116,7 +117,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var updated = await _attempts.TryUpdateFullName(attemptId, normalized, cancellationToken);
         if (!updated)
         {
-            throw new QuizAttemptInvalidException("Попытка не найдена.");
+            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
         }
     }
 
@@ -130,7 +131,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken = default)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
         if (attempt.Status != QuizAttemptStatus.Submitted)
         {
             throw new QuizAttemptInvalidException("Пересчитать можно только завершённую попытку.");
@@ -230,7 +231,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
 
         EnsureAttemptBelongsToQuiz(quiz, attempt);
 
@@ -256,7 +257,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         {
             if (collectStudentInfo && NormalizeFullName(fullName) is null)
             {
-                throw new QuizAttemptInvalidException("Попытка не найдена.");
+                throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
             }
 
             return;
@@ -305,7 +306,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 throw new QuizAttemptConflictException();
             }
 
-            attempt.Submit(
+            attempt.Submit(new QuizAttemptProgress(
                 grade.Correct,
                 grade.Total,
                 answersJson,
@@ -315,7 +316,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 submission.FocusLossCount,
                 normalizedIp,
                 submission.CurrentQuestion,
-                quiz.Questions.Count);
+                quiz.Questions.Count));
             await _attempts.SaveChanges(cancellationToken);
             return;
         }
@@ -327,14 +328,14 @@ public sealed class QuizAttemptService : IQuizAttemptService
         {
             if (collectStudentInfo)
             {
-                throw new QuizAttemptInvalidException("Попытка не найдена.");
+                throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
             }
 
             return;
         }
 
         var recreated = QuizAttempt.Open(quiz.Id, fullName, submittedAt, attemptId);
-        recreated.Submit(
+        recreated.Submit(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,
             answersJson,
@@ -344,7 +345,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             submission.FocusLossCount,
             normalizedIp,
             submission.CurrentQuestion,
-            quiz.Questions.Count);
+            quiz.Questions.Count));
         await _attempts.Add(recreated, cancellationToken);
     }
 
@@ -363,7 +364,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             QuizSnapshotJsonContext.Default.QuizSnapshot);
 
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
 
         EnsureAttemptBelongsToQuiz(quiz, attempt);
 
@@ -374,7 +375,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
 
         var progressUpdatedAt = _timeProvider.GetUtcNow();
         var normalizedIp = NormalizeClientIpAddress(clientIpAddress);
-        attempt.SaveProgress(
+        attempt.SaveProgress(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,
             answersJson,
@@ -384,20 +385,21 @@ public sealed class QuizAttemptService : IQuizAttemptService
             submission.FocusLossCount,
             normalizedIp,
             submission.CurrentQuestion,
-            quiz.Questions.Count);
+            quiz.Questions.Count));
 
         var saved = await _attempts.TryUpdateProgressIfOpened(
             attempt.Id,
-            attempt.Correct!.Value,
-            attempt.Total!.Value,
-            attempt.AnswersJson!,
-            attempt.GradeJson!,
-            attempt.QuizSnapshotJson!,
-            attempt.FocusLossCount,
-            progressUpdatedAt,
-            attempt.ClientIpAddress,
-            attempt.CurrentQuestion,
-            attempt.QuestionCount,
+            new QuizAttemptProgress(
+                attempt.Correct!.Value,
+                attempt.Total!.Value,
+                attempt.AnswersJson!,
+                attempt.GradeJson!,
+                attempt.QuizSnapshotJson!,
+                progressUpdatedAt,
+                attempt.FocusLossCount,
+                attempt.ClientIpAddress,
+                attempt.CurrentQuestion,
+                attempt.QuestionCount),
             cancellationToken);
         if (!saved)
         {

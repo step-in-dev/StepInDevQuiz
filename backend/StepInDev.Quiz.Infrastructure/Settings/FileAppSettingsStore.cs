@@ -53,13 +53,18 @@ public sealed partial class FileAppSettingsStore :
         }
     }
 
+    public UiPreferences LoadUiPreferences()
+    {
+        lock (_gate)
+        {
+            return ReadUiPreferences();
+        }
+    }
+
     Task<UiPreferences> IUiPreferencesStore.Load(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        lock (_gate)
-        {
-            return Task.FromResult(ReadUiPreferences());
-        }
+        return Task.FromResult(LoadUiPreferences());
     }
 
     Task<NewQuizDefaults> INewQuizDefaultsStore.Load(CancellationToken cancellationToken)

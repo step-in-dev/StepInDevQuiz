@@ -64,22 +64,15 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
         QuizAttemptStatus status = QuizAttemptStatus.Opened,
         int? correct = null,
         int? total = null,
-        int? focusLossCount = null,
-        string? clientIpAddress = null,
-        DateTimeOffset? openedAt = null,
-        DateTimeOffset? submittedAt = null,
-        DateTimeOffset? progressUpdatedAt = null) =>
+        DateTimeOffset? submittedAt = null) =>
         new(
             Guid.NewGuid(),
             fullName,
             status,
-            openedAt ?? QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt,
             submittedAt,
             correct,
-            total,
-            FocusLossCount: focusLossCount,
-            ClientIpAddress: clientIpAddress,
-            ProgressUpdatedAt: progressUpdatedAt);
+            total);
 
     public static QuizAttemptRowViewModel CreateRow(string fullName) =>
         new(Summary(fullName));
@@ -92,11 +85,10 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
             submittedAt: QuizContentFixtures.CreatedAt.AddMinutes(5)));
 
     public static QuizAttemptSummary ScoredOpened(string fullName) =>
-        Summary(
-            fullName,
-            correct: 0,
-            total: 1,
-            progressUpdatedAt: QuizContentFixtures.CreatedAt.AddMinutes(1));
+        Summary(fullName, correct: 0, total: 1) with
+        {
+            ProgressUpdatedAt = QuizContentFixtures.CreatedAt.AddMinutes(1)
+        };
 
     public static void SilenceAnswersWindow(QuizAttemptsPanelViewModel panel)
     {

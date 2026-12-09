@@ -27,7 +27,7 @@ public sealed class QuizDocxWriterTests
                     Choice.Create(Guid.NewGuid(), "3", false),
                     Choice.Create(Guid.NewGuid(), "4", true)
                 ],
-                3));
+                new QuestionOptions(Points: 3)));
 
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
         var bytes = QuizDocxWriter.Write(document);
@@ -629,7 +629,7 @@ public sealed class QuizDocxWriterTests
                 QuestionType.OpenText,
                 "пиксель",
                 [],
-                imageId: image.Id));
+                new QuestionOptions(ImageId: image.Id)));
         await repository.Add(quiz);
 
         var bytes = await new QuizDocxExportService(
@@ -660,7 +660,7 @@ public sealed class QuizDocxWriterTests
                 QuestionType.OpenText,
                 "a",
                 [],
-                imageId: missingId));
+                new QuestionOptions(ImageId: missingId)));
         await repository.Add(quiz);
 
         var ex = Assert.ThrowsAsync<InvalidQuizException>(async () =>

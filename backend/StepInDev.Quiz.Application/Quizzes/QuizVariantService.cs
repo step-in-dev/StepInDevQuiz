@@ -85,14 +85,10 @@ public sealed class QuizVariantService : IQuizVariantService
         var userPrompt = BuildUserPrompt(source.Title, textSlots, hasMaterials);
         var variant = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
+            new LlmCompletionRequest(systemPrompt, userPrompt, configured, tools, toolProgress),
             content => ParseAndValidate(content, source, textSlots, imageSlots),
             LlmRepairKind.Variant,
-            cancellationToken: cancellationToken);
+            cancellationToken);
 
         var sources = new QuestionContent?[variant.Questions.Count];
         foreach (var (index, question) in textSlots)
@@ -104,10 +100,11 @@ public sealed class QuizVariantService : IQuizVariantService
             variant.Questions,
             _chatClient,
             configured,
-            toolProgress,
-            teacherInstructions,
-            sources,
-            (index, candidate) => AcceptOrderRewrite(sources, index, candidate),
+            new OrderQuestionAuditOptions(
+                toolProgress,
+                teacherInstructions,
+                sources,
+                (index, candidate) => AcceptOrderRewrite(sources, index, candidate)),
             cancellationToken);
         return new QuizVariantResult(variant with { Questions = audited }, imageSlots.Count);
     }

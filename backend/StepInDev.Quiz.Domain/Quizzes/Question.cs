@@ -32,9 +32,7 @@ public sealed class Question
         QuestionType type,
         string acceptedAnswer,
         IReadOnlyList<Choice> choices,
-        int points = QuizLimits.DefaultQuestionPoints,
-        string? imageId = null,
-        OpenTextRule? openTextRule = null)
+        QuestionOptions? options = null)
     {
         if (id == Guid.Empty)
         {
@@ -42,6 +40,10 @@ public sealed class Question
         }
 
         ArgumentNullException.ThrowIfNull(choices);
+
+        var points = options?.Points ?? QuizLimits.DefaultQuestionPoints;
+        var imageId = options?.ImageId;
+        var openTextRule = options?.OpenTextRule;
 
         var question = new Question
         {

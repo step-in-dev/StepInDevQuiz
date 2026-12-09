@@ -18,31 +18,22 @@ public partial class QuestionEditorViewModel : ViewModelBase
     private int _committedPoints;
     private int _imagePreviewGeneration;
 
-    private QuestionEditorViewModel(
-        QuizEditorViewModel editor,
-        Guid id,
-        string prompt,
-        QuestionType type,
-        string acceptedAnswer,
-        IReadOnlyList<ChoiceContent> choices,
-        int points = QuizLimits.DefaultQuestionPoints,
-        string? imageId = null,
-        OpenTextRule? openTextRule = null)
+    private QuestionEditorViewModel(QuizEditorViewModel editor, QuestionContent content)
     {
         _suppressSideEffects = true;
         Editor = editor;
-        Id = id;
-        GroupName = id.ToString("N");
-        Prompt = prompt;
-        Type = type;
-        _committedPoints = QuizLimits.NormalizeQuestionPoints(points);
+        Id = content.Id;
+        GroupName = content.Id.ToString("N");
+        Prompt = content.Prompt;
+        Type = content.Type;
+        _committedPoints = QuizLimits.NormalizeQuestionPoints(content.Points);
         Points = _committedPoints;
-        AddChoices(choices);
+        AddChoices(content.Choices);
         OpenText = new OpenTextRuleEditorViewModel(NotifyEditedIfActive);
-        AcceptedAnswer = acceptedAnswer;
-        OpenText.PrimaryAnswer = acceptedAnswer;
-        OpenText.LoadFrom(openTextRule);
-        ImageId = imageId;
+        AcceptedAnswer = content.AcceptedAnswer;
+        OpenText.PrimaryAnswer = content.AcceptedAnswer;
+        OpenText.LoadFrom(content.OpenTextRule);
+        ImageId = content.ImageId;
         _suppressSideEffects = false;
 
         foreach (var choice in Choices)
@@ -219,29 +210,19 @@ public partial class QuestionEditorViewModel : ViewModelBase
     {
         var question = new QuestionEditorViewModel(
             editor,
-            Guid.NewGuid(),
-            string.Empty,
-            QuestionType.SingleChoice,
-            string.Empty,
-            []);
+            new QuestionContent(
+                Guid.NewGuid(),
+                string.Empty,
+                QuestionType.SingleChoice,
+                string.Empty,
+                []));
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         question.Choices.Add(ChoiceEditorViewModel.CreateNew(question));
         return question;
     }
 
-    public static QuestionEditorViewModel FromContent(QuizEditorViewModel editor, QuestionContent content)
-    {
-        return new QuestionEditorViewModel(
-            editor,
-            content.Id,
-            content.Prompt,
-            content.Type,
-            content.AcceptedAnswer,
-            content.Choices,
-            content.Points,
-            content.ImageId,
-            content.OpenTextRule);
-    }
+    public static QuestionEditorViewModel FromContent(QuizEditorViewModel editor, QuestionContent content) =>
+        new(editor, content);
 
     public QuestionContent ToContent()
     {

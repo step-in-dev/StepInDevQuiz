@@ -124,26 +124,22 @@ public static class LlmGenerationHelper
 
     internal static async Task<T> CompleteWithRepairAsync<T>(
         ILlmChatClient chatClient,
-        string systemPrompt,
-        string userPrompt,
-        LlmSettings configured,
-        ILlmToolSession? tools,
-        IProgress<LlmToolActivity>? toolProgress,
+        LlmCompletionRequest request,
         Func<string?, T> parse,
         LlmRepairKind repairKind,
-        string? writingStatus = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(chatClient);
+        ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(parse);
 
         var content = await chatClient.CompleteJsonAsync(
-            systemPrompt,
-            userPrompt,
-            configured,
-            tools,
-            toolProgress,
-            writingStatus,
+            request.SystemPrompt,
+            request.UserPrompt,
+            request.Configured,
+            request.Tools,
+            request.ToolProgress,
+            request.WritingStatus,
             cancellationToken);
 
         try
@@ -152,14 +148,14 @@ public static class LlmGenerationHelper
         }
         catch (QuizGenerationException ex)
         {
-            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
+            request.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
             var repaired = await chatClient.CompleteJsonAsync(
-                systemPrompt,
-                BuildRepairUserPrompt(userPrompt, content, ex.Message, repairKind),
-                configured,
+                request.SystemPrompt,
+                BuildRepairUserPrompt(request.UserPrompt, content, ex.Message, repairKind),
+                request.Configured,
                 tools: null,
                 progress: null,
-                writingStatus,
+                request.WritingStatus,
                 cancellationToken);
             return parse(repaired);
         }

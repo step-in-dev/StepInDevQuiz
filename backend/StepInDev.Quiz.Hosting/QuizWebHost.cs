@@ -72,6 +72,7 @@ public static class QuizWebHost
     {
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, HostingJsonSerializerContext.Default));
+        builder.Services.AddHostedService<ImagePurgeHostedService>();
     }
 
     private static WebApplication Build(WebApplicationBuilder builder)
@@ -99,9 +100,18 @@ public static class QuizWebHost
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizDbContext>();
         QuizDatabase.Migrate(db);
-        scope.ServiceProvider.GetRequiredService<IQuizImageService>()
-            .PurgeUnreferenced()
-            .GetAwaiter()
-            .GetResult();
+    }
+
+    private sealed class ImagePurgeHostedService(IServiceScopeFactory scopeFactory) : IHostedService
+    {
+        public async Task StartAsync(CancellationToken cancellationToken)
+        {
+            using var scope = scopeFactory.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IQuizImageService>()
+                .PurgeUnreferenced(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

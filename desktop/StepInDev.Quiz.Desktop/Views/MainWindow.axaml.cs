@@ -14,6 +14,8 @@ public partial class MainWindow : Window
     private Size _normalClientSize;
     private bool _hasNormalBounds;
     private UiPreferences? _restoredPreferences;
+    private bool _allowClose;
+    private bool _closingFlushStarted;
 
     public MainWindow()
     {
@@ -42,16 +44,16 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        try
+        if (!_allowClose && DataContext is MainViewModel shell)
         {
-            if (DataContext is MainViewModel shell)
+            e.Cancel = true;
+            if (!_closingFlushStarted)
             {
-                shell.FlushOpenWorkspacesAsync().GetAwaiter().GetResult();
+                _closingFlushStarted = true;
+                _ = FlushAndCloseAsync(shell);
             }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(ex);
+
+            return;
         }
 
         try
@@ -64,6 +66,21 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    private async Task FlushAndCloseAsync(MainViewModel shell)
+    {
+        try
+        {
+            await shell.FlushOpenWorkspacesAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex);
+        }
+
+        _allowClose = true;
+        Close();
     }
 
     private void RestorePlacement()
@@ -132,7 +149,7 @@ public partial class MainWindow : Window
     private static UiPreferences LoadPreferences()
     {
         var store = CreateSettingsStore();
-        return ((IUiPreferencesStore)store).Load().GetAwaiter().GetResult();
+        return store.LoadUiPreferences();
     }
 
     private static FileAppSettingsStore CreateSettingsStore() =>

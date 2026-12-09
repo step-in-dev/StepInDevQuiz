@@ -303,9 +303,10 @@ public sealed class QuizPackageService : IQuizPackageService
                         choice.IsCorrect,
                         choice.Match ?? string.Empty))
                     .ToList(),
-                QuizLimits.NormalizeQuestionPoints(content.Points),
-                imageId,
-                content.OpenTextRule));
+                new QuestionOptions(
+                    QuizLimits.NormalizeQuestionPoints(content.Points),
+                    imageId,
+                    content.OpenTextRule)));
         }
 
         return result;

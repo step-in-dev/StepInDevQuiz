@@ -33,22 +33,13 @@ public interface IQuizAttemptRepository
     /// <summary>
     /// Writes live progress only while the row is still <see cref="QuizAttemptStatus.Opened"/>.
     /// Returns <see langword="false"/> when no row matched (submitted, missing, or foreign).
-    /// <paramref name="currentQuestion"/> / <paramref name="questionCount"/> null preserves
-    /// the existing column values; shrinking <paramref name="questionCount"/> alone clamps
+    /// Null <c>CurrentQuestion</c> / <c>QuestionCount</c> on <paramref name="progress"/> preserves
+    /// the existing column values; shrinking <c>QuestionCount</c> alone clamps
     /// an oversized stored current question (same omit semantics as <c>QuizAttempt.SaveProgress</c>).
     /// </summary>
     Task<bool> TryUpdateProgressIfOpened(
         Guid id,
-        int correct,
-        int total,
-        string answersJson,
-        string gradeJson,
-        string quizSnapshotJson,
-        int? focusLossCount,
-        DateTimeOffset progressUpdatedAt,
-        string? clientIpAddress = null,
-        int? currentQuestion = null,
-        int? questionCount = null,
+        QuizAttemptProgress progress,
         CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -1,5 +1,5 @@
 {
-  "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Construct.cs": 948,
+  "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Construct.cs": 939,
   "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Grid.cs": 519,
   "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Search.cs": 1296,
   "backend/StepInDev.Quiz.Application/Llm/MaterialFolderTools.cs": 882,
@@ -9,7 +9,7 @@
   "desktop/StepInDev.Quiz.Desktop/App.axaml": 502,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/Library/LibraryWorkspaceViewModel.cs": 585,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/MainViewModel.cs": 657,
-  "desktop/StepInDev.Quiz.Desktop/ViewModels/QuestionEditorViewModel.cs": 639,
+  "desktop/StepInDev.Quiz.Desktop/ViewModels/QuestionEditorViewModel.cs": 620,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuizAttemptsPanelViewModel.cs": 617,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuizEditorViewModel.cs": 881,
   "desktop/StepInDev.Quiz.Desktop/Views/QuizEditorView.axaml": 564,

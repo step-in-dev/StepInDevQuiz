@@ -6,6 +6,12 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
+public sealed record OrderQuestionAuditOptions(
+    IProgress<LlmToolActivity>? ToolProgress = null,
+    string? TeacherInstructions = null,
+    IReadOnlyList<QuestionContent?>? SourceByIndex = null,
+    Func<int, QuestionContent, bool>? AcceptRewrite = null);
+
 internal static class GeneratedOrderQuestionAuditor
 {
     private static readonly JsonTypeInfo<List<OrderAuditRequestItem>> RequestListTypeInfo =
@@ -25,10 +31,7 @@ internal static class GeneratedOrderQuestionAuditor
         IReadOnlyList<QuestionContent> questions,
         ILlmChatClient chatClient,
         LlmSettings settings,
-        IProgress<LlmToolActivity>? toolProgress = null,
-        string? teacherInstructions = null,
-        IReadOnlyList<QuestionContent?>? sourceByIndex = null,
-        Func<int, QuestionContent, bool>? acceptRewrite = null,
+        OrderQuestionAuditOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(questions);
@@ -59,7 +62,7 @@ internal static class GeneratedOrderQuestionAuditor
             for (var orderIndex = 0; orderIndex < orderSlots.Count; orderIndex++)
             {
                 var (questionIndex, question) = orderSlots[orderIndex];
-                var source = SourceAt(sourceByIndex, questionIndex);
+                var source = SourceAt(options?.SourceByIndex, questionIndex);
                 payload.Add(new OrderAuditRequestItem(
                     orderIndex + 1,
                     question.Prompt,
@@ -70,16 +73,16 @@ internal static class GeneratedOrderQuestionAuditor
                         : source.Choices.Select(choice => choice.Text).ToList()));
             }
 
-            toolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingOrder));
+            options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingOrder));
             var content = await chatClient.CompleteJsonAsync(
-                BuildSystemPrompt(teacherInstructions),
+                BuildSystemPrompt(options?.TeacherInstructions),
                 BuildUserPrompt(payload),
                 configured,
                 tools: null,
                 progress: null,
                 cancellationToken: cancellationToken);
 
-            return ApplyResults(questions, orderSlots, content, acceptRewrite);
+            return ApplyResults(questions, orderSlots, content, options?.AcceptRewrite);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

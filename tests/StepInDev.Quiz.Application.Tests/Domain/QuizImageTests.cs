@@ -98,7 +98,7 @@ public sealed class QuizImageTests
             QuestionType.OpenText,
             "answer",
             [],
-            imageId: "not-a-hash");
+            new QuestionOptions(ImageId: "not-a-hash"));
 
         var ex = Assert.Throws<InvalidQuizException>(() =>
             quiz.ReplaceContent("Title", [question], Now));

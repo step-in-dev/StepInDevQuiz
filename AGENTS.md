@@ -75,11 +75,11 @@ and paste the SVG path into a `StreamGeometry` resource (shared in `desktop/Step
 Automated limits (enforced in CI/local verification):
 
 - File length (`FileSizeGuardTests` + Biome `noExcessiveLinesPerFile`): **500 lines** for production files (`.cs`, `.axaml`, `.ts`, `.css`, `.py`, `.mjs`), **600 lines** for test files (`tests/**/*.cs`, `**/*.spec.ts`). Existing oversized files are capped at their current line counts in `tests/StepInDev.Quiz.Application.Tests/Hygiene/file-size-baseline.json` (and mirrored in `frontend/stepindev-quiz-player/biome.json` for player files).
-- Function/method complexity & size: C# methods `<= 100` LOC (`S138` via `SonarLint.xml`), frontend TS cognitive complexity `<= 25` (Biome `noExcessiveCognitiveComplexity`).
+- Function/method complexity & size: C# methods `<= 100` LOC (`S138` via `SonarLint.xml`), C# methods/constructors `<= 7` parameters (`S107`), frontend TS cognitive complexity `<= 25` (Biome `noExcessiveCognitiveComplexity`).
 
 Non-bypass rule:
 
-- Never raise a ceiling, add a new file to `file-size-baseline.json` / `biome.json` overrides, or suppress `S138`, `noExcessiveLinesPerFile`, or `noExcessiveCognitiveComplexity` without explicit user approval.
+- Never raise a ceiling, add a new file to `file-size-baseline.json` / `biome.json` overrides, or suppress `S138`, `S107`, `noExcessiveLinesPerFile`, or `noExcessiveCognitiveComplexity` without explicit user approval.
 - When you shrink a baselined file below the default cap, remove it from `file-size-baseline.json` (and `biome.json` if frontend); when you significantly shrink one that remains above cap, lower its ceiling.
 
 How to split cleanly:

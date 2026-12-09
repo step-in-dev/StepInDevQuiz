@@ -30,12 +30,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             null,
             null);
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(detail),
             actions: actions);
         await vm.LoadSnapshotAsync();
@@ -70,12 +65,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             (questionId, answer) => host.Editor.TryMergePromotedOpenTextAnswer(questionId, answer),
             null);
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(detail),
             actions: actions);
         await vm.LoadSnapshotAsync();
@@ -105,12 +95,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             null,
             null);
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            3,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 3),
             (_, _) => Task.FromResult(detail),
             actions: actions);
         await vm.LoadSnapshotAsync();
@@ -127,12 +112,7 @@ public sealed class QuizAttemptAnswersOverrideTests
         var questionId = Guid.NewGuid();
         var attemptId = Guid.NewGuid();
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            1,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 1, 1),
             (_, _) => Task.FromResult(Detail(attemptId, questionId, "Paris", isCorrect: true)),
             actions: UnusedActions());
         await vm.LoadSnapshotAsync();
@@ -148,12 +128,7 @@ public sealed class QuizAttemptAnswersOverrideTests
         var questionId = Guid.NewGuid();
         var attemptId = Guid.NewGuid();
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(
                 Detail(
                     attemptId,
@@ -181,12 +156,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             null,
             null);
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(detail),
             actions: actions);
         await vm.LoadSnapshotAsync();
@@ -212,12 +182,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             null,
             null);
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(detail),
             actions: actions);
         await vm.LoadSnapshotAsync();
@@ -235,12 +200,7 @@ public sealed class QuizAttemptAnswersOverrideTests
         var attemptId = Guid.NewGuid();
         var opened = DateTimeOffset.UtcNow;
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Opened,
-            0,
-            1,
-            opened,
+            Summary(attemptId, 0, 1, QuizAttemptStatus.Opened, opened),
             (_, _) => Task.FromResult(Detail(attemptId, questionId, "Lyon", isCorrect: false)),
             actions: UnusedActions());
         await vm.LoadSnapshotAsync();
@@ -328,12 +288,7 @@ public sealed class QuizAttemptAnswersOverrideTests
             isCorrect: false,
             rule: new OpenTextRule(OpenTextMode.ProgramOutput));
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(detail),
             actions: UnusedActions());
         await vm.LoadSnapshotAsync();
@@ -357,16 +312,30 @@ public sealed class QuizAttemptAnswersOverrideTests
         AttemptAnswerActions actions)
     {
         var vm = new QuizAttemptAnswersViewModel(
-            attemptId,
-            "Ann",
-            QuizAttemptStatus.Submitted,
-            0,
-            1,
-            DateTimeOffset.UtcNow,
+            Summary(attemptId, 0, 1),
             (_, _) => Task.FromResult(Detail(attemptId, questionId, "Lyon", isCorrect: false)),
             actions: actions);
         await vm.LoadSnapshotAsync();
         return vm;
+    }
+
+    private static QuizAttemptSummary Summary(
+        Guid attemptId,
+        int correct,
+        int total,
+        QuizAttemptStatus status = QuizAttemptStatus.Submitted,
+        DateTimeOffset? progressUpdatedAt = null)
+    {
+        var at = progressUpdatedAt ?? DateTimeOffset.UtcNow;
+        return new QuizAttemptSummary(
+            attemptId,
+            "Ann",
+            status,
+            at,
+            status == QuizAttemptStatus.Submitted ? at : null,
+            correct,
+            total,
+            ProgressUpdatedAt: at);
     }
 
     private static AttemptAnswerActions UnusedActions() =>

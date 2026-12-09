@@ -66,13 +66,13 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         var attempt = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
-        attempt.Submit(
-            correct: 1,
-            total: 1,
-            answersJson: """{"answers":[]}""",
-            gradeJson: """{"correct":1,"total":1,"questions":[]}""",
-            quizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
-            submittedAt: time.UtcNow.AddMinutes(1));
+        attempt.Submit(new QuizAttemptProgress(
+            Correct: 1,
+            Total: 1,
+            AnswersJson: """{"answers":[]}""",
+            GradeJson: """{"correct":1,"total":1,"questions":[]}""",
+            QuizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
+            Timestamp: time.UtcNow.AddMinutes(1)));
         db.QuizAttempts.Add(attempt);
         await db.SaveChangesAsync();
 
@@ -112,13 +112,13 @@ public sealed class EfQuizAttemptRepositoryTests
         var opened = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
         db.QuizAttempts.Add(opened);
         var submitted = QuizAttempt.Open(quiz.Id, "Bob", time.UtcNow.AddMinutes(1));
-        submitted.Submit(
-            correct: 1,
-            total: 1,
-            answersJson: """{"answers":[]}""",
-            gradeJson: """{"correct":1,"total":1,"questions":[]}""",
-            quizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
-            submittedAt: time.UtcNow.AddMinutes(2));
+        submitted.Submit(new QuizAttemptProgress(
+            Correct: 1,
+            Total: 1,
+            AnswersJson: """{"answers":[]}""",
+            GradeJson: """{"correct":1,"total":1,"questions":[]}""",
+            QuizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
+            Timestamp: time.UtcNow.AddMinutes(2)));
         db.QuizAttempts.Add(submitted);
         await db.SaveChangesAsync();
 
@@ -190,26 +190,26 @@ public sealed class EfQuizAttemptRepositoryTests
         await using (var winnerDb = new SqliteQuizDbContext(options))
         {
             var winner = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow, attemptId);
-            winner.Submit(
-                correct: 1,
-                total: 1,
-                answersJson: """{"answers":[]}""",
-                gradeJson: """{"correct":1,"total":1,"questions":[]}""",
-                quizSnapshotJson: snapshotJson,
-                submittedAt: time.UtcNow.AddMinutes(1));
+            winner.Submit(new QuizAttemptProgress(
+                Correct: 1,
+                Total: 1,
+                AnswersJson: """{"answers":[]}""",
+                GradeJson: """{"correct":1,"total":1,"questions":[]}""",
+                QuizSnapshotJson: snapshotJson,
+                Timestamp: time.UtcNow.AddMinutes(1)));
             await new EfQuizAttemptRepository(winnerDb).Add(winner);
         }
 
         // Separate context = concurrent request that lost the race after GetById saw null.
         await using var loserDb = new SqliteQuizDbContext(options);
         var duplicate = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow, attemptId);
-        duplicate.Submit(
-            correct: 1,
-            total: 1,
-            answersJson: """{"answers":[]}""",
-            gradeJson: """{"correct":1,"total":1,"questions":[]}""",
-            quizSnapshotJson: snapshotJson,
-            submittedAt: time.UtcNow.AddMinutes(1));
+        duplicate.Submit(new QuizAttemptProgress(
+            Correct: 1,
+            Total: 1,
+            AnswersJson: """{"answers":[]}""",
+            GradeJson: """{"correct":1,"total":1,"questions":[]}""",
+            QuizSnapshotJson: snapshotJson,
+            Timestamp: time.UtcNow.AddMinutes(1)));
 
         var ex = Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
             new EfQuizAttemptRepository(loserDb).Add(duplicate));
@@ -273,14 +273,15 @@ public sealed class EfQuizAttemptRepositoryTests
         var progressUpdatedAt = time.UtcNow.AddMinutes(1);
         var saved = await repository.TryUpdateProgressIfOpened(
             attempt.Id,
-            correct: 0,
-            total: 1,
-            answersJson: ProgressAnswers,
-            gradeJson: ProgressGrade,
-            quizSnapshotJson: SnapshotJson,
-            focusLossCount: 2,
-            progressUpdatedAt,
-            clientIpAddress: "10.0.0.8");
+            new QuizAttemptProgress(
+                Correct: 0,
+                Total: 1,
+                AnswersJson: ProgressAnswers,
+                GradeJson: ProgressGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: progressUpdatedAt,
+                FocusLossCount: 2,
+                ClientIpAddress: "10.0.0.8"));
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);
@@ -331,13 +332,13 @@ public sealed class EfQuizAttemptRepositoryTests
             var submitRepo = new EfQuizAttemptRepository(submitDb);
             var loaded = await submitRepo.GetById(attemptId);
             Assert.That(loaded, Is.Not.Null);
-            loaded!.Submit(
-                correct: 1,
-                total: 1,
-                answersJson: SubmitAnswers,
-                gradeJson: SubmitGrade,
-                quizSnapshotJson: SnapshotJson,
-                submittedAt: DateTimeOffset.UtcNow);
+            loaded!.Submit(new QuizAttemptProgress(
+                Correct: 1,
+                Total: 1,
+                AnswersJson: SubmitAnswers,
+                GradeJson: SubmitGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: DateTimeOffset.UtcNow));
             await submitRepo.SaveChanges();
         }
 
@@ -345,13 +346,14 @@ public sealed class EfQuizAttemptRepositoryTests
         var progressRepo = new EfQuizAttemptRepository(progressDb);
         var saved = await progressRepo.TryUpdateProgressIfOpened(
             attemptId,
-            correct: 0,
-            total: 1,
-            answersJson: ProgressAnswers,
-            gradeJson: ProgressGrade,
-            quizSnapshotJson: SnapshotJson,
-            focusLossCount: 9,
-            progressUpdatedAt: DateTimeOffset.UtcNow);
+            new QuizAttemptProgress(
+                Correct: 0,
+                Total: 1,
+                AnswersJson: ProgressAnswers,
+                GradeJson: ProgressGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: DateTimeOffset.UtcNow,
+                FocusLossCount: 9));
 
         Assert.That(saved, Is.False);
         var final = await progressRepo.GetById(attemptId);
@@ -397,15 +399,16 @@ public sealed class EfQuizAttemptRepositoryTests
         var progressUpdatedAt = time.UtcNow.AddMinutes(1);
         var saved = await repository.TryUpdateProgressIfOpened(
             attempt.Id,
-            correct: 0,
-            total: 12,
-            answersJson: ProgressAnswers,
-            gradeJson: ProgressGrade,
-            quizSnapshotJson: SnapshotJson,
-            focusLossCount: 1,
-            progressUpdatedAt,
-            currentQuestion: 7,
-            questionCount: 12);
+            new QuizAttemptProgress(
+                Correct: 0,
+                Total: 12,
+                AnswersJson: ProgressAnswers,
+                GradeJson: ProgressGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: progressUpdatedAt,
+                FocusLossCount: 1,
+                CurrentQuestion: 7,
+                QuestionCount: 12));
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);
@@ -447,13 +450,14 @@ public sealed class EfQuizAttemptRepositoryTests
         var repository = new EfQuizAttemptRepository(db);
         var saved = await repository.TryUpdateProgressIfOpened(
             attempt.Id,
-            correct: 1,
-            total: 12,
-            answersJson: ProgressAnswers,
-            gradeJson: ProgressGrade,
-            quizSnapshotJson: SnapshotJson,
-            focusLossCount: 0,
-            progressUpdatedAt: time.UtcNow.AddMinutes(1));
+            new QuizAttemptProgress(
+                Correct: 1,
+                Total: 12,
+                AnswersJson: ProgressAnswers,
+                GradeJson: ProgressGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: time.UtcNow.AddMinutes(1),
+                FocusLossCount: 0));
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);
@@ -492,14 +496,15 @@ public sealed class EfQuizAttemptRepositoryTests
         var repository = new EfQuizAttemptRepository(db);
         var saved = await repository.TryUpdateProgressIfOpened(
             attempt.Id,
-            correct: 0,
-            total: 11,
-            answersJson: ProgressAnswers,
-            gradeJson: ProgressGrade,
-            quizSnapshotJson: SnapshotJson,
-            focusLossCount: 0,
-            progressUpdatedAt: time.UtcNow.AddMinutes(1),
-            questionCount: 11);
+            new QuizAttemptProgress(
+                Correct: 0,
+                Total: 11,
+                AnswersJson: ProgressAnswers,
+                GradeJson: ProgressGrade,
+                QuizSnapshotJson: SnapshotJson,
+                Timestamp: time.UtcNow.AddMinutes(1),
+                FocusLossCount: 0,
+                QuestionCount: 11));
 
         Assert.That(saved, Is.True);
         var loaded = await repository.GetById(attempt.Id);

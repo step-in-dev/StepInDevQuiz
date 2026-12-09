@@ -114,10 +114,10 @@ public sealed class OpenTextPackageAndDocxTests
                 QuestionType.OpenText,
                 "3.14",
                 [],
-                openTextRule: new OpenTextRule(
+                new QuestionOptions(OpenTextRule: new OpenTextRule(
                     OpenTextMode.Numeric,
                     NumericTolerance: 0.01m,
-                    AdditionalAcceptedAnswers: ["3,14"])));
+                    AdditionalAcceptedAnswers: ["3,14"]))));
 
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
         var answer = QuizDocxPlainText.Flatten(document.Answers[0].Segments);
@@ -218,7 +218,7 @@ public sealed class OpenTextPackageAndDocxTests
                 QuestionType.OpenText,
                 output,
                 [],
-                openTextRule: new OpenTextRule(OpenTextMode.ProgramOutput, AdditionalAcceptedAnswers: extras)));
+                new QuestionOptions(OpenTextRule: new OpenTextRule(OpenTextMode.ProgramOutput, AdditionalAcceptedAnswers: extras))));
 
     private static List<Paragraph> AnswerParagraphs(QuizAggregate quiz)
     {

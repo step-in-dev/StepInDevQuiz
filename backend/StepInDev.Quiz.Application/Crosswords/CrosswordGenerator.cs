@@ -35,6 +35,10 @@ public static partial class CrosswordGenerator
         Sideways
     }
 
+    private readonly record struct CellPlacement(int Row, int Column, CrosswordDirection Direction);
+
+    private readonly record struct PlacementMetrics(int Crossings, int Area, int Squareness);
+
     private sealed class WordSlot(string answer, string clue)
     {
         public string Answer { get; } = answer;

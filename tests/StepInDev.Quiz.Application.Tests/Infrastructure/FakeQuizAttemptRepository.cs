@@ -124,16 +124,7 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
 
     public async Task<bool> TryUpdateProgressIfOpened(
         Guid id,
-        int correct,
-        int total,
-        string answersJson,
-        string gradeJson,
-        string quizSnapshotJson,
-        int? focusLossCount,
-        DateTimeOffset progressUpdatedAt,
-        string? clientIpAddress = null,
-        int? currentQuestion = null,
-        int? questionCount = null,
+        QuizAttemptProgress progress,
         CancellationToken cancellationToken = default)
     {
         if (BeforeUpdateProgressIfOpened is not null)
@@ -147,17 +138,7 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
             return false;
         }
 
-        attempt.SaveProgress(
-            correct,
-            total,
-            answersJson,
-            gradeJson,
-            quizSnapshotJson,
-            progressUpdatedAt,
-            focusLossCount,
-            clientIpAddress,
-            currentQuestion,
-            questionCount);
+        attempt.SaveProgress(progress);
         return true;
     }
 

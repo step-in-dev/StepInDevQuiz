@@ -84,7 +84,7 @@ public sealed class LibraryTreeState
             _collapsedDateBuckets.Clear();
         }
 
-        var projection = LibraryTreeProjection.BuildRoots(
+        var projection = LibraryTreeProjection.BuildRoots(new LibraryTreeProjectionRequest(
             Folders,
             _items,
             sortOrder,
@@ -93,7 +93,7 @@ public sealed class LibraryTreeState
             previousExpanded,
             _collapsedDateBuckets,
             previousDateExpanded,
-            now);
+            now));
         _projectedSortOrder = sortOrder;
         return projection;
     }

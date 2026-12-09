@@ -65,16 +65,17 @@ public sealed class AddAttemptQuestionProgressMigrationTests
 
             var updated = await repository.TryUpdateProgressIfOpened(
                 attemptId,
-                correct: 0,
-                total: 12,
-                answersJson: """{"answers":[]}""",
-                gradeJson: """{"correct":0,"total":12,"questions":[]}""",
-                quizSnapshotJson:
-                """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
-                focusLossCount: 0,
-                progressUpdatedAt: time.UtcNow.AddMinutes(2),
-                currentQuestion: 7,
-                questionCount: 12);
+                new QuizAttemptProgress(
+                    Correct: 0,
+                    Total: 12,
+                    AnswersJson: """{"answers":[]}""",
+                    GradeJson: """{"correct":0,"total":12,"questions":[]}""",
+                    QuizSnapshotJson:
+                    """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
+                    Timestamp: time.UtcNow.AddMinutes(2),
+                    FocusLossCount: 0,
+                    CurrentQuestion: 7,
+                    QuestionCount: 12));
             Assert.That(updated, Is.True);
 
             var after = await repository.GetById(attemptId);

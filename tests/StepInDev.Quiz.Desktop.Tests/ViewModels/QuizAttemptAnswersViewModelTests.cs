@@ -32,12 +32,7 @@ public sealed class QuizAttemptAnswersViewModelTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var summary = OpenedSummary();
         var vm = new QuizAttemptAnswersViewModel(
-            summary.Id,
-            summary.FullName,
-            summary.Status,
-            summary.Correct,
-            summary.Total,
-            summary.ProgressUpdatedAt,
+            summary,
             async (id, ct) =>
             {
                 await gate.Task.WaitAsync(ct);
@@ -64,12 +59,7 @@ public sealed class QuizAttemptAnswersViewModelTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var summary = OpenedSummary();
         var vm = new QuizAttemptAnswersViewModel(
-            summary.Id,
-            summary.FullName,
-            summary.Status,
-            summary.Correct,
-            summary.Total,
-            summary.ProgressUpdatedAt,
+            summary,
             async (id, ct) =>
             {
                 await gate.Task.WaitAsync(ct);
@@ -218,12 +208,7 @@ public sealed class QuizAttemptAnswersViewModelTests
             Total: 1,
             ProgressUpdatedAt: opened.AddMinutes(1));
         var vm = new QuizAttemptAnswersViewModel(
-            summary.Id,
-            summary.FullName,
-            summary.Status,
-            summary.Correct,
-            summary.Total,
-            summary.ProgressUpdatedAt,
+            summary,
             (id, _) => Task.FromResult(Detail(id, "Paris", isCorrect: true)));
 
         Assert.That(vm.ScoreText, Is.EqualTo("0 из 1"));
@@ -334,16 +319,7 @@ public sealed class QuizAttemptAnswersViewModelTests
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>>? loadDetail = null)
     {
         loadDetail ??= (id, _) => Task.FromResult(Detail(id, "Paris", isCorrect: summary.Correct == 1));
-        var vm = new QuizAttemptAnswersViewModel(
-            summary.Id,
-            summary.FullName,
-            summary.Status,
-            summary.Correct,
-            summary.Total,
-            summary.ProgressUpdatedAt,
-            loadDetail,
-            currentQuestion: summary.CurrentQuestion,
-            questionCount: summary.QuestionCount);
+        var vm = new QuizAttemptAnswersViewModel(summary, loadDetail);
         await vm.LoadSnapshotAsync();
         Assert.That(vm.HasError, Is.False);
         return (vm, summary);

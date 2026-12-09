@@ -34,13 +34,13 @@ public sealed class EfQuizAttemptRenameTests
         const string answersJson = """{"answers":[]}""";
         const string gradeJson = """{"correct":2,"total":3,"questions":[]}""";
         const string snapshotJson = """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""";
-        submitted.Submit(
-            correct: 2,
-            total: 3,
-            answersJson: answersJson,
-            gradeJson: gradeJson,
-            quizSnapshotJson: snapshotJson,
-            submittedAt: time.UtcNow.AddMinutes(5));
+        submitted.Submit(new QuizAttemptProgress(
+            Correct: 2,
+            Total: 3,
+            AnswersJson: answersJson,
+            GradeJson: gradeJson,
+            QuizSnapshotJson: snapshotJson,
+            Timestamp: time.UtcNow.AddMinutes(5)));
 
         db.QuizAttempts.AddRange(opened, submitted);
         await db.SaveChangesAsync();

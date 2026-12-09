@@ -260,7 +260,7 @@ public sealed class QuizTests
             QuestionType.SingleChoice,
             string.Empty,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)],
-            points);
+            new QuestionOptions(Points: points));
 
         var ex = Assert.Throws<InvalidQuizException>(() => quiz.ReplaceContent("Title", [question], time.UtcNow));
 
@@ -278,7 +278,7 @@ public sealed class QuizTests
             QuestionType.SingleChoice,
             string.Empty,
             [Choice.Create(Guid.NewGuid(), "A", true), Choice.Create(Guid.NewGuid(), "B", false)],
-            4);
+            new QuestionOptions(Points: 4));
 
         quiz.ReplaceContent("Title", [question], time.UtcNow);
 

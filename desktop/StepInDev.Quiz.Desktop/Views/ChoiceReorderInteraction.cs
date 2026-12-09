@@ -12,6 +12,7 @@ namespace StepInDev.Quiz.Desktop.Views;
 internal sealed class ChoiceReorderInteraction
 {
     private const double DragThreshold = 4;
+    private const string ChoiceDropHostClass = "choice-drop-host";
 
     private static readonly DataFormat<string> ChoiceIdFormat =
         DataFormat.CreateStringApplicationFormat("x-stepindev-choice-id");
@@ -106,7 +107,7 @@ internal sealed class ChoiceReorderInteraction
         e.Handled = true;
 
         if (sender is not Border host
-            || !host.Classes.Contains("choice-drop-host")
+            || !host.Classes.Contains(ChoiceDropHostClass)
             || host.DataContext is not QuestionEditorViewModel question
             || !ReferenceEquals(question, _activeDragChoice.Question)
             || !TryResolveInsertIndex(host, e.GetPosition(host), question, out var insertIndex))
@@ -130,7 +131,7 @@ internal sealed class ChoiceReorderInteraction
 
         e.Handled = true;
 
-        if (sender is not Border host || !host.Classes.Contains("choice-drop-host"))
+        if (sender is not Border host || !host.Classes.Contains(ChoiceDropHostClass))
         {
             return;
         }
@@ -157,7 +158,7 @@ internal sealed class ChoiceReorderInteraction
         e.Handled = true;
 
         if (sender is not Border host
-            || !host.Classes.Contains("choice-drop-host")
+            || !host.Classes.Contains(ChoiceDropHostClass)
             || host.DataContext is not QuestionEditorViewModel question
             || !ReferenceEquals(question, _activeDragChoice.Question))
         {
@@ -355,7 +356,7 @@ internal sealed class ChoiceReorderInteraction
     private static ItemsControl? FindChoicesList(Visual from)
     {
         if (from is Border host
-            && host.Classes.Contains("choice-drop-host")
+            && host.Classes.Contains(ChoiceDropHostClass)
             && host.Child is ItemsControl hosted
             && hosted.DataContext is QuestionEditorViewModel hostedQuestion
             && ReferenceEquals(hosted.ItemsSource, hostedQuestion.Choices))

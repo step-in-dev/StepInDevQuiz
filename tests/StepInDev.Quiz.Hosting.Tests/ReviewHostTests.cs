@@ -186,13 +186,13 @@ public sealed class ReviewHostTests
             var submission = new QuizSubmission([new SubmittedAnswer(questionId, [correctId], null)]);
             var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
             var attempt = QuizAttempt.Open(quizId, fullName, DateTimeOffset.UtcNow);
-            attempt.Submit(
+            attempt.Submit(new QuizAttemptProgress(
                 1,
                 1,
                 JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
                 JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
                 JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow));
             await attempts.Add(attempt);
         }
 
