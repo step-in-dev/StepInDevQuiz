@@ -158,7 +158,10 @@
                                        Classes.mono="{Binding IsProgramOutput}"
                                        TextWrapping="Wrap"
                                        Margin="16,0,0,0" />
-                            <TextBlock Text="{Binding ExpectedAnswerText, StringFormat=Эталон: {0}}"
+                            <TextBlock Text="Эталон:"
+                                       Opacity="0.7"
+                                       IsVisible="{Binding ShowExpected}" />
+                            <TextBlock Text="{Binding ExpectedAnswerText}"
                                        Classes.mono="{Binding IsProgramOutput}"
                                        Opacity="0.55"
                                        TextWrapping="Wrap"
