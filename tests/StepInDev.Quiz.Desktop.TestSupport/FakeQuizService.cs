@@ -18,6 +18,8 @@ public sealed class FakeQuizService : IQuizService
 
     public int FailNextSaveCount { get; set; }
 
+    public Func<CancellationToken, Task>? BeforeSaveAsync { get; set; }
+
     public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
 
     public Guid? GetFolderId(Guid quizId) => _folderIds.GetValueOrDefault(quizId);
@@ -40,10 +42,15 @@ public sealed class FakeQuizService : IQuizService
         return Task.FromResult(id);
     }
 
-    public Task Save(QuizContent content, CancellationToken cancellationToken = default)
+    public async Task Save(QuizContent content, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
         cancellationToken.ThrowIfCancellationRequested();
+        if (BeforeSaveAsync is not null)
+        {
+            await BeforeSaveAsync(cancellationToken);
+        }
+
         if (FailNextSaveCount > 0)
         {
             FailNextSaveCount--;
@@ -53,7 +60,6 @@ public sealed class FakeQuizService : IQuizService
         SaveCallCount++;
         LastSaved = content;
         _quizzes[content.Id] = content;
-        return Task.CompletedTask;
     }
 
     public Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)

@@ -82,22 +82,30 @@ public sealed class QuizAttempt
 
         if (progress.Correct < 0 || progress.Total < 0 || progress.Correct > progress.Total)
         {
-            throw new ArgumentOutOfRangeException(nameof(progress));
+            throw new ArgumentOutOfRangeException(
+                nameof(progress),
+                "Correct and Total must be non-negative and Correct <= Total.");
         }
 
         if (progress.FocusLossCount is < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(progress));
+            throw new ArgumentOutOfRangeException(
+                nameof(progress),
+                "FocusLossCount cannot be negative.");
         }
 
         if (progress.QuestionCount is <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(progress));
+            throw new ArgumentOutOfRangeException(
+                nameof(progress),
+                "QuestionCount must be positive.");
         }
 
         if (progress.CurrentQuestion is <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(progress));
+            throw new ArgumentOutOfRangeException(
+                nameof(progress),
+                "CurrentQuestion must be positive.");
         }
 
         Correct = progress.Correct;

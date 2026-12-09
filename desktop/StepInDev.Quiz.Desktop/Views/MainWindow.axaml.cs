@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Windowing;
@@ -10,15 +11,23 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly string? _settingsPath;
     private PixelPoint _normalPosition;
     private Size _normalClientSize;
     private bool _hasNormalBounds;
     private UiPreferences? _restoredPreferences;
     private bool _allowClose;
     private bool _closingFlushStarted;
+    private bool _closed;
 
     public MainWindow()
+        : this(settingsPath: null)
     {
+    }
+
+    internal MainWindow(string? settingsPath)
+    {
+        _settingsPath = settingsPath;
         InitializeComponent();
         PositionChanged += OnPositionChanged;
         RestorePlacement();
@@ -46,14 +55,29 @@ public partial class MainWindow : Window
     {
         if (!_allowClose && DataContext is MainViewModel shell)
         {
-            e.Cancel = true;
-            if (!_closingFlushStarted)
+            if (_closingFlushStarted)
             {
-                _closingFlushStarted = true;
-                _ = FlushAndCloseAsync(shell);
+                e.Cancel = true;
+                base.OnClosing(e);
+                return;
             }
 
-            return;
+            var flushTask = shell.FlushOpenWorkspacesAsync();
+            if (!flushTask.IsCompleted)
+            {
+                e.Cancel = true;
+                _closingFlushStarted = true;
+                _ = FinishCloseAfterFlushAsync(flushTask);
+                base.OnClosing(e);
+                return;
+            }
+
+            if (flushTask.IsFaulted)
+            {
+                System.Diagnostics.Debug.WriteLine(flushTask.Exception);
+            }
+
+            _allowClose = true;
         }
 
         try
@@ -68,11 +92,17 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private async Task FlushAndCloseAsync(MainViewModel shell)
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        base.OnClosed(e);
+    }
+
+    private async Task FinishCloseAfterFlushAsync(Task flushTask)
     {
         try
         {
-            await shell.FlushOpenWorkspacesAsync();
+            await flushTask.ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -80,7 +110,13 @@ public partial class MainWindow : Window
         }
 
         _allowClose = true;
-        Close();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_closed)
+            {
+                Close();
+            }
+        });
     }
 
     private void RestorePlacement()
@@ -146,12 +182,12 @@ public partial class MainWindow : Window
             state));
     }
 
-    private static UiPreferences LoadPreferences()
+    private UiPreferences LoadPreferences()
     {
         var store = CreateSettingsStore();
         return store.LoadUiPreferences();
     }
 
-    private static FileAppSettingsStore CreateSettingsStore() =>
-        new(QuizPaths.GetSettingsPath());
+    private FileAppSettingsStore CreateSettingsStore() =>
+        new(_settingsPath ?? QuizPaths.GetSettingsPath());
 }
