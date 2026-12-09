@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
@@ -578,8 +579,16 @@ public sealed class QuizResultsScreenshots
         var firstRow = window.GetVisualDescendants()
             .OfType<Border>()
             .First(border => border.Classes.Contains("attempt-item"));
-        firstRow.ContextMenu!.Open(firstRow);
+        var nameCell = firstRow.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-row"));
+        var point = nameCell.TranslatePoint(new Point(nameCell.Bounds.Width / 2, nameCell.Bounds.Height / 2), window)
+            ?? throw new AssertionException("Could not translate name cell point");
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Right);
+        window.MouseUp(point, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
+        Assert.That(firstRow.ContextMenu!.IsOpen, Is.True);
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-attempt-row-context-menu"));
     }

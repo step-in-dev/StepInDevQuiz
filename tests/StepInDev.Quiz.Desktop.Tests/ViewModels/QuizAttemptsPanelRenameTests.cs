@@ -144,8 +144,7 @@ public sealed class QuizAttemptsPanelRenameTests
         host.Panel.ShowAnswers = vm => openedWindowVm = vm;
         await host.Panel.OpenAnswersCommand.ExecuteAsync(host.Panel.Attempts[0]);
         Assert.That(openedWindowVm, Is.Not.Null);
-        await openedWindowVm!.LoadSnapshotAsync();
-        Assert.That(openedWindowVm.FullName, Is.EqualTo("Иванов"));
+        Assert.That(openedWindowVm!.FullName, Is.EqualTo("Иванов"));
         Assert.That(openedWindowVm.IsStale, Is.False);
 
         host.Panel.PromptTextAsync = (_, _, _, _, _) => Task.FromResult<string?>("Иванов Иван");
