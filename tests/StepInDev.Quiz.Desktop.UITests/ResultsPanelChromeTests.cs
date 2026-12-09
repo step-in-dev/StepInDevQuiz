@@ -16,6 +16,8 @@ namespace StepInDev.Quiz.Desktop.UITests;
 [TestFixture]
 public sealed class ResultsPanelChromeTests
 {
+    private static readonly string[] AttemptRowMenuHeaders = ["Переименовать…", "Удалить…"];
+
     [AvaloniaTest]
     public void AnalyticsRow_Tap_InvokesDiscussCommand()
     {
@@ -160,7 +162,7 @@ public sealed class ResultsPanelChromeTests
         var menu = attemptBorder.ContextMenu
             ?? throw new AssertionException("Attempt row should have a ContextMenu");
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();
-        Assert.That(headers, Is.EqualTo(new[] { "Переименовать…", "Удалить…" }));
+        Assert.That(headers, Is.EqualTo(AttemptRowMenuHeaders));
 
         menu.Open(attemptBorder);
         Dispatcher.UIThread.RunJobs();
@@ -180,7 +182,9 @@ public sealed class ResultsPanelChromeTests
         Click(window, deleteItem, new Point(Math.Max(deleteItem.Bounds.Width / 2, 8), Math.Max(deleteItem.Bounds.Height / 2, 8)));
         Assert.That(deleteConfirmCalled, Is.True);
 
-        // Right-clicking the name cell should not open answers.
+        // Right-clicking the name cell opens the row menu but must not open answers.
+        menu.Close();
+        Dispatcher.UIThread.RunJobs();
         var nameCell = attemptBorder.GetVisualDescendants()
             .OfType<Border>()
             .First(border => border.Classes.Contains("attempt-row"));
@@ -189,7 +193,9 @@ public sealed class ResultsPanelChromeTests
         window.MouseDown(point, MouseButton.Right);
         window.MouseUp(point, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
+        Assert.That(menu.IsOpen, Is.True, "Right-clicking a row should open its context menu");
         Assert.That(openAnswersCalled, Is.False);
+        menu.Close();
     }
 
     private static QuizAnalyticsReport Report(Guid questionId, string prompt) =>

@@ -75,6 +75,23 @@ public sealed class QuizAttemptsPanelRenameTests
     }
 
     [Test]
+    public async Task RenameAttemptCommand_WhenBlankAfterTrim_DoesNotCallService()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz();
+        await using var host = new AttemptsPanelTestHost();
+        host.Attempts.Seed(quiz.Id, FakeQuizAttemptService.Summary("Иванов"));
+        host.Attach(quiz);
+        await AttemptsPanelTestHost.WaitForAsync(() => host.Panel.Attempts.Count == 1);
+
+        host.Panel.PromptTextAsync = (_, _, _, _, _) => Task.FromResult<string?>("   ");
+
+        await host.Panel.RenameAttemptCommand.ExecuteAsync(host.Panel.Attempts[0]);
+
+        Assert.That(host.Attempts.RenameCalls, Is.Empty);
+        Assert.That(host.Panel.Attempts[0].FullName, Is.EqualTo("Иванов"));
+    }
+
+    [Test]
     public async Task RenameAttemptCommand_WhenServiceThrows_ShowsErrorNotification()
     {
         var quiz = QuizContentFixtures.EmptyQuiz();

@@ -166,6 +166,7 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
         string fullName,
         CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
         if (!_items.TryGetValue(id, out var attempt))
         {
             return Task.FromResult(false);
