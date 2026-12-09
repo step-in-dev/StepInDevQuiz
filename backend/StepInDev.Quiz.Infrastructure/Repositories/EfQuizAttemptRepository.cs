@@ -189,4 +189,27 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
 
         return updated > 0;
     }
+
+    public async Task<bool> TryUpdateFullName(
+        Guid id,
+        string fullName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        var trimmed = fullName.Trim();
+
+        var updated = await _db.QuizAttempts
+            .Where(attempt => attempt.Id == id)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(attempt => attempt.FullName, trimmed),
+                cancellationToken);
+
+        var tracked = _db.QuizAttempts.Local.FirstOrDefault(attempt => attempt.Id == id);
+        if (tracked is not null)
+        {
+            _db.Entry(tracked).State = EntityState.Detached;
+        }
+
+        return updated > 0;
+    }
 }

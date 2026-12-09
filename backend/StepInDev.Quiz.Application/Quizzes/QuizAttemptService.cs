@@ -105,6 +105,21 @@ public sealed class QuizAttemptService : IQuizAttemptService
     public async Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
         await _attempts.DeleteById(attemptId, cancellationToken);
 
+    public async Task RenameAttempt(
+        Guid attemptId,
+        string fullName,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = NormalizeFullName(fullName)
+            ?? throw new QuizAttemptInvalidException("Укажите ФИО.");
+
+        var updated = await _attempts.TryUpdateFullName(attemptId, normalized, cancellationToken);
+        if (!updated)
+        {
+            throw new QuizAttemptInvalidException("Попытка не найдена.");
+        }
+    }
+
     public async Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
         await _attempts.DeleteByQuizId(quizId, cancellationToken);
 

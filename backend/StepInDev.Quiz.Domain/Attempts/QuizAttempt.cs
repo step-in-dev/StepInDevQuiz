@@ -188,6 +188,12 @@ public sealed class QuizAttempt
         GradeJson = gradeJson;
     }
 
+    public void Rename(string fullName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
+        FullName = fullName.Trim();
+    }
+
     private static void EnsureQuestionProgressRange(int? currentQuestion, int? questionCount)
     {
         if (questionCount is <= 0)

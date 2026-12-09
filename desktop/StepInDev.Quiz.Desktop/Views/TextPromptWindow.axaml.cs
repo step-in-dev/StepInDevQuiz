@@ -15,6 +15,8 @@ public partial class TextPromptWindow : Window
 
     public string Placeholder { get; init; } = string.Empty;
 
+    public int MaxLength { get; init; }
+
     public string Text { get; set; } = string.Empty;
 
     public string? Result { get; private set; }

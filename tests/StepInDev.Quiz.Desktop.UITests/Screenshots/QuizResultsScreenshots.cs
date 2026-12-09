@@ -527,4 +527,60 @@ public sealed class QuizResultsScreenshots
         Assert.That(viewModel.Items[0].ShowPromoteBanner, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-open-text-promote"));
     }
+
+    [AvaloniaTest]
+    public void Results_AttemptRowContextMenu()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+
+        var openedAt = new DateTimeOffset(2026, 11, 1, 9, 16, 27, TimeSpan.Zero);
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Иванов Иван",
+            QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(4),
+            Correct: 8,
+            Total: 10,
+            FocusLossCount: 1,
+            ClientIpAddress: "192.168.1.14",
+            ProgressUpdatedAt: openedAt.AddMinutes(4))));
+        panel.Attempts.Add(new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Петрова Мария",
+            QuizAttemptStatus.Opened,
+            openedAt.AddMinutes(1),
+            SubmittedAt: null,
+            Correct: 3,
+            Total: 10,
+            FocusLossCount: 0,
+            ClientIpAddress: "192.168.1.22",
+            ProgressUpdatedAt: openedAt.AddMinutes(3),
+            CurrentQuestion: 5,
+            QuestionCount: 10))
+        {
+            IsAlternateRow = true
+        });
+
+        var window = new Window
+        {
+            Width = 1040,
+            Height = 320,
+            Content = new QuizAttemptsPanelView { DataContext = panel }
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var firstRow = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-item"));
+        firstRow.ContextMenu!.Open(firstRow);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-attempt-row-context-menu"));
+    }
 }

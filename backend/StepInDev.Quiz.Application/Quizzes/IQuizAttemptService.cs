@@ -20,6 +20,11 @@ public interface IQuizAttemptService
 
     Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default);
 
+    Task RenameAttempt(
+        Guid attemptId,
+        string fullName,
+        CancellationToken cancellationToken = default);
+
     Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
 
     Task<QuizAttemptRegradeResult> OverrideQuestionGrade(

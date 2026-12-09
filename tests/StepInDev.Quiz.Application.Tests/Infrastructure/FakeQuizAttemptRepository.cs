@@ -160,4 +160,18 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
             questionCount);
         return true;
     }
+
+    public Task<bool> TryUpdateFullName(
+        Guid id,
+        string fullName,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_items.TryGetValue(id, out var attempt))
+        {
+            return Task.FromResult(false);
+        }
+
+        attempt.Rename(fullName);
+        return Task.FromResult(true);
+    }
 }

@@ -65,7 +65,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
 
     public Guid AttemptId { get; }
 
-    public string FullName { get; }
+    [ObservableProperty]
+    public partial string FullName { get; set; }
 
     public QuizAttemptStatus Status { get; private set; }
 
@@ -208,6 +209,11 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             {
                 MarkDeleted();
                 return;
+            }
+
+            if (!string.Equals(FullName, summary.FullName, StringComparison.Ordinal))
+            {
+                FullName = summary.FullName;
             }
 
             if (IsDeleted)

@@ -99,6 +99,99 @@ public sealed class ResultsPanelChromeTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    [AvaloniaTest]
+    public void AttemptRow_ContextMenu_WiresRenameAndDeleteCommands()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+
+        var stamp = QuizContentFixtures.CreatedAt.AddMinutes(2);
+        var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Иванов Иван",
+            Domain.Attempts.QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            stamp,
+            Correct: 3,
+            Total: 4,
+            ProgressUpdatedAt: stamp));
+        panel.Attempts.Add(row);
+
+        var openAnswersCalled = false;
+        panel.ShowAnswers = _ => openAnswersCalled = true;
+
+        var renamePromptCalled = false;
+        panel.PromptTextAsync = (_, _, _, _, _) =>
+        {
+            renamePromptCalled = true;
+            return Task.FromResult<string?>(null);
+        };
+
+        var deleteConfirmCalled = false;
+        panel.ConfirmAsync = (_, _) =>
+        {
+            deleteConfirmCalled = true;
+            return Task.FromResult(false);
+        };
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 520,
+            Content = view,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var attemptBorder = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-item"));
+
+        var inlineDeleteButtons = attemptBorder.GetVisualDescendants()
+            .OfType<Button>()
+            .Where(button => ReferenceEquals(button.Command, panel.DeleteAttemptCommand))
+            .ToList();
+        Assert.That(inlineDeleteButtons, Is.Empty);
+
+        var menu = attemptBorder.ContextMenu
+            ?? throw new AssertionException("Attempt row should have a ContextMenu");
+        var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();
+        Assert.That(headers, Is.EqualTo(new[] { "Переименовать…", "Удалить…" }));
+
+        menu.Open(attemptBorder);
+        Dispatcher.UIThread.RunJobs();
+
+        var renameItem = OpenMenuItem(window, "Переименовать…");
+        Assert.That(renameItem.Command, Is.SameAs(panel.RenameAttemptCommand));
+        Assert.That(renameItem.CommandParameter, Is.SameAs(row));
+        Click(window, renameItem, new Point(Math.Max(renameItem.Bounds.Width / 2, 8), Math.Max(renameItem.Bounds.Height / 2, 8)));
+        Assert.That(renamePromptCalled, Is.True);
+
+        menu.Open(attemptBorder);
+        Dispatcher.UIThread.RunJobs();
+
+        var deleteItem = OpenMenuItem(window, "Удалить…");
+        Assert.That(deleteItem.Command, Is.SameAs(panel.DeleteAttemptCommand));
+        Assert.That(deleteItem.CommandParameter, Is.SameAs(row));
+        Click(window, deleteItem, new Point(Math.Max(deleteItem.Bounds.Width / 2, 8), Math.Max(deleteItem.Bounds.Height / 2, 8)));
+        Assert.That(deleteConfirmCalled, Is.True);
+
+        // Right-clicking the name cell should not open answers.
+        var nameCell = attemptBorder.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-row"));
+        var point = nameCell.TranslatePoint(new Point(nameCell.Bounds.Width / 2, nameCell.Bounds.Height / 2), window)
+            ?? throw new AssertionException("Could not translate name cell point");
+        window.MouseDown(point, MouseButton.Right);
+        window.MouseUp(point, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(openAnswersCalled, Is.False);
+    }
+
     private static QuizAnalyticsReport Report(Guid questionId, string prompt) =>
         new(
             Guid.NewGuid(),

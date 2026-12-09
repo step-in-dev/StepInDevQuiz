@@ -112,6 +112,34 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return Task.CompletedTask;
     }
 
+    public List<(Guid AttemptId, string FullName)> RenameCalls { get; } = [];
+
+    public Exception? RenameException { get; set; }
+
+    public Task RenameAttempt(
+        Guid attemptId,
+        string fullName,
+        CancellationToken cancellationToken = default)
+    {
+        RenameCalls.Add((attemptId, fullName));
+        if (RenameException is not null)
+        {
+            return Task.FromException(RenameException);
+        }
+
+        foreach (var items in _byQuizId.Values)
+        {
+            var index = items.FindIndex(summary => summary.Id == attemptId);
+            if (index >= 0)
+            {
+                items[index] = items[index] with { FullName = fullName.Trim() };
+                return Task.CompletedTask;
+            }
+        }
+
+        return Task.FromException(new QuizAttemptInvalidException("Попытка не найдена."));
+    }
+
     public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
     {
         if (_byQuizId.TryGetValue(quizId, out var items))

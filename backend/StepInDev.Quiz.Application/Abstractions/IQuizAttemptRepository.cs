@@ -50,4 +50,13 @@ public interface IQuizAttemptRepository
         int? currentQuestion = null,
         int? questionCount = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates <c>FullName</c> for an existing attempt regardless of status.
+    /// Returns <see langword="false"/> when no row matched.
+    /// </summary>
+    Task<bool> TryUpdateFullName(
+        Guid id,
+        string fullName,
+        CancellationToken cancellationToken = default);
 }

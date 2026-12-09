@@ -330,4 +330,29 @@ public sealed class QuizAttemptTests
                 currentQuestion: 1,
                 questionCount: 0));
     }
+
+    [Test]
+    public void Rename_UpdatesAndTrimsFullName_ForOpenedAndSubmitted()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Иванов", openedAt);
+
+        attempt.Rename("  Иванов Иван  ");
+        Assert.That(attempt.FullName, Is.EqualTo("Иванов Иван"));
+
+        attempt.Submit(1, 1, AnswersJson, GradeJson, SnapshotJson, openedAt.AddMinutes(2));
+        attempt.Rename("  Петров Пётр  ");
+        Assert.That(attempt.FullName, Is.EqualTo("Петров Пётр"));
+    }
+
+    [Test]
+    public void Rename_RejectsNullEmptyOrWhitespace()
+    {
+        var openedAt = new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero);
+        var attempt = QuizAttempt.Open(Guid.NewGuid(), "Иванов", openedAt);
+
+        Assert.Throws<ArgumentNullException>(() => attempt.Rename(null!));
+        Assert.Throws<ArgumentException>(() => attempt.Rename(""));
+        Assert.Throws<ArgumentException>(() => attempt.Rename("   "));
+    }
 }

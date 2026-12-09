@@ -30,7 +30,8 @@
                        TextWrapping="Wrap" />
             <TextBox x:Name="InputBox"
                      Text="{Binding Text}"
-                     PlaceholderText="{Binding Placeholder}" />
+                     PlaceholderText="{Binding Placeholder}"
+                     MaxLength="{Binding MaxLength}" />
         </StackPanel>
     </DockPanel>
 </Window>

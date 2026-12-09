@@ -201,11 +201,19 @@ public static class ShellDialogs
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
+    public static Task<string?> PromptTextAsync(
+        string title,
+        string message,
+        string initialText,
+        string placeholder) =>
+        PromptTextAsync(title, message, initialText, placeholder, maxLength: 0);
+
     public static async Task<string?> PromptTextAsync(
         string title,
         string message,
         string initialText,
-        string placeholder)
+        string placeholder,
+        int maxLength)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -218,7 +226,8 @@ public static class ShellDialogs
             Title = title,
             Message = message,
             Text = initialText,
-            Placeholder = placeholder
+            Placeholder = placeholder,
+            MaxLength = maxLength
         };
         return await window.ShowDialog<string?>(owner);
     }
