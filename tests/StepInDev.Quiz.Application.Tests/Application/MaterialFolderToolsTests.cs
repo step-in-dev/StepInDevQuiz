@@ -260,4 +260,16 @@ public sealed class MaterialFolderToolsTests
         Assert.That(unknown, Does.Contain("Unknown tool"));
         Assert.That(invalid, Does.Contain("Invalid regular expression"));
     }
+
+    [Test]
+    public async Task ReadFile_WhenPathIsDirectory_ReturnsDirectoryHint()
+    {
+        using var folder = new TempDirectory();
+        Directory.CreateDirectory(Path.Combine(folder.Path, "unit1"));
+        var tools = new MaterialFolderTools(folder.Path);
+
+        var result = await tools.ExecuteAsync("read_file", """{"path":"unit1"}""", CancellationToken.None);
+
+        Assert.That(result, Is.EqualTo("Path is a directory. Use list_files or pass a file path."));
+    }
 }

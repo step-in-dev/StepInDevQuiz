@@ -63,7 +63,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public bool Matches(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        return ToSummary() == summary;
+        return (Id, FullName, Status, OpenedAt, SubmittedAt, ProgressUpdatedAt,
+                Correct, Total, FocusLossCount, ClientIpAddress, CurrentQuestion, QuestionCount)
+            == (summary.Id, summary.FullName, summary.Status, summary.OpenedAt, summary.SubmittedAt, summary.ProgressUpdatedAt,
+                summary.Correct, summary.Total, summary.FocusLossCount, summary.ClientIpAddress, summary.CurrentQuestion, summary.QuestionCount);
     }
 
     /// <summary>
@@ -215,21 +218,6 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     }
 
     public bool CanViewAnswers => Correct is not null && Total is not null;
-
-    private QuizAttemptSummary ToSummary() =>
-        new(
-            Id,
-            FullName,
-            Status,
-            OpenedAt,
-            SubmittedAt,
-            Correct,
-            Total,
-            FocusLossCount,
-            ClientIpAddress,
-            ProgressUpdatedAt,
-            CurrentQuestion,
-            QuestionCount);
 
     private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
         (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt)

@@ -79,14 +79,14 @@ internal static class MaterialFolderFileReader
             return error;
         }
 
-        if (!File.Exists(fullPath) || scanner.IsRootAgentsFile(fullPath))
-        {
-            return "File not found.";
-        }
-
         if (Directory.Exists(fullPath))
         {
             return "Path is a directory. Use list_files or pass a file path.";
+        }
+
+        if (!File.Exists(fullPath) || scanner.IsRootAgentsFile(fullPath))
+        {
+            return "File not found.";
         }
 
         if (!MaterialFolderFileScanner.IsAllowedTextFile(fullPath))

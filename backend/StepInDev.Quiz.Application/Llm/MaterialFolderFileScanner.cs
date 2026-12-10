@@ -186,7 +186,10 @@ internal sealed class MaterialFolderFileScanner
                 continue;
             }
 
-            EnqueueSubdirectories(directory, pending);
+            if (!TryEnqueueSubdirectories(directory, pending))
+            {
+                continue;
+            }
 
             foreach (var file in TryEnumerateFiles(directory))
             {
@@ -253,28 +256,38 @@ internal sealed class MaterialFolderFileScanner
         return GlobIsMatch(fileName, glob) || GlobIsMatch(relativePath.Replace('\\', '/'), glob);
     }
 
-    private void EnqueueSubdirectories(string directory, Stack<string> pending)
+    private bool TryEnqueueSubdirectories(string directory, Stack<string> pending)
     {
-        foreach (var subdirectory in TryEnumerateDirectories(directory)
+        if (!TryEnumerateDirectories(directory, out var subdirectories))
+        {
+            return false;
+        }
+
+        foreach (var subdirectory in subdirectories
             .Where(sub => !ShouldSkipDirectory(Path.GetFileName(sub)) && IsInsideRoot(sub)))
         {
             pending.Push(subdirectory);
         }
+
+        return true;
     }
 
-    private static IEnumerable<string> TryEnumerateDirectories(string directory)
+    private static bool TryEnumerateDirectories(string directory, out IEnumerable<string> subdirectories)
     {
         try
         {
-            return Directory.EnumerateDirectories(directory);
+            subdirectories = Directory.EnumerateDirectories(directory);
+            return true;
         }
         catch (IOException)
         {
-            return [];
+            subdirectories = [];
+            return false;
         }
         catch (UnauthorizedAccessException)
         {
-            return [];
+            subdirectories = [];
+            return false;
         }
     }
 
