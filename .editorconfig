@@ -30,6 +30,8 @@ dotnet_diagnostic.S138.severity = warning
 # SonarAnalyzer disables parameterized and selected high-signal rules by default in standalone NuGet mode.
 dotnet_diagnostic.S107.severity = warning
 dotnet_diagnostic.S110.severity = warning
+dotnet_diagnostic.S134.severity = warning
+dotnet_diagnostic.S1067.severity = warning
 dotnet_diagnostic.S1192.severity = warning
 dotnet_diagnostic.S1226.severity = warning
 dotnet_diagnostic.S2387.severity = warning
@@ -37,6 +39,7 @@ dotnet_diagnostic.S2436.severity = warning
 dotnet_diagnostic.S2931.severity = warning
 dotnet_diagnostic.S2952.severity = warning
 dotnet_diagnostic.S3717.severity = warning
+dotnet_diagnostic.S3776.severity = warning
 dotnet_diagnostic.S4462.severity = warning
 dotnet_diagnostic.S6566.severity = warning
 
@@ -46,8 +49,11 @@ dotnet_diagnostic.CS8524.severity = none
 
 [**/Migrations/*.cs]
 dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.S134.severity = none
 dotnet_diagnostic.S138.severity = none
+dotnet_diagnostic.S1067.severity = none
 dotnet_diagnostic.S1192.severity = none
+dotnet_diagnostic.S3776.severity = none
 
 [tests/**/*.cs]
 dotnet_diagnostic.S1192.severity = none

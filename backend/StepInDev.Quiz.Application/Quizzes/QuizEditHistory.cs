@@ -114,12 +114,10 @@ public sealed class QuizEditHistory
 
     private static bool SameQuestion(QuestionContent left, QuestionContent right)
     {
-        if (left.Id != right.Id
-            || left.Prompt != right.Prompt
-            || left.Type != right.Type
-            || left.AcceptedAnswer != right.AcceptedAnswer
-            || left.Points != right.Points
-            || left.ImageId != right.ImageId
+        var sameHeader =
+            (left.Id, left.Prompt, left.Type, left.AcceptedAnswer, left.Points, left.ImageId)
+            == (right.Id, right.Prompt, right.Type, right.AcceptedAnswer, right.Points, right.ImageId);
+        if (!sameHeader
             || !OpenTextRule.ValuesEqual(left.OpenTextRule, right.OpenTextRule)
             || left.Choices.Count != right.Choices.Count)
         {

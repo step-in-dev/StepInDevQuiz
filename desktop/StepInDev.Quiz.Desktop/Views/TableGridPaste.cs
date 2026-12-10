@@ -55,23 +55,7 @@ internal static class TableGridPaste
         var headers = current.Headers.ToList();
         var rows = current.Rows.Select(static row => row.ToList()).ToList();
 
-        var widest = pastedRows.Count == 0 ? 0 : pastedRows.Max(static row => row.Length);
-        var requiredColumns = Math.Min(PromptTableCodec.MaxColumns, Math.Max(headers.Count, start.Column + widest));
-        while (headers.Count < requiredColumns)
-        {
-            alignments.Add(QuizDocxTableAlignment.Left);
-            headers.Add(PromptTableCodec.DefaultHeader(headers.Count));
-            foreach (var row in rows)
-            {
-                row.Add(string.Empty);
-            }
-        }
-
-        var requiredBodyRows = Math.Min(PromptTableCodec.MaxBodyRows, Math.Max(rows.Count, start.Row + pastedRows.Count - 1));
-        while (rows.Count < requiredBodyRows)
-        {
-            rows.Add(Enumerable.Repeat(string.Empty, headers.Count).ToList());
-        }
+        EnsureGridCapacity(alignments, headers, rows, start, pastedRows);
 
         var lastWritten = start;
         var truncated = false;
@@ -93,21 +77,11 @@ internal static class TableGridPaste
                     break;
                 }
 
-                if (targetRow == 0)
+                var target = new TableCellPosition(targetRow, targetColumn);
+                if (WriteCell(headers, rows, target, pastedRows[r][c], protectCorner))
                 {
-                    if (targetColumn == 0 && protectCorner)
-                    {
-                        continue;
-                    }
-
-                    headers[targetColumn] = pastedRows[r][c];
+                    lastWritten = target;
                 }
-                else
-                {
-                    rows[targetRow - 1][targetColumn] = pastedRows[r][c];
-                }
-
-                lastWritten = new TableCellPosition(targetRow, targetColumn);
             }
         }
 
@@ -115,6 +89,54 @@ internal static class TableGridPaste
             new EditableMarkdownTable(alignments, headers, rows.Select(static row => (IReadOnlyList<string>)row).ToList()),
             lastWritten,
             truncated);
+    }
+
+    private static void EnsureGridCapacity(
+        List<QuizDocxTableAlignment> alignments,
+        List<string> headers,
+        List<List<string>> rows,
+        TableCellPosition start,
+        IReadOnlyList<string[]> pastedRows)
+    {
+        var widest = pastedRows.Count == 0 ? 0 : pastedRows.Max(static row => row.Length);
+        var requiredColumns = Math.Min(PromptTableCodec.MaxColumns, Math.Max(headers.Count, start.Column + widest));
+        while (headers.Count < requiredColumns)
+        {
+            alignments.Add(QuizDocxTableAlignment.Left);
+            headers.Add(PromptTableCodec.DefaultHeader(headers.Count));
+            foreach (var row in rows)
+            {
+                row.Add(string.Empty);
+            }
+        }
+
+        var requiredBodyRows = Math.Min(PromptTableCodec.MaxBodyRows, Math.Max(rows.Count, start.Row + pastedRows.Count - 1));
+        while (rows.Count < requiredBodyRows)
+        {
+            rows.Add(Enumerable.Repeat(string.Empty, headers.Count).ToList());
+        }
+    }
+
+    private static bool WriteCell(
+        List<string> headers,
+        List<List<string>> rows,
+        TableCellPosition target,
+        string value,
+        bool protectCorner)
+    {
+        if (target.Row == 0)
+        {
+            if (target.Column == 0 && protectCorner)
+            {
+                return false;
+            }
+
+            headers[target.Column] = value;
+            return true;
+        }
+
+        rows[target.Row - 1][target.Column] = value;
+        return true;
     }
 
     private static List<string[]> ParseRows(string text)

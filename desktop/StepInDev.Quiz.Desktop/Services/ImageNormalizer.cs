@@ -282,9 +282,7 @@ public static class ImageNormalizer
             return null;
         }
 
-        if (!(payload[0] == (byte)'E' && payload[1] == (byte)'x'
-              && payload[2] == (byte)'i' && payload[3] == (byte)'f'
-              && payload[4] == 0 && payload[5] == 0))
+        if (!payload[..6].SequenceEqual("Exif\0\0"u8))
         {
             return null;
         }
@@ -338,9 +336,10 @@ public static class ImageNormalizer
             : (uint)((data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3]);
     }
 
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47];
+
     private static bool StartsWithPng(byte[] data) =>
-        data.Length >= 8
-        && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47;
+        data.Length >= 8 && data.AsSpan(0, 4).SequenceEqual(PngSignature);
 
     private static bool StartsWithGif(byte[] data) =>
         data.Length >= 6

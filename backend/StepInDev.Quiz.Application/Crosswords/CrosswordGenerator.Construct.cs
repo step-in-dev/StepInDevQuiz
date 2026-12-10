@@ -28,19 +28,7 @@ public static partial class CrosswordGenerator
             var score = word.Length * 16;
             for (var index = 0; index < word.Length; index++)
             {
-                var duplicate = false;
-                for (var previous = 0; previous < index; previous++)
-                {
-                    if (word[previous] != word[index])
-                    {
-                        continue;
-                    }
-
-                    duplicate = true;
-                    break;
-                }
-
-                if (duplicate)
+                if (word.AsSpan(0, index).Contains(word[index]))
                 {
                     continue;
                 }
@@ -150,15 +138,7 @@ public static partial class CrosswordGenerator
         var subset = workspace.ExtraMoves;
         while (true)
         {
-            var remaining = 0;
-            for (var index = 0; index < slots.Count; index++)
-            {
-                if (!slots[index].Placed)
-                {
-                    order[remaining++] = index;
-                }
-            }
-
+            var remaining = CollectRemainingSlotIndices(slots, order);
             if (remaining == 0)
             {
                 return;
@@ -171,12 +151,7 @@ public static partial class CrosswordGenerator
             {
                 var before = moves.Count;
                 FindCandidates(slots[order[index]], grid, moves);
-                if (moves.Count == before)
-                {
-                    continue;
-                }
-
-                if (firstSingleSlot < 0)
+                if (moves.Count != before && firstSingleSlot < 0)
                 {
                     firstSingleSlot = order[index];
                 }
@@ -187,25 +162,7 @@ public static partial class CrosswordGenerator
                 return;
             }
 
-            Candidate chosen;
-            if (MaxCrossings(moves) >= 2)
-            {
-                chosen = PickBestTiedRandom(moves, random);
-            }
-            else
-            {
-                subset.Clear();
-                for (var index = 0; index < moves.Count; index++)
-                {
-                    if (moves[index].SlotIndex == firstSingleSlot)
-                    {
-                        subset.Add(moves[index]);
-                    }
-                }
-
-                chosen = PickTopKCompact(subset, random);
-            }
-
+            var chosen = ChooseShuffledCandidate(moves, subset, firstSingleSlot, random);
             PlaceWord(slots[chosen.SlotIndex], chosen, grid);
         }
     }
@@ -322,7 +279,6 @@ public static partial class CrosswordGenerator
     {
         metrics = default;
         var (row, column, direction) = placement;
-        var crossings = 0;
 
         int wordMinRow;
         int wordMaxRow;
@@ -368,37 +324,9 @@ public static partial class CrosswordGenerator
             return false;
         }
 
-        for (var index = 0; index < word.Length; index++)
+        if (!TryCountCrossings(word, placement, grid, out var crossings))
         {
-            var (r, c) = CellAt(row, column, direction, index);
-            if (grid.TryGet(r, c, out var existing))
-            {
-                if (existing != word[index] || grid.WordAt(r, c, direction) >= 0)
-                {
-                    return false;
-                }
-
-                if (index > 0)
-                {
-                    var previous = CellAt(row, column, direction, index - 1);
-                    if (grid.TryGet(previous.Row, previous.Column, out _))
-                    {
-                        return false;
-                    }
-                }
-
-                crossings++;
-            }
-            else
-            {
-                var perpA = Perpendicular(r, c, direction, -1);
-                var perpB = Perpendicular(r, c, direction, +1);
-                if (grid.TryGet(perpA.Row, perpA.Column, out _)
-                    || grid.TryGet(perpB.Row, perpB.Column, out _))
-                {
-                    return false;
-                }
-            }
+            return false;
         }
 
         grid.GetBounds(out var minRow, out var maxRow, out var minCol, out var maxCol);

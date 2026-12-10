@@ -125,9 +125,8 @@ public partial class CrosswordPreviewViewModel : ViewModelBase
     }
 
     private static bool HasLetter(CrosswordLayout layout, int row, int column) =>
-        row >= 0
-        && row < layout.Rows
-        && column >= 0
-        && column < layout.Columns
-        && layout.GetCell(row, column) is not null;
+        IsInBounds(layout, row, column) && layout.GetCell(row, column) is not null;
+
+    private static bool IsInBounds(CrosswordLayout layout, int row, int column) =>
+        (uint)row < (uint)layout.Rows && (uint)column < (uint)layout.Columns;
 }

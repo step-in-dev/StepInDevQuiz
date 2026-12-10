@@ -169,20 +169,7 @@ internal static class PromptCodeHighlighter
 
     private static int? ScanPythonString(string source, int index)
     {
-        var prefixLength = 0;
-        if (!(index > 0 && IsIdentPart(source[index - 1])))
-        {
-            var two = index + 2 <= source.Length ? source.Substring(index, 2).ToLowerInvariant() : string.Empty;
-            if (PythonTwoCharPrefixes.Contains(two) && IsQuoteAt(source, index + 2))
-            {
-                prefixLength = 2;
-            }
-            else if ("frbuFRBU".Contains(source[index]) && IsQuoteAt(source, index + 1))
-            {
-                prefixLength = 1;
-            }
-        }
-
+        var prefixLength = ResolvePythonStringPrefixLength(source, index);
         var quoteIndex = index + prefixLength;
         if (!IsQuoteAt(source, quoteIndex))
         {
@@ -208,7 +195,7 @@ internal static class PromptCodeHighlighter
                 return cursor;
             }
 
-            if (triple ? string.CompareOrdinal(source, cursor, tripleQuote, 0, 3) == 0 : character == quote)
+            if (IsPythonStringEnd(source, cursor, quote, tripleQuote, triple))
             {
                 return cursor + delimiterLength;
             }
@@ -218,6 +205,30 @@ internal static class PromptCodeHighlighter
 
         return source.Length;
     }
+
+    private static int ResolvePythonStringPrefixLength(string source, int index)
+    {
+        if (index > 0 && IsIdentPart(source[index - 1]))
+        {
+            return 0;
+        }
+
+        var two = index + 2 <= source.Length ? source.Substring(index, 2).ToLowerInvariant() : string.Empty;
+        if (PythonTwoCharPrefixes.Contains(two) && IsQuoteAt(source, index + 2))
+        {
+            return 2;
+        }
+
+        if ("frbuFRBU".Contains(source[index]) && IsQuoteAt(source, index + 1))
+        {
+            return 1;
+        }
+
+        return 0;
+    }
+
+    private static bool IsPythonStringEnd(string source, int cursor, char quote, string tripleQuote, bool triple) =>
+        triple ? string.CompareOrdinal(source, cursor, tripleQuote, 0, 3) == 0 : source[cursor] == quote;
 
     private static int ScanPascalString(string source, int index)
     {

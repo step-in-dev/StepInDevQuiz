@@ -168,7 +168,7 @@ public sealed class QuizImage
 
             var marker = data[index + 1];
             // Soft markers without length: restart / padding
-            if (marker is 0x00 or 0x01 or (>= 0xD0 and <= 0xD9))
+            if (IsStandaloneJpegMarker(marker))
             {
                 index += 2;
                 continue;
@@ -185,26 +185,43 @@ public sealed class QuizImage
                 throw new InvalidQuizException(UnreadableDimensionsMessage);
             }
 
-            // SOF0–SOF3, SOF5–SOF7, SOF9–SOF11, SOF13–SOF15 (baseline / progressive)
-            if (marker is (>= 0xC0 and <= 0xC3) or (>= 0xC5 and <= 0xC7)
-                or (>= 0xC9 and <= 0xCB) or (>= 0xCD and <= 0xCF))
+            if (IsStartOfFrameMarker(marker))
             {
-                if (segmentLength < 7)
-                {
-                    throw new InvalidQuizException(UnreadableDimensionsMessage);
-                }
-
-                var height = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(index + 5, 2));
-                var width = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(index + 7, 2));
-                EnsurePositiveDimension(width);
-                EnsurePositiveDimension(height);
-                return (width, height);
+                return ReadStartOfFrameDimensions(data, index, segmentLength);
             }
 
             index += 2 + segmentLength;
         }
 
         throw new InvalidQuizException(UnreadableDimensionsMessage);
+    }
+
+    private static bool IsStandaloneJpegMarker(byte marker) =>
+        marker is 0x00 or 0x01 or (>= 0xD0 and <= 0xD9);
+
+    // SOF0–SOF3, SOF5–SOF7, SOF9–SOF11, SOF13–SOF15 (baseline / progressive)
+    private static bool IsStartOfFrameMarker(byte marker)
+    {
+        if (marker is < 0xC0 or > 0xCF)
+        {
+            return false;
+        }
+
+        return marker is not (0xC4 or 0xC8 or 0xCC);
+    }
+
+    private static (int Width, int Height) ReadStartOfFrameDimensions(byte[] data, int index, ushort segmentLength)
+    {
+        if (segmentLength < 7)
+        {
+            throw new InvalidQuizException(UnreadableDimensionsMessage);
+        }
+
+        var height = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(index + 5, 2));
+        var width = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(index + 7, 2));
+        EnsurePositiveDimension(width);
+        EnsurePositiveDimension(height);
+        return (width, height);
     }
 
     private static void EnsurePositiveDimension(int value)

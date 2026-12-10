@@ -72,27 +72,9 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
         }
 
         var scale = SelectedScale;
-        if (scale.ExistsInStore)
+        if (!await ConfirmRemovalIfInUseAsync(scale))
         {
-            try
-            {
-                var usage = await _shell.Services.For<IMarkScaleService>().UseAsync(
-                    service => service.CountQuizzesUsing(scale.Id));
-                if (usage > 0)
-                {
-                    var message =
-                        $"Шкала используется в {usage} {QuizWord(usage)}. После удаления у них будет „Без шкалы“.";
-                    if (!await ConfirmAsync("Удалить шкалу?", message))
-                    {
-                        return;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Status = ex.Message;
-                return;
-            }
+            return;
         }
 
         var index = Scales.IndexOf(scale);
@@ -102,6 +84,33 @@ public partial class MarkScaleSettingsViewModel : ViewModelBase
             : Scales[Math.Clamp(index, 0, Scales.Count - 1)];
         Status = string.Empty;
         OnPropertyChanged(nameof(HasNoScales));
+    }
+
+    private async Task<bool> ConfirmRemovalIfInUseAsync(MarkScaleEditorViewModel scale)
+    {
+        if (!scale.ExistsInStore)
+        {
+            return true;
+        }
+
+        try
+        {
+            var usage = await _shell.Services.For<IMarkScaleService>().UseAsync(
+                service => service.CountQuizzesUsing(scale.Id));
+            if (usage <= 0)
+            {
+                return true;
+            }
+
+            var message =
+                $"Шкала используется в {usage} {QuizWord(usage)}. После удаления у них будет „Без шкалы“.";
+            return await ConfirmAsync("Удалить шкалу?", message);
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+            return false;
+        }
     }
 
     private bool CanRemoveSelectedScale() => SelectedScale is not null;

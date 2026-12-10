@@ -135,84 +135,26 @@ public sealed class CrosswordLayout
             return new CrosswordLayout(0, 0, [], [], [], []);
         }
 
-        if (rows is < 1 or > CrosswordLimits.MaxGridSize
-            || columns is < 1 or > CrosswordLimits.MaxGridSize)
-        {
-            throw new InvalidCrosswordException(
-                $"Размер сетки — от 1 до {CrosswordLimits.MaxGridSize}.");
-        }
+        ValidateGridAndPlacementCount(rows, columns, placements.Count);
 
-        if (placements.Count > CrosswordLimits.MaxWords)
-        {
-            throw new InvalidCrosswordException(
-                $"Слишком много слов — максимум {CrosswordLimits.MaxWords}.");
-        }
-
-        if (placements.Count == 0)
-        {
-            throw new InvalidCrosswordException("Нужно хотя бы одно слово.");
-        }
-
-        var cells = new char?[rows * columns];
-        var normalized = new List<CrosswordPlacement>(placements.Count);
-        var seenAnswers = new HashSet<string>(StringComparer.Ordinal);
-        var numbersByStart = new Dictionary<(int Row, int Column), int>();
-        var startsByNumber = new Dictionary<int, (int Row, int Column)>();
-
+        var state = new PlacementValidationState(rows, columns, placements.Count);
         foreach (var placement in placements)
         {
-            if (!Enum.IsDefined(placement.Direction))
-            {
-                throw new InvalidCrosswordException("Неизвестное направление слова.");
-            }
-
-            if (placement.Number < 1)
-            {
-                throw new InvalidCrosswordException("Номер слова должен быть больше нуля.");
-            }
-
-            var answer = CrosswordText.NormalizeAnswer(placement.Answer ?? string.Empty);
-            var clue = CrosswordText.NormalizeClue(placement.Clue ?? string.Empty);
-            ValidateAnswer(answer);
-            ValidateClue(answer, clue);
-
-            if (!seenAnswers.Add(answer))
-            {
-                throw new InvalidCrosswordException($"Слово «{answer}» уже указано.");
-            }
-
-            EnsureWordFits(rows, columns, placement.Row, placement.Column, placement.Direction, answer);
-            PlaceWord(cells, columns, placement.Row, placement.Column, placement.Direction, answer);
-
-            var start = (placement.Row, placement.Column);
-            if (numbersByStart.TryGetValue(start, out var existingNumber) && existingNumber != placement.Number)
-            {
-                throw new InvalidCrosswordException("У одной начальной клетки несколько номеров.");
-            }
-
-            numbersByStart[start] = placement.Number;
-            if (startsByNumber.TryGetValue(placement.Number, out var existingStart)
-                && existingStart != start)
-            {
-                throw new InvalidCrosswordException($"Номер {placement.Number} используется в разных клетках.");
-            }
-
-            startsByNumber[placement.Number] = start;
-            normalized.Add(placement with { Answer = answer, Clue = clue });
+            ApplyPlacement(placement, state);
         }
 
-        foreach (var placement in normalized)
+        foreach (var placement in state.Normalized)
         {
-            EnsureWordBounded(cells, rows, columns, placement);
+            EnsureWordBounded(state.Cells, rows, columns, placement);
         }
 
-        var across = normalized
+        var across = state.Normalized
             .Where(placement => placement.Direction == CrosswordDirection.Across)
             .OrderBy(placement => placement.Number)
             .ThenBy(placement => placement.Row)
             .ThenBy(placement => placement.Column)
             .ToList();
-        var down = normalized
+        var down = state.Normalized
             .Where(placement => placement.Direction == CrosswordDirection.Down)
             .OrderBy(placement => placement.Number)
             .ThenBy(placement => placement.Row)
@@ -223,10 +165,84 @@ public sealed class CrosswordLayout
         return new CrosswordLayout(
             rows,
             columns,
-            cells,
+            state.Cells,
             across,
             down,
             NormalizeEntryOrder(acrossThenDown, entryOrder));
+    }
+
+    private static void ValidateGridAndPlacementCount(int rows, int columns, int placementCount)
+    {
+        if (rows is < 1 or > CrosswordLimits.MaxGridSize
+            || columns is < 1 or > CrosswordLimits.MaxGridSize)
+        {
+            throw new InvalidCrosswordException(
+                $"Размер сетки — от 1 до {CrosswordLimits.MaxGridSize}.");
+        }
+
+        if (placementCount > CrosswordLimits.MaxWords)
+        {
+            throw new InvalidCrosswordException(
+                $"Слишком много слов — максимум {CrosswordLimits.MaxWords}.");
+        }
+
+        if (placementCount == 0)
+        {
+            throw new InvalidCrosswordException("Нужно хотя бы одно слово.");
+        }
+    }
+
+    private static void ApplyPlacement(CrosswordPlacement placement, PlacementValidationState state)
+    {
+        if (!Enum.IsDefined(placement.Direction))
+        {
+            throw new InvalidCrosswordException("Неизвестное направление слова.");
+        }
+
+        if (placement.Number < 1)
+        {
+            throw new InvalidCrosswordException("Номер слова должен быть больше нуля.");
+        }
+
+        var answer = CrosswordText.NormalizeAnswer(placement.Answer ?? string.Empty);
+        var clue = CrosswordText.NormalizeClue(placement.Clue ?? string.Empty);
+        ValidateAnswer(answer);
+        ValidateClue(answer, clue);
+
+        if (!state.SeenAnswers.Add(answer))
+        {
+            throw new InvalidCrosswordException($"Слово «{answer}» уже указано.");
+        }
+
+        EnsureWordFits(state.Rows, state.Columns, placement.Row, placement.Column, placement.Direction, answer);
+        PlaceWord(state.Cells, state.Columns, placement.Row, placement.Column, placement.Direction, answer);
+
+        var start = (placement.Row, placement.Column);
+        if (state.NumbersByStart.TryGetValue(start, out var existingNumber) && existingNumber != placement.Number)
+        {
+            throw new InvalidCrosswordException("У одной начальной клетки несколько номеров.");
+        }
+
+        state.NumbersByStart[start] = placement.Number;
+        if (state.StartsByNumber.TryGetValue(placement.Number, out var existingStart)
+            && existingStart != start)
+        {
+            throw new InvalidCrosswordException($"Номер {placement.Number} используется в разных клетках.");
+        }
+
+        state.StartsByNumber[placement.Number] = start;
+        state.Normalized.Add(placement with { Answer = answer, Clue = clue });
+    }
+
+    private sealed class PlacementValidationState(int rows, int columns, int capacity)
+    {
+        public int Rows { get; } = rows;
+        public int Columns { get; } = columns;
+        public char?[] Cells { get; } = new char?[rows * columns];
+        public List<CrosswordPlacement> Normalized { get; } = new(capacity);
+        public HashSet<string> SeenAnswers { get; } = new(StringComparer.Ordinal);
+        public Dictionary<(int Row, int Column), int> NumbersByStart { get; } = new();
+        public Dictionary<int, (int Row, int Column)> StartsByNumber { get; } = new();
     }
 
     private static List<string> NormalizeEntryOrder(

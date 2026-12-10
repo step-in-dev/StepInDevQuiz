@@ -109,21 +109,7 @@ internal static class PromptPaste
                 return null;
             }
 
-            var trimmed = new string[cells.Length];
-            for (var index = 0; index < cells.Length; index++)
-            {
-                trimmed[index] = cells[index].Trim();
-                if (trimmed[index].Length > 0)
-                {
-                    hasNonEmptyCell = true;
-                    if (index == 0)
-                    {
-                        hasNonEmptyFirstColumn = true;
-                    }
-                }
-            }
-
-            rows.Add(trimmed);
+            rows.Add(TrimCells(cells, ref hasNonEmptyCell, ref hasNonEmptyFirstColumn));
         }
 
         if (!hasNonEmptyFirstColumn || !hasNonEmptyCell)
@@ -131,6 +117,35 @@ internal static class PromptPaste
             return null;
         }
 
+        return FormatMarkdownTable(rows, columns);
+    }
+
+    private static string[] TrimCells(
+        string[] cells,
+        ref bool hasNonEmptyCell,
+        ref bool hasNonEmptyFirstColumn)
+    {
+        var trimmed = new string[cells.Length];
+        for (var index = 0; index < cells.Length; index++)
+        {
+            trimmed[index] = cells[index].Trim();
+            if (trimmed[index].Length == 0)
+            {
+                continue;
+            }
+
+            hasNonEmptyCell = true;
+            if (index == 0)
+            {
+                hasNonEmptyFirstColumn = true;
+            }
+        }
+
+        return trimmed;
+    }
+
+    private static string FormatMarkdownTable(List<string[]> rows, int columns)
+    {
         var builder = new StringBuilder();
         AppendMarkdownRow(builder, rows[0]);
         builder.Append('\n');

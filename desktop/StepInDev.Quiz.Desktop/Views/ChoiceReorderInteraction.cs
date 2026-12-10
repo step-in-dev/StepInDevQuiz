@@ -106,10 +106,7 @@ internal sealed class ChoiceReorderInteraction
 
         e.Handled = true;
 
-        if (sender is not Border host
-            || !host.Classes.Contains(ChoiceDropHostClass)
-            || host.DataContext is not QuestionEditorViewModel question
-            || !ReferenceEquals(question, _activeDragChoice.Question)
+        if (!TryGetActiveDragHost(sender, out var host, out var question)
             || !TryResolveInsertIndex(host, e.GetPosition(host), question, out var insertIndex))
         {
             e.DragEffects = DragDropEffects.None;
@@ -353,22 +350,39 @@ internal sealed class ChoiceReorderInteraction
                 border.Classes.Contains("choice-slot")
                 && ReferenceEquals(border.DataContext, choice));
 
+    private bool TryGetActiveDragHost(
+        object? sender,
+        out Border host,
+        out QuestionEditorViewModel question)
+    {
+        if (sender is Border border
+            && border.Classes.Contains(ChoiceDropHostClass)
+            && border.DataContext is QuestionEditorViewModel vm
+            && ReferenceEquals(vm, _activeDragChoice?.Question))
+        {
+            host = border;
+            question = vm;
+            return true;
+        }
+
+        host = null!;
+        question = null!;
+        return false;
+    }
+
     private static ItemsControl? FindChoicesList(Visual from)
     {
         if (from is Border host
             && host.Classes.Contains(ChoiceDropHostClass)
             && host.Child is ItemsControl hosted
-            && hosted.DataContext is QuestionEditorViewModel hostedQuestion
-            && ReferenceEquals(hosted.ItemsSource, hostedQuestion.Choices))
+            && IsChoicesItemsControl(hosted))
         {
             return hosted;
         }
 
         for (Visual? current = from; current is not null; current = current.GetVisualParent())
         {
-            if (current is ItemsControl items
-                && items.DataContext is QuestionEditorViewModel question
-                && ReferenceEquals(items.ItemsSource, question.Choices))
+            if (current is ItemsControl items && IsChoicesItemsControl(items))
             {
                 return items;
             }
@@ -376,4 +390,8 @@ internal sealed class ChoiceReorderInteraction
 
         return null;
     }
+
+    private static bool IsChoicesItemsControl(ItemsControl items) =>
+        items.DataContext is QuestionEditorViewModel question
+        && ReferenceEquals(items.ItemsSource, question.Choices);
 }

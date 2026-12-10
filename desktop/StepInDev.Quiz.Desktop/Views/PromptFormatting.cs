@@ -34,22 +34,13 @@ internal static class PromptFormatting
             return InsertCodeBlock(text, start, end, language: null);
         }
 
-        if (selected.Length >= 3
-            && selected[0] == '`'
-            && selected[^1] == '`'
-            && !selected[1..^1].Contains('`')
-            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start, end - 1))
+        if (IsSelectionWrappedWithBackticks(text, start, end, selected))
         {
             var inner = selected[1..^1];
             return new TextEditResult(text.Remove(start, selected.Length).Insert(start, inner), start, start + inner.Length);
         }
 
-        if (start > 0
-            && end < text.Length
-            && text[start - 1] == '`'
-            && text[end] == '`'
-            && !selected.Contains('`')
-            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start - 1, end))
+        if (IsSelectionSurroundedByBackticks(text, start, end, selected))
         {
             var unwrapped = text.Remove(end, 1).Remove(start - 1, 1);
             return new TextEditResult(unwrapped, start - 1, end - 1);
@@ -57,6 +48,28 @@ internal static class PromptFormatting
 
         var wrapped = text.Insert(end, "`").Insert(start, "`");
         return new TextEditResult(wrapped, start + 1, end + 1);
+    }
+
+    private static bool IsSelectionWrappedWithBackticks(string text, int start, int end, string selected)
+    {
+        if (selected.Length < 3 || selected[0] != '`' || selected[^1] != '`')
+        {
+            return false;
+        }
+
+        return !selected[1..^1].Contains('`')
+            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start, end - 1);
+    }
+
+    private static bool IsSelectionSurroundedByBackticks(string text, int start, int end, string selected)
+    {
+        if (start <= 0 || end >= text.Length || text[start - 1] != '`' || text[end] != '`')
+        {
+            return false;
+        }
+
+        return !selected.Contains('`')
+            && PromptMarkdownSyntax.IsInlineCodeSpan(text, start - 1, end);
     }
 
     public static TextEditResult InsertCodeBlock(string? source, int selectionStart, int selectionEnd, string? language)

@@ -56,10 +56,7 @@ internal sealed class AttemptAnswersWindowController
                 return;
             }
 
-            if (_openAnswers is { } open
-                && open.AttemptId == row.Id
-                && !open.HasError
-                && (open.Items.Count > 0 || _loadingAttemptId == row.Id))
+            if (IsAttemptAlreadyOpenUnlocked(row.Id))
             {
                 if (_loadingAttemptId is Guid loading && loading != row.Id)
                 {
@@ -235,5 +232,15 @@ internal sealed class AttemptAnswersWindowController
         }
 
         NotifyWindowClosed();
+    }
+
+    private bool IsAttemptAlreadyOpenUnlocked(Guid attemptId)
+    {
+        if (_openAnswers is not { } open || open.AttemptId != attemptId || open.HasError)
+        {
+            return false;
+        }
+
+        return open.Items.Count > 0 || _loadingAttemptId == attemptId;
     }
 }

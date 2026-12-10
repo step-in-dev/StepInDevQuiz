@@ -346,4 +346,84 @@ public static partial class CrosswordGenerator
 
     private static bool InBounds(int row, int column, int rows, int columns) =>
         row >= 0 && row < rows && column >= 0 && column < columns;
+
+    private static int CollectRemainingSlotIndices(List<WordSlot> slots, int[] order)
+    {
+        var remaining = 0;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (!slots[index].Placed)
+            {
+                order[remaining++] = index;
+            }
+        }
+
+        return remaining;
+    }
+
+    private static Candidate ChooseShuffledCandidate(
+        List<Candidate> moves,
+        List<Candidate> subset,
+        int firstSingleSlot,
+        Random random)
+    {
+        if (MaxCrossings(moves) >= 2)
+        {
+            return PickBestTiedRandom(moves, random);
+        }
+
+        subset.Clear();
+        for (var index = 0; index < moves.Count; index++)
+        {
+            if (moves[index].SlotIndex == firstSingleSlot)
+            {
+                subset.Add(moves[index]);
+            }
+        }
+
+        return PickTopKCompact(subset, random);
+    }
+
+    private static bool TryCountCrossings(
+        string word,
+        CellPlacement placement,
+        GridState grid,
+        out int crossings)
+    {
+        crossings = 0;
+        var (row, column, direction) = placement;
+        for (var index = 0; index < word.Length; index++)
+        {
+            var (r, c) = CellAt(row, column, direction, index);
+            if (!grid.TryGet(r, c, out var existing))
+            {
+                var perpA = Perpendicular(r, c, direction, -1);
+                var perpB = Perpendicular(r, c, direction, +1);
+                if (grid.TryGet(perpA.Row, perpA.Column, out _)
+                    || grid.TryGet(perpB.Row, perpB.Column, out _))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (existing != word[index] || grid.WordAt(r, c, direction) >= 0)
+            {
+                return false;
+            }
+
+            if (index > 0 && HasOccupiedCell(grid, CellAt(row, column, direction, index - 1)))
+            {
+                return false;
+            }
+
+            crossings++;
+        }
+
+        return true;
+    }
+
+    private static bool HasOccupiedCell(GridState grid, (int Row, int Column) cell) =>
+        grid.TryGet(cell.Row, cell.Column, out _);
 }

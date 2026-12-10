@@ -107,7 +107,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
         catch (Exception ex)
         {
-            throw Wrap(ex);
+            throw OpenAiErrorClassifier.Wrap(ex);
         }
     }
 
@@ -164,32 +164,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 
             if (HasToolCalls(completion))
             {
-                messages.Add(new AssistantChatMessage(completion));
-                foreach (var toolCall in completion.ToolCalls)
-                {
-                    var arguments = toolCall.FunctionArguments?.ToString() ?? "{}";
-                    string result;
-                    try
-                    {
-                        result = await tools.ExecuteAsync(toolCall.FunctionName, arguments, cancellationToken);
-                    }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        result = $"Tool error: {ex.Message}";
-                    }
-
-                    if (string.IsNullOrWhiteSpace(result))
-                    {
-                        result = "(empty)";
-                    }
-
-                    messages.Add(new ToolChatMessage(toolCall.Id, result));
-                }
-
+                await AppendToolCallResultsAsync(messages, completion, tools, cancellationToken);
                 continue;
             }
 
@@ -240,7 +215,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
         catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
         {
-            if (ShouldRetryWithoutProviderExtras(ex))
+            if (OpenAiErrorClassifier.ShouldRetryWithoutProviderExtras(ex))
             {
                 try
                 {
@@ -257,23 +232,60 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 {
                     throw;
                 }
-                catch (ClientResultException retryEx) when (retryEx.Status == (int)HttpStatusCode.BadRequest && tools is not null && LooksLikeToolsUnsupported(retryEx))
+                catch (ClientResultException retryEx) when (retryEx.Status == (int)HttpStatusCode.BadRequest && tools is not null && OpenAiErrorClassifier.LooksLikeToolsUnsupported(retryEx))
                 {
-                    throw ToolsUnsupported(retryEx);
+                    throw OpenAiErrorClassifier.ToolsUnsupported(retryEx);
                 }
                 catch (Exception retryEx)
                 {
-                    throw Wrap(retryEx);
+                    throw OpenAiErrorClassifier.Wrap(retryEx);
                 }
             }
 
-            if (tools is not null && LooksLikeToolsUnsupported(ex))
+            if (tools is not null && OpenAiErrorClassifier.LooksLikeToolsUnsupported(ex))
             {
-                throw ToolsUnsupported(ex);
+                throw OpenAiErrorClassifier.ToolsUnsupported(ex);
             }
 
-            throw Wrap(ex);
+            throw OpenAiErrorClassifier.Wrap(ex);
         }
+    }
+
+    private static async Task AppendToolCallResultsAsync(
+        List<ChatMessage> messages,
+        ChatCompletion completion,
+        ILlmToolSession tools,
+        CancellationToken cancellationToken)
+    {
+        messages.Add(new AssistantChatMessage(completion));
+        foreach (var toolCall in completion.ToolCalls)
+        {
+            var result = await ExecuteSingleToolCallAsync(toolCall, tools, cancellationToken);
+            messages.Add(new ToolChatMessage(toolCall.Id, result));
+        }
+    }
+
+    private static async Task<string> ExecuteSingleToolCallAsync(
+        ChatToolCall toolCall,
+        ILlmToolSession tools,
+        CancellationToken cancellationToken)
+    {
+        var arguments = toolCall.FunctionArguments?.ToString() ?? "{}";
+        string result;
+        try
+        {
+            result = await tools.ExecuteAsync(toolCall.FunctionName, arguments, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            result = $"Tool error: {ex.Message}";
+        }
+
+        return string.IsNullOrWhiteSpace(result) ? "(empty)" : result;
     }
 
     private static void ReportStatus(CallState call, string text) =>
@@ -420,57 +432,6 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
 
     private static bool LooksLikeJsonObject(string text) =>
         LlmGenerationHelper.StripMarkdownFence(text).StartsWith('{');
-
-    private static QuizGenerationException ToolsUnsupported(Exception exception)
-    {
-        return new QuizGenerationException(
-            "Этот провайдер не поддерживает инструменты. Выберите модель с вызовом функций или генерируйте без папки с материалами.",
-            exception);
-    }
-
-    private static QuizGenerationException Wrap(Exception exception)
-    {
-        if (exception is QuizGenerationException generation)
-        {
-            return generation;
-        }
-
-        if (exception is ClientResultException client)
-        {
-            var detail = string.IsNullOrWhiteSpace(client.Message)
-                ? "Провайдер отклонил запрос."
-                : client.Message;
-            return new QuizGenerationException(detail, client);
-        }
-
-        if (exception is TimeoutException or TaskCanceledException)
-        {
-            return new QuizGenerationException("Провайдер не ответил вовремя.", exception);
-        }
-
-        return new QuizGenerationException("Запрос к провайдеру не выполнен.", exception);
-    }
-
-    private static bool ShouldRetryWithoutProviderExtras(ClientResultException exception)
-    {
-        var message = exception.Message ?? string.Empty;
-        return message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool LooksLikeToolsUnsupported(ClientResultException exception)
-    {
-        var message = exception.Message ?? string.Empty;
-        return message.Contains("tool_choice", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("tool_calls", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("function calling", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("unknown parameter: tools", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("'tools'", StringComparison.OrdinalIgnoreCase)
-            || (message.Contains("tools", StringComparison.OrdinalIgnoreCase)
-                && (message.Contains("unsupported", StringComparison.OrdinalIgnoreCase)
-                    || message.Contains("not support", StringComparison.OrdinalIgnoreCase)
-                    || message.Contains("unrecognized", StringComparison.OrdinalIgnoreCase)));
-    }
 
     private sealed class CallState(IProgress<LlmToolActivity>? progress, string writingStatus)
     {

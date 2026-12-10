@@ -21,10 +21,13 @@ public class ViewLocator : IDataTemplate
         _ => new TextBlock { Text = "Не найдено: " + param.GetType().Name }
     };
 
-    public bool Match(object? data) =>
-        data is QuizWorkspaceViewModel
-            or CrosswordWorkspaceViewModel
-            or QuizEditorViewModel
-            or CrosswordDetailsViewModel
-            or QuizAttemptsPanelViewModel;
+    public bool Match(object? data) => data switch
+    {
+        QuizWorkspaceViewModel => true,
+        CrosswordWorkspaceViewModel => true,
+        QuizEditorViewModel => true,
+        CrosswordDetailsViewModel => true,
+        QuizAttemptsPanelViewModel => true,
+        _ => false
+    };
 }

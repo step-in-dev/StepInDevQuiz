@@ -150,11 +150,7 @@ public static class LibraryTreeProjection
         var folderNames = request.Folders.ToDictionary(folder => folder.Id, folder => folder.Name);
         var itemComparer = Comparer<LibraryItemNodeViewModel>.Create((l, r) => CompareItems(l, r, request.SortOrder));
         var matching = request.Items.Where(item =>
-            !isFiltered
-            || MatchesSearch(item, query)
-            || (item.FolderId is Guid fid
-                && folderNames.TryGetValue(fid, out var name)
-                && ContainsQuery(name, query)));
+            !isFiltered || MatchesSearch(item, query) || MatchesFolderQuery(item, folderNames, query));
         var sorted = matching.Order(itemComparer).ToList();
         var referenceNow = request.Now ?? DateTimeOffset.Now;
         var buckets = new Dictionary<LibraryDateBucket, List<LibraryItemNodeViewModel>>();
@@ -238,4 +234,12 @@ public static class LibraryTreeProjection
 
     private static bool ContainsQuery(string? text, string query) =>
         !string.IsNullOrEmpty(text) && text.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+
+    private static bool MatchesFolderQuery(
+        LibraryItemNodeViewModel item,
+        Dictionary<Guid, string> folderNames,
+        string query) =>
+        item.FolderId is Guid fid
+        && folderNames.TryGetValue(fid, out var name)
+        && ContainsQuery(name, query);
 }

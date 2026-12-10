@@ -481,10 +481,7 @@ public static partial class CrosswordGenerator
 
         if (haveBest
             && !stats.IsBetterThan(bestStats)
-            && !(bestIsNoOp
-                && stats.Placed >= bestStats.Placed
-                && stats.Crossings >= bestStats.Crossings
-                && stats.Area <= bestStats.Area))
+            && !(bestIsNoOp && IsBetterThanNoOp(stats, bestStats)))
         {
             return;
         }
@@ -771,159 +768,10 @@ public static partial class CrosswordGenerator
         }
     }
 
-    private static bool TryUnplacedFirstRepair(
-        List<WordSlot> slots,
-        GridState grid,
-        Random random,
-        SearchWorkspace workspace)
-    {
-        if (CountPlaced(slots) == slots.Count)
-        {
-            return false;
-        }
-
-        var original = ReadStats(slots, grid);
-        workspace.Original.Save(slots, grid);
-        var found = false;
-        var bestStats = original;
-        for (var sample = 0; sample < 4; sample++)
-        {
-            workspace.Original.Restore(slots, grid);
-            if (!TryPickKickWords(slots, grid, random, workspace, out var kickCount))
-            {
-                break;
-            }
-
-            for (var index = 0; index < kickCount; index++)
-            {
-                RemoveWord(slots[workspace.Kick[index]], grid, slots);
-            }
-
-            workspace.PostRemove.Save(slots, grid);
-
-            var kickA = workspace.Kick[0];
-            var kickB = kickCount > 1 ? workspace.Kick[1] : -1;
-            var hardest = HardestUnplacedWithMoves(slots, grid, workspace, [kickA, kickB]);
-            var topCount = 0;
-            if (hardest >= 0)
-            {
-                workspace.Moves.Clear();
-                FindCandidates(slots[hardest], grid, workspace.Moves);
-                topCount = CollectTopGreedy(workspace.Moves, workspace.TopMoves, RepairTopMoves);
-            }
-
-            var attempts = Math.Max(1, topCount);
-            for (var index = 0; index < attempts; index++)
-            {
-                workspace.PostRemove.Restore(slots, grid);
-                if (hardest >= 0 && topCount > 0)
-                {
-                    PlaceWord(slots[hardest], workspace.TopMoves[index], grid);
-                }
-
-                TryPlaceUnplacedHardest(slots, grid, random, workspace, [kickA, kickB]);
-                TryPlaceUnplaced(slots, grid, random, workspace);
-                var stats = ReadStats(slots, grid);
-                if (!stats.IsBetterIgnoringSquareness(bestStats))
-                {
-                    continue;
-                }
-
-                found = true;
-                bestStats = stats;
-                workspace.ReinsertBest.Save(slots, grid);
-                if (stats.Placed > original.Placed)
-                {
-                    workspace.ReinsertBest.Restore(slots, grid);
-                    return true;
-                }
-            }
-        }
-
-        if (!found)
-        {
-            workspace.Original.Restore(slots, grid);
-            return false;
-        }
-
-        workspace.ReinsertBest.Restore(slots, grid);
-        return true;
-    }
-
-    private static bool TryPickKickWords(
-        List<WordSlot> slots,
-        GridState grid,
-        Random random,
-        SearchWorkspace workspace,
-        out int kickCount)
-    {
-        var placed = CountPlaced(slots);
-        var longUnplaced = false;
-        for (var index = 0; index < slots.Count; index++)
-        {
-            if (!slots[index].Placed && slots[index].Answer.Length >= 10)
-            {
-                longUnplaced = true;
-                break;
-            }
-        }
-
-        kickCount = placed >= 4 && (longUnplaced || random.Next(2) == 0) ? 2 : 1;
-        for (var sample = 0; sample < PairSampleRetries; sample++)
-        {
-            var first = PickKickWord(slots, grid, random, workspace, exceptIndex: -1);
-            if (first < 0)
-            {
-                return false;
-            }
-
-            if (kickCount == 1)
-            {
-                if (!CanSafelyRemove(slots, grid, first))
-                {
-                    continue;
-                }
-
-                workspace.Kick[0] = first;
-                return true;
-            }
-
-            var second = PickKickWord(slots, grid, random, workspace, exceptIndex: first);
-            if (second < 0 || second == first || !CanSafelyRemove(slots, grid, first, second))
-            {
-                continue;
-            }
-
-            workspace.Kick[0] = first;
-            workspace.Kick[1] = second;
-            return true;
-        }
-
-        if (kickCount == 2)
-        {
-            kickCount = 1;
-            var first = PickKickWord(slots, grid, random, workspace, exceptIndex: -1);
-            if (first >= 0 && CanSafelyRemove(slots, grid, first))
-            {
-                workspace.Kick[0] = first;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static int PickKickWord(
-        List<WordSlot> slots,
-        GridState grid,
-        Random random,
-        SearchWorkspace workspace,
-        int exceptIndex) =>
-        PickWeighted(
-            slots,
-            exceptIndex,
-            index => KickWeight(slots[index], grid, workspace.Rarity[index]),
-            random);
+    private static bool IsBetterThanNoOp(LayoutStats stats, LayoutStats bestStats) =>
+        stats.Placed >= bestStats.Placed
+        && stats.Crossings >= bestStats.Crossings
+        && stats.Area <= bestStats.Area;
 
     private static int PickWeighted(List<WordSlot> slots, int exceptIndex, Func<int, int> weight, Random random)
     {

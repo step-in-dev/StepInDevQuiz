@@ -44,17 +44,14 @@ public partial class ImportPackageViewModel : ViewModelBase
                 case ImportItemNodeViewModel item when item.IsChecked:
                     itemIndexes.Add(item.Index);
                     break;
-                case ImportFolderNodeViewModel folder:
-                    if (folder.Items.Count == 0)
+                case ImportFolderNodeViewModel folder when folder.Items.Count == 0:
+                    if (folder.IsChecked)
                     {
-                        if (folder.IsChecked)
-                        {
-                            emptyFolderNames.Add(folder.Name);
-                        }
-
-                        break;
+                        emptyFolderNames.Add(folder.Name);
                     }
 
+                    break;
+                case ImportFolderNodeViewModel folder:
                     foreach (var nested in folder.Items.Where(node => node.IsChecked))
                     {
                         itemIndexes.Add(nested.Index);

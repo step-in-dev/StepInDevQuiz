@@ -63,18 +63,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public bool Matches(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        return Id == summary.Id
-            && FullName == summary.FullName
-            && Status == summary.Status
-            && OpenedAt == summary.OpenedAt
-            && SubmittedAt == summary.SubmittedAt
-            && ProgressUpdatedAt == summary.ProgressUpdatedAt
-            && Correct == summary.Correct
-            && Total == summary.Total
-            && FocusLossCount == summary.FocusLossCount
-            && ClientIpAddress == summary.ClientIpAddress
-            && CurrentQuestion == summary.CurrentQuestion
-            && QuestionCount == summary.QuestionCount;
+        return ToSummary() == summary;
     }
 
     /// <summary>
@@ -84,12 +73,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public bool TryApplyOpenedProgress(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        if (Status != QuizAttemptStatus.Opened
-            || summary.Status != QuizAttemptStatus.Opened
-            || Id != summary.Id
-            || FullName != summary.FullName
-            || OpenedAt != summary.OpenedAt
-            || SubmittedAt != summary.SubmittedAt)
+        if (!HasSameOpenedIdentity(summary))
         {
             return false;
         }
@@ -231,4 +215,23 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     }
 
     public bool CanViewAnswers => Correct is not null && Total is not null;
+
+    private QuizAttemptSummary ToSummary() =>
+        new(
+            Id,
+            FullName,
+            Status,
+            OpenedAt,
+            SubmittedAt,
+            Correct,
+            Total,
+            FocusLossCount,
+            ClientIpAddress,
+            ProgressUpdatedAt,
+            CurrentQuestion,
+            QuestionCount);
+
+    private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
+        (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt)
+        == (QuizAttemptStatus.Opened, QuizAttemptStatus.Opened, summary.Id, summary.FullName, summary.OpenedAt, summary.SubmittedAt);
 }

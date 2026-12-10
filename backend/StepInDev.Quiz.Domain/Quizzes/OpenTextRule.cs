@@ -15,11 +15,8 @@ public sealed record OpenTextRule(
     IReadOnlyList<string>? AdditionalAcceptedAnswers = null)
 {
     public bool IsDefault =>
-        Mode == OpenTextMode.Text
-        && !CaseSensitive
-        && !IgnoreWhitespace
-        && NumericTolerance is null
-        && (AdditionalAcceptedAnswers is null || AdditionalAcceptedAnswers.Count == 0);
+        this is { Mode: OpenTextMode.Text, CaseSensitive: false, IgnoreWhitespace: false, NumericTolerance: null }
+        && AdditionalAcceptedAnswers is not { Count: > 0 };
 
     public OpenTextRule? NormalizeForStorage()
     {

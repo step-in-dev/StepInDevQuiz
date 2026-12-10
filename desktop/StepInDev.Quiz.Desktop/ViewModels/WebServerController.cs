@@ -23,11 +23,11 @@ internal sealed class WebServerController
 
     public bool HasServer => _server is not null;
 
-    public bool CanStart() =>
-        HasServer && !_owner.IsServerRunning && !_owner.IsBusy && !_owner.IsInitializing && _owner.Port is not null;
+    private bool IsServerIdle => HasServer && !_owner.IsBusy && !_owner.IsInitializing;
 
-    public bool CanStop() =>
-        HasServer && _owner.IsServerRunning && !_owner.IsBusy && !_owner.IsInitializing;
+    public bool CanStart() => IsServerIdle && !_owner.IsServerRunning && _owner.Port is not null;
+
+    public bool CanStop() => IsServerIdle && _owner.IsServerRunning;
 
     public bool CanUseSelectedUrl() =>
         _owner.IsServerRunning && !string.IsNullOrWhiteSpace(_owner.SelectedUrl);

@@ -460,56 +460,12 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 return;
             }
 
-            // Last-wins if a bad payload somehow repeats an attempt id — avoid throwing inside the poll lock.
-            var existingById = new Dictionary<Guid, QuizAttemptRowViewModel>();
-            foreach (var row in Attempts)
-            {
-                existingById[row.Id] = row;
-            }
-
-            var next = new List<QuizAttemptRowViewModel>(ordered.Count);
-            foreach (var summary in ordered)
-            {
-                if (existingById.TryGetValue(summary.Id, out var existing)
-                    && (existing.Matches(summary) || existing.TryApplyOpenedProgress(summary)))
-                {
-                    next.Add(existing);
-                    continue;
-                }
-
-                next.Add(new QuizAttemptRowViewModel(summary, ResolveSelectedMarkScale));
-            }
-
+            var next = AttemptRowListReconciler.BuildNextRows(Attempts, ordered, ResolveSelectedMarkScale);
             AttemptSyncCount++;
             NotifyOpenAnswersUnlocked(ordered);
 
-            for (var i = 0; i < next.Count; i++)
+            if (AttemptRowListReconciler.ApplyDiff(Attempts, next))
             {
-                next[i].IsAlternateRow = (i & 1) == 1;
-            }
-
-            if (Attempts.Count != next.Count
-                || !Attempts.Zip(next, ReferenceEquals).All(same => same))
-            {
-                var shared = Math.Min(Attempts.Count, next.Count);
-                for (var i = 0; i < shared; i++)
-                {
-                    if (!ReferenceEquals(Attempts[i], next[i]))
-                    {
-                        Attempts[i] = next[i];
-                    }
-                }
-
-                for (var i = shared; i < next.Count; i++)
-                {
-                    Attempts.Add(next[i]);
-                }
-
-                while (Attempts.Count > next.Count)
-                {
-                    Attempts.RemoveAt(Attempts.Count - 1);
-                }
-
                 HasAttempts = Attempts.Count > 0;
                 NotifyTabHeaderChanged();
                 if (!HasAttempts)

@@ -39,65 +39,20 @@ public static class OpenTextMatcher
         }
 
         var trimmed = text.Trim();
-        var sign = 1;
-        var index = 0;
-        if (trimmed[0] is '+' or '-')
+        if (!TryReadLeadingSign(trimmed, out var sign, out var digitsStart))
         {
-            if (trimmed[0] == '-')
-            {
-                sign = -1;
-            }
-
-            index = 1;
-            while (index < trimmed.Length && trimmed[index] == ' ')
-            {
-                index++;
-            }
-
-            if (index >= trimmed.Length)
-            {
-                return false;
-            }
-        }
-
-        var comma = -1;
-        var dot = -1;
-        for (var i = index; i < trimmed.Length; i++)
-        {
-            var ch = trimmed[i];
-            if (ch is >= '0' and <= '9')
-            {
-                continue;
-            }
-
-            if (ch == ',')
-            {
-                if (comma >= 0 || dot >= 0)
-                {
-                    return false;
-                }
-
-                comma = i;
-                continue;
-            }
-
-            if (ch == '.')
-            {
-                if (dot >= 0 || comma >= 0)
-                {
-                    return false;
-                }
-
-                dot = i;
-                continue;
-            }
-
             return false;
         }
 
-        var digits = comma >= 0
-            ? string.Concat(trimmed.AsSpan(index, comma - index), ".", trimmed.AsSpan(comma + 1))
-            : trimmed[index..];
+        var body = trimmed.AsSpan(digitsStart);
+        if (!TryFindDecimalSeparator(body, out var commaIndex))
+        {
+            return false;
+        }
+
+        var digits = commaIndex >= 0
+            ? string.Concat(body[..commaIndex], ".", body[(commaIndex + 1)..])
+            : trimmed[digitsStart..];
 
         if (!decimal.TryParse(
                 digits,
@@ -109,6 +64,56 @@ public static class OpenTextMatcher
         }
 
         value = sign * parsed;
+        return true;
+    }
+
+    private static bool TryReadLeadingSign(ReadOnlySpan<char> trimmed, out int sign, out int digitsStart)
+    {
+        sign = 1;
+        digitsStart = 0;
+        if (trimmed[0] is not ('+' or '-'))
+        {
+            return true;
+        }
+
+        if (trimmed[0] == '-')
+        {
+            sign = -1;
+        }
+
+        digitsStart = 1;
+        while (digitsStart < trimmed.Length && trimmed[digitsStart] == ' ')
+        {
+            digitsStart++;
+        }
+
+        return digitsStart < trimmed.Length;
+    }
+
+    private static bool TryFindDecimalSeparator(ReadOnlySpan<char> body, out int commaIndex)
+    {
+        commaIndex = -1;
+        var hasSeparator = false;
+        for (var i = 0; i < body.Length; i++)
+        {
+            var ch = body[i];
+            if (ch is >= '0' and <= '9')
+            {
+                continue;
+            }
+
+            if (ch is not (',' or '.') || hasSeparator)
+            {
+                return false;
+            }
+
+            hasSeparator = true;
+            if (ch == ',')
+            {
+                commaIndex = i;
+            }
+        }
+
         return true;
     }
 

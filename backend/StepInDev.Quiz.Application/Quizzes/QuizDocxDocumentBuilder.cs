@@ -151,23 +151,7 @@ public sealed class QuizDocxDocumentBuilder
         var segments = new List<QuizDocxSegment>();
         if (answers.All(answer => !answer.Contains('\n', StringComparison.Ordinal)))
         {
-            segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[0]));
-            if (answers.Count > 1)
-            {
-                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, " (также: "));
-                for (var index = 1; index < answers.Count; index++)
-                {
-                    if (index > 1)
-                    {
-                        segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ", "));
-                    }
-
-                    segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[index]));
-                }
-
-                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ")"));
-            }
-
+            AppendSingleLineProgramOutputAlternatives(segments, answers);
             return segments;
         }
 
@@ -193,6 +177,28 @@ public sealed class QuizDocxDocumentBuilder
         }
 
         return segments;
+    }
+
+    private static void AppendSingleLineProgramOutputAlternatives(List<QuizDocxSegment> segments, List<string> answers)
+    {
+        segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[0]));
+        if (answers.Count <= 1)
+        {
+            return;
+        }
+
+        segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, " (также: "));
+        for (var index = 1; index < answers.Count; index++)
+        {
+            if (index > 1)
+            {
+                segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ", "));
+            }
+
+            segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.InlineCode, answers[index]));
+        }
+
+        segments.Add(new QuizDocxSegment(QuizDocxSegmentKind.Text, ")"));
     }
 
     private static string NormalizeLineEndings(string text) =>

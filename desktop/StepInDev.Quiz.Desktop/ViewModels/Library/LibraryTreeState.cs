@@ -298,15 +298,18 @@ public sealed class LibraryTreeState
     {
         var itemHidden = itemId is Guid id
             && _items.Any(item => item.Id == id)
-            && !projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
-            && !projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id))
-            && !projection.DateGroups.Any(group => group.Items.Any(item => item.Id == id));
+            && !IsItemVisibleInProjection(projection, id);
         var folderHidden = !projection.IsDateGrouped
             && folderId is Guid fid
             && Folders.Any(folder => folder.Id == fid)
             && projection.Folders.All(folder => folder.Id != fid);
         return itemHidden || folderHidden;
     }
+
+    private static bool IsItemVisibleInProjection(LibraryTreeProjectionResult projection, Guid id) =>
+        projection.Roots.Any(root => root is LibraryItemNodeViewModel item && item.Id == id)
+        || projection.Folders.Any(folder => folder.Items.Any(item => item.Id == id))
+        || projection.DateGroups.Any(group => group.Items.Any(item => item.Id == id));
 
     public IEnumerable<LibraryFolderNodeViewModel> RootFolders() => Roots.OfType<LibraryFolderNodeViewModel>();
 

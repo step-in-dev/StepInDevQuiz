@@ -206,35 +206,38 @@ public sealed class FileSizeGuardTests
                 continue;
             }
 
-            var stack = new Stack<string>();
-            stack.Push(root);
-            while (stack.Count > 0)
-            {
-                var directory = stack.Pop();
-                foreach (var sub in Directory.EnumerateDirectories(directory))
-                {
-                    if (SkipDirectoryNames.Contains(Path.GetFileName(sub)))
-                    {
-                        continue;
-                    }
-
-                    stack.Push(sub);
-                }
-
-                foreach (var fullPath in Directory.EnumerateFiles(directory))
-                {
-                    if (!ScannedExtensions.Contains(Path.GetExtension(fullPath)))
-                    {
-                        continue;
-                    }
-
-                    var relativePath = ToRelativePath(repoRoot, fullPath);
-                    files.Add(new SourceFile(relativePath, CountLines(fullPath)));
-                }
-            }
+            CollectSourceFilesUnderRoot(repoRoot, root, files);
         }
 
         return files;
+    }
+
+    private static void CollectSourceFilesUnderRoot(string repoRoot, string root, List<SourceFile> files)
+    {
+        var stack = new Stack<string>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var directory = stack.Pop();
+            foreach (var sub in Directory.EnumerateDirectories(directory))
+            {
+                if (!SkipDirectoryNames.Contains(Path.GetFileName(sub)))
+                {
+                    stack.Push(sub);
+                }
+            }
+
+            foreach (var fullPath in Directory.EnumerateFiles(directory))
+            {
+                if (!ScannedExtensions.Contains(Path.GetExtension(fullPath)))
+                {
+                    continue;
+                }
+
+                var relativePath = ToRelativePath(repoRoot, fullPath);
+                files.Add(new SourceFile(relativePath, CountLines(fullPath)));
+            }
+        }
     }
 
     private static string ToRelativePath(string repoRoot, string fullPath) =>
@@ -373,16 +376,29 @@ public sealed class FileSizeGuardTests
     private static bool TryGetMaxLines(JsonElement overrideElement, out int maxLines)
     {
         maxLines = 0;
-        if (!overrideElement.TryGetProperty("linter", out var linter)
-            || !linter.TryGetProperty("rules", out var rules)
-            || !rules.TryGetProperty("style", out var style)
-            || !style.TryGetProperty("noExcessiveLinesPerFile", out var rule)
-            || !rule.TryGetProperty("options", out var options)
-            || !options.TryGetProperty("maxLines", out var maxLinesElement)
-            || maxLinesElement.ValueKind != JsonValueKind.Number
-            || !maxLinesElement.TryGetInt32(out maxLines))
+        if (!TryGetNestedProperty(
+                overrideElement,
+                ["linter", "rules", "style", "noExcessiveLinesPerFile", "options", "maxLines"],
+                out var maxLinesElement))
         {
             return false;
+        }
+
+        return maxLinesElement.ValueKind == JsonValueKind.Number && maxLinesElement.TryGetInt32(out maxLines);
+    }
+
+    private static bool TryGetNestedProperty(
+        JsonElement element,
+        ReadOnlySpan<string> path,
+        out JsonElement value)
+    {
+        value = element;
+        foreach (var segment in path)
+        {
+            if (!value.TryGetProperty(segment, out value))
+            {
+                return false;
+            }
         }
 
         return true;

@@ -133,11 +133,8 @@ internal static class QuizAttemptRegrader
     }
 
     private static bool GradeEquals(QuestionGrade left, QuestionGrade right) =>
-        left.IsCorrect == right.IsCorrect
-        && left.EarnedPoints == right.EarnedPoints
-        && left.TotalPoints == right.TotalPoints
-        && left.IsManualOverride == right.IsManualOverride
-        && left.AutoEarnedPoints == right.AutoEarnedPoints;
+        (left.IsCorrect, left.EarnedPoints, left.TotalPoints, left.IsManualOverride, left.AutoEarnedPoints)
+        == (right.IsCorrect, right.EarnedPoints, right.TotalPoints, right.IsManualOverride, right.AutoEarnedPoints);
 
     private static QuizGrade Rebuild(IReadOnlyList<QuestionGrade> questions, QuizSnapshot snapshot)
     {

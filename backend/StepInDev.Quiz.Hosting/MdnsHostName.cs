@@ -58,7 +58,7 @@ public static class MdnsHostName
 
         foreach (var c in label)
         {
-            if (c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-')
+            if (char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-')
             {
                 continue;
             }

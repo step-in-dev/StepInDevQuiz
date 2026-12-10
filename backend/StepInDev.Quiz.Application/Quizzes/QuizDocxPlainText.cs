@@ -27,23 +27,22 @@ public static partial class QuizDocxPlainText
                 continue;
             }
 
-            if (tables)
+            if (!tables)
             {
-                foreach (var chunk in SplitTables(rawSegment.Text))
-                {
-                    if (chunk.Table is { } table)
-                    {
-                        lines.Add(new QuizDocxLine([], table));
-                        continue;
-                    }
-
-                    AppendProse(lines, chunk.Text);
-                }
-
+                AppendProse(lines, rawSegment.Text);
                 continue;
             }
 
-            AppendProse(lines, rawSegment.Text);
+            foreach (var chunk in SplitTables(rawSegment.Text))
+            {
+                if (chunk.Table is { } table)
+                {
+                    lines.Add(new QuizDocxLine([], table));
+                    continue;
+                }
+
+                AppendProse(lines, chunk.Text);
+            }
         }
 
         if (lines.Count == 0)

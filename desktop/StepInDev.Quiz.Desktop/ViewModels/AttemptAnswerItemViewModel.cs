@@ -187,8 +187,11 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
 
     private bool CanPromoteToKey =>
         CanOverride
-        && !string.IsNullOrWhiteSpace(_item.RawSubmittedText)
         && (!_item.IsCorrect || _item.IsManualOverride)
+        && HasPromotableAnswerText;
+
+    private bool HasPromotableAnswerText =>
+        !string.IsNullOrWhiteSpace(_item.RawSubmittedText)
         && (_item.OpenTextMode != OpenTextMode.Numeric
             || OpenTextMatcher.TryParseNumber(_item.RawSubmittedText, out _));
 
