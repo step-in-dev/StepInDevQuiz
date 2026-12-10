@@ -44,6 +44,8 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
 
     public int Number => _item.Number;
 
+    public string NumberText => string.Create(CultureInfo.CurrentCulture, $"{Number}.");
+
     public string Prompt => _item.Prompt;
 
     public string NumberedPrompt => _item.NumberedPrompt;

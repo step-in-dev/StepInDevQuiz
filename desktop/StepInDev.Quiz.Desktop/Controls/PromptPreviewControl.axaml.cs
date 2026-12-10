@@ -26,15 +26,45 @@ public partial class PromptPreviewControl : UserControl
     private static readonly IBrush LineNumberBrush = Brush.Parse("#4F6663");
     private static readonly IBrush LineNumberBorder = Brush.Parse("#D7E3E0");
 
+    public static readonly StyledProperty<string?> PromptProperty =
+        AvaloniaProperty.Register<PromptPreviewControl, string?>(nameof(Prompt));
+
+    private bool _hasRendered;
+
     public PromptPreviewControl()
     {
         InitializeComponent();
     }
 
+    public string? Prompt
+    {
+        get => GetValue(PromptProperty);
+        set => SetValue(PromptProperty, value);
+    }
+
     internal Panel Blocks => BlocksPanel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (!_hasRendered)
+        {
+            Update(Prompt);
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == PromptProperty)
+        {
+            Update(change.GetNewValue<string?>());
+        }
+    }
 
     public void Update(string? prompt)
     {
+        _hasRendered = true;
         BlocksPanel.Children.Clear();
         var blocks = PromptPreviewParser.Parse(prompt);
         if (blocks.Count == 0)
@@ -65,6 +95,7 @@ public partial class PromptPreviewControl : UserControl
     {
         var text = new TextBlock
         {
+            Classes = { "prompt-preview-paragraph" },
             TextWrapping = TextWrapping.Wrap,
             FontSize = 14,
             LineHeight = 21,
@@ -87,6 +118,7 @@ public partial class PromptPreviewControl : UserControl
             inlines.Add(new Run($"\u2009{run.Text}\u2009")
             {
                 FontFamily = CodeFonts.Monospace,
+                FontWeight = FontWeight.Normal,
                 Background = InlineCodeBackground,
                 Foreground = TextBrush,
                 FontSize = 13,
