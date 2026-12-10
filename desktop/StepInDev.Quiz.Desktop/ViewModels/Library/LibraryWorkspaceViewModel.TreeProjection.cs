@@ -18,6 +18,23 @@ public abstract partial class LibraryWorkspaceViewModel
         return ApplyTreeProjectionAsync(folder is null ? OpenedItemId : null, folder?.Id, false, revealTarget: false);
     }
 
+    public void UpdateItemTitleAndReorder(Guid itemId, string title)
+    {
+        var node = FindItemNode(itemId);
+        if (node is null)
+        {
+            return;
+        }
+
+        node.UpdateTitle(title);
+        OnItemTitleUpdated(node);
+        // Date orders keep the row in place while the title is being typed.
+        if (SortOrder == LibrarySortOrder.Title)
+        {
+            ReorderItemNode(node);
+        }
+    }
+
     protected void ReorderItemNode(LibraryItemNodeViewModel node)
     {
         if (IsDateGrouped)
@@ -62,6 +79,31 @@ public abstract partial class LibraryWorkspaceViewModel
             move();
             SelectedNode = selectedNode;
             SetSelectedNodes(selectedNodes);
+        }
+        finally
+        {
+            SuppressSelectionHandler = false;
+        }
+    }
+
+    private void RestoreSelectionToOpenedItem()
+    {
+        if (OpenedItemId is not Guid openId)
+        {
+            return;
+        }
+
+        var node = _tree.FindVisibleItem(openId);
+        if (node is null || ReferenceEquals(SelectedNode, node))
+        {
+            return;
+        }
+
+        SuppressSelectionHandler = true;
+        try
+        {
+            SelectedNode = node;
+            SetSelectedNodes([node]);
         }
         finally
         {
@@ -207,18 +249,9 @@ public abstract partial class LibraryWorkspaceViewModel
         await PersistCollapsedFoldersAsync(collapsed);
     }
 
-    private async Task PersistCollapsedFoldersAsync(Guid[] collapsed)
+    private Task PersistCollapsedFoldersAsync(Guid[] collapsed)
     {
         var rollback = _tree.RecordCollapsedFolderIds(collapsed);
-        try
-        {
-            await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                store.Update(current => WithCollapsedFolderIds(current, collapsed)));
-        }
-        catch (Exception ex)
-        {
-            rollback();
-            NotifyCaughtError(ex);
-        }
+        return _preferences.PersistCollapsedFoldersAsync(collapsed, rollback);
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,16 +9,19 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 {
-    private bool _suppressTreePaneWidthSave;
     private bool _suppressCollapsedFolderSave;
-    private bool _suppressSortSave;
     private bool _suppressSearchProjection;
     private readonly LibraryTreeState _tree = new();
-    private readonly DebounceGate _treePaneWidthSave = new();
+    private readonly LibraryPreferencesController _preferences;
 
     protected LibraryWorkspaceViewModel(MainViewModel shell)
     {
         Shell = shell;
+        _preferences = new LibraryPreferencesController(
+            shell,
+            NotifyCaughtError,
+            (current, order) => WithSortOrder(current, order),
+            (current, ids) => WithCollapsedFolderIds(current, ids));
     }
 
     protected MainViewModel Shell { get; }
@@ -107,23 +109,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public (IReadOnlyList<Guid> FolderIds, IReadOnlyList<Guid> ItemIds) GetDeleteSet() =>
         ResolveDeleteSet();
-
-    public void UpdateItemTitleAndReorder(Guid itemId, string title)
-    {
-        var node = FindItemNode(itemId);
-        if (node is null)
-        {
-            return;
-        }
-
-        node.UpdateTitle(title);
-        OnItemTitleUpdated(node);
-        // Date orders keep the row in place while the title is being typed.
-        if (SortOrder == LibrarySortOrder.Title)
-        {
-            ReorderItemNode(node);
-        }
-    }
 
     public async Task LoadAsync()
     {
@@ -237,28 +222,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     private async Task LoadWorkspacePreferencesAsync()
     {
-        var preferences = (await Shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load()))
-            .Normalized();
-        _suppressTreePaneWidthSave = true;
-        try
-        {
-            TreePaneWidth = preferences.TreePaneWidth;
-        }
-        finally
-        {
-            _suppressTreePaneWidthSave = false;
-        }
-
+        var preferences = await _preferences.LoadAsync();
+        _preferences.RunWithoutTreePaneWidthSave(() => TreePaneWidth = preferences.TreePaneWidth);
         _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
-        _suppressSortSave = true;
-        try
-        {
-            SortOrder = ReadSortOrder(preferences);
-        }
-        finally
-        {
-            _suppressSortSave = false;
-        }
+        _preferences.RunWithoutSortSave(() => SortOrder = ReadSortOrder(preferences));
     }
 
     [RelayCommand]
@@ -277,65 +244,17 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     partial void OnSortOrderChanged(LibrarySortOrder value)
     {
-        if (_suppressSortSave)
+        if (_preferences.IsSortSaveSuppressed)
         {
             return;
         }
 
         _ = ReprojectKeepingSelectionAsync();
-        _ = PersistSortOrderAsync(value);
+        _ = _preferences.PersistSortOrderAsync(value);
     }
 
-    private async Task PersistSortOrderAsync(LibrarySortOrder order)
-    {
-        try
-        {
-            await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                store.Update(current => WithSortOrder(current, order)));
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    partial void OnTreePaneWidthChanged(double value)
-    {
-        if (_suppressTreePaneWidthSave)
-        {
-            return;
-        }
-
-        var normalized = new UiPreferences(value).Normalized().TreePaneWidth;
-        if (Math.Abs(normalized - value) > 0.01)
-        {
-            TreePaneWidth = normalized;
-            return;
-        }
-
-        _ = PersistTreePaneWidthAsync(normalized);
-    }
-
-    private async Task PersistTreePaneWidthAsync(double width)
-    {
-        try
-        {
-            await _treePaneWidthSave.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await Shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                    store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
+    partial void OnTreePaneWidthChanged(double value) =>
+        _preferences.HandleTreePaneWidthChanged(value, normalized => TreePaneWidth = normalized);
 
     partial void OnSelectedNodeChanged(ViewModelBase? value)
     {
@@ -386,31 +305,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     protected bool IsSelectedItem(Guid itemId) =>
         SelectedNode is LibraryItemNodeViewModel item && item.Id == itemId;
 
-    private void RestoreSelectionToOpenedItem()
-    {
-        if (OpenedItemId is not Guid openId)
-        {
-            return;
-        }
-
-        var node = _tree.FindVisibleItem(openId);
-        if (node is null || ReferenceEquals(SelectedNode, node))
-        {
-            return;
-        }
-
-        SuppressSelectionHandler = true;
-        try
-        {
-            SelectedNode = node;
-            SetSelectedNodes([node]);
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
-    }
-
     [RelayCommand]
     private async Task NewFolderAsync()
     {
@@ -425,18 +319,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             var id = await CreateFolderCoreAsync(name);
             if (IsDateGrouped)
             {
-                _suppressSortSave = true;
-                try
-                {
-                    SortOrder = LibrarySortOrder.Title;
-                }
-                finally
-                {
-                    _suppressSortSave = false;
-                }
+                _preferences.RunWithoutSortSave(() => SortOrder = LibrarySortOrder.Title);
 
                 await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: id);
-                await PersistSortOrderAsync(LibrarySortOrder.Title);
+                await _preferences.PersistSortOrderAsync(LibrarySortOrder.Title);
                 return;
             }
 
