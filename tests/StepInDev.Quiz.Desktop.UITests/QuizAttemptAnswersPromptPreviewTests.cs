@@ -210,7 +210,8 @@ public sealed class QuizAttemptAnswersPromptPreviewTests
 
         Assert.That(compactFrame.MinHeight, Is.EqualTo(0));
         Assert.That(compactFrame.Padding, Is.EqualTo(default(Thickness)));
-        Assert.That((compactFrame.Background as ISolidColorBrush)?.Color.A ?? 0, Is.EqualTo(0));
+        Assert.That((compactFrame.Background as ISolidColorBrush)?.Color, Is.EqualTo(Colors.Transparent));
+        Assert.That(((StackPanel)compactPreview.Blocks).Spacing, Is.EqualTo(6));
 
         var compactParagraph = compactPreview.GetVisualDescendants().OfType<TextBlock>()
             .Single(tb => tb.Classes.Contains("prompt-preview-paragraph"));
@@ -236,10 +237,46 @@ public sealed class QuizAttemptAnswersPromptPreviewTests
         Assert.That(editorFrame.MinHeight, Is.EqualTo(56));
         Assert.That(editorFrame.Padding, Is.EqualTo(new Thickness(10, 8)));
         Assert.That((editorFrame.Background as ISolidColorBrush)?.Color, Is.EqualTo(Colors.White));
+        Assert.That(((StackPanel)editorPreview.Blocks).Spacing, Is.EqualTo(10));
 
         var editorParagraph = editorPreview.GetVisualDescendants().OfType<TextBlock>()
             .Single(tb => tb.Classes.Contains("prompt-preview-paragraph"));
         Assert.That(editorParagraph.FontWeight, Is.EqualTo(FontWeight.Normal));
+    }
+
+    [AvaloniaTest]
+    public void PromptProperty_AttachedWithNull_RendersEmptyPlaceholder_AndUpdatesInPlace()
+    {
+        var preview = new PromptPreviewControl();
+        var window = new Window
+        {
+            Width = 400,
+            Height = 200,
+            Content = preview,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var emptyText = preview.GetVisualDescendants().OfType<TextBlock>().Select(GetFullText).Single();
+        Assert.That(emptyText, Is.EqualTo(PromptPreviewControl.EmptyPromptText));
+
+        preview.Prompt = "Первый текст";
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            preview.GetVisualDescendants().OfType<TextBlock>().Select(GetFullText).Single(),
+            Is.EqualTo("Первый текст"));
+
+        preview.Update("```python\nprint(1)\n```");
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            preview.GetVisualDescendants().OfType<Border>().Any(b => b.Classes.Contains("prompt-preview-code")),
+            Is.True);
+
+        preview.Prompt = "Первый текст";
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            preview.GetVisualDescendants().OfType<TextBlock>().Select(GetFullText).Single(),
+            Is.EqualTo("Первый текст"));
     }
 
     private static QuizAttemptAnswersWindow ShowAnswersWindow(

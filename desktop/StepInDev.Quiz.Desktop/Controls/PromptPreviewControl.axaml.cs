@@ -49,7 +49,7 @@ public partial class PromptPreviewControl : UserControl
         base.OnAttachedToVisualTree(e);
         if (!_hasRendered)
         {
-            Update(Prompt);
+            Render(Prompt);
         }
     }
 
@@ -58,11 +58,22 @@ public partial class PromptPreviewControl : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == PromptProperty)
         {
-            Update(change.GetNewValue<string?>());
+            Render(change.GetNewValue<string?>());
         }
     }
 
     public void Update(string? prompt)
+    {
+        if (!string.Equals(Prompt, prompt, StringComparison.Ordinal))
+        {
+            SetCurrentValue(PromptProperty, prompt);
+            return;
+        }
+
+        Render(prompt);
+    }
+
+    private void Render(string? prompt)
     {
         _hasRendered = true;
         BlocksPanel.Children.Clear();
