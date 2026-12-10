@@ -97,4 +97,20 @@ public sealed class AttemptAnswersScreenshots
         Assert.That(viewModel.Items, Has.Count.EqualTo(3));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-rich-prompt-preview"));
     }
+
+    [AvaloniaTest]
+    public void Results_AnswersWindow_ScrollableWithActions()
+    {
+        var window = AttemptAnswersWindowHelpers.ShowScrollableWithActions();
+        try
+        {
+            var viewModel = (QuizAttemptAnswersViewModel)window.DataContext!;
+            Assert.That(viewModel.Items, Has.Count.EqualTo(4));
+            Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-answers-scrollable-actions"));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

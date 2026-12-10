@@ -26,93 +26,92 @@
             <Setter Property="FontFamily" Value="{x:Static controls:CodeFonts.Monospace}" />
         </Style>
     </Window.Styles>
-    <DockPanel Margin="16">
-        <Border DockPanel.Dock="Top"
-                Background="{StaticResource AppWarningWashBrush}"
-                BorderBrush="{StaticResource AppWarningBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="10,8"
-                Margin="0,0,0,12"
-                IsVisible="{Binding IsStale}">
-            <DockPanel>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top"
+                    Margin="16,16,16,0">
+            <Border Background="{StaticResource AppWarningWashBrush}"
+                    BorderBrush="{StaticResource AppWarningBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    Margin="0,0,0,12"
+                    IsVisible="{Binding IsStale}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Content="Обновить"
+                            Classes="primary"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center"
+                            Command="{Binding RefreshCommand}"
+                            IsVisible="{Binding CanRefresh}" />
+                    <TextBlock Text="{Binding StaleMessage}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        Margin="0,0,0,12">
+                <TextBlock Text="{Binding SnapshotTimeText}"
+                           Opacity="0.75"
+                           VerticalAlignment="Center" />
+                <Border Classes="attempt-status"
+                        Classes.submitted="{Binding IsSubmitted}"
+                        Padding="0"
+                        ClipToBounds="True"
+                        ToolTip.Tip="{Binding StatusTooltipText}">
+                    <StackPanel>
+                        <TextBlock Text="{Binding StatusText}"
+                                   Margin="8,2"
+                                   VerticalAlignment="Center" />
+                        <Grid Height="2"
+                              IsVisible="{Binding HasQuestionProgress}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding QuestionProgressFill}" />
+                                <ColumnDefinition Width="{Binding QuestionProgressRemainder}" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{StaticResource AppWarningBrush}"
+                                    Opacity="0.65"
+                                    CornerRadius="0,0,4,4" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <DockPanel Margin="0,0,0,8"
+                       IsVisible="{Binding HasError}">
                 <Button DockPanel.Dock="Right"
                         Content="Обновить"
                         Classes="primary"
                         Margin="12,0,0,0"
                         VerticalAlignment="Center"
                         Command="{Binding RefreshCommand}"
-                        IsVisible="{Binding CanRefresh}" />
-                <TextBlock Text="{Binding StaleMessage}"
+                        IsVisible="{Binding ShowErrorRetry}" />
+                <TextBlock Text="{Binding ErrorText}"
+                           Foreground="{StaticResource AppErrorBrush}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center" />
             </DockPanel>
-        </Border>
-
-        <StackPanel DockPanel.Dock="Top"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    Margin="0,0,0,12">
-            <TextBlock Text="{Binding SnapshotTimeText}"
-                       Opacity="0.75"
-                       VerticalAlignment="Center" />
-            <Border Classes="attempt-status"
-                    Classes.submitted="{Binding IsSubmitted}"
-                    Padding="0"
-                    ClipToBounds="True"
-                    ToolTip.Tip="{Binding StatusTooltipText}">
-                <StackPanel>
-                    <TextBlock Text="{Binding StatusText}"
-                               Margin="8,2"
-                               VerticalAlignment="Center" />
-                    <Grid Height="2"
-                          IsVisible="{Binding HasQuestionProgress}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding QuestionProgressFill}" />
-                            <ColumnDefinition Width="{Binding QuestionProgressRemainder}" />
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{StaticResource AppWarningBrush}"
-                                Opacity="0.65"
-                                CornerRadius="0,0,4,4" />
-                    </Grid>
-                </StackPanel>
+            <Border Background="{StaticResource AppWarningWashBrush}"
+                    BorderBrush="{StaticResource AppWarningBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10,8"
+                    Margin="0,0,0,8"
+                    IsVisible="{Binding HasActionMessage}">
+                <TextBlock Text="{Binding ActionMessage}"
+                           TextWrapping="Wrap" />
             </Border>
+            <TextBlock Text="Загрузка…"
+                       Opacity="0.7"
+                       Margin="0,0,0,8"
+                       IsVisible="{Binding ShowLoading}" />
         </StackPanel>
 
-        <DockPanel DockPanel.Dock="Top"
-                   Margin="0,0,0,8"
-                   IsVisible="{Binding HasError}">
-            <Button DockPanel.Dock="Right"
-                    Content="Обновить"
-                    Classes="primary"
-                    Margin="12,0,0,0"
-                    VerticalAlignment="Center"
-                    Command="{Binding RefreshCommand}"
-                    IsVisible="{Binding ShowErrorRetry}" />
-            <TextBlock Text="{Binding ErrorText}"
-                       Foreground="{StaticResource AppErrorBrush}"
-                       TextWrapping="Wrap"
-                       VerticalAlignment="Center" />
-        </DockPanel>
-        <Border DockPanel.Dock="Top"
-                Background="{StaticResource AppWarningWashBrush}"
-                BorderBrush="{StaticResource AppWarningBrush}"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="10,8"
-                Margin="0,0,0,8"
-                IsVisible="{Binding HasActionMessage}">
-            <TextBlock Text="{Binding ActionMessage}"
-                       TextWrapping="Wrap" />
-        </Border>
-        <TextBlock DockPanel.Dock="Top"
-                   Text="Загрузка…"
-                   Opacity="0.7"
-                   Margin="0,0,0,8"
-                   IsVisible="{Binding ShowLoading}" />
-
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
+                      VerticalScrollBarVisibility="Auto"
+                      Padding="16,0,20,16">
             <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:AttemptAnswerItemViewModel">
