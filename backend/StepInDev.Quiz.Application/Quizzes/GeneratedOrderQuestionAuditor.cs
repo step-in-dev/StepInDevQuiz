@@ -6,7 +6,7 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record OrderQuestionAuditOptions(
+internal sealed record OrderQuestionAuditOptions(
     IProgress<LlmToolActivity>? ToolProgress = null,
     string? TeacherInstructions = null,
     IReadOnlyList<QuestionContent?>? SourceByIndex = null,

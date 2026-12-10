@@ -109,9 +109,9 @@ public partial class MainWindow : Window
             System.Diagnostics.Debug.WriteLine(ex);
         }
 
-        _allowClose = true;
         Dispatcher.UIThread.Post(() =>
         {
+            _allowClose = true;
             if (!_closed)
             {
                 Close();

@@ -2,7 +2,7 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
-public sealed record OpenTextParseOptions(
+internal sealed record OpenTextParseOptions(
     bool DropLongOpenText = false,
     OpenTextRule? EnforcedRule = null,
     int MaxProgramOutputLines = GeneratedOpenTextParser.MaxGeneratedProgramOutputLines,
