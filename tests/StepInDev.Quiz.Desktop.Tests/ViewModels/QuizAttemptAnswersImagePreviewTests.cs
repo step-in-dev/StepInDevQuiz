@@ -173,6 +173,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         Assert.That(host.Panel.OpenAnswersViewModel, Is.Not.Null);
         Assert.That(host.Panel.OpenAnswersViewModel!.Items, Has.Count.EqualTo(1));
         Assert.That(host.Panel.OpenAnswersViewModel.Items[0].ImageId, Is.EqualTo("img-panel"));
+        Assert.That(host.Images.RequestedIds, Does.Contain("img-panel"));
         Assert.That(host.Panel.OpenAnswersViewModel.HasError, Is.False);
     }
 

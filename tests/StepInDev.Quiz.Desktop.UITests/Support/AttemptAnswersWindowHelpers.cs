@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Threading;
+using SkiaSharp;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
@@ -99,5 +100,18 @@ internal static class AttemptAnswersWindowHelpers
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
+    }
+
+    public static byte[] CreatePngBytes(int width, int height, SKColor color)
+    {
+        using var skBitmap = new SKBitmap(width, height);
+        using (var canvas = new SKCanvas(skBitmap))
+        {
+            canvas.Clear(color);
+        }
+
+        using var image = SKImage.FromBitmap(skBitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+        return data.ToArray();
     }
 }

@@ -6,6 +6,9 @@ namespace StepInDev.Quiz.Desktop.TestSupport;
 public sealed class FakeQuizImageService : IQuizImageService
 {
     private readonly Dictionary<string, QuizImageData> _images = new(StringComparer.Ordinal);
+    private readonly List<string> _requestedIds = [];
+
+    public IReadOnlyList<string> RequestedIds => _requestedIds;
 
     public void Seed(QuizImageData image)
     {
@@ -24,6 +27,7 @@ public sealed class FakeQuizImageService : IQuizImageService
 
     public Task<QuizImageData?> GetById(string id, CancellationToken cancellationToken = default)
     {
+        _requestedIds.Add(id);
         _images.TryGetValue(id, out var image);
         return Task.FromResult(image);
     }

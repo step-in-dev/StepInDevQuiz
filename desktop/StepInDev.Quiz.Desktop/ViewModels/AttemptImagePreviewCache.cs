@@ -5,20 +5,22 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 internal sealed class PreparedAttemptImages
 {
+    private static readonly IReadOnlyDictionary<string, Bitmap> EmptyActive =
+        new Dictionary<string, Bitmap>(StringComparer.Ordinal);
+
     private readonly List<Bitmap> _newlyCreated;
 
     public PreparedAttemptImages(
-        Dictionary<string, Bitmap> active,
+        IReadOnlyDictionary<string, Bitmap> active,
         List<Bitmap> newlyCreated)
     {
         Active = active;
         _newlyCreated = newlyCreated;
     }
 
-    public static PreparedAttemptImages Empty { get; } =
-        new(new Dictionary<string, Bitmap>(StringComparer.Ordinal), []);
+    public static PreparedAttemptImages Empty { get; } = new(EmptyActive, []);
 
-    public Dictionary<string, Bitmap> Active { get; }
+    public IReadOnlyDictionary<string, Bitmap> Active { get; }
 
     public Bitmap? TryGet(string? imageId) =>
         !string.IsNullOrWhiteSpace(imageId) && Active.TryGetValue(imageId, out var bitmap)
@@ -38,9 +40,13 @@ internal sealed class PreparedAttemptImages
 
 internal sealed class AttemptImagePreviewCache : IDisposable
 {
+    private static readonly IReadOnlyDictionary<string, Bitmap> EmptyActive =
+        new Dictionary<string, Bitmap>(StringComparer.Ordinal);
+
     private readonly Func<string, CancellationToken, Task<QuizImageData?>>? _loadImage;
     private readonly Func<byte[], Bitmap?> _decode;
-    private Dictionary<string, Bitmap> _active = new(StringComparer.Ordinal);
+    private readonly object _gate = new();
+    private IReadOnlyDictionary<string, Bitmap> _active = EmptyActive;
     private bool _disposed;
 
     public AttemptImagePreviewCache(
@@ -55,9 +61,15 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         IEnumerable<string?> imageIds,
         CancellationToken cancellationToken)
     {
-        if (_disposed || _loadImage is null)
+        IReadOnlyDictionary<string, Bitmap> activeSnapshot;
+        lock (_gate)
         {
-            return PreparedAttemptImages.Empty;
+            if (_disposed || _loadImage is null)
+            {
+                return PreparedAttemptImages.Empty;
+            }
+
+            activeSnapshot = _active;
         }
 
         var distinctIds = new HashSet<string>(StringComparer.Ordinal);
@@ -77,7 +89,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         {
             foreach (var id in distinctIds)
             {
-                if (_active.TryGetValue(id, out var existing))
+                if (activeSnapshot.TryGetValue(id, out var existing))
                 {
                     active[id] = existing;
                     continue;
@@ -106,39 +118,101 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         return new PreparedAttemptImages(active, newlyCreated);
     }
 
-    public void Commit(PreparedAttemptImages prepared)
+    public bool CommitItems(
+        PreparedAttemptImages prepared,
+        Func<IReadOnlyList<AttemptAnswerItemViewModel>> buildItems,
+        Action<IReadOnlyList<AttemptAnswerItemViewModel>> assignItems,
+        Func<bool> isViewModelDisposed)
     {
-        if (_disposed)
+        IReadOnlyList<Bitmap> retired = [];
+        var swapped = false;
+        try
         {
-            prepared.DisposeNewlyCreated();
-            return;
-        }
+            var wrapped = buildItems();
+            if (!TrySwap(prepared, out retired))
+            {
+                ClearPreviews(wrapped);
+                return false;
+            }
 
-        foreach (var (id, bitmap) in _active)
+            swapped = true;
+            assignItems(wrapped);
+            if (isViewModelDisposed())
+            {
+                ClearPreviews(wrapped);
+            }
+
+            return true;
+        }
+        finally
         {
-            if (!prepared.Active.TryGetValue(id, out var current) || !ReferenceEquals(current, bitmap))
+            if (!swapped)
+            {
+                prepared.DisposeNewlyCreated();
+            }
+
+            foreach (var bitmap in retired)
             {
                 bitmap.Dispose();
             }
         }
+    }
 
-        _active = prepared.Active;
+    public static void ClearPreviews(IEnumerable<AttemptAnswerItemViewModel> items)
+    {
+        foreach (var item in items)
+        {
+            item.ClearImagePreview();
+        }
+    }
+
+    public bool TrySwap(
+        PreparedAttemptImages prepared,
+        out IReadOnlyList<Bitmap> retired)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                retired = [];
+                prepared.DisposeNewlyCreated();
+                return false;
+            }
+
+            var toDispose = new List<Bitmap>();
+            foreach (var (id, bitmap) in _active)
+            {
+                if (!prepared.Active.TryGetValue(id, out var current) || !ReferenceEquals(current, bitmap))
+                {
+                    toDispose.Add(bitmap);
+                }
+            }
+
+            _active = prepared.Active;
+            retired = toDispose;
+            return true;
+        }
     }
 
     public void Dispose()
     {
-        if (_disposed)
+        IReadOnlyDictionary<string, Bitmap> toDispose;
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            toDispose = _active;
+            _active = EmptyActive;
         }
 
-        _disposed = true;
-        foreach (var bitmap in _active.Values)
+        foreach (var bitmap in toDispose.Values)
         {
             bitmap.Dispose();
         }
-
-        _active.Clear();
     }
 
     private async Task<Bitmap?> TryLoadAndDecodeAsync(

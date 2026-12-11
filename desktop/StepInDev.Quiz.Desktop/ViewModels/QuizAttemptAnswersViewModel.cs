@@ -17,7 +17,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
     private readonly AttemptAnswerActions? _actions;
     private QuizAttemptSummary? _pendingSummary;
     private bool _frozen;
-    private bool _disposed;
+    private int _disposed;
 
     public QuizAttemptAnswersViewModel(
         QuizAttemptRowViewModel row,
@@ -170,15 +170,15 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
             var preparedImages = await _images.PrepareAsync(
                 items.Select(item => item.ImageId),
                 _cancellationToken);
-            if (_disposed)
+            var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
+            if (!_images.CommitItems(
+                preparedImages,
+                () => WrapItems(items, submitted, preparedImages),
+                wrapped => Items = wrapped,
+                () => Volatile.Read(ref _disposed) != 0))
             {
-                preparedImages.DisposeNewlyCreated();
                 return;
             }
-
-            var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
-            Items = WrapItems(items, submitted, preparedImages);
-            _images.Commit(preparedImages);
             lock (_revisionGate)
             {
                 ApplyGrade(correct, total);
@@ -428,17 +428,12 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
         }
 
-        _disposed = true;
-        foreach (var item in Items)
-        {
-            item.ClearImagePreview();
-        }
-
+        AttemptImagePreviewCache.ClearPreviews(Items);
         _images.Dispose();
     }
 

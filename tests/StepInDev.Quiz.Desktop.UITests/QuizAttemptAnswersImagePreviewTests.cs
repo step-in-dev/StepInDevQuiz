@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SkiaSharp;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Attempts;
@@ -23,7 +24,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     {
         var q1 = Guid.NewGuid();
         var q2 = Guid.NewGuid();
-        var png = CreatePngBytes(120, 80, new SKColor(52, 120, 210));
+        var png = AttemptAnswersWindowHelpers.CreatePngBytes(120, 80, new SKColor(52, 120, 210));
         var detail = CreateDetail(
             [q1, q2],
             new Dictionary<Guid, string> { [q1] = "img-1" });
@@ -72,9 +73,9 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             detail,
             images: new Dictionary<string, byte[]>
             {
-                ["small"] = CreatePngBytes(96, 64, new SKColor(60, 160, 90)),
-                ["tall"] = CreatePngBytes(320, 400, new SKColor(200, 120, 40)),
-                ["wide"] = CreatePngBytes(1200, 200, new SKColor(120, 90, 200))
+                ["small"] = AttemptAnswersWindowHelpers.CreatePngBytes(96, 64, new SKColor(60, 160, 90)),
+                ["tall"] = AttemptAnswersWindowHelpers.CreatePngBytes(320, 400, new SKColor(200, 120, 40)),
+                ["wide"] = AttemptAnswersWindowHelpers.CreatePngBytes(1200, 200, new SKColor(120, 90, 200))
             });
         vm.LoadSnapshotAsync().GetAwaiter().GetResult();
 
@@ -121,8 +122,8 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         var currentImageId = "img-a";
         var images = new Dictionary<string, byte[]>
         {
-            ["img-a"] = CreatePngBytes(80, 60, new SKColor(20, 120, 200)),
-            ["img-b"] = CreatePngBytes(100, 70, new SKColor(200, 60, 80))
+            ["img-a"] = AttemptAnswersWindowHelpers.CreatePngBytes(80, 60, new SKColor(20, 120, 200)),
+            ["img-b"] = AttemptAnswersWindowHelpers.CreatePngBytes(100, 70, new SKColor(200, 60, 80))
         };
 
         QuizAttemptDetail BuildCurrentDetail() =>
@@ -159,7 +160,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(vm.Items[0].ImagePreview, Is.SameAs(firstBitmap));
             Assert.That(fetchCount, Is.EqualTo(1));
 
-            // Refresh with different ImageId -> switches to new Bitmap
+            // Refresh with different ImageId -> switches to new Bitmap and disposes retired one
             currentImageId = "img-b";
             vm.LoadSnapshotAsync().GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
@@ -167,13 +168,21 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(secondBitmap, Is.Not.Null);
             Assert.That(secondBitmap, Is.Not.SameAs(firstBitmap));
             Assert.That(fetchCount, Is.EqualTo(2));
+            Assert.That(() => _ = firstBitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
 
-            // Refresh after image removal -> hides Image control
+            // Refresh after image removal -> hides Image control and disposes retired Bitmap
             currentImageId = null!;
             vm.LoadSnapshotAsync().GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
             Assert.That(vm.Items[0].HasImagePreview, Is.False);
             Assert.That(vm.Items[0].ImagePreview, Is.Null);
+            Assert.That(() => _ = secondBitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+
+            var imageControl = window.GetVisualDescendants()
+                .OfType<Image>()
+                .Single(img => img.Classes.Contains("attempt-question-image"));
+            Assert.That(imageControl.IsVisible, Is.False);
+            Assert.That(imageControl.Source, Is.Null);
         }
         finally
         {
@@ -190,22 +199,32 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             detail,
             images: new Dictionary<string, byte[]>
             {
-                ["img-1"] = CreatePngBytes(120, 80, new SKColor(80, 140, 200))
+                ["img-1"] = AttemptAnswersWindowHelpers.CreatePngBytes(120, 80, new SKColor(80, 140, 200))
             });
         vm.LoadSnapshotAsync().GetAwaiter().GetResult();
 
         var window = ShowWindow(vm);
         try
         {
+            var bitmap = vm.Items[0].ImagePreview;
+            Assert.That(bitmap, Is.Not.Null);
             Assert.That(vm.Items[0].HasImagePreview, Is.True);
 
             vm.Dispose();
+            window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
 
             Assert.That(vm.Items, Has.Count.EqualTo(1));
             Assert.That(vm.Items[0].AnswerText, Is.EqualTo("Ответ 1"));
             Assert.That(vm.Items[0].ImagePreview, Is.Null);
             Assert.That(vm.Items[0].HasImagePreview, Is.False);
+            Assert.That(() => _ = bitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+
+            var imageControl = window.GetVisualDescendants()
+                .OfType<Image>()
+                .Single(img => img.Classes.Contains("attempt-question-image"));
+            Assert.That(imageControl.IsVisible, Is.False);
+            Assert.That(imageControl.Source, Is.Null);
         }
         finally
         {
@@ -276,18 +295,5 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
             JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
             questionImageIds);
-    }
-
-    private static byte[] CreatePngBytes(int width, int height, SKColor color)
-    {
-        using var skBitmap = new SKBitmap(width, height);
-        using (var canvas = new SKCanvas(skBitmap))
-        {
-            canvas.Clear(color);
-        }
-
-        using var image = SKImage.FromBitmap(skBitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 90);
-        return data.ToArray();
     }
 }

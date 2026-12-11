@@ -180,8 +180,8 @@ public sealed class AttemptAnswersScreenshots
 
         var images = new Dictionary<string, byte[]>
         {
-            ["img-code"] = CreatePngBytes(280, 120, new SKColor(45, 110, 185)),
-            ["img-tree"] = CreatePngBytes(180, 110, new SKColor(55, 145, 95)),
+            ["img-code"] = AttemptAnswersWindowHelpers.CreatePngBytes(280, 120, new SKColor(45, 110, 185)),
+            ["img-tree"] = AttemptAnswersWindowHelpers.CreatePngBytes(180, 110, new SKColor(55, 145, 95)),
         };
 
         var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
@@ -223,18 +223,5 @@ public sealed class AttemptAnswersScreenshots
         {
             window.Close();
         }
-    }
-
-    private static byte[] CreatePngBytes(int width, int height, SKColor color)
-    {
-        using var skBitmap = new SKBitmap(width, height);
-        using (var canvas = new SKCanvas(skBitmap))
-        {
-            canvas.Clear(color);
-        }
-
-        using var image = SKImage.FromBitmap(skBitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 90);
-        return data.ToArray();
     }
 }
