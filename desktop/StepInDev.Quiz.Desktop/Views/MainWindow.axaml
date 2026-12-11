@@ -18,6 +18,11 @@
         ExtendClientAreaTitleBarHeightHint="44"
         WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton">
 
+    <Window.Resources>
+        <!-- Match ExtendClientAreaTitleBarHeightHint so caption buttons touch the top window edge. -->
+        <x:Double x:Key="CaptionButtonHeight">44</x:Double>
+    </Window.Resources>
+
     <Window.WindowDecorationsTheme>
         <ControlTheme TargetType="WindowDrawnDecorations"
                       BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">

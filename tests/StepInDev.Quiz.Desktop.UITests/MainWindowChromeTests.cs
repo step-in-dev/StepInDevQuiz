@@ -114,6 +114,29 @@ public sealed class MainWindowChromeTests
         var brandBadge = FindByName<Image>(window, "AppBrandBadge");
         Assert.That(brandBadge.Width, Is.EqualTo(30));
         Assert.That(brandBadge.Height, Is.EqualTo(30));
+
+        Assert.That(window.Resources["CaptionButtonHeight"], Is.EqualTo(window.ExtendClientAreaTitleBarHeightHint));
+    }
+
+    [AvaloniaTest]
+    public void HeaderBar_DoubleClickToggleAndInteractiveHitFilter_WorkAsExpected()
+    {
+        using var host = new EditorTestHost();
+        host.Shell.IsServerRunning = true;
+        var window = ShowMainWindow(host, 1100, 720);
+
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<Border>(window, "HeaderBar")), Is.False);
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<Grid>(window, "HeaderGrid")), Is.False);
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<Border>(window, "DragRegion")), Is.False);
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<ComboBox>(window, "UrlComboBox")), Is.True);
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<Button>(window, "CopyUrlButton")), Is.True);
+        Assert.That(window.IsInteractiveHeaderSource(FindByName<Button>(window, "OpenUrlButton")), Is.True);
+
+        Assert.That(window.WindowState, Is.EqualTo(WindowState.Normal));
+        window.ToggleMaximizeState();
+        Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized));
+        window.ToggleMaximizeState();
+        Assert.That(window.WindowState, Is.EqualTo(WindowState.Normal));
     }
 
     private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)

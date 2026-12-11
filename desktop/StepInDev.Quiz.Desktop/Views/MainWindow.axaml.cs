@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Windowing;
@@ -12,6 +15,8 @@ namespace StepInDev.Quiz.Desktop.Views;
 public partial class MainWindow : Window
 {
     internal const double CaptionButtonsReserveWidth = 144;
+
+    private const double TitleBarDragThreshold = 4;
 
     private static readonly AvaloniaProperty[] ChromeLayoutProperties =
     [
@@ -30,6 +35,8 @@ public partial class MainWindow : Window
     private bool _allowClose;
     private bool _closingFlushStarted;
     private bool _closed;
+    private Point? _headerDragStart;
+    private PointerPressedEventArgs? _pendingHeaderDrag;
 
     public MainWindow()
         : this(settingsPath: null)
@@ -41,6 +48,7 @@ public partial class MainWindow : Window
         _settingsPath = settingsPath;
         InitializeComponent();
         _isComponentInitialized = true;
+        ConfigureTitleBarInteraction();
         UpdateChromeLayout();
         PositionChanged += OnPositionChanged;
         RestorePlacement();
@@ -159,6 +167,106 @@ public partial class MainWindow : Window
 
     private void UpdateChromeLayout() =>
         ApplyChromeLayout(IsExtendedIntoWindowDecorations, OffScreenMargin);
+
+    private void ConfigureTitleBarInteraction()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        // Avalonia's X11 CSD intercepts ButtonPress on ElementRole=TitleBar immediately for
+        // _NET_WM_MOVERESIZE and never delivers double-clicks. Handle drag + double-click here.
+        WindowDecorationProperties.SetElementRole(HeaderBar, WindowDecorationsElementRole.User);
+        HeaderBar.PointerPressed += OnHeaderBarPointerPressed;
+        PointerMoved += OnWindowPointerMoved;
+        PointerReleased += OnWindowPointerReleased;
+    }
+
+    private void OnHeaderBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!IsExtendedIntoWindowDecorations
+            || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            || IsInteractiveHeaderSource(e.Source as Visual))
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            ClearPendingHeaderDrag();
+            ToggleMaximizeState();
+            e.Handled = true;
+            return;
+        }
+
+        _headerDragStart = e.GetPosition(this);
+        _pendingHeaderDrag = e;
+    }
+
+    private void OnWindowPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_headerDragStart is not { } start || _pendingHeaderDrag is not { } press)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            ClearPendingHeaderDrag();
+            return;
+        }
+
+        var current = e.GetPosition(this);
+        if (Math.Abs(current.X - start.X) < TitleBarDragThreshold
+            && Math.Abs(current.Y - start.Y) < TitleBarDragThreshold)
+        {
+            return;
+        }
+
+        ClearPendingHeaderDrag();
+        BeginMoveDrag(press);
+    }
+
+    private void OnWindowPointerReleased(object? sender, PointerReleasedEventArgs e) =>
+        ClearPendingHeaderDrag();
+
+    private void ClearPendingHeaderDrag()
+    {
+        _headerDragStart = null;
+        _pendingHeaderDrag = null;
+    }
+
+    internal void ToggleMaximizeState()
+    {
+        if (!CanMaximize)
+        {
+            return;
+        }
+
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    internal bool IsInteractiveHeaderSource(Visual? source)
+    {
+        for (var current = source; current is not null && !ReferenceEquals(current, HeaderBar); current = current.GetVisualParent())
+        {
+            if (current is Button or ComboBox or NumericUpDown or TextBox)
+            {
+                return true;
+            }
+
+            if (current is Control control
+                && WindowDecorationProperties.GetElementRole(control) == WindowDecorationsElementRole.User)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void RestorePlacement()
     {
