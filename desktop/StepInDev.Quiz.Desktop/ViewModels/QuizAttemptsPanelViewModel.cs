@@ -28,11 +28,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     {
         _shell = shell;
         _selectedEditor = selectedEditor;
-        _answers = new AttemptAnswersWindowController(
-            () => _disposed,
-            () => _lifetime.Token,
-            LoadAttemptDetailAsync);
-        _answers.ActionsFactory = CreateAttemptActions;
+        _answers = CreateAnswersController();
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
             (quizId, cancellationToken) =>

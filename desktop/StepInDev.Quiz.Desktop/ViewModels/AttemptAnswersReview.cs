@@ -18,7 +18,8 @@ public sealed record AttemptAnswerReviewItem(
     int EarnedPoints = 0,
     int TotalPoints = 1,
     bool IsManualOverride = false,
-    OpenTextMode OpenTextMode = OpenTextMode.Text)
+    OpenTextMode OpenTextMode = OpenTextMode.Text,
+    string? ImageId = null)
 {
     public string NumberedPrompt =>
         string.Create(CultureInfo.CurrentCulture, $"{Number}. {Prompt}");
@@ -94,6 +95,10 @@ internal static class AttemptAnswersReview
                 var totalPoints = questionGrade?.TotalPoints is int stored && stored > 0
                     ? stored
                     : question.Points;
+                var imageId = detail.QuestionImageIds?.TryGetValue(question.Id, out var rawImageId) == true
+                    && !string.IsNullOrWhiteSpace(rawImageId)
+                    ? rawImageId
+                    : null;
                 built.Add(new AttemptAnswerReviewItem(
                     number,
                     prompt,
@@ -107,7 +112,8 @@ internal static class AttemptAnswersReview
                     earned,
                     totalPoints,
                     questionGrade?.IsManualOverride == true,
-                    question.OpenTextRule?.Mode ?? OpenTextMode.Text));
+                    question.OpenTextRule?.Mode ?? OpenTextMode.Text,
+                    imageId));
                 number++;
             }
 

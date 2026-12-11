@@ -126,9 +126,18 @@
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource AppPrimaryBrush}"
                                            VerticalAlignment="Top" />
-                                <controls:PromptPreviewControl Grid.Column="1"
-                                                               Classes="compact"
-                                                               Prompt="{Binding Prompt}" />
+                                <StackPanel Grid.Column="1"
+                                            Spacing="6">
+                                    <controls:PromptPreviewControl Classes="compact"
+                                                                   Prompt="{Binding Prompt}" />
+                                    <Image Classes="attempt-question-image"
+                                           Source="{Binding ImagePreview}"
+                                           MaxHeight="220"
+                                           Stretch="Uniform"
+                                           StretchDirection="DownOnly"
+                                           HorizontalAlignment="Left"
+                                           IsVisible="{Binding HasImagePreview}" />
+                                </StackPanel>
                             </Grid>
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right"

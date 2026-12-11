@@ -96,11 +96,23 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
             ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
 
+        var quiz = await _quizzes.GetById(attempt.QuizId, cancellationToken);
+        Dictionary<Guid, string>? questionImageIds = null;
+        if (quiz is not null)
+        {
+            foreach (var question in quiz.Questions.Where(q => !string.IsNullOrWhiteSpace(q.ImageId)))
+            {
+                questionImageIds ??= [];
+                questionImageIds[question.Id] = question.ImageId!;
+            }
+        }
+
         return new QuizAttemptDetail(
             attempt.Id,
             attempt.AnswersJson,
             attempt.GradeJson,
-            attempt.QuizSnapshotJson);
+            attempt.QuizSnapshotJson,
+            questionImageIds);
     }
 
     public async Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>

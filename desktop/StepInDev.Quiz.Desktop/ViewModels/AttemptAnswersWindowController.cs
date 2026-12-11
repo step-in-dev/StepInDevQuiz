@@ -34,6 +34,8 @@ internal sealed class AttemptAnswersWindowController
 
     internal Func<AttemptAnswerActions?>? ActionsFactory { get; set; }
 
+    internal Func<string, CancellationToken, Task<QuizImageData?>>? LoadImage { get; set; }
+
     internal Action<QuizAttemptAnswersViewModel> ShowAnswers { get; set; }
 
     internal Action ActivateAnswers { get; set; }
@@ -49,6 +51,7 @@ internal sealed class AttemptAnswersWindowController
 
         int generation;
         QuizAttemptAnswersViewModel viewModel;
+        QuizAttemptAnswersViewModel? previous;
         lock (_gate)
         {
             if (_isDisposed())
@@ -82,11 +85,15 @@ internal sealed class AttemptAnswersWindowController
                 row,
                 _loadDetail,
                 ActionsFactory?.Invoke(),
+                LoadImage,
                 loadCts.Token);
             viewModel.IsLoading = true;
+            previous = _openAnswers;
             _openAnswers = viewModel;
             ShowAnswers(viewModel);
         }
+
+        previous?.Dispose();
 
         try
         {
@@ -131,11 +138,13 @@ internal sealed class AttemptAnswersWindowController
     public void CloseOpen()
     {
         bool close;
+        QuizAttemptAnswersViewModel? previous;
         lock (_gate)
         {
             CancelLoad();
             ReleaseSnapshot();
             close = _openAnswers is not null || _window is not null;
+            previous = _openAnswers;
             _openAnswers = null;
         }
 
@@ -143,17 +152,23 @@ internal sealed class AttemptAnswersWindowController
         {
             CloseAnswers();
         }
+
+        previous?.Dispose();
     }
 
     internal void NotifyWindowClosed()
     {
+        QuizAttemptAnswersViewModel? previous;
         lock (_gate)
         {
             CancelLoad();
             ReleaseSnapshot();
             _window = null;
+            previous = _openAnswers;
             _openAnswers = null;
         }
+
+        previous?.Dispose();
     }
 
     private int CancelLoad()

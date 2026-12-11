@@ -4,6 +4,23 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public sealed partial class QuizAttemptsPanelViewModel
 {
+    private AttemptAnswersWindowController CreateAnswersController()
+    {
+        var controller = new AttemptAnswersWindowController(
+            () => _disposed,
+            () => _lifetime.Token,
+            LoadAttemptDetailAsync);
+        controller.ActionsFactory = CreateAttemptActions;
+        controller.LoadImage = LoadAttemptImageAsync;
+        return controller;
+    }
+
+    private Task<QuizImageData?> LoadAttemptImageAsync(
+        string imageId,
+        CancellationToken cancellationToken) =>
+        _shell.Services.For<IQuizImageService>().UseAsync(service =>
+            service.GetById(imageId, cancellationToken));
+
     private AttemptAnswerActions? CreateAttemptActions()
     {
         if (_quizId is not Guid quizId)

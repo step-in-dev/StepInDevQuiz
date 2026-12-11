@@ -1,0 +1,217 @@
+using System.Text.Json;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.Tests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Attempts;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class QuizAttemptAnswersImagePreviewTests
+{
+    private static readonly byte[] DummyBytes = [1, 2, 3, 4];
+    private static readonly string?[] DeduplicationInputs = ["img-1", "img-1", null, "  ", "img-boom", "img-1"];
+    private static readonly string[] ExpectedTwoIds = ["img-1", "img-2"];
+    private static readonly string[] ExpectedDedupCalls = ["img-1", "img-boom"];
+
+    [Test]
+    public void TryParse_MapsQuestionImageIds_IgnoringWhitespaceAndDeletedQuestions()
+    {
+        var q1 = Guid.NewGuid();
+        var q2 = Guid.NewGuid();
+        var q3 = Guid.NewGuid();
+        var deletedQuestion = Guid.NewGuid();
+
+        var detail = CreateDetail(
+            [q1, q2, q3],
+            new Dictionary<Guid, string>
+            {
+                [q1] = "img-1",
+                [q2] = "   ",
+                [deletedQuestion] = "img-deleted"
+            });
+
+        var parsed = AttemptAnswersReview.TryParse(detail, out var items, out _, out _);
+
+        Assert.That(parsed, Is.True);
+        Assert.That(items, Has.Count.EqualTo(3));
+        Assert.That(items[0].ImageId, Is.EqualTo("img-1"));
+        Assert.That(items[1].ImageId, Is.Null);
+        Assert.That(items[2].ImageId, Is.Null);
+    }
+
+    [Test]
+    public async Task Cache_PrepareAsync_DeduplicatesRepeatedIdsAndSwallowsLoaderErrors()
+    {
+        var calls = new List<string>();
+        using var cache = new AttemptImagePreviewCache(
+            (id, _) =>
+            {
+                calls.Add(id);
+                if (id == "img-boom")
+                {
+                    throw new InvalidOperationException("boom");
+                }
+
+                return Task.FromResult<QuizImageData?>(null);
+            },
+            _ => null);
+
+        var prepared = await cache.PrepareAsync(
+            DeduplicationInputs,
+            CancellationToken.None);
+
+        Assert.That(calls, Is.EquivalentTo(ExpectedDedupCalls));
+        Assert.That(prepared.Active, Is.Empty);
+    }
+
+    [Test]
+    public async Task Cache_PrepareAsync_PropagatesCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        using var cache = new AttemptImagePreviewCache(
+            async (_, token) =>
+            {
+                await cts.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                return null;
+            },
+            _ => null);
+
+        Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await cache.PrepareAsync(["img-1"], cts.Token));
+    }
+
+    [Test]
+    public async Task ViewModel_LoadSnapshotAsync_InvokesLoaderAndPreservesTextOnErrorsOrMissingLoader()
+    {
+        var q1 = Guid.NewGuid();
+        var q2 = Guid.NewGuid();
+        var detail = CreateDetail(
+            [q1, q2],
+            new Dictionary<Guid, string>
+            {
+                [q1] = "img-1",
+                [q2] = "img-2"
+            });
+
+        var requestedIds = new List<string>();
+        using var vmWithErrors = new QuizAttemptAnswersViewModel(
+            CreateSummary(detail.Id),
+            (_, _) => Task.FromResult(detail),
+            loadImage: (id, _) =>
+            {
+                requestedIds.Add(id);
+                return id == "img-1"
+                    ? Task.FromException<QuizImageData?>(new IOException("disk error"))
+                    : Task.FromResult<QuizImageData?>(null);
+            });
+
+        await vmWithErrors.LoadSnapshotAsync();
+
+        Assert.That(vmWithErrors.HasError, Is.False);
+        Assert.That(vmWithErrors.Items, Has.Count.EqualTo(2));
+        Assert.That(vmWithErrors.Items[0].AnswerText, Is.EqualTo("Ответ 1"));
+        Assert.That(vmWithErrors.Items[0].ImageId, Is.EqualTo("img-1"));
+        Assert.That(vmWithErrors.Items[1].AnswerText, Is.EqualTo("Ответ 2"));
+        Assert.That(requestedIds, Is.EquivalentTo(ExpectedTwoIds));
+
+        using var vmWithoutLoader = new QuizAttemptAnswersViewModel(
+            CreateSummary(detail.Id),
+            (_, _) => Task.FromResult(detail));
+
+        await vmWithoutLoader.LoadSnapshotAsync();
+
+        Assert.That(vmWithoutLoader.HasError, Is.False);
+        Assert.That(vmWithoutLoader.Items, Has.Count.EqualTo(2));
+        Assert.That(vmWithoutLoader.Items[0].HasImagePreview, Is.False);
+    }
+
+    [Test]
+    public async Task ViewModel_LoadSnapshotAsync_CancellationDuringImageLoadDoesNotSetError()
+    {
+        var q1 = Guid.NewGuid();
+        var detail = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-1" });
+        using var cts = new CancellationTokenSource();
+
+        using var vm = new QuizAttemptAnswersViewModel(
+            CreateSummary(detail.Id),
+            (_, _) => Task.FromResult(detail),
+            cancellationToken: cts.Token,
+            loadImage: async (_, token) =>
+            {
+                await cts.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                return new QuizImageData("img-1", "image/png", 1, 1, DummyBytes);
+            });
+
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.HasError, Is.False);
+        Assert.That(vm.Items, Is.Empty);
+    }
+
+    [Test]
+    public async Task Panel_OpenAnswersCommand_WiresImageServiceToAnswersViewModel()
+    {
+        await using var host = new AttemptsPanelTestHost();
+        AttemptsPanelTestHost.SilenceAnswersWindow(host.Panel);
+
+        var quiz = QuizContentFixtures.SingleChoiceQuiz();
+        host.Attach(quiz);
+
+        var q1 = quiz.Questions[0].Id;
+        var summary = AttemptsPanelTestHost.Summary("Alice", QuizAttemptStatus.Submitted, 1, 1, QuizContentFixtures.CreatedAt.AddMinutes(1));
+        var detail = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-panel" }, summary.Id);
+        host.Attempts.SeedDetail(summary.Id, detail);
+        host.Images.Seed(new QuizImageData("img-panel", "image/png", 10, 10, DummyBytes));
+
+        await host.Panel.OpenAnswersCommand.ExecuteAsync(new QuizAttemptRowViewModel(summary));
+
+        Assert.That(host.Panel.OpenAnswersViewModel, Is.Not.Null);
+        Assert.That(host.Panel.OpenAnswersViewModel!.Items, Has.Count.EqualTo(1));
+        Assert.That(host.Panel.OpenAnswersViewModel.Items[0].ImageId, Is.EqualTo("img-panel"));
+        Assert.That(host.Panel.OpenAnswersViewModel.HasError, Is.False);
+    }
+
+    private static QuizAttemptSummary CreateSummary(Guid id) =>
+        new(
+            id,
+            "Иван Иванов",
+            QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            QuizContentFixtures.CreatedAt.AddMinutes(2),
+            1,
+            1);
+
+    private static QuizAttemptDetail CreateDetail(
+        IReadOnlyList<Guid> questionIds,
+        IReadOnlyDictionary<Guid, string>? questionImageIds,
+        Guid? attemptId = null)
+    {
+        var questions = questionIds
+            .Select((id, index) => new QuizSnapshotQuestion(
+                id,
+                $"Вопрос {index + 1}",
+                QuestionType.OpenText,
+                $"Ответ {index + 1}",
+                []))
+            .ToArray();
+        var snapshot = new QuizSnapshot(Guid.NewGuid(), "Тест", "AAAA2B", questions);
+        var submission = new QuizSubmission(
+            questionIds.Select((id, index) => new SubmittedAnswer(id, null, $"Ответ {index + 1}")).ToArray());
+        var grade = new QuizGrade(
+            questionIds.Count,
+            questionIds.Count,
+            questionIds.Select(id => new QuestionGrade(id, true)).ToArray());
+
+        return new QuizAttemptDetail(
+            attemptId ?? Guid.NewGuid(),
+            JsonSerializer.Serialize(submission, QuizSnapshotJsonContext.Default.QuizSubmission),
+            JsonSerializer.Serialize(grade, QuizSnapshotJsonContext.Default.QuizGrade),
+            JsonSerializer.Serialize(snapshot, QuizSnapshotJsonContext.Default.QuizSnapshot),
+            questionImageIds);
+    }
+}

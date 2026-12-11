@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -33,11 +34,13 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
     public AttemptAnswerItemViewModel(
         AttemptAnswerReviewItem item,
         bool attemptSubmitted,
-        AttemptAnswerCommands? commands = null)
+        AttemptAnswerCommands? commands = null,
+        Bitmap? imagePreview = null)
     {
         _item = item;
         _attemptSubmitted = attemptSubmitted;
         _commands = commands;
+        ImagePreview = imagePreview;
         PointOptions = Enumerable.Range(0, Math.Max(item.TotalPoints, 0) + 1).ToList();
         SelectedPoints = item.EarnedPoints;
     }
@@ -47,6 +50,16 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
     public string NumberText => string.Create(CultureInfo.CurrentCulture, $"{Number}.");
 
     public string Prompt => _item.Prompt;
+
+    public string? ImageId => _item.ImageId;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImagePreview))]
+    public partial Bitmap? ImagePreview { get; private set; }
+
+    public bool HasImagePreview => ImagePreview is not null;
+
+    internal void ClearImagePreview() => ImagePreview = null;
 
     public string NumberedPrompt => _item.NumberedPrompt;
 

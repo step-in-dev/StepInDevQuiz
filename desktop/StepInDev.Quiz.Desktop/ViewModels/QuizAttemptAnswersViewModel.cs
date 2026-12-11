@@ -7,20 +7,23 @@ using StepInDev.Quiz.Domain.Attempts;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
+public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDisposable
 {
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
+    private readonly AttemptImagePreviewCache _images;
     private readonly CancellationToken _cancellationToken;
     private readonly object _revisionGate = new();
     private readonly Dictionary<Guid, int> _promoteCounts = [];
     private readonly AttemptAnswerActions? _actions;
     private QuizAttemptSummary? _pendingSummary;
     private bool _frozen;
+    private bool _disposed;
 
     public QuizAttemptAnswersViewModel(
         QuizAttemptRowViewModel row,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
         AttemptAnswerActions? actions = null,
+        Func<string, CancellationToken, Task<QuizImageData?>>? loadImage = null,
         CancellationToken cancellationToken = default)
         : this(
             new QuizAttemptSummary(
@@ -38,6 +41,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
                 row.QuestionCount),
             loadDetail,
             actions,
+            loadImage,
             cancellationToken)
     {
     }
@@ -46,6 +50,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         QuizAttemptSummary summary,
         Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
         AttemptAnswerActions? actions = null,
+        Func<string, CancellationToken, Task<QuizImageData?>>? loadImage = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -54,6 +59,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
         AttemptId = summary.Id;
         FullName = summary.FullName;
         _loadDetail = loadDetail;
+        _images = new AttemptImagePreviewCache(loadImage);
         _cancellationToken = cancellationToken;
         _actions = actions;
         Items = [];
@@ -161,8 +167,18 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
                 return;
             }
 
+            var preparedImages = await _images.PrepareAsync(
+                items.Select(item => item.ImageId),
+                _cancellationToken);
+            if (_disposed)
+            {
+                preparedImages.DisposeNewlyCreated();
+                return;
+            }
+
             var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
-            Items = WrapItems(items, submitted);
+            Items = WrapItems(items, submitted, preparedImages);
+            _images.Commit(preparedImages);
             lock (_revisionGate)
             {
                 ApplyGrade(correct, total);
@@ -410,14 +426,35 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase
             message => ActionMessage = message);
     }
 
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        foreach (var item in Items)
+        {
+            item.ClearImagePreview();
+        }
+
+        _images.Dispose();
+    }
+
     private List<AttemptAnswerItemViewModel> WrapItems(
         IReadOnlyList<AttemptAnswerReviewItem> items,
-        bool submitted)
+        bool submitted,
+        PreparedAttemptImages preparedImages)
     {
         var wrapped = new List<AttemptAnswerItemViewModel>(items.Count);
         foreach (var item in items)
         {
-            var viewModel = new AttemptAnswerItemViewModel(item, submitted, BuildCommands());
+            var viewModel = new AttemptAnswerItemViewModel(
+                item,
+                submitted,
+                BuildCommands(),
+                preparedImages.TryGet(item.ImageId));
             if (_promoteCounts.TryGetValue(item.QuestionId, out var count))
             {
                 viewModel.ApplyPromoteState(count);

@@ -29,4 +29,5 @@ public sealed record QuizAttemptDetail(
     Guid Id,
     string? AnswersJson,
     string? GradeJson,
-    string? QuizSnapshotJson);
+    string? QuizSnapshotJson,
+    IReadOnlyDictionary<Guid, string>? QuestionImageIds = null);
