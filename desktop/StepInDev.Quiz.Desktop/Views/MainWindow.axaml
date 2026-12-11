@@ -232,44 +232,53 @@
                         </StackPanel>
                     </Border>
 
-                    <Border DockPanel.Dock="Bottom"
-                            Background="{StaticResource AppCardBrush}"
-                            BorderBrush="{StaticResource AppBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="4">
-                        <Button x:Name="SettingsButton"
-                                Classes="section-tab"
-                                ToolTip.Tip="Настройки">
-                            <Button.Flyout>
-                                <MenuFlyout Placement="RightEdgeAlignedBottom">
-                                    <MenuItem Header="Запускать веб-сервер при старте приложения"
-                                              ToggleType="CheckBox"
-                                              IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
-                                              Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
-                                    <MenuItem Header="Настройки для новых тестов…"
-                                              Command="{Binding ShowNewQuizSettingsCommand}" />
-                                    <MenuItem Header="Шкалы отметок…"
-                                              Command="{Binding ShowMarkScaleSettingsCommand}" />
-                                    <MenuItem Header="Настроить брандмауэр Windows…"
-                                              Command="{Binding ConfigureFirewallCommand}"
-                                              IsVisible="{Binding IsWindowsFirewallAvailable}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                            <StackPanel Spacing="4"
-                                        HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource SettingsIcon}"
-                                          Width="20"
-                                          Height="20"
-                                          HorizontalAlignment="Center" />
-                                <TextBlock Text="Настройки"
-                                           HorizontalAlignment="Center"
-                                           TextWrapping="NoWrap"
-                                           TextAlignment="Center"
-                                           FontSize="12" />
-                            </StackPanel>
-                        </Button>
-                    </Border>
+                    <StackPanel DockPanel.Dock="Bottom"
+                                Spacing="6">
+                        <Border Background="{StaticResource AppCardBrush}"
+                                BorderBrush="{StaticResource AppBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="4">
+                            <Button x:Name="SettingsButton"
+                                    Classes="section-tab"
+                                    ToolTip.Tip="Настройки">
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="RightEdgeAlignedBottom">
+                                        <MenuItem Header="Запускать веб-сервер при старте приложения"
+                                                  ToggleType="CheckBox"
+                                                  IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
+                                                  Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
+                                        <MenuItem Header="Настройки для новых тестов…"
+                                                  Command="{Binding ShowNewQuizSettingsCommand}" />
+                                        <MenuItem Header="Шкалы отметок…"
+                                                  Command="{Binding ShowMarkScaleSettingsCommand}" />
+                                        <MenuItem Header="Настроить брандмауэр Windows…"
+                                                  Command="{Binding ConfigureFirewallCommand}"
+                                                  IsVisible="{Binding IsWindowsFirewallAvailable}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <StackPanel Spacing="4"
+                                            HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource SettingsIcon}"
+                                              Width="20"
+                                              Height="20"
+                                              HorizontalAlignment="Center" />
+                                    <TextBlock Text="Настройки"
+                                               HorizontalAlignment="Center"
+                                               TextWrapping="NoWrap"
+                                               TextAlignment="Center"
+                                               FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </Border>
+                        <TextBlock x:Name="AppVersionText"
+                                   Text="{Binding AppVersionText}"
+                                   FontSize="11"
+                                   Foreground="{StaticResource AppIconDisabledForegroundBrush}"
+                                   HorizontalAlignment="Center"
+                                   TextAlignment="Center"
+                                   TextWrapping="NoWrap" />
+                    </StackPanel>
                 </DockPanel>
                 <ContentControl Content="{Binding CurrentPage}" />
             </DockPanel>

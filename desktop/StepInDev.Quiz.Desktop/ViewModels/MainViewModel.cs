@@ -156,8 +156,8 @@ public partial class MainViewModel : ViewModelBase
 
     public bool IsWindowsFirewallAvailable { get; } = OperatingSystem.IsWindows();
 
-    private static readonly string AppVersion =
-        typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    private static readonly string AppVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    public string AppVersionText { get; } = $"v{AppVersion}";
 
     public string WindowTitle => IsServerRunning
         ? $"StepInDev Quiz {AppVersion} — Веб-сервер запущен"

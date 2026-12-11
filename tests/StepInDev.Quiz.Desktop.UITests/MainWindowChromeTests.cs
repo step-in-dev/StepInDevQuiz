@@ -11,6 +11,7 @@ using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.UITests;
@@ -197,6 +198,35 @@ public sealed class MainWindowChromeTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(portLabel.IsVisible, Is.True);
         Assert.That(portBox.IsVisible, Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task AppVersionText_IsVisibleBelowSettingsCardAndFitsAtMinWindowSize()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, UiPreferences.MinWindowWidth, UiPreferences.MinWindowHeight);
+
+        var settingsButton = FindByName<Button>(window, "SettingsButton");
+        var versionText = FindByName<TextBlock>(window, "AppVersionText");
+
+        Assert.That(versionText.IsVisible, Is.True);
+        Assert.That(versionText.Text, Is.EqualTo(host.Shell.AppVersionText));
+        Assert.That(versionText.Bounds.Height, Is.GreaterThan(0));
+
+        var settingsBottom = settingsButton.TranslatePoint(new Point(0, settingsButton.Bounds.Height), window)!.Value.Y;
+        var versionTop = versionText.TranslatePoint(default, window)!.Value.Y;
+        var versionBottom = versionText.TranslatePoint(new Point(0, versionText.Bounds.Height), window)!.Value.Y;
+
+        Assert.That(versionTop, Is.GreaterThan(settingsBottom));
+        Assert.That(versionBottom, Is.LessThanOrEqualTo(window.ClientSize.Height + 0.01));
+        AssertFitsInWindow(window, versionText);
+
+        await host.Shell.ShowCrosswordsSectionCommand.ExecuteAsync(null);
+        host.Shell.IsServerRunning = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.SelectedSection, Is.EqualTo(WorkspaceSection.Crosswords));
+        Assert.That(versionText.IsVisible, Is.True);
     }
 
     private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height) =>
