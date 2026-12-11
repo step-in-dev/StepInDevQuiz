@@ -175,13 +175,44 @@ public sealed class MainWindowChromeTests
         Assert.That(stoppedPillLeft - portRight, Is.InRange(4, 16));
     }
 
+    [AvaloniaTest]
+    public void PortInput_IsHiddenWhenServerRunning_AndVisibleWhenStopped()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, 1100, 720);
+
+        var portLabel = FindByName<TextBlock>(window, "PortLabel");
+        var portBox = FindByName<NumericUpDown>(window, "PortNumericUpDown");
+
+        Assert.That(portLabel.IsVisible, Is.True);
+        Assert.That(portBox.IsVisible, Is.True);
+
+        host.Shell.IsServerRunning = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(portLabel.IsVisible, Is.False);
+        Assert.That(portBox.IsVisible, Is.False);
+
+        host.Shell.IsServerRunning = false;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(portLabel.IsVisible, Is.True);
+        Assert.That(portBox.IsVisible, Is.True);
+    }
+
     private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)
     {
-        var window = new MainWindow
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"stepindev-chrome-{Guid.NewGuid():N}.json");
+        var window = new MainWindow(settingsPath)
         {
             Width = width,
             Height = height,
             DataContext = host.Shell,
+        };
+        window.Closed += (_, _) =>
+        {
+            if (File.Exists(settingsPath))
+            {
+                File.Delete(settingsPath);
+            }
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();

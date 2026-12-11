@@ -89,15 +89,19 @@
                                 Classes="success"
                                 Command="{Binding StopServerCommand}"
                                 IsVisible="{Binding IsServerRunning}" />
-                        <TextBlock Text="Порт"
-                                   VerticalAlignment="Center" />
-                        <NumericUpDown Value="{Binding Port}"
+                        <TextBlock x:Name="PortLabel"
+                                   Text="Порт"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !IsServerRunning}" />
+                        <NumericUpDown x:Name="PortNumericUpDown"
+                                       Value="{Binding Port}"
                                        controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultPort}"
                                        Minimum="1"
                                        Maximum="65535"
                                        Increment="1"
                                        ParsingNumberStyle="Integer"
                                        IsEnabled="{Binding IsPortEnabled}"
+                                       IsVisible="{Binding !IsServerRunning}"
                                        Width="128" />
                     </StackPanel>
 
