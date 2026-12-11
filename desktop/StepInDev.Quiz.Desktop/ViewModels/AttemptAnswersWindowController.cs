@@ -38,11 +38,20 @@ internal sealed class AttemptAnswersWindowController
 
     internal Func<string, CancellationToken, Task<QuizImageData?>>? LoadImage
     {
-        get => _loadImage;
+        get
+        {
+            lock (_gate)
+            {
+                return _loadImage;
+            }
+        }
         set
         {
-            _loadImage = value;
-            _imageStore = new AttemptImagePreviewStore(value);
+            lock (_gate)
+            {
+                _loadImage = value;
+                _imageStore = new AttemptImagePreviewStore(value);
+            }
         }
     }
 
@@ -181,7 +190,16 @@ internal sealed class AttemptAnswersWindowController
         previous?.Dispose();
     }
 
-    public void ClearImageCache() => _imageStore.Clear();
+    public void ClearImageCache()
+    {
+        AttemptImagePreviewStore store;
+        lock (_gate)
+        {
+            store = _imageStore;
+        }
+
+        store.Clear();
+    }
 
     private int CancelLoad()
     {

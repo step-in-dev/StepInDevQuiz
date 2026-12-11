@@ -113,7 +113,7 @@ public sealed class AttemptImagePreviewStoreTests
 
         var task1 = store.LoadAllAsync(["img-1"], CancellationToken.None);
         var task2 = store.LoadAllAsync(["img-1"], CancellationToken.None);
-        bothStarted.Wait();
+        Assert.That(bothStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
         releaseLoader.SetResult();
 
         var results = await Task.WhenAll(task1, task2);
@@ -123,6 +123,73 @@ public sealed class AttemptImagePreviewStoreTests
         Assert.That(b2, Is.SameAs(b1));
         Assert.That(b1.PixelSize.Width, Is.EqualTo(80));
         Assert.That(b1.PixelSize.Height, Is.EqualTo(60));
+    }
+
+    [AvaloniaTest]
+    public async Task LoadAllAsync_DoesNotCacheNullErrorOrCorruptDecode_RecoversWithRealBitmap()
+    {
+        var png = AttemptAnswersWindowHelpers.CreatePngBytes(40, 30, new SKColor(70, 150, 90));
+        var calls = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
+        var store = new AttemptImagePreviewStore((id, _) =>
+        {
+            var attempt = calls.AddOrUpdate(id, 1, (_, count) => count + 1);
+            if (attempt == 1)
+            {
+                return id switch
+                {
+                    "img-null" => Task.FromResult<QuizImageData?>(null),
+                    "img-boom" => Task.FromException<QuizImageData?>(new IOException("transient")),
+                    _ => Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 40, 30, [1, 2, 3, 4])),
+                };
+            }
+
+            return Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 40, 30, png));
+        });
+
+        var first = await store.LoadAllAsync(["img-null", "img-boom", "img-corrupt"], CancellationToken.None);
+        var second = await store.LoadAllAsync(["img-null", "img-boom", "img-corrupt"], CancellationToken.None);
+
+        Assert.That(first, Is.Empty);
+        Assert.That(second, Has.Count.EqualTo(3));
+        Assert.That(second["img-null"].PixelSize.Width, Is.EqualTo(40));
+        Assert.That(second["img-boom"].PixelSize.Width, Is.EqualTo(40));
+        Assert.That(second["img-corrupt"].PixelSize.Width, Is.EqualTo(40));
+        Assert.That(calls["img-null"], Is.EqualTo(2));
+        Assert.That(calls["img-boom"], Is.EqualTo(2));
+        Assert.That(calls["img-corrupt"], Is.EqualTo(2));
+    }
+
+    [AvaloniaTest]
+    public async Task LoadAllAsync_ClearDuringInFlightLoad_DoesNotRepopulateClearedStore()
+    {
+        var png = AttemptAnswersWindowHelpers.CreatePngBytes(50, 40, new SKColor(120, 80, 190));
+        var fetchCount = 0;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new AttemptImagePreviewStore(async (id, _) =>
+        {
+            var call = Interlocked.Increment(ref fetchCount);
+            if (call == 1)
+            {
+                started.SetResult();
+                await releaseFirst.Task;
+            }
+
+            return new QuizImageData(id, "image/png", 50, 40, png);
+        });
+
+        var inFlight = store.LoadAllAsync(["img-1"], CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        store.Clear();
+        releaseFirst.SetResult();
+
+        var firstResult = await inFlight;
+        var secondResult = await store.LoadAllAsync(["img-1"], CancellationToken.None);
+
+        Assert.That(firstResult["img-1"].PixelSize.Width, Is.EqualTo(50));
+        Assert.That(fetchCount, Is.EqualTo(2));
+        Assert.That(secondResult["img-1"], Is.Not.SameAs(firstResult["img-1"]));
     }
 
     [AvaloniaTest]

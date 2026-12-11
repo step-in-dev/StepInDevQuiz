@@ -19,6 +19,7 @@ internal sealed class AttemptImagePreviewStore
     private readonly Dictionary<string, LinkedListNode<(string Id, Bitmap Bitmap)>> _entries =
         new(StringComparer.Ordinal);
     private readonly LinkedList<(string Id, Bitmap Bitmap)> _lru = new();
+    private int _generation;
 
     public AttemptImagePreviewStore(
         Func<string, CancellationToken, Task<QuizImageData?>>? loadImage,
@@ -50,7 +51,7 @@ internal sealed class AttemptImagePreviewStore
         foreach (var id in distinctIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (TryGetCached(id, out var cached))
+            if (TryGetCached(id, out var cached, out var generation))
             {
                 result[id] = cached;
                 continue;
@@ -59,7 +60,7 @@ internal sealed class AttemptImagePreviewStore
             var loaded = await TryLoadAndDecodeAsync(id, cancellationToken);
             if (loaded is not null)
             {
-                result[id] = StoreOrGetExisting(id, loaded);
+                result[id] = StoreOrGetExisting(id, loaded, generation);
             }
         }
 
@@ -70,15 +71,17 @@ internal sealed class AttemptImagePreviewStore
     {
         lock (_gate)
         {
+            _generation++;
             _entries.Clear();
             _lru.Clear();
         }
     }
 
-    private bool TryGetCached(string id, out Bitmap bitmap)
+    private bool TryGetCached(string id, out Bitmap bitmap, out int generation)
     {
         lock (_gate)
         {
+            generation = _generation;
             if (_entries.TryGetValue(id, out var node))
             {
                 _lru.Remove(node);
@@ -92,10 +95,15 @@ internal sealed class AttemptImagePreviewStore
         return false;
     }
 
-    private Bitmap StoreOrGetExisting(string id, Bitmap decoded)
+    private Bitmap StoreOrGetExisting(string id, Bitmap decoded, int expectedGeneration)
     {
         lock (_gate)
         {
+            if (_generation != expectedGeneration)
+            {
+                return decoded;
+            }
+
             if (_entries.TryGetValue(id, out var existing))
             {
                 _lru.Remove(existing);
@@ -140,8 +148,12 @@ internal sealed class AttemptImagePreviewStore
         }
     }
 
-    private static HashSet<string> CollectDistinctIds(IEnumerable<string?> imageIds) =>
-        new(imageIds.OfType<string>().Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.Ordinal);
+    private static List<string> CollectDistinctIds(IEnumerable<string?> imageIds) =>
+        imageIds
+            .OfType<string>()
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
 
     private static Bitmap? DecodeBitmap(QuizImageData data)
     {
