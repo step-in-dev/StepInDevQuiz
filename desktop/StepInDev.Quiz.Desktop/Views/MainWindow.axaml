@@ -185,7 +185,6 @@
 
             <DockPanel>
                 <DockPanel DockPanel.Dock="Left"
-                           Width="120"
                            Margin="8,4,0,8"
                            LastChildFill="False">
                     <Border DockPanel.Dock="Top"
