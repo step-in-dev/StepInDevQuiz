@@ -11,7 +11,18 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class MainWindow : Window
 {
+    internal const double CaptionButtonsReserveWidth = 144;
+
+    private static readonly AvaloniaProperty[] ChromeLayoutProperties =
+    [
+        IsExtendedIntoWindowDecorationsProperty,
+        OffScreenMarginProperty,
+        WindowDecorationMarginProperty,
+        WindowStateProperty,
+    ];
+
     private readonly string? _settingsPath;
+    private readonly bool _isComponentInitialized;
     private PixelPoint _normalPosition;
     private Size _normalClientSize;
     private bool _hasNormalBounds;
@@ -29,6 +40,8 @@ public partial class MainWindow : Window
     {
         _settingsPath = settingsPath;
         InitializeComponent();
+        _isComponentInitialized = true;
+        UpdateChromeLayout();
         PositionChanged += OnPositionChanged;
         RestorePlacement();
     }
@@ -36,7 +49,17 @@ public partial class MainWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        UpdateChromeLayout();
         SeedNormalBounds();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (ChromeLayoutProperties.Contains(change.Property))
+        {
+            UpdateChromeLayout();
+        }
     }
 
     protected override void OnResized(WindowResizedEventArgs e)
@@ -118,6 +141,24 @@ public partial class MainWindow : Window
             }
         });
     }
+
+    internal void ApplyChromeLayout(bool isExtended, Thickness offScreenMargin)
+    {
+        if (!_isComponentInitialized)
+        {
+            return;
+        }
+
+        RootHost.Margin = isExtended ? offScreenMargin : default;
+        AppBrandBadge.IsVisible = isExtended;
+        CaptionButtonsSpacer.Width = isExtended ? CaptionButtonsReserveWidth : 0;
+        HeaderBar.Padding = isExtended
+            ? new Thickness(8, 2, 0, 2)
+            : new Thickness(8, 6, 8, 4);
+    }
+
+    private void UpdateChromeLayout() =>
+        ApplyChromeLayout(IsExtendedIntoWindowDecorations, OffScreenMargin);
 
     private void RestorePlacement()
     {

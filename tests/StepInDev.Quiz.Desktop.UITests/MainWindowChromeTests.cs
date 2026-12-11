@@ -1,0 +1,139 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.Views;
+
+namespace StepInDev.Quiz.Desktop.UITests;
+
+[TestFixture]
+public sealed class MainWindowChromeTests
+{
+    [AvaloniaTest]
+    public void SettingsFlyout_InSectionRail_ContainsExpectedItemsAndTogglesStartOnLaunch()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, 1100, 720);
+
+        Assert.That(window.GetVisualDescendants().OfType<Menu>(), Is.Empty);
+
+        var settingsButton = FindByName<Button>(window, "SettingsButton");
+        settingsButton.Flyout!.ShowAt(settingsButton);
+        Dispatcher.UIThread.RunJobs();
+
+        var toggleItem = FindMenuItem(window, "Запускать веб-сервер при старте приложения");
+        Assert.That(toggleItem.IsChecked, Is.True);
+        Assert.That(FindMenuItem(window, "Настройки для новых тестов…").IsVisible, Is.True);
+        Assert.That(FindMenuItem(window, "Шкалы отметок…").IsVisible, Is.True);
+        Assert.That(
+            FindMenuItem(window, "Настроить брандмауэр Windows…").IsVisible,
+            Is.EqualTo(host.Shell.IsWindowsFirewallAvailable));
+
+        ClickMenuItem(window, toggleItem);
+        Assert.That(host.Shell.StartWebServerOnLaunch, Is.False);
+
+        settingsButton.Flyout.ShowAt(settingsButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            FindMenuItem(window, "Запускать веб-сервер при старте приложения").IsChecked,
+            Is.False);
+    }
+
+    [AvaloniaTest]
+    public void ApplyChromeLayout_TogglesBrandSpacerAndOffScreenMargin()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, 1100, 720);
+
+        var rootHost = FindByName<Panel>(window, "RootHost");
+        var brandBadge = FindByName<Image>(window, "AppBrandBadge");
+        var captionSpacer = FindByName<Border>(window, "CaptionButtonsSpacer");
+
+        window.ApplyChromeLayout(isExtended: false, new Thickness(8));
+        Assert.That(brandBadge.IsVisible, Is.False);
+        Assert.That(captionSpacer.Width, Is.EqualTo(0));
+        Assert.That(rootHost.Margin, Is.EqualTo(default(Thickness)));
+
+        window.ApplyChromeLayout(isExtended: true, new Thickness(8));
+        Assert.That(brandBadge.IsVisible, Is.True);
+        Assert.That(captionSpacer.Width, Is.EqualTo(MainWindow.CaptionButtonsReserveWidth));
+        Assert.That(rootHost.Margin, Is.EqualTo(new Thickness(8)));
+    }
+
+    [AvaloniaTest]
+    public void HeaderBar_AtMinWindowWidthWithServerRunningAndExtendedChrome_FitsWithoutClipping()
+    {
+        using var host = new EditorTestHost();
+        host.Shell.Urls.Clear();
+        host.Shell.Urls.Add("http://192.168.1.42:38471");
+        host.Shell.SelectedUrl = "http://192.168.1.42:38471";
+        host.Shell.IsServerRunning = true;
+
+        var window = ShowMainWindow(host, UiPreferences.MinWindowWidth, 600);
+        window.ApplyChromeLayout(isExtended: true, default);
+        Dispatcher.UIThread.RunJobs();
+
+        var urlComboBox = FindByName<ComboBox>(window, "UrlComboBox");
+        var copyButton = FindByName<Button>(window, "CopyUrlButton");
+        var openButton = FindByName<Button>(window, "OpenUrlButton");
+        var dragRegion = FindByName<Border>(window, "DragRegion");
+        var captionSpacer = FindByName<Border>(window, "CaptionButtonsSpacer");
+
+        Assert.That(urlComboBox.Bounds.Width, Is.GreaterThanOrEqualTo(170));
+        AssertFitsInWindow(window, urlComboBox);
+        AssertFitsInWindow(window, copyButton);
+        AssertFitsInWindow(window, openButton);
+        AssertFitsInWindow(window, dragRegion);
+        AssertFitsInWindow(window, captionSpacer);
+    }
+
+    private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)
+    {
+        var window = new MainWindow
+        {
+            Width = width,
+            Height = height,
+            DataContext = host.Shell,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static T FindByName<T>(Window window, string name) where T : Control =>
+        window.FindControl<T>(name)
+        ?? throw new AssertionException($"Control «{name}» should exist in MainWindow.");
+
+    private static MenuItem FindMenuItem(Window window, string header) =>
+        window.GetVisualDescendants()
+            .OfType<MenuItem>()
+            .FirstOrDefault(item => item.Header?.ToString() == header)
+        ?? throw new AssertionException($"Menu item «{header}» should be in the open flyout.");
+
+    private static void ClickMenuItem(Window window, MenuItem item)
+    {
+        var center = new Point(Math.Max(item.Bounds.Width / 2, 8), Math.Max(item.Bounds.Height / 2, 8));
+        var clickInWindow = item.TranslatePoint(center, window)
+            ?? throw new AssertionException("Click point should map onto the window.");
+        window.MouseMove(clickInWindow);
+        window.MouseDown(clickInWindow, MouseButton.Left);
+        window.MouseUp(clickInWindow, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void AssertFitsInWindow(Window window, Control control)
+    {
+        Assert.That(control.Bounds.Width, Is.GreaterThan(0), () => $"{control.Name} should have positive width.");
+        var topRight = control.TranslatePoint(new Point(control.Bounds.Width, 0), window)
+            ?? throw new AssertionException($"{control.Name} should map onto the window.");
+        Assert.That(
+            topRight.X,
+            Is.LessThanOrEqualTo(window.ClientSize.Width + 0.01),
+            () => $"{control.Name} should fit inside the window width.");
+    }
+}

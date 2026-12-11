@@ -55,6 +55,43 @@ public sealed class WorkspaceScreenshots
     }
 
     [AvaloniaTest]
+    public void Shell_CompactHeaderAndSettingsMenu()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Компактный заголовок", prompt: "Проверка компоновки"));
+        host.Shell.Urls.Clear();
+        host.Shell.Urls.Add("http://192.168.1.42:38471");
+        host.Shell.SelectedUrl = "http://192.168.1.42:38471";
+        host.Shell.IsServerRunning = true;
+
+        var narrowWindow = new MainWindow
+        {
+            Width = UiPreferences.MinWindowWidth,
+            Height = 600,
+            DataContext = host.Shell
+        };
+        narrowWindow.Show();
+        narrowWindow.ApplyChromeLayout(isExtended: true, default);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(narrowWindow, "shell-compact-header-extended-900"));
+
+        var window = new MainWindow
+        {
+            Width = 1100,
+            Height = 720,
+            DataContext = host.Shell
+        };
+        window.Show();
+        window.ApplyChromeLayout(isExtended: true, default);
+        Dispatcher.UIThread.RunJobs();
+        var settingsButton = window.FindControl<Button>("SettingsButton")
+            ?? throw new AssertionException("SettingsButton should exist.");
+        settingsButton.Flyout!.ShowAt(settingsButton);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-settings-flyout"));
+    }
+
+    [AvaloniaTest]
     public void Workspace_ToolbarQuietIcons()
     {
         using var host = new EditorTestHost();

@@ -13,7 +13,16 @@
         Width="1100"
         Height="720"
         MinWidth="{x:Static quizzes:UiPreferences.MinWindowWidth}"
-        MinHeight="{x:Static quizzes:UiPreferences.MinWindowHeight}">
+        MinHeight="{x:Static quizzes:UiPreferences.MinWindowHeight}"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="44">
+
+    <Window.Styles>
+        <!-- Keep Window.Title for taskbar/OS chrome without drawing duplicate text over HeaderBar. -->
+        <Style Selector="WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel > TextBlock">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </Window.Styles>
 
     <Window.Background>
         <ImageBrush Source="/Assets/window-background.webp"
@@ -26,65 +35,98 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <Panel Background="Transparent">
+    <Panel x:Name="RootHost"
+           Background="Transparent">
         <DockPanel IsEnabled="{Binding !IsInitializing}">
-            <Menu DockPanel.Dock="Top">
-                <MenuItem Header="Настройки">
-                    <MenuItem Header="Запускать веб-сервер при старте приложения"
-                              ToggleType="CheckBox"
-                              IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
-                              Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
-                    <MenuItem Header="Настройки для новых тестов…"
-                              Command="{Binding ShowNewQuizSettingsCommand}" />
-                    <MenuItem Header="Шкалы отметок…"
-                              Command="{Binding ShowMarkScaleSettingsCommand}" />
-                    <MenuItem Header="Настроить брандмауэр Windows…"
-                              Command="{Binding ConfigureFirewallCommand}"
-                              IsVisible="{Binding IsWindowsFirewallAvailable}" />
-                </MenuItem>
-            </Menu>
+            <Border x:Name="HeaderBar"
+                    DockPanel.Dock="Top"
+                    Background="Transparent"
+                    MinHeight="44"
+                    Padding="8,6,8,4"
+                    WindowDecorationProperties.ElementRole="TitleBar">
+                <Grid x:Name="HeaderGrid"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="3*" MaxWidth="340" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="24" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <StackPanel DockPanel.Dock="Top"
-                        Orientation="Horizontal"
-                        Margin="8,8,8,4"
-                        Spacing="10">
-                <Button Content="Запустить веб-сервер"
-                        Classes="success"
-                        Command="{Binding StartServerCommand}"
-                        IsVisible="{Binding !IsServerRunning}" />
-                <Button Content="Остановить веб-сервер"
-                        Classes="success"
-                        Command="{Binding StopServerCommand}"
-                        IsVisible="{Binding IsServerRunning}" />
-                <TextBlock Text="Порт"
-                           VerticalAlignment="Center" />
-                <NumericUpDown Value="{Binding Port}"
-                               controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultPort}"
-                               Minimum="1"
-                               Maximum="65535"
-                               Increment="1"
-                               ParsingNumberStyle="Integer"
-                               IsEnabled="{Binding IsPortEnabled}"
-                               Width="140" />
-                <TextBlock Text="Адрес"
+                    <Image x:Name="AppBrandBadge"
+                           Grid.Column="0"
+                           Source="/Assets/app-icon.ico"
+                           Width="20"
+                           Height="20"
+                           Margin="0,0,8,0"
                            VerticalAlignment="Center"
-                           IsVisible="{Binding IsServerRunning}" />
-                <StackPanel Orientation="Horizontal"
-                            Spacing="8"
-                            IsVisible="{Binding IsServerRunning}">
-                    <ComboBox ItemsSource="{Binding Urls}"
+                           ToolTip.Tip="{Binding WindowTitle}"
+                           IsHitTestVisible="False"
+                           IsVisible="False" />
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="8"
+                                VerticalAlignment="Center"
+                                WindowDecorationProperties.ElementRole="User">
+                        <Button Content="Запустить веб-сервер"
+                                Classes="success"
+                                Command="{Binding StartServerCommand}"
+                                IsVisible="{Binding !IsServerRunning}" />
+                        <Button Content="Остановить веб-сервер"
+                                Classes="success"
+                                Command="{Binding StopServerCommand}"
+                                IsVisible="{Binding IsServerRunning}" />
+                        <TextBlock Text="Порт"
+                                   VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Port}"
+                                       controls:NumericUpDownAssist.EmptyValue="{x:Static controls:NumericUpDownAssist.DefaultPort}"
+                                       Minimum="1"
+                                       Maximum="65535"
+                                       Increment="1"
+                                       ParsingNumberStyle="Integer"
+                                       IsEnabled="{Binding IsPortEnabled}"
+                                       Width="128" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="2"
+                               Text="Адрес"
+                               Margin="10,0,8,0"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding IsServerRunning}" />
+
+                    <ComboBox x:Name="UrlComboBox"
+                              Grid.Column="3"
+                              ItemsSource="{Binding Urls}"
                               SelectedItem="{Binding SelectedUrl}"
-                              MinWidth="320" />
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="0">
-                        <Button Command="{Binding CopyUrlCommand}"
+                              MinWidth="170"
+                              MaxWidth="340"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding IsServerRunning}"
+                              WindowDecorationProperties.ElementRole="User" />
+
+                    <StackPanel x:Name="UrlActionsPanel"
+                                Grid.Column="4"
+                                Orientation="Horizontal"
+                                Spacing="0"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding IsServerRunning}"
+                                WindowDecorationProperties.ElementRole="User">
+                        <Button x:Name="CopyUrlButton"
+                                Command="{Binding CopyUrlCommand}"
                                 Classes="icon quiet"
                                 ToolTip.Tip="Копировать адрес">
                             <PathIcon Data="{StaticResource CopyIcon}"
                                       Width="16"
                                       Height="16" />
                         </Button>
-                        <Button Command="{Binding OpenUrlCommand}"
+                        <Button x:Name="OpenUrlButton"
+                                Command="{Binding OpenUrlCommand}"
                                 Classes="icon quiet"
                                 ToolTip.Tip="Открыть в браузере">
                             <PathIcon Data="{StaticResource OpenInBrowserIcon}"
@@ -92,74 +134,129 @@
                                       Height="16" />
                         </Button>
                     </StackPanel>
-                </StackPanel>
-                <Border Width="110"
-                        Height="32"
-                        Padding="6,0"
-                        VerticalAlignment="Center"
-                        Classes="save-status"
-                        Classes.hidden="{Binding IsSaveStatusHidden}"
-                        Classes.failed="{Binding IsSaveFailed}"
-                        ToolTip.Tip="{Binding SaveError}">
-                    <Border.Transitions>
-                        <Transitions>
-                            <DoubleTransition Property="Opacity"
-                                              Duration="0:0:0.25" />
-                        </Transitions>
-                    </Border.Transitions>
-                    <TextBlock Text="{Binding SaveStatusText}"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                </Border>
-            </StackPanel>
+
+                    <Border x:Name="DragRegion"
+                            Grid.Column="5"
+                            Background="Transparent"
+                            MinWidth="24">
+                        <Border x:Name="SaveStatusPill"
+                                MaxWidth="110"
+                                Height="32"
+                                Padding="6,0"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Classes="save-status"
+                                Classes.hidden="{Binding IsSaveStatusHidden}"
+                                Classes.failed="{Binding IsSaveFailed}"
+                                IsHitTestVisible="{Binding IsSaveFailed}"
+                                ToolTip.Tip="{Binding SaveError}">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <DoubleTransition Property="Opacity"
+                                                      Duration="0:0:0.25" />
+                                </Transitions>
+                            </Border.Transitions>
+                            <TextBlock Text="{Binding SaveStatusText}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </Border>
+
+                    <Border x:Name="CaptionButtonsSpacer"
+                            Grid.Column="6"
+                            Width="0"
+                            IsHitTestVisible="False" />
+                </Grid>
+            </Border>
 
             <DockPanel>
-                <Border DockPanel.Dock="Left"
-                        Width="120"
-                        Margin="8,4,0,8"
-                        VerticalAlignment="Top"
-                        Background="{StaticResource AppCardBrush}"
-                        BorderBrush="{StaticResource AppBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="4">
-                    <StackPanel Spacing="4">
-                        <Button Classes="section-tab"
-                                Classes.active="{Binding IsQuizzesSection}"
-                                Command="{Binding ShowQuizzesSectionCommand}"
-                                ToolTip.Tip="Тесты">
+                <DockPanel DockPanel.Dock="Left"
+                           Width="120"
+                           Margin="8,4,0,8"
+                           LastChildFill="False">
+                    <Border DockPanel.Dock="Top"
+                            Background="{StaticResource AppCardBrush}"
+                            BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="4">
+                        <StackPanel Spacing="4">
+                            <Button Classes="section-tab"
+                                    Classes.active="{Binding IsQuizzesSection}"
+                                    Command="{Binding ShowQuizzesSectionCommand}"
+                                    ToolTip.Tip="Тесты">
+                                <StackPanel Spacing="4"
+                                            HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource DocumentIcon}"
+                                              Width="20"
+                                              Height="20"
+                                              HorizontalAlignment="Center" />
+                                    <TextBlock Text="Тесты"
+                                               HorizontalAlignment="Center"
+                                               TextWrapping="NoWrap"
+                                               TextAlignment="Center"
+                                               FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="section-tab"
+                                    Classes.active="{Binding IsCrosswordsSection}"
+                                    Command="{Binding ShowCrosswordsSectionCommand}"
+                                    ToolTip.Tip="Кроссворды">
+                                <StackPanel Spacing="4"
+                                            HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource GridIcon}"
+                                              Width="20"
+                                              Height="20"
+                                              HorizontalAlignment="Center" />
+                                    <TextBlock Text="Кроссворды"
+                                               HorizontalAlignment="Center"
+                                               TextWrapping="NoWrap"
+                                               TextAlignment="Center"
+                                               FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Border DockPanel.Dock="Bottom"
+                            Background="{StaticResource AppCardBrush}"
+                            BorderBrush="{StaticResource AppBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="4">
+                        <Button x:Name="SettingsButton"
+                                Classes="section-tab"
+                                ToolTip.Tip="Настройки">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="RightEdgeAlignedBottom">
+                                    <MenuItem Header="Запускать веб-сервер при старте приложения"
+                                              ToggleType="CheckBox"
+                                              IsChecked="{Binding StartWebServerOnLaunch, Mode=OneWay}"
+                                              Command="{Binding ToggleStartWebServerOnLaunchCommand}" />
+                                    <MenuItem Header="Настройки для новых тестов…"
+                                              Command="{Binding ShowNewQuizSettingsCommand}" />
+                                    <MenuItem Header="Шкалы отметок…"
+                                              Command="{Binding ShowMarkScaleSettingsCommand}" />
+                                    <MenuItem Header="Настроить брандмауэр Windows…"
+                                              Command="{Binding ConfigureFirewallCommand}"
+                                              IsVisible="{Binding IsWindowsFirewallAvailable}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
                             <StackPanel Spacing="4"
                                         HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource DocumentIcon}"
+                                <PathIcon Data="{StaticResource SettingsIcon}"
                                           Width="20"
                                           Height="20"
                                           HorizontalAlignment="Center" />
-                                <TextBlock Text="Тесты"
+                                <TextBlock Text="Настройки"
                                            HorizontalAlignment="Center"
                                            TextWrapping="NoWrap"
                                            TextAlignment="Center"
                                            FontSize="12" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="section-tab"
-                                Classes.active="{Binding IsCrosswordsSection}"
-                                Command="{Binding ShowCrosswordsSectionCommand}"
-                                ToolTip.Tip="Кроссворды">
-                            <StackPanel Spacing="4"
-                                        HorizontalAlignment="Center">
-                                <PathIcon Data="{StaticResource GridIcon}"
-                                          Width="20"
-                                          Height="20"
-                                          HorizontalAlignment="Center" />
-                                <TextBlock Text="Кроссворды"
-                                           HorizontalAlignment="Center"
-                                           TextWrapping="NoWrap"
-                                           TextAlignment="Center"
-                                           FontSize="12" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Border>
+                    </Border>
+                </DockPanel>
                 <ContentControl Content="{Binding CurrentPage}" />
             </DockPanel>
         </DockPanel>

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using StepInDev.Quiz.Desktop.Hosting;
 
 namespace StepInDev.Quiz.Desktop;
@@ -67,6 +67,12 @@ sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            .With(new X11PlatformOptions
+            {
+#pragma warning disable AVALONIA_X11_CSD // Opt-in to Avalonia 12 X11 client-side drawn decorations.
+                EnableDrawnDecorations = true,
+#pragma warning restore AVALONIA_X11_CSD
+            })
 #if AVALONIA_DEVTOOLS
             .WithDeveloperTools()
 #endif
