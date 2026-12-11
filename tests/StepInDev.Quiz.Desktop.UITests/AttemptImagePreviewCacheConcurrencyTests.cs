@@ -49,30 +49,38 @@ public sealed class AttemptImagePreviewCacheConcurrencyTests
             },
             () => false));
 
-        commit1Entered.Wait();
+        Task<bool>? commit2Task = null;
+        bool committed1;
+        bool committed2;
+        try
+        {
+            commit1Entered.Wait();
 
-        var commit2Task = Task.Run(() => cache.CommitItems(
-            prepared2,
-            () =>
-            {
-                commit2Built = true;
-                return [CreateItem("img-2", prepared2)];
-            },
-            () => currentItems,
-            items =>
-            {
-                commit2Assigned = true;
-                currentItems = items;
-            },
-            () => false));
+            commit2Task = Task.Run(() => cache.CommitItems(
+                prepared2,
+                () =>
+                {
+                    commit2Built = true;
+                    return [CreateItem("img-2", prepared2)];
+                },
+                () => currentItems,
+                items =>
+                {
+                    commit2Assigned = true;
+                    currentItems = items;
+                },
+                () => false));
 
-        // Commit 2 must wait on the commit gate rather than disposing B1 or overwriting Items.
-        Assert.That(commit2Task.Wait(30), Is.False);
-        Assert.That(b1!.PixelSize.Width, Is.EqualTo(40));
-
-        releaseCommit1.Set();
-        var committed1 = await commit1Task;
-        var committed2 = await commit2Task;
+            // Commit 2 must wait on the commit gate rather than disposing B1 or overwriting Items.
+            Assert.That(commit2Task.Wait(30), Is.False);
+            Assert.That(b1!.PixelSize.Width, Is.EqualTo(40));
+        }
+        finally
+        {
+            releaseCommit1.Set();
+            committed1 = await commit1Task;
+            committed2 = commit2Task is not null && await commit2Task;
+        }
 
         Assert.That(committed1, Is.True);
         Assert.That(committed2, Is.False);
@@ -112,11 +120,17 @@ public sealed class AttemptImagePreviewCacheConcurrencyTests
             },
             () => false));
 
-        assignEntered.Wait();
-        cache.Dispose();
-        releaseAssign.Set();
-
-        var committed = await commitTask;
+        bool committed;
+        try
+        {
+            assignEntered.Wait();
+            cache.Dispose();
+        }
+        finally
+        {
+            releaseAssign.Set();
+            committed = await commitTask;
+        }
 
         Assert.That(committed, Is.False);
         Assert.That(wrapped, Is.Not.Null);
