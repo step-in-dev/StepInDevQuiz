@@ -52,6 +52,15 @@ public sealed class WorkspaceScreenshots
         host.Shell.MarkSaveFailed(new InvalidOperationException("Не удалось сохранить тест."));
         Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Не сохранено"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-failed"));
+
+        host.Shell.Urls.Clear();
+        host.Shell.Urls.Add("http://192.168.1.42:38471");
+        host.Shell.SelectedUrl = "http://192.168.1.42:38471";
+        host.Shell.IsServerRunning = true;
+        host.Shell.BeginSaving();
+        window.ApplyChromeLayout(isExtended: true, default);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-save-status-running-saving"));
     }
 
     [AvaloniaTest]

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
@@ -17,6 +18,9 @@ public partial class MainWindow : Window
     internal const double CaptionButtonsReserveWidth = 144;
 
     private const double TitleBarDragThreshold = 4;
+    private const int UrlColumnIndex = 3;
+    private const double UrlColumnMinWidth = 170;
+    private const double UrlColumnMaxWidth = 340;
 
     private static readonly AvaloniaProperty[] ChromeLayoutProperties =
     [
@@ -37,6 +41,7 @@ public partial class MainWindow : Window
     private bool _closed;
     private Point? _headerDragStart;
     private PointerPressedEventArgs? _pendingHeaderDrag;
+    private MainViewModel? _subscribedShell;
 
     public MainWindow()
         : this(settingsPath: null)
@@ -50,6 +55,7 @@ public partial class MainWindow : Window
         _isComponentInitialized = true;
         ConfigureTitleBarInteraction();
         UpdateChromeLayout();
+        UpdateUrlColumnLayout();
         PositionChanged += OnPositionChanged;
         RestorePlacement();
     }
@@ -59,6 +65,23 @@ public partial class MainWindow : Window
         base.OnOpened(e);
         UpdateChromeLayout();
         SeedNormalBounds();
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_subscribedShell is not null)
+        {
+            _subscribedShell.PropertyChanged -= OnShellPropertyChanged;
+        }
+
+        _subscribedShell = DataContext as MainViewModel;
+        if (_subscribedShell is not null)
+        {
+            _subscribedShell.PropertyChanged += OnShellPropertyChanged;
+        }
+
+        UpdateUrlColumnLayout();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -126,6 +149,12 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        if (_subscribedShell is not null)
+        {
+            _subscribedShell.PropertyChanged -= OnShellPropertyChanged;
+            _subscribedShell = null;
+        }
+
         base.OnClosed(e);
     }
 
@@ -167,6 +196,36 @@ public partial class MainWindow : Window
 
     private void UpdateChromeLayout() =>
         ApplyChromeLayout(IsExtendedIntoWindowDecorations, OffScreenMargin);
+
+    private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or nameof(MainViewModel.IsServerRunning))
+        {
+            UpdateUrlColumnLayout();
+        }
+    }
+
+    private void UpdateUrlColumnLayout()
+    {
+        if (!_isComponentInitialized || HeaderGrid.ColumnDefinitions.Count <= UrlColumnIndex)
+        {
+            return;
+        }
+
+        var urlColumn = HeaderGrid.ColumnDefinitions[UrlColumnIndex];
+        if ((DataContext as MainViewModel)?.IsServerRunning == true)
+        {
+            urlColumn.Width = new GridLength(2, GridUnitType.Star);
+            urlColumn.MinWidth = UrlColumnMinWidth;
+            urlColumn.MaxWidth = UrlColumnMaxWidth;
+        }
+        else
+        {
+            urlColumn.Width = new GridLength(0);
+            urlColumn.MinWidth = 0;
+            urlColumn.MaxWidth = 0;
+        }
+    }
 
     private void ConfigureTitleBarInteraction()
     {

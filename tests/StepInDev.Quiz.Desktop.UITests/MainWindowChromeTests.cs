@@ -4,6 +4,7 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -137,6 +138,41 @@ public sealed class MainWindowChromeTests
         Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized));
         window.ToggleMaximizeState();
         Assert.That(window.WindowState, Is.EqualTo(WindowState.Normal));
+    }
+
+    [AvaloniaTest]
+    public void SaveStatusPill_IsLeftAlignedNextToOpenUrlButtonWhenServerRunning_AndNextToPortWhenStopped()
+    {
+        using var host = new EditorTestHost();
+        host.Shell.Urls.Clear();
+        host.Shell.Urls.Add("http://192.168.1.42:38471");
+        host.Shell.SelectedUrl = "http://192.168.1.42:38471";
+        host.Shell.IsServerRunning = true;
+        host.Shell.BeginSaving();
+
+        var window = ShowMainWindow(host, 1100, 720);
+        window.ApplyChromeLayout(isExtended: true, default);
+        Dispatcher.UIThread.RunJobs();
+
+        var openButton = FindByName<Button>(window, "OpenUrlButton");
+        var saveStatusPill = FindByName<Border>(window, "SaveStatusPill");
+        Assert.That(saveStatusPill.HorizontalAlignment, Is.EqualTo(HorizontalAlignment.Left));
+
+        var openRight = openButton.TranslatePoint(new Point(openButton.Bounds.Width, 0), window)!.Value.X;
+        var pillLeft = saveStatusPill.TranslatePoint(default, window)!.Value.X;
+        Assert.That(pillLeft - openRight, Is.InRange(4, 16));
+        Assert.That(saveStatusPill.Bounds.Width, Is.GreaterThanOrEqualTo(75));
+        AssertFitsInWindow(window, saveStatusPill);
+
+        host.Shell.IsServerRunning = false;
+        Dispatcher.UIThread.RunJobs();
+
+        var headerGrid = FindByName<Grid>(window, "HeaderGrid");
+        var portBox = headerGrid.GetVisualDescendants().OfType<NumericUpDown>().Single();
+        var portRight = portBox.TranslatePoint(new Point(portBox.Bounds.Width, 0), window)!.Value.X;
+        var stoppedPillLeft = saveStatusPill.TranslatePoint(default, window)!.Value.X;
+        Assert.That(headerGrid.ColumnDefinitions[3].ActualWidth, Is.EqualTo(0));
+        Assert.That(stoppedPillLeft - portRight, Is.InRange(4, 16));
     }
 
     private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)
