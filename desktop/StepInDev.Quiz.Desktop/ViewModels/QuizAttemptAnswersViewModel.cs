@@ -1,6 +1,5 @@
 using System.Globalization;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -12,14 +11,12 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
 {
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
     private readonly AttemptImagePreviewCache _images;
-    private readonly CancellationToken _cancellationToken;
+    private readonly LatestLoadTracker _loads;
     private readonly object _revisionGate = new();
-    private readonly object _itemsGate = new();
     private readonly Dictionary<Guid, int> _promoteCounts = [];
     private readonly AttemptAnswerActions? _actions;
     private QuizAttemptSummary? _pendingSummary;
     private bool _frozen;
-    private int _disposed;
 
     public QuizAttemptAnswersViewModel(
         QuizAttemptRowViewModel row,
@@ -62,7 +59,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         FullName = summary.FullName;
         _loadDetail = loadDetail;
         _images = new AttemptImagePreviewCache(loadImage);
-        _cancellationToken = cancellationToken;
+        _loads = new LatestLoadTracker(cancellationToken);
         _actions = actions;
         Items = [];
         ErrorText = string.Empty;
@@ -153,10 +150,15 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
 
     public bool IsDeleted { get; private set; }
 
-    internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+    internal bool IsDisposed => _loads.IsDisposed;
 
     public async Task LoadSnapshotAsync()
     {
+        if (!_loads.TryBegin(out var loadCts, out var sequence))
+        {
+            return;
+        }
+
         IsLoading = true;
         ErrorText = string.Empty;
         ActionMessage = string.Empty;
@@ -164,51 +166,32 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         var keepLoadingOnCancel = false;
         try
         {
-            var detail = await _loadDetail(AttemptId, _cancellationToken);
+            var detail = await _loadDetail(AttemptId, loadCts.Token);
             if (!AttemptAnswersReview.TryParse(detail, out var items, out var correct, out var total))
             {
-                ErrorText = "Не удалось загрузить ответы.";
+                if (_loads.IsCurrent(sequence, loadCts))
+                {
+                    ErrorText = "Не удалось загрузить ответы.";
+                }
+
                 return;
             }
 
             var preparedImages = await _images.PrepareAsync(
                 items.Select(item => item.ImageId),
-                _cancellationToken);
+                loadCts.Token);
             var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
             if (!_images.CommitItems(
-                _itemsGate,
                 preparedImages,
                 () => WrapItems(items, submitted, preparedImages),
                 () => Items,
                 wrapped => Items = wrapped,
-                () => Volatile.Read(ref _disposed) != 0))
+                () => !_loads.IsCurrent(sequence, loadCts)))
             {
                 return;
             }
-            lock (_revisionGate)
-            {
-                ApplyGrade(correct, total);
-                if (IsDeleted)
-                {
-                    return;
-                }
 
-                if (_pendingSummary != pendingAtStart)
-                {
-                    return;
-                }
-
-                if (pendingAtStart is not null)
-                {
-                    ApplyListRevision(pendingAtStart);
-                }
-
-                ClearStale();
-                if (Status == QuizAttemptStatus.Submitted)
-                {
-                    _frozen = true;
-                }
-            }
+            ApplyLoadedRevision(correct, total, pendingAtStart);
         }
         catch (OperationCanceledException)
         {
@@ -217,11 +200,14 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         }
         catch (Exception)
         {
-            ErrorText = "Не удалось загрузить ответы.";
+            if (_loads.IsCurrent(sequence, loadCts))
+            {
+                ErrorText = "Не удалось загрузить ответы.";
+            }
         }
         finally
         {
-            if (!keepLoadingOnCancel)
+            if (_loads.End(loadCts, keepLoadingOnCancel))
             {
                 IsLoading = false;
             }
@@ -434,21 +420,31 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            return;
-        }
+        _loads.Dispose();
+        AttemptImagePreviewCache.ClearPreviews(Items);
+        _images.Dispose();
+    }
 
-        IEnumerable<Bitmap> bitmaps;
-        lock (_itemsGate)
+    private void ApplyLoadedRevision(int correct, int total, QuizAttemptSummary? pendingAtStart)
+    {
+        lock (_revisionGate)
         {
-            AttemptImagePreviewCache.ClearPreviews(Items);
-            bitmaps = _images.DetachForDispose();
-        }
+            ApplyGrade(correct, total);
+            if (IsDeleted || _pendingSummary != pendingAtStart)
+            {
+                return;
+            }
 
-        foreach (var bitmap in bitmaps)
-        {
-            bitmap.Dispose();
+            if (pendingAtStart is not null)
+            {
+                ApplyListRevision(pendingAtStart);
+            }
+
+            ClearStale();
+            if (Status == QuizAttemptStatus.Submitted)
+            {
+                _frozen = true;
+            }
         }
     }
 

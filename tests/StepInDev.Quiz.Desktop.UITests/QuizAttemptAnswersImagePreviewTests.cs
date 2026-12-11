@@ -119,7 +119,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     public void Refresh_ReusesUnchangedBitmap_ReplacesChangedBitmap_AndClearsRemovedImage()
     {
         var q1 = Guid.NewGuid();
-        var currentImageId = "img-a";
+        string? currentImageId = "img-a";
         var images = new Dictionary<string, byte[]>
         {
             ["img-a"] = AttemptAnswersWindowHelpers.CreatePngBytes(80, 60, new SKColor(20, 120, 200)),
@@ -171,7 +171,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(() => _ = firstBitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
 
             // Refresh after image removal -> hides Image control and disposes retired Bitmap
-            currentImageId = null!;
+            currentImageId = null;
             vm.LoadSnapshotAsync().GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
             Assert.That(vm.Items[0].HasImagePreview, Is.False);
@@ -335,6 +335,45 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         Assert.That(vm.Items, Has.Count.EqualTo(1));
         Assert.That(vm.Items[0].HasImagePreview, Is.False);
         Assert.That(vm.Items[0].ImagePreview, Is.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task OverlappingLoads_FifoCompletion_NewerLoadWinsAndKeepsIsLoadingUntilComplete()
+    {
+        var q1 = Guid.NewGuid();
+        var detailA = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-a" });
+        var detailB = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-b" });
+        var detailQueue = new Queue<QuizAttemptDetail>([detailA, detailB]);
+
+        var imgAGate = new TaskCompletionSource<QuizImageData?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var imgBGate = new TaskCompletionSource<QuizImageData?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var imgBytesA = AttemptAnswersWindowHelpers.CreatePngBytes(40, 40, new SKColor(200, 40, 40));
+        var imgBytesB = AttemptAnswersWindowHelpers.CreatePngBytes(60, 40, new SKColor(40, 180, 90));
+
+        using var vm = new QuizAttemptAnswersViewModel(
+            CreateSummary(Guid.NewGuid()),
+            (_, _) => Task.FromResult(detailQueue.Dequeue()),
+            loadImage: (id, _) => id == "img-a" ? imgAGate.Task : imgBGate.Task);
+
+        var loadA = vm.LoadSnapshotAsync();
+        var loadB = vm.LoadSnapshotAsync();
+
+        // Finish Load A first (FIFO) while Load B is still pending.
+        imgAGate.SetResult(new QuizImageData("img-a", "image/png", 40, 40, imgBytesA));
+        await loadA;
+
+        Assert.That(vm.IsLoading, Is.True);
+        Assert.That(vm.Items, Is.Empty);
+
+        // Now finish Load B.
+        imgBGate.SetResult(new QuizImageData("img-b", "image/png", 60, 40, imgBytesB));
+        await loadB;
+
+        Assert.That(vm.IsLoading, Is.False);
+        Assert.That(vm.Items, Has.Count.EqualTo(1));
+        Assert.That(vm.Items[0].ImageId, Is.EqualTo("img-b"));
+        Assert.That(vm.Items[0].ImagePreview, Is.Not.Null);
+        Assert.That(vm.Items[0].ImagePreview!.PixelSize.Width, Is.EqualTo(60));
     }
 
     private static QuizAttemptAnswersWindow ShowWindow(
