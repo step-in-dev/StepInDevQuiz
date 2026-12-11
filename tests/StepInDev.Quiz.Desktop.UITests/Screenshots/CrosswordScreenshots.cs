@@ -232,14 +232,7 @@ public sealed class CrosswordScreenshots
         using var host = new EditorTestHost();
         host.Shell.SelectedSection = WorkspaceSection.Crosswords;
         host.Shell.CurrentPage = host.Shell.CrosswordWorkspace;
-        var window = new MainWindow
-        {
-            Width = 1100,
-            Height = 720,
-            DataContext = host.Shell
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
         Assert.That(host.Shell.IsCrosswordsSection, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "shell-crossword-section-tabs"));

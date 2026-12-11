@@ -36,14 +36,7 @@ public sealed class WorkspaceScreenshots
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz(title: "Сохранение в панели сервера", prompt: "Проверка индикатора"));
         host.Shell.BeginSaving();
-        var window = new MainWindow
-        {
-            Width = 1100,
-            Height = 720,
-            DataContext = host.Shell
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
         Assert.That(host.Shell.SaveStatusText, Is.EqualTo("Сохранение…"));
         Assert.That(host.Shell.IsSaveStatusHidden, Is.False);
@@ -73,24 +66,12 @@ public sealed class WorkspaceScreenshots
         host.Shell.SelectedUrl = "http://192.168.1.42:38471";
         host.Shell.IsServerRunning = true;
 
-        var narrowWindow = new MainWindow
-        {
-            Width = UiPreferences.MinWindowWidth,
-            Height = 600,
-            DataContext = host.Shell
-        };
-        narrowWindow.Show();
+        var narrowWindow = MainWindowTestHelpers.ShowIsolatedMainWindow(host, UiPreferences.MinWindowWidth, 600);
         narrowWindow.ApplyChromeLayout(isExtended: true, default);
         Dispatcher.UIThread.RunJobs();
         Assert.DoesNotThrow(() => Screenshot.Capture(narrowWindow, "shell-compact-header-extended-900"));
 
-        var window = new MainWindow
-        {
-            Width = 1100,
-            Height = 720,
-            DataContext = host.Shell
-        };
-        window.Show();
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         window.ApplyChromeLayout(isExtended: true, default);
         Dispatcher.UIThread.RunJobs();
         var settingsButton = window.FindControl<Button>("SettingsButton")

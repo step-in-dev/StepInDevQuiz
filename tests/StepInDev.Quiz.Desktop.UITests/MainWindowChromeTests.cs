@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.Views;
 
 namespace StepInDev.Quiz.Desktop.UITests;
@@ -168,7 +169,7 @@ public sealed class MainWindowChromeTests
         Dispatcher.UIThread.RunJobs();
 
         var headerGrid = FindByName<Grid>(window, "HeaderGrid");
-        var portBox = headerGrid.GetVisualDescendants().OfType<NumericUpDown>().Single();
+        var portBox = FindByName<NumericUpDown>(window, "PortNumericUpDown");
         var portRight = portBox.TranslatePoint(new Point(portBox.Bounds.Width, 0), window)!.Value.X;
         var stoppedPillLeft = saveStatusPill.TranslatePoint(default, window)!.Value.X;
         Assert.That(headerGrid.ColumnDefinitions[3].ActualWidth, Is.EqualTo(0));
@@ -198,26 +199,8 @@ public sealed class MainWindowChromeTests
         Assert.That(portBox.IsVisible, Is.True);
     }
 
-    private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)
-    {
-        var settingsPath = Path.Combine(Path.GetTempPath(), $"stepindev-chrome-{Guid.NewGuid():N}.json");
-        var window = new MainWindow(settingsPath)
-        {
-            Width = width,
-            Height = height,
-            DataContext = host.Shell,
-        };
-        window.Closed += (_, _) =>
-        {
-            if (File.Exists(settingsPath))
-            {
-                File.Delete(settingsPath);
-            }
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-        return window;
-    }
+    private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height) =>
+        MainWindowTestHelpers.ShowIsolatedMainWindow(host, width, height);
 
     private static T FindByName<T>(Window window, string name) where T : Control =>
         window.FindControl<T>(name)
