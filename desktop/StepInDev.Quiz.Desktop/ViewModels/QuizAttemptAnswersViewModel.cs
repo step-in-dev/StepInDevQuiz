@@ -167,6 +167,12 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         try
         {
             var detail = await _loadDetail(AttemptId, loadCts.Token);
+            loadCts.Token.ThrowIfCancellationRequested();
+            if (!_loads.IsCurrent(sequence, loadCts))
+            {
+                return;
+            }
+
             if (!AttemptAnswersReview.TryParse(detail, out var items, out var correct, out var total))
             {
                 if (_loads.IsCurrent(sequence, loadCts))
@@ -429,6 +435,11 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
     {
         lock (_revisionGate)
         {
+            if (IsDisposed)
+            {
+                return;
+            }
+
             ApplyGrade(correct, total);
             if (IsDeleted || _pendingSummary != pendingAtStart)
             {

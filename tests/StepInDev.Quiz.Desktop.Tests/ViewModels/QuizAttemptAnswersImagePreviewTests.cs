@@ -15,6 +15,8 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     private static readonly string?[] DeduplicationInputs = ["img-1", "img-1", null, "  ", "img-boom", "img-1"];
     private static readonly string[] ExpectedTwoIds = ["img-1", "img-2"];
     private static readonly string[] ExpectedDedupCalls = ["img-1", "img-boom"];
+    private static readonly string[] ExpectedOnlyImg2 = ["img-2"];
+    private static readonly string[] ExpectedOnlyImg1 = ["img-1"];
 
     [Test]
     public void TryParse_MapsQuestionImageIds_IgnoringWhitespaceAndDeletedQuestions()
@@ -151,6 +153,61 @@ public sealed class QuizAttemptAnswersImagePreviewTests
 
         Assert.That(vm.HasError, Is.False);
         Assert.That(vm.Items, Is.Empty);
+    }
+
+    [Test]
+    public async Task ViewModel_LoadSnapshotAsync_SupersededWithoutThrow_SkipsImageLoader()
+    {
+        var q1 = Guid.NewGuid();
+        var detail1 = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-1" });
+        var detail2 = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-2" });
+        var detail1Gate = new TaskCompletionSource<QuizAttemptDetail>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var detailCalls = 0;
+        var requestedImages = new List<string>();
+
+        using var vm = new QuizAttemptAnswersViewModel(
+            CreateSummary(detail1.Id),
+            (_, _) => ++detailCalls == 1 ? detail1Gate.Task : Task.FromResult(detail2),
+            loadImage: (id, _) =>
+            {
+                requestedImages.Add(id);
+                return Task.FromResult<QuizImageData?>(null);
+            });
+
+        var load1 = vm.LoadSnapshotAsync();
+        await vm.LoadSnapshotAsync();
+
+        detail1Gate.SetResult(detail1);
+        await load1;
+
+        Assert.That(requestedImages, Is.EqualTo(ExpectedOnlyImg2));
+        Assert.That(vm.Items, Has.Count.EqualTo(1));
+        Assert.That(vm.Items[0].ImageId, Is.EqualTo("img-2"));
+    }
+
+    [Test]
+    public void Cache_PrepareAsync_CancelledWithoutThrow_StopsBeforeDecodeAndNextImage()
+    {
+        var requestedIds = new List<string>();
+        var decodeCalls = 0;
+        using var cts = new CancellationTokenSource();
+        using var cache = new AttemptImagePreviewCache(
+            (id, _) =>
+            {
+                requestedIds.Add(id);
+                cts.Cancel();
+                return Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 1, 1, DummyBytes));
+            },
+            _ =>
+            {
+                decodeCalls++;
+                return null;
+            });
+
+        Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await cache.PrepareAsync(ExpectedTwoIds, cts.Token));
+        Assert.That(requestedIds, Is.EqualTo(ExpectedOnlyImg1));
+        Assert.That(decodeCalls, Is.Zero);
     }
 
     [Test]

@@ -45,9 +45,10 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     private readonly Func<string, CancellationToken, Task<QuizImageData?>>? _loadImage;
     private readonly Func<byte[], Bitmap?> _decode;
     private readonly object _gate = new();
+    private readonly object _commitGate = new();
     private IReadOnlyDictionary<string, Bitmap> _active = EmptyActive;
     private int _generation;
-    private int _activeCommits;
+    private bool _committing;
     private bool _disposed;
 
     public AttemptImagePreviewCache(
@@ -92,6 +93,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         {
             foreach (var id in distinctIds)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (activeSnapshot.TryGetValue(id, out var existing))
                 {
                     active[id] = existing;
@@ -128,26 +130,15 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         Action<IReadOnlyList<AttemptAnswerItemViewModel>> assignItems,
         Func<bool> isStaleOrDisposed)
     {
-        var wrapped = buildItems();
-        IReadOnlyList<Bitmap> retired = [];
-        var swapped = false;
-        try
+        lock (_commitGate)
         {
-            if (isStaleOrDisposed() || !TryBeginCommit(prepared, isStaleOrDisposed, out retired))
+            if (ShouldSkipCommit(prepared, isStaleOrDisposed))
             {
-                ClearPreviews(wrapped);
+                prepared.DisposeNewlyCreated();
                 return false;
             }
 
-            swapped = true;
-            var oldItems = getOldItems();
-            assignItems(wrapped);
-            ClearPreviews(oldItems);
-            return true;
-        }
-        finally
-        {
-            FinalizeCommit(prepared, wrapped, swapped, retired);
+            return CommitLocked(prepared, buildItems, getOldItems, assignItems, isStaleOrDisposed);
         }
     }
 
@@ -170,42 +161,107 @@ internal sealed class AttemptImagePreviewCache : IDisposable
             }
 
             _disposed = true;
-            if (_activeCommits == 0)
+            if (!_committing)
             {
                 toDispose = _active;
                 _active = EmptyActive;
             }
         }
 
-        foreach (var bitmap in toDispose.Values)
-        {
-            bitmap.Dispose();
-        }
+        DisposeBitmaps(toDispose.Values);
     }
 
-    private void FinalizeCommit(
+    private bool CommitLocked(
         PreparedAttemptImages prepared,
-        IReadOnlyList<AttemptAnswerItemViewModel> wrapped,
-        bool swapped,
-        IReadOnlyList<Bitmap> retired)
+        Func<IReadOnlyList<AttemptAnswerItemViewModel>> buildItems,
+        Func<IReadOnlyList<AttemptAnswerItemViewModel>> getOldItems,
+        Action<IReadOnlyList<AttemptAnswerItemViewModel>> assignItems,
+        Func<bool> isStaleOrDisposed)
     {
-        if (!swapped)
+        IReadOnlyList<AttemptAnswerItemViewModel>? wrapped = null;
+        IReadOnlyList<AttemptAnswerItemViewModel>? oldItems = null;
+        IReadOnlyList<Bitmap> retired = [];
+        var begun = false;
+        var swapped = false;
+
+        try
         {
-            prepared.DisposeNewlyCreated();
-        }
-        else if (EndCommit() is { } deferredDispose)
-        {
-            ClearPreviews(wrapped);
-            foreach (var bitmap in deferredDispose.Values)
+            wrapped = buildItems();
+            oldItems = getOldItems();
+
+            if (!TryBeginCommit(prepared, isStaleOrDisposed, out retired))
             {
-                bitmap.Dispose();
+                ClearPreviews(wrapped);
+                return false;
+            }
+
+            begun = true;
+            if (IsDisposedCore())
+            {
+                ClearAllPreviews(wrapped, oldItems);
+                return false;
+            }
+
+            assignItems(wrapped);
+            ClearPreviews(oldItems);
+            swapped = true;
+        }
+        catch
+        {
+            ClearAllPreviews(wrapped, oldItems);
+            throw;
+        }
+        finally
+        {
+            swapped = FinalizeCommit(prepared, wrapped, begun, swapped, retired);
+        }
+
+        return swapped;
+    }
+
+    private bool ShouldSkipCommit(PreparedAttemptImages prepared, Func<bool> isStaleOrDisposed)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _committing || prepared.Generation != _generation)
+            {
+                return true;
             }
         }
 
-        foreach (var bitmap in retired)
+        return isStaleOrDisposed();
+    }
+
+    private bool IsDisposedCore()
+    {
+        lock (_gate)
         {
-            bitmap.Dispose();
+            return _disposed;
         }
+    }
+
+    private bool FinalizeCommit(
+        PreparedAttemptImages prepared,
+        IReadOnlyList<AttemptAnswerItemViewModel>? wrapped,
+        bool begun,
+        bool swapped,
+        IReadOnlyList<Bitmap> retired)
+    {
+        if (!begun)
+        {
+            prepared.DisposeNewlyCreated();
+            return false;
+        }
+
+        var committed = EndCommit(!swapped, out var toDispose);
+        if (!committed && wrapped is not null)
+        {
+            ClearPreviews(wrapped);
+        }
+
+        DisposeBitmaps(toDispose.Values);
+        DisposeBitmaps(retired);
+        return committed;
     }
 
     private bool TryBeginCommit(
@@ -215,7 +271,13 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || isStaleOrDisposed() || prepared.Generation != _generation)
+            if (_disposed || _committing || isStaleOrDisposed())
+            {
+                retired = [];
+                return false;
+            }
+
+            if (prepared.Generation != _generation)
             {
                 retired = [];
                 return false;
@@ -232,25 +294,54 @@ internal sealed class AttemptImagePreviewCache : IDisposable
 
             _generation++;
             _active = prepared.Active;
-            _activeCommits++;
+            _committing = true;
             retired = toDispose;
             return true;
         }
     }
 
-    private IReadOnlyDictionary<string, Bitmap>? EndCommit()
+    private bool EndCommit(bool forceDisposeActive, out IReadOnlyDictionary<string, Bitmap> toDispose)
     {
         lock (_gate)
         {
-            _activeCommits--;
-            if (!_disposed || _activeCommits != 0)
+            _committing = false;
+            if (!_disposed && !forceDisposeActive)
             {
-                return null;
+                toDispose = EmptyActive;
+                return true;
             }
 
-            var toDispose = _active;
+            toDispose = _active;
             _active = EmptyActive;
-            return toDispose;
+            if (forceDisposeActive)
+            {
+                _generation++;
+            }
+
+            return false;
+        }
+    }
+
+    private static void ClearAllPreviews(
+        IReadOnlyList<AttemptAnswerItemViewModel>? wrapped,
+        IReadOnlyList<AttemptAnswerItemViewModel>? oldItems)
+    {
+        if (wrapped is not null)
+        {
+            ClearPreviews(wrapped);
+        }
+
+        if (oldItems is not null)
+        {
+            ClearPreviews(oldItems);
+        }
+    }
+
+    private static void DisposeBitmaps(IEnumerable<Bitmap> bitmaps)
+    {
+        foreach (var bitmap in bitmaps)
+        {
+            bitmap.Dispose();
         }
     }
 
@@ -261,6 +352,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         try
         {
             var data = await _loadImage!(imageId, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (data is null || data.Data.Length == 0)
             {
                 return null;
