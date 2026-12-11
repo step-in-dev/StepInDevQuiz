@@ -13,6 +13,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
     private readonly AttemptImagePreviewCache _images;
     private readonly CancellationToken _cancellationToken;
     private readonly object _revisionGate = new();
+    private readonly object _itemsGate = new();
     private readonly Dictionary<Guid, int> _promoteCounts = [];
     private readonly AttemptAnswerActions? _actions;
     private QuizAttemptSummary? _pendingSummary;
@@ -151,6 +152,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
 
     public bool IsDeleted { get; private set; }
 
+    internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
     public async Task LoadSnapshotAsync()
     {
         IsLoading = true;
@@ -172,8 +175,10 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
                 _cancellationToken);
             var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
             if (!_images.CommitItems(
+                _itemsGate,
                 preparedImages,
                 () => WrapItems(items, submitted, preparedImages),
+                () => Items,
                 wrapped => Items = wrapped,
                 () => Volatile.Read(ref _disposed) != 0))
             {
@@ -433,8 +438,11 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
             return;
         }
 
-        AttemptImagePreviewCache.ClearPreviews(Items);
-        _images.Dispose();
+        lock (_itemsGate)
+        {
+            AttemptImagePreviewCache.ClearPreviews(Items);
+            _images.Dispose();
+        }
     }
 
     private List<AttemptAnswerItemViewModel> WrapItems(

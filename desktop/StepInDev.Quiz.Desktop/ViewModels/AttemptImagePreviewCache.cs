@@ -12,15 +12,19 @@ internal sealed class PreparedAttemptImages
 
     public PreparedAttemptImages(
         IReadOnlyDictionary<string, Bitmap> active,
-        List<Bitmap> newlyCreated)
+        List<Bitmap> newlyCreated,
+        int generation = 0)
     {
         Active = active;
         _newlyCreated = newlyCreated;
+        Generation = generation;
     }
 
     public static PreparedAttemptImages Empty { get; } = new(EmptyActive, []);
 
     public IReadOnlyDictionary<string, Bitmap> Active { get; }
+
+    public int Generation { get; }
 
     public Bitmap? TryGet(string? imageId) =>
         !string.IsNullOrWhiteSpace(imageId) && Active.TryGetValue(imageId, out var bitmap)
@@ -47,6 +51,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     private readonly Func<byte[], Bitmap?> _decode;
     private readonly object _gate = new();
     private IReadOnlyDictionary<string, Bitmap> _active = EmptyActive;
+    private int _generation;
     private bool _disposed;
 
     public AttemptImagePreviewCache(
@@ -62,14 +67,16 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, Bitmap> activeSnapshot;
+        int generation;
         lock (_gate)
         {
             if (_disposed || _loadImage is null)
             {
-                return PreparedAttemptImages.Empty;
+                return new PreparedAttemptImages(EmptyActive, [], _generation);
             }
 
             activeSnapshot = _active;
+            generation = _generation;
         }
 
         var distinctIds = new HashSet<string>(StringComparer.Ordinal);
@@ -80,7 +87,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
 
         if (distinctIds.Count == 0)
         {
-            return PreparedAttemptImages.Empty;
+            return new PreparedAttemptImages(EmptyActive, [], generation);
         }
 
         var active = new Dictionary<string, Bitmap>(distinctIds.Count, StringComparer.Ordinal);
@@ -105,7 +112,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
                 active[id] = loaded;
             }
         }
-        catch (OperationCanceledException)
+        catch
         {
             foreach (var bitmap in newlyCreated)
             {
@@ -115,12 +122,14 @@ internal sealed class AttemptImagePreviewCache : IDisposable
             throw;
         }
 
-        return new PreparedAttemptImages(active, newlyCreated);
+        return new PreparedAttemptImages(active, newlyCreated, generation);
     }
 
     public bool CommitItems(
+        object syncRoot,
         PreparedAttemptImages prepared,
         Func<IReadOnlyList<AttemptAnswerItemViewModel>> buildItems,
+        Func<IReadOnlyList<AttemptAnswerItemViewModel>> getOldItems,
         Action<IReadOnlyList<AttemptAnswerItemViewModel>> assignItems,
         Func<bool> isViewModelDisposed)
     {
@@ -129,20 +138,20 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         try
         {
             var wrapped = buildItems();
-            if (!TrySwap(prepared, out retired))
+            lock (syncRoot)
             {
-                ClearPreviews(wrapped);
-                return false;
-            }
+                if (isViewModelDisposed() || !TrySwap(prepared, out retired))
+                {
+                    ClearPreviews(wrapped);
+                    return false;
+                }
 
-            swapped = true;
-            assignItems(wrapped);
-            if (isViewModelDisposed())
-            {
-                ClearPreviews(wrapped);
+                swapped = true;
+                var oldItems = getOldItems();
+                assignItems(wrapped);
+                ClearPreviews(oldItems);
+                return true;
             }
-
-            return true;
         }
         finally
         {
@@ -172,10 +181,9 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || prepared.Generation != _generation)
             {
                 retired = [];
-                prepared.DisposeNewlyCreated();
                 return false;
             }
 
@@ -188,6 +196,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
                 }
             }
 
+            _generation++;
             _active = prepared.Active;
             retired = toDispose;
             return true;

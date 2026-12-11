@@ -232,6 +232,111 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task OverlappingLoads_DiscardStaleSnapshot_AndNeverBindDisposedBitmap()
+    {
+        var q1 = Guid.NewGuid();
+        var q2 = Guid.NewGuid();
+        var detail1 = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-1" });
+        var detailA = CreateDetail([q1, q2], new Dictionary<Guid, string> { [q1] = "img-1", [q2] = "img-2" });
+        var detailB = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-3" });
+
+        var detailQueue = new Queue<QuizAttemptDetail>([detail1, detailA, detailB]);
+        var img2Gate = new TaskCompletionSource<QuizImageData?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var imgBytes = new Dictionary<string, byte[]>
+        {
+            ["img-1"] = AttemptAnswersWindowHelpers.CreatePngBytes(60, 40, new SKColor(10, 100, 200)),
+            ["img-2"] = AttemptAnswersWindowHelpers.CreatePngBytes(60, 40, new SKColor(200, 100, 10)),
+            ["img-3"] = AttemptAnswersWindowHelpers.CreatePngBytes(60, 40, new SKColor(20, 180, 90)),
+        };
+
+        using var vm = new QuizAttemptAnswersViewModel(
+            CreateSummary(Guid.NewGuid()),
+            (_, _) => Task.FromResult(detailQueue.Dequeue()),
+            loadImage: (id, _) => id == "img-2"
+                ? img2Gate.Task
+                : Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 60, 40, imgBytes[id])));
+
+        await vm.LoadSnapshotAsync();
+        var b1 = vm.Items[0].ImagePreview;
+        Assert.That(b1, Is.Not.Null);
+
+        var window = ShowWindow(vm);
+        try
+        {
+            // Start Load A (reuses B1, blocks on img-2)
+            var loadA = vm.LoadSnapshotAsync();
+            // Start and complete Load B (removes img-1 -> disposes B1, binds img-3)
+            await vm.LoadSnapshotAsync();
+
+            Assert.That(() => _ = b1!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+            var b3 = vm.Items[0].ImagePreview;
+            Assert.That(b3, Is.Not.Null);
+
+            // Unblock Load A: must be discarded as stale without binding disposed B1
+            img2Gate.SetResult(new QuizImageData("img-2", "image/png", 60, 40, imgBytes["img-2"]));
+            await loadA;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(vm.Items, Has.Count.EqualTo(1));
+            Assert.That(vm.Items[0].ImagePreview, Is.SameAs(b3));
+            Assert.That(b3!.PixelSize.Width, Is.EqualTo(60));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Cache_MidBatchCancellation_DisposesAlreadyDecodedBitmap()
+    {
+        var png1 = AttemptAnswersWindowHelpers.CreatePngBytes(40, 30, new SKColor(10, 20, 30));
+        Bitmap? decodedFirst = null;
+        using var cts = new CancellationTokenSource();
+        using var cache = new AttemptImagePreviewCache(
+            async (id, token) =>
+            {
+                if (id == "img-1")
+                {
+                    return new QuizImageData(id, "image/png", 40, 30, png1);
+                }
+
+                await cts.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                return null;
+            },
+            bytes =>
+            {
+                using var stream = new MemoryStream(bytes);
+                decodedFirst = new Bitmap(stream);
+                return decodedFirst;
+            });
+
+        Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await cache.PrepareAsync(["img-1", "img-2"], cts.Token));
+        Assert.That(decodedFirst, Is.Not.Null);
+        Assert.That(() => _ = decodedFirst!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+    }
+
+    [AvaloniaTest]
+    public void CorruptedImageBytes_FallsBackGracefully_WithoutError()
+    {
+        var q1 = Guid.NewGuid();
+        var detail = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "corrupt" });
+        using var vm = CreateViewModel(
+            detail,
+            new Dictionary<string, byte[]> { ["corrupt"] = [1, 2, 3, 4] });
+
+        vm.LoadSnapshotAsync().GetAwaiter().GetResult();
+
+        Assert.That(vm.HasError, Is.False);
+        Assert.That(vm.Items, Has.Count.EqualTo(1));
+        Assert.That(vm.Items[0].HasImagePreview, Is.False);
+        Assert.That(vm.Items[0].ImagePreview, Is.Null);
+    }
+
     private static QuizAttemptAnswersWindow ShowWindow(
         QuizAttemptAnswersViewModel vm,
         double width = 680,

@@ -178,10 +178,10 @@ public sealed class AttemptAnswersScreenshots
                 [q2Id] = "img-tree",
             });
 
-        var images = new Dictionary<string, byte[]>
+        var images = new Dictionary<string, (int Width, int Height, byte[] Bytes)>
         {
-            ["img-code"] = AttemptAnswersWindowHelpers.CreatePngBytes(280, 120, new SKColor(45, 110, 185)),
-            ["img-tree"] = AttemptAnswersWindowHelpers.CreatePngBytes(180, 110, new SKColor(55, 145, 95)),
+            ["img-code"] = (280, 120, AttemptAnswersWindowHelpers.CreatePngBytes(280, 120, new SKColor(45, 110, 185))),
+            ["img-tree"] = (180, 110, AttemptAnswersWindowHelpers.CreatePngBytes(180, 110, new SKColor(55, 145, 95))),
         };
 
         var row = new QuizAttemptRowViewModel(new QuizAttemptSummary(
@@ -198,8 +198,8 @@ public sealed class AttemptAnswersScreenshots
             row,
             (_, _) => Task.FromResult(detail),
             loadImage: (id, _) => Task.FromResult<QuizImageData?>(
-                images.TryGetValue(id, out var bytes)
-                    ? new QuizImageData(id, "image/png", 200, 120, bytes)
+                images.TryGetValue(id, out var entry)
+                    ? new QuizImageData(id, "image/png", entry.Width, entry.Height, entry.Bytes)
                     : null));
         viewModel.LoadSnapshotAsync().GetAwaiter().GetResult();
 

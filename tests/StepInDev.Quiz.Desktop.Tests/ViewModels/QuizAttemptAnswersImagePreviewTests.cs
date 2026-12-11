@@ -177,6 +177,45 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         Assert.That(host.Panel.OpenAnswersViewModel.HasError, Is.False);
     }
 
+    [Test]
+    public async Task Controller_DisposesPreviousViewModel_OnStudentSwitch_CloseOpen_AndWindowClosed()
+    {
+        var q1 = Guid.NewGuid();
+        using var cts = new CancellationTokenSource();
+        var controller = new AttemptAnswersWindowController(
+            () => false,
+            () => cts.Token,
+            (attemptId, _) => Task.FromResult(CreateDetail([q1], null, attemptId)))
+        {
+            ShowAnswers = _ => { },
+            ActivateAnswers = () => { },
+            CloseAnswers = () => { }
+        };
+
+        var alice = new QuizAttemptRowViewModel(AttemptsPanelTestHost.Summary("Alice", QuizAttemptStatus.Submitted, 1, 1));
+        var bob = new QuizAttemptRowViewModel(AttemptsPanelTestHost.Summary("Bob", QuizAttemptStatus.Submitted, 1, 1));
+        var carol = new QuizAttemptRowViewModel(AttemptsPanelTestHost.Summary("Carol", QuizAttemptStatus.Submitted, 1, 1));
+
+        await controller.OpenAsync(alice);
+        var aliceVm = controller.OpenAnswersViewModel!;
+        Assert.That(aliceVm.IsDisposed, Is.False);
+
+        await controller.OpenAsync(bob);
+        var bobVm = controller.OpenAnswersViewModel!;
+        Assert.That(aliceVm.IsDisposed, Is.True);
+        Assert.That(bobVm.IsDisposed, Is.False);
+
+        controller.CloseOpen();
+        Assert.That(bobVm.IsDisposed, Is.True);
+
+        await controller.OpenAsync(carol);
+        var carolVm = controller.OpenAnswersViewModel!;
+        Assert.That(carolVm.IsDisposed, Is.False);
+
+        controller.NotifyWindowClosed();
+        Assert.That(carolVm.IsDisposed, Is.True);
+    }
+
     private static QuizAttemptSummary CreateSummary(Guid id) =>
         new(
             id,
