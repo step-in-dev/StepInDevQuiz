@@ -160,7 +160,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(vm.Items[0].ImagePreview, Is.SameAs(firstBitmap));
             Assert.That(fetchCount, Is.EqualTo(1));
 
-            // Refresh with different ImageId -> switches to new Bitmap and disposes retired one
+            // Refresh with different ImageId -> switches to new Bitmap while keeping prior bitmap valid
             currentImageId = "img-b";
             vm.LoadSnapshotAsync().GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
@@ -168,15 +168,23 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(secondBitmap, Is.Not.Null);
             Assert.That(secondBitmap, Is.Not.SameAs(firstBitmap));
             Assert.That(fetchCount, Is.EqualTo(2));
-            Assert.That(() => _ = firstBitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+            Assert.That(firstBitmap!.PixelSize.Width, Is.GreaterThan(0));
 
-            // Refresh after image removal -> hides Image control and disposes retired Bitmap
+            // Switching back to "img-a" reuses cached firstBitmap without re-fetching
+            currentImageId = "img-a";
+            vm.LoadSnapshotAsync().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(vm.Items[0].ImagePreview, Is.SameAs(firstBitmap));
+            Assert.That(fetchCount, Is.EqualTo(2));
+
+            // Refresh after image removal -> hides Image control while bitmaps stay valid
             currentImageId = null;
             vm.LoadSnapshotAsync().GetAwaiter().GetResult();
             Dispatcher.UIThread.RunJobs();
             Assert.That(vm.Items[0].HasImagePreview, Is.False);
             Assert.That(vm.Items[0].ImagePreview, Is.Null);
-            Assert.That(() => _ = secondBitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+            Assert.That(firstBitmap.PixelSize.Width, Is.GreaterThan(0));
+            Assert.That(secondBitmap!.PixelSize.Width, Is.GreaterThan(0));
 
             var imageControl = window.GetVisualDescendants()
                 .OfType<Image>()
@@ -191,7 +199,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     }
 
     [AvaloniaTest]
-    public void Dispose_ClearsImagePreview_PreservesItemsText_AndRendersWithoutThrowing()
+    public void Dispose_PreservesItemsAndValidBitmap_AndRendersWithoutThrowing()
     {
         var q1 = Guid.NewGuid();
         var detail = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-1" });
@@ -216,15 +224,15 @@ public sealed class QuizAttemptAnswersImagePreviewTests
 
             Assert.That(vm.Items, Has.Count.EqualTo(1));
             Assert.That(vm.Items[0].AnswerText, Is.EqualTo("Ответ 1"));
-            Assert.That(vm.Items[0].ImagePreview, Is.Null);
-            Assert.That(vm.Items[0].HasImagePreview, Is.False);
-            Assert.That(() => _ = bitmap!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+            Assert.That(vm.Items[0].ImagePreview, Is.SameAs(bitmap));
+            Assert.That(vm.Items[0].HasImagePreview, Is.True);
+            Assert.That(bitmap!.PixelSize.Width, Is.GreaterThan(0));
 
             var imageControl = window.GetVisualDescendants()
                 .OfType<Image>()
                 .Single(img => img.Classes.Contains("attempt-question-image"));
-            Assert.That(imageControl.IsVisible, Is.False);
-            Assert.That(imageControl.Source, Is.Null);
+            Assert.That(imageControl.IsVisible, Is.True);
+            Assert.That(imageControl.Source, Is.SameAs(bitmap));
         }
         finally
         {
@@ -233,7 +241,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     }
 
     [AvaloniaTest]
-    public async Task OverlappingLoads_DiscardStaleSnapshot_AndNeverBindDisposedBitmap()
+    public async Task OverlappingLoads_DiscardStaleSnapshot_AndKeepLatestBitmap()
     {
         var q1 = Guid.NewGuid();
         var q2 = Guid.NewGuid();
@@ -264,16 +272,16 @@ public sealed class QuizAttemptAnswersImagePreviewTests
         var window = ShowWindow(vm);
         try
         {
-            // Start Load A (reuses B1, blocks on img-2)
+            // Start Load A (blocks on img-2)
             var loadA = vm.LoadSnapshotAsync();
-            // Start and complete Load B (removes img-1 -> disposes B1, binds img-3)
+            // Start and complete Load B (binds img-3)
             await vm.LoadSnapshotAsync();
 
-            Assert.That(() => _ = b1!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+            Assert.That(b1!.PixelSize.Width, Is.EqualTo(60));
             var b3 = vm.Items[0].ImagePreview;
             Assert.That(b3, Is.Not.Null);
 
-            // Unblock Load A: must be discarded as stale without binding disposed B1
+            // Unblock Load A: must be discarded as stale without replacing B3
             img2Gate.SetResult(new QuizImageData("img-2", "image/png", 60, 40, imgBytes["img-2"]));
             await loadA;
             window.UpdateLayout();
@@ -282,6 +290,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             Assert.That(vm.Items, Has.Count.EqualTo(1));
             Assert.That(vm.Items[0].ImagePreview, Is.SameAs(b3));
             Assert.That(b3!.PixelSize.Width, Is.EqualTo(60));
+            Assert.That(b1.PixelSize.Width, Is.EqualTo(60));
         }
         finally
         {
@@ -290,34 +299,42 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     }
 
     [AvaloniaTest]
-    public void Cache_MidBatchCancellation_DisposesAlreadyDecodedBitmap()
+    public async Task ViewModel_DisposeDuringItemsAssignment_DoesNotApplyRevisionAndKeepsBitmapValid()
     {
-        var png1 = AttemptAnswersWindowHelpers.CreatePngBytes(40, 30, new SKColor(10, 20, 30));
-        Bitmap? decodedFirst = null;
-        using var cts = new CancellationTokenSource();
-        using var cache = new AttemptImagePreviewCache(
-            async (id, token) =>
-            {
-                if (id == "img-1")
-                {
-                    return new QuizImageData(id, "image/png", 40, 30, png1);
-                }
+        var q1 = Guid.NewGuid();
+        var png = AttemptAnswersWindowHelpers.CreatePngBytes(60, 40, new SKColor(30, 150, 90));
+        var detail = CreateDetail([q1], new Dictionary<Guid, string> { [q1] = "img-1" });
+        var summary = new QuizAttemptSummary(
+            detail.Id,
+            "Смирнова Анна",
+            QuizAttemptStatus.Opened,
+            new DateTimeOffset(2026, 11, 1, 9, 0, 0, TimeSpan.Zero),
+            null,
+            null,
+            null);
 
-                await cts.CancelAsync();
-                token.ThrowIfCancellationRequested();
-                return null;
-            },
-            bytes =>
-            {
-                using var stream = new MemoryStream(bytes);
-                decodedFirst = new Bitmap(stream);
-                return decodedFirst;
-            });
+        using var vm = new QuizAttemptAnswersViewModel(
+            summary,
+            (_, _) => Task.FromResult(detail),
+            loadImage: (id, _) => Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 60, 40, png)));
 
-        Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await cache.PrepareAsync(["img-1", "img-2"], cts.Token));
-        Assert.That(decodedFirst, Is.Not.Null);
-        Assert.That(() => _ = decodedFirst!.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
+        Bitmap? observedBitmap = null;
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(QuizAttemptAnswersViewModel.Items) && vm.Items.Count > 0)
+            {
+                observedBitmap = vm.Items[0].ImagePreview;
+                vm.Dispose();
+            }
+        };
+
+        await vm.LoadSnapshotAsync();
+
+        Assert.That(vm.IsDisposed, Is.True);
+        Assert.That(observedBitmap, Is.Not.Null);
+        Assert.That(vm.Items[0].ImagePreview, Is.SameAs(observedBitmap));
+        Assert.That(vm.ScoreText, Is.EqualTo("—"));
+        Assert.That(observedBitmap!.PixelSize.Width, Is.EqualTo(60));
     }
 
     [AvaloniaTest]

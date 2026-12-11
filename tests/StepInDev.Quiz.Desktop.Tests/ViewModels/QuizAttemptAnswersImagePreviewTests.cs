@@ -45,10 +45,10 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     }
 
     [Test]
-    public async Task Cache_PrepareAsync_DeduplicatesRepeatedIdsAndSwallowsLoaderErrors()
+    public async Task Store_LoadAllAsync_DeduplicatesRepeatedIdsAndSwallowsLoaderErrors()
     {
         var calls = new List<string>();
-        using var cache = new AttemptImagePreviewCache(
+        var store = new AttemptImagePreviewStore(
             (id, _) =>
             {
                 calls.Add(id);
@@ -61,19 +61,19 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             },
             _ => null);
 
-        var prepared = await cache.PrepareAsync(
+        var loaded = await store.LoadAllAsync(
             DeduplicationInputs,
             CancellationToken.None);
 
         Assert.That(calls, Is.EquivalentTo(ExpectedDedupCalls));
-        Assert.That(prepared.Active, Is.Empty);
+        Assert.That(loaded, Is.Empty);
     }
 
     [Test]
-    public async Task Cache_PrepareAsync_PropagatesCancellation()
+    public void Store_LoadAllAsync_PropagatesCancellation()
     {
         using var cts = new CancellationTokenSource();
-        using var cache = new AttemptImagePreviewCache(
+        var store = new AttemptImagePreviewStore(
             async (_, token) =>
             {
                 await cts.CancelAsync();
@@ -83,7 +83,36 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             _ => null);
 
         Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await cache.PrepareAsync(["img-1"], cts.Token));
+            await store.LoadAllAsync(["img-1"], cts.Token));
+    }
+
+    [Test]
+    public async Task Store_LoadAllAsync_DoesNotCacheNullOrFailedLoads_RetriesNextTime()
+    {
+        var calls = new Dictionary<string, int>(StringComparer.Ordinal);
+        var store = new AttemptImagePreviewStore(
+            (id, _) =>
+            {
+                var attempt = calls.GetValueOrDefault(id) + 1;
+                calls[id] = attempt;
+                if (attempt == 1)
+                {
+                    return id == "img-boom"
+                        ? Task.FromException<QuizImageData?>(new IOException("transient"))
+                        : Task.FromResult<QuizImageData?>(null);
+                }
+
+                return Task.FromResult<QuizImageData?>(new QuizImageData(id, "image/png", 10, 10, DummyBytes));
+            },
+            _ => null);
+
+        var first = await store.LoadAllAsync(["img-null", "img-boom"], CancellationToken.None);
+        var second = await store.LoadAllAsync(["img-null", "img-boom"], CancellationToken.None);
+
+        Assert.That(first, Is.Empty);
+        Assert.That(second, Is.Empty);
+        Assert.That(calls["img-null"], Is.EqualTo(2));
+        Assert.That(calls["img-boom"], Is.EqualTo(2));
     }
 
     [Test]
@@ -186,12 +215,12 @@ public sealed class QuizAttemptAnswersImagePreviewTests
     }
 
     [Test]
-    public void Cache_PrepareAsync_CancelledWithoutThrow_StopsBeforeDecodeAndNextImage()
+    public void Store_LoadAllAsync_CancelledWithoutThrow_StopsBeforeDecodeAndNextImage()
     {
         var requestedIds = new List<string>();
         var decodeCalls = 0;
         using var cts = new CancellationTokenSource();
-        using var cache = new AttemptImagePreviewCache(
+        var store = new AttemptImagePreviewStore(
             (id, _) =>
             {
                 requestedIds.Add(id);
@@ -205,7 +234,7 @@ public sealed class QuizAttemptAnswersImagePreviewTests
             });
 
         Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await cache.PrepareAsync(ExpectedTwoIds, cts.Token));
+            await store.LoadAllAsync(ExpectedTwoIds, cts.Token));
         Assert.That(requestedIds, Is.EqualTo(ExpectedOnlyImg1));
         Assert.That(decodeCalls, Is.Zero);
     }

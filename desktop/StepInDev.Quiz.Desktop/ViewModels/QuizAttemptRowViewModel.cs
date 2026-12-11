@@ -219,6 +219,21 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     public bool CanViewAnswers => Correct is not null && Total is not null;
 
+    internal QuizAttemptSummary ToSummary() =>
+        new(
+            Id,
+            FullName,
+            Status,
+            OpenedAt,
+            SubmittedAt,
+            Correct,
+            Total,
+            FocusLossCount,
+            ClientIpAddress,
+            ProgressUpdatedAt,
+            CurrentQuestion,
+            QuestionCount);
+
     private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
         (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt)
         == (QuizAttemptStatus.Opened, QuizAttemptStatus.Opened, summary.Id, summary.FullName, summary.OpenedAt, summary.SubmittedAt);

@@ -53,13 +53,9 @@ public sealed partial class AttemptAnswerItemViewModel : ViewModelBase
 
     public string? ImageId => _item.ImageId;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasImagePreview))]
-    public partial Bitmap? ImagePreview { get; private set; }
+    public Bitmap? ImagePreview { get; }
 
     public bool HasImagePreview => ImagePreview is not null;
-
-    internal void ClearImagePreview() => ImagePreview = null;
 
     public string NumberedPrompt => _item.NumberedPrompt;
 

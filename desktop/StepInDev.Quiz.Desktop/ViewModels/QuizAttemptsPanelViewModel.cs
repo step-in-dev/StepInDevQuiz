@@ -379,6 +379,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _disposed = true;
         _lifetime.Cancel();
         _answers.CloseOpen();
+        _answers.ClearImageCache();
         _lifetime.Dispose();
         GC.SuppressFinalize(this);
     }

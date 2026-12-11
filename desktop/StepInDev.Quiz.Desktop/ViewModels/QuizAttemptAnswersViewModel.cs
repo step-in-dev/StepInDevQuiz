@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -10,7 +11,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDisposable
 {
     private readonly Func<Guid, CancellationToken, Task<QuizAttemptDetail>> _loadDetail;
-    private readonly AttemptImagePreviewCache _images;
+    private readonly AttemptImagePreviewStore _images;
     private readonly LatestLoadTracker _loads;
     private readonly object _revisionGate = new();
     private readonly Dictionary<Guid, int> _promoteCounts = [];
@@ -25,22 +26,10 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         Func<string, CancellationToken, Task<QuizImageData?>>? loadImage = null,
         CancellationToken cancellationToken = default)
         : this(
-            new QuizAttemptSummary(
-                row.Id,
-                row.FullName,
-                row.Status,
-                row.OpenedAt,
-                row.SubmittedAt,
-                row.Correct,
-                row.Total,
-                row.FocusLossCount,
-                row.ClientIpAddress,
-                row.ProgressUpdatedAt,
-                row.CurrentQuestion,
-                row.QuestionCount),
+            (row ?? throw new ArgumentNullException(nameof(row))).ToSummary(),
             loadDetail,
             actions,
-            loadImage,
+            new AttemptImagePreviewStore(loadImage),
             cancellationToken)
     {
     }
@@ -51,26 +40,37 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         AttemptAnswerActions? actions = null,
         Func<string, CancellationToken, Task<QuizImageData?>>? loadImage = null,
         CancellationToken cancellationToken = default)
+        : this(
+            summary,
+            loadDetail,
+            actions,
+            new AttemptImagePreviewStore(loadImage),
+            cancellationToken)
+    {
+    }
+
+    internal QuizAttemptAnswersViewModel(
+        QuizAttemptSummary summary,
+        Func<Guid, CancellationToken, Task<QuizAttemptDetail>> loadDetail,
+        AttemptAnswerActions? actions,
+        AttemptImagePreviewStore imageStore,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(summary);
         ArgumentException.ThrowIfNullOrWhiteSpace(summary.FullName);
         ArgumentNullException.ThrowIfNull(loadDetail);
+        ArgumentNullException.ThrowIfNull(imageStore);
         AttemptId = summary.Id;
         FullName = summary.FullName;
         _loadDetail = loadDetail;
-        _images = new AttemptImagePreviewCache(loadImage);
+        _images = imageStore;
         _loads = new LatestLoadTracker(cancellationToken);
         _actions = actions;
         Items = [];
         ErrorText = string.Empty;
         StaleMessage = string.Empty;
-        ApplySnapshotMeta(
-            summary.Status,
-            summary.Correct,
-            summary.Total,
-            summary.ProgressUpdatedAt,
-            summary.CurrentQuestion,
-            summary.QuestionCount);
+        ApplyListRevision(summary);
+        ApplyGrade(summary.Correct, summary.Total);
     }
 
     public Guid AttemptId { get; }
@@ -183,16 +183,18 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
                 return;
             }
 
-            var preparedImages = await _images.PrepareAsync(
+            var images = await _images.LoadAllAsync(
                 items.Select(item => item.ImageId),
                 loadCts.Token);
+            loadCts.Token.ThrowIfCancellationRequested();
+            if (!_loads.IsCurrent(sequence, loadCts))
+            {
+                return;
+            }
+
             var submitted = (pendingAtStart?.Status ?? Status) == QuizAttemptStatus.Submitted;
-            if (!_images.CommitItems(
-                preparedImages,
-                () => WrapItems(items, submitted, preparedImages),
-                () => Items,
-                wrapped => Items = wrapped,
-                () => !_loads.IsCurrent(sequence, loadCts)))
+            Items = WrapItems(items, submitted, images);
+            if (!_loads.IsCurrent(sequence, loadCts))
             {
                 return;
             }
@@ -280,24 +282,8 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         }
     }
 
-    private void ApplySnapshotMeta(
-        QuizAttemptStatus status,
-        int? correct,
-        int? total,
-        DateTimeOffset? progressUpdatedAt,
-        int? currentQuestion = null,
-        int? questionCount = null)
-    {
-        ApplyListRevision(status, progressUpdatedAt, currentQuestion, questionCount);
-        ApplyGrade(correct, total);
-    }
-
     private void ApplyListRevision(QuizAttemptSummary summary) =>
-        ApplyListRevision(
-            summary.Status,
-            summary.ProgressUpdatedAt,
-            summary.CurrentQuestion,
-            summary.QuestionCount);
+        ApplyListRevision(summary.Status, summary.ProgressUpdatedAt, summary.CurrentQuestion, summary.QuestionCount);
 
     private void ApplyListRevision(
         QuizAttemptStatus status,
@@ -424,12 +410,7 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
             message => ActionMessage = message);
     }
 
-    public void Dispose()
-    {
-        _loads.Dispose();
-        AttemptImagePreviewCache.ClearPreviews(Items);
-        _images.Dispose();
-    }
+    public void Dispose() => _loads.Dispose();
 
     private void ApplyLoadedRevision(int correct, int total, QuizAttemptSummary? pendingAtStart)
     {
@@ -462,16 +443,15 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
     private List<AttemptAnswerItemViewModel> WrapItems(
         IReadOnlyList<AttemptAnswerReviewItem> items,
         bool submitted,
-        PreparedAttemptImages preparedImages)
+        IReadOnlyDictionary<string, Bitmap> images)
     {
         var wrapped = new List<AttemptAnswerItemViewModel>(items.Count);
         foreach (var item in items)
         {
-            var viewModel = new AttemptAnswerItemViewModel(
-                item,
-                submitted,
-                BuildCommands(),
-                preparedImages.TryGet(item.ImageId));
+            var preview = !string.IsNullOrWhiteSpace(item.ImageId)
+                ? images.GetValueOrDefault(item.ImageId)
+                : null;
+            var viewModel = new AttemptAnswerItemViewModel(item, submitted, BuildCommands(), preview);
             if (_promoteCounts.TryGetValue(item.QuestionId, out var count))
             {
                 viewModel.ApplyPromoteState(count);
@@ -483,13 +463,6 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
         return wrapped;
     }
 
-    private static bool IsNewer(DateTimeOffset? listed, DateTimeOffset? snapshot)
-    {
-        if (listed is null)
-        {
-            return false;
-        }
-
-        return snapshot is null || listed > snapshot;
-    }
+    private static bool IsNewer(DateTimeOffset? listed, DateTimeOffset? snapshot) =>
+        listed is not null && (snapshot is null || listed > snapshot);
 }

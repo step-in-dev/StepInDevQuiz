@@ -16,6 +16,8 @@ internal sealed class AttemptAnswersWindowController
     private CancellationTokenSource? _snapshotCts;
     private QuizAttemptAnswersViewModel? _openAnswers;
     private QuizAttemptAnswersWindow? _window;
+    private Func<string, CancellationToken, Task<QuizImageData?>>? _loadImage;
+    private AttemptImagePreviewStore _imageStore = new(null);
 
     public AttemptAnswersWindowController(
         Func<bool> isDisposed,
@@ -34,7 +36,15 @@ internal sealed class AttemptAnswersWindowController
 
     internal Func<AttemptAnswerActions?>? ActionsFactory { get; set; }
 
-    internal Func<string, CancellationToken, Task<QuizImageData?>>? LoadImage { get; set; }
+    internal Func<string, CancellationToken, Task<QuizImageData?>>? LoadImage
+    {
+        get => _loadImage;
+        set
+        {
+            _loadImage = value;
+            _imageStore = new AttemptImagePreviewStore(value);
+        }
+    }
 
     internal Action<QuizAttemptAnswersViewModel> ShowAnswers { get; set; }
 
@@ -82,10 +92,10 @@ internal sealed class AttemptAnswersWindowController
             _loadCts = loadCts;
             _loadingAttemptId = row.Id;
             viewModel = new QuizAttemptAnswersViewModel(
-                row,
+                row.ToSummary(),
                 _loadDetail,
                 ActionsFactory?.Invoke(),
-                LoadImage,
+                _imageStore,
                 loadCts.Token);
             viewModel.IsLoading = true;
             previous = _openAnswers;
@@ -170,6 +180,8 @@ internal sealed class AttemptAnswersWindowController
 
         previous?.Dispose();
     }
+
+    public void ClearImageCache() => _imageStore.Clear();
 
     private int CancelLoad()
     {
