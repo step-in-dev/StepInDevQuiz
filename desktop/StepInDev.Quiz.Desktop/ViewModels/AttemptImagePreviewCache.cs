@@ -47,6 +47,7 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     private readonly object _gate = new();
     private IReadOnlyDictionary<string, Bitmap> _active = EmptyActive;
     private int _generation;
+    private int _activeCommits;
     private bool _disposed;
 
     public AttemptImagePreviewCache(
@@ -121,44 +122,32 @@ internal sealed class AttemptImagePreviewCache : IDisposable
     }
 
     public bool CommitItems(
-        object syncRoot,
         PreparedAttemptImages prepared,
         Func<IReadOnlyList<AttemptAnswerItemViewModel>> buildItems,
         Func<IReadOnlyList<AttemptAnswerItemViewModel>> getOldItems,
         Action<IReadOnlyList<AttemptAnswerItemViewModel>> assignItems,
-        Func<bool> isViewModelDisposed)
+        Func<bool> isStaleOrDisposed)
     {
+        var wrapped = buildItems();
         IReadOnlyList<Bitmap> retired = [];
         var swapped = false;
         try
         {
-            var wrapped = buildItems();
-            lock (syncRoot)
+            if (isStaleOrDisposed() || !TryBeginCommit(prepared, isStaleOrDisposed, out retired))
             {
-                if (isViewModelDisposed() || !TrySwap(prepared, out retired))
-                {
-                    ClearPreviews(wrapped);
-                    return false;
-                }
-
-                swapped = true;
-                var oldItems = getOldItems();
-                assignItems(wrapped);
-                ClearPreviews(oldItems);
-                return true;
+                ClearPreviews(wrapped);
+                return false;
             }
+
+            swapped = true;
+            var oldItems = getOldItems();
+            assignItems(wrapped);
+            ClearPreviews(oldItems);
+            return true;
         }
         finally
         {
-            if (!swapped)
-            {
-                prepared.DisposeNewlyCreated();
-            }
-
-            foreach (var bitmap in retired)
-            {
-                bitmap.Dispose();
-            }
+            FinalizeCommit(prepared, wrapped, swapped, retired);
         }
     }
 
@@ -170,13 +159,63 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         }
     }
 
-    public bool TrySwap(
+    public void Dispose()
+    {
+        IReadOnlyDictionary<string, Bitmap> toDispose = EmptyActive;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_activeCommits == 0)
+            {
+                toDispose = _active;
+                _active = EmptyActive;
+            }
+        }
+
+        foreach (var bitmap in toDispose.Values)
+        {
+            bitmap.Dispose();
+        }
+    }
+
+    private void FinalizeCommit(
         PreparedAttemptImages prepared,
+        IReadOnlyList<AttemptAnswerItemViewModel> wrapped,
+        bool swapped,
+        IReadOnlyList<Bitmap> retired)
+    {
+        if (!swapped)
+        {
+            prepared.DisposeNewlyCreated();
+        }
+        else if (EndCommit() is { } deferredDispose)
+        {
+            ClearPreviews(wrapped);
+            foreach (var bitmap in deferredDispose.Values)
+            {
+                bitmap.Dispose();
+            }
+        }
+
+        foreach (var bitmap in retired)
+        {
+            bitmap.Dispose();
+        }
+    }
+
+    private bool TryBeginCommit(
+        PreparedAttemptImages prepared,
+        Func<bool> isStaleOrDisposed,
         out IReadOnlyList<Bitmap> retired)
     {
         lock (_gate)
         {
-            if (_disposed || prepared.Generation != _generation)
+            if (_disposed || isStaleOrDisposed() || prepared.Generation != _generation)
             {
                 retired = [];
                 return false;
@@ -193,32 +232,25 @@ internal sealed class AttemptImagePreviewCache : IDisposable
 
             _generation++;
             _active = prepared.Active;
+            _activeCommits++;
             retired = toDispose;
             return true;
         }
     }
 
-    public IEnumerable<Bitmap> DetachForDispose()
+    private IReadOnlyDictionary<string, Bitmap>? EndCommit()
     {
         lock (_gate)
         {
-            if (_disposed)
+            _activeCommits--;
+            if (!_disposed || _activeCommits != 0)
             {
-                return [];
+                return null;
             }
 
-            _disposed = true;
             var toDispose = _active;
             _active = EmptyActive;
-            return toDispose.Values;
-        }
-    }
-
-    public void Dispose()
-    {
-        foreach (var bitmap in DetachForDispose())
-        {
-            bitmap.Dispose();
+            return toDispose;
         }
     }
 
