@@ -15,14 +15,17 @@
         MinWidth="{x:Static quizzes:UiPreferences.MinWindowWidth}"
         MinHeight="{x:Static quizzes:UiPreferences.MinWindowHeight}"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="44">
+        ExtendClientAreaTitleBarHeightHint="44"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton">
 
-    <Window.Styles>
-        <!-- Keep Window.Title for taskbar/OS chrome without drawing duplicate text over HeaderBar. -->
-        <Style Selector="WindowDrawnDecorations /template/ Panel#PART_TitleTextPanel > TextBlock">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-    </Window.Styles>
+    <Window.WindowDecorationsTheme>
+        <ControlTheme TargetType="WindowDrawnDecorations"
+                      BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+            <!-- MainWindow paints an opaque ImageBrush across the full window; zeroing the
+                 client-side shadow inset keeps caption buttons aligned with HeaderBar in Normal state. -->
+            <Setter Property="DefaultShadowThickness" Value="0" />
+        </ControlTheme>
+    </Window.WindowDecorationsTheme>
 
     <Window.Background>
         <ImageBrush Source="/Assets/window-background.webp"
@@ -50,7 +53,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="3*" MaxWidth="340" />
+                        <ColumnDefinition Width="3*" MinWidth="170" MaxWidth="340" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" MinWidth="24" />
                         <ColumnDefinition Width="Auto" />
@@ -58,11 +61,12 @@
 
                     <Image x:Name="AppBrandBadge"
                            Grid.Column="0"
-                           Source="/Assets/app-icon.ico"
-                           Width="20"
-                           Height="20"
+                           Source="/Assets/app-icon.png"
+                           Width="30"
+                           Height="30"
                            Margin="0,0,8,0"
                            VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"
                            ToolTip.Tip="{Binding WindowTitle}"
                            IsHitTestVisible="False"
                            IsVisible="False" />

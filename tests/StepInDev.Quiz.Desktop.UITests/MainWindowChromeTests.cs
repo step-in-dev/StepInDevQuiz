@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
@@ -90,6 +92,28 @@ public sealed class MainWindowChromeTests
         AssertFitsInWindow(window, openButton);
         AssertFitsInWindow(window, dragRegion);
         AssertFitsInWindow(window, captionSpacer);
+    }
+
+    [AvaloniaTest]
+    public void MainWindow_DrawnDecorations_OmitsFullScreenAndZeroesShadowInset()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, 1100, 720);
+
+        Assert.That(
+            WindowDrawnDecorations.GetTitleBarDecorations(window),
+            Is.EqualTo(TitleBarDecorations.MinimizeButton | TitleBarDecorations.MaximizeButton | TitleBarDecorations.CloseButton));
+
+        var theme = window.WindowDecorationsTheme;
+        Assert.That(theme, Is.Not.Null);
+        var shadowSetter = theme!.Setters
+            .OfType<Setter>()
+            .SingleOrDefault(setter => setter.Property == WindowDrawnDecorations.DefaultShadowThicknessProperty);
+        Assert.That(shadowSetter?.Value, Is.EqualTo(default(Thickness)));
+
+        var brandBadge = FindByName<Image>(window, "AppBrandBadge");
+        Assert.That(brandBadge.Width, Is.EqualTo(30));
+        Assert.That(brandBadge.Height, Is.EqualTo(30));
     }
 
     private static MainWindow ShowMainWindow(EditorTestHost host, double width, double height)
