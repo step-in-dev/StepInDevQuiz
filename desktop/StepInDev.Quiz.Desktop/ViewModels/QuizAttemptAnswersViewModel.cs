@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -438,10 +439,16 @@ public sealed partial class QuizAttemptAnswersViewModel : ViewModelBase, IDispos
             return;
         }
 
+        IEnumerable<Bitmap> bitmaps;
         lock (_itemsGate)
         {
             AttemptImagePreviewCache.ClearPreviews(Items);
-            _images.Dispose();
+            bitmaps = _images.DetachForDispose();
+        }
+
+        foreach (var bitmap in bitmaps)
+        {
+            bitmap.Dispose();
         }
     }
 

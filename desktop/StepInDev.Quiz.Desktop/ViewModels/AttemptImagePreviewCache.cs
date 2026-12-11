@@ -5,9 +5,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 internal sealed class PreparedAttemptImages
 {
-    private static readonly IReadOnlyDictionary<string, Bitmap> EmptyActive =
-        new Dictionary<string, Bitmap>(StringComparer.Ordinal);
-
     private readonly List<Bitmap> _newlyCreated;
 
     public PreparedAttemptImages(
@@ -19,8 +16,6 @@ internal sealed class PreparedAttemptImages
         _newlyCreated = newlyCreated;
         Generation = generation;
     }
-
-    public static PreparedAttemptImages Empty { get; } = new(EmptyActive, []);
 
     public IReadOnlyDictionary<string, Bitmap> Active { get; }
 
@@ -203,22 +198,25 @@ internal sealed class AttemptImagePreviewCache : IDisposable
         }
     }
 
-    public void Dispose()
+    public IEnumerable<Bitmap> DetachForDispose()
     {
-        IReadOnlyDictionary<string, Bitmap> toDispose;
         lock (_gate)
         {
             if (_disposed)
             {
-                return;
+                return [];
             }
 
             _disposed = true;
-            toDispose = _active;
+            var toDispose = _active;
             _active = EmptyActive;
+            return toDispose.Values;
         }
+    }
 
-        foreach (var bitmap in toDispose.Values)
+    public void Dispose()
+    {
+        foreach (var bitmap in DetachForDispose())
         {
             bitmap.Dispose();
         }
