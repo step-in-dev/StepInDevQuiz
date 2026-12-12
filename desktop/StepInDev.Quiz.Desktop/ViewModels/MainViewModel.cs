@@ -60,7 +60,6 @@ public partial class MainViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(StopServerCommand))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenUrlCommand))]
-    [NotifyPropertyChangedFor(nameof(WindowTitle))]
     public partial bool IsServerRunning { get; set; }
 
     [ObservableProperty]
@@ -159,9 +158,7 @@ public partial class MainViewModel : ViewModelBase
     private static readonly string AppVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
     public string AppVersionText { get; } = $"v{AppVersion}";
 
-    public string WindowTitle => IsServerRunning
-        ? $"StepInDev Quiz {AppVersion} — Веб-сервер запущен"
-        : $"StepInDev Quiz {AppVersion} — Веб-сервер остановлен";
+    public string WindowTitle { get; } = "StepInDev Quiz";
 
     public async Task BootstrapAsync(Action<ServiceProvider> onServicesBuilt)
     {
