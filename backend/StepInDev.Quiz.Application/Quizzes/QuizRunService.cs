@@ -5,7 +5,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizRunService : IQuizRunService
 {
-    private const string RunNotFoundMessage = "Проведение не найдено.";
+    private const string RunNotFoundMessage = "Группа не найдена.";
 
 
     private readonly IQuizRepository _quizzes;
@@ -79,6 +79,22 @@ public sealed class QuizRunService : IQuizRunService
 
         var deleted = await _runs.DeleteRun(runId, cancellationToken);
         if (!deleted)
+        {
+            throw new QuizAttemptInvalidException(RunNotFoundMessage);
+        }
+    }
+
+    public async Task SetActiveRun(
+        Guid runId,
+        CancellationToken cancellationToken = default)
+    {
+        if (runId == Guid.Empty)
+        {
+            throw new QuizAttemptInvalidException(RunNotFoundMessage);
+        }
+
+        var activated = await _runs.SetActiveRun(runId, cancellationToken);
+        if (!activated)
         {
             throw new QuizAttemptInvalidException(RunNotFoundMessage);
         }

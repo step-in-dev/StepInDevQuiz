@@ -20,7 +20,7 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         ArgumentNullException.ThrowIfNull(attempt);
         if (attempt.RunId == Guid.Empty)
         {
-            throw new QuizAttemptInvalidException("Попытка не связана с проведением.");
+            throw new QuizAttemptInvalidException("Попытка не связана с группой.");
         }
         try
         {

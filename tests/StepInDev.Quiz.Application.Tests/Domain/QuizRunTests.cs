@@ -103,7 +103,7 @@ public sealed class QuizRunTests
 
         var ex = Assert.Throws<ArgumentException>(() => attempt.AssignRun(Guid.Empty));
 
-        Assert.That(ex!.Message, Does.Contain("Нужен идентификатор проведения."));
+        Assert.That(ex!.Message, Does.Contain("Нужен идентификатор группы."));
         Assert.That(attempt.RunId, Is.EqualTo(Guid.Empty));
     }
 }

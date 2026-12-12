@@ -8,7 +8,7 @@ namespace StepInDev.Quiz.Infrastructure.Repositories;
 
 public sealed class EfQuizRunRepository : IQuizRunRepository
 {
-    private const string RunNotFoundMessage = "Проведение не найдено.";
+    private const string RunNotFoundMessage = "Группа не найдена.";
 
 
     private readonly QuizDbContext _db;
@@ -123,6 +123,39 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
         return true;
     }
 
+    public async Task<bool> SetActiveRun(Guid runId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
+        var meta = await _db.QuizRuns
+            .AsNoTracking()
+            .Where(run => run.Id == runId)
+            .Select(run => new RunMetaRow(run.Id, run.QuizId, run.IsActive))
+            .FirstOrDefaultAsync(cancellationToken);
+        if (meta is null)
+        {
+            return false;
+        }
+
+        if (!meta.IsActive)
+        {
+            await _db.QuizRuns
+                .Where(run => run.QuizId == meta.QuizId && run.IsActive)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(run => run.IsActive, false),
+                    cancellationToken);
+            await _db.QuizRuns
+                .Where(run => run.Id == runId)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(run => run.IsActive, true),
+                    cancellationToken);
+            DetachTrackedRuns(meta.QuizId);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<QuizRunListRow>> ListRunSummaries(
         Guid quizId,
         CancellationToken cancellationToken = default)
@@ -178,7 +211,7 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
         if (attempt.QuizId != target.QuizId)
         {
             throw new QuizAttemptInvalidException(
-                "Попытку можно перенести только в проведение этого же теста.");
+                "Попытку можно перенести только в группу этого же теста.");
         }
 
         if (attempt.RunId == targetRunId)
@@ -210,7 +243,7 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
             ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
         if (pivot.RunId == Guid.Empty)
         {
-            throw new QuizAttemptInvalidException("У попытки нет проведения.");
+            throw new QuizAttemptInvalidException("У попытки нет группы.");
         }
 
         var sourceRun = await _db.QuizRuns

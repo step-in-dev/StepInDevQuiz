@@ -70,6 +70,18 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(TimeTooltipText))]
     public partial string? RunLabel { get; set; }
 
+    [ObservableProperty]
+    public partial bool ShowRunGroupHeader { get; set; }
+
+    [ObservableProperty]
+    public partial string? RunGroupHeaderText { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRunGroupActive { get; set; }
+
+    [ObservableProperty]
+    public partial string SplitMenuHeader { get; set; } = "Отделить в новую группу…";
+
     public bool Matches(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
@@ -226,7 +238,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
                 : $"{opened}{Environment.NewLine}Отправлен: {SubmittedAtText}";
             return string.IsNullOrWhiteSpace(RunLabel)
                 ? text
-                : $"{text}{Environment.NewLine}Проведение: {RunLabel}";
+                : $"{text}{Environment.NewLine}Группа: {RunLabel}";
         }
     }
 

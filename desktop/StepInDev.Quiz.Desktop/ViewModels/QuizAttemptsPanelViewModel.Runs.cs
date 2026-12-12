@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia.Controls.Notifications;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Attempts;
@@ -15,37 +17,89 @@ public sealed partial class QuizAttemptsPanelViewModel
         (title, message, initial, placeholder, maxLength, allowEmpty) =>
             ShellDialogs.PromptTextAsync(title, message, initial, placeholder, maxLength, allowEmpty);
 
-    public bool ShowOverflow => HasAttempts || RunsController.HasRuns;
+    private RunSplitGapDetector.SplitGapSuggestion? _splitGapSuggestion;
+    private (Guid RunId, Guid PivotAttemptId)? _dismissedGapKey;
+
+    [ObservableProperty]
+    public partial bool ShowSplitGapHint { get; set; }
+
+    [ObservableProperty]
+    public partial string SplitGapHintText { get; set; } = string.Empty;
+
+    private int TotalResultsCount => Math.Max(RunsController.TotalAttemptCount, Attempts.Count);
+
+    public bool ShowOverflow => HasAttempts && RunsController.ShowClearAllAttempts;
 
     internal void WireRunsController()
     {
-        RunsController.AttachCommands(SelectRunCommand, StartNewRunCommand);
+        RunsController.AttachCommands(SelectRunByIdCommand);
         RunsController.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(QuizRunsController.RunCount)
+            if (args.PropertyName is nameof(QuizRunsController.TotalAttemptCount)
+                or nameof(QuizRunsController.SelectedBadgeText))
+            {
+                NotifyTabHeaderChanged();
+            }
+
+            if (args.PropertyName is nameof(QuizRunsController.ShowClearAllAttempts)
+                or nameof(QuizRunsController.RunCount)
                 or nameof(QuizRunsController.HasRuns))
             {
                 OnPropertyChanged(nameof(ShowOverflow));
+            }
+
+            if (args.PropertyName is nameof(QuizRunsController.SelectedRunId)
+                or nameof(QuizRunsController.IsAllRunsSelected))
+            {
+                NotifyTabHeaderChanged();
+                UpdateSplitGapHint();
+                if (Attempts.Count == 0)
+                {
+                    EmptyMessage = EmptyMessageForCurrentSelection();
+                }
             }
         };
     }
 
     partial void OnHasAttemptsChanged(bool value) => OnPropertyChanged(nameof(ShowOverflow));
 
-    [RelayCommand]
-    private void SelectRun(QuizRunMenuItemViewModel? item)
+    internal string EmptyMessageForCurrentSelection()
     {
-        if (item is null || _disposed)
+        if (RunsController.SelectedRun is { IsActive: true } run
+            && !string.IsNullOrWhiteSpace(run.Name))
+        {
+            return $"В группе «{run.Name.Trim()}» пока нет попыток. Новые попытки учеников появятся здесь.";
+        }
+
+        return "Пока нет попыток.";
+    }
+
+    [RelayCommand]
+    private void SelectRunById(Guid? runId)
+    {
+        if (_disposed)
         {
             return;
         }
 
-        RunsController.Select(item.RunId);
+        RunsController.Select(runId);
         RefreshNow();
     }
 
     [RelayCommand]
-    private async Task StartNewRunAsync()
+    private void SelectActiveRun()
+    {
+        if (_disposed || RunsController.ActiveRun is not { } active)
+        {
+            return;
+        }
+
+        RunsController.Select(active.Id);
+        RefreshNow();
+    }
+
+    [RelayCommand]
+    private async Task StartNewRunAsync(string? name)
     {
         var quizId = CurrentQuizId;
         if (quizId is null || _disposed)
@@ -53,22 +107,10 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        var name = await PromptRunNameAsync(
-            "Новое проведение",
-            "Название (необязательно):",
-            string.Empty,
-            "Например, 8А (1 гр.)",
-            QuizRun.NameMaxLength,
-            true);
-        if (name is null || _disposed)
-        {
-            return;
-        }
-
         try
         {
             var created = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.StartNewRun(quizId.Value, name.Trim(), _lifetime.Token));
+                service.StartNewRun(quizId.Value, name?.Trim(), _lifetime.Token));
             RunsController.Select(created.Id);
             RefreshNow();
         }
@@ -80,22 +122,22 @@ public sealed partial class QuizAttemptsPanelViewModel
         {
             Debug.WriteLine(ex);
             _shell.Notifier.Show(
-                $"Не удалось начать проведение: {FormatExceptionDetail(ex)}",
+                $"Не удалось создать группу: {FormatExceptionDetail(ex)}",
                 NotificationType.Error);
         }
     }
 
     [RelayCommand]
-    private async Task RenameRunAsync()
+    private async Task RenameRunAsync(Guid? runId)
     {
-        var run = RunsController.SelectedRun;
+        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
         if (run is null || _disposed)
         {
             return;
         }
 
         var name = await PromptRunNameAsync(
-            "Переименовать проведение",
+            "Переименовать группу",
             "Название (можно оставить пустым):",
             run.Name,
             "Например, 8А (1 гр.)",
@@ -120,23 +162,52 @@ public sealed partial class QuizAttemptsPanelViewModel
         {
             Debug.WriteLine(ex);
             _shell.Notifier.Show(
-                $"Не удалось переименовать проведение: {FormatExceptionDetail(ex)}",
+                $"Не удалось переименовать группу: {FormatExceptionDetail(ex)}",
                 NotificationType.Error);
         }
     }
 
     [RelayCommand]
-    private async Task DeleteRunAsync()
+    private async Task SetActiveRunAsync(Guid? runId)
     {
-        var run = RunsController.SelectedRun;
+        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
+        if (run is null || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _shell.Services.For<IQuizRunService>().UseAsync(service =>
+                service.SetActiveRun(run.Id, _lifetime.Token));
+            RunsController.Select(run.Id);
+            RefreshNow();
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            _shell.Notifier.Show(
+                $"Не удалось сделать группу текущей: {FormatExceptionDetail(ex)}",
+                NotificationType.Error);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteRunAsync(Guid? runId)
+    {
+        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
         if (run is null || _disposed)
         {
             return;
         }
 
         var confirmed = await ConfirmAsync(
-            "Удалить проведение",
-            $"Удалить проведение «{QuizRunsController.FormatLabel(run)}» и все его результаты ({run.AttemptCount})?");
+            "Удалить группу",
+            $"Удалить группу «{QuizRunsController.FormatLabel(run)}» и все её результаты ({run.AttemptCount})?");
         if (!confirmed || _disposed)
         {
             return;
@@ -156,7 +227,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         {
             Debug.WriteLine(ex);
             _shell.Notifier.Show(
-                $"Не удалось удалить проведение: {FormatExceptionDetail(ex)}",
+                $"Не удалось удалить группу: {FormatExceptionDetail(ex)}",
                 NotificationType.Error);
         }
     }
@@ -198,8 +269,8 @@ public sealed partial class QuizAttemptsPanelViewModel
 
         var movedCount = CountAttemptsFrom(row);
         var name = await PromptRunNameAsync(
-            "Отделить в новое проведение",
-            $"Перенести {movedCount} {AttemptsWord(movedCount)} (от «{row.FullName}» и новее) в новое проведение. Название (необязательно):",
+            "Отделить в новую группу",
+            $"Перенести {movedCount} {AttemptsWord(movedCount)} (от «{row.FullName}» и новее) в новую группу. Название (необязательно):",
             string.Empty,
             "Например, 8А (2 гр.)",
             QuizRun.NameMaxLength,
@@ -229,6 +300,32 @@ public sealed partial class QuizAttemptsPanelViewModel
         }
     }
 
+    [RelayCommand]
+    private async Task SplitFromGapHintAsync()
+    {
+        if (_splitGapSuggestion is not { } suggestion)
+        {
+            return;
+        }
+
+        var row = Attempts.FirstOrDefault(item => item.Id == suggestion.PivotAttemptId);
+        if (row is not null)
+        {
+            await SplitAttemptAsync(row);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissSplitGapHint()
+    {
+        if (_splitGapSuggestion is { } suggestion)
+        {
+            _dismissedGapKey = (suggestion.RunId, suggestion.PivotAttemptId);
+        }
+
+        ClearSplitGapHint();
+    }
+
     internal bool CanSplitRow(QuizAttemptRowViewModel row)
     {
         if (row.RunId == Guid.Empty)
@@ -244,15 +341,115 @@ public sealed partial class QuizAttemptsPanelViewModel
     internal int CountAttemptsFrom(QuizAttemptRowViewModel row) =>
         Attempts.Count(item => item.RunId == row.RunId && item.OpenedAt >= row.OpenedAt);
 
+    internal List<QuizAttemptSummary> OrderSummariesForDisplay(
+        IReadOnlyList<QuizAttemptSummary> summaries)
+    {
+        if (!RunsController.IsAllRunsSelected)
+        {
+            return summaries.OrderByDescending(item => item.OpenedAt).ToList();
+        }
+
+        return summaries
+            .OrderBy(item => RunsController.GetRunDisplayOrder(item.RunId))
+            .ThenByDescending(item => item.OpenedAt)
+            .ToList();
+    }
+
     internal void ApplyRowRunActions()
     {
+        var allRuns = RunsController.IsAllRunsSelected;
+        Guid? previousRunId = null;
+        var indexInGroup = 0;
         foreach (var row in Attempts)
         {
             row.CanSplit = CanSplitRow(row);
-            row.RunLabel = RunsController.IsAllRunsSelected
-                ? RunsController.LabelFor(row.RunId)
-                : null;
+            row.SplitMenuHeader = row.CanSplit
+                ? FormatSplitMenuHeader(row)
+                : "Отделить в новую группу…";
+            if (!allRuns)
+            {
+                ClearRowGroup(row);
+                continue;
+            }
+
+            row.RunLabel = RunsController.LabelFor(row.RunId);
+            var isNewGroup = previousRunId != row.RunId;
+            row.ShowRunGroupHeader = isNewGroup;
+            row.IsRunGroupActive = isNewGroup && RunsController.IsRunActive(row.RunId);
+            if (isNewGroup)
+            {
+                indexInGroup = 0;
+                row.RunGroupHeaderText = FormatGroupHeaderText(row.RunId);
+            }
+
+            row.IsAlternateRow = (indexInGroup++ & 1) == 1;
+            previousRunId = row.RunId;
         }
+
+        UpdateSplitGapHint();
+    }
+
+    internal void UpdateSplitGapHint()
+    {
+        if (RunsController.IsAllRunsSelected || RunsController.SelectedRun is not { } selected)
+        {
+            ClearSplitGapHint();
+            return;
+        }
+
+        var suggestion = RunSplitGapDetector.Detect(selected.Id, Attempts);
+        if (suggestion is null || IsDismissedGap(suggestion))
+        {
+            ClearSplitGapHint();
+            return;
+        }
+
+        _splitGapSuggestion = suggestion;
+        var time = suggestion.PivotOpenedAt.ToLocalTime()
+            .ToString("HH:mm", CultureInfo.CurrentCulture);
+        SplitGapHintText =
+            $"Похоже, с {time} началась новая группа ({suggestion.MovedCount} {AttemptsWord(suggestion.MovedCount)}).";
+        ShowSplitGapHint = true;
+    }
+
+    internal void ResetSplitGapHint()
+    {
+        _dismissedGapKey = null;
+        ClearSplitGapHint();
+    }
+
+    private void ClearSplitGapHint()
+    {
+        _splitGapSuggestion = null;
+        ShowSplitGapHint = false;
+        SplitGapHintText = string.Empty;
+    }
+
+    private bool IsDismissedGap(RunSplitGapDetector.SplitGapSuggestion suggestion) =>
+        _dismissedGapKey is { } key
+        && key.RunId == suggestion.RunId
+        && key.PivotAttemptId == suggestion.PivotAttemptId;
+
+    private string FormatSplitMenuHeader(QuizAttemptRowViewModel row)
+    {
+        var moved = CountAttemptsFrom(row);
+        var time = row.OpenedAt.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
+        return $"Отделить {moved} {AttemptsWord(moved)} (с {time} и новее) в новую группу…";
+    }
+
+    private string FormatGroupHeaderText(Guid runId)
+    {
+        var count = RunsController.GetRun(runId)?.AttemptCount
+            ?? Attempts.Count(item => item.RunId == runId);
+        return $"{RunsController.LabelFor(runId)} · {count}";
+    }
+
+    private static void ClearRowGroup(QuizAttemptRowViewModel row)
+    {
+        row.RunLabel = null;
+        row.ShowRunGroupHeader = false;
+        row.RunGroupHeaderText = null;
+        row.IsRunGroupActive = false;
     }
 
     private Guid? CurrentQuizId

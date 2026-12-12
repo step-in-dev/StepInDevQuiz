@@ -180,7 +180,7 @@ public sealed class QuizAttempt
     {
         if (runId == Guid.Empty)
         {
-            throw new ArgumentException("Нужен идентификатор проведения.", nameof(runId));
+            throw new ArgumentException("Нужен идентификатор группы.", nameof(runId));
         }
 
         RunId = runId;

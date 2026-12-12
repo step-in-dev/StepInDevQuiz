@@ -60,7 +60,7 @@ public sealed class QuizRunsViewModelTests
         Assert.That(controller.IsAllRunsSelected, Is.True);
         Assert.That(controller.EffectiveRunId, Is.Null);
         Assert.That(controller.HasSelectedRun, Is.False);
-        Assert.That(controller.SelectedLabel, Is.EqualTo("Все проведения"));
+        Assert.That(controller.SelectedLabel, Is.EqualTo("Все группы"));
     }
 
     [Test]
@@ -119,6 +119,7 @@ public sealed class QuizRunsViewModelTests
         controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
 
         Assert.That(controller.ClearAttemptsHeader, Is.EqualTo("Очистить результаты…"));
+        Assert.That(controller.ShowClearAllAttempts, Is.False);
 
         controller.Select(null);
         Assert.That(controller.ClearAttemptsHeader, Is.EqualTo("Очистить все результаты…"));
@@ -148,18 +149,18 @@ public sealed class QuizRunsViewModelTests
             Does.Contain("Zoe").And.Contain("Bob").And.Not.Contain("Ann"));
         Assert.That(fx.Host.Attempts.ListRunIdHistory, Does.Contain((Guid?)fx.ActiveRun.Id));
         Assert.That(fx.Host.Panel.RunsController.SelectedRunId, Is.EqualTo(fx.ActiveRun.Id));
-        Assert.That(fx.Host.Panel.RunsController.PickerItems,
-            Has.Some.Matches<QuizRunMenuItemViewModel>(item =>
-                item.IsAllRunsChoice && item.RunId is null));
+        Assert.That(fx.Host.Panel.RunsController.VisibleChips.Select(chip => chip.RunId),
+            Does.Contain(fx.ActiveRun.Id).And.Contain(fx.FirstRun.Id));
+        Assert.That(fx.Host.Panel.RunsController.AllRunsChip, Is.Not.Null);
+        Assert.That(fx.Host.Panel.RunsController.AllRunsChip!.RunId, Is.Null);
+        Assert.That(fx.Host.Panel.RunsController.AllRunsChip.IsSelected, Is.False);
     }
 
     [Test]
     public async Task SelectAllRuns_LoadsAllAttempts()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
-        var allRunsItem = fx.Host.Panel.RunsController.PickerItems.Single(item => item.IsAllRunsChoice);
-
-        fx.Host.Panel.SelectRunCommand.Execute(allRunsItem);
+        fx.Host.Panel.SelectRunByIdCommand.Execute(null);
 
         await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.Attempts.Count == 3);
         Assert.That(fx.Host.Attempts.ListRunIdHistory[^1], Is.Null);
@@ -167,7 +168,7 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public async Task StartNewRun_PromptsNameCallsServiceAndSelectsNewRun()
+    public async Task StartNewRun_NameFromFlyoutCallsServiceAndSelectsNewRun()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
         var newRunId = Guid.NewGuid();
@@ -175,9 +176,8 @@ public sealed class QuizRunsViewModelTests
         var archivedActive = fx.ActiveRun with { IsActive = false };
         fx.Host.Runs.Seed(fx.Quiz.Id, new QuizRunsOverview([fx.FirstRun, archivedActive, newRun], T0));
         fx.Host.Runs.StartNewResult = newRun;
-        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) => Task.FromResult<string?>("  5 «В»  ");
 
-        await fx.Host.Panel.StartNewRunCommand.ExecuteAsync(null);
+        await fx.Host.Panel.StartNewRunCommand.ExecuteAsync("  5 «В»  ");
 
         await AttemptsPanelTestHost.WaitForAsync(() =>
             fx.Host.Panel.RunsController.SelectedRunId == newRunId);
@@ -261,7 +261,7 @@ public sealed class QuizRunsViewModelTests
 
         Assert.DoesNotThrow(() => _ = controller.SelectedBadgeText);
         Assert.DoesNotThrow(() => _ = controller.SelectedLabel);
-        Assert.That(controller.SelectedLabel, Is.EqualTo("Проведение"));
+        Assert.That(controller.SelectedLabel, Is.EqualTo("Группа"));
         Assert.That(controller.HasSelectedRun, Is.False);
     }
 
@@ -289,13 +289,15 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public void PickerItems_NoRuns_NoLeadingSeparator()
+    public void Strip_NoRuns_NoChipsNoOverflow()
     {
         var controller = new QuizRunsController();
-        controller.AttachCommands(new RelayCommand(() => { }), new RelayCommand(() => { }));
+        controller.AttachCommands(new RelayCommand<Guid?>(_ => { }));
 
-        Assert.That(controller.PickerItems.Any(item => item.Header == "-"), Is.False);
-        Assert.That(controller.PickerItems.Single().Header, Is.EqualTo("Новое проведение…"));
+        Assert.That(controller.VisibleChips, Is.Empty);
+        Assert.That(controller.OverflowItems, Is.Empty);
+        Assert.That(controller.HasOverflowRuns, Is.False);
+        Assert.That(controller.AllRunsChip, Is.Null);
     }
 
     [Test]
@@ -331,9 +333,8 @@ public sealed class QuizRunsViewModelTests
         var archivedActive = fx.ActiveRun with { IsActive = false };
         fx.Host.Runs.Seed(fx.Quiz.Id, new QuizRunsOverview([fx.FirstRun, archivedActive, newRun], T0));
         fx.Host.Runs.StartNewResult = newRun;
-        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) => Task.FromResult<string?>("5 «В»");
 
-        await fx.Host.Panel.StartNewRunCommand.ExecuteAsync(null);
+        await fx.Host.Panel.StartNewRunCommand.ExecuteAsync("5 «В»");
 
         await AttemptsPanelTestHost.WaitForAsync(() =>
             fx.Host.Panel.RunsController.SelectedRunId == newRunId);
@@ -345,9 +346,7 @@ public sealed class QuizRunsViewModelTests
     public async Task SwitchingToPracticeQuiz_ClearsRuns_AndReturningToQuizResetsToActiveRun()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
-        var archivedItem = fx.Host.Panel.RunsController.PickerItems
-            .Single(item => item.RunId == fx.FirstRun.Id);
-        fx.Host.Panel.SelectRunCommand.Execute(archivedItem);
+        fx.Host.Panel.SelectRunByIdCommand.Execute(fx.FirstRun.Id);
         await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.Attempts.Count == 1);
 
         var practiceQuiz = QuizContentFixtures.EmptyQuiz("PracticeQuiz")

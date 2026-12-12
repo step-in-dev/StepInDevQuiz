@@ -11,43 +11,42 @@ using StepInDev.Quiz.Domain.Attempts;
 namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 
 /// <summary>
-/// Visual evidence for the «Проведения» run selector in the Results panel.
+/// Visual evidence for the «Группы» run strip in the Results panel.
 /// Run with <c>STEPINDEV_SCREENSHOT_DIR</c> set to get PNGs.
 /// </summary>
 [TestFixture]
 public sealed class QuizRunScreenshots
 {
+    private static readonly DateTimeOffset Day = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
+
     [AvaloniaTest]
-    public void Results_RunSelectorAllRuns()
+    public void Results_RunsAllGrouped()
     {
         using var host = new EditorTestHost();
         // Standalone panel with no selected quiz so poll sync does not wipe seeded rows.
         using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
         var quizId = Guid.NewGuid();
-        var firstRun = new QuizRunSummary(
-            Guid.NewGuid(), quizId, "5 «А» (1 гр.)",
-            new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero), false, 12, 11,
-            new DateTimeOffset(2026, 12, 10, 9, 40, 0, TimeSpan.Zero));
-        var secondRun = new QuizRunSummary(
-            Guid.NewGuid(), quizId, "5 «А» (2 гр.)",
-            new DateTimeOffset(2026, 12, 11, 9, 0, 0, TimeSpan.Zero), false, 3, 3,
-            new DateTimeOffset(2026, 12, 11, 9, 35, 0, TimeSpan.Zero));
         var activeRun = new QuizRunSummary(
-            Guid.NewGuid(), quizId, "5 «Б»",
-            new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero), true, 4, 2,
-            new DateTimeOffset(2026, 12, 12, 9, 31, 0, TimeSpan.Zero));
+            Guid.NewGuid(), quizId, "5 «Б»", Day, true, 2, 1, Day.AddMinutes(16));
+        var firstRun = new QuizRunSummary(
+            Guid.NewGuid(), quizId, "5 «А» (1 гр.)", Day.AddDays(-2), false, 2, 2,
+            Day.AddDays(-2).AddMinutes(24));
+        var secondRun = new QuizRunSummary(
+            Guid.NewGuid(), quizId, "5 «А» (2 гр.)", Day.AddDays(-1), false, 1, 1,
+            Day.AddDays(-1).AddMinutes(10));
         panel.RunsController.ApplyOverview(
             quizId,
             new QuizRunsOverview(
-                [firstRun, secondRun, activeRun],
-                new DateTimeOffset(2026, 12, 12, 9, 40, 0, TimeSpan.Zero)));
+                [activeRun, firstRun, secondRun],
+                Day.AddMinutes(16)));
         panel.RunsController.Select(null);
 
-        var openedAt = new DateTimeOffset(2026, 12, 12, 9, 2, 0, TimeSpan.Zero);
-        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, openedAt, submitted: true));
-        panel.Attempts.Add(Row("Петрова Анна", firstRun.Id, openedAt.AddMinutes(-1440), submitted: true));
-        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, openedAt.AddMinutes(10)));
-        panel.Attempts.Add(Row("Козлова Мария", secondRun.Id, openedAt.AddMinutes(-2880), submitted: true));
+        // Rows in grouped display order: active group first, then newest group.
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day.AddMinutes(2), submitted: true));
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(12)));
+        panel.Attempts.Add(Row("Петрова Анна", firstRun.Id, Day.AddDays(-2).AddMinutes(2), submitted: true));
+        panel.Attempts.Add(Row("Волков Олег", firstRun.Id, Day.AddDays(-2).AddMinutes(20), submitted: true));
+        panel.Attempts.Add(Row("Козлова Мария", secondRun.Id, Day.AddDays(-1).AddMinutes(2), submitted: true));
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
@@ -62,8 +61,55 @@ public sealed class QuizRunScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-selector"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-all-grouped"));
     }
+
+    [AvaloniaTest]
+    public void Results_RunsArchivedAndGap()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 4);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 4);
+        var thirdRun = Summary(quizId, "5 «В»", Day.AddDays(-2), active: false, attempts: 7);
+        var fourthRun = Summary(quizId, "6 «А»", Day.AddDays(-3), active: false, attempts: 9);
+        var fifthRun = Summary(quizId, "6 «Б»", Day.AddDays(-4), active: false, attempts: 3);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview(
+                [activeRun, archivedRun, thirdRun, fourthRun, fifthRun],
+                Day));
+        panel.RunsController.Select(archivedRun.Id);
+
+        panel.Attempts.Add(Row("Иванов Иван", archivedRun.Id, Day));
+        panel.Attempts.Add(Row("Петрова Анна", archivedRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.Attempts.Add(Row("Сидоров Пётр", archivedRun.Id, Day.AddMinutes(35), submitted: true));
+        panel.Attempts.Add(Row("Козлова Мария", archivedRun.Id, Day.AddMinutes(40)));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 560,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-archived-and-gap"));
+    }
+
+    private static QuizRunSummary Summary(
+        Guid quizId,
+        string name,
+        DateTimeOffset createdAt,
+        bool active,
+        int attempts) =>
+        new(Guid.NewGuid(), quizId, name, createdAt, active, attempts, attempts, createdAt);
 
     private static QuizAttemptRowViewModel Row(
         string fullName,

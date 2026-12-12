@@ -1,7 +1,7 @@
 namespace StepInDev.Quiz.Domain.Attempts;
 
 /// <summary>
-/// One classroom run («проведение») of a quiz: a teacher-side grouping of attempts
+/// One classroom run («группа») of a quiz: a teacher-side grouping of attempts
 /// (e.g. one class/subgroup sitting at the computers). Students never see runs.
 /// Exactly one run per quiz is active at a time; new attempts land in the active run.
 /// </summary>

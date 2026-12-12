@@ -27,6 +27,9 @@ public interface IQuizRunRepository
     /// <summary>Deletes the run and (via FK cascade) its attempts. Returns false when missing.</summary>
     Task<bool> DeleteRun(Guid runId, CancellationToken cancellationToken = default);
 
+    /// <summary>Marks the given run as active for its quiz (deactivating any other). Returns false when missing.</summary>
+    Task<bool> SetActiveRun(Guid runId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<QuizRunListRow>> ListRunSummaries(
         Guid quizId,
         CancellationToken cancellationToken = default);

@@ -5,6 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -17,7 +18,7 @@ namespace StepInDev.Quiz.Desktop.UITests;
 public sealed class ResultsPanelChromeTests
 {
     private static readonly string[] AttemptRowMenuHeaders =
-        ["Переименовать…", "Перенести в проведение", "Отделить с этой попытки в новое проведение…", "Удалить…"];
+        ["Переименовать…", "Перенести в группу", "Отделить в новую группу…", "Удалить…"];
 
     [AvaloniaTest]
     public void AnalyticsRow_Tap_InvokesDiscussCommand()
@@ -164,11 +165,12 @@ public sealed class ResultsPanelChromeTests
 
         var menu = attemptBorder.ContextMenu
             ?? throw new AssertionException("Attempt row should have a ContextMenu");
-        var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();
-        Assert.That(headers, Is.EqualTo(AttemptRowMenuHeaders));
 
+        // Bound headers (split label) resolve when the menu opens and inherits DataContext.
         menu.Open(attemptBorder);
         Dispatcher.UIThread.RunJobs();
+        var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();
+        Assert.That(headers, Is.EqualTo(AttemptRowMenuHeaders));
 
         var renameItem = OpenMenuItem(window, "Переименовать…");
         Assert.That(renameItem.Command, Is.SameAs(panel.RenameAttemptCommand));
@@ -200,6 +202,139 @@ public sealed class ResultsPanelChromeTests
         Assert.That(openAnswersCalled, Is.False);
         menu.Close();
     }
+
+    [AvaloniaTest]
+    public void GroupChip_Click_SwitchesSelectionAndShowsArchivedBanner()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var t0 = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
+        var activeRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «Б»", t0, true, 2, 0, t0);
+        var archivedRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «А»", t0.AddDays(-1), false, 1, 0, t0);
+        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview([activeRun, archivedRun], t0));
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 560, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var archivedChip = ChipButton(window, archivedRun.Id);
+        Click(window, archivedChip, Center(archivedChip));
+        Assert.That(panel.RunsController.SelectedRunId, Is.EqualTo(archivedRun.Id));
+
+        var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
+        var banner = strip.FindControl<Border>("ArchivedRunBanner")
+            ?? throw new AssertionException("ArchivedRunBanner should exist");
+        Assert.That(banner.IsVisible, Is.True);
+        Assert.That(panel.RunsController.ArchivedBannerText, Does.Contain("«5 «Б»»"));
+
+        var backToCurrent = window.GetVisualDescendants().OfType<Button>()
+            .First(button => button.Content?.ToString() == "К текущей");
+        Click(window, backToCurrent, Center(backToCurrent));
+        Assert.That(panel.RunsController.SelectedRunId, Is.EqualTo(activeRun.Id));
+        Assert.That(banner.IsVisible, Is.False);
+    }
+
+    [AvaloniaTest]
+    public void NewRunFlyout_Enter_CreatesGroupWithTypedName()
+    {
+        using var host = new EditorTestHost();
+        var stub = new StubQuizRunService();
+        var provider = new ServiceCollection()
+            .AddScoped<IQuizRunService>(_ => stub)
+            .AddScoped<IQuizAttemptService>(_ => new StubQuizAttemptService())
+            .AddSingleton<IUiPreferencesStore>(_ => new FakeUiPreferencesStore())
+            .BuildServiceProvider();
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => host.Editor);
+        panel.NotifySelectedEditorChanged();
+        Dispatcher.UIThread.RunJobs();
+        panel.ShowResultsChrome = true;
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var newButton = window.GetVisualDescendants().OfType<Button>()
+            .First(button => button.Name == "NewRunButton");
+        var flyout = newButton.Flyout as Flyout
+            ?? throw new AssertionException("NewRunButton should use Flyout");
+        flyout.ShowAt(newButton);
+        Dispatcher.UIThread.RunJobs();
+
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single();
+        box.Text = "8А";
+        box.Focus();
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(stub.StartNewCalls, Has.Some.EqualTo((host.Seed.Id, (string?)"8А")));
+        Assert.That(flyout.IsOpen, Is.False);
+        provider.Dispose();
+    }
+
+    [AvaloniaTest]
+    public void SplitGapBanner_DismissButton_HidesBanner()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var t0 = new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
+        var activeRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «Б»", t0, true, 3, 0, t0);
+        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview([activeRun], t0));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, t0));
+        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, t0.AddMinutes(30)));
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, t0.AddMinutes(35)));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+        Assert.That(panel.ShowSplitGapHint, Is.True);
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 560, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
+        var banner = strip.FindControl<Border>("SplitGapBanner")
+            ?? throw new AssertionException("SplitGapBanner should exist");
+        Assert.That(banner.IsVisible, Is.True);
+
+        var dismiss = banner.GetVisualDescendants().OfType<Button>()
+            .First(button => ToolTip.GetTip(button)?.ToString() == "Не показывать");
+        Click(window, dismiss, Center(dismiss));
+
+        Assert.That(panel.ShowSplitGapHint, Is.False);
+        Assert.That(banner.IsVisible, Is.False);
+    }
+
+    private static Point Center(Visual visual) =>
+        new(Math.Max(visual.Bounds.Width / 2, 4), Math.Max(visual.Bounds.Height / 2, 4));
+
+    private static Button ChipButton(Window window, Guid runId) =>
+        window.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(button =>
+                button.Classes.Contains("run-chip-main")
+                && button.DataContext is QuizRunChipViewModel chip
+                && chip.RunId == runId)
+        ?? throw new AssertionException($"Group chip for run {runId} should be present");
+
+    private static QuizAttemptRowViewModel Row(string fullName, Guid runId, DateTimeOffset openedAt) =>
+        new(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            fullName,
+            Domain.Attempts.QuizAttemptStatus.Submitted,
+            openedAt,
+            openedAt.AddMinutes(4),
+            Correct: 3,
+            Total: 5,
+            RunId: runId));
 
     private static QuizAnalyticsReport Report(Guid questionId, string prompt) =>
         new(
@@ -241,5 +376,100 @@ public sealed class ResultsPanelChromeTests
         window.MouseDown(clickInWindow, MouseButton.Left);
         window.MouseUp(clickInWindow, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class StubQuizRunService : IQuizRunService
+    {
+        public List<(Guid QuizId, string? Name)> StartNewCalls { get; } = [];
+
+        public Task<QuizRunsOverview> ListByQuizId(
+            Guid quizId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new QuizRunsOverview([], null));
+
+        public Task<QuizRunSummary> StartNewRun(
+            Guid quizId,
+            string? name,
+            CancellationToken cancellationToken = default)
+        {
+            StartNewCalls.Add((quizId, name));
+            return Task.FromResult(new QuizRunSummary(
+                Guid.NewGuid(), quizId, name ?? string.Empty,
+                DateTimeOffset.UtcNow, true, 0, 0, null));
+        }
+
+        public Task RenameRun(Guid runId, string? name, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task DeleteRun(Guid runId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task SetActiveRun(Guid runId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task MoveAttempt(
+            Guid attemptId,
+            Guid targetRunId,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<QuizRunSplitResult> SplitFromAttempt(
+            Guid pivotAttemptId,
+            string? name,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class StubQuizAttemptService : IQuizAttemptService
+    {
+        public Task<TakingSettingsResponse> GetTakingSettings(
+            string code,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(new TakingSettingsResponse(
+                CollectStudentInfo: true, TimeLimitMinutes: 30, Practice: false));
+
+        public Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
+            Guid quizId,
+            Guid? runId = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<QuizAttemptSummary>>([]);
+
+        public Task<CreateAttemptResponse> CreateAttempt(
+            string code,
+            CreateAttemptRequest request,
+            string? clientIpAddress = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<QuizAttemptDetail> GetDetail(
+            Guid attemptId,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task RenameAttempt(
+            Guid attemptId,
+            string fullName,
+            CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
+            Guid attemptId,
+            Guid questionId,
+            int? earnedPoints,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
+            Guid quizId,
+            Guid questionId,
+            string answerText,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

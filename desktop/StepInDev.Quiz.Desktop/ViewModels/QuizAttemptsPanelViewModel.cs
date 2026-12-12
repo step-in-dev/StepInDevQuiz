@@ -92,7 +92,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     internal int AttemptSyncCount { get; private set; }
 
     public string TabHeader =>
-        Attempts.Count > 0 ? $"Результаты ({Attempts.Count})" : "Результаты";
+        TotalResultsCount > 0 ? $"Результаты ({TotalResultsCount})" : "Результаты";
 
     public bool ShowMarkColumn
     {
@@ -267,7 +267,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             }
 
             quizId = _quizId.Value;
-            count = Attempts.Count;
+            count = TotalResultsCount;
         }
 
         var confirmed = await ConfirmAsync(
@@ -407,6 +407,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
+        ResetSplitGapHint();
         RunsController.Reset();
         _answers.CloseOpen();
         Attempts.Clear();
@@ -448,9 +449,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         int generation,
         Guid expectedQuizId)
     {
-        var ordered = summaries
-            .OrderByDescending(item => item.OpenedAt)
-            .ToList();
+        var ordered = OrderSummariesForDisplay(summaries);
 
         lock (_gate)
         {
@@ -469,7 +468,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 NotifyTabHeaderChanged();
                 if (!HasAttempts)
                 {
-                    EmptyMessage = "Пока нет попыток.";
+                    EmptyMessage = EmptyMessageForCurrentSelection();
                 }
             }
 

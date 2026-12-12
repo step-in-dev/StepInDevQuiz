@@ -5,6 +5,10 @@ using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
+/// <summary>
+/// One item in the «Ещё» overflow flyout of the group strip: runs that do
+/// not fit into the visible chips. Its command parameter is <see cref="RunId"/>.
+/// </summary>
 public sealed partial class QuizRunMenuItemViewModel : ObservableObject
 {
     public const string RadioGroupName = "QuizRunSelection";
@@ -27,7 +31,7 @@ public sealed partial class QuizRunMenuItemViewModel : ObservableObject
 
     public string Header { get; }
 
-    /// <summary>Run id for radio rows; null for «Все проведения», separators, and the new-run action.</summary>
+    /// <summary>Run id passed to the select-by-id command.</summary>
     public Guid? RunId { get; }
 
     public ICommand? Command { get; }
@@ -45,7 +49,7 @@ public sealed partial class QuizRunMenuItemViewModel : ObservableObject
         bool isChecked)
     {
         var label = QuizRunsController.FormatLabel(run);
-        var header = run.IsActive ? $"{label} ({run.AttemptCount}) • текущее" : $"{label} ({run.AttemptCount})";
+        var header = run.IsActive ? $"{label} ({run.AttemptCount}) • текущая" : $"{label} ({run.AttemptCount})";
         return new QuizRunMenuItemViewModel(
             header,
             run.Id,
@@ -54,37 +58,4 @@ public sealed partial class QuizRunMenuItemViewModel : ObservableObject
             RadioGroupName,
             isChecked);
     }
-
-    public static QuizRunMenuItemViewModel AllRuns(
-        int totalAttempts,
-        ICommand? selectCommand,
-        bool isChecked) =>
-        new(
-            $"Все проведения ({totalAttempts})",
-            runId: null,
-            selectCommand,
-            MenuItemToggleType.Radio,
-            RadioGroupName,
-            isChecked);
-
-    public static QuizRunMenuItemViewModel Separator() =>
-        new(
-            "-",
-            runId: null,
-            command: null,
-            MenuItemToggleType.None,
-            groupName: null,
-            isChecked: false);
-
-    public static QuizRunMenuItemViewModel NewRun(ICommand? startNewCommand) =>
-        new(
-            "Новое проведение…",
-            runId: null,
-            startNewCommand,
-            MenuItemToggleType.None,
-            groupName: null,
-            isChecked: false);
-
-    public bool IsAllRunsChoice =>
-        ToggleType == MenuItemToggleType.Radio && RunId is null && Command is not null;
 }

@@ -47,6 +47,49 @@ public sealed class EfQuizRunRepositoryTests
     }
 
     [Test]
+    public async Task SetActiveRun_SwitchesActiveFlagAtomically()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var first = await runs.EnsureActiveRun(quiz.Id, T0);
+        var second = await runs.StartNewRun(quiz.Id, "5 «Б»", T0.AddMinutes(1));
+
+        Assert.That(await runs.SetActiveRun(first.Id), Is.True);
+
+        Assert.That((await runs.GetActiveRun(quiz.Id))!.Id, Is.EqualTo(first.Id));
+        Assert.That((await runs.GetById(second.Id))!.IsActive, Is.False);
+        Assert.That(
+            await db.QuizRuns.CountAsync(run => run.QuizId == quiz.Id && run.IsActive),
+            Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task SetActiveRun_AlreadyActive_IsNoOpReturnsTrue()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var first = await runs.EnsureActiveRun(quiz.Id, T0);
+
+        Assert.That(await runs.SetActiveRun(first.Id), Is.True);
+
+        Assert.That((await runs.GetActiveRun(quiz.Id))!.Id, Is.EqualTo(first.Id));
+    }
+
+    [Test]
+    public async Task SetActiveRun_MissingRun_ReturnsFalse()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var first = await runs.EnsureActiveRun(quiz.Id, T0);
+
+        Assert.That(await runs.SetActiveRun(Guid.NewGuid()), Is.False);
+        Assert.That((await runs.GetActiveRun(quiz.Id))!.Id, Is.EqualTo(first.Id));
+    }
+
+    [Test]
     public async Task DeleteRun_RemovesAttemptsAndPromotesLatestRemaining()
     {
         await using var db = await CreateDbAsync();
@@ -239,7 +282,7 @@ public sealed class EfQuizRunRepositoryTests
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
             async () => await new EfQuizAttemptRepository(db).Add(attempt));
 
-        Assert.That(ex!.Message, Is.EqualTo("Попытка не связана с проведением."));
+        Assert.That(ex!.Message, Is.EqualTo("Попытка не связана с группой."));
     }
 
     [Test]

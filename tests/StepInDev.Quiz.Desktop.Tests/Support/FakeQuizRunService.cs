@@ -12,6 +12,8 @@ internal sealed class FakeQuizRunService : IQuizRunService
 
     public List<Guid> DeleteCalls { get; } = [];
 
+    public List<Guid> SetActiveCalls { get; } = [];
+
     public List<(Guid AttemptId, Guid TargetRunId)> MoveCalls { get; } = [];
 
     public List<(Guid PivotAttemptId, string? Name)> SplitCalls { get; } = [];
@@ -56,6 +58,12 @@ internal sealed class FakeQuizRunService : IQuizRunService
     public Task DeleteRun(Guid runId, CancellationToken cancellationToken = default)
     {
         DeleteCalls.Add(runId);
+        return Task.CompletedTask;
+    }
+
+    public Task SetActiveRun(Guid runId, CancellationToken cancellationToken = default)
+    {
+        SetActiveCalls.Add(runId);
         return Task.CompletedTask;
     }
 

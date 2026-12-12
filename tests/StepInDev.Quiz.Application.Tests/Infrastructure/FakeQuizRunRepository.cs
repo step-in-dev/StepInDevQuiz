@@ -81,6 +81,21 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         return Task.FromResult(true);
     }
 
+    public Task<bool> SetActiveRun(Guid runId, CancellationToken cancellationToken = default)
+    {
+        if (!_runs.TryGetValue(runId, out var target))
+        {
+            return Task.FromResult(false);
+        }
+
+        foreach (var run in _runs.Values.Where(item => item.QuizId == target.QuizId))
+        {
+            run.SetActive(run.Id == runId);
+        }
+
+        return Task.FromResult(true);
+    }
+
     public Task<IReadOnlyList<QuizRunListRow>> ListRunSummaries(
         Guid quizId,
         CancellationToken cancellationToken = default)
@@ -114,13 +129,13 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
             ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
         if (!_runs.TryGetValue(targetRunId, out var target))
         {
-            throw new QuizAttemptInvalidException("Проведение не найдено.");
+            throw new QuizAttemptInvalidException("Группа не найдена.");
         }
 
         if (attempt.QuizId != target.QuizId)
         {
             throw new QuizAttemptInvalidException(
-                "Попытку можно перенести только в проведение этого же теста.");
+                "Попытку можно перенести только в группу этого же теста.");
         }
 
         attempt.AssignRun(targetRunId);
@@ -137,12 +152,12 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
             ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
         if (pivot.RunId == Guid.Empty)
         {
-            throw new QuizAttemptInvalidException("У попытки нет проведения.");
+            throw new QuizAttemptInvalidException("У попытки нет группы.");
         }
 
         if (!_runs.TryGetValue(pivot.RunId, out var source))
         {
-            throw new QuizAttemptInvalidException("Проведение не найдено.");
+            throw new QuizAttemptInvalidException("Группа не найдена.");
         }
 
         var candidates = _attempts.Items

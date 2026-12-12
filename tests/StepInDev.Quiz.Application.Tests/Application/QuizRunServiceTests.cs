@@ -96,7 +96,54 @@ public sealed class QuizRunServiceTests
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
             async () => await runs.RenameRun(Guid.NewGuid(), "5 «А»"));
 
-        Assert.That(ex!.Message, Is.EqualTo("Проведение не найдено."));
+        Assert.That(ex!.Message, Is.EqualTo("Группа не найдена."));
+    }
+
+    [Test]
+    public async Task SetActiveRun_MakesArchivedRunActiveAndReceivesNewAttempts()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var firstRunId = host.Attempts.Items.Single().RunId;
+        var second = await runs.StartNewRun(quizId, "5 «Б»");
+
+        await runs.SetActiveRun(firstRunId);
+
+        var overview = await runs.ListByQuizId(quizId);
+        Assert.That(overview.Runs.Count(run => run.IsActive), Is.EqualTo(1));
+        Assert.That(overview.Runs.Single(run => run.IsActive).Id, Is.EqualTo(firstRunId));
+        Assert.That(overview.Runs.Single(run => run.Id == second.Id).IsActive, Is.False);
+
+        await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Cara"));
+        Assert.That(
+            host.Attempts.Items.Single(attempt => attempt.FullName == "Cara").RunId,
+            Is.EqualTo(firstRunId));
+    }
+
+    [Test]
+    public void SetActiveRun_EmptyId_ThrowsRunNotFound()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.SetActiveRun(Guid.Empty));
+
+        Assert.That(ex!.Message, Is.EqualTo("Группа не найдена."));
+    }
+
+    [Test]
+    public void SetActiveRun_MissingRun_ThrowsRunNotFound()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.SetActiveRun(Guid.NewGuid()));
+
+        Assert.That(ex!.Message, Is.EqualTo("Группа не найдена."));
     }
 
     [Test]
@@ -132,7 +179,7 @@ public sealed class QuizRunServiceTests
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
             async () => await runs.DeleteRun(Guid.NewGuid()));
 
-        Assert.That(ex!.Message, Is.EqualTo("Проведение не найдено."));
+        Assert.That(ex!.Message, Is.EqualTo("Группа не найдена."));
     }
 
     [Test]

@@ -7,12 +7,17 @@
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
+    </UserControl.Styles>
     <Border Background="{StaticResource AppCardBrush}"
             BorderBrush="{StaticResource AppBorderBrush}"
             BorderThickness="1"
             CornerRadius="8"
             Padding="12">
         <DockPanel>
+            <views:QuizRunsStripView DockPanel.Dock="Top"
+                                     IsVisible="{Binding ShowToolbar}" />
             <Border DockPanel.Dock="Top"
                     Padding="0,0,0,4"
                     Margin="0,0,0,8"
@@ -33,48 +38,6 @@
                                 Classes.selected="{Binding ShowErrorAnalysis}"
                                 Command="{Binding ShowErrorAnalysisViewCommand}"
                                 IsEnabled="{Binding !ShowErrorAnalysis}" />
-                        <Button x:Name="RunPickerBadge"
-                                Classes="setting-badge"
-                                ToolTip.Tip="Проведение — группа попыток (класс или подгруппа). Ученики его не выбирают."
-                                Margin="8,0,0,0">
-                            <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedLeft"
-                                            ItemsSource="{Binding RunsController.PickerItems}">
-                                    <MenuFlyout.ItemContainerTheme>
-                                        <ControlTheme TargetType="MenuItem"
-                                                    BasedOn="{StaticResource {x:Type MenuItem}}"
-                                                    x:DataType="vm:QuizRunMenuItemViewModel">
-                                            <Setter Property="MaxWidth" Value="320" />
-                                            <Setter Property="Header" Value="{Binding Header}" />
-                                            <Setter Property="HeaderTemplate">
-                                                <DataTemplate x:DataType="x:String">
-                                                    <TextBlock Text="{Binding}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                </DataTemplate>
-                                            </Setter>
-                                            <Setter Property="Command" Value="{Binding Command}" />
-                                            <Setter Property="CommandParameter" Value="{Binding}" />
-                                            <Setter Property="ToggleType" Value="{Binding ToggleType}" />
-                                            <Setter Property="GroupName" Value="{Binding GroupName}" />
-                                            <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
-                                        </ControlTheme>
-                                    </MenuFlyout.ItemContainerTheme>
-                                </MenuFlyout>
-                            </Button.Flyout>
-                            <Grid ColumnDefinitions="Auto,Auto"
-                                  ColumnSpacing="6">
-                                <PathIcon Data="{StaticResource CalendarIcon}"
-                                          Width="14"
-                                          Height="14"
-                                          VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
-                                           Classes="setting-value"
-                                           Text="{Binding RunsController.SelectedBadgeText}"
-                                           MaxWidth="200"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
                     </StackPanel>
                     <StackPanel Grid.Column="2"
                                 Orientation="Horizontal"
@@ -125,14 +88,7 @@
                                       Height="16" />
                             <Button.Flyout>
                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem Header="Переименовать проведение…"
-                                              IsVisible="{Binding RunsController.HasSelectedRun}"
-                                              Command="{Binding RenameRunCommand}" />
-                                    <MenuItem Header="Удалить проведение…"
-                                              IsVisible="{Binding RunsController.HasSelectedRun}"
-                                              Command="{Binding DeleteRunCommand}" />
                                     <MenuItem Header="{Binding RunsController.ClearAttemptsHeader}"
-                                              IsVisible="{Binding RunsController.ShowClearAllAttempts}"
                                               Command="{Binding ClearAttemptsCommand}" />
                                 </MenuFlyout>
                             </Button.Flyout>
@@ -248,6 +204,24 @@
                             <ItemsControl ItemsSource="{Binding Attempts}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
+                                        <StackPanel HorizontalAlignment="Stretch">
+                                            <Button Classes="run-group-divider"
+                                                    IsVisible="{Binding ShowRunGroupHeader}"
+                                                    ToolTip.Tip="Показать только эту группу"
+                                                    Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}"
+                                                    CommandParameter="{Binding RunId}">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="6"
+                                                            VerticalAlignment="Center">
+                                                    <Ellipse Width="7"
+                                                             Height="7"
+                                                             Fill="{StaticResource AppSuccessBrush}"
+                                                             IsVisible="{Binding IsRunGroupActive}"
+                                                             VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding RunGroupHeaderText}"
+                                                               VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
                                         <Border Classes="attempt-item"
                                                 Classes.alternate="{Binding IsAlternateRow}"
                                                 BorderBrush="{StaticResource AppBorderBrush}"
@@ -259,9 +233,9 @@
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameAttemptCommand}"
                                                               CommandParameter="{Binding}" />
                                                     <MenuItem Tag="move"
-                                                              Header="Перенести в проведение" />
+                                                              Header="Перенести в группу" />
                                                     <MenuItem Tag="split"
-                                                              Header="Отделить с этой попытки в новое проведение…"
+                                                              Header="{Binding SplitMenuHeader}"
                                                               IsVisible="{Binding CanSplit}"
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SplitAttemptCommand}"
                                                               CommandParameter="{Binding}" />
@@ -377,6 +351,7 @@
                                                     </Grid>
                                             </Grid>
                                         </Border>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

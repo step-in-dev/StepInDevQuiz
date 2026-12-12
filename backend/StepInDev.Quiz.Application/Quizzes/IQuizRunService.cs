@@ -20,6 +20,10 @@ public interface IQuizRunService
         Guid runId,
         CancellationToken cancellationToken = default);
 
+    Task SetActiveRun(
+        Guid runId,
+        CancellationToken cancellationToken = default);
+
     Task MoveAttempt(
         Guid attemptId,
         Guid targetRunId,

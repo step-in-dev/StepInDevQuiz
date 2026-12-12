@@ -1,0 +1,232 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:attempts="using:StepInDev.Quiz.Domain.Attempts"
+             x:Class="StepInDev.Quiz.Desktop.Views.QuizRunsStripView"
+             x:DataType="vm:QuizAttemptsPanelViewModel"
+             x:Name="Root">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
+    </UserControl.Styles>
+    <StackPanel Spacing="6"
+                Margin="0,0,0,8">
+        <StackPanel Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding RunsController.VisibleChips}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:QuizRunChipViewModel">
+                        <Border Classes="run-chip"
+                                Classes.selected="{Binding IsSelected}"
+                                ToolTip.Tip="{Binding ToolTipText}">
+                            <Border.ContextMenu>
+                                <ContextMenu Opening="OnChipContextMenuOpening">
+                                    <MenuItem Header="Переименовать…"
+                                              IsVisible="{Binding CanManage}"
+                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
+                                              CommandParameter="{Binding RunId}" />
+                                    <MenuItem Header="Сделать текущей"
+                                              IsVisible="{Binding CanMakeActive}"
+                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
+                                              CommandParameter="{Binding RunId}" />
+                                    <MenuItem Header="Удалить группу…"
+                                              IsVisible="{Binding CanManage}"
+                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
+                                              CommandParameter="{Binding RunId}" />
+                                </ContextMenu>
+                            </Border.ContextMenu>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Classes="run-chip-main"
+                                        Command="{Binding SelectCommand}"
+                                        CommandParameter="{Binding RunId}">
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="6"
+                                                VerticalAlignment="Center">
+                                        <Ellipse Width="7"
+                                                 Height="7"
+                                                 Fill="{StaticResource AppSuccessBrush}"
+                                                 IsVisible="{Binding IsActive}"
+                                                 VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding ChipText}"
+                                                   MaxWidth="180"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="run-chip-menu"
+                                        IsVisible="{Binding ShowChipMenuButton}"
+                                        ToolTip.Tip="Действия с группой">
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="Переименовать…"
+                                                      IsVisible="{Binding CanManage}"
+                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
+                                                      CommandParameter="{Binding RunId}" />
+                                            <MenuItem Header="Сделать текущей"
+                                                      IsVisible="{Binding CanMakeActive}"
+                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
+                                                      CommandParameter="{Binding RunId}" />
+                                            <MenuItem Header="Удалить группу…"
+                                                      IsVisible="{Binding CanManage}"
+                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
+                                                      CommandParameter="{Binding RunId}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                              Width="10"
+                                              Height="10" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="RunOverflowButton"
+                    Classes="run-new-btn"
+                    IsVisible="{Binding RunsController.HasOverflowRuns}">
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                ItemsSource="{Binding RunsController.OverflowItems}">
+                        <MenuFlyout.ItemContainerTheme>
+                            <ControlTheme TargetType="MenuItem"
+                                          BasedOn="{StaticResource {x:Type MenuItem}}"
+                                          x:DataType="vm:QuizRunMenuItemViewModel">
+                                <Setter Property="MaxWidth" Value="320" />
+                                <Setter Property="Header" Value="{Binding Header}" />
+                                <Setter Property="HeaderTemplate">
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </Setter>
+                                <Setter Property="Command" Value="{Binding Command}" />
+                                <Setter Property="CommandParameter" Value="{Binding RunId}" />
+                                <Setter Property="ToggleType" Value="{Binding ToggleType}" />
+                                <Setter Property="GroupName" Value="{Binding GroupName}" />
+                                <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
+                            </ControlTheme>
+                        </MenuFlyout.ItemContainerTheme>
+                    </MenuFlyout>
+                </Button.Flyout>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RunsController.OverflowButtonText}"
+                               VerticalAlignment="Center" />
+                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                              Width="10"
+                              Height="10"
+                              VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Border Classes="run-chip"
+                    Classes.selected="{Binding RunsController.IsAllRunsSelected}"
+                    ToolTip.Tip="Показать попытки всех групп вместе"
+                    IsVisible="{Binding RunsController.ShowAllOption}">
+                <Button Classes="run-chip-main"
+                        Command="{Binding SelectRunByIdCommand}">
+                    <TextBlock Text="{Binding RunsController.AllChipText}"
+                               MaxWidth="180"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </Button>
+            </Border>
+            <Button x:Name="NewRunButton"
+                    Classes="run-new-btn">
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft"
+                            Opened="OnNewRunFlyoutOpened">
+                        <StackPanel Width="260"
+                                    Spacing="8"
+                                    Margin="4">
+                            <TextBlock Text="Новая группа"
+                                       FontWeight="SemiBold" />
+                            <TextBox x:Name="NewRunNameBox"
+                                     PlaceholderText="Например, 8А (1 гр.)"
+                                     MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
+                                     KeyDown="OnNewRunNameKeyDown" />
+                            <TextBlock Text="Название необязательно — новые попытки сразу попадут сюда."
+                                       FontSize="11"
+                                       Opacity="0.65"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        HorizontalAlignment="Right">
+                                <Button Content="Отмена"
+                                        Click="OnCancelNewRunClick" />
+                                <Button Content="Создать"
+                                        Classes="primary"
+                                        Click="OnCreateRunClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource AddIcon}"
+                              Width="13"
+                              Height="13"
+                              VerticalAlignment="Center" />
+                    <TextBlock Text="Новая группа"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+        <Border x:Name="ArchivedRunBanner"
+                Classes="run-banner info"
+                IsVisible="{Binding RunsController.IsViewingArchivedRun}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding RunsController.ArchivedBannerText}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="8,0,0,0">
+                    <Button Classes="run-banner-action"
+                            Content="Сделать текущей"
+                            Command="{Binding SetActiveRunCommand}" />
+                    <Button Classes="run-banner-action"
+                            Content="К текущей"
+                            Command="{Binding SelectActiveRunCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Border x:Name="SplitGapBanner"
+                Classes="run-banner warning"
+                IsVisible="{Binding ShowSplitGapHint}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SplitGapHintText}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center">
+                    <Button Classes="run-banner-action"
+                            Content="Отделить в новую группу"
+                            Command="{Binding SplitFromGapHintCommand}" />
+                    <Button Classes="icon quiet"
+                            Width="28"
+                            Height="28"
+                            MinWidth="28"
+                            Padding="2"
+                            ToolTip.Tip="Не показывать"
+                            Command="{Binding DismissSplitGapHintCommand}">
+                        <PathIcon Data="{StaticResource DismissIcon}"
+                                  Width="12"
+                                  Height="12" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>
