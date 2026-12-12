@@ -66,8 +66,11 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 
+    public List<Guid?> ListRunIdHistory { get; } = [];
+
     public async Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
         if (ListDelay is not null)
@@ -76,11 +79,14 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         }
 
         Interlocked.Increment(ref _listCallCount);
+        ListRunIdHistory.Add(runId);
 
         IReadOnlyList<QuizAttemptSummary> list = _byQuizId.TryGetValue(quizId, out var items)
             ? items
             : [];
-        return list;
+        return runId is Guid run
+            ? list.Where(summary => summary.RunId == run).ToList()
+            : list;
     }
 
     public async Task<QuizAttemptDetail> GetDetail(
@@ -203,7 +209,8 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
 
     public static QuizAttemptSummary Summary(
         string fullName,
-        DateTimeOffset? openedAt = null) =>
+        DateTimeOffset? openedAt = null,
+        Guid runId = default) =>
         new(
             Guid.NewGuid(),
             fullName,
@@ -211,5 +218,11 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
             openedAt ?? QuizContentFixtures.CreatedAt,
             SubmittedAt: null,
             Correct: null,
-            Total: null);
+            Total: null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            runId);
 }

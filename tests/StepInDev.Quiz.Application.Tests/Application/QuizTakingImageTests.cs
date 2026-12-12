@@ -57,7 +57,7 @@ public sealed class QuizTakingImageTests
             images,
             new QuizAttemptService(
                 repository,
-                new FakeQuizAttemptRepository(),
+                new FakeQuizAttemptRepository(), new FakeQuizRunRepository(),
                 time));
 
         var id = await quizService.Create();
@@ -95,7 +95,7 @@ public sealed class QuizTakingImageTests
         var stored = await imageService.Store(TestImages.TinyPng);
         var attemptService = new QuizAttemptService(
             repository,
-            new FakeQuizAttemptRepository(),
+            new FakeQuizAttemptRepository(), new FakeQuizRunRepository(),
             time);
         var taking = new QuizTakingService(repository, images, attemptService);
 

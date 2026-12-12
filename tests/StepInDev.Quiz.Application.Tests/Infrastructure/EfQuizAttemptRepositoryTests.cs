@@ -31,12 +31,12 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         var older = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
-        db.QuizAttempts.Add(older);
+        db.QuizAttempts.Add(older.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         time.UtcNow = time.UtcNow.AddMinutes(5);
         var newer = QuizAttempt.Open(quiz.Id, "Bob", time.UtcNow);
-        db.QuizAttempts.Add(newer);
+        db.QuizAttempts.Add(newer.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -73,7 +73,7 @@ public sealed class EfQuizAttemptRepositoryTests
             GradeJson: """{"correct":1,"total":1,"questions":[]}""",
             QuizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
             Timestamp: time.UtcNow.AddMinutes(1)));
-        db.QuizAttempts.Add(attempt);
+        db.QuizAttempts.Add(attempt.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -110,7 +110,7 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         var opened = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
-        db.QuizAttempts.Add(opened);
+        db.QuizAttempts.Add(opened.WithEnsuredRun(db));
         var submitted = QuizAttempt.Open(quiz.Id, "Bob", time.UtcNow.AddMinutes(1));
         submitted.Submit(new QuizAttemptProgress(
             Correct: 1,
@@ -119,7 +119,7 @@ public sealed class EfQuizAttemptRepositoryTests
             GradeJson: """{"correct":1,"total":1,"questions":[]}""",
             QuizSnapshotJson: """{"id":"00000000-0000-0000-0000-000000000001","title":"T","code":"AAAA2B","questions":[]}""",
             Timestamp: time.UtcNow.AddMinutes(2)));
-        db.QuizAttempts.Add(submitted);
+        db.QuizAttempts.Add(submitted.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -153,7 +153,7 @@ public sealed class EfQuizAttemptRepositoryTests
 
         var keep = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
         var remove = QuizAttempt.Open(quiz.Id, "Bob", time.UtcNow.AddMinutes(1));
-        db.QuizAttempts.AddRange(keep, remove);
+        db.QuizAttempts.AddRange(keep.WithEnsuredRun(db), remove.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -197,7 +197,7 @@ public sealed class EfQuizAttemptRepositoryTests
                 GradeJson: """{"correct":1,"total":1,"questions":[]}""",
                 QuizSnapshotJson: snapshotJson,
                 Timestamp: time.UtcNow.AddMinutes(1)));
-            await new EfQuizAttemptRepository(winnerDb).Add(winner);
+            await new EfQuizAttemptRepository(winnerDb).Add(winner.WithEnsuredRun(winnerDb));
         }
 
         // Separate context = concurrent request that lost the race after GetById saw null.
@@ -212,7 +212,7 @@ public sealed class EfQuizAttemptRepositoryTests
             Timestamp: time.UtcNow.AddMinutes(1)));
 
         var ex = Assert.ThrowsAsync<QuizAttemptConflictException>(() =>
-            new EfQuizAttemptRepository(loserDb).Add(duplicate));
+            new EfQuizAttemptRepository(loserDb).Add(duplicate.WithEnsuredRun(loserDb)));
         Assert.That(ex!.InnerException, Is.InstanceOf<DbUpdateException>());
     }
 
@@ -236,9 +236,9 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         db.QuizAttempts.AddRange(
-            QuizAttempt.Open(quizA.Id, "Ann", time.UtcNow),
-            QuizAttempt.Open(quizA.Id, "Bob", time.UtcNow.AddMinutes(1)),
-            QuizAttempt.Open(quizB.Id, "Cara", time.UtcNow.AddMinutes(2)));
+            QuizAttempt.Open(quizA.Id, "Ann", time.UtcNow).WithEnsuredRun(db),
+            QuizAttempt.Open(quizA.Id, "Bob", time.UtcNow.AddMinutes(1)).WithEnsuredRun(db),
+            QuizAttempt.Open(quizB.Id, "Cara", time.UtcNow.AddMinutes(2)).WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -266,7 +266,7 @@ public sealed class EfQuizAttemptRepositoryTests
         await db.SaveChangesAsync();
 
         var attempt = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
-        db.QuizAttempts.Add(attempt);
+        db.QuizAttempts.Add(attempt.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -322,7 +322,7 @@ public sealed class EfQuizAttemptRepositoryTests
             await setup.SaveChangesAsync();
 
             var attempt = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow);
-            setup.QuizAttempts.Add(attempt);
+            setup.QuizAttempts.Add(attempt.WithEnsuredRun(setup));
             await setup.SaveChangesAsync();
             attemptId = attempt.Id;
         }
@@ -388,7 +388,7 @@ public sealed class EfQuizAttemptRepositoryTests
             time.UtcNow,
             currentQuestion: 1,
             questionCount: 12);
-        db.QuizAttempts.Add(attempt);
+        db.QuizAttempts.Add(attempt.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -444,7 +444,7 @@ public sealed class EfQuizAttemptRepositoryTests
             time.UtcNow,
             currentQuestion: 7,
             questionCount: 12);
-        db.QuizAttempts.Add(attempt);
+        db.QuizAttempts.Add(attempt.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);
@@ -490,7 +490,7 @@ public sealed class EfQuizAttemptRepositoryTests
             time.UtcNow,
             currentQuestion: 12,
             questionCount: 12);
-        db.QuizAttempts.Add(attempt);
+        db.QuizAttempts.Add(attempt.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);

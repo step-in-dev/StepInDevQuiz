@@ -531,7 +531,7 @@ public sealed class QuizAnalyticsServiceTests
         var analytics = new QuizAnalyticsService(
             new FakeQuizRepository(),
             new FakeQuizAttemptRepository(),
-            new FakeQuizImageRepository());
+            new FakeQuizImageRepository(), new FakeQuizRunRepository());
 
         var ex = Assert.ThrowsAsync<QuizNotFoundException>(() => analytics.GetReport(Guid.NewGuid()));
         Assert.That(ex!.Message, Does.Contain("не найден"));
@@ -680,7 +680,7 @@ public sealed class QuizAnalyticsServiceTests
             quizService,
             attempts,
             images,
-            new QuizAnalyticsService(repository, attempts, images),
+            new QuizAnalyticsService(repository, attempts, images, FakeQuizRunRepository.For(attempts)),
             time,
             questionId,
             correctId,

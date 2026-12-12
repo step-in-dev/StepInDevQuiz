@@ -12,6 +12,7 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.ToTable("QuizAttempts");
         builder.HasKey(attempt => attempt.Id);
         builder.Property(attempt => attempt.QuizId).IsRequired();
+        builder.Property(attempt => attempt.RunId).IsRequired();
         builder.Property(attempt => attempt.FullName).IsRequired();
         builder.Property(attempt => attempt.Status).HasConversion<string>().IsRequired();
         builder.Property(attempt => attempt.OpenedAt).IsRequired();
@@ -29,6 +30,14 @@ public sealed class QuizAttemptConfiguration : IEntityTypeConfiguration<QuizAtte
         builder.Property(attempt => attempt.QuizSnapshotJson);
         builder.HasIndex(attempt => attempt.QuizId);
         builder.HasIndex(attempt => new { attempt.QuizId, attempt.OpenedAt });
+        builder.HasIndex(attempt => new { attempt.QuizId, attempt.RunId });
+        builder.HasIndex(attempt => attempt.RunId);
+
+        builder.HasOne<QuizRun>()
+            .WithMany()
+            .HasForeignKey(attempt => attempt.RunId)
+            .OnDelete(DeleteBehavior.Cascade)
+            .IsRequired();
 
         builder.HasOne<Domain.Quizzes.Quiz>()
             .WithMany()

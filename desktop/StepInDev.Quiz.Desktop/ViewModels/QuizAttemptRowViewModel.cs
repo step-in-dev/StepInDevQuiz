@@ -27,10 +27,13 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         ClientIpAddress = summary.ClientIpAddress;
         CurrentQuestion = summary.CurrentQuestion;
         QuestionCount = summary.QuestionCount;
+        RunId = summary.RunId;
         _markScale = markScale;
     }
 
     public Guid Id { get; }
+
+    public Guid RunId { get; }
 
     public string FullName { get; }
 
@@ -60,13 +63,20 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsAlternateRow { get; set; }
 
+    [ObservableProperty]
+    public partial bool CanSplit { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TimeTooltipText))]
+    public partial string? RunLabel { get; set; }
+
     public bool Matches(QuizAttemptSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
         return (Id, FullName, Status, OpenedAt, SubmittedAt, ProgressUpdatedAt,
-                Correct, Total, FocusLossCount, ClientIpAddress, CurrentQuestion, QuestionCount)
+                Correct, Total, FocusLossCount, ClientIpAddress, CurrentQuestion, QuestionCount, RunId)
             == (summary.Id, summary.FullName, summary.Status, summary.OpenedAt, summary.SubmittedAt, summary.ProgressUpdatedAt,
-                summary.Correct, summary.Total, summary.FocusLossCount, summary.ClientIpAddress, summary.CurrentQuestion, summary.QuestionCount);
+                summary.Correct, summary.Total, summary.FocusLossCount, summary.ClientIpAddress, summary.CurrentQuestion, summary.QuestionCount, summary.RunId);
     }
 
     /// <summary>
@@ -211,9 +221,12 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
         get
         {
             var opened = $"Открыт: {OpenedAtText}";
-            return SubmittedAt is null
+            var text = SubmittedAt is null
                 ? opened
                 : $"{opened}{Environment.NewLine}Отправлен: {SubmittedAtText}";
+            return string.IsNullOrWhiteSpace(RunLabel)
+                ? text
+                : $"{text}{Environment.NewLine}Проведение: {RunLabel}";
         }
     }
 
@@ -232,9 +245,10 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
             ClientIpAddress,
             ProgressUpdatedAt,
             CurrentQuestion,
-            QuestionCount);
+            QuestionCount,
+            RunId);
 
     private bool HasSameOpenedIdentity(QuizAttemptSummary summary) =>
-        (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt)
-        == (QuizAttemptStatus.Opened, QuizAttemptStatus.Opened, summary.Id, summary.FullName, summary.OpenedAt, summary.SubmittedAt);
+        (Status, summary.Status, Id, FullName, OpenedAt, SubmittedAt, RunId)
+        == (QuizAttemptStatus.Opened, QuizAttemptStatus.Opened, summary.Id, summary.FullName, summary.OpenedAt, summary.SubmittedAt, summary.RunId);
 }

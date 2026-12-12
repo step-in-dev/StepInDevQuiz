@@ -12,6 +12,7 @@ internal sealed class QuizTestHarness
         Time = new StubTimeProvider(now ?? new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         Quizzes = new FakeQuizRepository();
         Attempts = new FakeQuizAttemptRepository();
+        Runs = new FakeQuizRunRepository(Attempts);
         Images = new FakeQuizImageRepository();
         QuizService = new QuizService(
             Quizzes,
@@ -19,7 +20,7 @@ internal sealed class QuizTestHarness
             new FakeMarkScaleRepository(),
             new FakeNewQuizDefaultsStore(),
             Time);
-        AttemptService = new QuizAttemptService(Quizzes, Attempts, Time);
+        AttemptService = new QuizAttemptService(Quizzes, Attempts, Runs, Time);
         Taking = new QuizTakingService(Quizzes, Images, AttemptService);
     }
 
@@ -28,6 +29,8 @@ internal sealed class QuizTestHarness
     public FakeQuizRepository Quizzes { get; }
 
     public FakeQuizAttemptRepository Attempts { get; }
+
+    public FakeQuizRunRepository Runs { get; }
 
     public FakeQuizImageRepository Images { get; }
 

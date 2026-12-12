@@ -9,11 +9,27 @@ internal sealed class FakeQuizAnalyticsService : IQuizAnalyticsService
 
     public int GetReportCount => Volatile.Read(ref _getReportCount);
 
+    public List<Guid?> GetReportRunIdHistory { get; } = [];
+
     public void Seed(Guid quizId, QuizAnalyticsReport report) => _reports[quizId] = report;
 
-    public Task<QuizAnalyticsReport> GetReport(Guid quizId, CancellationToken cancellationToken = default)
+    public void Seed(Guid quizId, Guid? runId, QuizAnalyticsReport report) =>
+        _reportsByRun[(quizId, runId)] = report;
+
+    private readonly Dictionary<(Guid QuizId, Guid? RunId), QuizAnalyticsReport> _reportsByRun = [];
+
+    public Task<QuizAnalyticsReport> GetReport(
+        Guid quizId,
+        Guid? runId = null,
+        CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _getReportCount);
+        GetReportRunIdHistory.Add(runId);
+        if (_reportsByRun.TryGetValue((quizId, runId), out var runReport))
+        {
+            return Task.FromResult(runReport);
+        }
+
         if (!_reports.TryGetValue(quizId, out var report))
         {
             throw new QuizNotFoundException(quizId);

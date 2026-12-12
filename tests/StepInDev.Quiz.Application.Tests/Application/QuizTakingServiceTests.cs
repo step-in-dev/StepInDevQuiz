@@ -67,7 +67,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var attemptService = new QuizAttemptService(repository, attempts, time);
+        var attemptService = new QuizAttemptService(repository, attempts, FakeQuizRunRepository.For(attempts), time);
         var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var taking = new QuizTakingService(repository, new FakeQuizImageRepository(), attemptService);
         var id = await quizService.Create();
@@ -99,7 +99,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var attemptService = new QuizAttemptService(repository, attempts, time);
+        var attemptService = new QuizAttemptService(repository, attempts, FakeQuizRunRepository.For(attempts), time);
         var quizService = new QuizService(repository, new FakeQuizImageRepository(), new FakeMarkScaleRepository(), new FakeNewQuizDefaultsStore(), time);
         var taking = new QuizTakingService(repository, new FakeQuizImageRepository(), attemptService);
         var firstId = Guid.NewGuid();
@@ -617,7 +617,7 @@ public sealed class QuizTakingServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var repository = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var attemptService = new QuizAttemptService(repository, attempts, time);
+        var attemptService = new QuizAttemptService(repository, attempts, FakeQuizRunRepository.For(attempts), time);
         var quizService = new QuizService(
             repository,
             new FakeQuizImageRepository(),
@@ -720,8 +720,8 @@ public sealed class QuizTakingServiceTests
         var time = timeProvider ?? new StubTimeProvider(new DateTimeOffset(2026, 4, 1, 8, 0, 0, TimeSpan.Zero));
         var attemptService = new QuizAttemptService(
             repository,
-            attempts ?? new FakeQuizAttemptRepository(),
-            time);
+            attempts ??= new FakeQuizAttemptRepository(),
+            FakeQuizRunRepository.For(attempts), time);
         return new QuizTakingService(repository, new FakeQuizImageRepository(), attemptService);
     }
 

@@ -16,19 +16,23 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
     private readonly IQuizImageRepository _images;
+    private readonly IQuizRunRepository _runs;
 
     public QuizAnalyticsService(
         IQuizRepository quizzes,
         IQuizAttemptRepository attempts,
-        IQuizImageRepository images)
+        IQuizImageRepository images,
+        IQuizRunRepository runs)
     {
         _quizzes = quizzes;
         _attempts = attempts;
         _images = images;
+        _runs = runs;
     }
 
     public async Task<QuizAnalyticsReport> GetReport(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
         if (quizId == Guid.Empty)
@@ -36,8 +40,22 @@ public sealed class QuizAnalyticsService : IQuizAnalyticsService
             throw new ArgumentException("Нужен идентификатор теста.", nameof(quizId));
         }
 
+        if (runId is Guid run)
+        {
+            if (run == Guid.Empty)
+            {
+                throw new QuizNotFoundException(quizId);
+            }
+
+            var quizRun = await _runs.GetById(run, cancellationToken);
+            if (quizRun is null || quizRun.QuizId != quizId)
+            {
+                throw new QuizNotFoundException(quizId);
+            }
+        }
+
         var quiz = await _quizzes.GetById(quizId, cancellationToken);
-        var rows = await _attempts.ListSubmittedDetailsByQuizId(quizId, cancellationToken);
+        var rows = await _attempts.ListSubmittedDetailsByQuizId(quizId, runId, cancellationToken);
         var parsed = ParseRows(rows);
         if (quiz is null && parsed.Count == 0)
         {

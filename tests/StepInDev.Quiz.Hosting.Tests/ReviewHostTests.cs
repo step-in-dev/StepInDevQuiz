@@ -181,11 +181,13 @@ public sealed class ReviewHostTests
         {
             var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
             var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
+            var runs = scope.ServiceProvider.GetRequiredService<IQuizRunRepository>();
             var quiz = await quizzes.GetById(quizId) ?? throw new InvalidOperationException();
             var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
             var submission = new QuizSubmission([new SubmittedAnswer(questionId, [correctId], null)]);
             var grade = new QuizGrade(1, 1, [new QuestionGrade(questionId, true)]);
             var attempt = QuizAttempt.Open(quizId, fullName, DateTimeOffset.UtcNow);
+            attempt.AssignRun((await runs.EnsureActiveRun(quizId, DateTimeOffset.UtcNow)).Id);
             attempt.Submit(new QuizAttemptProgress(
                 1,
                 1,

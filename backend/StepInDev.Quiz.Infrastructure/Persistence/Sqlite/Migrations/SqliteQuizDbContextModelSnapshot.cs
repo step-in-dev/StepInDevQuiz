@@ -61,6 +61,9 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.Property<string>("QuizSnapshotJson")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -75,9 +78,48 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
 
                     b.HasIndex("QuizId");
 
+                    b.HasIndex("RunId");
+
                     b.HasIndex("QuizId", "OpenedAt");
 
+                    b.HasIndex("QuizId", "RunId");
+
                     b.ToTable("QuizAttempts", (string)null);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<Guid>("QuizId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuizId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_QuizRuns_QuizId_Active")
+                        .HasFilter("\"IsActive\" = 1");
+
+                    b.HasIndex("QuizId", "CreatedAt")
+                        .HasDatabaseName("IX_QuizRuns_QuizId_CreatedAt");
+
+                    b.ToTable("QuizRuns", (string)null);
                 });
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Crosswords.Crossword", b =>
@@ -359,6 +401,21 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                 });
 
             modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizAttempt", b =>
+                {
+                    b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("StepInDev.Quiz.Domain.Attempts.QuizRun", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizRun", b =>
                 {
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
                         .WithMany()

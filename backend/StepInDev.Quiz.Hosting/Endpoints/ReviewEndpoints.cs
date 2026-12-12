@@ -17,7 +17,9 @@ public static class ReviewEndpoints
         var review = endpoints.MapGroup("/").AddEndpointFilter(EnforceReviewAccess).AddEndpointFilter(filter);
         review.MapGet("/review/{quizId:guid}", GetReviewPage);
         review.MapGet("/api/review/quizzes/{quizId:guid}", GetReport);
+        review.MapGet("/api/review/quizzes/{quizId:guid}/runs/{runId:guid}", GetRunReport);
         review.MapGet("/api/review/quizzes/{quizId:guid}/images/{imageId}", GetImage);
+        review.MapGet("/api/review/quizzes/{quizId:guid}/runs/{runId:guid}/images/{imageId}", GetRunImage);
         return endpoints;
     }
 
@@ -25,11 +27,15 @@ public static class ReviewEndpoints
         Guid quizId,
         string? question,
         string? sort,
+        string? run,
         HttpContext httpContext,
         IWebHostEnvironment environment)
     {
         var accessToken = httpContext.RequestServices.GetRequiredService<ReviewAccessToken>();
         Guid? questionId = Guid.TryParse(question, out var parsed) ? parsed : null;
+        Guid? runId = Guid.TryParse(run, out var parsedRun) && parsedRun != Guid.Empty
+            ? parsedRun
+            : null;
         var hardestFirst = string.Equals(sort, "hardest", StringComparison.OrdinalIgnoreCase);
         return Html(
             httpContext,
@@ -38,7 +44,8 @@ public static class ReviewEndpoints
                 accessToken.Value,
                 PlayerAssetVersion.Read(environment),
                 questionId,
-                hardestFirst));
+                hardestFirst,
+                runId));
     }
 
     private static async Task<IResult> GetReport(
@@ -48,7 +55,18 @@ public static class ReviewEndpoints
         CancellationToken cancellationToken)
     {
         httpContext.Response.Headers.CacheControl = "no-store, no-cache";
-        return Results.Ok(await analytics.GetReport(quizId, cancellationToken));
+        return Results.Ok(await analytics.GetReport(quizId, runId: null, cancellationToken));
+    }
+
+    private static async Task<IResult> GetRunReport(
+        Guid quizId,
+        Guid runId,
+        HttpContext httpContext,
+        IQuizAnalyticsService analytics,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = "no-store, no-cache";
+        return Results.Ok(await analytics.GetReport(quizId, runId, cancellationToken));
     }
 
     private static async Task<IResult> GetImage(
@@ -61,6 +79,19 @@ public static class ReviewEndpoints
         var image = await analytics.GetImage(quizId, imageId, cancellationToken);
         httpContext.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
         return Results.File(image.Data, image.ContentType);
+    }
+
+    private static Task<IResult> GetRunImage(
+        Guid quizId,
+        Guid runId,
+        string imageId,
+        HttpContext httpContext,
+        IQuizAnalyticsService analytics,
+        CancellationToken cancellationToken)
+    {
+        // The run segment only scopes the report document; image access is quiz-level.
+        _ = runId;
+        return GetImage(quizId, imageId, httpContext, analytics, cancellationToken);
     }
 
     private static IResult Html(HttpContext httpContext, string body)

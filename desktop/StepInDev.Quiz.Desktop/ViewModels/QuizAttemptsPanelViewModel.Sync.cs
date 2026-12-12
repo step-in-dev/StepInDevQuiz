@@ -151,8 +151,20 @@ public sealed partial class QuizAttemptsPanelViewModel
     {
         try
         {
-            var summaries = await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+            var overview = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
                 service.ListByQuizId(activeQuizId, cancellationToken));
+            lock (_gate)
+            {
+                if (IsStale(generation) || _quizId != activeQuizId)
+                {
+                    return;
+                }
+
+                RunsController.ApplyOverview(activeQuizId, overview);
+            }
+
+            var summaries = await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
+                service.ListByQuizId(activeQuizId, RunsController.EffectiveRunId, cancellationToken));
             SyncAttempts(summaries, generation, activeQuizId);
             lock (_gate)
             {
@@ -162,10 +174,7 @@ public sealed partial class QuizAttemptsPanelViewModel
                 }
             }
 
-            DateTimeOffset? lastAt = summaries.Count > 0
-                ? summaries.Max(summary => summary.SubmittedAt ?? summary.OpenedAt)
-                : null;
-            _shell.QuizWorkspace.SyncQuizLastAttemptAt(activeQuizId, lastAt);
+            _shell.QuizWorkspace.SyncQuizLastAttemptAt(activeQuizId, overview.QuizLastAttemptAt);
         }
         catch (OperationCanceledException)
         {

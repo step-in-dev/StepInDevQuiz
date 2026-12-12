@@ -11,7 +11,8 @@ public sealed partial class QuizAttemptsPanelViewModel
     /// Test seam for text prompt dialogs (defaults to <see cref="ShellDialogs.PromptTextAsync"/>).
     /// </summary>
     internal Func<string, string, string, string, int, Task<string?>> PromptTextAsync { get; set; } =
-        ShellDialogs.PromptTextAsync;
+        (title, message, initial, placeholder, maxLength) =>
+            ShellDialogs.PromptTextAsync(title, message, initial, placeholder, maxLength);
 
     [RelayCommand]
     private async Task RenameAttemptAsync(QuizAttemptRowViewModel? row)

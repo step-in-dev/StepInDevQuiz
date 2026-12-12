@@ -32,6 +32,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IQuizRepository, EfQuizRepository>();
         services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
         services.AddScoped<IQuizAttemptRepository, EfQuizAttemptRepository>();
+        services.AddScoped<IQuizRunRepository, EfQuizRunRepository>();
         services.AddScoped<IQuizImageRepository, EfQuizImageRepository>();
         services.AddScoped<IMarkScaleRepository, EfMarkScaleRepository>();
         services.AddScoped<IQuizService, QuizService>();
@@ -47,6 +48,7 @@ public static class QuizServiceCollectionExtensions
         services.AddScoped<IQuizImageService, QuizImageService>();
         services.AddScoped<QuizAttemptService>();
         services.AddScoped<IQuizAttemptService>(sp => sp.GetRequiredService<QuizAttemptService>());
+        services.AddScoped<IQuizRunService, QuizRunService>();
         services.AddScoped<IQuizTakingService, QuizTakingService>();
         services.AddScoped<IQuizAnalyticsService, QuizAnalyticsService>();
         services.AddScoped<IQuizGenerationService, QuizGenerationService>();

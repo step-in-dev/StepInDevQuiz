@@ -12,15 +12,18 @@ public sealed class QuizAttemptService : IQuizAttemptService
     private const string AttemptNotFoundMessage = "Попытка не найдена.";
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
+    private readonly IQuizRunRepository _runs;
     private readonly TimeProvider _timeProvider;
 
     public QuizAttemptService(
         IQuizRepository quizzes,
         IQuizAttemptRepository attempts,
+        IQuizRunRepository runs,
         TimeProvider timeProvider)
     {
         _quizzes = quizzes;
         _attempts = attempts;
+        _runs = runs;
         _timeProvider = timeProvider;
     }
 
@@ -56,22 +59,22 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var fullName = NormalizeFullName(request.FullName)
             ?? throw new QuizAttemptInvalidException("Укажите ФИО.");
 
+        var openedAt = _timeProvider.GetUtcNow();
         var attempt = QuizAttempt.Open(
-            quiz.Id,
-            fullName,
-            _timeProvider.GetUtcNow(),
+            quiz.Id, fullName, openedAt,
             clientIpAddress: NormalizeClientIpAddress(clientIpAddress),
-            currentQuestion: 1,
-            questionCount: quiz.Questions.Count);
+            currentQuestion: 1, questionCount: quiz.Questions.Count);
+        attempt.AssignRun((await _runs.EnsureActiveRun(quiz.Id, openedAt, cancellationToken)).Id);
         await _attempts.Add(attempt, cancellationToken);
         return new CreateAttemptResponse(attempt.Id, attempt.OpenedAt);
     }
 
     public async Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
-        var attempts = await _attempts.ListByQuizId(quizId, cancellationToken);
+        var attempts = await _attempts.ListByQuizId(quizId, runId, cancellationToken);
         return attempts
             .Select(attempt => new QuizAttemptSummary(
                 attempt.Id,
@@ -85,7 +88,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
                 attempt.ClientIpAddress,
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
-                attempt.QuestionCount))
+                attempt.QuestionCount,
+                attempt.RunId))
             .ToList();
     }
 
@@ -159,7 +163,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var totalPoints = updatedQuestion?.TotalPoints ?? snapshotQuestion?.Points ?? 0;
         var matchingWrong = earnedPoints is int pts && pts > 0 && pts == totalPoints
             ? QuizAttemptGradeJson.CountOtherMatchingWrong(
-                await _attempts.ListSubmittedDetailsByQuizId(attempt.QuizId, cancellationToken),
+                await _attempts.ListSubmittedDetailsByQuizId(attempt.QuizId, runId: null, cancellationToken),
                 attempt.Id,
                 questionId,
                 QuizAttemptGradeJson.SubmittedText(submission, questionId),
@@ -347,6 +351,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         }
 
         var recreated = QuizAttempt.Open(quiz.Id, fullName, submittedAt, attemptId);
+        recreated.AssignRun((await _runs.EnsureActiveRun(quiz.Id, submittedAt, cancellationToken)).Id);
         recreated.Submit(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,

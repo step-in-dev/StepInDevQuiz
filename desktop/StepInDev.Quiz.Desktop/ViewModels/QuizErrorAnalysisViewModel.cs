@@ -14,7 +14,7 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     public const string LoadingMessage = "Загрузка…";
 
     private readonly Action<Guid> _discussQuestion;
-    private readonly Func<Guid, CancellationToken, Task<QuizAnalyticsReport>>? _loadReport;
+    private readonly Func<Guid, Guid?, CancellationToken, Task<QuizAnalyticsReport>>? _loadReport;
     private readonly CancellationToken _lifetime;
     private readonly object _gate = new();
     private QuizAnalyticsReport? _report;
@@ -32,7 +32,7 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 
     public QuizErrorAnalysisViewModel(
         Action<Guid> discussQuestion,
-        Func<Guid, CancellationToken, Task<QuizAnalyticsReport>>? loadReport,
+        Func<Guid, Guid?, CancellationToken, Task<QuizAnalyticsReport>>? loadReport,
         CancellationToken lifetime = default)
     {
         _discussQuestion = discussQuestion;
@@ -137,12 +137,16 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
         }
     }
 
-    public void NotifyRevision(Guid quizId, int submittedCount, DateTimeOffset? latest)
+    public void NotifyRevision(
+        Guid quizId,
+        int submittedCount,
+        DateTimeOffset? latest,
+        Guid? runId = null)
     {
         lock (_gate)
         {
             _quizId = quizId;
-            _currentRevision = new AnalyticsRevision(submittedCount, latest, _contentStamp);
+            _currentRevision = new AnalyticsRevision(submittedCount, latest, _contentStamp, runId);
         }
 
         _ = RefreshAsync();
@@ -215,7 +219,7 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
 
         try
         {
-            var report = await _loadReport(quizId, _lifetime);
+            var report = await _loadReport(quizId, revision.RunId, _lifetime);
             lock (_gate)
             {
                 if (generation != _loadGeneration)
@@ -293,5 +297,9 @@ public sealed partial class QuizErrorAnalysisViewModel : ViewModelBase
     private static string FormatExceptionDetail(Exception ex) =>
         string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message.Trim();
 
-    private readonly record struct AnalyticsRevision(int Count, DateTimeOffset? Latest, int ContentStamp = 0);
+    private readonly record struct AnalyticsRevision(
+        int Count,
+        DateTimeOffset? Latest,
+        int ContentStamp = 0,
+        Guid? RunId = null);
 }

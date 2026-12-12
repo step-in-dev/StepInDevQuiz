@@ -14,6 +14,22 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
     /// </summary>
     public bool HideExistingForGet { get; set; }
 
+    public IReadOnlyList<QuizAttempt> Items => _items.Values.ToList();
+
+    public int RemoveByRunId(Guid runId)
+    {
+        var ids = _items.Values
+            .Where(attempt => attempt.RunId == runId)
+            .Select(attempt => attempt.Id)
+            .ToList();
+        foreach (var id in ids)
+        {
+            _items.Remove(id);
+        }
+
+        return ids.Count;
+    }
+
     public Task Add(QuizAttempt attempt, CancellationToken cancellationToken = default)
     {
         if (!_items.TryAdd(attempt.Id, attempt))
@@ -37,10 +53,12 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
 
     public Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
         IReadOnlyList<QuizAttemptListRow> attempts = _items.Values
             .Where(attempt => attempt.QuizId == quizId)
+            .Where(attempt => runId is null || attempt.RunId == runId.Value)
             .OrderByDescending(attempt => attempt.OpenedAt)
             .Select(attempt => new QuizAttemptListRow(
                 attempt.Id,
@@ -54,13 +72,15 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.ClientIpAddress,
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
-                attempt.QuestionCount))
+                attempt.QuestionCount,
+                attempt.RunId))
             .ToList();
         return Task.FromResult(attempts);
     }
 
     public Task<IReadOnlyList<QuizAttemptSnapshotRow>> ListSubmittedDetailsByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
         IReadOnlyList<QuizAttemptSnapshotRow> attempts = _items.Values
@@ -68,6 +88,7 @@ internal sealed class FakeQuizAttemptRepository : IQuizAttemptRepository
                 attempt.QuizId == quizId
                 && attempt.Status == QuizAttemptStatus.Submitted
                 && attempt.SubmittedAt is not null)
+            .Where(attempt => runId is null || attempt.RunId == runId.Value)
             .OrderByDescending(attempt => attempt.SubmittedAt)
             .Select(attempt => new QuizAttemptSnapshotRow(
                 attempt.Id,

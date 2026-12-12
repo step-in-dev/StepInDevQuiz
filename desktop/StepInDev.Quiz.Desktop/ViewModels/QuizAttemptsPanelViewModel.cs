@@ -31,10 +31,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _answers = CreateAnswersController();
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
-            (quizId, cancellationToken) =>
+            (quizId, runId, cancellationToken) =>
                 _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
-                    service.GetReport(quizId, cancellationToken)),
+                    service.GetReport(quizId, runId, cancellationToken)),
             _lifetime.Token);
+        WireRunsController(); RunsController.AttachCommands(SelectRunCommand, StartNewRunCommand);
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
         _ = LoadNameColumnWidthAsync();
@@ -42,6 +43,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
     }
     public QuizErrorAnalysisViewModel ErrorAnalysis { get; }
 
+    public QuizRunsController RunsController { get; } = new();
     /// <summary>
     /// Test seam for classroom discussion URLs.
     /// </summary>
@@ -366,7 +368,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         var server = _shell.ReviewServer
             ?? throw new InvalidOperationException("Сервер разбора недоступен.");
         await server.EnsureStartedAsync(_lifetime.Token);
-        return server.BuildReviewUrl(quizId, questionId, hardestFirst);
+        return server.BuildReviewUrl(quizId, questionId, hardestFirst, RunsController.EffectiveRunId);
     }
 
     public void Dispose()
@@ -429,7 +431,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             : submitted.Max(row => row.SubmittedAt);
         if (_quizId is Guid quizId)
         {
-            ErrorAnalysis.NotifyRevision(quizId, submitted.Count, latest);
+            ErrorAnalysis.NotifyRevision(quizId, submitted.Count, latest, RunsController.EffectiveRunId);
         }
     }
 
@@ -471,6 +473,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 }
             }
 
+            ApplyRowRunActions();
             // 0→0 reuse still has to unstick «Разбор ошибок» after Reset(pendingLoad: true).
             UpdateAnalyticsRevisionUnlocked();
         }

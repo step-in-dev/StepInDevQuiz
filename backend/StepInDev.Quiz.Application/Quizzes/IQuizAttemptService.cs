@@ -12,6 +12,7 @@ public interface IQuizAttemptService
 
     Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default);
 
     Task<QuizAttemptDetail> GetDetail(

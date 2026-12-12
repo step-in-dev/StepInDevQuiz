@@ -91,7 +91,7 @@ public sealed class QuizAttemptRegradeTests
         var listed = await host.AttemptService.ListByQuizId(quizId);
         Assert.That(listed[0].Correct, Is.EqualTo(2));
 
-        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images, host.Runs);
         var report = await analytics.GetReport(quizId);
         Assert.That(report.Questions.Single(item => item.QuestionId == secondId).CorrectCount, Is.EqualTo(1));
     }

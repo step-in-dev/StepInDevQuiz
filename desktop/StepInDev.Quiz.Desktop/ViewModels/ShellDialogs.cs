@@ -213,7 +213,8 @@ public static class ShellDialogs
         string message,
         string initialText,
         string placeholder,
-        int maxLength)
+        int maxLength,
+        bool allowEmpty = false)
     {
         var owner = GetOwnerWindow();
         if (owner is null)
@@ -227,7 +228,8 @@ public static class ShellDialogs
             Message = message,
             Text = initialText,
             Placeholder = placeholder,
-            MaxLength = maxLength
+            MaxLength = maxLength,
+            AllowEmpty = allowEmpty
         };
         return await window.ShowDialog<string?>(owner);
     }

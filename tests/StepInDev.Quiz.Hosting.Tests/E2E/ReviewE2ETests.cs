@@ -129,12 +129,11 @@ public sealed class ReviewE2ETests
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var quizzes = scope.ServiceProvider.GetRequiredService<IQuizRepository>();
-            var attempts = scope.ServiceProvider.GetRequiredService<IQuizAttemptRepository>();
             var quiz = await quizzes.GetById(quizId) ?? throw new InvalidOperationException();
             var snapshot = QuizSnapshotBuilder.FromQuiz(quiz);
             var at = DateTimeOffset.UtcNow;
             await AddSubmitted(
-                attempts,
+                scope.ServiceProvider,
                 quizId,
                 FirstStudent,
                 at,
@@ -152,7 +151,7 @@ public sealed class ReviewE2ETests
                         new QuestionGrade(secondQuestionId, true)
                     ]));
             await AddSubmitted(
-                attempts,
+                scope.ServiceProvider,
                 quizId,
                 SecondStudent,
                 at.AddSeconds(1),
@@ -175,7 +174,7 @@ public sealed class ReviewE2ETests
     }
 
     private static async Task AddSubmitted(
-        IQuizAttemptRepository attempts,
+        IServiceProvider services,
         Guid quizId,
         string fullName,
         DateTimeOffset at,
@@ -183,7 +182,10 @@ public sealed class ReviewE2ETests
         QuizSubmission submission,
         QuizGrade grade)
     {
+        var attempts = services.GetRequiredService<IQuizAttemptRepository>();
+        var runs = services.GetRequiredService<IQuizRunRepository>();
         var attempt = QuizAttempt.Open(quizId, fullName, at);
+        attempt.AssignRun((await runs.EnsureActiveRun(quizId, at)).Id);
         attempt.Submit(new QuizAttemptProgress(
             grade.Correct,
             grade.Total,

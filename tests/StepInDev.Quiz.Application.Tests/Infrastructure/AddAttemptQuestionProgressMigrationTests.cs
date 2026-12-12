@@ -43,8 +43,8 @@ public sealed class AddAttemptQuestionProgressMigrationTests
                 time.UtcNow.AddMinutes(1),
                 currentQuestion: 1,
                 questionCount: 12);
-            db.QuizAttempts.Add(legacy);
-            db.QuizAttempts.Add(tracked);
+            db.QuizAttempts.Add(legacy.WithEnsuredRun(db));
+            db.QuizAttempts.Add(tracked.WithEnsuredRun(db));
             await db.SaveChangesAsync();
             attemptId = tracked.Id;
         }

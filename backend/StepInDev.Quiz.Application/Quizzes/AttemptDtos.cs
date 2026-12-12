@@ -23,7 +23,8 @@ public sealed record QuizAttemptSummary(
     string? ClientIpAddress = null,
     DateTimeOffset? ProgressUpdatedAt = null,
     int? CurrentQuestion = null,
-    int? QuestionCount = null);
+    int? QuestionCount = null,
+    Guid RunId = default);
 
 public sealed record QuizAttemptDetail(
     Guid Id,

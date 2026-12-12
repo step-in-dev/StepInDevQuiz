@@ -17,6 +17,8 @@ public partial class TextPromptWindow : Window
 
     public int MaxLength { get; init; }
 
+    public bool AllowEmpty { get; init; }
+
     public string Text { get; set; } = string.Empty;
 
     public string? Result { get; private set; }
@@ -33,7 +35,7 @@ public partial class TextPromptWindow : Window
     private void OnInputTextChanged(object? sender, TextChangedEventArgs e) => UpdateOkEnabled();
 
     private void UpdateOkEnabled() =>
-        OkButton.IsEnabled = !string.IsNullOrWhiteSpace(InputBox.Text);
+        OkButton.IsEnabled = AllowEmpty || !string.IsNullOrWhiteSpace(InputBox.Text);
 
     private void OnOkClick(object? sender, RoutedEventArgs e)
     {

@@ -16,7 +16,8 @@ namespace StepInDev.Quiz.Desktop.UITests;
 [TestFixture]
 public sealed class ResultsPanelChromeTests
 {
-    private static readonly string[] AttemptRowMenuHeaders = ["Переименовать…", "Удалить…"];
+    private static readonly string[] AttemptRowMenuHeaders =
+        ["Переименовать…", "Перенести в проведение", "Отделить с этой попытки в новое проведение…", "Удалить…"];
 
     [AvaloniaTest]
     public void AnalyticsRow_Tap_InvokesDiscussCommand()
@@ -89,12 +90,14 @@ public sealed class ResultsPanelChromeTests
         Assert.That(overflow.IsVisible, Is.True);
         var overflowFlyout = overflow.Flyout as MenuFlyout
             ?? throw new AssertionException("ResultsOverflowButton should use MenuFlyout");
-        Assert.That(
-            overflowFlyout.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).Single(),
-            Is.EqualTo("Очистить результаты…"));
-
         overflowFlyout.ShowAt(overflow);
         Dispatcher.UIThread.RunJobs();
+        Assert.That(
+            overflowFlyout.Items.OfType<MenuItem>()
+                .Where(item => item.IsVisible)
+                .Select(item => item.Header?.ToString())
+                .Single(),
+            Is.EqualTo("Очистить результаты…"));
         var clear = OpenMenuItem(window, "Очистить результаты…");
         Assert.That(clear.Command, Is.SameAs(panel.ClearAttemptsCommand));
         overflowFlyout.Hide();

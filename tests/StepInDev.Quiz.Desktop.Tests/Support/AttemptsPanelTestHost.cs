@@ -16,17 +16,20 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
         FakeQuizService? quizzes = null,
         FakeQuizAttemptService? attempts = null,
         FakeQuizAnalyticsService? analytics = null,
-        FakeQuizImageService? images = null)
+        FakeQuizImageService? images = null,
+        FakeQuizRunService? runs = null)
     {
         Quizzes = quizzes ?? new FakeQuizService();
         Attempts = attempts ?? new FakeQuizAttemptService();
         Analytics = analytics;
+        Runs = runs ?? new FakeQuizRunService();
         Images = images ?? new FakeQuizImageService();
         Notifier = new RecordingUserNotifier();
 
         var services = new ServiceCollection()
             .AddScoped<IQuizService>(_ => Quizzes)
             .AddScoped<IQuizAttemptService>(_ => Attempts)
+            .AddScoped<IQuizRunService>(_ => Runs)
             .AddScoped<IQuizImageService>(_ => Images);
         if (Analytics is not null)
         {
@@ -45,6 +48,8 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
     public FakeQuizAttemptService Attempts { get; }
 
     public FakeQuizAnalyticsService? Analytics { get; }
+
+    public FakeQuizRunService Runs { get; }
 
     public FakeQuizImageService Images { get; }
 

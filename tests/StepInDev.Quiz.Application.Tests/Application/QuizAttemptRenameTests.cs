@@ -16,7 +16,7 @@ public sealed class QuizAttemptRenameTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var service = new QuizAttemptService(quizzes, attempts, time);
+        var service = new QuizAttemptService(quizzes, attempts, new FakeQuizRunRepository(attempts), time);
 
         var quiz = await CreateReadyQuizAsync(quizzes, time);
 
@@ -38,7 +38,7 @@ public sealed class QuizAttemptRenameTests
     public void RenameAttempt_RejectsBlankName()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
-        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), time);
+        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), new FakeQuizRunRepository(), time);
 
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
             await service.RenameAttempt(Guid.NewGuid(), "   "));
@@ -50,7 +50,7 @@ public sealed class QuizAttemptRenameTests
     public void RenameAttempt_RejectsNameOverMaxLength()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
-        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), time);
+        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), new FakeQuizRunRepository(), time);
         var oversized = new string('А', QuizAttemptLimits.FullNameMaxLength + 1);
 
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
@@ -65,7 +65,7 @@ public sealed class QuizAttemptRenameTests
     public void RenameAttempt_WhenMissing_ThrowsInvalid()
     {
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
-        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), time);
+        var service = new QuizAttemptService(new FakeQuizRepository(), new FakeQuizAttemptRepository(), new FakeQuizRunRepository(), time);
 
         var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
             await service.RenameAttempt(Guid.NewGuid(), "Иванов Иван"));
@@ -79,7 +79,7 @@ public sealed class QuizAttemptRenameTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var attempts = new FakeQuizAttemptRepository();
-        var attemptService = new QuizAttemptService(quizzes, attempts, time);
+        var attemptService = new QuizAttemptService(quizzes, attempts, new FakeQuizRunRepository(attempts), time);
         var takingService = new QuizTakingService(quizzes, new FakeQuizImageRepository(), attemptService);
 
         var quiz = await CreateReadyQuizAsync(quizzes, time);

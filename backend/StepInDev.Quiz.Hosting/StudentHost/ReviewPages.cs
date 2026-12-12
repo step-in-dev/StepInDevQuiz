@@ -13,7 +13,8 @@ internal static class ReviewPages
         string accessToken,
         string playerVersion,
         Guid? questionId = null,
-        bool hardestFirst = false)
+        bool hardestFirst = false,
+        Guid? runId = null)
     {
         var token = HtmlEncoder.Default.Encode(accessToken);
         var version = HtmlEncoder.Default.Encode(playerVersion);
@@ -21,9 +22,13 @@ internal static class ReviewPages
             ? HtmlEncoder.Default.Encode(id.ToString("D"))
             : string.Empty;
         var sort = hardestFirst ? "hardest" : string.Empty;
+        var reportSrc = runId is Guid run && run != Guid.Empty
+            ? $"/api/review/quizzes/{quizId:D}/runs/{run:D}"
+            : $"/api/review/quizzes/{quizId:D}";
 
         return ReviewTemplate
             .Replace("{{QUIZ_ID}}", quizId.ToString("D"), StringComparison.Ordinal)
+            .Replace("{{REPORT_SRC}}", HtmlEncoder.Default.Encode(reportSrc), StringComparison.Ordinal)
             .Replace("{{TOKEN}}", token, StringComparison.Ordinal)
             .Replace("{{QUESTION}}", question, StringComparison.Ordinal)
             .Replace("{{SORT}}", sort, StringComparison.Ordinal)

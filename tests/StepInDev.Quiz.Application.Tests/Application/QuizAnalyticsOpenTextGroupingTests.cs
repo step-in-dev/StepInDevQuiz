@@ -25,7 +25,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         await Submit(host, content.Code, questionId, "ёлка");
         await Submit(host, content.Code, questionId, "елка");
 
-        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images, host.Runs);
         var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
         Assert.That(open, Is.Not.Null);
         Assert.That(open!.WrongAnswers, Has.Count.EqualTo(1));
@@ -62,7 +62,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         await Submit(host, content.Code, questionId, "[1, 2]");
         await Submit(host, content.Code, questionId, "[1,2]");
 
-        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images, host.Runs);
         var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
         Assert.That(open, Is.Not.Null);
         Assert.That(open!.WrongAnswers.Select(item => item.Text), Does.Contain("True"));
@@ -90,7 +90,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         var content = await host.QuizService.GetById(quizId);
         await Submit(host, content.Code, questionId, "50");
 
-        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images, host.Runs);
         var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
         Assert.That(open!.AcceptedAnswer, Is.EqualTo("42 (± 0,1) (также: 43)"));
         Assert.That(open.Input, Is.EqualTo("numeric"));
@@ -113,7 +113,7 @@ public sealed class QuizAnalyticsOpenTextGroupingTests
         await Submit(host, content.Code, questionId, "Париж");
         await host.AttemptService.AcceptOpenTextAnswerForQuiz(quizId, questionId, "Париж");
 
-        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images);
+        var analytics = new QuizAnalyticsService(host.Quizzes, host.Attempts, host.Images, host.Runs);
         var open = (await analytics.GetReport(quizId)).Questions[0].OpenText;
         Assert.That(open!.AcceptedAnswer, Is.EqualTo("Paris (также: Париж)"));
     }

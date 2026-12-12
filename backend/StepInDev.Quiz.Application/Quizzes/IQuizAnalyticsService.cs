@@ -2,7 +2,10 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public interface IQuizAnalyticsService
 {
-    Task<QuizAnalyticsReport> GetReport(Guid quizId, CancellationToken cancellationToken = default);
+    Task<QuizAnalyticsReport> GetReport(
+        Guid quizId,
+        Guid? runId = null,
+        CancellationToken cancellationToken = default);
 
     Task<QuizImageData> GetImage(
         Guid quizId,

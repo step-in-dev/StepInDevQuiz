@@ -37,7 +37,7 @@ public sealed class SharedGradingFixtureTests
         var taking = new QuizTakingService(
             repository,
             new FakeQuizImageRepository(),
-            new QuizAttemptService(repository, new FakeQuizAttemptRepository(), time));
+            new QuizAttemptService(repository, new FakeQuizAttemptRepository(), new FakeQuizRunRepository(), time));
 
         foreach (var gradingCase in cases)
         {

@@ -85,7 +85,7 @@ public sealed class QuizErrorAnalysisViewModelTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var view = new QuizErrorAnalysisViewModel(
             _ => { },
-            async (_, cancellationToken) =>
+            async (_, _, cancellationToken) =>
             {
                 started.TrySetResult();
                 await release.Task.WaitAsync(cancellationToken);
@@ -122,7 +122,7 @@ public sealed class QuizErrorAnalysisViewModelTests
         var calls = 0;
         var view = new QuizErrorAnalysisViewModel(
             _ => { },
-            async (_, cancellationToken) =>
+            async (_, _, cancellationToken) =>
             {
                 var call = Interlocked.Increment(ref calls);
                 if (call == 1)
@@ -180,7 +180,7 @@ public sealed class QuizErrorAnalysisViewModelTests
         var calls = 0;
         var view = new QuizErrorAnalysisViewModel(
             _ => { },
-            (_, _) =>
+            (_, _, _) =>
             {
                 calls++;
                 if (calls == 1)
@@ -242,7 +242,7 @@ public sealed class QuizErrorAnalysisViewModelTests
     {
         var view = new QuizErrorAnalysisViewModel(
             _ => { },
-            (_, _) => Task.FromException<QuizAnalyticsReport>(
+            (_, _, _) => Task.FromException<QuizAnalyticsReport>(
                 new InvalidOperationException("should not load a report for 0 attempts")));
         view.SetVisible(true);
         view.Reset(pendingLoad: true);

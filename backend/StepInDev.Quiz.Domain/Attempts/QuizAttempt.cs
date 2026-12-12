@@ -12,6 +12,8 @@ public sealed class QuizAttempt
 
     public Guid QuizId { get; private set; }
 
+    public Guid RunId { get; private set; }
+
     public string FullName { get; private set; } = string.Empty;
 
     public QuizAttemptStatus Status { get; private set; }
@@ -172,6 +174,16 @@ public sealed class QuizAttempt
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fullName);
         FullName = fullName.Trim();
+    }
+
+    public void AssignRun(Guid runId)
+    {
+        if (runId == Guid.Empty)
+        {
+            throw new ArgumentException("Нужен идентификатор проведения.", nameof(runId));
+        }
+
+        RunId = runId;
     }
 
     private static void EnsureQuestionProgressRange(int? currentQuestion, int? questionCount)

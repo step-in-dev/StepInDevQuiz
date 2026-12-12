@@ -18,6 +18,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | `Mark` / `MarkScale` / `MarkScaleBand` | отметка / шкала отметок / диапазон | Maps attempt percentage (`От %` — `До %`) to a grade label (e.g. `10` or `A`) in Control mode. Use «отметка», not «оценка» | `Points` («баллы») |
 | `JoinCode` (`Code`) | код | Short code students enter on the Join page or open via `/take/{code}`; applies to both quizzes and crosswords | — |
 | `QuizAttempt` / `QuizAttemptStatus` | результат / попытка; `Opened` = «Вопрос N/M» (fallback «В процессе»), `Submitted` = «Завершено» | A student’s Control-mode run; stores answers, score, live question position, IP, timestamps, and focus-loss count | Practice runs (not stored as attempts) |
+| `QuizRun` | проведение; «Новое проведение…», «Все проведения» | Teacher-only grouping of attempts of one quiz (e.g. a class or subgroup taken at different times). Implicit: the active run collects new attempts; students never see or pick it. The Results panel selector scopes attempts table, «Разбор ошибок» and «Обсудить с классом» to one run or all runs | `QuizAttempt` (single student run) |
 | Focus loss (`FocusLossCount`) | Уходы | Count of tab/app blur events during an attempt (soft signal, not proof of cheating) | — |
 | Manual override / Promote to key | Зачесть / Поставить / Отменить; «Добавить … в ключ теста» | Per-attempt manual points override on an open-text answer; promoting adds that answer to the quiz key and regrades matching attempts | — |
 | Save integrity vs. Readiness | «Готов к прохождению» (`QuizReadiness`) | Save integrity (`Quiz.EnsureIntegrity`) allows saving incomplete drafts; readiness gates whether students can take a quiz | Mixing readiness rules into save validation |
@@ -48,7 +49,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | Quiz editor tabs | «Вопросы» / «Результаты» | `QuizEditorView.axaml` |
 | Taking settings strip | Right-aligned pill bar next to tabs: Mode, Time limit («Время на тест»), Question shuffle, Mark scale | `QuizTakingSettingsStrip.axaml` |
 | Prompt editor | Framed question text box with toolbar (inline code, code block, table, image, «Предпросмотр») | `PromptEditorControl.axaml` |
-| Results panel | Sub-tabs «По ученикам» (attempts table) and «Разбор ошибок» (per-question accuracy bars), plus «Обсудить с классом» | `QuizAttemptsPanelView.axaml`, `QuizErrorAnalysisView.axaml` |
+| Results panel | Run selector (active проведение or «Все проведения»; «Новое проведение…», «Переименовать проведение…», «Удалить проведение…» in the overflow menu), sub-tabs «По ученикам» (attempts table; row menu also has «Перенести в проведение» and «Отделить с этой попытки в новое проведение…») and «Разбор ошибок» (per-question accuracy bars), plus «Обсудить с классом» | `QuizAttemptsPanelView.axaml`, `QuizRunsController`, `QuizErrorAnalysisView.axaml` |
 | Attempt answers window | Modal opened from a student row («Ответы»): shows answers, «Эталон», manual override, and promote-to-key banner | `QuizAttemptAnswersWindow.axaml` |
 | Crossword details / editor | Right-pane preview (`CrosswordDetailsView`) vs. modal editor (`CrosswordWindow`) for editing words, clues, and regenerating layout | `CrosswordDetailsView.axaml`, `CrosswordWindow.axaml` |
 

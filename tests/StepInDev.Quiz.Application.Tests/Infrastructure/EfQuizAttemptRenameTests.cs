@@ -42,7 +42,7 @@ public sealed class EfQuizAttemptRenameTests
             QuizSnapshotJson: snapshotJson,
             Timestamp: time.UtcNow.AddMinutes(5)));
 
-        db.QuizAttempts.AddRange(opened, submitted);
+        db.QuizAttempts.AddRange(opened.WithEnsuredRun(db), submitted.WithEnsuredRun(db));
         await db.SaveChangesAsync();
 
         var repository = new EfQuizAttemptRepository(db);

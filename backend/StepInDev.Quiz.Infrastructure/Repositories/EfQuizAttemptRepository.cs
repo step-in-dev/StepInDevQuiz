@@ -46,13 +46,20 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
 
     public async Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
         // Project without answer/grade/snapshot JSON so the teacher poll stays cheap.
         // SQLite cannot ORDER BY DateTimeOffset in SQL; sort after materialization.
-        var rows = await _db.QuizAttempts
+        var query = _db.QuizAttempts
             .AsNoTracking()
-            .Where(attempt => attempt.QuizId == quizId)
+            .Where(attempt => attempt.QuizId == quizId);
+        if (runId is Guid run)
+        {
+            query = query.Where(attempt => attempt.RunId == run);
+        }
+
+        var rows = await query
             .Select(attempt => new QuizAttemptListRow(
                 attempt.Id,
                 attempt.FullName,
@@ -65,7 +72,8 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
                 attempt.ClientIpAddress,
                 attempt.ProgressUpdatedAt,
                 attempt.CurrentQuestion,
-                attempt.QuestionCount))
+                attempt.QuestionCount,
+                attempt.RunId))
             .ToListAsync(cancellationToken);
         return rows
             .OrderByDescending(attempt => attempt.OpenedAt)
@@ -74,14 +82,21 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
 
     public async Task<IReadOnlyList<QuizAttemptSnapshotRow>> ListSubmittedDetailsByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default)
     {
-        var rows = await _db.QuizAttempts
+        var query = _db.QuizAttempts
             .AsNoTracking()
             .Where(attempt =>
                 attempt.QuizId == quizId
                 && attempt.Status == QuizAttemptStatus.Submitted
-                && attempt.SubmittedAt != null)
+                && attempt.SubmittedAt != null);
+        if (runId is Guid run)
+        {
+            query = query.Where(attempt => attempt.RunId == run);
+        }
+
+        var rows = await query
             .Select(attempt => new QuizAttemptSnapshotRow(
                 attempt.Id,
                 attempt.SubmittedAt!.Value,
@@ -116,11 +131,18 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         return deleted > 0;
     }
 
-    public Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
+    public async Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
     {
-        return _db.QuizAttempts
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
+        var deletedAttempts = await _db.QuizAttempts
             .Where(attempt => attempt.QuizId == quizId)
             .ExecuteDeleteAsync(cancellationToken);
+        await _db.QuizRuns
+            .Where(run => run.QuizId == quizId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return deletedAttempts;
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default)

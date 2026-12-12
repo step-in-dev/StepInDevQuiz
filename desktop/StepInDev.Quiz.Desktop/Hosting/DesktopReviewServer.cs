@@ -61,7 +61,11 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         return start.WaitAsync(cancellationToken);
     }
 
-    public string BuildReviewUrl(Guid quizId, Guid? initialQuestionId = null, bool hardestFirst = false)
+    public string BuildReviewUrl(
+        Guid quizId,
+        Guid? initialQuestionId = null,
+        bool hardestFirst = false,
+        Guid? runId = null)
     {
         string listenUrl;
         string token;
@@ -85,6 +89,11 @@ public sealed class DesktopReviewServer : IAsyncDisposable
         if (hardestFirst)
         {
             url += "&sort=hardest";
+        }
+
+        if (runId is Guid run && run != Guid.Empty)
+        {
+            url += $"&run={run:D}";
         }
 
         return url;

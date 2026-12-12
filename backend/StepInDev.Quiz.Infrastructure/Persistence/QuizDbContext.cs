@@ -15,6 +15,7 @@ public class QuizDbContext : DbContext
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MarkScale))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizImage))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizAttempt))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizRun))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Crossword))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(CrosswordFolder))]
     public QuizDbContext(DbContextOptions options)
@@ -36,6 +37,8 @@ public class QuizDbContext : DbContext
 
     public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
 
+    public DbSet<QuizRun> QuizRuns => Set<QuizRun>();
+
     public DbSet<Crossword> Crosswords => Set<Crossword>();
 
     public DbSet<CrosswordFolder> CrosswordFolders => Set<CrosswordFolder>();
@@ -49,6 +52,7 @@ public class QuizDbContext : DbContext
         modelBuilder.ApplyConfiguration(new MarkScaleConfiguration());
         modelBuilder.ApplyConfiguration(new QuizImageConfiguration());
         modelBuilder.ApplyConfiguration(new QuizAttemptConfiguration());
+        modelBuilder.ApplyConfiguration(new QuizRunConfiguration());
         modelBuilder.ApplyConfiguration(new CrosswordFolderConfiguration());
         modelBuilder.ApplyConfiguration(new CrosswordConfiguration());
         base.OnModelCreating(modelBuilder);

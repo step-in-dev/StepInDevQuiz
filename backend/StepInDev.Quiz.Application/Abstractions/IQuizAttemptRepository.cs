@@ -10,6 +10,7 @@ public interface IQuizAttemptRepository
 
     Task<IReadOnlyList<QuizAttemptListRow>> ListByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -18,6 +19,7 @@ public interface IQuizAttemptRepository
     /// </summary>
     Task<IReadOnlyList<QuizAttemptSnapshotRow>> ListSubmittedDetailsByQuizId(
         Guid quizId,
+        Guid? runId = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<QuizAttempt>> ListSubmittedByQuizId(
