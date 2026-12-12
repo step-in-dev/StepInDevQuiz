@@ -280,6 +280,7 @@ public sealed class EfQuizRunRepositoryTests
         }
         finally
         {
+            SqliteConnection.ClearAllPools();
             foreach (var suffix in new[] { "", "-wal", "-shm" })
             {
                 var file = dbPath + suffix;

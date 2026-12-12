@@ -376,12 +376,11 @@ public sealed class QuizRunsViewModelTests
             workspace.TreeRoots.OfType<QuizNodeViewModel>()
                 .Any(node => node.Id == fx.Quiz.Id));
 
+        fx.Host.Panel.RefreshNow();
         await AttemptsPanelTestHost.WaitForAsync(() =>
-        {
-            fx.Host.Panel.RefreshNow();
-            return workspace.TreeRoots.OfType<QuizNodeViewModel>()
-                .FirstOrDefault(node => node.Id == fx.Quiz.Id)?.LastAttemptAt == archivedLatest;
-        }, timeoutMs: 10000);
+            workspace.TreeRoots.OfType<QuizNodeViewModel>()
+                .FirstOrDefault(node => node.Id == fx.Quiz.Id)?.LastAttemptAt == archivedLatest,
+            timeoutMs: 10000);
     }
 
     [Test]
