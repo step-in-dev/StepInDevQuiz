@@ -254,6 +254,44 @@ public sealed class ResultsPanelMoveTests
     }
 
     [AvaloniaTest]
+    public void MultiSelect_NarrowPane_SelectionActionsClipInsteadOfOverlappingClear()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out _, out _);
+
+        // 560px stands in for a results pane squeezed by the tree pane at
+        // MainWindow.MinWidth (or after dragging the splitter): the action
+        // row (~490px) plus «Снять выбор» cannot fit side by side, so the
+        // actions must clip/scroll inside their own column instead of
+        // overflowing onto the clear button.
+        var (view, window) = ShowPanel(panel, width: 560);
+        var bar = view.FindControl<QuizAttemptSelectionBar>("SelectionBar")
+            ?? throw new AssertionException("SelectionBar should exist.");
+        var scroller = bar.FindControl<ScrollViewer>("SelectionActionsScroller")
+            ?? throw new AssertionException("SelectionActionsScroller should exist.");
+        var clearButton = bar.FindControl<Button>("ClearSelectionButton")
+            ?? throw new AssertionException("ClearSelectionButton should exist.");
+
+        var checkBoxes = window.GetVisualDescendants().OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Click(window, checkBoxes[0], Center(checkBoxes[0]));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.ShowSelectionBar, Is.True);
+        Assert.That(scroller.Extent.Width, Is.GreaterThan(scroller.Viewport.Width),
+            "Narrow pane should overflow the actions scroller (extent > viewport).");
+        var scrollerRight = scroller
+            .TranslatePoint(new Point(scroller.Bounds.Width, 0), window)!.Value.X;
+        var clearLeft = clearButton.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        Assert.That(scrollerRight, Is.LessThanOrEqualTo(clearLeft + 0.01),
+            $"Clipped actions must end before «Снять выбор» starts (actions right={scrollerRight}, clear left={clearLeft}).");
+    }
+
+    [AvaloniaTest]
     public void RowCheckBox_SpaceAfterShiftTap_TogglesSingleRow()
     {
         using var host = new EditorTestHost();
@@ -429,10 +467,11 @@ public sealed class ResultsPanelMoveTests
     }
 
     private static (QuizAttemptsPanelView View, Window Window) ShowPanel(
-        QuizAttemptsPanelViewModel panel)
+        QuizAttemptsPanelViewModel panel,
+        double width = 1100)
     {
         var view = new QuizAttemptsPanelView { DataContext = panel };
-        var window = new Window { Width = 1100, Height = 560, Content = view };
+        var window = new Window { Width = width, Height = 560, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return (view, window);

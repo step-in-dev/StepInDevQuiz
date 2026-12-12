@@ -23,9 +23,10 @@
             <views:QuizRunsStripView x:Name="RunsStrip"
                                      DockPanel.Dock="Top"
                                      IsVisible="{Binding ShowToolbar}" />
+            <!-- Fixed slot shared by the sub-tabs toolbar and the selection bar so swapping them never moves the table. 42px leaves headroom for the ~34-36px toolbar buttons (bottom padding + divider) on taller font metrics. -->
             <Panel x:Name="ResultsToolbarSlot"
                    DockPanel.Dock="Top"
-                   Height="40"
+                   Height="42"
                    Margin="0,0,0,8"
                    IsVisible="{Binding ShowToolbar}">
                 <Border x:Name="ResultsViewToolbar"

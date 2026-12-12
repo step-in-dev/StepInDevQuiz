@@ -6,86 +6,91 @@
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
     <Border Classes="selection-bar">
-        <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="6"
-                        VerticalAlignment="Center">
-                <TextBlock Text="{Binding Selection.SelectionSummaryText}"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center" />
-                <Button x:Name="BulkMoveButton"
-                        Classes="selection-action"
-                        IsVisible="{Binding Selection.HasMoveTargets}">
-                    <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedLeft"
-                                    ItemsSource="{Binding Selection.MoveTargetItems}">
-                            <MenuFlyout.ItemContainerTheme>
-                                <ControlTheme TargetType="MenuItem"
-                                              BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="vm:QuizRunOptionViewModel">
-                                    <Setter Property="MaxWidth" Value="320" />
-                                    <Setter Property="Header" Value="{Binding MenuHeader}" />
-                                    <Setter Property="HeaderTemplate">
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Text="{Binding}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </DataTemplate>
-                                    </Setter>
-                                    <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).MoveSelectedToRunCommand}" />
-                                    <Setter Property="CommandParameter" Value="{Binding RunId}" />
-                                </ControlTheme>
-                            </MenuFlyout.ItemContainerTheme>
-                        </MenuFlyout>
-                    </Button.Flyout>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="4"
-                                VerticalAlignment="Center">
-                        <TextBlock Text="Перенести в группу"
-                                   VerticalAlignment="Center" />
-                        <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                  Width="10"
-                                  Height="10"
-                                  VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-                <Button x:Name="BulkMoveNewButton"
-                        Classes="selection-action"
-                        Content="В новую группу…">
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedLeft"
-                                Opened="OnNewGroupFlyoutOpened">
-                            <StackPanel Width="260"
-                                        Spacing="8"
-                                        Margin="4">
-                                <TextBlock Text="В новую группу"
-                                           FontWeight="SemiBold" />
-                                <TextBox x:Name="NewGroupNameBox"
-                                         PlaceholderText="Например, 8А (2 гр.)"
-                                         MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
-                                         KeyDown="OnNewGroupNameKeyDown" />
-                                <StackPanel Orientation="Horizontal"
+        <Grid ColumnDefinitions="*,Auto"
+              ColumnSpacing="6">
+            <ScrollViewer x:Name="SelectionActionsScroller"
+                          HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollBarVisibility="Disabled">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Selection.SelectionSummaryText}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                    <Button x:Name="BulkMoveButton"
+                            Classes="selection-action"
+                            IsVisible="{Binding Selection.HasMoveTargets}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                        ItemsSource="{Binding Selection.MoveTargetItems}">
+                                <MenuFlyout.ItemContainerTheme>
+                                    <ControlTheme TargetType="MenuItem"
+                                                  BasedOn="{StaticResource {x:Type MenuItem}}"
+                                                  x:DataType="vm:QuizRunOptionViewModel">
+                                        <Setter Property="MaxWidth" Value="320" />
+                                        <Setter Property="Header" Value="{Binding MenuHeader}" />
+                                        <Setter Property="HeaderTemplate">
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </Setter>
+                                        <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).MoveSelectedToRunCommand}" />
+                                        <Setter Property="CommandParameter" Value="{Binding RunId}" />
+                                    </ControlTheme>
+                                </MenuFlyout.ItemContainerTheme>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="4"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="Перенести в группу"
+                                       VerticalAlignment="Center" />
+                            <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                      Width="10"
+                                      Height="10"
+                                      VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BulkMoveNewButton"
+                            Classes="selection-action"
+                            Content="В новую группу…">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft"
+                                    Opened="OnNewGroupFlyoutOpened">
+                                <StackPanel Width="260"
                                             Spacing="8"
-                                            HorizontalAlignment="Right">
-                                    <Button Content="Отмена"
-                                            Click="OnCancelNewGroupClick" />
-                                    <Button Content="Перенести"
-                                            Classes="primary"
-                                            Click="OnSubmitNewGroupClick" />
+                                            Margin="4">
+                                    <TextBlock Text="В новую группу"
+                                               FontWeight="SemiBold" />
+                                    <TextBox x:Name="NewGroupNameBox"
+                                             PlaceholderText="Например, 8А (2 гр.)"
+                                             MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
+                                             KeyDown="OnNewGroupNameKeyDown" />
+                                    <StackPanel Orientation="Horizontal"
+                                                Spacing="8"
+                                                HorizontalAlignment="Right">
+                                        <Button Content="Отмена"
+                                                Click="OnCancelNewGroupClick" />
+                                        <Button Content="Перенести"
+                                                Classes="primary"
+                                                Click="OnSubmitNewGroupClick" />
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-                <Button x:Name="BulkDeleteButton"
-                        Classes="selection-action"
-                        Content="Удалить"
-                        Command="{Binding DeleteSelectedAttemptsCommand}" />
-            </StackPanel>
-            <Button Grid.Column="1"
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button x:Name="BulkDeleteButton"
+                            Classes="selection-action"
+                            Content="Удалить"
+                            Command="{Binding DeleteSelectedAttemptsCommand}" />
+                </StackPanel>
+            </ScrollViewer>
+            <Button x:Name="ClearSelectionButton"
+                    Grid.Column="1"
                     Content="Снять выбор"
                     Classes="quiet selection-action"
-                    Command="{Binding ClearSelectionCommand}"
-                    VerticalAlignment="Center" />
+                    Command="{Binding ClearSelectionCommand}" />
         </Grid>
     </Border>
 </UserControl>

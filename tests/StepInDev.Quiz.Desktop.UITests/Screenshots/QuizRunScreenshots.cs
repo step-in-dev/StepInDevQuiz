@@ -141,6 +141,43 @@ public sealed class QuizRunScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_RunsSelectionBarNarrow()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 4);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 3);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview([activeRun, archivedRun], Day));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day, submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(10), submitted: true));
+        panel.Attempts.Add(Row("Козлова Мария", activeRun.Id, Day.AddMinutes(15)));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+        panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
+        panel.ToggleRowSelection(panel.Attempts[2], isShiftHeld: false);
+
+        // ~620px stands in for the results pane at MainWindow.MinWidth with the
+        // 280px tree pane beside it: the selection actions must clip/scroll
+        // inside their column instead of overlapping «Снять выбор».
+        var window = new Window
+        {
+            Width = 620,
+            Height = 520,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-selection-bar-narrow"));
+    }
+
+    [AvaloniaTest]
     public void Results_RunsMovePopover()
     {
         using var host = new EditorTestHost();
