@@ -27,6 +27,7 @@ internal static class RunSplitGapDetector
         var ordered = attempts
             .Where(row => row.RunId == runId)
             .OrderBy(row => row.OpenedAt)
+            .ThenBy(row => row.Id)
             .ToList();
         if (ordered.Count < MinAttemptsAfterGap + 1)
         {

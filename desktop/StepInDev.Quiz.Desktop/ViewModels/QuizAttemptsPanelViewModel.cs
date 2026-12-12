@@ -449,8 +449,6 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         int generation,
         Guid expectedQuizId)
     {
-        var ordered = OrderSummariesForDisplay(summaries);
-
         lock (_gate)
         {
             if (IsStale(generation) || _quizId != expectedQuizId)
@@ -458,6 +456,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 return;
             }
 
+            var ordered = OrderSummariesForDisplay(summaries);
             var next = AttemptRowListReconciler.BuildNextRows(Attempts, ordered, ResolveSelectedMarkScale);
             AttemptSyncCount++;
             NotifyOpenAnswersUnlocked(ordered);
@@ -466,10 +465,11 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
             {
                 HasAttempts = Attempts.Count > 0;
                 NotifyTabHeaderChanged();
-                if (!HasAttempts)
-                {
-                    EmptyMessage = EmptyMessageForCurrentSelection();
-                }
+            }
+
+            if (!HasAttempts)
+            {
+                EmptyMessage = EmptyMessageForCurrentSelection();
             }
 
             ApplyRowRunActions();

@@ -18,7 +18,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             ShellDialogs.PromptTextAsync(title, message, initial, placeholder, maxLength, allowEmpty);
 
     private RunSplitGapDetector.SplitGapSuggestion? _splitGapSuggestion;
-    private (Guid RunId, Guid PivotAttemptId)? _dismissedGapKey;
+    private readonly HashSet<(Guid RunId, Guid PivotAttemptId)> _dismissedGapKeys = [];
 
     [ObservableProperty]
     public partial bool ShowSplitGapHint { get; set; }
@@ -130,7 +130,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     [RelayCommand]
     private async Task RenameRunAsync(Guid? runId)
     {
-        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
+        var run = RunsController.GetRun(runId ?? RunsController.SelectedRunId);
         if (run is null || _disposed)
         {
             return;
@@ -170,7 +170,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     [RelayCommand]
     private async Task SetActiveRunAsync(Guid? runId)
     {
-        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
+        var run = RunsController.GetRun(runId ?? RunsController.SelectedRunId);
         if (run is null || _disposed)
         {
             return;
@@ -199,7 +199,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     [RelayCommand]
     private async Task DeleteRunAsync(Guid? runId)
     {
-        var run = RunsController.GetRun(runId) ?? RunsController.SelectedRun;
+        var run = RunsController.GetRun(runId ?? RunsController.SelectedRunId);
         if (run is null || _disposed)
         {
             return;
@@ -320,7 +320,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     {
         if (_splitGapSuggestion is { } suggestion)
         {
-            _dismissedGapKey = (suggestion.RunId, suggestion.PivotAttemptId);
+            _dismissedGapKeys.Add((suggestion.RunId, suggestion.PivotAttemptId));
         }
 
         ClearSplitGapHint();
@@ -360,6 +360,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         var allRuns = RunsController.IsAllRunsSelected;
         Guid? previousRunId = null;
         var indexInGroup = 0;
+        var index = 0;
         foreach (var row in Attempts)
         {
             row.CanSplit = CanSplitRow(row);
@@ -369,6 +370,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             if (!allRuns)
             {
                 ClearRowGroup(row);
+                row.IsAlternateRow = (index++ & 1) == 1;
                 continue;
             }
 
@@ -408,13 +410,13 @@ public sealed partial class QuizAttemptsPanelViewModel
         var time = suggestion.PivotOpenedAt.ToLocalTime()
             .ToString("HH:mm", CultureInfo.CurrentCulture);
         SplitGapHintText =
-            $"Похоже, с {time} началась новая группа ({suggestion.MovedCount} {AttemptsWord(suggestion.MovedCount)}).";
+            $"Похоже, с {time} началась новая группа ({suggestion.MovedCount} {AttemptsWord(suggestion.MovedCount, nominative: true)}).";
         ShowSplitGapHint = true;
     }
 
     internal void ResetSplitGapHint()
     {
-        _dismissedGapKey = null;
+        _dismissedGapKeys.Clear();
         ClearSplitGapHint();
     }
 
@@ -426,9 +428,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     }
 
     private bool IsDismissedGap(RunSplitGapDetector.SplitGapSuggestion suggestion) =>
-        _dismissedGapKey is { } key
-        && key.RunId == suggestion.RunId
-        && key.PivotAttemptId == suggestion.PivotAttemptId;
+        _dismissedGapKeys.Contains((suggestion.RunId, suggestion.PivotAttemptId));
 
     private string FormatSplitMenuHeader(QuizAttemptRowViewModel row)
     {
@@ -463,13 +463,13 @@ public sealed partial class QuizAttemptsPanelViewModel
         }
     }
 
-    private static string AttemptsWord(int count)
+    private static string AttemptsWord(int count, bool nominative = false)
     {
         var mod10 = count % 10;
         var mod100 = count % 100;
         if (mod10 == 1 && mod100 != 11)
         {
-            return "попытку";
+            return nominative ? "попытка" : "попытку";
         }
 
         return mod10 is >= 2 and <= 4 && mod100 is < 12 or > 14

@@ -37,11 +37,7 @@ internal static class AttemptRowListReconciler
         ObservableCollection<QuizAttemptRowViewModel> attempts,
         List<QuizAttemptRowViewModel> next)
     {
-        for (var i = 0; i < next.Count; i++)
-        {
-            next[i].IsAlternateRow = (i & 1) == 1;
-        }
-
+        // IsAlternateRow is owned by the panel (per-group parity in «Все группы» mode).
         if (attempts.Count == next.Count
             && attempts.Zip(next, ReferenceEquals).All(same => same))
         {

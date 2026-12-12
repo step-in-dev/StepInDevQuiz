@@ -144,11 +144,18 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(run => run.IsActive, false),
                     cancellationToken);
-            await _db.QuizRuns
+            var activated = await _db.QuizRuns
                 .Where(run => run.Id == runId)
                 .ExecuteUpdateAsync(
                     setters => setters.SetProperty(run => run.IsActive, true),
                     cancellationToken);
+            if (activated != 1)
+            {
+                // Run vanished between the read and the update: disposing the
+                // transaction without committing restores the previous active run.
+                return false;
+            }
+
             DetachTrackedRuns(meta.QuizId);
         }
 

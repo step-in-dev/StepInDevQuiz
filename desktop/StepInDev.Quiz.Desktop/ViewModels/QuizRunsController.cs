@@ -163,8 +163,8 @@ public sealed partial class QuizRunsController : ViewModelBase
         OnPropertyChanged(nameof(TotalAttemptCount));
         OnPropertyChanged(nameof(ShowClearAllAttempts));
         OnPropertyChanged(nameof(ClearAttemptsHeader));
-        NotifyStripDerived();
         RebuildStripItems();
+        NotifyStripDerived();
     }
 
     /// <summary>Drops all runs/selection (quiz switched, deselected, or tracking off).</summary>
@@ -177,8 +177,8 @@ public sealed partial class QuizRunsController : ViewModelBase
         RunCount = 0;
         AllRunsChip = null;
         OnPropertyChanged(nameof(Summaries));
-        NotifyStripDerived();
         RebuildStripItems();
+        NotifyStripDerived();
     }
 
     public void Select(Guid? runId)
@@ -296,10 +296,7 @@ public sealed partial class QuizRunsController : ViewModelBase
         OverflowItems.Clear();
         foreach (var run in overflowRuns)
         {
-            OverflowItems.Add(QuizRunMenuItemViewModel.Run(
-                run,
-                _selectCommand,
-                isChecked: !IsAllRunsSelected && SelectedRunId == run.Id));
+            OverflowItems.Add(QuizRunMenuItemViewModel.Run(run, _selectCommand));
         }
 
         AllRunsChip = ShowAllOption

@@ -10,6 +10,9 @@
     </UserControl.Styles>
     <StackPanel Spacing="6"
                 Margin="0,0,0,8">
+        <ScrollViewer x:Name="RunStripScroller"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled">
         <StackPanel Orientation="Horizontal"
                     Spacing="6"
                     VerticalAlignment="Center">
@@ -26,7 +29,7 @@
                                 Classes.selected="{Binding IsSelected}"
                                 ToolTip.Tip="{Binding ToolTipText}">
                             <Border.ContextMenu>
-                                <ContextMenu Opening="OnChipContextMenuOpening">
+                                <ContextMenu>
                                     <MenuItem Header="Переименовать…"
                                               IsVisible="{Binding CanManage}"
                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
@@ -107,9 +110,6 @@
                                 </Setter>
                                 <Setter Property="Command" Value="{Binding Command}" />
                                 <Setter Property="CommandParameter" Value="{Binding RunId}" />
-                                <Setter Property="ToggleType" Value="{Binding ToggleType}" />
-                                <Setter Property="GroupName" Value="{Binding GroupName}" />
-                                <Setter Property="IsChecked" Value="{Binding IsChecked, Mode=OneWay}" />
                             </ControlTheme>
                         </MenuFlyout.ItemContainerTheme>
                     </MenuFlyout>
@@ -179,6 +179,7 @@
                 </StackPanel>
             </Button>
         </StackPanel>
+        </ScrollViewer>
         <Border x:Name="ArchivedRunBanner"
                 Classes="run-banner info"
                 IsVisible="{Binding RunsController.IsViewingArchivedRun}">

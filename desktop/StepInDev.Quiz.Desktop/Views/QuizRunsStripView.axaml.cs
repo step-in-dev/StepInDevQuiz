@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,20 +11,6 @@ public partial class QuizRunsStripView : UserControl
     public QuizRunsStripView()
     {
         InitializeComponent();
-    }
-
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
-    private void OnChipContextMenuOpening(object? sender, CancelEventArgs e)
-    {
-        if (sender is ContextMenu menu
-            && menu.DataContext is QuizRunChipViewModel chip
-            && chip.IsAllRuns)
-        {
-            e.Cancel = true;
-        }
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(

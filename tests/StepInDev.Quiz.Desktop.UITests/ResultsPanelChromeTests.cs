@@ -314,6 +314,46 @@ public sealed class ResultsPanelChromeTests
         Assert.That(banner.IsVisible, Is.False);
     }
 
+    [AvaloniaTest]
+    public void Strip_NarrowWindow_NewGroupButtonReachableViaScroll()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var t0 = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
+        var runs = new[]
+        {
+            new QuizRunSummary(Guid.NewGuid(), quizId, "5 «Б»", t0, true, 4, 0, t0),
+            new QuizRunSummary(Guid.NewGuid(), quizId, "8А (1 подгруппа)", t0.AddDays(-1), false, 12, 0, t0),
+            new QuizRunSummary(Guid.NewGuid(), quizId, "8А (2 подгруппа)", t0.AddDays(-2), false, 9, 0, t0),
+            new QuizRunSummary(Guid.NewGuid(), quizId, "8Б (1 подгруппа)", t0.AddDays(-3), false, 7, 0, t0),
+        };
+        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview(runs, t0));
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 480, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
+        var scroller = strip.FindControl<ScrollViewer>("RunStripScroller")
+            ?? throw new AssertionException("RunStripScroller should exist");
+        var maxOffsetX = Math.Max(0, scroller.Extent.Width - scroller.Viewport.Width);
+        Assert.That(maxOffsetX, Is.GreaterThan(0), "Strip content should overflow a narrow window");
+
+        scroller.Offset = new Vector(maxOffsetX, 0);
+        Dispatcher.UIThread.RunJobs();
+
+        var newButton = strip.GetVisualDescendants().OfType<Button>()
+            .First(button => button.Name == "NewRunButton");
+        var centerInWindow = newButton.TranslatePoint(Center(newButton), window)
+            ?? throw new AssertionException("NewRunButton should map onto the window");
+        Assert.That(centerInWindow.X, Is.InRange(0, window.Bounds.Width));
+        Assert.That(centerInWindow.Y, Is.InRange(0, window.Bounds.Height));
+    }
+
     private static Point Center(Visual visual) =>
         new(Math.Max(visual.Bounds.Width / 2, 4), Math.Max(visual.Bounds.Height / 2, 4));
 

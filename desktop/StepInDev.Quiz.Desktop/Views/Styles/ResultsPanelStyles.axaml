@@ -6,6 +6,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="2,1" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.run-chip.selected">
@@ -68,7 +69,6 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="10,6" />
-        <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
     <Style Selector="Border.run-banner.info">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />

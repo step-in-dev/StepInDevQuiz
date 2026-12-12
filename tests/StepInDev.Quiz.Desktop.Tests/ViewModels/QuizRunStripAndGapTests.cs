@@ -150,9 +150,9 @@ public sealed class QuizRunStripAndGapTests
 
         controller.Select(archived.Id);
         var overflowHeaderRun = Run(quizId, "5 «В»", active: false, attempts: 1);
-        Assert.That(QuizRunMenuItemViewModel.Run(active, null, false).Header,
+        Assert.That(QuizRunMenuItemViewModel.Run(active, null).Header,
             Does.Contain("• текущая"));
-        Assert.That(QuizRunMenuItemViewModel.Run(overflowHeaderRun, null, false).Header,
+        Assert.That(QuizRunMenuItemViewModel.Run(overflowHeaderRun, null).Header,
             Is.EqualTo("5 «В» (1)"));
     }
 
@@ -376,6 +376,77 @@ public sealed class QuizRunStripAndGapTests
         Assert.That(fx.Host.Panel.RunsController.IsViewingArchivedRun, Is.False);
     }
 
+    [Test]
+    public async Task GapHint_21AttemptsAfterGap_UsesNominativeWord()
+    {
+        await using var fx = await CreateGapPanelAsync(singleLatecomer: false, attemptsAfterGap: 21);
+
+        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.ShowSplitGapHint);
+
+        Assert.That(fx.Host.Panel.SplitGapHintText, Does.Contain("(21 попытка)"));
+        Assert.That(fx.Host.Panel.SplitGapHintText, Does.Not.Contain("(21 попытку)"));
+    }
+
+    [Test]
+    public async Task RenameRun_ExplicitUnselectedRun_TargetsThatRun()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) =>
+            Task.FromResult<string?>("5 «А» (2 гр.)");
+
+        await fx.Host.Panel.RenameRunCommand.ExecuteAsync(fx.FirstRun.Id);
+
+        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.RenameCalls.Count == 1);
+        Assert.That(fx.Host.Runs.RenameCalls[0].RunId, Is.EqualTo(fx.FirstRun.Id));
+    }
+
+    [Test]
+    public async Task DeleteRun_ExplicitUnselectedRun_TargetsThatRun()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        var confirmed = false;
+        fx.Host.Panel.ConfirmAsync = (_, _) =>
+        {
+            confirmed = true;
+            return Task.FromResult(true);
+        };
+
+        await fx.Host.Panel.DeleteRunCommand.ExecuteAsync(fx.FirstRun.Id);
+
+        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.DeleteCalls.Count == 1);
+        Assert.That(confirmed, Is.True);
+        Assert.That(fx.Host.Runs.DeleteCalls[0], Is.EqualTo(fx.FirstRun.Id));
+    }
+
+    [Test]
+    public async Task RunCommands_StaleExplicitRunId_NoOpInsteadOfSelectedFallback()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        var promptCalled = false;
+        var confirmCalled = false;
+        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) =>
+        {
+            promptCalled = true;
+            return Task.FromResult<string?>("X");
+        };
+        fx.Host.Panel.ConfirmAsync = (_, _) =>
+        {
+            confirmCalled = true;
+            return Task.FromResult(true);
+        };
+        var staleId = Guid.NewGuid();
+
+        await fx.Host.Panel.RenameRunCommand.ExecuteAsync(staleId);
+        await fx.Host.Panel.DeleteRunCommand.ExecuteAsync(staleId);
+        await fx.Host.Panel.SetActiveRunCommand.ExecuteAsync(staleId);
+
+        Assert.That(promptCalled, Is.False);
+        Assert.That(confirmCalled, Is.False);
+        Assert.That(fx.Host.Runs.RenameCalls, Is.Empty);
+        Assert.That(fx.Host.Runs.DeleteCalls, Is.Empty);
+        Assert.That(fx.Host.Runs.SetActiveCalls, Is.Empty);
+    }
+
     private static QuizRunsController CreateController(
         Guid quizId,
         IReadOnlyList<QuizRunSummary> runs)
@@ -449,7 +520,9 @@ public sealed class QuizRunStripAndGapTests
         return new PanelFixture(host, quiz, firstRun, activeRun, T0.AddMinutes(2));
     }
 
-    private static async Task<PanelFixture> CreateGapPanelAsync(bool singleLatecomer)
+    private static async Task<PanelFixture> CreateGapPanelAsync(
+        bool singleLatecomer,
+        int attemptsAfterGap = 2)
     {
         var quiz = QuizContentFixtures.EmptyQuiz("GapRunsQuiz");
         var attempts = new FakeQuizAttemptService();
@@ -459,20 +532,34 @@ public sealed class QuizRunStripAndGapTests
 
         var host = new AttemptsPanelTestHost(quizzes: quizService, attempts: attempts);
         var firstRun = Run(quiz.Id, "5 «А»", active: false, attempts: 1);
-        var activeRun = Run(quiz.Id, "5 «Б»", active: true, attempts: 3);
+        var activeRun = Run(quiz.Id, "5 «Б»", active: true, attempts: 1 + attemptsAfterGap);
         host.Runs.Seed(quiz.Id, new QuizRunsOverview([firstRun, activeRun], T0));
 
         var bobAt = singleLatecomer ? T0.AddMinutes(40) : T0.AddMinutes(30);
-        var caraAt = singleLatecomer ? T0.AddMinutes(1) : T0.AddMinutes(35);
-        attempts.Seed(
-            quiz.Id,
+        var seeded = new List<QuizAttemptSummary>
+        {
             FakeQuizAttemptService.Summary("Ann", T0, firstRun.Id),
             FakeQuizAttemptService.Summary("Zoe", T0, activeRun.Id),
-            FakeQuizAttemptService.Summary("Bob", bobAt, activeRun.Id),
-            FakeQuizAttemptService.Summary("Cara", caraAt, activeRun.Id));
+        };
+        if (singleLatecomer)
+        {
+            seeded.Add(FakeQuizAttemptService.Summary("Cara", T0.AddMinutes(1), activeRun.Id));
+            seeded.Add(FakeQuizAttemptService.Summary("Bob", bobAt, activeRun.Id));
+        }
+        else
+        {
+            for (var i = 0; i < attemptsAfterGap; i++)
+            {
+                seeded.Add(FakeQuizAttemptService.Summary(
+                    $"Студент {i + 1}", T0.AddMinutes(30 + i), activeRun.Id));
+            }
+        }
+
+        attempts.Seed(quiz.Id, seeded.ToArray());
 
         host.Attach(quiz);
-        await AttemptsPanelTestHost.WaitForAsync(() => host.Panel.Attempts.Count == 3);
+        await AttemptsPanelTestHost.WaitForAsync(
+            () => host.Panel.Attempts.Count == 1 + attemptsAfterGap);
         return new PanelFixture(host, quiz, firstRun, activeRun, bobAt);
     }
 }

@@ -34,19 +34,20 @@ public sealed class QuizRunScreenshots
         var secondRun = new QuizRunSummary(
             Guid.NewGuid(), quizId, "5 «А» (2 гр.)", Day.AddDays(-1), false, 1, 1,
             Day.AddDays(-1).AddMinutes(10));
+        // Production order: active first, then CreatedAt descending.
         panel.RunsController.ApplyOverview(
             quizId,
             new QuizRunsOverview(
-                [activeRun, firstRun, secondRun],
+                [activeRun, secondRun, firstRun],
                 Day.AddMinutes(16)));
         panel.RunsController.Select(null);
 
-        // Rows in grouped display order: active group first, then newest group.
-        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day.AddMinutes(2), submitted: true));
+        // Rows in grouped display order (OpenedAt descending within each group).
         panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(12)));
-        panel.Attempts.Add(Row("Петрова Анна", firstRun.Id, Day.AddDays(-2).AddMinutes(2), submitted: true));
-        panel.Attempts.Add(Row("Волков Олег", firstRun.Id, Day.AddDays(-2).AddMinutes(20), submitted: true));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day.AddMinutes(2), submitted: true));
         panel.Attempts.Add(Row("Козлова Мария", secondRun.Id, Day.AddDays(-1).AddMinutes(2), submitted: true));
+        panel.Attempts.Add(Row("Волков Олег", firstRun.Id, Day.AddDays(-2).AddMinutes(20), submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", firstRun.Id, Day.AddDays(-2).AddMinutes(2), submitted: true));
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
@@ -82,10 +83,11 @@ public sealed class QuizRunScreenshots
                 Day));
         panel.RunsController.Select(archivedRun.Id);
 
-        panel.Attempts.Add(Row("Иванов Иван", archivedRun.Id, Day));
-        panel.Attempts.Add(Row("Петрова Анна", archivedRun.Id, Day.AddMinutes(5), submitted: true));
-        panel.Attempts.Add(Row("Сидоров Пётр", archivedRun.Id, Day.AddMinutes(35), submitted: true));
+        // OpenedAt descending, as in the production single-group listing.
         panel.Attempts.Add(Row("Козлова Мария", archivedRun.Id, Day.AddMinutes(40)));
+        panel.Attempts.Add(Row("Сидоров Пётр", archivedRun.Id, Day.AddMinutes(35), submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", archivedRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.Attempts.Add(Row("Иванов Иван", archivedRun.Id, Day));
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
