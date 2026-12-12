@@ -90,14 +90,61 @@ public sealed class ResultsPanelMoveTests
         await WaitForAsync(() => Popover(window) is not null);
 
         var box = Popover(window)!.GetVisualDescendants().OfType<TextBox>().Single();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(box),
+            "Move popover should focus its new-group input automatically on open");
         box.Text = "Опоздавшие";
-        box.Focus();
         Dispatcher.UIThread.RunJobs();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await WaitForAsync(() => runStub.MoveToNewRunCalls.Count == 1);
 
         Assert.That(runStub.MoveToNewRunCalls[0].AttemptIds, Is.EqualTo(new[] { ivanov.Id }));
         Assert.That(runStub.MoveToNewRunCalls[0].Name, Is.EqualTo("Опоздавшие"));
+    }
+
+    [AvaloniaTest]
+    public async Task MovePopover_FromMultiSelectedRow_ShowsSelectedCountAndBatchMoves()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new StubQuizRunService();
+        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out var archivedRun, out _);
+
+        var (_, window) = ShowPanel(panel);
+        var checkBoxes = window.GetVisualDescendants().OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Click(window, checkBoxes[0], Center(checkBoxes[0]));
+        Click(window, checkBoxes[1], Center(checkBoxes[1]));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(2));
+
+        var firstRow = panel.Attempts[0];
+        var border = AttemptBorder(window, firstRow);
+        var menu = border.ContextMenu!;
+        menu.Open(border);
+        Dispatcher.UIThread.RunJobs();
+        var moveItem = menu.Items.OfType<MenuItem>()
+            .Single(item => item.Header?.ToString() == "Перенести в группу…");
+        Click(window, moveItem, Center(moveItem));
+        await WaitForAsync(() => Popover(window) is not null);
+
+        var popover = Popover(window)!;
+        Assert.That(
+            popover.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == "Выбрано: 2"),
+            Is.True);
+        var target = popover.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Classes.Contains("move-target-item")
+                && button.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(text => text.Text == "5 «А»"));
+        Click(window, target, Center(target));
+        await WaitForAsync(() => runStub.MoveBatchCalls.Count == 1);
+
+        Assert.That(runStub.MoveBatchCalls[0].TargetRunId, Is.EqualTo(archivedRun.Id));
+        Assert.That(runStub.MoveBatchCalls[0].AttemptIds,
+            Is.EquivalentTo(new[] { panel.Attempts[0].Id, panel.Attempts[1].Id }));
     }
 
     [AvaloniaTest]

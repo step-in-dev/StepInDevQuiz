@@ -48,7 +48,8 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>
-        <Border Height="1"
+        <Border x:Name="TargetsDivider"
+                Height="1"
                 Background="{StaticResource AppBorderSubtleBrush}" />
         <TextBlock Text="В новую группу"
                    FontWeight="SemiBold"

@@ -65,6 +65,33 @@ public sealed partial class QuizAttemptsPanelViewModel
         QuizAttemptSelectionController.BuildMoveTargetsFor(rows, RunsController.Summaries);
 
     [RelayCommand]
+    private async Task MoveAttemptAsync(MoveAttemptToRunRequest? request)
+    {
+        if (request is null || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            await _shell.Services.For<IQuizRunService>().UseAsync(service =>
+                service.MoveAttempt(request.AttemptId, request.TargetRunId, _lifetime.Token));
+            RefreshNow();
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            _shell.Notifier.Show(
+                $"Не удалось перенести результат: {FormatExceptionDetail(ex)}",
+                NotificationType.Error);
+        }
+    }
+
+    [RelayCommand]
     private async Task MoveSelectedToRunAsync(Guid targetRunId) =>
         await MoveAttemptsToRunAsync(Selection.GetSelectedIds(Attempts), targetRunId);
 

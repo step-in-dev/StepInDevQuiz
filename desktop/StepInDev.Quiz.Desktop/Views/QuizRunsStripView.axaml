@@ -153,7 +153,8 @@
                                      PlaceholderText="Например, 8А (1 гр.)"
                                      MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
                                      KeyDown="OnNewRunNameKeyDown" />
-                            <TextBlock Text="Название необязательно — новые попытки сразу попадут сюда."
+                            <TextBlock x:Name="NewRunHintText"
+                                       Text="Название необязательно — новые попытки сразу попадут сюда."
                                        FontSize="11"
                                        Opacity="0.65"
                                        TextWrapping="Wrap" />

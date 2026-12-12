@@ -26,6 +26,7 @@ public partial class QuizAttemptsPanelView : UserControl
 
     private void OnPanelKeyDown(object? sender, KeyEventArgs e)
     {
+        _shiftHeldOnPress = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (e.Key == Key.Escape
             && DataContext is QuizAttemptsPanelViewModel { Selection.HasSelection: true } panel)
         {
@@ -64,7 +65,9 @@ public partial class QuizAttemptsPanelView : UserControl
         if (sender is CheckBox { DataContext: QuizAttemptRowViewModel row }
             && DataContext is QuizAttemptsPanelViewModel panel)
         {
-            panel.ToggleRowSelection(row, _shiftHeldOnPress);
+            var isShiftHeld = _shiftHeldOnPress;
+            _shiftHeldOnPress = false;
+            panel.ToggleRowSelection(row, isShiftHeld);
         }
     }
 
@@ -96,10 +99,17 @@ public partial class QuizAttemptsPanelView : UserControl
             Placement = PlacementMode.BottomEdgeAlignedLeft,
         };
         popover.Configure(panel, rows, flyout.Hide);
+        flyout.Opened += (_, _) => popover.FocusNewGroupBox();
         var anchor = FindRowBorder(row) ?? (Control)AttemptsList;
         // Defer until the context menu has closed so showing the flyout is
         // not swallowed by menu teardown.
-        Dispatcher.UIThread.Post(() => flyout.ShowAt(anchor));
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (anchor.IsAttachedToVisualTree())
+            {
+                flyout.ShowAt(anchor);
+            }
+        });
     }
 
     private Border? FindRowBorder(QuizAttemptRowViewModel row) =>

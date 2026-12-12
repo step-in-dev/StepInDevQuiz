@@ -138,6 +138,30 @@ public sealed class QuizAttemptSelectionAndMoveTests
         Assert.That(selection.MoveTargetItems, Is.Empty);
     }
 
+    [Test]
+    public void SelectionController_InitialSelectAllState_IsFalse()
+    {
+        Assert.That(new QuizAttemptSelectionController().SelectAllState, Is.False);
+    }
+
+    [Test]
+    public void Forget_ClearsAnchorSoShiftClickDoesNotRangeFromMovedRow()
+    {
+        var runs = Runs();
+        var rows = Rows(runs);
+        var selection = new QuizAttemptSelectionController();
+        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[1], rows, runs, isShiftHeld: false);
+
+        selection.Forget([rows[1].Id], rows, runs);
+        selection.ToggleRow(rows[2], rows, runs, isShiftHeld: true);
+
+        Assert.That(rows[0].IsSelected, Is.True);
+        Assert.That(rows[1].IsSelected, Is.False);
+        Assert.That(rows[2].IsSelected, Is.True);
+        Assert.That(selection.SelectedCount, Is.EqualTo(2));
+    }
+
     // --- Panel integration ---
 
     [Test]

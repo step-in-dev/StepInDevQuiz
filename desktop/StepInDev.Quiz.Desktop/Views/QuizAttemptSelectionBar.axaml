@@ -25,7 +25,14 @@
                                 <ControlTheme TargetType="MenuItem"
                                               BasedOn="{StaticResource {x:Type MenuItem}}"
                                               x:DataType="vm:QuizRunMoveTargetViewModel">
+                                    <Setter Property="MaxWidth" Value="320" />
                                     <Setter Property="Header" Value="{Binding MenuHeader}" />
+                                    <Setter Property="HeaderTemplate">
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </Setter>
                                     <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).MoveSelectedToRunCommand}" />
                                     <Setter Property="CommandParameter" Value="{Binding RunId}" />
                                 </ControlTheme>

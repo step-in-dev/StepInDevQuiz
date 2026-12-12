@@ -139,8 +139,7 @@ public sealed class QuizRunService : IQuizRunService
     {
         var distinctIds = DistinctIdsOrThrow(attemptIds);
         var (newRun, movedCount, submittedCount, latestActivityAt) =
-            await _runs.MoveAttemptsToNewRun(
-                distinctIds, name, _timeProvider.GetUtcNow(), cancellationToken);
+            await _runs.MoveAttemptsToNewRun(distinctIds, name, cancellationToken);
         var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
         return new QuizRunSplitResult(summary, movedCount);
     }

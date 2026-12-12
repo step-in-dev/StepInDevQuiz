@@ -97,7 +97,8 @@
     <Style Selector="Button.run-group-divider">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="2" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="Margin" Value="0,6,0,2" />
@@ -139,6 +140,9 @@
     <Style Selector="CheckBox.attempt-select-box:checked">
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <Style Selector="CheckBox.attempt-select-box:focus-visible">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="CheckBox.attempt-select-header">
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="MinHeight" Value="0" />
@@ -152,12 +156,10 @@
     <Style Selector="Border.run-chip.drop-target">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.run-new-btn.drop-target">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.run-new-btn.drop-target /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
@@ -166,7 +168,6 @@
     <Style Selector="Button.run-group-divider.drop-target">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.run-group-divider.drop-target /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />

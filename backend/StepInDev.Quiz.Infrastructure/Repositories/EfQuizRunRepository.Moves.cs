@@ -47,7 +47,7 @@ public sealed partial class EfQuizRunRepository
             return 0;
         }
 
-        await _db.QuizAttempts
+        var updated = await _db.QuizAttempts
             .Where(item => toMove.Contains(item.Id))
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(item => item.RunId, targetRunId),
@@ -58,14 +58,13 @@ public sealed partial class EfQuizRunRepository
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return toMove.Count;
+        return updated;
     }
 
     public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,
-            DateTimeOffset now,
             CancellationToken cancellationToken = default)
     {
         var distinctIds = DistinctIdsOrThrow(attemptIds);
@@ -96,7 +95,7 @@ public sealed partial class EfQuizRunRepository
         var newRun = QuizRun.Create(quizId, name, createdAt, isActive: !hasActive);
         _db.QuizRuns.Add(newRun);
         await _db.SaveChangesAsync(cancellationToken);
-        await _db.QuizAttempts
+        var updated = await _db.QuizAttempts
             .Where(item => distinctIds.Contains(item.Id))
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(item => item.RunId, newRun.Id),
@@ -109,7 +108,7 @@ public sealed partial class EfQuizRunRepository
         await transaction.CommitAsync(cancellationToken);
         var submitted = found.Count(attempt => attempt.Status == QuizAttemptStatus.Submitted);
         var latest = found.Max(attempt => attempt.SubmittedAt ?? attempt.OpenedAt);
-        return (newRun, distinctIds.Count, submitted, latest);
+        return (newRun, updated, submitted, latest);
     }
 
     public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>

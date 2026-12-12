@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -111,7 +112,10 @@ public sealed class AttemptDragDropHandler
 
         if (target.IsNewRun)
         {
-            _runsStrip.OpenNewRunFlyoutForMove(ids, NewRunTitle(ids.Count, title));
+            // Defer until the native drag loop has finished unwinding, or the
+            // light-dismiss flyout can be swallowed by drag teardown.
+            var newRunTitle = NewRunTitle(ids.Count, title);
+            Dispatcher.UIThread.Post(() => _runsStrip.OpenNewRunFlyoutForMove(ids, newRunTitle));
             return;
         }
 
@@ -390,6 +394,11 @@ public sealed class AttemptDragDropHandler
     {
         var mod10 = count % 10;
         var mod100 = count % 100;
+        if (mod10 == 1 && mod100 != 11)
+        {
+            return "результат";
+        }
+
         return mod10 is >= 2 and <= 4 && mod100 is < 12 or > 14
             ? "результата"
             : "результатов";

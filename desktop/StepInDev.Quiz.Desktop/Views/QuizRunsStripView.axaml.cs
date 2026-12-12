@@ -8,6 +8,9 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizRunsStripView : UserControl
 {
+    private const string DefaultHintText = "Название необязательно — новые попытки сразу попадут сюда.";
+    private const string MoveHintText = "Название необязательно — текущая группа для новых попыток не изменится.";
+
     private IReadOnlyList<Guid>? _pendingMoveAttemptIds;
 
     public QuizRunsStripView()
@@ -25,6 +28,7 @@ public partial class QuizRunsStripView : UserControl
         ArgumentNullException.ThrowIfNull(attemptIds);
         _pendingMoveAttemptIds = attemptIds;
         NewRunFlyoutTitle.Text = title;
+        NewRunHintText.Text = MoveHintText;
         NewRunSubmitButton.Content = "Перенести";
         (NewRunButton.Flyout as Flyout)?.ShowAt(NewRunButton);
     }
@@ -39,6 +43,7 @@ public partial class QuizRunsStripView : UserControl
     {
         _pendingMoveAttemptIds = null;
         NewRunFlyoutTitle.Text = "Новая группа";
+        NewRunHintText.Text = DefaultHintText;
         NewRunSubmitButton.Content = "Создать";
     }
 

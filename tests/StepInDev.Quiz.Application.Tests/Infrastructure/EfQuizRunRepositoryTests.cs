@@ -230,7 +230,7 @@ public sealed class EfQuizRunRepositoryTests
         var cara = await SeedAttemptAsync(db, quiz.Id, source.Id, "Cara", T0.AddMinutes(10));
 
         var (newRun, movedCount, submittedCount, latestActivityAt) =
-            await runs.MoveAttemptsToNewRun([cara.Id, bob.Id], "Поздние", T0.AddHours(3));
+            await runs.MoveAttemptsToNewRun([cara.Id, bob.Id], "Поздние");
 
         Assert.That(movedCount, Is.EqualTo(2));
         Assert.That(submittedCount, Is.EqualTo(1));
@@ -256,7 +256,7 @@ public sealed class EfQuizRunRepositoryTests
         var ann = await SeedAttemptAsync(db, quiz.Id, inactive.Id, "Ann", T0);
 
         var (newRun, movedCount, _, _) =
-            await runs.MoveAttemptsToNewRun([ann.Id], "Новое", T0.AddHours(1));
+            await runs.MoveAttemptsToNewRun([ann.Id], "Новое");
 
         Assert.That(movedCount, Is.EqualTo(1));
         Assert.That(newRun.IsActive, Is.True);

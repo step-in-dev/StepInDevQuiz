@@ -39,9 +39,12 @@ public partial class AttemptMovePopover : UserControl
         var targets = panel.GetMoveTargetsFor(rows);
         TargetsList.ItemsSource = targets;
         TargetsScroller.IsVisible = targets.Count > 0;
+        TargetsDivider.IsVisible = targets.Count > 0;
         NewGroupNameBox.Text = string.Empty;
-        Dispatcher.UIThread.Post(() => NewGroupNameBox.Focus());
     }
+
+    internal void FocusNewGroupBox() =>
+        Dispatcher.UIThread.Post(() => NewGroupNameBox.Focus());
 
     private void OnTargetClick(object? sender, RoutedEventArgs e)
     {

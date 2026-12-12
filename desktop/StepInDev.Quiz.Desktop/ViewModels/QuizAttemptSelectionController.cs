@@ -23,7 +23,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     public partial int SelectedCount { get; private set; }
 
     [ObservableProperty]
-    public partial bool? SelectAllState { get; private set; }
+    public partial bool? SelectAllState { get; private set; } = false;
 
     public bool HasSelection => SelectedCount > 0;
 
@@ -98,6 +98,11 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
         foreach (var id in attemptIds)
         {
             _selectedIds.Remove(id);
+        }
+
+        if (_anchorId is Guid anchorId && attemptIds.Contains(anchorId))
+        {
+            _anchorId = null;
         }
 
         foreach (var row in attempts)

@@ -57,7 +57,6 @@ public interface IQuizRunRepository
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,
-            DateTimeOffset now,
             CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -157,7 +157,6 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         MoveAttemptsToNewRun(
             IReadOnlyList<Guid> attemptIds,
             string? name,
-            DateTimeOffset now,
             CancellationToken cancellationToken = default)
     {
         var distinctIds = DistinctIdsOrThrow(attemptIds);
@@ -170,7 +169,7 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         }
 
         var hasActive = _runs.Values.Any(run => run.QuizId == quizId && run.IsActive);
-        var createdAt = found.Count == 0 ? now : found.Min(attempt => attempt.OpenedAt);
+        var createdAt = found.Min(attempt => attempt.OpenedAt);
         var created = QuizRun.Create(quizId, name, createdAt, isActive: !hasActive);
         _runs[created.Id] = created;
         foreach (var attempt in found)
