@@ -207,6 +207,53 @@ public sealed class ResultsPanelMoveTests
     }
 
     [AvaloniaTest]
+    public void MultiSelect_ToggleRow_DoesNotShiftAttemptsListVertically()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out _, out _);
+
+        var (view, window) = ShowPanel(panel);
+        var toolbar = view.FindControl<Border>("ResultsViewToolbar")
+            ?? throw new AssertionException("ResultsViewToolbar should exist.");
+        var selectionBar = view.FindControl<QuizAttemptSelectionBar>("SelectionBar")
+            ?? throw new AssertionException("SelectionBar should exist.");
+        Assert.That(panel.ShowSelectionBar, Is.False);
+        Assert.That(toolbar.IsVisible, Is.True);
+        Assert.That(selectionBar.IsVisible, Is.False);
+
+        var beforeY = AttemptBorder(window, panel.Attempts[0])
+            .TranslatePoint(new Point(0, 0), window)!.Value.Y;
+
+        var checkBoxes = window.GetVisualDescendants().OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Click(window, checkBoxes[0], Center(checkBoxes[0]));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.ShowSelectionBar, Is.True);
+        Assert.That(toolbar.IsVisible, Is.False);
+        Assert.That(selectionBar.IsVisible, Is.True);
+        var selectedY = AttemptBorder(window, panel.Attempts[0])
+            .TranslatePoint(new Point(0, 0), window)!.Value.Y;
+        Assert.That(Math.Abs(selectedY - beforeY), Is.LessThanOrEqualTo(0.01),
+            $"Selecting a row must not move the attempts list (before={beforeY}, selected={selectedY}).");
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.ShowSelectionBar, Is.False);
+        Assert.That(toolbar.IsVisible, Is.True);
+        Assert.That(selectionBar.IsVisible, Is.False);
+        var restoredY = AttemptBorder(window, panel.Attempts[0])
+            .TranslatePoint(new Point(0, 0), window)!.Value.Y;
+        Assert.That(Math.Abs(restoredY - beforeY), Is.LessThanOrEqualTo(0.01),
+            $"Clearing selection must restore the attempts list position (before={beforeY}, restored={restoredY}).");
+    }
+
+    [AvaloniaTest]
     public void RowCheckBox_SpaceAfterShiftTap_TogglesSingleRow()
     {
         using var host = new EditorTestHost();

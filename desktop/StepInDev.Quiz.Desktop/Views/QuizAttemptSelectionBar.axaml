@@ -8,12 +8,13 @@
     <Border Classes="selection-bar">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal"
-                        Spacing="8"
+                        Spacing="6"
                         VerticalAlignment="Center">
                 <TextBlock Text="{Binding Selection.SelectionSummaryText}"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center" />
                 <Button x:Name="BulkMoveButton"
+                        Classes="selection-action"
                         IsVisible="{Binding Selection.HasMoveTargets}">
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft"
@@ -48,6 +49,7 @@
                     </StackPanel>
                 </Button>
                 <Button x:Name="BulkMoveNewButton"
+                        Classes="selection-action"
                         Content="В новую группу…">
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedLeft"
@@ -75,12 +77,13 @@
                     </Button.Flyout>
                 </Button>
                 <Button x:Name="BulkDeleteButton"
+                        Classes="selection-action"
                         Content="Удалить"
                         Command="{Binding DeleteSelectedAttemptsCommand}" />
             </StackPanel>
             <Button Grid.Column="1"
                     Content="Снять выбор"
-                    Classes="quiet"
+                    Classes="quiet selection-action"
                     Command="{Binding ClearSelectionCommand}"
                     VerticalAlignment="Center" />
         </Grid>

@@ -23,84 +23,91 @@
             <views:QuizRunsStripView x:Name="RunsStrip"
                                      DockPanel.Dock="Top"
                                      IsVisible="{Binding ShowToolbar}" />
-            <Border DockPanel.Dock="Top"
-                    Padding="0,0,0,4"
-                    Margin="0,0,0,8"
-                    BorderBrush="{StaticResource AppBorderSubtleBrush}"
-                    BorderThickness="0,0,0,1"
-                    IsVisible="{Binding ShowToolbar}">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="4"
-                                VerticalAlignment="Center">
-                        <Button Content="По ученикам"
-                                Classes="sub-tab"
-                                Classes.selected="{Binding !ShowErrorAnalysis}"
-                                Command="{Binding ShowStudentsCommand}"
-                                IsEnabled="{Binding ShowErrorAnalysis}" />
-                        <Button Content="Разбор ошибок"
-                                Classes="sub-tab"
-                                Classes.selected="{Binding ShowErrorAnalysis}"
-                                Command="{Binding ShowErrorAnalysisViewCommand}"
-                                IsEnabled="{Binding !ShowErrorAnalysis}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Right">
-                        <Panel IsVisible="{Binding ShowErrorAnalysis}">
-                            <Button x:Name="SortOrderBadge"
-                                    Classes="setting-badge"
-                                    IsVisible="{Binding ErrorAnalysis.HasQuestions}">
+            <Panel x:Name="ResultsToolbarSlot"
+                   DockPanel.Dock="Top"
+                   Height="40"
+                   Margin="0,0,0,8"
+                   IsVisible="{Binding ShowToolbar}">
+                <Border x:Name="ResultsViewToolbar"
+                        Padding="0,0,0,4"
+                        BorderBrush="{StaticResource AppBorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        IsVisible="{Binding !ShowSelectionBar}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="4"
+                                    VerticalAlignment="Center">
+                            <Button Content="По ученикам"
+                                    Classes="sub-tab"
+                                    Classes.selected="{Binding !ShowErrorAnalysis}"
+                                    Command="{Binding ShowStudentsCommand}"
+                                    IsEnabled="{Binding ShowErrorAnalysis}" />
+                            <Button Content="Разбор ошибок"
+                                    Classes="sub-tab"
+                                    Classes.selected="{Binding ShowErrorAnalysis}"
+                                    Command="{Binding ShowErrorAnalysisViewCommand}"
+                                    IsEnabled="{Binding !ShowErrorAnalysis}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Spacing="8"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Right">
+                            <Panel IsVisible="{Binding ShowErrorAnalysis}">
+                                <Button x:Name="SortOrderBadge"
+                                        Classes="setting-badge"
+                                        IsVisible="{Binding ErrorAnalysis.HasQuestions}">
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="По порядку"
+                                                      Command="{Binding ErrorAnalysis.SortByOrderCommand}"
+                                                      ToggleType="Radio"
+                                                      GroupName="ErrorAnalysisSort"
+                                                      IsChecked="{Binding !ErrorAnalysis.SortHardestFirst, Mode=OneWay}" />
+                                            <MenuItem Header="Сначала сложные"
+                                                      Command="{Binding ErrorAnalysis.SortByHardestCommand}"
+                                                      ToggleType="Radio"
+                                                      GroupName="ErrorAnalysisSort"
+                                                      IsChecked="{Binding ErrorAnalysis.SortHardestFirst, Mode=OneWay}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                    <Grid ColumnDefinitions="Auto,Auto"
+                                          ColumnSpacing="6">
+                                        <PathIcon Data="{StaticResource ArrowSortIcon}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="setting-value"
+                                                   Text="{Binding ErrorAnalysis.SortOrderText}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                            </Panel>
+                            <Button Content="Обсудить с классом"
+                                    Classes="primary"
+                                    Command="{Binding OpenClassDiscussionCommand}"
+                                    IsEnabled="{Binding HasSubmittedAttempts}" />
+                            <Button x:Name="ResultsOverflowButton"
+                                    Classes="icon quiet"
+                                    ToolTip.Tip="Ещё"
+                                    IsVisible="{Binding ShowOverflow}">
+                                <PathIcon Data="{StaticResource MoreHorizontalIcon}"
+                                          Width="16"
+                                          Height="16" />
                                 <Button.Flyout>
                                     <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                        <MenuItem Header="По порядку"
-                                                  Command="{Binding ErrorAnalysis.SortByOrderCommand}"
-                                                  ToggleType="Radio"
-                                                  GroupName="ErrorAnalysisSort"
-                                                  IsChecked="{Binding !ErrorAnalysis.SortHardestFirst, Mode=OneWay}" />
-                                        <MenuItem Header="Сначала сложные"
-                                                  Command="{Binding ErrorAnalysis.SortByHardestCommand}"
-                                                  ToggleType="Radio"
-                                                  GroupName="ErrorAnalysisSort"
-                                                  IsChecked="{Binding ErrorAnalysis.SortHardestFirst, Mode=OneWay}" />
+                                        <MenuItem Header="{Binding RunsController.ClearAttemptsHeader}"
+                                                  Command="{Binding ClearAttemptsCommand}" />
                                     </MenuFlyout>
                                 </Button.Flyout>
-                                <Grid ColumnDefinitions="Auto,Auto"
-                                      ColumnSpacing="6">
-                                    <PathIcon Data="{StaticResource ArrowSortIcon}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1"
-                                               Classes="setting-value"
-                                               Text="{Binding ErrorAnalysis.SortOrderText}"
-                                               VerticalAlignment="Center" />
-                                </Grid>
                             </Button>
-                        </Panel>
-                        <Button Content="Обсудить с классом"
-                                Classes="primary"
-                                Command="{Binding OpenClassDiscussionCommand}"
-                                IsEnabled="{Binding HasSubmittedAttempts}" />
-                        <Button x:Name="ResultsOverflowButton"
-                                Classes="icon quiet"
-                                ToolTip.Tip="Ещё"
-                                IsVisible="{Binding ShowOverflow}">
-                            <PathIcon Data="{StaticResource MoreHorizontalIcon}"
-                                      Width="16"
-                                      Height="16" />
-                            <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem Header="{Binding RunsController.ClearAttemptsHeader}"
-                                              Command="{Binding ClearAttemptsCommand}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <views:QuizAttemptSelectionBar x:Name="SelectionBar"
+                                               IsVisible="{Binding ShowSelectionBar}" />
+            </Panel>
             <Panel>
             <TextBlock Text="{Binding EmptyMessage}"
                        Opacity="0.7"
@@ -110,8 +117,6 @@
                 <views:QuizErrorAnalysisView DataContext="{Binding ErrorAnalysis}" />
             </Panel>
             <DockPanel IsVisible="{Binding ShowStudentsList}">
-                <views:QuizAttemptSelectionBar DockPanel.Dock="Top"
-                                               IsVisible="{Binding ShowSelectionBar}" />
                 <!-- Outer: horizontal scroll for header + rows together. Inner: vertical scroll for rows only (sticky header). -->
                 <ScrollViewer HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled">
