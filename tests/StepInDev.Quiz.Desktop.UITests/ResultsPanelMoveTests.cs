@@ -207,6 +207,40 @@ public sealed class ResultsPanelMoveTests
     }
 
     [AvaloniaTest]
+    public void RowCheckBox_SpaceAfterShiftTap_TogglesSingleRow()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new StubQuizRunService();
+        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out _, out _);
+
+        var (_, window) = ShowPanel(panel);
+        var checkBoxes = window.GetVisualDescendants().OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Click(window, checkBoxes[0], Center(checkBoxes[0]));
+        Click(window, checkBoxes[1], Center(checkBoxes[1]));
+        Click(window, checkBoxes[2], Center(checkBoxes[2]));
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(3));
+
+        // Tap and release Shift alone, then toggle the middle row with Space:
+        // this must be a single-row toggle, not a Shift-range deselect.
+        window.KeyPressQwerty(PhysicalKey.ShiftLeft, RawInputModifiers.Shift);
+        window.KeyReleaseQwerty(PhysicalKey.ShiftLeft, RawInputModifiers.None);
+        checkBoxes[1].Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(checkBoxes[1]));
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.Attempts.Select(row => row.IsSelected).ToList(),
+            Is.EqualTo(new List<bool> { true, false, true }));
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(2));
+    }
+
+    [AvaloniaTest]
     public async Task DragDrop_ResolvesChipDividerAndNewRunTargets()
     {
         using var host = new EditorTestHost();
