@@ -27,8 +27,8 @@ public sealed class ResultsPanelMoveTests
     public async Task RowContextMenu_MovePopover_ShowsAllTargetsOnFirstOpenAndMoves()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out var activeRun, out var archivedRun, out _);
         var ivanov = panel.Attempts.Single(row => row.FullName == "Иванов Иван");
@@ -73,8 +73,8 @@ public sealed class ResultsPanelMoveTests
     public async Task MovePopover_InlineNewGroup_MovesToNewRun()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out _, out _, out _);
         var ivanov = panel.Attempts.Single(row => row.FullName == "Иванов Иван");
@@ -106,8 +106,8 @@ public sealed class ResultsPanelMoveTests
     public async Task MovePopover_FromMultiSelectedRow_ShowsSelectedCountAndBatchMoves()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out _, out var archivedRun, out _);
 
@@ -151,8 +151,8 @@ public sealed class ResultsPanelMoveTests
     public async Task MultiSelect_BarAppearsAndBatchMoves_EscapeClears()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out _, out var archivedRun, out _);
 
@@ -210,8 +210,8 @@ public sealed class ResultsPanelMoveTests
     public void RowCheckBox_SpaceAfterShiftTap_TogglesSingleRow()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out _, out _, out _);
 
@@ -244,8 +244,8 @@ public sealed class ResultsPanelMoveTests
     public async Task DragDrop_ResolvesChipDividerAndNewRunTargets()
     {
         using var host = new EditorTestHost();
-        var runStub = new StubQuizRunService();
-        using var provider = BuildProvider(runStub, new StubQuizAttemptService());
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
         host.Shell.AttachServicesForTests(provider);
         using var panel = CreatePanel(host, out var activeRun, out var archivedRun, out _);
         var ivanov = panel.Attempts.Single(row => row.FullName == "Иванов Иван");
@@ -309,8 +309,8 @@ public sealed class ResultsPanelMoveTests
     }
 
     private static ServiceProvider BuildProvider(
-        StubQuizRunService runs,
-        StubQuizAttemptService attempts) =>
+        FakeQuizRunService runs,
+        FakeQuizAttemptService attempts) =>
         new ServiceCollection()
             .AddScoped<IQuizRunService>(_ => runs)
             .AddScoped<IQuizAttemptService>(_ => attempts)
@@ -404,126 +404,5 @@ public sealed class ResultsPanelMoveTests
         }
 
         Assert.Fail("Timed out waiting for the expected UI state.");
-    }
-
-    private sealed class StubQuizRunService : IQuizRunService
-    {
-        public List<(IReadOnlyList<Guid> AttemptIds, Guid TargetRunId)> MoveBatchCalls { get; } = [];
-
-        public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
-
-        public Task<QuizRunsOverview> ListByQuizId(
-            Guid quizId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new QuizRunsOverview([], null));
-
-        public Task<QuizRunSummary> StartNewRun(
-            Guid quizId,
-            string? name,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new QuizRunSummary(
-                Guid.NewGuid(), quizId, name ?? string.Empty,
-                DateTimeOffset.UtcNow, true, 0, 0, null));
-
-        public Task RenameRun(Guid runId, string? name, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task DeleteRun(Guid runId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task SetActiveRun(Guid runId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task MoveAttempt(
-            Guid attemptId,
-            Guid targetRunId,
-            CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<int> MoveAttempts(
-            IReadOnlyList<Guid> attemptIds,
-            Guid targetRunId,
-            CancellationToken cancellationToken = default)
-        {
-            MoveBatchCalls.Add((attemptIds.ToList(), targetRunId));
-            return Task.FromResult(attemptIds.Distinct().Count());
-        }
-
-        public Task<QuizRunSplitResult> MoveAttemptsToNewRun(
-            IReadOnlyList<Guid> attemptIds,
-            string? name,
-            CancellationToken cancellationToken = default)
-        {
-            MoveToNewRunCalls.Add((attemptIds.ToList(), name));
-            return Task.FromResult(new QuizRunSplitResult(
-                new QuizRunSummary(
-                    Guid.NewGuid(), Guid.Empty, name ?? string.Empty,
-                    DateTimeOffset.UtcNow, false, attemptIds.Count, 0, null),
-                attemptIds.Count));
-        }
-
-        public Task<QuizRunSplitResult> SplitFromAttempt(
-            Guid pivotAttemptId,
-            string? name,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-    }
-
-    private sealed class StubQuizAttemptService : IQuizAttemptService
-    {
-        public Task<TakingSettingsResponse> GetTakingSettings(
-            string code,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TakingSettingsResponse(
-                CollectStudentInfo: true, TimeLimitMinutes: 30, Practice: false));
-
-        public Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
-            Guid quizId,
-            Guid? runId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<QuizAttemptSummary>>([]);
-
-        public Task<CreateAttemptResponse> CreateAttempt(
-            string code,
-            CreateAttemptRequest request,
-            string? clientIpAddress = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<QuizAttemptDetail> GetDetail(
-            Guid attemptId,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<int> DeleteAttempts(
-            IReadOnlyList<Guid> attemptIds,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(attemptIds.Distinct().Count());
-
-        public Task RenameAttempt(
-            Guid attemptId,
-            string fullName,
-            CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
-            Guid attemptId,
-            Guid questionId,
-            int? earnedPoints,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
-            Guid quizId,
-            Guid questionId,
-            string answerText,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
     }
 }

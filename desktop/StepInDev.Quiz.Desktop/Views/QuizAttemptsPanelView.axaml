@@ -4,6 +4,7 @@
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              xmlns:views="using:StepInDev.Quiz.Desktop.Views"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptsPanelView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
@@ -252,8 +253,7 @@
                                                     <MenuItem Header="Перенести в группу…"
                                                               IsVisible="{Binding CanMoveToRun}"
                                                               Click="OnMoveRowMenuItemClick" />
-                                                    <MenuItem Tag="split"
-                                                              Header="{Binding SplitMenuHeader}"
+                                                    <MenuItem Header="{Binding SplitMenuHeader}"
                                                               IsVisible="{Binding CanSplit}"
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SplitAttemptCommand}"
                                                               CommandParameter="{Binding}" />
@@ -385,31 +385,6 @@
             </Panel>
         </DockPanel>
     </Border>
-        <Border x:Name="DragTooltip"
-                IsVisible="False"
-                IsHitTestVisible="False"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Top"
-                Background="#E6222222"
-                CornerRadius="6"
-                Padding="10,8"
-                BoxShadow="0 2 8 0 #40000000"
-                MinWidth="200"
-                MaxWidth="280">
-            <Border.RenderTransform>
-                <TranslateTransform />
-            </Border.RenderTransform>
-            <StackPanel Spacing="2">
-                <TextBlock x:Name="DragTooltipTitle"
-                           FontWeight="SemiBold"
-                           Foreground="White"
-                           TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="DragTooltipSubtitle"
-                           Opacity="0.75"
-                           Foreground="White"
-                           TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
+        <controls:DragTooltipOverlay x:Name="DragTooltipOverlay" IsHitTestVisible="False" />
     </Panel>
 </UserControl>

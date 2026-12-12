@@ -27,7 +27,6 @@ internal static class ReviewPages
             : $"/api/review/quizzes/{quizId:D}";
 
         return ReviewTemplate
-            .Replace("{{QUIZ_ID}}", quizId.ToString("D"), StringComparison.Ordinal)
             .Replace("{{REPORT_SRC}}", HtmlEncoder.Default.Encode(reportSrc), StringComparison.Ordinal)
             .Replace("{{TOKEN}}", token, StringComparison.Ordinal)
             .Replace("{{QUESTION}}", question, StringComparison.Ordinal)

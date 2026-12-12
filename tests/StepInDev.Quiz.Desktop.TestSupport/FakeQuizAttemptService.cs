@@ -1,11 +1,10 @@
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeQuizAttemptService : IQuizAttemptService
+public sealed class FakeQuizAttemptService : IQuizAttemptService
 {
     private readonly Dictionary<Guid, List<QuizAttemptSummary>> _byQuizId = [];
     private readonly Dictionary<Guid, QuizAttemptDetail> _detailsById = [];
@@ -154,15 +153,7 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
     {
         var copy = attemptIds.Distinct().ToList();
         DeleteBatchCalls.Add(copy.ToList());
-        var deleted = 0;
-        foreach (var id in copy)
-        {
-            if (RemoveAttempt(id))
-            {
-                deleted++;
-            }
-        }
-
+        var deleted = copy.Count(RemoveAttempt);
         return Task.FromResult(deleted);
     }
 

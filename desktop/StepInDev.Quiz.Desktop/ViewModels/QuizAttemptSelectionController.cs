@@ -29,7 +29,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
 
     public string SelectionSummaryText => $"Выбрано: {SelectedCount}";
 
-    public ObservableCollection<QuizRunMoveTargetViewModel> MoveTargetItems { get; } = [];
+    public ObservableCollection<QuizRunOptionViewModel> MoveTargetItems { get; } = [];
 
     public bool HasMoveTargets => MoveTargetItems.Count > 0;
 
@@ -136,7 +136,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
     /// Groups a move may target: every run omitted only when all target rows
     /// already belong to it (e.g. a mixed selection in «Все» can go anywhere).
     /// </summary>
-    public static IReadOnlyList<QuizRunMoveTargetViewModel> BuildMoveTargetsFor(
+    public static IReadOnlyList<QuizRunOptionViewModel> BuildMoveTargetsFor(
         IReadOnlyList<QuizAttemptRowViewModel> targets,
         IReadOnlyList<QuizRunSummary> runs)
     {
@@ -148,11 +148,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
         var sourceRunIds = targets.Select(row => row.RunId).Distinct().ToList();
         return runs
             .Where(run => sourceRunIds.Any(sourceId => sourceId != run.Id))
-            .Select(run => new QuizRunMoveTargetViewModel(
-                run.Id,
-                QuizRunsController.FormatLabel(run),
-                run.AttemptCount,
-                run.IsActive))
+            .Select(QuizRunOptionViewModel.FromRun)
             .ToList();
     }
 

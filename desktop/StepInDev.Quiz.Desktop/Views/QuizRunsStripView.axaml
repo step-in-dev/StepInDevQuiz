@@ -5,9 +5,6 @@
              x:Class="StepInDev.Quiz.Desktop.Views.QuizRunsStripView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
-    <UserControl.Styles>
-        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
-    </UserControl.Styles>
     <StackPanel Spacing="6"
                 Margin="0,0,0,8">
         <ScrollViewer x:Name="RunStripScroller"
@@ -31,7 +28,6 @@
                             <Border.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="Переименовать…"
-                                              IsVisible="{Binding CanManage}"
                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
                                               CommandParameter="{Binding RunId}" />
                                     <MenuItem Header="Сделать текущей"
@@ -39,14 +35,13 @@
                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
                                               CommandParameter="{Binding RunId}" />
                                     <MenuItem Header="Удалить группу…"
-                                              IsVisible="{Binding CanManage}"
                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
                                               CommandParameter="{Binding RunId}" />
                                 </ContextMenu>
                             </Border.ContextMenu>
                             <StackPanel Orientation="Horizontal">
                                 <Button Classes="run-chip-main"
-                                        Command="{Binding SelectCommand}"
+                                        Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}"
                                         CommandParameter="{Binding RunId}">
                                     <StackPanel Orientation="Horizontal"
                                                 Spacing="6"
@@ -68,7 +63,6 @@
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                                             <MenuItem Header="Переименовать…"
-                                                      IsVisible="{Binding CanManage}"
                                                       Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
                                                       CommandParameter="{Binding RunId}" />
                                             <MenuItem Header="Сделать текущей"
@@ -76,7 +70,6 @@
                                                       Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
                                                       CommandParameter="{Binding RunId}" />
                                             <MenuItem Header="Удалить группу…"
-                                                      IsVisible="{Binding CanManage}"
                                                       Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
                                                       CommandParameter="{Binding RunId}" />
                                         </MenuFlyout>
@@ -99,16 +92,16 @@
                         <MenuFlyout.ItemContainerTheme>
                             <ControlTheme TargetType="MenuItem"
                                           BasedOn="{StaticResource {x:Type MenuItem}}"
-                                          x:DataType="vm:QuizRunMenuItemViewModel">
+                                          x:DataType="vm:QuizRunOptionViewModel">
                                 <Setter Property="MaxWidth" Value="320" />
-                                <Setter Property="Header" Value="{Binding Header}" />
+                                <Setter Property="Header" Value="{Binding MenuHeader}" />
                                 <Setter Property="HeaderTemplate">
                                     <DataTemplate x:DataType="x:String">
                                         <TextBlock Text="{Binding}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </DataTemplate>
                                 </Setter>
-                                <Setter Property="Command" Value="{Binding Command}" />
+                                <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}" />
                                 <Setter Property="CommandParameter" Value="{Binding RunId}" />
                             </ControlTheme>
                         </MenuFlyout.ItemContainerTheme>

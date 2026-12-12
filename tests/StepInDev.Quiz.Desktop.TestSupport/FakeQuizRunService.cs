@@ -1,8 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
 
-namespace StepInDev.Quiz.Desktop.Tests.Support;
+namespace StepInDev.Quiz.Desktop.TestSupport;
 
-internal sealed class FakeQuizRunService : IQuizRunService
+public sealed class FakeQuizRunService : IQuizRunService
 {
     private readonly Dictionary<Guid, QuizRunsOverview> _byQuizId = [];
 
@@ -13,8 +13,6 @@ internal sealed class FakeQuizRunService : IQuizRunService
     public List<Guid> DeleteCalls { get; } = [];
 
     public List<Guid> SetActiveCalls { get; } = [];
-
-    public List<(Guid AttemptId, Guid TargetRunId)> MoveCalls { get; } = [];
 
     public List<(Guid PivotAttemptId, string? Name)> SplitCalls { get; } = [];
 
@@ -72,15 +70,6 @@ internal sealed class FakeQuizRunService : IQuizRunService
     public Task SetActiveRun(Guid runId, CancellationToken cancellationToken = default)
     {
         SetActiveCalls.Add(runId);
-        return Task.CompletedTask;
-    }
-
-    public Task MoveAttempt(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default)
-    {
-        MoveCalls.Add((attemptId, targetRunId));
         return Task.CompletedTask;
     }
 

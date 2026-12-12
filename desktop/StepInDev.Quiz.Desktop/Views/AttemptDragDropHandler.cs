@@ -2,9 +2,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -20,15 +21,11 @@ public sealed class AttemptDragDropHandler
     private static readonly DataFormat<string> AttemptIdsFormat =
         DataFormat.CreateStringApplicationFormat("x-stepindev-attempt-ids");
 
-    private static readonly Vector TooltipOffset = new(16, 12);
-
     private readonly QuizAttemptsPanelView _owner;
     private readonly ItemsControl _attemptsList;
     private readonly Border _dropHost;
     private readonly Panel _dragOverlayHost;
-    private readonly Border _dragTooltip;
-    private readonly TextBlock _dragTooltipTitle;
-    private readonly TextBlock _dragTooltipSubtitle;
+    private readonly DragTooltipOverlay _dragTooltipOverlay;
     private readonly QuizRunsStripView _runsStrip;
 
     private Point? _dragStart;
@@ -38,7 +35,6 @@ public sealed class AttemptDragDropHandler
     private IReadOnlyList<Guid> _activeSourceRunIds = [];
     private string? _activeDragTitle;
     private Control? _lastDropTargetControl;
-    private Size _dragTooltipSize;
 
     public AttemptDragDropHandler(QuizAttemptsPanelView owner)
     {
@@ -50,12 +46,8 @@ public sealed class AttemptDragDropHandler
             ?? throw new InvalidOperationException("DropHost не найден.");
         _dragOverlayHost = owner.FindControl<Panel>("DragOverlayHost")
             ?? throw new InvalidOperationException("DragOverlayHost не найден.");
-        _dragTooltip = owner.FindControl<Border>("DragTooltip")
-            ?? throw new InvalidOperationException("DragTooltip не найден.");
-        _dragTooltipTitle = owner.FindControl<TextBlock>("DragTooltipTitle")
-            ?? throw new InvalidOperationException("DragTooltipTitle не найден.");
-        _dragTooltipSubtitle = owner.FindControl<TextBlock>("DragTooltipSubtitle")
-            ?? throw new InvalidOperationException("DragTooltipSubtitle не найден.");
+        _dragTooltipOverlay = owner.FindControl<DragTooltipOverlay>("DragTooltipOverlay")
+            ?? throw new InvalidOperationException("DragTooltipOverlay не найден.");
         _runsStrip = owner.FindControl<QuizRunsStripView>("RunsStrip")
             ?? throw new InvalidOperationException("RunsStrip не найден.");
 
@@ -194,8 +186,8 @@ public sealed class AttemptDragDropHandler
         }
 
         BeginActiveDrag(rows);
-        UpdateDragTooltip(_activeDragTitle!, string.Empty, forceMeasure: true);
-        PositionDragTooltip(e.GetPosition(_dragOverlayHost));
+        _dragTooltipOverlay.Show(
+            _activeDragTitle!, string.Empty, e.GetPosition(_dragOverlayHost), _dragOverlayHost.Bounds.Size, forceMeasure: true);
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(
             AttemptIdsFormat,
@@ -220,7 +212,7 @@ public sealed class AttemptDragDropHandler
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropTargetClass();
-            HideDragTooltip();
+            _dragTooltipOverlay.Hide();
             return;
         }
 
@@ -228,21 +220,21 @@ public sealed class AttemptDragDropHandler
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropTargetClass();
-            UpdateDragTooltip(_activeDragTitle!, string.Empty);
-            PositionDragTooltip(e.GetPosition(_dragOverlayHost));
+            _dragTooltipOverlay.Show(
+                _activeDragTitle!, string.Empty, e.GetPosition(_dragOverlayHost), _dragOverlayHost.Bounds.Size);
             return;
         }
 
         ApplyDropTargetClass(target);
-        UpdateDragTooltip(_activeDragTitle!, target.Subtitle);
-        PositionDragTooltip(e.GetPosition(_dragOverlayHost));
+        _dragTooltipOverlay.Show(
+            _activeDragTitle!, target.Subtitle, e.GetPosition(_dragOverlayHost), _dragOverlayHost.Bounds.Size);
         e.DragEffects = target.IsAllowed ? DragDropEffects.Move : DragDropEffects.None;
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
     {
         ClearDropTargetClass();
-        HideDragTooltip();
+        _dragTooltipOverlay.Hide();
     }
 
     private async void OnDrop(object? sender, DragEventArgs e)
@@ -273,10 +265,10 @@ public sealed class AttemptDragDropHandler
 
         if (visual is Border border
             && border.DataContext is QuizRunChipViewModel chip
-            && chip.RunId is Guid chipRunId
+            && chip.RunId != Guid.Empty
             && border.Classes.Contains("run-chip"))
         {
-            target = ChipTarget(border, chip, chipRunId);
+            target = ChipTarget(border, chip, chip.RunId);
             return true;
         }
 
@@ -382,84 +374,13 @@ public sealed class AttemptDragDropHandler
         _activeSourceRunIds = [];
         _activeDragTitle = null;
         ClearDropTargetClass();
-        HideDragTooltip();
+        _dragTooltipOverlay.Hide();
     }
 
     private static string NewRunTitle(int count, string? dragTitle) =>
         count == 1
             ? $"Новая группа для «{dragTitle}»"
-            : $"Новая группа ({count} {ResultsWord(count)})";
-
-    private static string ResultsWord(int count)
-    {
-        var mod10 = count % 10;
-        var mod100 = count % 100;
-        if (mod10 == 1 && mod100 != 11)
-        {
-            return "результат";
-        }
-
-        return mod10 is >= 2 and <= 4 && mod100 is < 12 or > 14
-            ? "результата"
-            : "результатов";
-    }
-
-    private void UpdateDragTooltip(string title, string subtitle, bool forceMeasure = false)
-    {
-        var textChanged = _dragTooltipTitle.Text != title || _dragTooltipSubtitle.Text != subtitle;
-        if (textChanged)
-        {
-            _dragTooltipTitle.Text = title;
-            _dragTooltipSubtitle.Text = subtitle;
-        }
-
-        var shouldMeasure = forceMeasure;
-        if (!_dragTooltip.IsVisible)
-        {
-            _dragTooltip.IsVisible = true;
-            shouldMeasure = true;
-        }
-
-        if (shouldMeasure || textChanged)
-        {
-            _dragTooltip.Measure(Size.Infinity);
-            _dragTooltip.Arrange(new Rect(_dragTooltip.DesiredSize));
-            _dragTooltipSize = _dragTooltip.DesiredSize;
-        }
-    }
-
-    private void HideDragTooltip()
-    {
-        _dragTooltip.IsVisible = false;
-        _dragTooltipSize = default;
-    }
-
-    private void PositionDragTooltip(Point pointerInHost)
-    {
-        var transform = (TranslateTransform)_dragTooltip.RenderTransform!;
-        var x = pointerInHost.X + TooltipOffset.X;
-        var y = pointerInHost.Y + TooltipOffset.Y;
-        var size = _dragTooltipSize;
-        if (size == default && _dragTooltip.Bounds is { Width: > 0, Height: > 0 } bounds)
-        {
-            size = bounds.Size;
-        }
-
-        var hostWidth = _dragOverlayHost.Bounds.Width;
-        var hostHeight = _dragOverlayHost.Bounds.Height;
-        if (hostWidth > 0 && size.Width > 0)
-        {
-            x = Math.Clamp(x, 0, Math.Max(0, hostWidth - size.Width));
-        }
-
-        if (hostHeight > 0 && size.Height > 0)
-        {
-            y = Math.Clamp(y, 0, Math.Max(0, hostHeight - size.Height));
-        }
-
-        transform.X = x;
-        transform.Y = y;
-    }
+            : $"Новая группа ({count} {RussianCopy.Plural(count, "результат", "результата", "результатов")})";
 }
 
 internal readonly record struct AttemptDropTarget(

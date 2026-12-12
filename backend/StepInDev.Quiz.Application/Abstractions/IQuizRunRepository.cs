@@ -34,11 +34,6 @@ public interface IQuizRunRepository
         Guid quizId,
         CancellationToken cancellationToken = default);
 
-    Task MoveAttemptToRun(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default);
-
     /// <summary>
     /// Atomically moves the specified attempts into <paramref name="targetRunId"/>.
     /// All attempts must belong to the target run's quiz; attempts already in the

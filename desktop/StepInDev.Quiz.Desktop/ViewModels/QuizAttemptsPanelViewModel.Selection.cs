@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
@@ -60,36 +59,9 @@ public sealed partial class QuizAttemptsPanelViewModel
             : [pivot];
     }
 
-    internal IReadOnlyList<QuizRunMoveTargetViewModel> GetMoveTargetsFor(
+    internal IReadOnlyList<QuizRunOptionViewModel> GetMoveTargetsFor(
         IReadOnlyList<QuizAttemptRowViewModel> rows) =>
         QuizAttemptSelectionController.BuildMoveTargetsFor(rows, RunsController.Summaries);
-
-    [RelayCommand]
-    private async Task MoveAttemptAsync(MoveAttemptToRunRequest? request)
-    {
-        if (request is null || _disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.MoveAttempt(request.AttemptId, request.TargetRunId, _lifetime.Token));
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось перенести результат: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
-    }
 
     [RelayCommand]
     private async Task MoveSelectedToRunAsync(Guid targetRunId) =>
@@ -116,24 +88,13 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
-                service.DeleteAttempts(attemptIds, _lifetime.Token));
+                service.DeleteAttempts(attemptIds, cancellationToken));
             Selection.Forget(attemptIds, Attempts, RunsController.Summaries);
-            await SyncFromEditorAsync(_lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось удалить результаты: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось удалить результаты: {FormatExceptionDetail(ex)}");
     }
 
     internal async Task MoveAttemptsToRunAsync(
@@ -150,30 +111,19 @@ public sealed partial class QuizAttemptsPanelViewModel
             ? Attempts.FirstOrDefault(row => row.Id == distinctIds[0])?.FullName
             : null;
         var targetLabel = RunsController.LabelFor(targetRunId);
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             var moved = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.MoveAttempts(distinctIds, targetRunId, _lifetime.Token));
+                service.MoveAttempts(distinctIds, targetRunId, cancellationToken));
             Selection.Forget(distinctIds, Attempts, RunsController.Summaries);
-            RefreshNow();
+            await SyncFromEditorAsync(cancellationToken);
             if (!_disposed)
             {
                 _shell.Notifier.Show(
                     FormatMoveToast(singleName, distinctIds.Count, moved, targetLabel),
                     NotificationType.Success);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                FormatMoveError(distinctIds.Count, ex),
-                NotificationType.Error);
-        }
+        }, ex => FormatMoveError(distinctIds.Count, ex));
     }
 
     internal async Task MoveAttemptsToNewRunAsync(
@@ -186,31 +136,19 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             var result = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.MoveAttemptsToNewRun(distinctIds, name?.Trim(), _lifetime.Token));
-            Selection.Forget(distinctIds, Attempts, RunsController.Summaries);
+                service.MoveAttemptsToNewRun(distinctIds, name?.Trim(), cancellationToken));
             RunsController.Select(result.NewRun.Id);
-            RefreshNow();
+            await SyncFromEditorAsync(cancellationToken);
             if (!_disposed)
             {
                 _shell.Notifier.Show(
                     $"Создана группа «{QuizRunsController.FormatLabel(result.NewRun)}» ({result.MovedCount}).",
                     NotificationType.Success);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось создать группу: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+        }, ex => $"Не удалось создать группу: {FormatExceptionDetail(ex)}");
     }
 
     private List<QuizAttemptRowViewModel> SelectedRows() =>

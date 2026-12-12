@@ -22,8 +22,6 @@ public partial class LibraryTreeView : UserControl
     public static readonly StyledProperty<string> DragFormatProperty =
         AvaloniaProperty.Register<LibraryTreeView, string>(nameof(DragFormat), "x-stepindev-library-id");
 
-    private static readonly Vector TooltipOffset = new(16, 12);
-
     private DataFormat<string>? _itemIdFormat;
     private string? _itemIdFormatKey;
     private Point? _dragStart;
@@ -32,7 +30,6 @@ public partial class LibraryTreeView : UserControl
     private string? _activeDragTitle;
     private Guid? _activeDragFolderId;
     private DropTarget? _lastDropTarget;
-    private Size _dragTooltipSize;
 
     public LibraryTreeView()
     {
@@ -197,8 +194,8 @@ public partial class LibraryTreeView : UserControl
         _activeDragTitle = item.DisplayTitle;
         _activeDragFolderId = item.FolderId;
         RootDropZone.IsVisible = item.FolderId is not null;
-        UpdateDragTooltip(item.DisplayTitle, string.Empty, forceMeasure: true);
-        PositionDragTooltip(e.GetPosition(DragOverlayHost));
+        DragTooltipOverlay.Show(
+            item.DisplayTitle, string.Empty, e.GetPosition(DragOverlayHost), DragOverlayHost.Bounds.Size, forceMeasure: true);
 
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(ItemIdFormat, item.Id.ToString("N")));
@@ -273,7 +270,7 @@ public partial class LibraryTreeView : UserControl
         {
             e.DragEffects = DragDropEffects.None;
             e.Handled = true;
-            HideDragTooltip();
+            DragTooltipOverlay.Hide();
             return;
         }
 
@@ -283,8 +280,8 @@ public partial class LibraryTreeView : UserControl
             ? target.DestinationLabel
             : "Уже в этой папке";
 
-        UpdateDragTooltip(_activeDragTitle, subtitle);
-        PositionDragTooltip(e.GetPosition(DragOverlayHost));
+        DragTooltipOverlay.Show(
+            _activeDragTitle, subtitle, e.GetPosition(DragOverlayHost), DragOverlayHost.Bounds.Size);
 
         e.DragEffects = allowed ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
@@ -298,7 +295,7 @@ public partial class LibraryTreeView : UserControl
             || !TryGetDraggedItemId(e.DataTransfer, out var itemId)
             || DataContext is not LibraryWorkspaceViewModel workspace)
         {
-            HideDragTooltip();
+            DragTooltipOverlay.Hide();
             return;
         }
 
@@ -379,72 +376,13 @@ public partial class LibraryTreeView : UserControl
         return null;
     }
 
-    private void UpdateDragTooltip(string title, string subtitle, bool forceMeasure = false)
-    {
-        var textChanged = DragTooltipTitle.Text != title || DragTooltipSubtitle.Text != subtitle;
-        if (textChanged)
-        {
-            DragTooltipTitle.Text = title;
-            DragTooltipSubtitle.Text = subtitle;
-        }
-
-        var shouldMeasure = forceMeasure;
-        if (!DragTooltip.IsVisible)
-        {
-            DragTooltip.IsVisible = true;
-            shouldMeasure = true;
-        }
-
-        if (shouldMeasure || textChanged)
-        {
-            DragTooltip.Measure(Size.Infinity);
-            DragTooltip.Arrange(new Rect(DragTooltip.DesiredSize));
-            _dragTooltipSize = DragTooltip.DesiredSize;
-        }
-    }
-
-    private void HideDragTooltip()
-    {
-        DragTooltip.IsVisible = false;
-        _dragTooltipSize = default;
-    }
-
     private void EndActiveDrag()
     {
         _activeDragTitle = null;
         _activeDragFolderId = null;
         _lastDropTarget = null;
         RootDropZone.IsVisible = false;
-        HideDragTooltip();
-    }
-
-    private void PositionDragTooltip(Point pointerInHost)
-    {
-        var transform = (TranslateTransform)DragTooltip.RenderTransform!;
-        var x = pointerInHost.X + TooltipOffset.X;
-        var y = pointerInHost.Y + TooltipOffset.Y;
-
-        var size = _dragTooltipSize;
-        if (size == default && DragTooltip.Bounds is { Width: > 0, Height: > 0 } bounds)
-        {
-            size = bounds.Size;
-        }
-
-        var hostWidth = DragOverlayHost.Bounds.Width;
-        var hostHeight = DragOverlayHost.Bounds.Height;
-
-        if (hostWidth > 0 && size.Width > 0)
-        {
-            x = Math.Clamp(x, 0, Math.Max(0, hostWidth - size.Width));
-        }
-
-        if (hostHeight > 0 && size.Height > 0)
-        {
-            y = Math.Clamp(y, 0, Math.Max(0, hostHeight - size.Height));
-        }
-
-        transform.X = x;
-        transform.Y = y;
+        DragTooltipOverlay.Hide();
     }
 
     private bool TryGetDraggedItemId(IDataTransfer? data, out Guid itemId)

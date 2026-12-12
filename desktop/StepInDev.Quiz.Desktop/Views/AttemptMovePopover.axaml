@@ -24,7 +24,7 @@
                       HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="TargetsList">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:QuizRunMoveTargetViewModel">
+                    <DataTemplate x:DataType="vm:QuizRunOptionViewModel">
                         <Button Classes="move-target-item"
                                 Click="OnTargetClick">
                             <Grid ColumnDefinitions="Auto,*,Auto"

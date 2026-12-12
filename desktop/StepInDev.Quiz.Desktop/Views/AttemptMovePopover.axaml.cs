@@ -49,7 +49,7 @@ public partial class AttemptMovePopover : UserControl
     private void OnTargetClick(object? sender, RoutedEventArgs e)
     {
         if (_panel is null
-            || sender is not Button { DataContext: QuizRunMoveTargetViewModel target })
+            || sender is not Button { DataContext: QuizRunOptionViewModel target })
         {
             return;
         }

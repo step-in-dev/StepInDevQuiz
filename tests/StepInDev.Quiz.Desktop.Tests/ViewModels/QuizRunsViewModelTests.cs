@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.Input;
+using System.Globalization;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.TestSupport;
@@ -28,7 +28,8 @@ public sealed class QuizRunsViewModelTests
         Assert.That(controller.SelectedRunId, Is.EqualTo(active.Id));
         Assert.That(controller.EffectiveRunId, Is.EqualTo(active.Id));
         Assert.That(controller.HasSelectedRun, Is.True);
-        Assert.That(controller.SelectedLabel, Is.EqualTo("5 «Б»"));
+        Assert.That(controller.LabelFor(controller.SelectedRunId), Is.EqualTo("5 «Б»"));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (5)"));
     }
 
     [Test]
@@ -60,7 +61,7 @@ public sealed class QuizRunsViewModelTests
         Assert.That(controller.IsAllRunsSelected, Is.True);
         Assert.That(controller.EffectiveRunId, Is.Null);
         Assert.That(controller.HasSelectedRun, Is.False);
-        Assert.That(controller.SelectedLabel, Is.EqualTo("Все группы"));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (3)"));
     }
 
     [Test]
@@ -95,7 +96,7 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public void SelectedBadgeText_CountsSelectedRunAttempts_OrTotalForAllRuns()
+    public void AllChipText_CountsTotalAttempts_AndSelectedChipShowsOwnCount()
     {
         var quizId = Guid.NewGuid();
         var first = Run(quizId, "5 «А»", active: false, attempts: 2);
@@ -103,10 +104,13 @@ public sealed class QuizRunsViewModelTests
         var controller = new QuizRunsController();
         controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
 
-        Assert.That(controller.SelectedBadgeText, Does.Contain("(3)"));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (5)"));
+        var selectedChip = controller.VisibleChips.Single(chip => chip.IsSelected);
+        Assert.That(selectedChip.ChipText, Is.EqualTo("5 «Б» (3)"));
 
         controller.Select(null);
-        Assert.That(controller.SelectedBadgeText, Does.Contain("(5)"));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (5)"));
+        Assert.That(controller.VisibleChips.Any(chip => chip.IsSelected), Is.False);
     }
 
     [Test]
@@ -151,9 +155,9 @@ public sealed class QuizRunsViewModelTests
         Assert.That(fx.Host.Panel.RunsController.SelectedRunId, Is.EqualTo(fx.ActiveRun.Id));
         Assert.That(fx.Host.Panel.RunsController.VisibleChips.Select(chip => chip.RunId),
             Does.Contain(fx.ActiveRun.Id).And.Contain(fx.FirstRun.Id));
-        Assert.That(fx.Host.Panel.RunsController.AllRunsChip, Is.Not.Null);
-        Assert.That(fx.Host.Panel.RunsController.AllRunsChip!.RunId, Is.Null);
-        Assert.That(fx.Host.Panel.RunsController.AllRunsChip.IsSelected, Is.False);
+        Assert.That(fx.Host.Panel.RunsController.IsAllRunsSelected, Is.False);
+        Assert.That(fx.Host.Panel.RunsController.ShowAllOption, Is.True);
+        Assert.That(fx.Host.Panel.RunsController.AllChipText, Is.EqualTo("Все (3)"));
     }
 
     [Test]
@@ -211,15 +215,15 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public async Task MoveAttempt_CallsServiceWithRowAndTargetRun()
+    public async Task MoveAttemptsToRun_CallsServiceWithRowAndTargetRun()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
 
-        await fx.Host.Panel.MoveAttemptCommand.ExecuteAsync(new MoveAttemptToRunRequest(fx.BobId, fx.FirstRun.Id));
+        await fx.Host.Panel.MoveAttemptsToRunAsync([fx.BobId], fx.FirstRun.Id);
 
-        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.MoveCalls.Count == 1);
-        Assert.That(fx.Host.Runs.MoveCalls[0].AttemptId, Is.EqualTo(fx.BobId));
-        Assert.That(fx.Host.Runs.MoveCalls[0].TargetRunId, Is.EqualTo(fx.FirstRun.Id));
+        Assert.That(fx.Host.Runs.MoveBatchCalls, Has.Count.EqualTo(1));
+        Assert.That(fx.Host.Runs.MoveBatchCalls[0].AttemptIds, Is.EqualTo(new[] { fx.BobId }));
+        Assert.That(fx.Host.Runs.MoveBatchCalls[0].TargetRunId, Is.EqualTo(fx.FirstRun.Id));
     }
 
     [Test]
@@ -249,7 +253,7 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public void Select_UnknownRun_BadgeAndLabelDoNotThrow()
+    public void Select_UnknownRun_DerivedTextDoesNotThrow()
     {
         var quizId = Guid.NewGuid();
         var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
@@ -259,9 +263,9 @@ public sealed class QuizRunsViewModelTests
         // StartNewRun/Split select the created run before the next overview arrives.
         controller.Select(Guid.NewGuid());
 
-        Assert.DoesNotThrow(() => _ = controller.SelectedBadgeText);
-        Assert.DoesNotThrow(() => _ = controller.SelectedLabel);
-        Assert.That(controller.SelectedLabel, Is.EqualTo("Группа"));
+        Assert.DoesNotThrow(() => _ = controller.AllChipText);
+        Assert.DoesNotThrow(() => _ = controller.ArchivedBannerText);
+        Assert.That(controller.LabelFor(controller.SelectedRunId), Is.EqualTo("Группа"));
         Assert.That(controller.HasSelectedRun, Is.False);
     }
 
@@ -292,12 +296,69 @@ public sealed class QuizRunsViewModelTests
     public void Strip_NoRuns_NoChipsNoOverflow()
     {
         var controller = new QuizRunsController();
-        controller.AttachCommands(new RelayCommand<Guid?>(_ => { }));
 
         Assert.That(controller.VisibleChips, Is.Empty);
         Assert.That(controller.OverflowItems, Is.Empty);
         Assert.That(controller.HasOverflowRuns, Is.False);
-        Assert.That(controller.AllRunsChip, Is.Null);
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (0)"));
+    }
+
+    [Test]
+    public void ApplyOverview_UnchangedPoll_DoesNotNotifyStripDerived()
+    {
+        var quizId = Guid.NewGuid();
+        var first = Run(quizId, "5 «А»", active: false, attempts: 2);
+        var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
+        var controller = new QuizRunsController();
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
+        var notified = new List<string?>();
+        controller.PropertyChanged += (_, args) => notified.Add(args.PropertyName);
+
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
+
+        Assert.That(notified, Does.Not.Contain(nameof(QuizRunsController.HasOverflowRuns)));
+        Assert.That(notified, Does.Not.Contain(nameof(QuizRunsController.OverflowButtonText)));
+        Assert.That(notified, Does.Not.Contain(nameof(QuizRunsController.ArchivedBannerText)));
+
+        var changed = active with { AttemptCount = 4 };
+        notified.Clear();
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, changed], T0));
+
+        Assert.That(notified, Does.Contain(nameof(QuizRunsController.HasOverflowRuns)));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (6)"));
+    }
+
+    [Test]
+    public async Task ApplyRowRunActions_TiedOpenedAtUnsortedRows_ExactSplitCounts()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        var runId = fx.ActiveRun.Id;
+        var early = T0;
+        var late = T0.AddMinutes(5);
+        var ann = Row("Ann", runId, early);
+        var zoe = Row("Zoe", runId, late);
+        var cara = Row("Cara", runId, early);
+        var bob = Row("Bob", runId, late);
+        var eve = Row("Eve", fx.FirstRun.Id, early);
+        fx.Host.Panel.Attempts.Clear();
+        fx.Host.Panel.Attempts.Add(ann);
+        fx.Host.Panel.Attempts.Add(zoe);
+        fx.Host.Panel.Attempts.Add(cara);
+        fx.Host.Panel.Attempts.Add(bob);
+        fx.Host.Panel.Attempts.Add(eve);
+
+        fx.Host.Panel.ApplyRowRunActions();
+
+        var lateTime = late.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
+        var lateHeader = $"Отделить 2 попытки (с {lateTime} и новее) в новую группу…";
+        Assert.That(zoe.CanSplit, Is.True);
+        Assert.That(zoe.SplitMenuHeader, Is.EqualTo(lateHeader));
+        Assert.That(bob.CanSplit, Is.True);
+        Assert.That(bob.SplitMenuHeader, Is.EqualTo(lateHeader));
+        Assert.That(ann.CanSplit, Is.False);
+        Assert.That(ann.SplitMenuHeader, Is.EqualTo("Отделить в новую группу…"));
+        Assert.That(cara.CanSplit, Is.False);
+        Assert.That(eve.CanSplit, Is.False);
     }
 
     [Test]
@@ -317,16 +378,17 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public async Task StartNewRun_BadgeReadDuringSelectionChange_DoesNotThrow()
+    public async Task StartNewRun_DerivedTextReadDuringSelectionChange_DoesNotThrow()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
-        string? badgeDuringSelection = null;
-        fx.Host.Panel.RunsController.PropertyChanged += (_, e) =>
+        string? allChipTextDuringSelection = null;
+        string? archivedBannerDuringSelection = null;
+        fx.Host.Panel.RunsController.SelectionChanged += (_, _) =>
         {
-            if (e.PropertyName == nameof(QuizRunsController.SelectedBadgeText))
-            {
-                badgeDuringSelection = fx.Host.Panel.RunsController.SelectedBadgeText;
-            }
+            allChipTextDuringSelection = fx.Host.Panel.RunsController.AllChipText;
+            archivedBannerDuringSelection = fx.Host.Panel.RunsController.ArchivedBannerText;
+            _ = fx.Host.Panel.RunsController.LabelFor(fx.Host.Panel.RunsController.SelectedRunId);
+            _ = fx.Host.Panel.RunsController.HasSelectedRun;
         };
         var newRunId = Guid.NewGuid();
         var newRun = Run(fx.Quiz.Id, "5 «В»", active: true, attempts: 0) with { Id = newRunId };
@@ -338,7 +400,8 @@ public sealed class QuizRunsViewModelTests
 
         await AttemptsPanelTestHost.WaitForAsync(() =>
             fx.Host.Panel.RunsController.SelectedRunId == newRunId);
-        Assert.That(badgeDuringSelection, Is.Not.Null);
+        Assert.That(allChipTextDuringSelection, Is.Not.Null);
+        Assert.That(archivedBannerDuringSelection, Is.Not.Null);
         Assert.That(fx.Host.Notifier.Errors, Is.Empty);
     }
 
@@ -424,6 +487,22 @@ public sealed class QuizRunsViewModelTests
 
     private static QuizRunSummary Run(Guid quizId, string name, bool active, int attempts) =>
         new(Guid.NewGuid(), quizId, name, T0, active, attempts, 0, T0);
+
+    private static QuizAttemptRowViewModel Row(string fullName, Guid runId, DateTimeOffset openedAt) =>
+        new(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            fullName,
+            Domain.Attempts.QuizAttemptStatus.Opened,
+            openedAt,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            runId));
 
     private sealed class PanelFixture(
         AttemptsPanelTestHost host,

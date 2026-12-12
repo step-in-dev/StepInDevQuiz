@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="StepInDev.Quiz.Desktop.Controls.DragTooltipOverlay"
+             IsHitTestVisible="False">
+    <Border x:Name="DragTooltip"
+            IsVisible="False"
+            IsHitTestVisible="False"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="#E6222222"
+            CornerRadius="6"
+            Padding="10,8"
+            BoxShadow="0 2 8 0 #40000000"
+            MinWidth="200"
+            MaxWidth="280">
+        <Border.RenderTransform>
+            <TranslateTransform />
+        </Border.RenderTransform>
+        <StackPanel Spacing="2">
+            <TextBlock x:Name="TitleBlock"
+                       FontWeight="SemiBold"
+                       Foreground="White"
+                       TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="SubtitleBlock"
+                       Opacity="0.75"
+                       Foreground="White"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</UserControl>

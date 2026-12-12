@@ -132,6 +132,13 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         var deleted = await _db.QuizAttempts
             .Where(attempt => attempt.Id == id)
             .ExecuteDeleteAsync(cancellationToken);
+        foreach (var entry in _db.ChangeTracker.Entries<QuizAttempt>()
+                     .Where(item => item.Entity.Id == id)
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
         return deleted > 0;
     }
 
@@ -169,6 +176,20 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         await _db.QuizRuns
             .Where(run => run.QuizId == quizId)
             .ExecuteDeleteAsync(cancellationToken);
+        foreach (var entry in _db.ChangeTracker.Entries<QuizAttempt>()
+                     .Where(item => item.Entity.QuizId == quizId)
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        foreach (var entry in _db.ChangeTracker.Entries<QuizRun>()
+                     .Where(item => item.Entity.QuizId == quizId)
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return deletedAttempts;
     }

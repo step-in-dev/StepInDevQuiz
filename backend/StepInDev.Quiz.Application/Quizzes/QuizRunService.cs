@@ -6,8 +6,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 public sealed class QuizRunService : IQuizRunService
 {
     private const string RunNotFoundMessage = "Группа не найдена.";
-
-
     private readonly IQuizRepository _quizzes;
     private readonly IQuizRunRepository _runs;
     private readonly TimeProvider _timeProvider;
@@ -100,30 +98,12 @@ public sealed class QuizRunService : IQuizRunService
         }
     }
 
-    public async Task MoveAttempt(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default)
-    {
-        if (attemptId == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException("Попытка не найдена.");
-        }
-
-        if (targetRunId == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException(RunNotFoundMessage);
-        }
-
-        await _runs.MoveAttemptToRun(attemptId, targetRunId, cancellationToken);
-    }
-
     public async Task<int> MoveAttempts(
         IReadOnlyList<Guid> attemptIds,
         Guid targetRunId,
         CancellationToken cancellationToken = default)
     {
-        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var distinctIds = AttemptIdList.NormalizeOrThrow(attemptIds);
         if (targetRunId == Guid.Empty)
         {
             throw new QuizAttemptInvalidException(RunNotFoundMessage);
@@ -137,22 +117,11 @@ public sealed class QuizRunService : IQuizRunService
         string? name,
         CancellationToken cancellationToken = default)
     {
-        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var distinctIds = AttemptIdList.NormalizeOrThrow(attemptIds);
         var (newRun, movedCount, submittedCount, latestActivityAt) =
             await _runs.MoveAttemptsToNewRun(distinctIds, name, cancellationToken);
         var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
         return new QuizRunSplitResult(summary, movedCount);
-    }
-
-    private static List<Guid> DistinctIdsOrThrow(IReadOnlyList<Guid> attemptIds)
-    {
-        ArgumentNullException.ThrowIfNull(attemptIds);
-        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
-        {
-            throw new QuizAttemptInvalidException("Попытка не найдена.");
-        }
-
-        return attemptIds.Distinct().ToList();
     }
 
     public async Task<QuizRunSplitResult> SplitFromAttempt(
@@ -162,7 +131,7 @@ public sealed class QuizRunService : IQuizRunService
     {
         if (pivotAttemptId == Guid.Empty)
         {
-            throw new QuizAttemptInvalidException("Попытка не найдена.");
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
 
         var (newRun, movedCount, submittedCount, latestActivityAt) =

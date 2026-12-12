@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 
@@ -39,22 +37,11 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
-                service.RenameAttempt(row.Id, trimmed, _lifetime.Token));
-            await SyncFromEditorAsync(_lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось переименовать: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+                service.RenameAttempt(row.Id, trimmed, cancellationToken));
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось переименовать: {FormatExceptionDetail(ex)}");
     }
 }

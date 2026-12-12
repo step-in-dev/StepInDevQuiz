@@ -242,10 +242,10 @@ public sealed class ResultsPanelChromeTests
     public void NewRunFlyout_Enter_CreatesGroupWithTypedName()
     {
         using var host = new EditorTestHost();
-        var stub = new StubQuizRunService();
+        var stub = new FakeQuizRunService();
         var provider = new ServiceCollection()
             .AddScoped<IQuizRunService>(_ => stub)
-            .AddScoped<IQuizAttemptService>(_ => new StubQuizAttemptService())
+            .AddScoped<IQuizAttemptService>(_ => new FakeQuizAttemptService())
             .AddSingleton<IUiPreferencesStore>(_ => new FakeUiPreferencesStore())
             .BuildServiceProvider();
         host.Shell.AttachServicesForTests(provider);
@@ -416,136 +416,5 @@ public sealed class ResultsPanelChromeTests
         window.MouseDown(clickInWindow, MouseButton.Left);
         window.MouseUp(clickInWindow, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-    }
-
-    private sealed class StubQuizRunService : IQuizRunService
-    {
-        public List<(Guid QuizId, string? Name)> StartNewCalls { get; } = [];
-
-        public Task<QuizRunsOverview> ListByQuizId(
-            Guid quizId,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new QuizRunsOverview([], null));
-
-        public Task<QuizRunSummary> StartNewRun(
-            Guid quizId,
-            string? name,
-            CancellationToken cancellationToken = default)
-        {
-            StartNewCalls.Add((quizId, name));
-            return Task.FromResult(new QuizRunSummary(
-                Guid.NewGuid(), quizId, name ?? string.Empty,
-                DateTimeOffset.UtcNow, true, 0, 0, null));
-        }
-
-        public Task RenameRun(Guid runId, string? name, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task DeleteRun(Guid runId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task SetActiveRun(Guid runId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task MoveAttempt(
-            Guid attemptId,
-            Guid targetRunId,
-            CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public List<(IReadOnlyList<Guid> AttemptIds, Guid TargetRunId)> MoveBatchCalls { get; } = [];
-
-        public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
-
-        public Task<int> MoveAttempts(
-            IReadOnlyList<Guid> attemptIds,
-            Guid targetRunId,
-            CancellationToken cancellationToken = default)
-        {
-            MoveBatchCalls.Add((attemptIds.ToList(), targetRunId));
-            return Task.FromResult(attemptIds.Distinct().Count());
-        }
-
-        public Task<QuizRunSplitResult> MoveAttemptsToNewRun(
-            IReadOnlyList<Guid> attemptIds,
-            string? name,
-            CancellationToken cancellationToken = default)
-        {
-            MoveToNewRunCalls.Add((attemptIds.ToList(), name));
-            return Task.FromResult(new QuizRunSplitResult(
-                new QuizRunSummary(
-                    Guid.NewGuid(), Guid.Empty, name ?? string.Empty,
-                    DateTimeOffset.UtcNow, false, attemptIds.Count, 0, null),
-                attemptIds.Count));
-        }
-
-        public Task<QuizRunSplitResult> SplitFromAttempt(
-            Guid pivotAttemptId,
-            string? name,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-    }
-
-    private sealed class StubQuizAttemptService : IQuizAttemptService
-    {
-        public Task<TakingSettingsResponse> GetTakingSettings(
-            string code,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TakingSettingsResponse(
-                CollectStudentInfo: true, TimeLimitMinutes: 30, Practice: false));
-
-        public Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
-            Guid quizId,
-            Guid? runId = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult<IReadOnlyList<QuizAttemptSummary>>([]);
-
-        public Task<CreateAttemptResponse> CreateAttempt(
-            string code,
-            CreateAttemptRequest request,
-            string? clientIpAddress = null,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<QuizAttemptDetail> GetDetail(
-            Guid attemptId,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task RenameAttempt(
-            Guid attemptId,
-            string fullName,
-            CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public List<IReadOnlyList<Guid>> DeleteBatchCalls { get; } = [];
-
-        public Task<int> DeleteAttempts(
-            IReadOnlyList<Guid> attemptIds,
-            CancellationToken cancellationToken = default)
-        {
-            DeleteBatchCalls.Add(attemptIds.ToList());
-            return Task.FromResult(attemptIds.Distinct().Count());
-        }
-
-        public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
-            Task.CompletedTask;
-
-        public Task<QuizAttemptRegradeResult> OverrideQuestionGrade(
-            Guid attemptId,
-            Guid questionId,
-            int? earnedPoints,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<AcceptOpenTextKeyResult> AcceptOpenTextAnswerForQuiz(
-            Guid quizId,
-            Guid questionId,
-            string answerText,
-            CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
     }
 }

@@ -112,7 +112,31 @@ public sealed class EfQuizRunRepositoryTests
     }
 
     [Test]
-    public async Task MoveAttemptToRun_CrossQuiz_Throws()
+    public async Task DeleteRun_DetachesTrackedAttempts()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var run = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, run.Id, "Ann", T0);
+
+        // Track only the attempt (the run itself is not tracked), as happens
+        // when a long-lived context loaded the attempt earlier. Detaching the
+        // run alone must not be relied on to cascade-detach the attempt.
+        db.ChangeTracker.Clear();
+        var trackedAttempt = await db.QuizAttempts.SingleAsync(item => item.Id == ann.Id);
+        Assert.That(db.ChangeTracker.Entries<QuizRun>(), Is.Empty);
+
+        Assert.That(await runs.DeleteRun(run.Id), Is.True);
+
+        Assert.That(
+            db.ChangeTracker.Entries<QuizAttempt>().Any(entry => entry.Entity.Id == trackedAttempt.Id),
+            Is.False);
+        Assert.That(await db.QuizAttempts.CountAsync(), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToRun_TargetRunOfAnotherQuiz_Throws()
     {
         await using var db = await CreateDbAsync();
         var quiz = await SeedQuizAsync(db);
@@ -126,7 +150,7 @@ public sealed class EfQuizRunRepositoryTests
         var attempt = await SeedAttemptAsync(db, quiz.Id, run.Id, "Ann", T0);
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(
-            async () => await runs.MoveAttemptToRun(attempt.Id, foreignRun.Id));
+            async () => await runs.MoveAttemptsToRun([attempt.Id], foreignRun.Id));
     }
 
     [Test]

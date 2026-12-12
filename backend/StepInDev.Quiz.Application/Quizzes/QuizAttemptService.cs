@@ -115,15 +115,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
         await _attempts.DeleteById(attemptId, cancellationToken);
 
     public async Task<int> DeleteAttempts(
-        IReadOnlyList<Guid> attemptIds, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(attemptIds);
-        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
-        {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
-        }
-        return await _attempts.DeleteByIds(attemptIds.Distinct().ToList(), cancellationToken);
-    }
+        IReadOnlyList<Guid> attemptIds, CancellationToken cancellationToken = default) =>
+        await _attempts.DeleteByIds(AttemptIdList.NormalizeOrThrow(attemptIds), cancellationToken);
 
     public async Task RenameAttempt(Guid attemptId, string fullName, CancellationToken cancellationToken = default)
     {

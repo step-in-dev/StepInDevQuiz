@@ -9,8 +9,6 @@ namespace StepInDev.Quiz.Infrastructure.Repositories;
 public sealed partial class EfQuizRunRepository : IQuizRunRepository
 {
     private const string RunNotFoundMessage = "Группа не найдена.";
-
-
     private readonly QuizDbContext _db;
 
     public EfQuizRunRepository(QuizDbContext db)
@@ -36,7 +34,9 @@ public sealed partial class EfQuizRunRepository : IQuizRunRepository
             throw new ArgumentException("Нужен идентификатор теста.", nameof(quizId));
         }
 
-        var active = await GetActiveRun(quizId, cancellationToken);
+        var active = await _db.QuizRuns
+            .AsNoTracking()
+            .FirstOrDefaultAsync(item => item.QuizId == quizId && item.IsActive, cancellationToken);
         if (active is not null)
         {
             return active;
@@ -113,6 +113,7 @@ public sealed partial class EfQuizRunRepository : IQuizRunRepository
         await _db.QuizRuns
             .Where(run => run.Id == runId)
             .ExecuteDeleteAsync(cancellationToken);
+        DetachTrackedAttemptsByRun(runId);
         DetachTrackedRun(runId);
         if (meta.IsActive)
         {
@@ -244,12 +245,24 @@ public sealed partial class EfQuizRunRepository : IQuizRunRepository
         }
     }
 
-    private void DetachTrackedAttempt(Guid attemptId)
+    private void DetachTrackedAttempts(IEnumerable<Guid> attemptIds)
     {
-        var tracked = _db.QuizAttempts.Local.FirstOrDefault(item => item.Id == attemptId);
-        if (tracked is not null)
+        var idSet = attemptIds as HashSet<Guid> ?? new HashSet<Guid>(attemptIds);
+        foreach (var entry in _db.ChangeTracker.Entries<QuizAttempt>()
+                     .Where(item => idSet.Contains(item.Entity.Id))
+                     .ToList())
         {
-            _db.Entry(tracked).State = EntityState.Detached;
+            entry.State = EntityState.Detached;
+        }
+    }
+
+    private void DetachTrackedAttemptsByRun(Guid runId)
+    {
+        foreach (var entry in _db.ChangeTracker.Entries<QuizAttempt>()
+                     .Where(item => item.Entity.RunId == runId)
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
         }
     }
 

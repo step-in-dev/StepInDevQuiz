@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StepInDev.Quiz.Application.Quizzes;
 
@@ -16,23 +15,19 @@ public sealed partial class QuizRunsController : ViewModelBase
 
     private Guid? _quizId;
     private IReadOnlyList<QuizRunSummary> _summaries = [];
-    private ICommand? _selectCommand;
     private string _stripSignature = string.Empty;
 
     public ObservableCollection<QuizRunChipViewModel> VisibleChips { get; } = [];
 
-    public ObservableCollection<QuizRunMenuItemViewModel> OverflowItems { get; } = [];
+    public ObservableCollection<QuizRunOptionViewModel> OverflowItems { get; } = [];
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AllChipText))]
-    public partial QuizRunChipViewModel? AllRunsChip { get; set; }
+    /// <summary>Raised once per actual (SelectedRunId, IsAllRunsSelected) transition.</summary>
+    public event EventHandler? SelectionChanged;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EffectiveRunId))]
     [NotifyPropertyChangedFor(nameof(HasSelectedRun))]
     [NotifyPropertyChangedFor(nameof(SelectedRun))]
-    [NotifyPropertyChangedFor(nameof(SelectedLabel))]
-    [NotifyPropertyChangedFor(nameof(SelectedBadgeText))]
     [NotifyPropertyChangedFor(nameof(ShowClearAllAttempts))]
     [NotifyPropertyChangedFor(nameof(ClearAttemptsHeader))]
     [NotifyPropertyChangedFor(nameof(IsViewingArchivedRun))]
@@ -43,8 +38,6 @@ public sealed partial class QuizRunsController : ViewModelBase
     [NotifyPropertyChangedFor(nameof(EffectiveRunId))]
     [NotifyPropertyChangedFor(nameof(HasSelectedRun))]
     [NotifyPropertyChangedFor(nameof(SelectedRun))]
-    [NotifyPropertyChangedFor(nameof(SelectedLabel))]
-    [NotifyPropertyChangedFor(nameof(SelectedBadgeText))]
     [NotifyPropertyChangedFor(nameof(ShowClearAllAttempts))]
     [NotifyPropertyChangedFor(nameof(ClearAttemptsHeader))]
     [NotifyPropertyChangedFor(nameof(IsViewingArchivedRun))]
@@ -55,8 +48,6 @@ public sealed partial class QuizRunsController : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasRuns))]
     [NotifyPropertyChangedFor(nameof(ShowAllOption))]
     [NotifyPropertyChangedFor(nameof(TotalAttemptCount))]
-    [NotifyPropertyChangedFor(nameof(SelectedLabel))]
-    [NotifyPropertyChangedFor(nameof(SelectedBadgeText))]
     [NotifyPropertyChangedFor(nameof(ShowClearAllAttempts))]
     [NotifyPropertyChangedFor(nameof(ClearAttemptsHeader))]
     [NotifyPropertyChangedFor(nameof(ActiveRun))]
@@ -77,7 +68,7 @@ public sealed partial class QuizRunsController : ViewModelBase
 
     public string OverflowButtonText => $"Ещё ({OverflowItems.Count})";
 
-    public string AllChipText => AllRunsChip?.ChipText ?? string.Empty;
+    public string AllChipText => $"Все ({TotalAttemptCount})";
 
     public Guid? EffectiveRunId => IsAllRunsSelected ? null : SelectedRunId;
 
@@ -98,50 +89,15 @@ public sealed partial class QuizRunsController : ViewModelBase
 
     public int TotalAttemptCount => _summaries.Sum(run => run.AttemptCount);
 
-    public string SelectedLabel
-    {
-        get
-        {
-            if (IsAllRunsSelected)
-            {
-                return "Все группы";
-            }
-
-            return SelectedRun is { } run ? FormatLabel(run) : "Группа";
-        }
-    }
-
-    public string SelectedBadgeText
-    {
-        get
-        {
-            if (_summaries.Count == 0)
-            {
-                return SelectedLabel;
-            }
-
-            var count = !IsAllRunsSelected && SelectedRun is { } selected
-                ? selected.AttemptCount
-                : TotalAttemptCount;
-            return $"{SelectedLabel} ({count})";
-        }
-    }
-
     public bool ShowClearAllAttempts => RunCount <= 1 || IsAllRunsSelected;
 
     public string ClearAttemptsHeader =>
         IsAllRunsSelected && ShowAllOption ? "Очистить все результаты…" : "Очистить результаты…";
 
-    public void AttachCommands(ICommand selectRunIdCommand)
-    {
-        _selectCommand = selectRunIdCommand;
-        _stripSignature = string.Empty;
-        RebuildStripItems();
-    }
-
     public void ApplyOverview(Guid quizId, QuizRunsOverview overview)
     {
         ArgumentNullException.ThrowIfNull(overview);
+        var previousSelection = (SelectedRunId, IsAllRunsSelected);
         var quizChanged = _quizId != quizId;
         _quizId = quizId;
         _summaries = overview.Runs;
@@ -158,31 +114,38 @@ public sealed partial class QuizRunsController : ViewModelBase
         RunCount = _summaries.Count;
         OnPropertyChanged(nameof(Summaries));
         OnPropertyChanged(nameof(SelectedRun));
-        OnPropertyChanged(nameof(SelectedLabel));
-        OnPropertyChanged(nameof(SelectedBadgeText));
         OnPropertyChanged(nameof(TotalAttemptCount));
         OnPropertyChanged(nameof(ShowClearAllAttempts));
         OnPropertyChanged(nameof(ClearAttemptsHeader));
-        RebuildStripItems();
-        NotifyStripDerived();
+        if (RebuildStripItems())
+        {
+            NotifyStripDerived();
+        }
+
+        RaiseSelectionChangedIfChanged(previousSelection);
     }
 
     /// <summary>Drops all runs/selection (quiz switched, deselected, or tracking off).</summary>
     public void Reset()
     {
+        var previousSelection = (SelectedRunId, IsAllRunsSelected);
         _quizId = null;
         _summaries = [];
         SelectedRunId = null;
         IsAllRunsSelected = false;
         RunCount = 0;
-        AllRunsChip = null;
         OnPropertyChanged(nameof(Summaries));
-        RebuildStripItems();
-        NotifyStripDerived();
+        if (RebuildStripItems())
+        {
+            NotifyStripDerived();
+        }
+
+        RaiseSelectionChangedIfChanged(previousSelection);
     }
 
     public void Select(Guid? runId)
     {
+        var previousSelection = (SelectedRunId, IsAllRunsSelected);
         if (runId is null)
         {
             SelectedRunId = null;
@@ -194,7 +157,12 @@ public sealed partial class QuizRunsController : ViewModelBase
             IsAllRunsSelected = false;
         }
 
-        RebuildStripItems();
+        if (RebuildStripItems())
+        {
+            NotifyStripDerived();
+        }
+
+        RaiseSelectionChangedIfChanged(previousSelection);
     }
 
     public QuizRunSummary? GetRun(Guid? runId) =>
@@ -231,6 +199,15 @@ public sealed partial class QuizRunsController : ViewModelBase
             ? "d MMM, HH:mm"
             : "d MMM yyyy, HH:mm";
         return local.ToString(format, culture);
+    }
+
+    private void RaiseSelectionChangedIfChanged((Guid? RunId, bool IsAllRuns) previousSelection)
+    {
+        if (previousSelection.RunId != SelectedRunId
+            || previousSelection.IsAllRuns != IsAllRunsSelected)
+        {
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void ResetSelectionToActive()
@@ -274,12 +251,12 @@ public sealed partial class QuizRunsController : ViewModelBase
         }
     }
 
-    private void RebuildStripItems()
+    private bool RebuildStripItems()
     {
         var signature = BuildSignature();
         if (signature == _stripSignature)
         {
-            return;
+            return false;
         }
 
         _stripSignature = signature;
@@ -289,20 +266,16 @@ public sealed partial class QuizRunsController : ViewModelBase
         {
             VisibleChips.Add(QuizRunChipViewModel.ForRun(
                 run,
-                _selectCommand,
                 isSelected: !IsAllRunsSelected && SelectedRunId == run.Id));
         }
 
         OverflowItems.Clear();
         foreach (var run in overflowRuns)
         {
-            OverflowItems.Add(QuizRunMenuItemViewModel.Run(run, _selectCommand));
+            OverflowItems.Add(QuizRunOptionViewModel.FromRun(run));
         }
 
-        AllRunsChip = ShowAllOption
-            ? QuizRunChipViewModel.AllRuns(TotalAttemptCount, _selectCommand, IsAllRunsSelected)
-            : null;
-        NotifyStripDerived();
+        return true;
     }
 
     private (List<QuizRunSummary> Visible, List<QuizRunSummary> Overflow) BuildVisibleRuns()
@@ -338,8 +311,7 @@ public sealed partial class QuizRunsController : ViewModelBase
     private string BuildSignature()
     {
         var runs = string.Join(";", _summaries.Select(run =>
-            $"{run.Id:N}|{run.Name}|{run.AttemptCount}|{run.IsActive}"));
-        var commands = _selectCommand is null ? "0" : "1";
-        return $"{_quizId:N}|{runs}|sel={SelectedRunId:N}|all={IsAllRunsSelected}|cmd={commands}";
+            $"{run.Id:N}|{run.Name}|{run.CreatedAt.Ticks}|{run.AttemptCount}|{run.IsActive}"));
+        return $"{_quizId:N}|{runs}|sel={SelectedRunId:N}|all={IsAllRunsSelected}";
     }
 }

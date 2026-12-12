@@ -24,11 +24,6 @@ public interface IQuizRunService
         Guid runId,
         CancellationToken cancellationToken = default);
 
-    Task MoveAttempt(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default);
-
     Task<int> MoveAttempts(
         IReadOnlyList<Guid> attemptIds,
         Guid targetRunId,

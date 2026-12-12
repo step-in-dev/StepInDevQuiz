@@ -7,20 +7,12 @@ namespace StepInDev.Quiz.Infrastructure.Repositories;
 
 public sealed partial class EfQuizRunRepository
 {
-    private const string AttemptNotFoundMessage = "Попытка не найдена.";
-
-    public Task MoveAttemptToRun(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default) =>
-        MoveAttemptsToRun([attemptId], targetRunId, cancellationToken);
-
     public async Task<int> MoveAttemptsToRun(
         IReadOnlyList<Guid> attemptIds,
         Guid targetRunId,
         CancellationToken cancellationToken = default)
     {
-        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var distinctIds = AttemptIdList.NormalizeOrThrow(attemptIds);
         await using var transaction =
             await _db.Database.BeginTransactionAsync(cancellationToken);
         var target = await _db.QuizRuns
@@ -52,10 +44,7 @@ public sealed partial class EfQuizRunRepository
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(item => item.RunId, targetRunId),
                 cancellationToken);
-        foreach (var id in toMove)
-        {
-            DetachTrackedAttempt(id);
-        }
+        DetachTrackedAttempts(toMove);
 
         await transaction.CommitAsync(cancellationToken);
         return updated;
@@ -67,18 +56,18 @@ public sealed partial class EfQuizRunRepository
             string? name,
             CancellationToken cancellationToken = default)
     {
-        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var distinctIds = AttemptIdList.NormalizeOrThrow(attemptIds);
         await using var transaction =
             await _db.Database.BeginTransactionAsync(cancellationToken);
         var found = await _db.QuizAttempts
             .AsNoTracking()
             .Where(attempt => distinctIds.Contains(attempt.Id))
-            .Select(attempt => new MoveCandidateRow(
+            .Select(attempt => new AttemptStatsRow(
                 attempt.Id, attempt.QuizId, attempt.Status, attempt.OpenedAt, attempt.SubmittedAt))
             .ToListAsync(cancellationToken);
         if (found.Count != distinctIds.Count)
         {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
 
         var quizId = found[0].QuizId;
@@ -92,23 +81,10 @@ public sealed partial class EfQuizRunRepository
             .AsNoTracking()
             .AnyAsync(run => run.QuizId == quizId && run.IsActive, cancellationToken);
         var createdAt = found.Min(attempt => attempt.OpenedAt);
-        var newRun = QuizRun.Create(quizId, name, createdAt, isActive: !hasActive);
-        _db.QuizRuns.Add(newRun);
-        await _db.SaveChangesAsync(cancellationToken);
-        var updated = await _db.QuizAttempts
-            .Where(item => distinctIds.Contains(item.Id))
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.RunId, newRun.Id),
-                cancellationToken);
-        foreach (var id in distinctIds)
-        {
-            DetachTrackedAttempt(id);
-        }
-
+        var result = await CreateRunAndAssignAttemptsAsync(
+            quizId, name, createdAt, isActive: !hasActive, found, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        var submitted = found.Count(attempt => attempt.Status == QuizAttemptStatus.Submitted);
-        var latest = found.Max(attempt => attempt.SubmittedAt ?? attempt.OpenedAt);
-        return (newRun, updated, submitted, latest);
+        return result;
     }
 
     public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
@@ -124,7 +100,7 @@ public sealed partial class EfQuizRunRepository
             .Where(item => item.Id == pivotAttemptId)
             .Select(item => new PivotRow(item.Id, item.QuizId, item.RunId, item.OpenedAt))
             .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         if (pivot.RunId == Guid.Empty)
         {
             throw new QuizAttemptInvalidException("У попытки нет группы.");
@@ -146,13 +122,14 @@ public sealed partial class EfQuizRunRepository
         var candidates = (await _db.QuizAttempts
             .AsNoTracking()
             .Where(item => item.QuizId == pivot.QuizId && item.RunId == pivot.RunId)
-            .Select(item => new SplitCandidateRow(item.Id, item.Status, item.OpenedAt, item.SubmittedAt))
+            .Select(item => new AttemptStatsRow(
+                item.Id, item.QuizId, item.Status, item.OpenedAt, item.SubmittedAt))
             .ToListAsync(cancellationToken))
             .Where(item => item.OpenedAt >= pivot.OpenedAt)
             .ToList();
         if (candidates.Count == 0)
         {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
 
         if (sourceRun.IsActive)
@@ -165,11 +142,22 @@ public sealed partial class EfQuizRunRepository
         }
 
         DetachTrackedRun(sourceRun.Id);
-        var newRun = QuizRun.Create(
-            pivot.QuizId,
-            name,
-            pivot.OpenedAt,
-            isActive: sourceRun.IsActive);
+        var result = await CreateRunAndAssignAttemptsAsync(
+            pivot.QuizId, name, pivot.OpenedAt, sourceRun.IsActive, candidates, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
+    private async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+        CreateRunAndAssignAttemptsAsync(
+            Guid quizId,
+            string? name,
+            DateTimeOffset createdAt,
+            bool isActive,
+            IReadOnlyList<AttemptStatsRow> candidates,
+            CancellationToken cancellationToken)
+    {
+        var newRun = QuizRun.Create(quizId, name, createdAt, isActive);
         _db.QuizRuns.Add(newRun);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -179,12 +167,7 @@ public sealed partial class EfQuizRunRepository
             .ExecuteUpdateAsync(
                 setters => setters.SetProperty(item => item.RunId, newRun.Id),
                 cancellationToken);
-        foreach (var id in ids)
-        {
-            DetachTrackedAttempt(id);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
+        DetachTrackedAttempts(ids);
         var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
         var latest = candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
         return (newRun, moved, submitted, latest);
@@ -203,19 +186,8 @@ public sealed partial class EfQuizRunRepository
     {
         if (found.Count != distinctIds.Count)
         {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
-    }
-
-    private static List<Guid> DistinctIdsOrThrow(IReadOnlyList<Guid> attemptIds)
-    {
-        ArgumentNullException.ThrowIfNull(attemptIds);
-        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
-        {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
-        }
-
-        return attemptIds.Distinct().ToList();
     }
 
     private sealed record RunRefRow(Guid Id, Guid QuizId);
@@ -224,10 +196,7 @@ public sealed partial class EfQuizRunRepository
 
     private sealed record PivotRow(Guid Id, Guid QuizId, Guid RunId, DateTimeOffset OpenedAt);
 
-    private sealed record SplitCandidateRow(
-        Guid Id, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
-
-    private sealed record MoveCandidateRow(
+    private sealed record AttemptStatsRow(
         Guid Id,
         Guid QuizId,
         QuizAttemptStatus Status,

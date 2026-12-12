@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Controls.Notifications;
@@ -33,11 +34,9 @@ public sealed partial class QuizAttemptsPanelViewModel
     internal void WireRunsController()
     {
         WireSelectionController();
-        RunsController.AttachCommands(SelectRunByIdCommand);
         RunsController.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is nameof(QuizRunsController.TotalAttemptCount)
-                or nameof(QuizRunsController.SelectedBadgeText))
+            if (args.PropertyName is nameof(QuizRunsController.TotalAttemptCount))
             {
                 NotifyTabHeaderChanged();
             }
@@ -48,19 +47,39 @@ public sealed partial class QuizAttemptsPanelViewModel
             {
                 OnPropertyChanged(nameof(ShowOverflow));
             }
-
-            if (args.PropertyName is nameof(QuizRunsController.SelectedRunId)
-                or nameof(QuizRunsController.IsAllRunsSelected))
+        };
+        RunsController.SelectionChanged += (_, _) =>
+        {
+            Selection.Clear(Attempts);
+            NotifyTabHeaderChanged();
+            UpdateSplitGapHint();
+            if (Attempts.Count == 0)
             {
-                Selection.Clear(Attempts);
-                NotifyTabHeaderChanged();
-                UpdateSplitGapHint();
-                if (Attempts.Count == 0)
-                {
-                    EmptyMessage = EmptyMessageForCurrentSelection();
-                }
+                EmptyMessage = EmptyMessageForCurrentSelection();
             }
         };
+    }
+
+    internal async Task RunWithErrorToastAsync(
+        Func<CancellationToken, Task> action,
+        Func<Exception, string> formatError)
+    {
+        try
+        {
+            await action(_lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            if (!_disposed)
+            {
+                _shell.Notifier.Show(formatError(ex), NotificationType.Error);
+            }
+        }
     }
 
     partial void OnHasAttemptsChanged(bool value) => OnPropertyChanged(nameof(ShowOverflow));
@@ -109,24 +128,13 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             var created = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.StartNewRun(quizId.Value, name?.Trim(), _lifetime.Token));
+                service.StartNewRun(quizId.Value, name?.Trim(), cancellationToken));
             RunsController.Select(created.Id);
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось создать группу: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось создать группу: {FormatExceptionDetail(ex)}");
     }
 
     [RelayCommand]
@@ -150,23 +158,12 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.RenameRun(run.Id, name.Trim(), _lifetime.Token));
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось переименовать группу: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+                service.RenameRun(run.Id, name.Trim(), cancellationToken));
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось переименовать группу: {FormatExceptionDetail(ex)}");
     }
 
     [RelayCommand]
@@ -178,24 +175,13 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.SetActiveRun(run.Id, _lifetime.Token));
+                service.SetActiveRun(run.Id, cancellationToken));
             RunsController.Select(run.Id);
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось сделать группу текущей: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось сделать группу текущей: {FormatExceptionDetail(ex)}");
     }
 
     [RelayCommand]
@@ -215,23 +201,12 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.DeleteRun(run.Id, _lifetime.Token));
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось удалить группу: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+                service.DeleteRun(run.Id, cancellationToken));
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось удалить группу: {FormatExceptionDetail(ex)}");
     }
 
     [RelayCommand]
@@ -245,7 +220,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         var movedCount = CountAttemptsFrom(row);
         var name = await PromptRunNameAsync(
             "Отделить в новую группу",
-            $"Перенести {movedCount} {AttemptsWord(movedCount)} (от «{row.FullName}» и новее) в новую группу. Название (необязательно):",
+            $"Перенести {movedCount} {RussianCopy.Plural(movedCount, "попытку", "попытки", "попыток")} (от «{row.FullName}» и новее) в новую группу. Название (необязательно):",
             string.Empty,
             "Например, 8А (2 гр.)",
             QuizRun.NameMaxLength,
@@ -255,24 +230,13 @@ public sealed partial class QuizAttemptsPanelViewModel
             return;
         }
 
-        try
+        await RunWithErrorToastAsync(async cancellationToken =>
         {
             var result = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
-                service.SplitFromAttempt(row.Id, name.Trim(), _lifetime.Token));
+                service.SplitFromAttempt(row.Id, name.Trim(), cancellationToken));
             RunsController.Select(result.NewRun.Id);
-            RefreshNow();
-        }
-        catch (OperationCanceledException)
-        {
-            // disposed
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-            _shell.Notifier.Show(
-                $"Не удалось отделить результат: {FormatExceptionDetail(ex)}",
-                NotificationType.Error);
-        }
+            await SyncFromEditorAsync(cancellationToken);
+        }, ex => $"Не удалось отделить результат: {FormatExceptionDetail(ex)}");
     }
 
     [RelayCommand]
@@ -330,17 +294,68 @@ public sealed partial class QuizAttemptsPanelViewModel
             .ToList();
     }
 
+    private static Dictionary<Guid, (int Moved, int Total)> ComputeSplitCounts(
+        ObservableCollection<QuizAttemptRowViewModel> attempts)
+    {
+        var result = new Dictionary<Guid, (int Moved, int Total)>(attempts.Count);
+        var byRun = new Dictionary<Guid, List<QuizAttemptRowViewModel>>();
+        foreach (var row in attempts)
+        {
+            if (row.RunId == Guid.Empty)
+            {
+                continue;
+            }
+
+            if (!byRun.TryGetValue(row.RunId, out var list))
+            {
+                list = [];
+                byRun[row.RunId] = list;
+            }
+
+            list.Add(row);
+        }
+
+        foreach (var list in byRun.Values)
+        {
+            list.Sort((a, b) => b.OpenedAt.CompareTo(a.OpenedAt));
+            var total = list.Count;
+            var i = 0;
+            while (i < total)
+            {
+                var openedAt = list[i].OpenedAt;
+                var end = i;
+                while (end + 1 < total && list[end + 1].OpenedAt == openedAt)
+                {
+                    end++;
+                }
+
+                var moved = end + 1;
+                for (var k = i; k <= end; k++)
+                {
+                    result[list[k].Id] = (moved, total);
+                }
+
+                i = end + 1;
+            }
+        }
+
+        return result;
+    }
+
     internal void ApplyRowRunActions()
     {
+        var splitCounts = ComputeSplitCounts(Attempts);
         var allRuns = RunsController.IsAllRunsSelected;
         Guid? previousRunId = null;
         var indexInGroup = 0;
         var index = 0;
         foreach (var row in Attempts)
         {
-            row.CanSplit = CanSplitRow(row);
-            row.SplitMenuHeader = row.CanSplit
-                ? FormatSplitMenuHeader(row)
+            var canSplit = splitCounts.TryGetValue(row.Id, out var counts)
+                && counts.Moved >= 1 && counts.Moved < counts.Total;
+            row.CanSplit = canSplit;
+            row.SplitMenuHeader = canSplit
+                ? FormatSplitMenuHeader(row, counts.Moved)
                 : "Отделить в новую группу…";
             row.CanMoveToRun = row.RunId != Guid.Empty;
             if (!allRuns)
@@ -387,7 +402,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         var time = suggestion.PivotOpenedAt.ToLocalTime()
             .ToString("HH:mm", CultureInfo.CurrentCulture);
         SplitGapHintText =
-            $"Похоже, с {time} началась новая группа ({suggestion.MovedCount} {AttemptsWord(suggestion.MovedCount, nominative: true)}).";
+            $"Похоже, с {time} началась новая группа ({suggestion.MovedCount} {RussianCopy.Plural(suggestion.MovedCount, "попытка", "попытки", "попыток")}).";
         ShowSplitGapHint = true;
     }
 
@@ -408,11 +423,10 @@ public sealed partial class QuizAttemptsPanelViewModel
     private bool IsDismissedGap(RunSplitGapDetector.SplitGapSuggestion suggestion) =>
         _dismissedGapKeys.Contains((suggestion.RunId, suggestion.PivotAttemptId));
 
-    private string FormatSplitMenuHeader(QuizAttemptRowViewModel row)
+    private static string FormatSplitMenuHeader(QuizAttemptRowViewModel row, int moved)
     {
-        var moved = CountAttemptsFrom(row);
         var time = row.OpenedAt.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
-        return $"Отделить {moved} {AttemptsWord(moved)} (с {time} и новее) в новую группу…";
+        return $"Отделить {moved} {RussianCopy.Plural(moved, "попытку", "попытки", "попыток")} (с {time} и новее) в новую группу…";
     }
 
     private string FormatGroupHeaderText(Guid runId)
@@ -441,17 +455,4 @@ public sealed partial class QuizAttemptsPanelViewModel
         }
     }
 
-    private static string AttemptsWord(int count, bool nominative = false)
-    {
-        var mod10 = count % 10;
-        var mod100 = count % 100;
-        if (mod10 == 1 && mod100 != 11)
-        {
-            return nominative ? "попытка" : "попытку";
-        }
-
-        return mod10 is >= 2 and <= 4 && mod100 is < 12 or > 14
-            ? "попытки"
-            : "попыток";
-    }
 }

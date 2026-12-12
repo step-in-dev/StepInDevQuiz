@@ -183,7 +183,7 @@ public sealed class QuizRunServiceTests
     }
 
     [Test]
-    public async Task MoveAttempt_MovesAttemptToAnotherRunOfSameQuiz()
+    public async Task MoveAttempts_MovesAttemptToAnotherRunOfSameQuiz()
     {
         var host = new QuizTestHarness();
         var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
@@ -191,7 +191,7 @@ public sealed class QuizRunServiceTests
         var created = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
         var target = await runs.StartNewRun(quizId, "5 «Б»");
 
-        await runs.MoveAttempt(created.AttemptId, target.Id);
+        await runs.MoveAttempts([created.AttemptId], target.Id);
 
         Assert.That(host.Attempts.Items.Single().RunId, Is.EqualTo(target.Id));
         var overview = await runs.ListByQuizId(quizId);
@@ -200,7 +200,7 @@ public sealed class QuizRunServiceTests
     }
 
     [Test]
-    public async Task MoveAttempt_ToRunOfAnotherQuiz_Throws()
+    public async Task MoveAttempts_ToRunOfAnotherQuiz_Throws()
     {
         var host = new QuizTestHarness();
         var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
@@ -217,7 +217,7 @@ public sealed class QuizRunServiceTests
         var foreignRun = await runs.StartNewRun(otherQuizId, "Чужое");
 
         Assert.ThrowsAsync<QuizAttemptInvalidException>(
-            async () => await runs.MoveAttempt(created.AttemptId, foreignRun.Id));
+            async () => await runs.MoveAttempts([created.AttemptId], foreignRun.Id));
     }
 
     [Test]
@@ -337,7 +337,7 @@ public sealed class QuizRunServiceTests
         var (quizId, code, _) = await CreateReadyQuizAsync(host);
         var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
         var target = await runs.StartNewRun(quizId, "5 «Б»");
-        await runs.MoveAttempt(ann.AttemptId, target.Id);
+        await runs.MoveAttempts([ann.AttemptId], target.Id);
 
         var moved = await runs.MoveAttempts([ann.AttemptId], target.Id);
 

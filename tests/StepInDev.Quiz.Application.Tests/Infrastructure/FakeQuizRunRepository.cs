@@ -120,12 +120,6 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         return Task.FromResult(rows);
     }
 
-    public Task MoveAttemptToRun(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default) =>
-        MoveAttemptsToRun([attemptId], targetRunId, cancellationToken);
-
     public Task<int> MoveAttemptsToRun(
         IReadOnlyList<Guid> attemptIds,
         Guid targetRunId,

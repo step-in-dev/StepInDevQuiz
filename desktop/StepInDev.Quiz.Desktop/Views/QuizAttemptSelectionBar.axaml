@@ -5,9 +5,6 @@
              x:Class="StepInDev.Quiz.Desktop.Views.QuizAttemptSelectionBar"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
-    <UserControl.Styles>
-        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
-    </UserControl.Styles>
     <Border Classes="selection-bar">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Orientation="Horizontal"
@@ -24,7 +21,7 @@
                             <MenuFlyout.ItemContainerTheme>
                                 <ControlTheme TargetType="MenuItem"
                                               BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="vm:QuizRunMoveTargetViewModel">
+                                              x:DataType="vm:QuizRunOptionViewModel">
                                     <Setter Property="MaxWidth" Value="320" />
                                     <Setter Property="Header" Value="{Binding MenuHeader}" />
                                     <Setter Property="HeaderTemplate">

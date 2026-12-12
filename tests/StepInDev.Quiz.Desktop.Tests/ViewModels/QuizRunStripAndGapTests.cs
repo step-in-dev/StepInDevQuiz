@@ -1,5 +1,4 @@
 using System.Globalization;
-using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -34,7 +33,7 @@ public sealed class QuizRunStripAndGapTests
             Is.EqualTo(runs.Skip(4).Select(run => run.Id)));
         Assert.That(controller.HasOverflowRuns, Is.True);
         Assert.That(controller.OverflowButtonText, Is.EqualTo("Ещё (2)"));
-        Assert.That(controller.AllRunsChip?.ChipText, Is.EqualTo($"Все ({runs.Sum(r => r.AttemptCount)})"));
+        Assert.That(controller.AllChipText, Is.EqualTo($"Все ({runs.Sum(r => r.AttemptCount)})"));
     }
 
     [Test]
@@ -92,12 +91,12 @@ public sealed class QuizRunStripAndGapTests
         var archived = Run(quizId, "5 «А»", active: false, attempts: 2);
         var controller = CreateController(quizId, [active, archived]);
 
-        Assert.That(controller.AllRunsChip?.IsSelected, Is.False);
+        Assert.That(controller.IsAllRunsSelected, Is.False);
         Assert.That(controller.VisibleChips.Single(chip => chip.RunId == active.Id).IsSelected, Is.True);
 
         controller.Select(null);
 
-        Assert.That(controller.AllRunsChip?.IsSelected, Is.True);
+        Assert.That(controller.IsAllRunsSelected, Is.True);
         Assert.That(controller.VisibleChips.Any(chip => chip.IsSelected), Is.False);
         Assert.That(controller.AllChipText, Is.EqualTo("Все (5)"));
     }
@@ -144,15 +143,14 @@ public sealed class QuizRunStripAndGapTests
         Assert.That(archivedChip.ToolTipText,
             Is.EqualTo("5 «А» — прошлая группа (12). ПКМ для действий."));
 
-        Assert.That(controller.AllRunsChip?.ToolTipText,
-            Is.EqualTo("Показать попытки всех групп вместе"));
+        Assert.That(controller.AllChipText, Is.EqualTo("Все (16)"));
         Assert.That(controller.OverflowItems, Is.Empty);
 
         controller.Select(archived.Id);
         var overflowHeaderRun = Run(quizId, "5 «В»", active: false, attempts: 1);
-        Assert.That(QuizRunMenuItemViewModel.Run(active, null).Header,
+        Assert.That(QuizRunOptionViewModel.FromRun(active).MenuHeader,
             Does.Contain("• текущая"));
-        Assert.That(QuizRunMenuItemViewModel.Run(overflowHeaderRun, null).Header,
+        Assert.That(QuizRunOptionViewModel.FromRun(overflowHeaderRun).MenuHeader,
             Is.EqualTo("5 «В» (1)"));
     }
 
@@ -452,7 +450,6 @@ public sealed class QuizRunStripAndGapTests
         IReadOnlyList<QuizRunSummary> runs)
     {
         var controller = new QuizRunsController();
-        controller.AttachCommands(new RelayCommand<Guid?>(_ => { }));
         controller.ApplyOverview(quizId, new QuizRunsOverview(runs, T0));
         return controller;
     }
