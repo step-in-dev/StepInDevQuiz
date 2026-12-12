@@ -95,6 +95,8 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
 
     public async Task<bool> DeleteRun(Guid runId, CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
         var meta = await _db.QuizRuns
             .AsNoTracking()
             .Where(run => run.Id == runId)
@@ -104,9 +106,6 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
         {
             return false;
         }
-
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
         // Delete attempts explicitly: FK cascade only applies when foreign_keys=ON.
         await _db.QuizAttempts
             .Where(attempt => attempt.RunId == runId)
@@ -195,11 +194,14 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
         DetachTrackedAttempt(attemptId);
     }
 
-    public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount)> SplitAttemptsToNewRun(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default)
+    public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+        SplitAttemptsToNewRun(
+            Guid pivotAttemptId,
+            string? name,
+            CancellationToken cancellationToken = default)
     {
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
         var pivot = await _db.QuizAttempts
             .AsNoTracking()
             .Where(item => item.Id == pivotAttemptId)
@@ -227,7 +229,7 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
         var candidates = (await _db.QuizAttempts
             .AsNoTracking()
             .Where(item => item.QuizId == pivot.QuizId && item.RunId == pivot.RunId)
-            .Select(item => new SplitCandidateRow(item.Id, item.Status, item.OpenedAt))
+            .Select(item => new SplitCandidateRow(item.Id, item.Status, item.OpenedAt, item.SubmittedAt))
             .ToListAsync(cancellationToken))
             .Where(item => item.OpenedAt >= pivot.OpenedAt)
             .ToList();
@@ -236,8 +238,6 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
             throw new QuizAttemptInvalidException("Попытка не найдена.");
         }
 
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
         if (sourceRun.IsActive)
         {
             await _db.QuizRuns
@@ -269,7 +269,8 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
 
         await transaction.CommitAsync(cancellationToken);
         var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
-        return (newRun, moved, submitted);
+        var latest = candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
+        return (newRun, moved, submitted, latest);
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default) =>
@@ -291,6 +292,7 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
             .OrderByDescending(run => run.CreatedAt)
             .ThenBy(run => run.Id)
             .First();
+        DetachTrackedRun(next.Id);
         await _db.QuizRuns
             .Where(run => run.Id == next.Id)
             .ExecuteUpdateAsync(
@@ -336,7 +338,8 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
 
     private sealed record PivotRow(Guid Id, Guid QuizId, Guid RunId, DateTimeOffset OpenedAt);
 
-    private sealed record SplitCandidateRow(Guid Id, QuizAttemptStatus Status, DateTimeOffset OpenedAt);
+    private sealed record SplitCandidateRow(
+        Guid Id, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
 
     private sealed record AttemptRunRow(
         Guid RunId, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);

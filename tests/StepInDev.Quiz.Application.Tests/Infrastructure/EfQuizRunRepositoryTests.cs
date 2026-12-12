@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Attempts;
@@ -96,10 +97,12 @@ public sealed class EfQuizRunRepositoryTests
         var second = await SeedAttemptAsync(db, quiz.Id, source.Id, "Bob", T0.AddMinutes(5), submitted: true);
         var third = await SeedAttemptAsync(db, quiz.Id, source.Id, "Cara", T0.AddMinutes(10));
 
-        var (newRun, movedCount, submittedCount) = await runs.SplitAttemptsToNewRun(second.Id, "Поздние");
+        var (newRun, movedCount, submittedCount, latestActivityAt) =
+            await runs.SplitAttemptsToNewRun(second.Id, "Поздние");
 
         Assert.That(movedCount, Is.EqualTo(2));
         Assert.That(submittedCount, Is.EqualTo(1));
+        Assert.That(latestActivityAt, Is.EqualTo(T0.AddMinutes(10)));
         Assert.That(newRun.IsActive, Is.True);
         Assert.That(newRun.CreatedAt, Is.EqualTo(T0.AddMinutes(5)));
         Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == first.Id)).RunId, Is.EqualTo(source.Id));
@@ -224,6 +227,95 @@ public sealed class EfQuizRunRepositoryTests
             """SELECT COUNT(*) FROM "QuizRuns" WHERE "QuizId" = $quizId;""";
         untouchedCommand.Parameters.AddWithValue("$quizId", untouchedQuizId.ToString("D").ToUpperInvariant());
         Assert.That(Convert.ToInt32(await untouchedCommand.ExecuteScalarAsync(), CultureInfo.InvariantCulture), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Add_AttemptWithoutRun_ThrowsInvalidWithClearMessage()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var attempt = QuizAttempt.Open(quiz.Id, "Ann", T0);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await new EfQuizAttemptRepository(db).Add(attempt));
+
+        Assert.That(ex!.Message, Is.EqualTo("Попытка не связана с проведением."));
+    }
+
+    [Test]
+    public async Task EnsureActiveRun_ConcurrentWinner_ReturnsWinnerRun()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"quizruns-race-{Guid.NewGuid():N}.db");
+        try
+        {
+            var winnerOptions = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .Options;
+            Guid quizId;
+            await using (var setupDb = new SqliteQuizDbContext(winnerOptions))
+            {
+                await setupDb.Database.EnsureCreatedAsync();
+                var quiz = QuizAggregate.Create(new StubTimeProvider(T0));
+                quizId = quiz.Id;
+                setupDb.Quizzes.Add(quiz);
+                await setupDb.SaveChangesAsync();
+            }
+
+            // Simulate the race: a concurrent writer commits the active run while
+            // EnsureActiveRun is saving its own insert (unique-index violation).
+            var interceptor = new WinnerInjectionInterceptor(winnerOptions, quizId);
+            var loserOptions = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+                .UseSqlite($"Data Source={dbPath}")
+                .AddInterceptors(interceptor)
+                .Options;
+            await using var loserDb = new SqliteQuizDbContext(loserOptions);
+            var run = await new EfQuizRunRepository(loserDb).EnsureActiveRun(quizId, T0);
+
+            Assert.That(run.Id, Is.EqualTo(interceptor.WinnerId));
+            Assert.That(run.IsActive, Is.True);
+            await using var verifyDb = new SqliteQuizDbContext(winnerOptions);
+            Assert.That(
+                await verifyDb.QuizRuns.CountAsync(item => item.QuizId == quizId && item.IsActive),
+                Is.EqualTo(1));
+        }
+        finally
+        {
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                var file = dbPath + suffix;
+                if (File.Exists(file))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+    }
+
+    private sealed class WinnerInjectionInterceptor(
+        DbContextOptions<SqliteQuizDbContext> winnerOptions,
+        Guid quizId) : SaveChangesInterceptor
+    {
+        private bool _injected;
+
+        public Guid WinnerId { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_injected)
+            {
+                _injected = true;
+                await using var winnerDb = new SqliteQuizDbContext(winnerOptions);
+                var winner = QuizRun.Create(quizId, null, T0);
+                WinnerId = winner.Id;
+                winnerDb.QuizRuns.Add(winner);
+                await winnerDb.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
     }
 
     private static async Task<SqliteQuizDbContext> CreateDbAsync()

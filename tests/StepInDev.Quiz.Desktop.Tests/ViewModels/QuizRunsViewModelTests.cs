@@ -1,4 +1,6 @@
+using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -246,6 +248,182 @@ public sealed class QuizRunsViewModelTests
         Assert.That(fx.Host.Runs.SplitCalls, Is.Empty);
     }
 
+    [Test]
+    public void Select_UnknownRun_BadgeAndLabelDoNotThrow()
+    {
+        var quizId = Guid.NewGuid();
+        var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
+        var controller = new QuizRunsController();
+        controller.ApplyOverview(quizId, new QuizRunsOverview([active], T0));
+
+        // StartNewRun/Split select the created run before the next overview arrives.
+        controller.Select(Guid.NewGuid());
+
+        Assert.DoesNotThrow(() => _ = controller.SelectedBadgeText);
+        Assert.DoesNotThrow(() => _ = controller.SelectedLabel);
+        Assert.That(controller.SelectedLabel, Is.EqualTo("Проведение"));
+        Assert.That(controller.HasSelectedRun, Is.False);
+    }
+
+    [Test]
+    public void Reset_ClearsRunsAndNextOverviewResetsToActive()
+    {
+        var quizId = Guid.NewGuid();
+        var first = Run(quizId, "5 «А»", active: false, attempts: 2);
+        var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
+        var overview = new QuizRunsOverview([first, active], T0);
+        var controller = new QuizRunsController();
+        controller.ApplyOverview(quizId, overview);
+        controller.Select(first.Id);
+
+        controller.Reset();
+
+        Assert.That(controller.RunCount, Is.EqualTo(0));
+        Assert.That(controller.Summaries, Is.Empty);
+        Assert.That(controller.SelectedRunId, Is.Null);
+        Assert.That(controller.IsAllRunsSelected, Is.False);
+
+        controller.ApplyOverview(quizId, overview);
+
+        Assert.That(controller.SelectedRunId, Is.EqualTo(active.Id));
+    }
+
+    [Test]
+    public void PickerItems_NoRuns_NoLeadingSeparator()
+    {
+        var controller = new QuizRunsController();
+        controller.AttachCommands(new RelayCommand(() => { }), new RelayCommand(() => { }));
+
+        Assert.That(controller.PickerItems.Any(item => item.Header == "-"), Is.False);
+        Assert.That(controller.PickerItems.Single().Header, Is.EqualTo("Новое проведение…"));
+    }
+
+    [Test]
+    public void ApplyOverview_RunsDropToOne_ClearsAllRunsSelection()
+    {
+        var quizId = Guid.NewGuid();
+        var first = Run(quizId, "5 «А»", active: false, attempts: 2);
+        var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
+        var controller = new QuizRunsController();
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
+        controller.Select(null);
+
+        controller.ApplyOverview(quizId, new QuizRunsOverview([active], T0));
+
+        Assert.That(controller.IsAllRunsSelected, Is.False);
+        Assert.That(controller.SelectedRunId, Is.EqualTo(active.Id));
+    }
+
+    [Test]
+    public async Task StartNewRun_BadgeReadDuringSelectionChange_DoesNotThrow()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        string? badgeDuringSelection = null;
+        fx.Host.Panel.RunsController.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QuizRunsController.SelectedBadgeText))
+            {
+                badgeDuringSelection = fx.Host.Panel.RunsController.SelectedBadgeText;
+            }
+        };
+        var newRunId = Guid.NewGuid();
+        var newRun = Run(fx.Quiz.Id, "5 «В»", active: true, attempts: 0) with { Id = newRunId };
+        var archivedActive = fx.ActiveRun with { IsActive = false };
+        fx.Host.Runs.Seed(fx.Quiz.Id, new QuizRunsOverview([fx.FirstRun, archivedActive, newRun], T0));
+        fx.Host.Runs.StartNewResult = newRun;
+        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) => Task.FromResult<string?>("5 «В»");
+
+        await fx.Host.Panel.StartNewRunCommand.ExecuteAsync(null);
+
+        await AttemptsPanelTestHost.WaitForAsync(() =>
+            fx.Host.Panel.RunsController.SelectedRunId == newRunId);
+        Assert.That(badgeDuringSelection, Is.Not.Null);
+        Assert.That(fx.Host.Notifier.Errors, Is.Empty);
+    }
+
+    [Test]
+    public async Task SwitchingToPracticeQuiz_ClearsRuns_AndReturningToQuizResetsToActiveRun()
+    {
+        await using var fx = await CreatePanelWithTwoRunsAsync();
+        var archivedItem = fx.Host.Panel.RunsController.PickerItems
+            .Single(item => item.RunId == fx.FirstRun.Id);
+        fx.Host.Panel.SelectRunCommand.Execute(archivedItem);
+        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.Attempts.Count == 1);
+
+        var practiceQuiz = QuizContentFixtures.EmptyQuiz("PracticeQuiz")
+            with { Code = "PRCT9B", Mode = QuizMode.Practice };
+        fx.Host.Attempts.SetQuizMode(practiceQuiz.Code, QuizMode.Practice);
+        fx.Host.Attach(practiceQuiz);
+
+        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.RunsController.RunCount == 0);
+
+        fx.Host.Attach(fx.Quiz);
+
+        await AttemptsPanelTestHost.WaitForAsync(() =>
+            fx.Host.Panel.RunsController.SelectedRunId == fx.ActiveRun.Id);
+    }
+
+    [Test]
+    public async Task PanelSync_SetsQuizNodeLastAttemptAtFromAllRunsOverview()
+    {
+        var archivedLatest = T0.AddHours(2);
+        await using var fx = await CreatePanelWithTwoRunsAsync(archivedLatest);
+        // Panel sync reports to Shell.QuizWorkspace (same instance as the panel's
+        // workspace in production; AttemptsPanelTestHost hosts a second one for the panel).
+        var workspace = fx.Host.Shell.QuizWorkspace;
+        await workspace.LoadAsync();
+        await AttemptsPanelTestHost.WaitForAsync(() =>
+            workspace.TreeRoots.OfType<QuizNodeViewModel>()
+                .Any(node => node.Id == fx.Quiz.Id));
+
+        await AttemptsPanelTestHost.WaitForAsync(() =>
+        {
+            fx.Host.Panel.RefreshNow();
+            return workspace.TreeRoots.OfType<QuizNodeViewModel>()
+                .FirstOrDefault(node => node.Id == fx.Quiz.Id)?.LastAttemptAt == archivedLatest;
+        }, timeoutMs: 10000);
+    }
+
+    [Test]
+    public async Task BuildReviewUrl_IncludesRunOnlyWhenRunIdGiven()
+    {
+        await using var server = new DesktopReviewServer([]);
+        await server.EnsureStartedAsync();
+        var quizId = Guid.NewGuid();
+        var runId = Guid.NewGuid();
+
+        var withRun = server.BuildReviewUrl(quizId, null, false, runId);
+        Assert.That(withRun, Does.Contain($"&run={runId:D}"));
+
+        var allRuns = server.BuildReviewUrl(quizId, null, false, null);
+        Assert.That(allRuns, Does.Not.Contain("&run="));
+    }
+
+    [Test]
+    public async Task NotifyRevision_RunChange_ReloadsReportEvenWithSameCounts()
+    {
+        var quizId = Guid.NewGuid();
+        var firstRunId = Guid.NewGuid();
+        var secondRunId = Guid.NewGuid();
+        var calls = new List<Guid?>();
+        var view = new QuizErrorAnalysisViewModel(
+            _ => { },
+            (reportQuizId, runId, _) =>
+            {
+                calls.Add(runId);
+                return Task.FromResult(new QuizAnalyticsReport(reportQuizId, "Тест", 1, T0, []));
+            });
+        view.SetVisible(true);
+
+        view.NotifyRevision(quizId, 1, T0, firstRunId);
+        await AttemptsPanelTestHost.WaitForAsync(() => calls.Count == 1);
+
+        view.NotifyRevision(quizId, 1, T0, secondRunId);
+        await AttemptsPanelTestHost.WaitForAsync(() => calls.Count == 2);
+
+        Assert.That(calls, Is.EqualTo(new Guid?[] { firstRunId, secondRunId }));
+    }
+
     private static QuizRunSummary Run(Guid quizId, string name, bool active, int attempts) =>
         new(Guid.NewGuid(), quizId, name, T0, active, attempts, 0, T0);
 
@@ -269,7 +447,8 @@ public sealed class QuizRunsViewModelTests
         public async ValueTask DisposeAsync() => await Host.DisposeAsync();
     }
 
-    private static async Task<PanelFixture> CreatePanelWithTwoRunsAsync()
+    private static async Task<PanelFixture> CreatePanelWithTwoRunsAsync(
+        DateTimeOffset? archivedLatestActivityAt = null)
     {
         var quiz = QuizContentFixtures.EmptyQuiz("RunsQuiz");
         var attempts = new FakeQuizAttemptService();
@@ -279,8 +458,14 @@ public sealed class QuizRunsViewModelTests
 
         var host = new AttemptsPanelTestHost(quizzes: quizService, attempts: attempts);
         var firstRun = Run(quiz.Id, "5 «А»", active: false, attempts: 1);
+        if (archivedLatestActivityAt is { } archivedLatest)
+        {
+            firstRun = firstRun with { LatestActivityAt = archivedLatest };
+        }
+
         var activeRun = Run(quiz.Id, "5 «Б»", active: true, attempts: 2);
-        host.Runs.Seed(quiz.Id, new QuizRunsOverview([firstRun, activeRun], T0));
+        var lastAttemptAt = archivedLatestActivityAt ?? T0;
+        host.Runs.Seed(quiz.Id, new QuizRunsOverview([firstRun, activeRun], lastAttemptAt));
 
         var ann = FakeQuizAttemptService.Summary("Ann", T0, firstRun.Id);
         var zoe = FakeQuizAttemptService.Summary("Zoe", T0.AddMinutes(1), activeRun.Id);

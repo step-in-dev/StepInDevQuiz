@@ -31,11 +31,10 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
         _answers = CreateAnswersController();
         ErrorAnalysis = new QuizErrorAnalysisViewModel(
             DiscussQuestion,
-            (quizId, runId, cancellationToken) =>
-                _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
-                    service.GetReport(quizId, runId, cancellationToken)),
+            (quizId, runId, cancellationToken) => _shell.Services.For<IQuizAnalyticsService>().UseAsync(service =>
+                service.GetReport(quizId, runId, cancellationToken)),
             _lifetime.Token);
-        WireRunsController(); RunsController.AttachCommands(SelectRunCommand, StartNewRunCommand);
+        WireRunsController();
         BuildReviewUrlAsync = BuildReviewUrlCoreAsync;
         LaunchReviewUrlAsync = ShellDialogs.OpenUriAsync;
         _ = LoadNameColumnWidthAsync();
@@ -408,6 +407,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
+        RunsController.Reset();
         _answers.CloseOpen();
         Attempts.Clear();
         HasAttempts = false;

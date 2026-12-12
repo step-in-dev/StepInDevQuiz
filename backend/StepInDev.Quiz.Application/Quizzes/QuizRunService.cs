@@ -112,9 +112,9 @@ public sealed class QuizRunService : IQuizRunService
             throw new QuizAttemptInvalidException("Попытка не найдена.");
         }
 
-        var (newRun, movedCount, submittedCount) =
+        var (newRun, movedCount, submittedCount, latestActivityAt) =
             await _runs.SplitAttemptsToNewRun(pivotAttemptId, name, cancellationToken);
-        var summary = ToSummary(newRun, movedCount, submittedCount, newRun.CreatedAt);
+        var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
         return new QuizRunSplitResult(summary, movedCount);
     }
 

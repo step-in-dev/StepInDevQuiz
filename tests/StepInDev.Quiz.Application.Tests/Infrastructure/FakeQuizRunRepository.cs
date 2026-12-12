@@ -127,7 +127,8 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         return Task.CompletedTask;
     }
 
-    public Task<(QuizRun NewRun, int MovedCount, int SubmittedCount)> SplitAttemptsToNewRun(
+    public Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+        SplitAttemptsToNewRun(
         Guid pivotAttemptId,
         string? name,
         CancellationToken cancellationToken = default)
@@ -163,7 +164,8 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         }
 
         var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
-        return Task.FromResult((created, candidates.Count, submitted));
+        DateTimeOffset? latest = candidates.Count == 0 ? null : candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
+        return Task.FromResult<(QuizRun, int, int, DateTimeOffset?)>((created, candidates.Count, submitted, latest));
     }
 
     public Task SaveChanges(CancellationToken cancellationToken = default) => Task.CompletedTask;

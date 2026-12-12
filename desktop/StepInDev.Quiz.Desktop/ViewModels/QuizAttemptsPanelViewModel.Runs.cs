@@ -19,6 +19,7 @@ public sealed partial class QuizAttemptsPanelViewModel
 
     internal void WireRunsController()
     {
+        RunsController.AttachCommands(SelectRunCommand, StartNewRunCommand);
         RunsController.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(QuizRunsController.RunCount)

@@ -18,6 +18,10 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
     public async Task Add(QuizAttempt attempt, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(attempt);
+        if (attempt.RunId == Guid.Empty)
+        {
+            throw new QuizAttemptInvalidException("Попытка не связана с проведением.");
+        }
         try
         {
             await _db.QuizAttempts.AddAsync(attempt, cancellationToken);

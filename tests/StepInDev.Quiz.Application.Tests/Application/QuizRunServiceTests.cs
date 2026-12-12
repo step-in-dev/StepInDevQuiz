@@ -1,5 +1,6 @@
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Support;
+using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -191,6 +192,9 @@ public sealed class QuizRunServiceTests
         Assert.That(result.NewRun.Name, Is.EqualTo("Поздние"));
         Assert.That(result.NewRun.AttemptCount, Is.EqualTo(2));
         Assert.That(result.NewRun.SubmittedCount, Is.EqualTo(2));
+        var thirdStored = host.Attempts.Items.Single(attempt => attempt.Id == third);
+        Assert.That(result.NewRun.LatestActivityAt,
+            Is.EqualTo(thirdStored.SubmittedAt ?? thirdStored.OpenedAt));
         Assert.That(RunIdOf(first), Is.Not.EqualTo(result.NewRun.Id));
         Assert.That(RunIdOf(second), Is.EqualTo(result.NewRun.Id));
         Assert.That(RunIdOf(third), Is.EqualTo(result.NewRun.Id));
@@ -236,6 +240,27 @@ public sealed class QuizRunServiceTests
         var overview = await runs.ListByQuizId(quizId);
 
         Assert.That(overview.QuizLastAttemptAt, Is.EqualTo(firstSubmittedAt));
+    }
+
+    [Test]
+    public async Task Grade_UnknownAttemptIdWithFullName_RecreatesAttemptInActiveRun()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, questionId) = await CreateReadyQuizAsync(host);
+        var started = await runs.StartNewRun(quizId, "5 «Б»");
+
+        await host.Taking.Grade(
+            code,
+            new QuizSubmission(
+                [new SubmittedAnswer(questionId, null, "Париж")],
+                Guid.NewGuid(),
+                FullName: "Ann"));
+
+        var stored = host.Attempts.Items.Single();
+        Assert.That(stored.Status, Is.EqualTo(QuizAttemptStatus.Submitted));
+        Assert.That(stored.FullName, Is.EqualTo("Ann"));
+        Assert.That(stored.RunId, Is.EqualTo(started.Id));
     }
 
     private static async Task<(Guid QuizId, string Code, Guid QuestionId)> CreateReadyQuizAsync(QuizTestHarness host)

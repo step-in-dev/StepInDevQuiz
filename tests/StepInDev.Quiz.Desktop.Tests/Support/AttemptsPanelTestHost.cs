@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -30,7 +31,14 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
             .AddScoped<IQuizService>(_ => Quizzes)
             .AddScoped<IQuizAttemptService>(_ => Attempts)
             .AddScoped<IQuizRunService>(_ => Runs)
-            .AddScoped<IQuizImageService>(_ => Images);
+            .AddScoped<IQuizImageService>(_ => Images)
+            .AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService())
+            .AddScoped<ICrosswordService>(_ => new FakeCrosswordService())
+            .AddScoped<ICrosswordFolderService>(_ => new FakeCrosswordFolderService())
+            .AddScoped<ICrosswordPackageService>(_ => new FakeCrosswordPackageService())
+            .AddScoped<IGenerationPreferencesStore>(_ => new FakeGenerationPreferencesStore())
+            .AddSingleton<IUiPreferencesStore>(_ => new FakeUiPreferencesStore())
+            .AddSingleton<IMarkScaleService>(_ => new FakeMarkScaleService(FakeMarkScaleService.Starter()));
         if (Analytics is not null)
         {
             services.AddScoped<IQuizAnalyticsService>(_ => Analytics);
@@ -38,6 +46,7 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
 
         _provider = services.BuildServiceProvider();
         Shell = new MainViewModel();
+        Shell.MarkScales = [FakeMarkScaleService.Starter()];
         Shell.Notifier = Notifier;
         Shell.AttachServicesForTests(_provider);
         Workspace = new QuizWorkspaceViewModel(Shell);

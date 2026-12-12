@@ -58,7 +58,7 @@ public sealed partial class QuizRunsController : ViewModelBase
 
     public Guid? EffectiveRunId => IsAllRunsSelected ? null : SelectedRunId;
 
-    public bool HasSelectedRun => !IsAllRunsSelected && SelectedRunId is not null;
+    public bool HasSelectedRun => !IsAllRunsSelected && SelectedRun is not null;
 
     public QuizRunSummary? SelectedRun =>
         SelectedRunId is Guid id ? _summaries.FirstOrDefault(run => run.Id == id) : null;
@@ -87,7 +87,9 @@ public sealed partial class QuizRunsController : ViewModelBase
                 return SelectedLabel;
             }
 
-            var count = HasSelectedRun ? SelectedRun!.AttemptCount : TotalAttemptCount;
+            var count = !IsAllRunsSelected && SelectedRun is { } selected
+                ? selected.AttemptCount
+                : TotalAttemptCount;
             return $"{SelectedLabel} ({count})";
         }
     }
@@ -129,6 +131,18 @@ public sealed partial class QuizRunsController : ViewModelBase
         OnPropertyChanged(nameof(TotalAttemptCount));
         OnPropertyChanged(nameof(ShowClearAllAttempts));
         OnPropertyChanged(nameof(ClearAttemptsHeader));
+        RebuildPickerItems();
+    }
+
+    /// <summary>Drops all runs/selection (quiz switched, deselected, or tracking off).</summary>
+    public void Reset()
+    {
+        _quizId = null;
+        _summaries = [];
+        SelectedRunId = null;
+        IsAllRunsSelected = false;
+        RunCount = 0;
+        OnPropertyChanged(nameof(Summaries));
         RebuildPickerItems();
     }
 
@@ -185,6 +199,13 @@ public sealed partial class QuizRunsController : ViewModelBase
             return;
         }
 
+        if (_summaries.Count == 1)
+        {
+            SelectedRunId = _summaries[0].Id;
+            IsAllRunsSelected = false;
+            return;
+        }
+
         if (IsAllRunsSelected)
         {
             return;
@@ -230,7 +251,11 @@ public sealed partial class QuizRunsController : ViewModelBase
                 isChecked: IsAllRunsSelected));
         }
 
-        PickerItems.Add(QuizRunMenuItemViewModel.Separator());
+        if (PickerItems.Count > 0)
+        {
+            PickerItems.Add(QuizRunMenuItemViewModel.Separator());
+        }
+
         PickerItems.Add(QuizRunMenuItemViewModel.NewRun(_startNewCommand));
     }
 

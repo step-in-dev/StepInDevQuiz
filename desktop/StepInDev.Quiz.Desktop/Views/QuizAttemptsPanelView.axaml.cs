@@ -54,10 +54,6 @@ public partial class QuizAttemptsPanelView : UserControl
             {
                 PopulateMoveSubmenu(item, row, panel);
             }
-            else if (item.Tag as string == "split")
-            {
-                item.IsVisible = panel.CanSplitRow(row);
-            }
         }
     }
 
