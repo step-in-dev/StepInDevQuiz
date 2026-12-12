@@ -246,7 +246,7 @@ public sealed partial class QuizAttemptSelectionController : ViewModelBase
             .Distinct()
             .OrderBy(id => id));
         var runPart = string.Join(";", runs.Select(run =>
-            $"{run.Id:N}|{run.Name}|{run.CreatedAt.Ticks}|{run.AttemptCount}|{run.IsActive}"));
+            $"{run.Id:N}|{run.Name}|{run.CreatedAt.UtcTicks}|{run.AttemptCount}|{run.IsActive}"));
         return $"{sources}#{runPart}";
     }
 

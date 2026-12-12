@@ -248,6 +248,65 @@ public sealed class EfQuizAttemptRepositoryTests
     }
 
     [Test]
+    public async Task DeleteById_DetachesTrackedAttempt()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>().UseSqlite(connection).Options;
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+        var ann = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow).WithEnsuredRun(db);
+        db.QuizAttempts.Add(ann);
+        await db.SaveChangesAsync();
+
+        // Track only the attempt, as a long-lived context that loaded it earlier would.
+        db.ChangeTracker.Clear();
+        var tracked = await db.QuizAttempts.SingleAsync(item => item.Id == ann.Id);
+        Assert.That(db.ChangeTracker.Entries<QuizRun>(), Is.Empty);
+
+        Assert.That(await new EfQuizAttemptRepository(db).DeleteById(ann.Id), Is.True);
+        Assert.That(
+            db.ChangeTracker.Entries<QuizAttempt>().Any(entry => entry.Entity.Id == tracked.Id),
+            Is.False);
+        Assert.That(await db.QuizAttempts.CountAsync(), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task DeleteByQuizId_DetachesTrackedAttemptsAndRuns()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>().UseSqlite(connection).Options;
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 10, 16, 12, 0, 0, TimeSpan.Zero));
+        var quiz = QuizAggregate.Create(time);
+        db.Quizzes.Add(quiz);
+        await db.SaveChangesAsync();
+        var ann = QuizAttempt.Open(quiz.Id, "Ann", time.UtcNow).WithEnsuredRun(db);
+        db.QuizAttempts.Add(ann);
+        await db.SaveChangesAsync();
+
+        db.ChangeTracker.Clear();
+        _ = await db.QuizAttempts.SingleAsync(item => item.Id == ann.Id);
+        _ = await db.QuizRuns.SingleAsync(item => item.QuizId == quiz.Id);
+
+        Assert.That(await new EfQuizAttemptRepository(db).DeleteByQuizId(quiz.Id), Is.EqualTo(1));
+        Assert.That(
+            db.ChangeTracker.Entries<QuizAttempt>().Any(entry => entry.Entity.Id == ann.Id),
+            Is.False);
+        Assert.That(
+            db.ChangeTracker.Entries<QuizRun>().Any(entry => entry.Entity.QuizId == quiz.Id),
+            Is.False);
+        Assert.That(await db.QuizAttempts.CountAsync(), Is.EqualTo(0));
+        Assert.That(await db.QuizRuns.CountAsync(), Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task TryUpdateProgressIfOpened_WritesWhileOpened()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

@@ -12,7 +12,7 @@ public static class RussianCopy
 
     public static string Plural(int count, string one, string few, string many)
     {
-        var abs = Math.Abs(count);
+        var abs = Math.Abs((long)count);
         var mod10 = abs % 10;
         var mod100 = abs % 100;
         if (mod10 == 1 && mod100 != 11)

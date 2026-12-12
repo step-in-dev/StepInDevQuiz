@@ -324,8 +324,40 @@ public sealed class QuizRunsViewModelTests
         notified.Clear();
         controller.ApplyOverview(quizId, new QuizRunsOverview([first, changed], T0));
 
-        Assert.That(notified, Does.Contain(nameof(QuizRunsController.HasOverflowRuns)));
+        Assert.That(notified.Count(name => name == nameof(QuizRunsController.HasOverflowRuns)), Is.EqualTo(1));
+        Assert.That(notified.Count(name => name == nameof(QuizRunsController.OverflowButtonText)), Is.EqualTo(1));
         Assert.That(controller.AllChipText, Is.EqualTo("Все (6)"));
+    }
+
+    [Test]
+    public void SelectionChanged_FiresOncePerSelectionTransition()
+    {
+        var quizId = Guid.NewGuid();
+        var first = Run(quizId, "5 «А»", active: false, attempts: 2);
+        var active = Run(quizId, "5 «Б»", active: true, attempts: 3);
+        var controller = new QuizRunsController();
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
+        var fires = 0;
+        controller.SelectionChanged += (_, _) => fires++;
+
+        controller.Select(null);
+        Assert.That(fires, Is.EqualTo(1));
+
+        controller.Select(null);
+        Assert.That(fires, Is.EqualTo(1), "Re-selecting «Все» is not a transition.");
+
+        controller.Select(active.Id);
+        Assert.That(fires, Is.EqualTo(2));
+
+        controller.ApplyOverview(quizId, new QuizRunsOverview([first, active], T0));
+        Assert.That(fires, Is.EqualTo(2), "Unchanged poll must not re-fire.");
+
+        controller.Select(first.Id);
+        Assert.That(fires, Is.EqualTo(3));
+
+        controller.ApplyOverview(quizId, new QuizRunsOverview([active], T0));
+        Assert.That(fires, Is.EqualTo(4), "Fallback after the selected run vanished fires once.");
+        Assert.That(controller.SelectedRunId, Is.EqualTo(active.Id));
     }
 
     [Test]

@@ -308,6 +308,45 @@ public sealed class ResultsPanelMoveTests
         Assert.That(runStub.MoveToNewRunCalls[0].Name, Is.EqualTo("Дроп группа"));
     }
 
+    [AvaloniaTest]
+    public void OverflowFlyout_ClickItem_SelectsOverflowRun()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var runs = Enumerable.Range(1, 6)
+            .Select(i => new QuizRunSummary(Guid.NewGuid(), quizId, $"Группа {i}", T0.AddDays(-i), i == 1, i, 0, T0))
+            .ToList();
+        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview(runs, T0));
+        panel.Attempts.Add(Row("Иванов Иван", runs[0].Id, T0));
+        panel.HasAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+
+        var (_, window) = ShowPanel(panel);
+        Assert.That(panel.RunsController.OverflowItems.Select(item => item.RunId),
+            Is.EqualTo(runs.Skip(4).Select(run => run.Id)));
+
+        var overflowButton = window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Name == "RunOverflowButton");
+        var flyout = overflowButton.Flyout as MenuFlyout
+            ?? throw new AssertionException("RunOverflowButton should use MenuFlyout");
+        flyout.ShowAt(overflowButton);
+        Dispatcher.UIThread.RunJobs();
+
+        var targetItem = window.GetVisualDescendants().OfType<MenuItem>()
+            .Single(item => item.Header?.ToString()
+                ?.StartsWith("Группа 5", StringComparison.Ordinal) == true);
+        Click(window, targetItem, Center(targetItem));
+
+        Assert.That(panel.RunsController.SelectedRunId, Is.EqualTo(runs[4].Id));
+        Assert.That(panel.RunsController.VisibleChips.Select(chip => chip.RunId),
+            Does.Contain(runs[4].Id));
+    }
+
     private static ServiceProvider BuildProvider(
         FakeQuizRunService runs,
         FakeQuizAttemptService attempts) =>

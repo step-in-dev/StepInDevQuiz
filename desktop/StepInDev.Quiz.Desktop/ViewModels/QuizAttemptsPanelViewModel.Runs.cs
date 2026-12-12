@@ -64,6 +64,11 @@ public sealed partial class QuizAttemptsPanelViewModel
         Func<CancellationToken, Task> action,
         Func<Exception, string> formatError)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         try
         {
             await action(_lifetime.Token);

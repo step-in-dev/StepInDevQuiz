@@ -311,7 +311,7 @@ public sealed partial class QuizRunsController : ViewModelBase
     private string BuildSignature()
     {
         var runs = string.Join(";", _summaries.Select(run =>
-            $"{run.Id:N}|{run.Name}|{run.CreatedAt.Ticks}|{run.AttemptCount}|{run.IsActive}"));
+            $"{run.Id:N}|{run.Name}|{run.CreatedAt.UtcTicks}|{run.AttemptCount}|{run.IsActive}"));
         return $"{_quizId:N}|{runs}|sel={SelectedRunId:N}|all={IsAllRunsSelected}";
     }
 }

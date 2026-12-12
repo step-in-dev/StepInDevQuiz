@@ -9,7 +9,6 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed class QuizAttemptService : IQuizAttemptService
 {
-    private const string AttemptNotFoundMessage = "Попытка не найдена.";
     private readonly IQuizRepository _quizzes;
     private readonly IQuizAttemptRepository _attempts;
     private readonly IQuizRunRepository _runs;
@@ -90,7 +89,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
     public async Task<QuizAttemptDetail> GetDetail(Guid attemptId, CancellationToken cancellationToken = default)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
 
         var quiz = await _quizzes.GetById(attempt.QuizId, cancellationToken);
         Dictionary<Guid, string>? questionImageIds = null;
@@ -126,7 +125,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         var updated = await _attempts.TryUpdateFullName(attemptId, normalized, cancellationToken);
         if (!updated)
         {
-            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         }
     }
 
@@ -140,7 +139,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken = default)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
         if (attempt.Status != QuizAttemptStatus.Submitted)
         {
             throw new QuizAttemptInvalidException("Пересчитать можно только завершённую попытку.");
@@ -240,7 +239,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         CancellationToken cancellationToken)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
 
         EnsureAttemptBelongsToQuiz(quiz, attempt);
 
@@ -266,7 +265,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         {
             if (collectStudentInfo && NormalizeFullName(fullName) is null)
             {
-                throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+                throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
             }
 
             return;
@@ -337,7 +336,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         {
             if (collectStudentInfo)
             {
-                throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+                throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
             }
 
             return;
@@ -374,7 +373,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             QuizSnapshotJsonContext.Default.QuizSnapshot);
 
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
-            ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+            ?? throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
 
         EnsureAttemptBelongsToQuiz(quiz, attempt);
 

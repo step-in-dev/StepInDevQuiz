@@ -22,6 +22,7 @@ public sealed class RussianCopyTests
     [TestCase(111, "попыток")]
     [TestCase(112, "попыток")]
     [TestCase(121, "попытка")]
+    [TestCase(int.MinValue, "попыток")]
     public void Plural_SelectsRussianForm(int count, string expected) =>
         Assert.That(
             RussianCopy.Plural(count, "попытка", "попытки", "попыток"),
