@@ -141,11 +141,13 @@
                     Classes="run-new-btn">
                 <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft"
-                            Opened="OnNewRunFlyoutOpened">
+                            Opened="OnNewRunFlyoutOpened"
+                            Closed="OnNewRunFlyoutClosed">
                         <StackPanel Width="260"
                                     Spacing="8"
                                     Margin="4">
-                            <TextBlock Text="Новая группа"
+                            <TextBlock x:Name="NewRunFlyoutTitle"
+                                       Text="Новая группа"
                                        FontWeight="SemiBold" />
                             <TextBox x:Name="NewRunNameBox"
                                      PlaceholderText="Например, 8А (1 гр.)"
@@ -160,7 +162,8 @@
                                         HorizontalAlignment="Right">
                                 <Button Content="Отмена"
                                         Click="OnCancelNewRunClick" />
-                                <Button Content="Создать"
+                                <Button x:Name="NewRunSubmitButton"
+                                        Content="Создать"
                                         Classes="primary"
                                         Click="OnCreateRunClick" />
                             </StackPanel>

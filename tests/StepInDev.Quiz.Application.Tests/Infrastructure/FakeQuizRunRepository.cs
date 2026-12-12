@@ -123,23 +123,91 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
     public Task MoveAttemptToRun(
         Guid attemptId,
         Guid targetRunId,
+        CancellationToken cancellationToken = default) =>
+        MoveAttemptsToRun([attemptId], targetRunId, cancellationToken);
+
+    public Task<int> MoveAttemptsToRun(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
         CancellationToken cancellationToken = default)
     {
-        var attempt = _attempts?.Items.FirstOrDefault(item => item.Id == attemptId)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
+        var distinctIds = DistinctIdsOrThrow(attemptIds);
         if (!_runs.TryGetValue(targetRunId, out var target))
         {
             throw new QuizAttemptInvalidException("Группа не найдена.");
         }
 
-        if (attempt.QuizId != target.QuizId)
+        var found = FindAttempts(distinctIds);
+        if (found.Any(attempt => attempt.QuizId != target.QuizId))
         {
             throw new QuizAttemptInvalidException(
                 "Попытку можно перенести только в группу этого же теста.");
         }
 
-        attempt.AssignRun(targetRunId);
-        return Task.CompletedTask;
+        var toMove = found.Where(attempt => attempt.RunId != targetRunId).ToList();
+        foreach (var attempt in toMove)
+        {
+            attempt.AssignRun(targetRunId);
+        }
+
+        return Task.FromResult(toMove.Count);
+    }
+
+    public Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
+        MoveAttemptsToNewRun(
+            IReadOnlyList<Guid> attemptIds,
+            string? name,
+            DateTimeOffset now,
+            CancellationToken cancellationToken = default)
+    {
+        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var found = FindAttempts(distinctIds);
+        var quizId = found[0].QuizId;
+        if (found.Any(attempt => attempt.QuizId != quizId))
+        {
+            throw new QuizAttemptInvalidException(
+                "Попытку можно перенести только в группу этого же теста.");
+        }
+
+        var hasActive = _runs.Values.Any(run => run.QuizId == quizId && run.IsActive);
+        var createdAt = found.Count == 0 ? now : found.Min(attempt => attempt.OpenedAt);
+        var created = QuizRun.Create(quizId, name, createdAt, isActive: !hasActive);
+        _runs[created.Id] = created;
+        foreach (var attempt in found)
+        {
+            attempt.AssignRun(created.Id);
+        }
+
+        var submitted = found.Count(attempt => attempt.Status == QuizAttemptStatus.Submitted);
+        DateTimeOffset? latest = found.Count == 0
+            ? null
+            : found.Max(attempt => attempt.SubmittedAt ?? attempt.OpenedAt);
+        return Task.FromResult<(QuizRun, int, int, DateTimeOffset?)>(
+            (created, distinctIds.Count, submitted, latest));
+    }
+
+    private List<QuizAttempt> FindAttempts(List<Guid> distinctIds)
+    {
+        var found = (_attempts?.Items ?? [])
+            .Where(attempt => distinctIds.Contains(attempt.Id))
+            .ToList();
+        if (found.Count != distinctIds.Count)
+        {
+            throw new QuizAttemptInvalidException("Попытка не найдена.");
+        }
+
+        return found;
+    }
+
+    private static List<Guid> DistinctIdsOrThrow(IReadOnlyList<Guid> attemptIds)
+    {
+        ArgumentNullException.ThrowIfNull(attemptIds);
+        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
+        {
+            throw new QuizAttemptInvalidException("Попытка не найдена.");
+        }
+
+        return attemptIds.Distinct().ToList();
     }
 
     public Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>

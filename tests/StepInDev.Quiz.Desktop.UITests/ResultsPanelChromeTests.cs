@@ -18,7 +18,7 @@ namespace StepInDev.Quiz.Desktop.UITests;
 public sealed class ResultsPanelChromeTests
 {
     private static readonly string[] AttemptRowMenuHeaders =
-        ["Переименовать…", "Перенести в группу", "Отделить в новую группу…", "Удалить…"];
+        ["Переименовать…", "Перенести в группу…", "Отделить в новую группу…", "Удалить…"];
 
     [AvaloniaTest]
     public void AnalyticsRow_Tap_InvokesDiscussCommand()
@@ -453,6 +453,32 @@ public sealed class ResultsPanelChromeTests
             CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        public List<(IReadOnlyList<Guid> AttemptIds, Guid TargetRunId)> MoveBatchCalls { get; } = [];
+
+        public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
+
+        public Task<int> MoveAttempts(
+            IReadOnlyList<Guid> attemptIds,
+            Guid targetRunId,
+            CancellationToken cancellationToken = default)
+        {
+            MoveBatchCalls.Add((attemptIds.ToList(), targetRunId));
+            return Task.FromResult(attemptIds.Distinct().Count());
+        }
+
+        public Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+            IReadOnlyList<Guid> attemptIds,
+            string? name,
+            CancellationToken cancellationToken = default)
+        {
+            MoveToNewRunCalls.Add((attemptIds.ToList(), name));
+            return Task.FromResult(new QuizRunSplitResult(
+                new QuizRunSummary(
+                    Guid.NewGuid(), Guid.Empty, name ?? string.Empty,
+                    DateTimeOffset.UtcNow, false, attemptIds.Count, 0, null),
+                attemptIds.Count));
+        }
+
         public Task<QuizRunSplitResult> SplitFromAttempt(
             Guid pivotAttemptId,
             string? name,
@@ -494,6 +520,16 @@ public sealed class ResultsPanelChromeTests
             string fullName,
             CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+
+        public List<IReadOnlyList<Guid>> DeleteBatchCalls { get; } = [];
+
+        public Task<int> DeleteAttempts(
+            IReadOnlyList<Guid> attemptIds,
+            CancellationToken cancellationToken = default)
+        {
+            DeleteBatchCalls.Add(attemptIds.ToList());
+            return Task.FromResult(attemptIds.Distinct().Count());
+        }
 
         public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;

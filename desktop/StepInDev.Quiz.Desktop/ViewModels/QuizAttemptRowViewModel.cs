@@ -67,6 +67,12 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public partial bool CanSplit { get; set; }
 
     [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanMoveToRun { get; set; }
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TimeTooltipText))]
     public partial string? RunLabel { get; set; }
 

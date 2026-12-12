@@ -118,6 +118,44 @@ public sealed class QuizRunService : IQuizRunService
         await _runs.MoveAttemptToRun(attemptId, targetRunId, cancellationToken);
     }
 
+    public async Task<int> MoveAttempts(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
+        CancellationToken cancellationToken = default)
+    {
+        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        if (targetRunId == Guid.Empty)
+        {
+            throw new QuizAttemptInvalidException(RunNotFoundMessage);
+        }
+
+        return await _runs.MoveAttemptsToRun(distinctIds, targetRunId, cancellationToken);
+    }
+
+    public async Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+        IReadOnlyList<Guid> attemptIds,
+        string? name,
+        CancellationToken cancellationToken = default)
+    {
+        var distinctIds = DistinctIdsOrThrow(attemptIds);
+        var (newRun, movedCount, submittedCount, latestActivityAt) =
+            await _runs.MoveAttemptsToNewRun(
+                distinctIds, name, _timeProvider.GetUtcNow(), cancellationToken);
+        var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
+        return new QuizRunSplitResult(summary, movedCount);
+    }
+
+    private static List<Guid> DistinctIdsOrThrow(IReadOnlyList<Guid> attemptIds)
+    {
+        ArgumentNullException.ThrowIfNull(attemptIds);
+        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
+        {
+            throw new QuizAttemptInvalidException("Попытка не найдена.");
+        }
+
+        return attemptIds.Distinct().ToList();
+    }
+
     public async Task<QuizRunSplitResult> SplitFromAttempt(
         Guid pivotAttemptId,
         string? name,

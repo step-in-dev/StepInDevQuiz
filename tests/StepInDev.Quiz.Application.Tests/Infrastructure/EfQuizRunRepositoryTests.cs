@@ -155,6 +155,135 @@ public sealed class EfQuizRunRepositoryTests
     }
 
     [Test]
+    public async Task MoveAttemptsToRun_MovesMultipleAndSkipsAlreadyInTarget()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var source = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, source.Id, "Ann", T0);
+        var bob = await SeedAttemptAsync(db, quiz.Id, source.Id, "Bob", T0.AddMinutes(1));
+        var target = await runs.StartNewRun(quiz.Id, "5 «Б»", T0.AddMinutes(2));
+        var cara = await SeedAttemptAsync(db, quiz.Id, target.Id, "Cara", T0.AddMinutes(2));
+
+        var moved = await runs.MoveAttemptsToRun([ann.Id, bob.Id, cara.Id, ann.Id], target.Id);
+
+        Assert.That(moved, Is.EqualTo(2));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == ann.Id)).RunId,
+            Is.EqualTo(target.Id));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == bob.Id)).RunId,
+            Is.EqualTo(target.Id));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == cara.Id)).RunId,
+            Is.EqualTo(target.Id));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToRun_MissingAttempt_ThrowsAndMovesNothing()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var source = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, source.Id, "Ann", T0);
+        var target = await runs.StartNewRun(quiz.Id, "5 «Б»", T0.AddMinutes(1));
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
+            await runs.MoveAttemptsToRun([ann.Id, Guid.NewGuid()], target.Id));
+
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == ann.Id)).RunId,
+            Is.EqualTo(source.Id));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToRun_CrossQuizAttempt_ThrowsAndMovesNothing()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var otherQuiz = QuizAggregate.Create(new StubTimeProvider(T0));
+        db.Quizzes.Add(otherQuiz);
+        await db.SaveChangesAsync();
+        var runs = new EfQuizRunRepository(db);
+        var source = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, source.Id, "Ann", T0);
+        var foreignRun = await runs.EnsureActiveRun(otherQuiz.Id, T0);
+        var foreign = await SeedAttemptAsync(db, otherQuiz.Id, foreignRun.Id, "Mallory", T0);
+        var target = await runs.StartNewRun(quiz.Id, "5 «Б»", T0.AddMinutes(1));
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
+            await runs.MoveAttemptsToRun([ann.Id, foreign.Id], target.Id));
+
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == ann.Id)).RunId,
+            Is.EqualTo(source.Id));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == foreign.Id)).RunId,
+            Is.EqualTo(foreignRun.Id));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToNewRun_ActiveExists_CreatesNonActiveRunAtEarliestOpenedAt()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var source = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, source.Id, "Ann", T0, submitted: true);
+        var bob = await SeedAttemptAsync(db, quiz.Id, source.Id, "Bob", T0.AddMinutes(5), submitted: true);
+        var cara = await SeedAttemptAsync(db, quiz.Id, source.Id, "Cara", T0.AddMinutes(10));
+
+        var (newRun, movedCount, submittedCount, latestActivityAt) =
+            await runs.MoveAttemptsToNewRun([cara.Id, bob.Id], "Поздние", T0.AddHours(3));
+
+        Assert.That(movedCount, Is.EqualTo(2));
+        Assert.That(submittedCount, Is.EqualTo(1));
+        Assert.That(newRun.IsActive, Is.False);
+        Assert.That(newRun.CreatedAt, Is.EqualTo(T0.AddMinutes(5)));
+        Assert.That(latestActivityAt, Is.EqualTo(T0.AddMinutes(10)));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == ann.Id)).RunId,
+            Is.EqualTo(source.Id));
+        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == bob.Id)).RunId,
+            Is.EqualTo(newRun.Id));
+        Assert.That((await runs.GetActiveRun(quiz.Id))!.Id, Is.EqualTo(source.Id));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToNewRun_NoActiveRun_BecomesActive()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var inactive = QuizRun.Create(quiz.Id, "Старое", T0, isActive: false);
+        db.QuizRuns.Add(inactive);
+        await db.SaveChangesAsync();
+        var ann = await SeedAttemptAsync(db, quiz.Id, inactive.Id, "Ann", T0);
+
+        var (newRun, movedCount, _, _) =
+            await runs.MoveAttemptsToNewRun([ann.Id], "Новое", T0.AddHours(1));
+
+        Assert.That(movedCount, Is.EqualTo(1));
+        Assert.That(newRun.IsActive, Is.True);
+        Assert.That((await runs.GetActiveRun(quiz.Id))!.Id, Is.EqualTo(newRun.Id));
+    }
+
+    [Test]
+    public async Task DeleteByIds_DeletesBatchInOneCallAndReturnsCount()
+    {
+        await using var db = await CreateDbAsync();
+        var quiz = await SeedQuizAsync(db);
+        var runs = new EfQuizRunRepository(db);
+        var run = await runs.EnsureActiveRun(quiz.Id, T0);
+        var ann = await SeedAttemptAsync(db, quiz.Id, run.Id, "Ann", T0);
+        var bob = await SeedAttemptAsync(db, quiz.Id, run.Id, "Bob", T0.AddMinutes(1));
+        await SeedAttemptAsync(db, quiz.Id, run.Id, "Cara", T0.AddMinutes(2));
+        var attempts = new EfQuizAttemptRepository(db);
+
+        var deleted = await attempts.DeleteByIds([ann.Id, bob.Id, bob.Id, Guid.NewGuid()]);
+
+        Assert.That(deleted, Is.EqualTo(2));
+        var remainingNames = await db.QuizAttempts.Select(a => a.FullName).ToArrayAsync();
+        Assert.That(remainingNames.Single(), Is.EqualTo("Cara"));
+        Assert.That(await attempts.DeleteByIds([]), Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task ListRunSummaries_CountsAttemptsAndSubmitted()
     {
         await using var db = await CreateDbAsync();

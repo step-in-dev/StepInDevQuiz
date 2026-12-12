@@ -29,6 +29,16 @@ public interface IQuizRunService
         Guid targetRunId,
         CancellationToken cancellationToken = default);
 
+    Task<int> MoveAttempts(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
+        CancellationToken cancellationToken = default);
+
+    Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+        IReadOnlyList<Guid> attemptIds,
+        string? name,
+        CancellationToken cancellationToken = default);
+
     Task<QuizRunSplitResult> SplitFromAttempt(
         Guid pivotAttemptId,
         string? name,

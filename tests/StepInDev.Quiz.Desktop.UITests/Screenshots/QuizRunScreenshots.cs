@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -103,6 +104,79 @@ public sealed class QuizRunScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-archived-and-gap"));
+    }
+
+    [AvaloniaTest]
+    public void Results_RunsSelectionBar()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 4);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 3);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview([activeRun, archivedRun], Day));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day, submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(10), submitted: true));
+        panel.Attempts.Add(Row("Козлова Мария", activeRun.Id, Day.AddMinutes(15)));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+        panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
+        panel.ToggleRowSelection(panel.Attempts[2], isShiftHeld: false);
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 520,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-selection-bar"));
+    }
+
+    [AvaloniaTest]
+    public void Results_RunsMovePopover()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 3);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 4);
+        var thirdRun = Summary(quizId, "5 «В»", Day.AddDays(-2), active: false, attempts: 2);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview([activeRun, archivedRun, thirdRun], Day));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day, submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var border = window.GetVisualDescendants().OfType<Border>()
+            .First(item => item.Classes.Contains("attempt-item"));
+        var popover = new AttemptMovePopover();
+        var flyout = new Flyout
+        {
+            Content = popover,
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+        };
+        popover.Configure(panel, [panel.Attempts[0]], flyout.Hide);
+        flyout.ShowAt(border);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-move-popover"));
     }
 
     private static QuizRunSummary Summary(

@@ -27,9 +27,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
         _timeProvider = timeProvider;
     }
 
-    public async Task<TakingSettingsResponse> GetTakingSettings(
-        string code,
-        CancellationToken cancellationToken = default)
+    public async Task<TakingSettingsResponse> GetTakingSettings(string code, CancellationToken cancellationToken = default)
     {
         var quiz = await LoadQuiz(code, cancellationToken);
         var settings = ResolveSettings(quiz);
@@ -40,10 +38,8 @@ public sealed class QuizAttemptService : IQuizAttemptService
     }
 
     public async Task<CreateAttemptResponse> CreateAttempt(
-        string code,
-        CreateAttemptRequest request,
-        string? clientIpAddress = null,
-        CancellationToken cancellationToken = default)
+        string code, CreateAttemptRequest request,
+        string? clientIpAddress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -70,9 +66,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
     }
 
     public async Task<IReadOnlyList<QuizAttemptSummary>> ListByQuizId(
-        Guid quizId,
-        Guid? runId = null,
-        CancellationToken cancellationToken = default)
+        Guid quizId, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         var attempts = await _attempts.ListByQuizId(quizId, runId, cancellationToken);
         return attempts
@@ -93,9 +87,7 @@ public sealed class QuizAttemptService : IQuizAttemptService
             .ToList();
     }
 
-    public async Task<QuizAttemptDetail> GetDetail(
-        Guid attemptId,
-        CancellationToken cancellationToken = default)
+    public async Task<QuizAttemptDetail> GetDetail(Guid attemptId, CancellationToken cancellationToken = default)
     {
         var attempt = await _attempts.GetById(attemptId, cancellationToken)
             ?? throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
@@ -122,10 +114,18 @@ public sealed class QuizAttemptService : IQuizAttemptService
     public async Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default) =>
         await _attempts.DeleteById(attemptId, cancellationToken);
 
-    public async Task RenameAttempt(
-        Guid attemptId,
-        string fullName,
-        CancellationToken cancellationToken = default)
+    public async Task<int> DeleteAttempts(
+        IReadOnlyList<Guid> attemptIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(attemptIds);
+        if (attemptIds.Count == 0 || attemptIds.Contains(Guid.Empty))
+        {
+            throw new QuizAttemptInvalidException(AttemptNotFoundMessage);
+        }
+        return await _attempts.DeleteByIds(attemptIds.Distinct().ToList(), cancellationToken);
+    }
+
+    public async Task RenameAttempt(Guid attemptId, string fullName, CancellationToken cancellationToken = default)
     {
         var normalized = NormalizeFullName(fullName)
             ?? throw new QuizAttemptInvalidException("Укажите ФИО.");

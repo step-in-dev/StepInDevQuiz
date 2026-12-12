@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:attempts="using:StepInDev.Quiz.Domain.Attempts"
+             x:Class="StepInDev.Quiz.Desktop.Views.AttemptMovePopover"
+             x:Name="Root">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
+    </UserControl.Styles>
+    <StackPanel Width="260"
+                Spacing="8"
+                Margin="4">
+        <StackPanel Spacing="2">
+            <TextBlock Text="Перенести в группу"
+                       FontWeight="SemiBold" />
+            <TextBlock x:Name="SubtitleText"
+                       FontSize="12"
+                       Opacity="0.7"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <ScrollViewer x:Name="TargetsScroller"
+                      MaxHeight="200"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="TargetsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:QuizRunMoveTargetViewModel">
+                        <Button Classes="move-target-item"
+                                Click="OnTargetClick">
+                            <Grid ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="6">
+                                <Ellipse Width="7"
+                                         Height="7"
+                                         Fill="{StaticResource AppSuccessBrush}"
+                                         IsVisible="{Binding IsActive}"
+                                         VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Label}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding CountText}"
+                                           Opacity="0.65"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <Border Height="1"
+                Background="{StaticResource AppBorderSubtleBrush}" />
+        <TextBlock Text="В новую группу"
+                   FontWeight="SemiBold"
+                   FontSize="12" />
+        <TextBox x:Name="NewGroupNameBox"
+                 PlaceholderText="Новая группа (необязательно)"
+                 MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
+                 KeyDown="OnNewGroupNameKeyDown" />
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right">
+            <Button Content="Отмена"
+                    Click="OnCancelClick" />
+            <Button Content="Создать"
+                    Classes="primary"
+                    Click="OnCreateClick" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

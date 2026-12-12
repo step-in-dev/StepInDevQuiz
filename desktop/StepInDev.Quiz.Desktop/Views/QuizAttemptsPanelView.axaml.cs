@@ -1,6 +1,8 @@
-using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -8,10 +10,32 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizAttemptsPanelView : UserControl
 {
+    private readonly AttemptDragDropHandler _dragDrop;
+    private bool _shiftHeldOnPress;
+
     public QuizAttemptsPanelView()
     {
         InitializeComponent();
+        _dragDrop = new AttemptDragDropHandler(this);
+        AttemptsList.AddHandler(
+            InputElement.PointerPressedEvent, OnAttemptsPointerPressed, handledEventsToo: true);
+        KeyDown += OnPanelKeyDown;
     }
+
+    internal AttemptDragDropHandler DragDropHandler => _dragDrop;
+
+    private void OnPanelKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape
+            && DataContext is QuizAttemptsPanelViewModel { Selection.HasSelection: true } panel)
+        {
+            panel.ClearSelectionCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnAttemptsPointerPressed(object? sender, PointerPressedEventArgs e) =>
+        _shiftHeldOnPress = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Performance",
@@ -19,7 +43,7 @@ public partial class QuizAttemptsPanelView : UserControl
         Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnAttemptRowTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is Control control && control.FindAncestorOfType<Button>() is not null)
+        if (e.Source is Control control && HasInteractiveAncestor(control))
         {
             return;
         }
@@ -35,47 +59,66 @@ public partial class QuizAttemptsPanelView : UserControl
         }
     }
 
+    private void OnRowCheckBoxClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: QuizAttemptRowViewModel row }
+            && DataContext is QuizAttemptsPanelViewModel panel)
+        {
+            panel.ToggleRowSelection(row, _shiftHeldOnPress);
+        }
+    }
+
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Performance",
         "S2325:Methods and properties that don't access instance data should be static",
         Justification = "Avalonia XAML event handlers must be instance methods.")]
-    private void OnAttemptContextMenuOpening(object? sender, CancelEventArgs e)
+    private void OnSelectAllCheckBoxClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is not ContextMenu menu
-            || menu.DataContext is not QuizAttemptRowViewModel row
+        if (DataContext is QuizAttemptsPanelViewModel panel)
+        {
+            panel.ToggleSelectAllCommand.Execute(null);
+        }
+    }
+
+    private void OnMoveRowMenuItemClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: QuizAttemptRowViewModel row }
             || DataContext is not QuizAttemptsPanelViewModel panel)
         {
             return;
         }
 
-        foreach (var item in menu.Items.OfType<MenuItem>())
+        var rows = panel.ResolveActionRows(row);
+        var popover = new AttemptMovePopover();
+        var flyout = new Flyout
         {
-            if (item.Tag as string == "move")
-            {
-                PopulateMoveSubmenu(item, row, panel);
-            }
-        }
+            Content = popover,
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+        };
+        popover.Configure(panel, rows, flyout.Hide);
+        var anchor = FindRowBorder(row) ?? (Control)AttemptsList;
+        // Defer until the context menu has closed so showing the flyout is
+        // not swallowed by menu teardown.
+        Dispatcher.UIThread.Post(() => flyout.ShowAt(anchor));
     }
 
-    private static void PopulateMoveSubmenu(
-        MenuItem moveMenu,
-        QuizAttemptRowViewModel row,
-        QuizAttemptsPanelViewModel panel)
+    private Border? FindRowBorder(QuizAttemptRowViewModel row) =>
+        AttemptsList.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(border =>
+                border.Classes.Contains("attempt-item")
+                && ReferenceEquals(border.DataContext, row));
+
+    private static bool HasInteractiveAncestor(Control control)
     {
-        moveMenu.Items.Clear();
-        var targets = panel.RunsController.Summaries
-            .Where(run => run.Id != row.RunId)
-            .ToList();
-        foreach (var run in targets)
+        for (var visual = (Visual)control; visual is not null; visual = visual.GetVisualParent())
         {
-            moveMenu.Items.Add(new MenuItem
+            if (visual is Button or CheckBox)
             {
-                Header = $"{QuizRunsController.FormatLabel(run)} ({run.AttemptCount})",
-                Command = panel.MoveAttemptCommand,
-                CommandParameter = new MoveAttemptToRunRequest(row.Id, run.Id)
-            });
+                return true;
+            }
         }
 
-        moveMenu.IsVisible = targets.Count > 0;
+        return false;
     }
 }

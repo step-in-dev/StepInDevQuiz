@@ -310,6 +310,163 @@ public sealed class QuizRunServiceTests
         Assert.That(stored.RunId, Is.EqualTo(started.Id));
     }
 
+    [Test]
+    public async Task MoveAttempts_MovesMultipleAtomicallyAndDeduplicates()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var bob = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Bob"));
+        var target = await runs.StartNewRun(quizId, "5 «Б»");
+
+        var moved = await runs.MoveAttempts([ann.AttemptId, bob.AttemptId, ann.AttemptId], target.Id);
+
+        Assert.That(moved, Is.EqualTo(2));
+        Assert.That(host.Attempts.Items.Select(attempt => attempt.RunId),
+            Is.All.EqualTo(target.Id));
+        var overview = await runs.ListByQuizId(quizId);
+        Assert.That(overview.Runs.Single(run => run.Id == target.Id).AttemptCount, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task MoveAttempts_AlreadyInTarget_ReturnsZero()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var target = await runs.StartNewRun(quizId, "5 «Б»");
+        await runs.MoveAttempt(ann.AttemptId, target.Id);
+
+        var moved = await runs.MoveAttempts([ann.AttemptId], target.Id);
+
+        Assert.That(moved, Is.EqualTo(0));
+        Assert.That(host.Attempts.Items.Single().RunId, Is.EqualTo(target.Id));
+    }
+
+    [Test]
+    public void MoveAttempts_EmptyOrEmptyGuid_Throws()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.MoveAttempts([], Guid.NewGuid()));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.MoveAttempts([Guid.Empty], Guid.NewGuid()));
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.MoveAttemptsToNewRun([], null));
+    }
+
+    [Test]
+    public void MoveAttempts_EmptyTargetRun_ThrowsRunNotFound()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+
+        var ex = Assert.ThrowsAsync<QuizAttemptInvalidException>(
+            async () => await runs.MoveAttempts([Guid.NewGuid()], Guid.Empty));
+
+        Assert.That(ex!.Message, Is.EqualTo("Группа не найдена."));
+    }
+
+    [Test]
+    public async Task MoveAttempts_MissingAttempt_RollsBackWholeBatch()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var sourceRunId = host.Attempts.Items.Single().RunId;
+        var target = await runs.StartNewRun(quizId, "5 «Б»");
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
+            await runs.MoveAttempts([ann.AttemptId, Guid.NewGuid()], target.Id));
+
+        Assert.That(host.Attempts.Items.Single().RunId, Is.EqualTo(sourceRunId));
+    }
+
+    [Test]
+    public async Task MoveAttempts_CrossQuizAttempt_ThrowsAndRollsBack()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var sourceRunId = host.Attempts.Items.Single().RunId;
+        var otherQuizId = await host.QuizService.Create();
+        await host.QuizService.Save(new QuizContent(
+            otherQuizId,
+            "Чужой",
+            "BBBB3C",
+            host.Time.UtcNow,
+            host.Time.UtcNow,
+            [new QuestionContent(Guid.NewGuid(), "?", QuestionType.OpenText, "x", [])]));
+        var foreignRun = await runs.StartNewRun(otherQuizId, "Чужое");
+        var foreign = await host.AttemptService.CreateAttempt(
+            (await host.QuizService.GetById(otherQuizId)).Code,
+            new CreateAttemptRequest("Mallory"));
+        var target = await runs.StartNewRun(quizId, "5 «Б»");
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
+            await runs.MoveAttempts([ann.AttemptId, foreign.AttemptId], target.Id));
+
+        Assert.That(host.Attempts.Items.Single(a => a.Id == ann.AttemptId).RunId,
+            Is.EqualTo(sourceRunId));
+        Assert.That(host.Attempts.Items.Single(a => a.Id == foreign.AttemptId).RunId,
+            Is.EqualTo(foreignRun.Id));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToNewRun_CreatesNonActiveRunWithEarliestOpenedAt()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, questionId) = await CreateReadyQuizAsync(host);
+        var first = await SubmitAsync(host, code, questionId, "Ann");
+        host.Time.UtcNow = host.Time.UtcNow.AddMinutes(5);
+        var second = await SubmitAsync(host, code, questionId, "Bob");
+        host.Time.UtcNow = host.Time.UtcNow.AddMinutes(5);
+        var third = await SubmitAsync(host, code, questionId, "Cara");
+        var sourceRunId = host.Attempts.Items[0].RunId;
+        var secondOpenedAt = host.Attempts.Items.Single(a => a.Id == second).OpenedAt;
+        var thirdActivity = host.Attempts.Items.Single(a => a.Id == third).SubmittedAt
+            ?? host.Attempts.Items.Single(a => a.Id == third).OpenedAt;
+
+        var result = await runs.MoveAttemptsToNewRun([third, second], "Поздние");
+
+        Assert.That(result.MovedCount, Is.EqualTo(2));
+        Assert.That(result.NewRun.IsActive, Is.False);
+        Assert.That(result.NewRun.Name, Is.EqualTo("Поздние"));
+        Assert.That(result.NewRun.CreatedAt, Is.EqualTo(secondOpenedAt));
+        Assert.That(result.NewRun.AttemptCount, Is.EqualTo(2));
+        Assert.That(result.NewRun.SubmittedCount, Is.EqualTo(2));
+        Assert.That(result.NewRun.LatestActivityAt, Is.EqualTo(thirdActivity));
+        Assert.That(host.Attempts.Items.Single(a => a.Id == first).RunId,
+            Is.EqualTo(sourceRunId));
+        Assert.That(host.Attempts.Items.Single(a => a.Id == second).RunId,
+            Is.EqualTo(result.NewRun.Id));
+        var overview = await runs.ListByQuizId(quizId);
+        Assert.That(overview.Runs.Single(run => run.IsActive).Id, Is.EqualTo(sourceRunId));
+    }
+
+    [Test]
+    public async Task MoveAttemptsToNewRun_MissingAttempt_CreatesNoRun()
+    {
+        var host = new QuizTestHarness();
+        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
+        var (quizId, code, _) = await CreateReadyQuizAsync(host);
+        var ann = await host.AttemptService.CreateAttempt(code, new CreateAttemptRequest("Ann"));
+        var sourceRunId = host.Attempts.Items.Single().RunId;
+
+        Assert.ThrowsAsync<QuizAttemptInvalidException>(async () =>
+            await runs.MoveAttemptsToNewRun([ann.AttemptId, Guid.NewGuid()], "Поздние"));
+
+        Assert.That(host.Attempts.Items.Single().RunId, Is.EqualTo(sourceRunId));
+        Assert.That((await runs.ListByQuizId(quizId)).Runs, Has.Count.EqualTo(1));
+    }
+
     private static async Task<(Guid QuizId, string Code, Guid QuestionId)> CreateReadyQuizAsync(QuizTestHarness host)
     {
         var questionId = Guid.NewGuid();

@@ -10,13 +10,17 @@
     <UserControl.Styles>
         <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
     </UserControl.Styles>
-    <Border Background="{StaticResource AppCardBrush}"
+    <Panel x:Name="DragOverlayHost">
+    <Border x:Name="DropHost"
+            Background="{StaticResource AppCardBrush}"
             BorderBrush="{StaticResource AppBorderBrush}"
             BorderThickness="1"
             CornerRadius="8"
-            Padding="12">
+            Padding="12"
+            DragDrop.AllowDrop="True">
         <DockPanel>
-            <views:QuizRunsStripView DockPanel.Dock="Top"
+            <views:QuizRunsStripView x:Name="RunsStrip"
+                                     DockPanel.Dock="Top"
                                      IsVisible="{Binding ShowToolbar}" />
             <Border DockPanel.Dock="Top"
                     Padding="0,0,0,4"
@@ -105,6 +109,8 @@
                 <views:QuizErrorAnalysisView DataContext="{Binding ErrorAnalysis}" />
             </Panel>
             <DockPanel IsVisible="{Binding ShowStudentsList}">
+                <views:QuizAttemptSelectionBar DockPanel.Dock="Top"
+                                               IsVisible="{Binding ShowSelectionBar}" />
                 <!-- Outer: horizontal scroll for header + rows together. Inner: vertical scroll for rows only (sticky header). -->
                 <ScrollViewer HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled">
@@ -124,13 +130,21 @@
                                     <ColumnDefinition Width="*"
                                                       MinWidth="618" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="ФИО"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Opacity="0.65"
-                                           Margin="0,0,4,0"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
+                                <Grid ColumnDefinitions="26,*">
+                                    <CheckBox Classes="attempt-select-header"
+                                              IsThreeState="True"
+                                              IsChecked="{Binding Selection.SelectAllState, Mode=OneWay}"
+                                              Click="OnSelectAllCheckBoxClick"
+                                              ToolTip.Tip="Выбрать все" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="ФИО"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Opacity="0.65"
+                                               Margin="0,0,4,0"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                </Grid>
                                 <GridSplitter Grid.Column="1"
                                               Classes="pane"
                                               Background="{StaticResource AppCardBrush}"
@@ -201,7 +215,9 @@
                         </Border>
                         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Attempts}">
+                            <ItemsControl x:Name="AttemptsList"
+                                          Classes.selecting="{Binding Selection.HasSelection}"
+                                          ItemsSource="{Binding Attempts}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:QuizAttemptRowViewModel">
                                         <StackPanel HorizontalAlignment="Stretch">
@@ -224,16 +240,18 @@
                                             </Button>
                                         <Border Classes="attempt-item"
                                                 Classes.alternate="{Binding IsAlternateRow}"
+                                                Classes.selected="{Binding IsSelected}"
                                                 BorderBrush="{StaticResource AppBorderBrush}"
                                                 BorderThickness="0,0,0,1"
                                                 Padding="8,4">
                                             <Border.ContextMenu>
-                                                <ContextMenu Opening="OnAttemptContextMenuOpening">
+                                                <ContextMenu>
                                                     <MenuItem Header="Переименовать…"
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameAttemptCommand}"
                                                               CommandParameter="{Binding}" />
-                                                    <MenuItem Tag="move"
-                                                              Header="Перенести в группу" />
+                                                    <MenuItem Header="Перенести в группу…"
+                                                              IsVisible="{Binding CanMoveToRun}"
+                                                              Click="OnMoveRowMenuItemClick" />
                                                     <MenuItem Tag="split"
                                                               Header="{Binding SplitMenuHeader}"
                                                               IsVisible="{Binding CanSplit}"
@@ -257,9 +275,14 @@
                                                         Classes.viewable="{Binding CanViewAnswers}"
                                                         Tapped="OnAttemptRowTapped"
                                                         Margin="0,0,4,0">
-                                                    <Grid ColumnDefinitions="Auto,*"
+                                                    <Grid ColumnDefinitions="26,Auto,*"
                                                           ColumnSpacing="6">
-                                                        <Button Classes="icon quiet"
+                                                        <CheckBox Classes="attempt-select-box"
+                                                                  IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                                  Click="OnRowCheckBoxClick"
+                                                                  ToolTip.Tip="Выбрать" />
+                                                        <Button Grid.Column="1"
+                                                                Classes="icon quiet"
                                                                 Width="24"
                                                                 Height="24"
                                                                 MinWidth="24"
@@ -274,7 +297,7 @@
                                                                       Width="16"
                                                                       Height="16" />
                                                         </Button>
-                                                        <TextBlock Grid.Column="1"
+                                                        <TextBlock Grid.Column="2"
                                                                    Text="{Binding FullName}"
                                                                    FontWeight="SemiBold"
                                                                    TextTrimming="CharacterEllipsis"
@@ -362,4 +385,31 @@
             </Panel>
         </DockPanel>
     </Border>
+        <Border x:Name="DragTooltip"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Background="#E6222222"
+                CornerRadius="6"
+                Padding="10,8"
+                BoxShadow="0 2 8 0 #40000000"
+                MinWidth="200"
+                MaxWidth="280">
+            <Border.RenderTransform>
+                <TranslateTransform />
+            </Border.RenderTransform>
+            <StackPanel Spacing="2">
+                <TextBlock x:Name="DragTooltipTitle"
+                           FontWeight="SemiBold"
+                           Foreground="White"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="DragTooltipSubtitle"
+                           Opacity="0.75"
+                           Foreground="White"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </Panel>
 </UserControl>

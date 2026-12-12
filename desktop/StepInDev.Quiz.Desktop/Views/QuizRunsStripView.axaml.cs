@@ -8,25 +8,40 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 public partial class QuizRunsStripView : UserControl
 {
+    private IReadOnlyList<Guid>? _pendingMoveAttemptIds;
+
     public QuizRunsStripView()
     {
         InitializeComponent();
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    /// <summary>
+    /// Opens the inline new-group flyout in move mode: submitting moves
+    /// <paramref name="attemptIds"/> into the created group instead of
+    /// starting an empty active group.
+    /// </summary>
+    internal void OpenNewRunFlyoutForMove(IReadOnlyList<Guid> attemptIds, string title)
+    {
+        ArgumentNullException.ThrowIfNull(attemptIds);
+        _pendingMoveAttemptIds = attemptIds;
+        NewRunFlyoutTitle.Text = title;
+        NewRunSubmitButton.Content = "Перенести";
+        (NewRunButton.Flyout as Flyout)?.ShowAt(NewRunButton);
+    }
+
     private void OnNewRunFlyoutOpened(object? sender, EventArgs e)
     {
         NewRunNameBox.Text = string.Empty;
         Dispatcher.UIThread.Post(() => NewRunNameBox.Focus());
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
+    private void OnNewRunFlyoutClosed(object? sender, EventArgs e)
+    {
+        _pendingMoveAttemptIds = null;
+        NewRunFlyoutTitle.Text = "Новая группа";
+        NewRunSubmitButton.Content = "Создать";
+    }
+
     private void OnNewRunNameKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
@@ -41,16 +56,8 @@ public partial class QuizRunsStripView : UserControl
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnCreateRunClick(object? sender, RoutedEventArgs e) => SubmitNewRun();
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Performance",
-        "S2325:Methods and properties that don't access instance data should be static",
-        Justification = "Avalonia XAML event handlers must be instance methods.")]
     private void OnCancelNewRunClick(object? sender, RoutedEventArgs e) => HideNewRunFlyout();
 
     private void HideNewRunFlyout() => (NewRunButton.Flyout as Flyout)?.Hide();
@@ -58,8 +65,19 @@ public partial class QuizRunsStripView : UserControl
     private void SubmitNewRun()
     {
         var text = NewRunNameBox.Text;
+        var pendingMoveIds = _pendingMoveAttemptIds;
+        _pendingMoveAttemptIds = null;
         HideNewRunFlyout();
-        if (DataContext is QuizAttemptsPanelViewModel panel)
+        if (DataContext is not QuizAttemptsPanelViewModel panel)
+        {
+            return;
+        }
+
+        if (pendingMoveIds is { Count: > 0 } ids)
+        {
+            _ = panel.MoveAttemptsToNewRunAsync(ids, text);
+        }
+        else
         {
             panel.StartNewRunCommand.Execute(text);
         }

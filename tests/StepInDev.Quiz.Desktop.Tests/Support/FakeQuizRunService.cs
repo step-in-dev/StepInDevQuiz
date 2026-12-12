@@ -18,6 +18,14 @@ internal sealed class FakeQuizRunService : IQuizRunService
 
     public List<(Guid PivotAttemptId, string? Name)> SplitCalls { get; } = [];
 
+    public List<(IReadOnlyList<Guid> AttemptIds, Guid TargetRunId)> MoveBatchCalls { get; } = [];
+
+    public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
+
+    public QuizRunSplitResult? MoveToNewRunResult { get; set; }
+
+    public FakeQuizAttemptService? AttemptService { get; set; }
+
     public QuizRunSummary? StartNewResult { get; set; }
 
     public QuizRunSplitResult? SplitResult { get; set; }
@@ -74,6 +82,40 @@ internal sealed class FakeQuizRunService : IQuizRunService
     {
         MoveCalls.Add((attemptId, targetRunId));
         return Task.CompletedTask;
+    }
+
+    public Task<int> MoveAttempts(
+        IReadOnlyList<Guid> attemptIds,
+        Guid targetRunId,
+        CancellationToken cancellationToken = default)
+    {
+        var copy = attemptIds.Distinct().ToList();
+        MoveBatchCalls.Add((copy.ToList(), targetRunId));
+        var moved = AttemptService?.MoveSummaries(copy, targetRunId) ?? copy.Count;
+        return Task.FromResult(moved);
+    }
+
+    public Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+        IReadOnlyList<Guid> attemptIds,
+        string? name,
+        CancellationToken cancellationToken = default)
+    {
+        var copy = attemptIds.Distinct().ToList();
+        MoveToNewRunCalls.Add((copy.ToList(), name));
+        if (MoveToNewRunResult is not null)
+        {
+            AttemptService?.MoveSummaries(copy, MoveToNewRunResult.NewRun.Id);
+            return Task.FromResult(MoveToNewRunResult);
+        }
+
+        var newRunId = Guid.NewGuid();
+        var moved = AttemptService?.MoveSummaries(copy, newRunId) ?? copy.Count;
+        var quizId = AttemptService?.FindQuizId(copy.FirstOrDefault()) ?? Guid.Empty;
+        var result = new QuizRunSplitResult(
+            new QuizRunSummary(newRunId, quizId, name ?? string.Empty,
+                DateTimeOffset.UtcNow, false, moved, 0, null),
+            moved);
+        return Task.FromResult(result);
     }
 
     public Task<QuizRunSplitResult> SplitFromAttempt(

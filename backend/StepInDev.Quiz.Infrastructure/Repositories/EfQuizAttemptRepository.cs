@@ -135,6 +135,30 @@ public sealed class EfQuizAttemptRepository : IQuizAttemptRepository
         return deleted > 0;
     }
 
+    public async Task<int> DeleteByIds(
+        IReadOnlyList<Guid> ids,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var distinctIds = ids.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinctIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var deleted = await _db.QuizAttempts
+            .Where(attempt => distinctIds.Contains(attempt.Id))
+            .ExecuteDeleteAsync(cancellationToken);
+        foreach (var entry in _db.ChangeTracker.Entries<QuizAttempt>()
+                     .Where(item => distinctIds.Contains(item.Entity.Id))
+                     .ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        return deleted;
+    }
+
     public async Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
     {
         await using var transaction =

@@ -146,6 +146,69 @@ internal sealed class FakeQuizAttemptService : IQuizAttemptService
         return Task.FromException(new QuizAttemptInvalidException("Попытка не найдена."));
     }
 
+    public List<IReadOnlyList<Guid>> DeleteBatchCalls { get; } = [];
+
+    public Task<int> DeleteAttempts(
+        IReadOnlyList<Guid> attemptIds,
+        CancellationToken cancellationToken = default)
+    {
+        var copy = attemptIds.Distinct().ToList();
+        DeleteBatchCalls.Add(copy.ToList());
+        var deleted = 0;
+        foreach (var id in copy)
+        {
+            if (RemoveAttempt(id))
+            {
+                deleted++;
+            }
+        }
+
+        return Task.FromResult(deleted);
+    }
+
+    public bool RemoveAttempt(Guid attemptId)
+    {
+        var removed = false;
+        foreach (var items in _byQuizId.Values)
+        {
+            removed |= items.RemoveAll(summary => summary.Id == attemptId) > 0;
+        }
+
+        _detailsById.Remove(attemptId);
+        return removed;
+    }
+
+    public int MoveSummaries(IReadOnlyList<Guid> attemptIds, Guid targetRunId)
+    {
+        var moved = 0;
+        foreach (var items in _byQuizId.Values)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (attemptIds.Contains(items[i].Id) && items[i].RunId != targetRunId)
+                {
+                    items[i] = items[i] with { RunId = targetRunId };
+                    moved++;
+                }
+            }
+        }
+
+        return moved;
+    }
+
+    public Guid? FindQuizId(Guid attemptId)
+    {
+        foreach (var (quizId, items) in _byQuizId)
+        {
+            if (items.Any(summary => summary.Id == attemptId))
+            {
+                return quizId;
+            }
+        }
+
+        return null;
+    }
+
     public Task DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default)
     {
         if (_byQuizId.TryGetValue(quizId, out var items))

@@ -24,6 +24,7 @@ internal sealed class AttemptsPanelTestHost : IAsyncDisposable
         Attempts = attempts ?? new FakeQuizAttemptService();
         Analytics = analytics;
         Runs = runs ?? new FakeQuizRunService();
+        Runs.AttemptService = Attempts;
         Images = images ?? new FakeQuizImageService();
         Notifier = new RecordingUserNotifier();
 

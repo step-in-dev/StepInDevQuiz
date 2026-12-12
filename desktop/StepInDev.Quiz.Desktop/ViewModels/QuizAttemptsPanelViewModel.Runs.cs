@@ -32,6 +32,7 @@ public sealed partial class QuizAttemptsPanelViewModel
 
     internal void WireRunsController()
     {
+        WireSelectionController();
         RunsController.AttachCommands(SelectRunByIdCommand);
         RunsController.PropertyChanged += (_, args) =>
         {
@@ -51,6 +52,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             if (args.PropertyName is nameof(QuizRunsController.SelectedRunId)
                 or nameof(QuizRunsController.IsAllRunsSelected))
             {
+                Selection.Clear(Attempts);
                 NotifyTabHeaderChanged();
                 UpdateSplitGapHint();
                 if (Attempts.Count == 0)
@@ -367,6 +369,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             row.SplitMenuHeader = row.CanSplit
                 ? FormatSplitMenuHeader(row)
                 : "Отделить в новую группу…";
+            row.CanMoveToRun = row.RunId != Guid.Empty;
             if (!allRuns)
             {
                 ClearRowGroup(row);
@@ -388,6 +391,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             previousRunId = row.RunId;
         }
 
+        Selection.Reconcile(Attempts, RunsController.Summaries);
         UpdateSplitGapHint();
     }
 
@@ -417,6 +421,7 @@ public sealed partial class QuizAttemptsPanelViewModel
     internal void ResetSplitGapHint()
     {
         _dismissedGapKeys.Clear();
+        Selection.Clear(Attempts);
         ClearSplitGapHint();
     }
 

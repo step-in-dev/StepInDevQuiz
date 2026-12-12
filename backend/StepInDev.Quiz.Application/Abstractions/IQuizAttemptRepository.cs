@@ -28,6 +28,8 @@ public interface IQuizAttemptRepository
 
     Task<bool> DeleteById(Guid id, CancellationToken cancellationToken = default);
 
+    Task<int> DeleteByIds(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default);
+
     Task<int> DeleteByQuizId(Guid quizId, CancellationToken cancellationToken = default);
 
     Task SaveChanges(CancellationToken cancellationToken = default);

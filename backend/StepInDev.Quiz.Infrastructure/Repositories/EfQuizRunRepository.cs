@@ -6,7 +6,7 @@ using StepInDev.Quiz.Infrastructure.Persistence;
 
 namespace StepInDev.Quiz.Infrastructure.Repositories;
 
-public sealed class EfQuizRunRepository : IQuizRunRepository
+public sealed partial class EfQuizRunRepository : IQuizRunRepository
 {
     private const string RunNotFoundMessage = "Группа не найдена.";
 
@@ -198,121 +198,6 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
             .ToList();
     }
 
-    public async Task MoveAttemptToRun(
-        Guid attemptId,
-        Guid targetRunId,
-        CancellationToken cancellationToken = default)
-    {
-        var attempt = await _db.QuizAttempts
-            .AsNoTracking()
-            .Where(item => item.Id == attemptId)
-            .Select(item => new AttemptRefRow(item.Id, item.QuizId, item.RunId))
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
-        var target = await _db.QuizRuns
-            .AsNoTracking()
-            .Where(run => run.Id == targetRunId)
-            .Select(run => new RunRefRow(run.Id, run.QuizId))
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new QuizAttemptInvalidException(RunNotFoundMessage);
-        if (attempt.QuizId != target.QuizId)
-        {
-            throw new QuizAttemptInvalidException(
-                "Попытку можно перенести только в группу этого же теста.");
-        }
-
-        if (attempt.RunId == targetRunId)
-        {
-            return;
-        }
-
-        await _db.QuizAttempts
-            .Where(item => item.Id == attemptId)
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.RunId, targetRunId),
-                cancellationToken);
-        DetachTrackedAttempt(attemptId);
-    }
-
-    public async Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
-        SplitAttemptsToNewRun(
-            Guid pivotAttemptId,
-            string? name,
-            CancellationToken cancellationToken = default)
-    {
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
-        var pivot = await _db.QuizAttempts
-            .AsNoTracking()
-            .Where(item => item.Id == pivotAttemptId)
-            .Select(item => new PivotRow(item.Id, item.QuizId, item.RunId, item.OpenedAt))
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
-        if (pivot.RunId == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException("У попытки нет группы.");
-        }
-
-        var sourceRun = await _db.QuizRuns
-            .AsNoTracking()
-            .Where(run => run.Id == pivot.RunId)
-            .Select(run => new RunMetaRow(run.Id, run.QuizId, run.IsActive))
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new QuizAttemptInvalidException(RunNotFoundMessage);
-        if (sourceRun.QuizId != pivot.QuizId)
-        {
-            throw new QuizAttemptInvalidException(RunNotFoundMessage);
-        }
-
-        // SQLite cannot translate DateTimeOffset comparisons: fetch the run's
-        // attempts by translatable keys and filter by OpenedAt in memory.
-        var candidates = (await _db.QuizAttempts
-            .AsNoTracking()
-            .Where(item => item.QuizId == pivot.QuizId && item.RunId == pivot.RunId)
-            .Select(item => new SplitCandidateRow(item.Id, item.Status, item.OpenedAt, item.SubmittedAt))
-            .ToListAsync(cancellationToken))
-            .Where(item => item.OpenedAt >= pivot.OpenedAt)
-            .ToList();
-        if (candidates.Count == 0)
-        {
-            throw new QuizAttemptInvalidException("Попытка не найдена.");
-        }
-
-        if (sourceRun.IsActive)
-        {
-            await _db.QuizRuns
-                .Where(run => run.Id == sourceRun.Id)
-                .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(run => run.IsActive, false),
-                    cancellationToken);
-        }
-
-        DetachTrackedRun(sourceRun.Id);
-        var newRun = QuizRun.Create(
-            pivot.QuizId,
-            name,
-            pivot.OpenedAt,
-            isActive: sourceRun.IsActive);
-        _db.QuizRuns.Add(newRun);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        var ids = candidates.Select(item => item.Id).ToList();
-        var moved = await _db.QuizAttempts
-            .Where(item => ids.Contains(item.Id))
-            .ExecuteUpdateAsync(
-                setters => setters.SetProperty(item => item.RunId, newRun.Id),
-                cancellationToken);
-        foreach (var id in ids)
-        {
-            DetachTrackedAttempt(id);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-        var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
-        var latest = candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
-        return (newRun, moved, submitted, latest);
-    }
-
     public Task SaveChanges(CancellationToken cancellationToken = default) =>
         _db.SaveChangesAsync(cancellationToken);
 
@@ -370,16 +255,7 @@ public sealed class EfQuizRunRepository : IQuizRunRepository
 
     private sealed record RunMetaRow(Guid Id, Guid QuizId, bool IsActive);
 
-    private sealed record RunRefRow(Guid Id, Guid QuizId);
-
     private sealed record RunCreatedRow(Guid Id, DateTimeOffset CreatedAt);
-
-    private sealed record AttemptRefRow(Guid Id, Guid QuizId, Guid RunId);
-
-    private sealed record PivotRow(Guid Id, Guid QuizId, Guid RunId, DateTimeOffset OpenedAt);
-
-    private sealed record SplitCandidateRow(
-        Guid Id, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);
 
     private sealed record AttemptRunRow(
         Guid RunId, QuizAttemptStatus Status, DateTimeOffset OpenedAt, DateTimeOffset? SubmittedAt);

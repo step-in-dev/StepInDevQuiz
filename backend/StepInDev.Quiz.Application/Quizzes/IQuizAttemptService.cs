@@ -21,6 +21,8 @@ public interface IQuizAttemptService
 
     Task DeleteAttempt(Guid attemptId, CancellationToken cancellationToken = default);
 
+    Task<int> DeleteAttempts(IReadOnlyList<Guid> attemptIds, CancellationToken cancellationToken = default);
+
     Task RenameAttempt(
         Guid attemptId,
         string fullName,
