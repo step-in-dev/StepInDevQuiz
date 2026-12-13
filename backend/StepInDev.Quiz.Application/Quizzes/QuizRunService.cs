@@ -112,7 +112,7 @@ public sealed class QuizRunService : IQuizRunService
         return await _runs.MoveAttemptsToRun(distinctIds, targetRunId, cancellationToken);
     }
 
-    public async Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+    public async Task<QuizRunMoveResult> MoveAttemptsToNewRun(
         IReadOnlyList<Guid> attemptIds,
         string? name,
         CancellationToken cancellationToken = default)
@@ -121,7 +121,7 @@ public sealed class QuizRunService : IQuizRunService
         var (newRun, movedCount, submittedCount, latestActivityAt) =
             await _runs.MoveAttemptsToNewRun(distinctIds, name, cancellationToken);
         var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
-        return new QuizRunSplitResult(summary, movedCount);
+        return new QuizRunMoveResult(summary, movedCount);
     }
 
     private async Task<QuizRun> LoadRunAsync(Guid runId, CancellationToken cancellationToken)

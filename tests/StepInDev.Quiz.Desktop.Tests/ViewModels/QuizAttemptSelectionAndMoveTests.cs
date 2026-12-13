@@ -186,7 +186,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
         await using var fx = await CreatePanelAsync();
         var newRunId = Guid.NewGuid();
         var newRun = Run(fx.Quiz.Id, "Поздние", active: false, attempts: 2, id: newRunId);
-        fx.Host.Runs.MoveToNewRunResult = new QuizRunSplitResult(newRun, 2);
+        fx.Host.Runs.MoveToNewRunResult = new QuizRunMoveResult(newRun, 2);
         fx.Host.Runs.Seed(fx.Quiz.Id, new QuizRunsOverview(
             [fx.FirstRun, fx.ActiveRun, newRun], T0));
         var rows = fx.Host.Panel.Attempts.ToList();
@@ -265,7 +265,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var replacement = Row(row.Id, row.FullName, fx.ActiveRun.Id, submitted: true);
         fx.Host.Panel.Attempts[0] = replacement;
 
-        fx.Host.Panel.ApplyRowRunActions();
+        fx.Host.Panel.ApplyRowRunState();
 
         Assert.That(replacement.IsSelected, Is.True);
         Assert.That(fx.Host.Panel.Selection.SelectedCount, Is.EqualTo(1));

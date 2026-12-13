@@ -18,7 +18,7 @@ public sealed class FakeQuizRunService : IQuizRunService
 
     public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
 
-    public QuizRunSplitResult? MoveToNewRunResult { get; set; }
+    public QuizRunMoveResult? MoveToNewRunResult { get; set; }
 
     public FakeQuizAttemptService? AttemptService { get; set; }
 
@@ -80,7 +80,7 @@ public sealed class FakeQuizRunService : IQuizRunService
         return Task.FromResult(moved);
     }
 
-    public Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+    public Task<QuizRunMoveResult> MoveAttemptsToNewRun(
         IReadOnlyList<Guid> attemptIds,
         string? name,
         CancellationToken cancellationToken = default)
@@ -96,7 +96,7 @@ public sealed class FakeQuizRunService : IQuizRunService
         var newRunId = Guid.NewGuid();
         var moved = AttemptService?.MoveSummaries(copy, newRunId) ?? copy.Count;
         var quizId = AttemptService?.FindQuizId(copy.FirstOrDefault()) ?? Guid.Empty;
-        var result = new QuizRunSplitResult(
+        var result = new QuizRunMoveResult(
             new QuizRunSummary(newRunId, quizId, name ?? string.Empty,
                 DateTimeOffset.UtcNow, false, moved, 0, null),
             moved);

@@ -166,7 +166,6 @@ public sealed class ResultsPanelChromeTests
         var menu = attemptBorder.ContextMenu
             ?? throw new AssertionException("Attempt row should have a ContextMenu");
 
-        // Headers resolve when the menu opens and inherits DataContext.
         menu.Open(attemptBorder);
         Dispatcher.UIThread.RunJobs();
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();

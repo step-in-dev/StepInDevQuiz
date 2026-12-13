@@ -215,7 +215,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             .ToList();
     }
 
-    internal void ApplyRowRunActions()
+    internal void ApplyRowRunState()
     {
         var allRuns = RunsController.IsAllRunsSelected;
         Guid? previousRunId = null;

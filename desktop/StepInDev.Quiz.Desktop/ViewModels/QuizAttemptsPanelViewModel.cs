@@ -472,7 +472,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
                 EmptyMessage = EmptyMessageForCurrentSelection();
             }
 
-            ApplyRowRunActions();
+            ApplyRowRunState();
             // 0→0 reuse still has to unstick «Разбор ошибок» after Reset(pendingLoad: true).
             UpdateAnalyticsRevisionUnlocked();
         }

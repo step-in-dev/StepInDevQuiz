@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
@@ -55,7 +55,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
 
         var window = new Window
         {
@@ -95,7 +95,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
 
         var window = new Window
         {
@@ -127,7 +127,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
         panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
         panel.ToggleRowSelection(panel.Attempts[2], isShiftHeld: false);
 
@@ -161,7 +161,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
         panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
         panel.ToggleRowSelection(panel.Attempts[2], isShiftHeld: false);
 
@@ -197,7 +197,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
         panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
 
         var view = new QuizAttemptsPanelView { DataContext = panel };
@@ -239,7 +239,7 @@ public sealed class QuizRunScreenshots
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
 
         var window = new Window
         {

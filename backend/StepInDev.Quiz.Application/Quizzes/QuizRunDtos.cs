@@ -14,6 +14,6 @@ public sealed record QuizRunsOverview(
     IReadOnlyList<QuizRunSummary> Runs,
     DateTimeOffset? QuizLastAttemptAt);
 
-public sealed record QuizRunSplitResult(
+public sealed record QuizRunMoveResult(
     QuizRunSummary NewRun,
     int MovedCount);

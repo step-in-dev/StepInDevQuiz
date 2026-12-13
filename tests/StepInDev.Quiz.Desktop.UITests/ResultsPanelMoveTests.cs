@@ -15,8 +15,8 @@ namespace StepInDev.Quiz.Desktop.UITests;
 
 /// <summary>
 /// Headless coverage for moving results between groups: the selection
-/// bar's «В группу ▾» popover (first-open regression), the multi-select
-/// contextual bar, and drag-and-drop target resolution.
+/// bar's «В группу ▾» popover, the multi-select contextual bar, and
+/// drag-and-drop target resolution.
 /// </summary>
 [TestFixture]
 public sealed class ResultsPanelMoveTests
@@ -341,7 +341,7 @@ public sealed class ResultsPanelMoveTests
         // Divider in «Все» and the «+ Новая группа» drop target.
         handler.BeginActiveDrag([ivanov]);
         panel.RunsController.Select(null);
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
         Dispatcher.UIThread.RunJobs();
         var divider = window.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Classes.Contains("run-group-divider")
@@ -387,7 +387,7 @@ public sealed class ResultsPanelMoveTests
         panel.Attempts.Add(Row("Иванов Иван", runs[0].Id, T0));
         panel.HasAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
 
         var (_, window) = ShowPanel(panel);
         Assert.That(panel.RunsController.OverflowItems.Select(item => item.RunId),
@@ -440,7 +440,7 @@ public sealed class ResultsPanelMoveTests
         panel.HasAttempts = true;
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
+        panel.ApplyRowRunState();
         return panel;
     }
 

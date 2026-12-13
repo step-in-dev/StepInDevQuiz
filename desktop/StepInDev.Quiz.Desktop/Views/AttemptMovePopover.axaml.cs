@@ -8,8 +8,8 @@ namespace StepInDev.Quiz.Desktop.Views;
 
 /// <summary>
 /// Flat move popover shown from the selection bar's «В группу ▾» button.
-/// A plain <see cref="Flyout"/> opened from a leaf menu click — no cascading
-/// submenu, so it works on first open. Host wires <see cref="Configure"/>.
+/// A plain <see cref="Flyout"/> opened directly from that button.
+/// Host wires <see cref="Configure"/>.
 /// </summary>
 public partial class AttemptMovePopover : UserControl
 {

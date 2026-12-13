@@ -29,7 +29,7 @@ public interface IQuizRunService
         Guid targetRunId,
         CancellationToken cancellationToken = default);
 
-    Task<QuizRunSplitResult> MoveAttemptsToNewRun(
+    Task<QuizRunMoveResult> MoveAttemptsToNewRun(
         IReadOnlyList<Guid> attemptIds,
         string? name,
         CancellationToken cancellationToken = default);
