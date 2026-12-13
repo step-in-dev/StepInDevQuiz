@@ -47,6 +47,24 @@
     <PublishReadyToRunExclude Include="System.ClientModel.dll" />
   </ItemGroup>
 
+  <!-- The SDK's PrepareForReadyToRunCompilation ignores PublishReadyToRunExclude when PublishReadyToRunComposite=true.
+       Mark excluded items ReferenceOnly=true before compilation so Crossgen2 omits them from the composite R2R image
+       while keeping their trimmed IL in the single-file bundle. -->
+  <Target Name="_ExcludeColdAssembliesFromCompositeR2R"
+          AfterTargets="ILLink;_ComputeAssembliesToPostprocessOnPublish"
+          BeforeTargets="_PrepareForReadyToRunCompilation"
+          Condition="'$(PublishReadyToRun)' == 'true' and '$(PublishReadyToRunComposite)' == 'true' and '@(PublishReadyToRunExclude)' != ''">
+    <PropertyGroup>
+      <_R2RExcludePattern>;@(PublishReadyToRunExclude);</_R2RExcludePattern>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ColdR2RMatch Include="@(ResolvedFileToPublish)"
+                     Condition="$(_R2RExcludePattern.Contains(';%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension);'))" />
+      <ResolvedFileToPublish Remove="@(_ColdR2RMatch)" />
+      <ResolvedFileToPublish Include="@(_ColdR2RMatch)" ReferenceOnly="true" />
+    </ItemGroup>
+  </Target>
+
   <!-- Package props set HasAvaloniaDiagnosticsSupport only when DiagnosticsSupport is restored (Debug). -->
   <PropertyGroup Condition="'$(HasAvaloniaDiagnosticsSupport)' == 'true'">
     <DefineConstants>$(DefineConstants);AVALONIA_DEVTOOLS</DefineConstants>
