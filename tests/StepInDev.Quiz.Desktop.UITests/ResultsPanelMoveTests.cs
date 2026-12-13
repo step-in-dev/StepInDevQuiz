@@ -222,8 +222,10 @@ public sealed class ResultsPanelMoveTests
         Click(window, bulkMove, Center(bulkMove));
         await WaitForAsync(() => Popover(window) is not null);
         var newGroupBox = Popover(window)!.GetVisualDescendants().OfType<TextBox>().Single();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(newGroupBox),
+            "Selection-bar move popover should focus its new-group input automatically on open");
         newGroupBox.Text = "Поздние";
-        newGroupBox.Focus();
         Dispatcher.UIThread.RunJobs();
         window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await WaitForAsync(() => runStub.MoveToNewRunCalls.Count == 1);
@@ -277,6 +279,17 @@ public sealed class ResultsPanelMoveTests
             .TranslatePoint(new Point(0, 0), window)!.Value.Y;
         Assert.That(Math.Abs(restoredY - beforeY), Is.LessThanOrEqualTo(0.01),
             $"Clearing selection must restore the attempts list position (before={beforeY}, restored={restoredY}).");
+
+        Click(window, checkBoxes[0], Center(checkBoxes[0]));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(1));
+
+        var clearButton = selectionBar.FindControl<Button>("ClearSelectionButton")!;
+        Click(window, clearButton, Center(clearButton));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(0), "«×» should clear selection");
+        Assert.That(panel.ShowSelectionBar, Is.False);
     }
 
     [AvaloniaTest]

@@ -190,6 +190,9 @@
     <Style Selector="Border.selection-bar Button.selection-action.selection-clear:pointerover">
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.selection-clear:focus-visible">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="CheckBox.attempt-select-box">
         <Setter Property="Opacity" Value="0" />
         <Setter Property="MinWidth" Value="0" />
