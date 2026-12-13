@@ -269,7 +269,6 @@ public sealed class QuizAttemptSelectionAndMoveTests
 
         Assert.That(replacement.IsSelected, Is.True);
         Assert.That(fx.Host.Panel.Selection.SelectedCount, Is.EqualTo(1));
-        Assert.That(replacement.CanMoveToRun, Is.True);
     }
 
     private static QuizRunSummary Run(

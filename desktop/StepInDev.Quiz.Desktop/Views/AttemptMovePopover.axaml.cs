@@ -7,7 +7,7 @@ using StepInDev.Quiz.Desktop.ViewModels;
 namespace StepInDev.Quiz.Desktop.Views;
 
 /// <summary>
-/// Flat move popover shown from a row's «Перенести в группу…» menu item.
+/// Flat move popover shown from the selection bar's «В группу ▾» button.
 /// A plain <see cref="Flyout"/> opened from a leaf menu click — no cascading
 /// submenu, so it works on first open. Host wires <see cref="Configure"/>.
 /// </summary>

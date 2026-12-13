@@ -124,22 +124,6 @@ public sealed class QuizRunService : IQuizRunService
         return new QuizRunSplitResult(summary, movedCount);
     }
 
-    public async Task<QuizRunSplitResult> SplitFromAttempt(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default)
-    {
-        if (pivotAttemptId == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException(AttemptIdList.AttemptNotFoundMessage);
-        }
-
-        var (newRun, movedCount, submittedCount, latestActivityAt) =
-            await _runs.SplitAttemptsToNewRun(pivotAttemptId, name, cancellationToken);
-        var summary = ToSummary(newRun, movedCount, submittedCount, latestActivityAt);
-        return new QuizRunSplitResult(summary, movedCount);
-    }
-
     private async Task<QuizRun> LoadRunAsync(Guid runId, CancellationToken cancellationToken)
     {
         if (runId == Guid.Empty)

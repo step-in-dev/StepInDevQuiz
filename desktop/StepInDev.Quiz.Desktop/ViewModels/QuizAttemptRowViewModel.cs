@@ -64,13 +64,7 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
     public partial bool IsAlternateRow { get; set; }
 
     [ObservableProperty]
-    public partial bool CanSplit { get; set; }
-
-    [ObservableProperty]
     public partial bool IsSelected { get; set; }
-
-    [ObservableProperty]
-    public partial bool CanMoveToRun { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TimeTooltipText))]
@@ -84,9 +78,6 @@ public partial class QuizAttemptRowViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool IsRunGroupActive { get; set; }
-
-    [ObservableProperty]
-    public partial string SplitMenuHeader { get; set; } = "Отделить в новую группу…";
 
     public bool Matches(QuizAttemptSummary summary)
     {

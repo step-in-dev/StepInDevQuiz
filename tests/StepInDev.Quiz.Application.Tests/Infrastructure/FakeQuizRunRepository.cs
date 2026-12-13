@@ -203,46 +203,5 @@ internal sealed class FakeQuizRunRepository : IQuizRunRepository
         return attemptIds.Distinct().ToList();
     }
 
-    public Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
-        SplitAttemptsToNewRun(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default)
-    {
-        var pivot = _attempts?.Items.FirstOrDefault(item => item.Id == pivotAttemptId)
-            ?? throw new QuizAttemptInvalidException("Попытка не найдена.");
-        if (pivot.RunId == Guid.Empty)
-        {
-            throw new QuizAttemptInvalidException("У попытки нет группы.");
-        }
-
-        if (!_runs.TryGetValue(pivot.RunId, out var source))
-        {
-            throw new QuizAttemptInvalidException("Группа не найдена.");
-        }
-
-        var candidates = _attempts.Items
-            .Where(item => item.QuizId == pivot.QuizId
-                && item.RunId == pivot.RunId
-                && item.OpenedAt >= pivot.OpenedAt)
-            .ToList();
-        var wasActive = source.IsActive;
-        if (wasActive)
-        {
-            source.SetActive(false);
-        }
-
-        var created = QuizRun.Create(pivot.QuizId, name, pivot.OpenedAt, isActive: wasActive);
-        _runs[created.Id] = created;
-        foreach (var candidate in candidates)
-        {
-            candidate.AssignRun(created.Id);
-        }
-
-        var submitted = candidates.Count(item => item.Status == QuizAttemptStatus.Submitted);
-        DateTimeOffset? latest = candidates.Count == 0 ? null : candidates.Max(item => item.SubmittedAt ?? item.OpenedAt);
-        return Task.FromResult<(QuizRun, int, int, DateTimeOffset?)>((created, candidates.Count, submitted, latest));
-    }
-
     public Task SaveChanges(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

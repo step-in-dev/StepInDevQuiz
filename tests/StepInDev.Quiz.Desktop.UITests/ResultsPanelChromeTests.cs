@@ -18,7 +18,7 @@ namespace StepInDev.Quiz.Desktop.UITests;
 public sealed class ResultsPanelChromeTests
 {
     private static readonly string[] AttemptRowMenuHeaders =
-        ["Переименовать…", "Перенести в группу…", "Отделить в новую группу…", "Удалить…"];
+        ["Переименовать…", "Удалить…"];
 
     [AvaloniaTest]
     public void AnalyticsRow_Tap_InvokesDiscussCommand()
@@ -166,7 +166,7 @@ public sealed class ResultsPanelChromeTests
         var menu = attemptBorder.ContextMenu
             ?? throw new AssertionException("Attempt row should have a ContextMenu");
 
-        // Bound headers (split label) resolve when the menu opens and inherits DataContext.
+        // Headers resolve when the menu opens and inherits DataContext.
         menu.Open(attemptBorder);
         Dispatcher.UIThread.RunJobs();
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header?.ToString()).ToList();
@@ -279,42 +279,6 @@ public sealed class ResultsPanelChromeTests
     }
 
     [AvaloniaTest]
-    public void SplitGapBanner_DismissButton_HidesBanner()
-    {
-        using var host = new EditorTestHost();
-        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
-        var quizId = Guid.NewGuid();
-        var t0 = new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
-        var activeRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «Б»", t0, true, 3, 0, t0);
-        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview([activeRun], t0));
-        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, t0));
-        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, t0.AddMinutes(30)));
-        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, t0.AddMinutes(35)));
-        panel.HasAttempts = true;
-        panel.HasSubmittedAttempts = true;
-        panel.ShowResultsChrome = true;
-        panel.ApplyRowRunActions();
-        Assert.That(panel.ShowSplitGapHint, Is.True);
-
-        var view = new QuizAttemptsPanelView { DataContext = panel };
-        var window = new Window { Width = 1100, Height = 560, Content = view };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
-        var banner = strip.FindControl<Border>("SplitGapBanner")
-            ?? throw new AssertionException("SplitGapBanner should exist");
-        Assert.That(banner.IsVisible, Is.True);
-
-        var dismiss = banner.GetVisualDescendants().OfType<Button>()
-            .First(button => ToolTip.GetTip(button)?.ToString() == "Не показывать");
-        Click(window, dismiss, Center(dismiss));
-
-        Assert.That(panel.ShowSplitGapHint, Is.False);
-        Assert.That(banner.IsVisible, Is.False);
-    }
-
-    [AvaloniaTest]
     public void Strip_NarrowWindow_NewGroupButtonReachableViaScroll()
     {
         using var host = new EditorTestHost();
@@ -364,17 +328,6 @@ public sealed class ResultsPanelChromeTests
                 && button.DataContext is QuizRunChipViewModel chip
                 && chip.RunId == runId)
         ?? throw new AssertionException($"Group chip for run {runId} should be present");
-
-    private static QuizAttemptRowViewModel Row(string fullName, Guid runId, DateTimeOffset openedAt) =>
-        new(new QuizAttemptSummary(
-            Guid.NewGuid(),
-            fullName,
-            Domain.Attempts.QuizAttemptStatus.Submitted,
-            openedAt,
-            openedAt.AddMinutes(4),
-            Correct: 3,
-            Total: 5,
-            RunId: runId));
 
     private static QuizAnalyticsReport Report(Guid questionId, string prompt) =>
         new(

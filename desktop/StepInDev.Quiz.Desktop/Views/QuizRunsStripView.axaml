@@ -197,34 +197,5 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <Border x:Name="SplitGapBanner"
-                Classes="run-banner warning"
-                IsVisible="{Binding ShowSplitGapHint}">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding SplitGapHintText}"
-                           TextWrapping="Wrap"
-                           VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center">
-                    <Button Classes="run-banner-action"
-                            Content="Отделить в новую группу"
-                            Command="{Binding SplitFromGapHintCommand}" />
-                    <Button Classes="icon quiet"
-                            Width="28"
-                            Height="28"
-                            MinWidth="28"
-                            Padding="2"
-                            ToolTip.Tip="Не показывать"
-                            Command="{Binding DismissSplitGapHintCommand}">
-                        <PathIcon Data="{StaticResource DismissIcon}"
-                                  Width="12"
-                                  Height="12" />
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
     </StackPanel>
 </UserControl>

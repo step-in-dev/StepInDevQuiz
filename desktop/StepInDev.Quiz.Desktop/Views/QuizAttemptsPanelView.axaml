@@ -256,13 +256,6 @@
                                                     <MenuItem Header="Переименовать…"
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameAttemptCommand}"
                                                               CommandParameter="{Binding}" />
-                                                    <MenuItem Header="Перенести в группу…"
-                                                              IsVisible="{Binding CanMoveToRun}"
-                                                              Click="OnMoveRowMenuItemClick" />
-                                                    <MenuItem Header="{Binding SplitMenuHeader}"
-                                                              IsVisible="{Binding CanSplit}"
-                                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SplitAttemptCommand}"
-                                                              CommandParameter="{Binding}" />
                                                     <MenuItem Header="Удалить…"
                                                               Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteAttemptCommand}"
                                                               CommandParameter="{Binding}" />

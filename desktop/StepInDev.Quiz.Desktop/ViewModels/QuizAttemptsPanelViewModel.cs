@@ -407,7 +407,7 @@ public sealed partial class QuizAttemptsPanelViewModel : ViewModelBase, IDisposa
 
     private void ClearAttemptsUnlocked(string emptyMessage)
     {
-        ResetSplitGapHint();
+        Selection.Clear(Attempts);
         RunsController.Reset();
         _answers.CloseOpen();
         Attempts.Clear();

@@ -54,16 +54,5 @@ public interface IQuizRunRepository
             string? name,
             CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Moves every attempt of the pivot's run opened at or after the pivot into a new run
-    /// whose <c>CreatedAt</c> is the pivot's <c>OpenedAt</c>. The new run inherits the
-    /// source run's active state.
-    /// </summary>
-    Task<(QuizRun NewRun, int MovedCount, int SubmittedCount, DateTimeOffset? LatestActivityAt)>
-        SplitAttemptsToNewRun(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default);
-
     Task SaveChanges(CancellationToken cancellationToken = default);
 }

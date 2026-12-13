@@ -73,9 +73,6 @@
     <Style Selector="Border.run-banner.info">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
     </Style>
-    <Style Selector="Border.run-banner.warning">
-        <Setter Property="Background" Value="{StaticResource AppWarningWashBrush}" />
-    </Style>
     <Style Selector="Button.run-banner-action">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />

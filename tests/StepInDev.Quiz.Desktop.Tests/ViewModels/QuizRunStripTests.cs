@@ -1,4 +1,3 @@
-using System.Globalization;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -8,7 +7,7 @@ using StepInDev.Quiz.Domain.Quizzes;
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
 [TestFixture]
-public sealed class QuizRunStripAndGapTests
+public sealed class QuizRunStripTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
 
@@ -154,93 +153,6 @@ public sealed class QuizRunStripAndGapTests
             Is.EqualTo("5 «В» (1)"));
     }
 
-    // --- RunSplitGapDetector ---
-
-    [Test]
-    public void Detect_GapAtLeast25MinutesWithTwoAfter_ReturnsSuggestion()
-    {
-        var runId = Guid.NewGuid();
-        var rows = new[]
-        {
-            Row("Ann", runId, T0),
-            Row("Bob", runId, T0.AddMinutes(5)),
-            Row("Cara", runId, T0.AddMinutes(35)),
-            Row("Dan", runId, T0.AddMinutes(40)),
-        };
-
-        var suggestion = RunSplitGapDetector.Detect(runId, rows);
-
-        Assert.That(suggestion, Is.Not.Null);
-        Assert.That(suggestion!.PivotAttemptId, Is.EqualTo(rows[2].Id));
-        Assert.That(suggestion.PivotOpenedAt, Is.EqualTo(T0.AddMinutes(35)));
-        Assert.That(suggestion.MovedCount, Is.EqualTo(2));
-    }
-
-    [Test]
-    public void Detect_SingleLatecomerAfterGap_ReturnsNull()
-    {
-        var runId = Guid.NewGuid();
-        var rows = new[]
-        {
-            Row("Ann", runId, T0),
-            Row("Bob", runId, T0.AddMinutes(5)),
-            Row("Cara", runId, T0.AddMinutes(40)),
-        };
-
-        Assert.That(RunSplitGapDetector.Detect(runId, rows), Is.Null);
-    }
-
-    [Test]
-    public void Detect_GapBelow25Minutes_ReturnsNull()
-    {
-        var runId = Guid.NewGuid();
-        var rows = new[]
-        {
-            Row("Ann", runId, T0),
-            Row("Bob", runId, T0.AddMinutes(5)),
-            Row("Cara", runId, T0.AddMinutes(29)),
-            Row("Dan", runId, T0.AddMinutes(35)),
-        };
-
-        Assert.That(RunSplitGapDetector.Detect(runId, rows), Is.Null);
-    }
-
-    [Test]
-    public void Detect_MultipleGaps_PicksLatestQualifying()
-    {
-        var runId = Guid.NewGuid();
-        var rows = new[]
-        {
-            Row("Ann", runId, T0),
-            Row("Bob", runId, T0.AddMinutes(40)),
-            Row("Cara", runId, T0.AddMinutes(45)),
-            Row("Dan", runId, T0.AddMinutes(90)),
-            Row("Eve", runId, T0.AddMinutes(95)),
-        };
-
-        var suggestion = RunSplitGapDetector.Detect(runId, rows);
-
-        Assert.That(suggestion, Is.Not.Null);
-        Assert.That(suggestion!.PivotAttemptId, Is.EqualTo(rows[3].Id));
-        Assert.That(suggestion.MovedCount, Is.EqualTo(2));
-    }
-
-    [Test]
-    public void Detect_IgnoresAttemptsOfOtherRuns()
-    {
-        var runId = Guid.NewGuid();
-        var otherRunId = Guid.NewGuid();
-        var rows = new[]
-        {
-            Row("Ann", runId, T0),
-            Row("Bob", runId, T0.AddMinutes(5)),
-            Row("Cara", otherRunId, T0.AddMinutes(35)),
-            Row("Dan", otherRunId, T0.AddMinutes(40)),
-        };
-
-        Assert.That(RunSplitGapDetector.Detect(runId, rows), Is.Null);
-    }
-
     // --- Panel integration ---
 
     [Test]
@@ -299,49 +211,6 @@ public sealed class QuizRunStripAndGapTests
     }
 
     [Test]
-    public async Task SplitMenuHeader_ShowsCountAndLocalTime()
-    {
-        await using var fx = await CreatePanelWithTwoRunsAsync();
-        var bob = fx.Host.Panel.Attempts.Single(row => row.FullName == "Bob");
-        var zoe = fx.Host.Panel.Attempts.Single(row => row.FullName == "Zoe");
-        var time = bob.OpenedAt.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
-
-        Assert.That(bob.CanSplit, Is.True);
-        Assert.That(bob.SplitMenuHeader,
-            Is.EqualTo($"Отделить 1 попытку (с {time} и новее) в новую группу…"));
-        Assert.That(zoe.CanSplit, Is.False);
-        Assert.That(zoe.SplitMenuHeader, Is.EqualTo("Отделить в новую группу…"));
-    }
-
-    [Test]
-    public async Task GapHint_ShowsForNewGroupClusterAndDismissSuppressesIt()
-    {
-        await using var fx = await CreateGapPanelAsync(singleLatecomer: false);
-
-        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.ShowSplitGapHint);
-        var time = fx.BobOpenedAt.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
-        Assert.That(fx.Host.Panel.SplitGapHintText,
-            Is.EqualTo($"Похоже, с {time} началась новая группа (2 попытки)."));
-
-        fx.Host.Panel.DismissSplitGapHintCommand.Execute(null);
-        Assert.That(fx.Host.Panel.ShowSplitGapHint, Is.False);
-
-        fx.Host.Panel.ApplyRowRunActions();
-        Assert.That(fx.Host.Panel.ShowSplitGapHint, Is.False);
-    }
-
-    [Test]
-    public async Task GapHint_SingleLatecomer_StaysHidden()
-    {
-        await using var fx = await CreateGapPanelAsync(singleLatecomer: true);
-
-        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.Attempts.Count == 3);
-        fx.Host.Panel.ApplyRowRunActions();
-
-        Assert.That(fx.Host.Panel.ShowSplitGapHint, Is.False);
-    }
-
-    [Test]
     public async Task SetActiveRunCommand_CallsServiceAndClearsArchivedBanner()
     {
         await using var fx = await CreatePanelWithTwoRunsAsync();
@@ -372,17 +241,6 @@ public sealed class QuizRunStripAndGapTests
         await AttemptsPanelTestHost.WaitForAsync(() =>
             fx.Host.Panel.RunsController.SelectedRunId == fx.ActiveRun.Id);
         Assert.That(fx.Host.Panel.RunsController.IsViewingArchivedRun, Is.False);
-    }
-
-    [Test]
-    public async Task GapHint_21AttemptsAfterGap_UsesNominativeWord()
-    {
-        await using var fx = await CreateGapPanelAsync(singleLatecomer: false, attemptsAfterGap: 21);
-
-        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Panel.ShowSplitGapHint);
-
-        Assert.That(fx.Host.Panel.SplitGapHintText, Does.Contain("(21 попытка)"));
-        Assert.That(fx.Host.Panel.SplitGapHintText, Does.Not.Contain("(21 попытку)"));
     }
 
     [Test]
@@ -457,28 +315,11 @@ public sealed class QuizRunStripAndGapTests
     private static QuizRunSummary Run(Guid quizId, string name, bool active, int attempts) =>
         new(Guid.NewGuid(), quizId, name, T0, active, attempts, 0, T0);
 
-    private static QuizAttemptRowViewModel Row(string fullName, Guid runId, DateTimeOffset openedAt) =>
-        new(new QuizAttemptSummary(
-            Guid.NewGuid(),
-            fullName,
-            Domain.Attempts.QuizAttemptStatus.Opened,
-            openedAt,
-            SubmittedAt: null,
-            Correct: null,
-            Total: null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            runId));
-
     private sealed class PanelFixture(
         AttemptsPanelTestHost host,
         QuizContent quiz,
         QuizRunSummary firstRun,
-        QuizRunSummary activeRun,
-        DateTimeOffset bobOpenedAt = default) : IAsyncDisposable
+        QuizRunSummary activeRun) : IAsyncDisposable
     {
         public AttemptsPanelTestHost Host { get; } = host;
 
@@ -487,8 +328,6 @@ public sealed class QuizRunStripAndGapTests
         public QuizRunSummary FirstRun { get; } = firstRun;
 
         public QuizRunSummary ActiveRun { get; } = activeRun;
-
-        public DateTimeOffset BobOpenedAt { get; } = bobOpenedAt;
 
         public async ValueTask DisposeAsync() => await Host.DisposeAsync();
     }
@@ -514,49 +353,6 @@ public sealed class QuizRunStripAndGapTests
 
         host.Attach(quiz);
         await AttemptsPanelTestHost.WaitForAsync(() => host.Panel.Attempts.Count == 2);
-        return new PanelFixture(host, quiz, firstRun, activeRun, T0.AddMinutes(2));
-    }
-
-    private static async Task<PanelFixture> CreateGapPanelAsync(
-        bool singleLatecomer,
-        int attemptsAfterGap = 2)
-    {
-        var quiz = QuizContentFixtures.EmptyQuiz("GapRunsQuiz");
-        var attempts = new FakeQuizAttemptService();
-        attempts.SetQuizMode(quiz.Code, QuizMode.Control);
-        var quizService = new FakeQuizService();
-        quizService.Seed(quiz);
-
-        var host = new AttemptsPanelTestHost(quizzes: quizService, attempts: attempts);
-        var firstRun = Run(quiz.Id, "5 «А»", active: false, attempts: 1);
-        var activeRun = Run(quiz.Id, "5 «Б»", active: true, attempts: 1 + attemptsAfterGap);
-        host.Runs.Seed(quiz.Id, new QuizRunsOverview([firstRun, activeRun], T0));
-
-        var bobAt = singleLatecomer ? T0.AddMinutes(40) : T0.AddMinutes(30);
-        var seeded = new List<QuizAttemptSummary>
-        {
-            FakeQuizAttemptService.Summary("Ann", T0, firstRun.Id),
-            FakeQuizAttemptService.Summary("Zoe", T0, activeRun.Id),
-        };
-        if (singleLatecomer)
-        {
-            seeded.Add(FakeQuizAttemptService.Summary("Cara", T0.AddMinutes(1), activeRun.Id));
-            seeded.Add(FakeQuizAttemptService.Summary("Bob", bobAt, activeRun.Id));
-        }
-        else
-        {
-            for (var i = 0; i < attemptsAfterGap; i++)
-            {
-                seeded.Add(FakeQuizAttemptService.Summary(
-                    $"Студент {i + 1}", T0.AddMinutes(30 + i), activeRun.Id));
-            }
-        }
-
-        attempts.Seed(quiz.Id, seeded.ToArray());
-
-        host.Attach(quiz);
-        await AttemptsPanelTestHost.WaitForAsync(
-            () => host.Panel.Attempts.Count == 1 + attemptsAfterGap);
-        return new PanelFixture(host, quiz, firstRun, activeRun, bobAt);
+        return new PanelFixture(host, quiz, firstRun, activeRun);
     }
 }

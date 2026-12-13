@@ -1,4 +1,3 @@
-using System.Globalization;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Hosting;
 using StepInDev.Quiz.Desktop.TestSupport;
@@ -227,32 +226,6 @@ public sealed class QuizRunsViewModelTests
     }
 
     [Test]
-    public async Task SplitAttempt_PromptsAndCallsService()
-    {
-        await using var fx = await CreatePanelWithTwoRunsAsync();
-        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) => Task.FromResult<string?>("Поздние");
-        var row = fx.Host.Panel.Attempts.Single(item => item.Id == fx.BobId);
-
-        await fx.Host.Panel.SplitAttemptCommand.ExecuteAsync(row);
-
-        await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.SplitCalls.Count == 1);
-        Assert.That(fx.Host.Runs.SplitCalls[0].PivotAttemptId, Is.EqualTo(fx.BobId));
-        Assert.That(fx.Host.Runs.SplitCalls[0].Name, Is.EqualTo("Поздние"));
-    }
-
-    [Test]
-    public async Task SplitAttempt_CancelledPrompt_DoesNotCallService()
-    {
-        await using var fx = await CreatePanelWithTwoRunsAsync();
-        fx.Host.Panel.PromptRunNameAsync = (_, _, _, _, _, _) => Task.FromResult<string?>(null);
-        var row = fx.Host.Panel.Attempts.Single(item => item.Id == fx.BobId);
-
-        await fx.Host.Panel.SplitAttemptCommand.ExecuteAsync(row);
-
-        Assert.That(fx.Host.Runs.SplitCalls, Is.Empty);
-    }
-
-    [Test]
     public void Select_UnknownRun_DerivedTextDoesNotThrow()
     {
         var quizId = Guid.NewGuid();
@@ -260,7 +233,7 @@ public sealed class QuizRunsViewModelTests
         var controller = new QuizRunsController();
         controller.ApplyOverview(quizId, new QuizRunsOverview([active], T0));
 
-        // StartNewRun/Split select the created run before the next overview arrives.
+        // StartNewRun selects the created run before the next overview arrives.
         controller.Select(Guid.NewGuid());
 
         Assert.DoesNotThrow(() => _ = controller.AllChipText);
@@ -358,39 +331,6 @@ public sealed class QuizRunsViewModelTests
         controller.ApplyOverview(quizId, new QuizRunsOverview([active], T0));
         Assert.That(fires, Is.EqualTo(4), "Fallback after the selected run vanished fires once.");
         Assert.That(controller.SelectedRunId, Is.EqualTo(active.Id));
-    }
-
-    [Test]
-    public async Task ApplyRowRunActions_TiedOpenedAtUnsortedRows_ExactSplitCounts()
-    {
-        await using var fx = await CreatePanelWithTwoRunsAsync();
-        var runId = fx.ActiveRun.Id;
-        var early = T0;
-        var late = T0.AddMinutes(5);
-        var ann = Row("Ann", runId, early);
-        var zoe = Row("Zoe", runId, late);
-        var cara = Row("Cara", runId, early);
-        var bob = Row("Bob", runId, late);
-        var eve = Row("Eve", fx.FirstRun.Id, early);
-        fx.Host.Panel.Attempts.Clear();
-        fx.Host.Panel.Attempts.Add(ann);
-        fx.Host.Panel.Attempts.Add(zoe);
-        fx.Host.Panel.Attempts.Add(cara);
-        fx.Host.Panel.Attempts.Add(bob);
-        fx.Host.Panel.Attempts.Add(eve);
-
-        fx.Host.Panel.ApplyRowRunActions();
-
-        var lateTime = late.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
-        var lateHeader = $"Отделить 2 попытки (с {lateTime} и новее) в новую группу…";
-        Assert.That(zoe.CanSplit, Is.True);
-        Assert.That(zoe.SplitMenuHeader, Is.EqualTo(lateHeader));
-        Assert.That(bob.CanSplit, Is.True);
-        Assert.That(bob.SplitMenuHeader, Is.EqualTo(lateHeader));
-        Assert.That(ann.CanSplit, Is.False);
-        Assert.That(ann.SplitMenuHeader, Is.EqualTo("Отделить в новую группу…"));
-        Assert.That(cara.CanSplit, Is.False);
-        Assert.That(eve.CanSplit, Is.False);
     }
 
     [Test]
@@ -519,22 +459,6 @@ public sealed class QuizRunsViewModelTests
 
     private static QuizRunSummary Run(Guid quizId, string name, bool active, int attempts) =>
         new(Guid.NewGuid(), quizId, name, T0, active, attempts, 0, T0);
-
-    private static QuizAttemptRowViewModel Row(string fullName, Guid runId, DateTimeOffset openedAt) =>
-        new(new QuizAttemptSummary(
-            Guid.NewGuid(),
-            fullName,
-            Domain.Attempts.QuizAttemptStatus.Opened,
-            openedAt,
-            SubmittedAt: null,
-            Correct: null,
-            Total: null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            runId));
 
     private sealed class PanelFixture(
         AttemptsPanelTestHost host,

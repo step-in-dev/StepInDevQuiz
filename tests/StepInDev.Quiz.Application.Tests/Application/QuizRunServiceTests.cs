@@ -221,58 +221,6 @@ public sealed class QuizRunServiceTests
     }
 
     [Test]
-    public async Task SplitFromAttempt_ActiveSource_NewRunBecomesActiveWithBoundaryAttempts()
-    {
-        var host = new QuizTestHarness();
-        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
-        var (quizId, code, questionId) = await CreateReadyQuizAsync(host);
-        var first = await SubmitAsync(host, code, questionId, "Ann");
-        host.Time.UtcNow = host.Time.UtcNow.AddMinutes(5);
-        var second = await SubmitAsync(host, code, questionId, "Bob");
-        host.Time.UtcNow = host.Time.UtcNow.AddMinutes(5);
-        var third = await SubmitAsync(host, code, questionId, "Cara");
-
-        var result = await runs.SplitFromAttempt(second, "Поздние");
-
-        Assert.That(result.MovedCount, Is.EqualTo(2));
-        Assert.That(result.NewRun.IsActive, Is.True);
-        Assert.That(result.NewRun.Name, Is.EqualTo("Поздние"));
-        Assert.That(result.NewRun.AttemptCount, Is.EqualTo(2));
-        Assert.That(result.NewRun.SubmittedCount, Is.EqualTo(2));
-        var thirdStored = host.Attempts.Items.Single(attempt => attempt.Id == third);
-        Assert.That(result.NewRun.LatestActivityAt,
-            Is.EqualTo(thirdStored.SubmittedAt ?? thirdStored.OpenedAt));
-        Assert.That(RunIdOf(first), Is.Not.EqualTo(result.NewRun.Id));
-        Assert.That(RunIdOf(second), Is.EqualTo(result.NewRun.Id));
-        Assert.That(RunIdOf(third), Is.EqualTo(result.NewRun.Id));
-
-        var overview = await runs.ListByQuizId(quizId);
-        Assert.That(overview.Runs.Count(run => run.IsActive), Is.EqualTo(1));
-        Assert.That(overview.Runs.Single(run => run.IsActive).Id, Is.EqualTo(result.NewRun.Id));
-
-        Guid RunIdOf(Guid attemptId) => host.Attempts.Items.Single(attempt => attempt.Id == attemptId).RunId;
-    }
-
-    [Test]
-    public async Task SplitFromAttempt_ArchivedSource_NewRunStaysInactive()
-    {
-        var host = new QuizTestHarness();
-        var runs = new QuizRunService(host.Quizzes, host.Runs, host.Time);
-        var (quizId, code, questionId) = await CreateReadyQuizAsync(host);
-        var first = await SubmitAsync(host, code, questionId, "Ann");
-        host.Time.UtcNow = host.Time.UtcNow.AddMinutes(5);
-        await SubmitAsync(host, code, questionId, "Bob");
-        var current = await runs.StartNewRun(quizId, "Текущее");
-
-        var result = await runs.SplitFromAttempt(first, "Архив");
-
-        Assert.That(result.MovedCount, Is.EqualTo(2));
-        Assert.That(result.NewRun.IsActive, Is.False);
-        var overview = await runs.ListByQuizId(quizId);
-        Assert.That(overview.Runs.Single(run => run.IsActive).Id, Is.EqualTo(current.Id));
-    }
-
-    [Test]
     public async Task ListByQuizId_QuizLastAttemptAtSpansAllRuns()
     {
         var host = new QuizTestHarness();

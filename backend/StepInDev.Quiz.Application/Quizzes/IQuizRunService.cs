@@ -33,9 +33,4 @@ public interface IQuizRunService
         IReadOnlyList<Guid> attemptIds,
         string? name,
         CancellationToken cancellationToken = default);
-
-    Task<QuizRunSplitResult> SplitFromAttempt(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default);
 }

@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -104,34 +103,6 @@ public partial class QuizAttemptsPanelView : UserControl
             panel.ToggleSelectAllCommand.Execute(null);
         }
     }
-
-    private void OnMoveRowMenuItemClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { DataContext: QuizAttemptRowViewModel row }
-            || DataContext is not QuizAttemptsPanelViewModel panel)
-        {
-            return;
-        }
-
-        var rows = panel.ResolveActionRows(row);
-        var anchor = FindRowBorder(row) ?? (Control)AttemptsList;
-        // Defer until the context menu has closed so showing the flyout is
-        // not swallowed by menu teardown.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (anchor.IsAttachedToVisualTree())
-            {
-                AttemptMovePopover.ShowAt(anchor, panel, rows);
-            }
-        });
-    }
-
-    private Border? FindRowBorder(QuizAttemptRowViewModel row) =>
-        AttemptsList.GetVisualDescendants()
-            .OfType<Border>()
-            .FirstOrDefault(border =>
-                border.Classes.Contains("attempt-item")
-                && ReferenceEquals(border.DataContext, row));
 
     private static bool HasInteractiveAncestor(Control control)
     {

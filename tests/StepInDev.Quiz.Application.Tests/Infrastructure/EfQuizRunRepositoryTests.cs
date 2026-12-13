@@ -154,31 +154,6 @@ public sealed class EfQuizRunRepositoryTests
     }
 
     [Test]
-    public async Task SplitAttemptsToNewRun_FromPivotMovesPivotAndNewer()
-    {
-        await using var db = await CreateDbAsync();
-        var quiz = await SeedQuizAsync(db);
-        var runs = new EfQuizRunRepository(db);
-        var source = await runs.EnsureActiveRun(quiz.Id, T0);
-        var first = await SeedAttemptAsync(db, quiz.Id, source.Id, "Ann", T0, submitted: true);
-        var second = await SeedAttemptAsync(db, quiz.Id, source.Id, "Bob", T0.AddMinutes(5), submitted: true);
-        var third = await SeedAttemptAsync(db, quiz.Id, source.Id, "Cara", T0.AddMinutes(10));
-
-        var (newRun, movedCount, submittedCount, latestActivityAt) =
-            await runs.SplitAttemptsToNewRun(second.Id, "Поздние");
-
-        Assert.That(movedCount, Is.EqualTo(2));
-        Assert.That(submittedCount, Is.EqualTo(1));
-        Assert.That(latestActivityAt, Is.EqualTo(T0.AddMinutes(10)));
-        Assert.That(newRun.IsActive, Is.True);
-        Assert.That(newRun.CreatedAt, Is.EqualTo(T0.AddMinutes(5)));
-        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == first.Id)).RunId, Is.EqualTo(source.Id));
-        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == second.Id)).RunId, Is.EqualTo(newRun.Id));
-        Assert.That((await db.QuizAttempts.SingleAsync(a => a.Id == third.Id)).RunId, Is.EqualTo(newRun.Id));
-        Assert.That((await runs.GetById(source.Id))!.IsActive, Is.False);
-    }
-
-    [Test]
     public async Task MoveAttemptsToRun_MovesMultipleAndSkipsAlreadyInTarget()
     {
         await using var db = await CreateDbAsync();

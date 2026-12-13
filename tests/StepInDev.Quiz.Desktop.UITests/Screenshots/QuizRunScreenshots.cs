@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -67,7 +70,7 @@ public sealed class QuizRunScreenshots
     }
 
     [AvaloniaTest]
-    public void Results_RunsArchivedAndGap()
+    public void Results_RunsArchived()
     {
         using var host = new EditorTestHost();
         using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
@@ -103,7 +106,7 @@ public sealed class QuizRunScreenshots
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-archived-and-gap"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-archived"));
     }
 
     [AvaloniaTest]
@@ -195,14 +198,17 @@ public sealed class QuizRunScreenshots
         panel.HasSubmittedAttempts = true;
         panel.ShowResultsChrome = true;
         panel.ApplyRowRunActions();
+        panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
 
         var view = new QuizAttemptsPanelView { DataContext = panel };
         var window = new Window { Width = 1100, Height = 520, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var border = window.GetVisualDescendants().OfType<Border>()
-            .First(item => item.Classes.Contains("attempt-item"));
+        var selectionBar = view.FindControl<QuizAttemptSelectionBar>("SelectionBar")
+            ?? throw new AssertionException("SelectionBar should exist");
+        var bulkMoveButton = selectionBar.FindControl<Button>("BulkMoveButton")
+            ?? throw new AssertionException("BulkMoveButton should exist");
         var popover = new AttemptMovePopover();
         var flyout = new Flyout
         {
@@ -210,10 +216,55 @@ public sealed class QuizRunScreenshots
             Placement = PlacementMode.BottomEdgeAlignedLeft,
         };
         popover.Configure(panel, [panel.Attempts[0]], flyout.Hide);
-        flyout.ShowAt(border);
+        flyout.ShowAt(bulkMoveButton);
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-move-popover"));
+    }
+
+    [AvaloniaTest]
+    public void Results_AttemptRowContextMenu()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 3);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 2);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview([activeRun, archivedRun], Day));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day, submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", activeRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(10)));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunActions();
+
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 520,
+            Content = new QuizAttemptsPanelView { DataContext = panel },
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var firstRow = window.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-item"));
+        var nameCell = firstRow.GetVisualDescendants()
+            .OfType<Border>()
+            .First(border => border.Classes.Contains("attempt-row"));
+        var point = nameCell.TranslatePoint(new Point(nameCell.Bounds.Width / 2, nameCell.Bounds.Height / 2), window)
+            ?? throw new AssertionException("Could not translate name cell point");
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Right);
+        window.MouseUp(point, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(firstRow.ContextMenu!.IsOpen, Is.True);
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-attempt-row-menu"));
     }
 
     private static QuizRunSummary Summary(

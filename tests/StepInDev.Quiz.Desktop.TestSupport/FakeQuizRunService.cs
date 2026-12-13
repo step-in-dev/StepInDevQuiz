@@ -14,8 +14,6 @@ public sealed class FakeQuizRunService : IQuizRunService
 
     public List<Guid> SetActiveCalls { get; } = [];
 
-    public List<(Guid PivotAttemptId, string? Name)> SplitCalls { get; } = [];
-
     public List<(IReadOnlyList<Guid> AttemptIds, Guid TargetRunId)> MoveBatchCalls { get; } = [];
 
     public List<(IReadOnlyList<Guid> AttemptIds, string? Name)> MoveToNewRunCalls { get; } = [];
@@ -25,8 +23,6 @@ public sealed class FakeQuizRunService : IQuizRunService
     public FakeQuizAttemptService? AttemptService { get; set; }
 
     public QuizRunSummary? StartNewResult { get; set; }
-
-    public QuizRunSplitResult? SplitResult { get; set; }
 
     public Exception? StartNewException { get; set; }
 
@@ -105,18 +101,5 @@ public sealed class FakeQuizRunService : IQuizRunService
                 DateTimeOffset.UtcNow, false, moved, 0, null),
             moved);
         return Task.FromResult(result);
-    }
-
-    public Task<QuizRunSplitResult> SplitFromAttempt(
-        Guid pivotAttemptId,
-        string? name,
-        CancellationToken cancellationToken = default)
-    {
-        SplitCalls.Add((pivotAttemptId, name));
-        return Task.FromResult(SplitResult
-            ?? new QuizRunSplitResult(
-                new QuizRunSummary(Guid.NewGuid(), Guid.Empty, name ?? string.Empty,
-                    DateTimeOffset.UtcNow, true, 1, 0, null),
-                1));
     }
 }
