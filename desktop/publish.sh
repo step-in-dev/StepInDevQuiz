@@ -51,15 +51,15 @@ publish_one() {
   rm -f "$out_dir/aspnetcorev2_inprocess.dll"
 
   if [[ "$rid" == linux-* ]] && command -v strip >/dev/null 2>&1; then
-    echo "    Stripping debug info from native libraries"
-    find "$out_dir" -name '*.so' -exec strip --strip-debug {} +
+    echo "    Stripping unneeded symbols from native libraries"
+    find "$out_dir" -name '*.so' -exec strip --strip-unneeded {} +
   fi
 
   echo "    Creating $zip_path"
   rm -f "$zip_path"
   (
     cd "$out_dir"
-    zip -r "$zip_path" .
+    zip -9 -r "$zip_path" .
   )
 }
 

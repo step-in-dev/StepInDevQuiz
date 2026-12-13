@@ -38,13 +38,32 @@
     <TrimmerRootAssembly Include="Avalonia.Fonts.Inter" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(PublishReadyToRun)' == 'true'">
+    <PublishReadyToRunCrossgen2ExtraArgs>--optimize-space</PublishReadyToRunCrossgen2ExtraArgs>
+  </PropertyGroup>
+
   <ItemGroup Condition="'$(PublishReadyToRun)' == 'true'">
+    <!-- Document export &amp; LLM client -->
     <PublishReadyToRunExclude Include="DocumentFormat.OpenXml.dll" />
     <PublishReadyToRunExclude Include="DocumentFormat.OpenXml.Framework.dll" />
     <PublishReadyToRunExclude Include="System.Private.Xml.dll" />
     <PublishReadyToRunExclude Include="System.Private.Xml.Linq.dll" />
     <PublishReadyToRunExclude Include="OpenAI.dll" />
     <PublishReadyToRunExclude Include="System.ClientModel.dll" />
+    <!-- Outbound HTTPS/LLM networking &amp; crypto (LAN host is plain HTTP; RNG/SHA256 only on user actions) -->
+    <PublishReadyToRunExclude Include="System.Net.Http.dll" />
+    <PublishReadyToRunExclude Include="System.Net.Security.dll" />
+    <PublishReadyToRunExclude Include="System.Security.Cryptography.dll" />
+    <!-- On-demand packaging, diagnostics, and process launch (firewall / open browser) -->
+    <PublishReadyToRunExclude Include="System.IO.Compression.dll" />
+    <PublishReadyToRunExclude Include="System.IO.Packaging.dll" />
+    <PublishReadyToRunExclude Include="System.Reflection.Metadata.dll" />
+    <PublishReadyToRunExclude Include="System.Diagnostics.Process.dll" />
+    <!-- Non-startup or unused Avalonia backends / fallback dialogs -->
+    <PublishReadyToRunExclude Include="Avalonia.Dialogs.dll" />
+    <PublishReadyToRunExclude Include="Avalonia.Vulkan.dll" />
+    <PublishReadyToRunExclude Include="Avalonia.FreeDesktop.AtSpi.dll" />
+    <PublishReadyToRunExclude Include="Avalonia.Metal.dll" />
   </ItemGroup>
 
   <!-- The SDK's PrepareForReadyToRunCompilation ignores PublishReadyToRunExclude when PublishReadyToRunComposite=true.
