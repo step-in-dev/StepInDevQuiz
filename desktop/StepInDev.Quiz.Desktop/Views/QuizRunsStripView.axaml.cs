@@ -1,4 +1,8 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -11,11 +15,31 @@ public partial class QuizRunsStripView : UserControl
     private const string DefaultHintText = "Название необязательно — новые попытки сразу попадут сюда.";
     private const string MoveHintText = "Название необязательно — текущая группа для новых попыток не изменится.";
 
+    private readonly List<Control> _chipControls = [];
+    private ObservableCollection<QuizRunChipViewModel>? _subscribedChips;
     private IReadOnlyList<Guid>? _pendingMoveAttemptIds;
 
     public QuizRunsStripView()
     {
         InitializeComponent();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SyncChipsSubscription();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        UnsubscribeChips();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        SyncChipsSubscription();
     }
 
     /// <summary>
@@ -86,5 +110,88 @@ public partial class QuizRunsStripView : UserControl
         {
             panel.StartNewRunCommand.Execute(text);
         }
+    }
+
+    private void SyncChipsSubscription()
+    {
+        var targetChips = (DataContext as QuizAttemptsPanelViewModel)?.RunsController.VisibleChips;
+        if (ReferenceEquals(targetChips, _subscribedChips))
+        {
+            return;
+        }
+
+        UnsubscribeChips();
+        if (targetChips is not null)
+        {
+            _subscribedChips = targetChips;
+            _subscribedChips.CollectionChanged += OnVisibleChipsChanged;
+        }
+
+        RebuildChips();
+    }
+
+    private void UnsubscribeChips()
+    {
+        if (_subscribedChips is null)
+        {
+            return;
+        }
+
+        _subscribedChips.CollectionChanged -= OnVisibleChipsChanged;
+        _subscribedChips = null;
+    }
+
+    private void OnVisibleChipsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Add
+            && e.NewItems is not null
+            && e.NewStartingIndex >= 0
+            && e.NewStartingIndex <= _chipControls.Count)
+        {
+            var insertAt = e.NewStartingIndex;
+            foreach (var chip in e.NewItems.OfType<QuizRunChipViewModel>())
+            {
+                insertAt += InsertChipControl(insertAt, chip) ? 1 : 0;
+            }
+
+            return;
+        }
+
+        RebuildChips();
+    }
+
+    private void RebuildChips()
+    {
+        foreach (var existing in _chipControls)
+        {
+            RunChipsPanel.Children.Remove(existing);
+        }
+
+        _chipControls.Clear();
+        if (_subscribedChips is null)
+        {
+            return;
+        }
+
+        foreach (var chip in _subscribedChips)
+        {
+            InsertChipControl(_chipControls.Count, chip);
+        }
+    }
+
+    private bool InsertChipControl(int chipIndex, QuizRunChipViewModel chip)
+    {
+        if (!Resources.TryGetValue("RunChipTemplate", out var resource)
+            || resource is not IDataTemplate template
+            || template.Build(chip) is not Control control)
+        {
+            return false;
+        }
+
+        control.DataContext = chip;
+        var baseIndex = RunChipsPanel.Children.IndexOf(NewRunButton) + 1;
+        RunChipsPanel.Children.Insert(baseIndex + chipIndex, control);
+        _chipControls.Insert(chipIndex, control);
+        return true;
     }
 }

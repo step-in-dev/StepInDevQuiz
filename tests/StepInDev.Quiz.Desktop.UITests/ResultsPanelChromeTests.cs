@@ -278,7 +278,55 @@ public sealed class ResultsPanelChromeTests
     }
 
     [AvaloniaTest]
-    public void Strip_NarrowWindow_NewGroupButtonReachableViaScroll()
+    public void Strip_WideWindow_NewGroupButtonComesFirstBeforeChips()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var t0 = new DateTimeOffset(2026, 12, 12, 10, 0, 0, TimeSpan.Zero);
+        var activeRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «Б»", t0, true, 4, 0, t0);
+        var archivedRun = new QuizRunSummary(Guid.NewGuid(), quizId, "5 «А»", t0.AddDays(-1), false, 3, 0, t0);
+        panel.RunsController.ApplyOverview(quizId, new QuizRunsOverview([activeRun, archivedRun], t0));
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
+        Assert.That(strip.GetVisualDescendants().OfType<ScrollViewer>(), Is.Empty,
+            "Group strip should wrap instead of scrolling horizontally");
+
+        var newButton = strip.FindControl<Button>("NewRunButton")
+            ?? throw new AssertionException("NewRunButton should exist");
+        var firstChip = strip.GetVisualDescendants().OfType<Border>()
+            .First(border => border.Classes.Contains("run-chip") && border.DataContext is QuizRunChipViewModel);
+        var lastChip = strip.GetVisualDescendants().OfType<Border>()
+            .Last(border => border.Classes.Contains("run-chip") && border.DataContext is QuizRunChipViewModel);
+        var allChip = strip.FindControl<Border>("AllRunsChip")
+            ?? throw new AssertionException("AllRunsChip should exist");
+
+        var newTopLeft = newButton.TranslatePoint(default, window)
+            ?? throw new AssertionException("NewRunButton should map onto the window");
+        var firstChipTopLeft = firstChip.TranslatePoint(default, window)
+            ?? throw new AssertionException("First chip should map onto the window");
+        var lastChipTopLeft = lastChip.TranslatePoint(default, window)
+            ?? throw new AssertionException("Last chip should map onto the window");
+        var allChipTopLeft = allChip.TranslatePoint(default, window)
+            ?? throw new AssertionException("AllRunsChip should map onto the window");
+
+        Assert.That(newTopLeft.X + newButton.Bounds.Width, Is.LessThan(firstChipTopLeft.X),
+            "«Новая группа» should appear to the left of the first group chip");
+        Assert.That(firstChipTopLeft.Y, Is.EqualTo(newTopLeft.Y).Within(1.0),
+            "Wide window should keep «Новая группа» and chips on the same row");
+        Assert.That(allChipTopLeft.X - (lastChipTopLeft.X + lastChip.Bounds.Width), Is.EqualTo(6.0).Within(1.0),
+            "Hidden overflow button should not leave an extra horizontal gap before «Все»");
+    }
+
+    [AvaloniaTest]
+    public void Strip_NarrowWindow_WrapsGroupsAcrossRowsWithoutScrollBar()
     {
         using var host = new EditorTestHost();
         using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
@@ -301,20 +349,33 @@ public sealed class ResultsPanelChromeTests
         Dispatcher.UIThread.RunJobs();
 
         var strip = window.GetVisualDescendants().OfType<QuizRunsStripView>().Single();
-        var scroller = strip.FindControl<ScrollViewer>("RunStripScroller")
-            ?? throw new AssertionException("RunStripScroller should exist");
-        var maxOffsetX = Math.Max(0, scroller.Extent.Width - scroller.Viewport.Width);
-        Assert.That(maxOffsetX, Is.GreaterThan(0), "Strip content should overflow a narrow window");
+        Assert.That(strip.GetVisualDescendants().OfType<ScrollViewer>(), Is.Empty);
 
-        scroller.Offset = new Vector(maxOffsetX, 0);
-        Dispatcher.UIThread.RunJobs();
+        var wrapPanel = strip.FindControl<WrapPanel>("RunChipsPanel")
+            ?? throw new AssertionException("RunChipsPanel should exist");
+        var visiblePills = wrapPanel.Children.Where(control => control.IsVisible).ToList();
+        Assert.That(visiblePills, Has.Count.EqualTo(6)); // NewRunButton + 4 chips + AllRunsChip
 
-        var newButton = strip.GetVisualDescendants().OfType<Button>()
-            .First(button => button.Name == "NewRunButton");
-        var centerInWindow = newButton.TranslatePoint(Center(newButton), window)
-            ?? throw new AssertionException("NewRunButton should map onto the window");
-        Assert.That(centerInWindow.X, Is.InRange(0, window.Bounds.Width));
-        Assert.That(centerInWindow.Y, Is.InRange(0, window.Bounds.Height));
+        var positions = visiblePills
+            .Select(control => (
+                Control: control,
+                Origin: control.TranslatePoint(default, window)
+                    ?? throw new AssertionException($"{control.Name ?? control.GetType().Name} should map onto window")))
+            .ToList();
+
+        Assert.That(positions[0].Control.Name, Is.EqualTo("NewRunButton"));
+        var distinctRows = positions.Select(item => Math.Round(item.Origin.Y)).Distinct().ToList();
+        Assert.That(distinctRows.Count, Is.GreaterThanOrEqualTo(2),
+            "Group pills should wrap onto multiple rows in a narrow window");
+        Assert.That(positions[1].Origin.Y, Is.EqualTo(positions[0].Origin.Y).Within(1.0),
+            "First group chip should share row 1 with «Новая группа» instead of wrapping the whole chip block");
+
+        foreach (var (control, origin) in positions)
+        {
+            Assert.That(origin.X, Is.GreaterThanOrEqualTo(0));
+            Assert.That(origin.X + control.Bounds.Width, Is.LessThanOrEqualTo(window.Bounds.Width),
+                $"Pill {control.Name ?? control.GetType().Name} should stay inside the narrow window");
+        }
     }
 
     private static Point Center(Visual visual) =>

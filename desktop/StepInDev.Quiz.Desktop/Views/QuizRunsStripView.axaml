@@ -5,131 +5,75 @@
              x:Class="StepInDev.Quiz.Desktop.Views.QuizRunsStripView"
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RunChipTemplate"
+                      x:DataType="vm:QuizRunChipViewModel">
+            <Border Classes="run-chip"
+                    Classes.selected="{Binding IsSelected}"
+                    ToolTip.Tip="{Binding ToolTipText}">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Переименовать…"
+                                  Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
+                                  CommandParameter="{Binding RunId}" />
+                        <MenuItem Header="Сделать текущей"
+                                  IsVisible="{Binding CanMakeActive}"
+                                  Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
+                                  CommandParameter="{Binding RunId}" />
+                        <MenuItem Header="Удалить группу…"
+                                  Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
+                                  CommandParameter="{Binding RunId}" />
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="run-chip-main"
+                            Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}"
+                            CommandParameter="{Binding RunId}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6"
+                                    VerticalAlignment="Center">
+                            <Ellipse Width="7"
+                                     Height="7"
+                                     Fill="{StaticResource AppSuccessBrush}"
+                                     IsVisible="{Binding IsActive}"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ChipText}"
+                                       MaxWidth="180"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="run-chip-menu"
+                            IsVisible="{Binding ShowChipMenuButton}"
+                            ToolTip.Tip="Действия с группой">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Переименовать…"
+                                          Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
+                                          CommandParameter="{Binding RunId}" />
+                                <MenuItem Header="Сделать текущей"
+                                          IsVisible="{Binding CanMakeActive}"
+                                          Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
+                                          CommandParameter="{Binding RunId}" />
+                                <MenuItem Header="Удалить группу…"
+                                          Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
+                                          CommandParameter="{Binding RunId}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                        <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                  Width="10"
+                                  Height="10" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
     <StackPanel Spacing="6"
                 Margin="0,0,0,8">
-        <ScrollViewer x:Name="RunStripScroller"
-                      HorizontalScrollBarVisibility="Auto"
-                      VerticalScrollBarVisibility="Disabled">
-        <StackPanel Orientation="Horizontal"
-                    Spacing="6"
-                    VerticalAlignment="Center">
-            <ItemsControl ItemsSource="{Binding RunsController.VisibleChips}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="6" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:QuizRunChipViewModel">
-                        <Border Classes="run-chip"
-                                Classes.selected="{Binding IsSelected}"
-                                ToolTip.Tip="{Binding ToolTipText}">
-                            <Border.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Переименовать…"
-                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
-                                              CommandParameter="{Binding RunId}" />
-                                    <MenuItem Header="Сделать текущей"
-                                              IsVisible="{Binding CanMakeActive}"
-                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
-                                              CommandParameter="{Binding RunId}" />
-                                    <MenuItem Header="Удалить группу…"
-                                              Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
-                                              CommandParameter="{Binding RunId}" />
-                                </ContextMenu>
-                            </Border.ContextMenu>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Classes="run-chip-main"
-                                        Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}"
-                                        CommandParameter="{Binding RunId}">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="6"
-                                                VerticalAlignment="Center">
-                                        <Ellipse Width="7"
-                                                 Height="7"
-                                                 Fill="{StaticResource AppSuccessBrush}"
-                                                 IsVisible="{Binding IsActive}"
-                                                 VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding ChipText}"
-                                                   MaxWidth="180"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Classes="run-chip-menu"
-                                        IsVisible="{Binding ShowChipMenuButton}"
-                                        ToolTip.Tip="Действия с группой">
-                                    <Button.Flyout>
-                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                            <MenuItem Header="Переименовать…"
-                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).RenameRunCommand}"
-                                                      CommandParameter="{Binding RunId}" />
-                                            <MenuItem Header="Сделать текущей"
-                                                      IsVisible="{Binding CanMakeActive}"
-                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SetActiveRunCommand}"
-                                                      CommandParameter="{Binding RunId}" />
-                                            <MenuItem Header="Удалить группу…"
-                                                      Command="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).DeleteRunCommand}"
-                                                      CommandParameter="{Binding RunId}" />
-                                        </MenuFlyout>
-                                    </Button.Flyout>
-                                    <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                              Width="10"
-                                              Height="10" />
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button x:Name="RunOverflowButton"
-                    Classes="run-new-btn"
-                    IsVisible="{Binding RunsController.HasOverflowRuns}">
-                <Button.Flyout>
-                    <MenuFlyout Placement="BottomEdgeAlignedLeft"
-                                ItemsSource="{Binding RunsController.OverflowItems}">
-                        <MenuFlyout.ItemContainerTheme>
-                            <ControlTheme TargetType="MenuItem"
-                                          BasedOn="{StaticResource {x:Type MenuItem}}"
-                                          x:DataType="vm:QuizRunOptionViewModel">
-                                <Setter Property="MaxWidth" Value="320" />
-                                <Setter Property="Header" Value="{Binding MenuHeader}" />
-                                <Setter Property="HeaderTemplate">
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{Binding}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </DataTemplate>
-                                </Setter>
-                                <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}" />
-                                <Setter Property="CommandParameter" Value="{Binding RunId}" />
-                            </ControlTheme>
-                        </MenuFlyout.ItemContainerTheme>
-                    </MenuFlyout>
-                </Button.Flyout>
-                <StackPanel Orientation="Horizontal"
-                            Spacing="4"
-                            VerticalAlignment="Center">
-                    <TextBlock Text="{Binding RunsController.OverflowButtonText}"
-                               VerticalAlignment="Center" />
-                    <PathIcon Data="{StaticResource ChevronDownIcon}"
-                              Width="10"
-                              Height="10"
-                              VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
-            <Border Classes="run-chip"
-                    Classes.selected="{Binding RunsController.IsAllRunsSelected}"
-                    ToolTip.Tip="Показать попытки всех групп вместе"
-                    IsVisible="{Binding RunsController.ShowAllOption}">
-                <Button Classes="run-chip-main"
-                        Command="{Binding SelectRunByIdCommand}">
-                    <TextBlock Text="{Binding RunsController.AllChipText}"
-                               MaxWidth="180"
-                               TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" />
-                </Button>
-            </Border>
+        <WrapPanel x:Name="RunChipsPanel"
+                   Orientation="Horizontal"
+                   ItemSpacing="6"
+                   LineSpacing="6">
             <Button x:Name="NewRunButton"
                     Classes="run-new-btn">
                 <Button.Flyout>
@@ -175,8 +119,56 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
-        </StackPanel>
-        </ScrollViewer>
+            <!-- Visible group chips from RunsController.VisibleChips are inserted here so every pill wraps in one flow. -->
+            <Button x:Name="RunOverflowButton"
+                    Classes="run-new-btn"
+                    IsVisible="{Binding RunsController.HasOverflowRuns}">
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft"
+                                ItemsSource="{Binding RunsController.OverflowItems}">
+                        <MenuFlyout.ItemContainerTheme>
+                            <ControlTheme TargetType="MenuItem"
+                                          BasedOn="{StaticResource {x:Type MenuItem}}"
+                                          x:DataType="vm:QuizRunOptionViewModel">
+                                <Setter Property="MaxWidth" Value="320" />
+                                <Setter Property="Header" Value="{Binding MenuHeader}" />
+                                <Setter Property="HeaderTemplate">
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </Setter>
+                                <Setter Property="Command" Value="{Binding #Root.((vm:QuizAttemptsPanelViewModel)DataContext).SelectRunByIdCommand}" />
+                                <Setter Property="CommandParameter" Value="{Binding RunId}" />
+                            </ControlTheme>
+                        </MenuFlyout.ItemContainerTheme>
+                    </MenuFlyout>
+                </Button.Flyout>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RunsController.OverflowButtonText}"
+                               VerticalAlignment="Center" />
+                    <PathIcon Data="{StaticResource ChevronDownIcon}"
+                              Width="10"
+                              Height="10"
+                              VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Border x:Name="AllRunsChip"
+                    Classes="run-chip"
+                    Classes.selected="{Binding RunsController.IsAllRunsSelected}"
+                    ToolTip.Tip="Показать попытки всех групп вместе"
+                    IsVisible="{Binding RunsController.ShowAllOption}">
+                <Button Classes="run-chip-main"
+                        Command="{Binding SelectRunByIdCommand}">
+                    <TextBlock Text="{Binding RunsController.AllChipText}"
+                               MaxWidth="180"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </Button>
+            </Border>
+        </WrapPanel>
         <Border x:Name="ArchivedRunBanner"
                 Classes="run-banner info"
                 IsVisible="{Binding RunsController.IsViewingArchivedRun}">
