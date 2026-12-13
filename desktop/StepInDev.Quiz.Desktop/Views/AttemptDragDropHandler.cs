@@ -11,10 +11,10 @@ using StepInDev.Quiz.Desktop.ViewModels;
 namespace StepInDev.Quiz.Desktop.Views;
 
 /// <summary>
-/// Drag-and-drop of student rows onto group chips, group dividers in «Все»,
-/// and «+ Новая группа». Mirrors <c>LibraryTreeView</c>: a 6px threshold so
-/// plain clicks still open answers, a floating dark pill tooltip, and
-/// <c>.drop-target</c> accent highlights on valid targets.
+/// Drag-and-drop of student rows onto group chips, group dividers and student
+/// rows of another group in «Все», and «+ Новая группа». Mirrors <c>LibraryTreeView</c>:
+/// a 6px threshold so plain clicks still open answers, a floating dark pill tooltip,
+/// and <c>.drop-target</c> accents (whole target group when hovering its divider/rows).
 /// </summary>
 public sealed class AttemptDragDropHandler
 {
@@ -32,9 +32,13 @@ public sealed class AttemptDragDropHandler
     private PointerPressedEventArgs? _dragPress;
     private QuizAttemptRowViewModel? _pressedRow;
     private IReadOnlyList<Guid>? _activeDraggedIds;
+    private HashSet<Guid> _activeDraggedIdSet = [];
     private IReadOnlyList<Guid> _activeSourceRunIds = [];
     private string? _activeDragTitle;
-    private Control? _lastDropTargetControl;
+    private readonly List<Control> _highlightedControls = [];
+    private Control? _highlightedSingleControl;
+    private Guid? _highlightedGroupRunId;
+    private int _highlightedItemCount;
 
     public AttemptDragDropHandler(QuizAttemptsPanelView owner)
     {
@@ -67,6 +71,7 @@ public sealed class AttemptDragDropHandler
     {
         ArgumentNullException.ThrowIfNull(rows);
         _activeDraggedIds = rows.Select(row => row.Id).ToList();
+        _activeDraggedIdSet = rows.Select(row => row.Id).ToHashSet();
         _activeSourceRunIds = rows.Select(row => row.RunId).Distinct().ToList();
         _activeDragTitle = rows.Count == 1
             ? rows[0].FullName
@@ -216,19 +221,23 @@ public sealed class AttemptDragDropHandler
             return;
         }
 
+        e.DragEffects = UpdateDragOverPreview(hit, e.GetPosition(_dragOverlayHost));
+    }
+
+    internal DragDropEffects UpdateDragOverPreview(Visual hit, Point pointerInOverlay)
+    {
         if (!TryResolveDropTarget(hit, out var target))
         {
-            e.DragEffects = DragDropEffects.None;
             ClearDropTargetClass();
             _dragTooltipOverlay.Show(
-                _activeDragTitle!, string.Empty, e.GetPosition(_dragOverlayHost), _dragOverlayHost.Bounds.Size);
-            return;
+                _activeDragTitle!, string.Empty, pointerInOverlay, _dragOverlayHost.Bounds.Size);
+            return DragDropEffects.None;
         }
 
         ApplyDropTargetClass(target);
         _dragTooltipOverlay.Show(
-            _activeDragTitle!, target.Subtitle, e.GetPosition(_dragOverlayHost), _dragOverlayHost.Bounds.Size);
-        e.DragEffects = target.IsAllowed ? DragDropEffects.Move : DragDropEffects.None;
+            _activeDragTitle!, target.Subtitle, pointerInOverlay, _dragOverlayHost.Bounds.Size);
+        return target.IsAllowed ? DragDropEffects.Move : DragDropEffects.None;
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
@@ -281,8 +290,30 @@ public sealed class AttemptDragDropHandler
             return true;
         }
 
+        if (visual is Border { DataContext: QuizAttemptRowViewModel row } attemptBorder
+            && attemptBorder.Classes.Contains("attempt-item"))
+        {
+            return TryResolveAttemptRowTarget(attemptBorder, row, panel, out target);
+        }
+
         target = default;
         return false;
+    }
+
+    private bool TryResolveAttemptRowTarget(Border border, QuizAttemptRowViewModel row,
+        QuizAttemptsPanelViewModel panel, out AttemptDropTarget target)
+    {
+        if (!panel.RunsController.IsAllRunsSelected
+            || !IsAllowedFor(row.RunId)
+            || _activeDraggedIdSet.Contains(row.Id))
+        {
+            target = default;
+            return false;
+        }
+
+        target = new AttemptDropTarget(border, row.RunId, IsNewRun: false, IsAllowed: true,
+            Subtitle: $"В группу «{panel.RunsController.LabelFor(row.RunId)}»", HighlightGroup: true);
+        return true;
     }
 
     private AttemptDropTarget ChipTarget(Border border, QuizRunChipViewModel chip, Guid targetRunId)
@@ -301,7 +332,7 @@ public sealed class AttemptDragDropHandler
         var subtitle = allowed
             ? $"В группу «{panel.RunsController.LabelFor(targetRunId)}»"
             : "Уже в этой группе";
-        return new AttemptDropTarget(divider, targetRunId, IsNewRun: false, allowed, subtitle);
+        return new AttemptDropTarget(divider, targetRunId, IsNewRun: false, allowed, subtitle, HighlightGroup: true);
     }
 
     private bool IsAllowedFor(Guid targetRunId) =>
@@ -347,18 +378,81 @@ public sealed class AttemptDragDropHandler
 
     private void ApplyDropTargetClass(AttemptDropTarget target)
     {
-        ClearDropTargetClass();
-        if (target is { IsAllowed: true, Control: Control control })
+        if (!target.IsAllowed)
         {
+            ClearDropTargetClass();
+            return;
+        }
+
+        if (target is { HighlightGroup: true, TargetRunId: Guid groupRunId })
+        {
+            if (_highlightedGroupRunId == groupRunId
+                && _highlightedSingleControl is null
+                && _highlightedItemCount == _attemptsList.ItemCount)
+            {
+                return;
+            }
+
+            ClearDropTargetClass();
+            HighlightGroup(groupRunId);
+            return;
+        }
+
+        if (target.Control is Control control)
+        {
+            if (ReferenceEquals(_highlightedSingleControl, control)
+                && _highlightedGroupRunId is null)
+            {
+                return;
+            }
+
+            ClearDropTargetClass();
             control.Classes.Add("drop-target");
-            _lastDropTargetControl = control;
+            _highlightedControls.Add(control);
+            _highlightedSingleControl = control;
         }
     }
 
+    private void HighlightGroup(Guid targetRunId)
+    {
+        var controls = _attemptsList.GetVisualDescendants()
+            .Where(descendant => IsGroupDividerFor(descendant, targetRunId)
+                || IsAttemptItemFor(descendant, targetRunId))
+            .Cast<Control>()
+            .ToList();
+        foreach (var control in controls)
+        {
+            control.Classes.Add("drop-target");
+        }
+
+        _highlightedControls.AddRange(controls);
+        controls.OfType<Border>().LastOrDefault()?.Classes.Add("drop-target-last");
+        _highlightedGroupRunId = targetRunId;
+        _highlightedItemCount = _attemptsList.ItemCount;
+    }
+
+    private static bool IsGroupDividerFor(Visual visual, Guid runId) =>
+        visual is Button { IsVisible: true, DataContext: QuizAttemptRowViewModel row } divider
+        && row.RunId == runId
+        && divider.Classes.Contains("run-group-divider");
+
+    private static bool IsAttemptItemFor(Visual visual, Guid runId) =>
+        visual is Border { DataContext: QuizAttemptRowViewModel row } border
+        && row.RunId == runId
+        && border.Classes.Contains("attempt-item");
+
     private void ClearDropTargetClass()
     {
-        _lastDropTargetControl?.Classes.Remove("drop-target");
-        _lastDropTargetControl = null;
+        foreach (var classes in _highlightedControls.Select(control => control.Classes))
+        {
+            classes.Remove("drop-target");
+            classes.Remove("drop-target-last");
+        }
+
+        _highlightedControls.Clear();
+        _highlightedSingleControl = null;
+        _highlightedGroupRunId = null;
+        _highlightedItemCount = 0;
     }
 
     private void ClearDragState()
@@ -368,9 +462,10 @@ public sealed class AttemptDragDropHandler
         _pressedRow = null;
     }
 
-    private void EndActiveDrag()
+    internal void EndActiveDrag()
     {
         _activeDraggedIds = null;
+        _activeDraggedIdSet = [];
         _activeSourceRunIds = [];
         _activeDragTitle = null;
         ClearDropTargetClass();
@@ -388,4 +483,5 @@ internal readonly record struct AttemptDropTarget(
     Guid? TargetRunId,
     bool IsNewRun,
     bool IsAllowed,
-    string Subtitle);
+    string Subtitle,
+    bool HighlightGroup = false);

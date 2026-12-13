@@ -221,6 +221,11 @@
         <Setter Property="Height" Value="20" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Border.attempt-item">
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="8,4" />
+    </Style>
     <Style Selector="Border.attempt-item.selected">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
     </Style>
@@ -243,6 +248,17 @@
     <Style Selector="Button.run-group-divider.drop-target /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Border.attempt-item.drop-target">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="BorderThickness" Value="2,0,2,1" />
+        <Setter Property="Padding" Value="6,4,6,4" />
+    </Style>
+    <Style Selector="Border.attempt-item.drop-target.drop-target-last">
+        <Setter Property="BorderThickness" Value="2,0,2,2" />
+        <Setter Property="Padding" Value="6,4,6,3" />
+        <Setter Property="CornerRadius" Value="0,0,4,4" />
     </Style>
     <Style Selector="Border.move-subject-pill">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />

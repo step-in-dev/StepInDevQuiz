@@ -70,6 +70,67 @@ public sealed class QuizRunScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_DragOverGroupRow()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = new QuizRunSummary(
+            Guid.NewGuid(), quizId, "5 «Б»", Day, true, 2, 1, Day.AddMinutes(16));
+        var firstRun = new QuizRunSummary(
+            Guid.NewGuid(), quizId, "5 «А» (1 гр.)", Day.AddDays(-2), false, 2, 2,
+            Day.AddDays(-2).AddMinutes(24));
+        var secondRun = new QuizRunSummary(
+            Guid.NewGuid(), quizId, "5 «А» (2 гр.)", Day.AddDays(-1), false, 1, 1,
+            Day.AddDays(-1).AddMinutes(10));
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview(
+                [activeRun, secondRun, firstRun],
+                Day.AddMinutes(16)));
+        panel.RunsController.Select(null);
+
+        panel.Attempts.Add(Row("Сидоров Пётр", activeRun.Id, Day.AddMinutes(12)));
+        panel.Attempts.Add(Row("Иванов Иван", activeRun.Id, Day.AddMinutes(2), submitted: true));
+        panel.Attempts.Add(Row("Козлова Мария", secondRun.Id, Day.AddDays(-1).AddMinutes(2), submitted: true));
+        panel.Attempts.Add(Row("Волков Олег", firstRun.Id, Day.AddDays(-2).AddMinutes(20), submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", firstRun.Id, Day.AddDays(-2).AddMinutes(2), submitted: true));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunState();
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window
+        {
+            Width = 1100,
+            Height = 520,
+            Content = view,
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var sidorov = panel.Attempts.Single(row => row.FullName == "Сидоров Пётр");
+        var petrova = panel.Attempts.Single(row => row.FullName == "Петрова Анна");
+        view.DragDropHandler.BeginActiveDrag([sidorov]);
+        var targetBorder = window.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("attempt-item")
+                && ReferenceEquals(border.DataContext, petrova));
+        var overlayHost = view.FindControl<Panel>("DragOverlayHost")
+            ?? throw new AssertionException("DragOverlayHost should exist.");
+        var pointer = targetBorder.TranslatePoint(
+                new Point(targetBorder.Bounds.Width / 2, targetBorder.Bounds.Height / 2),
+                overlayHost)
+            ?? throw new AssertionException("Could not translate target row point.");
+        Assert.That(
+            view.DragDropHandler.UpdateDragOverPreview(targetBorder, pointer),
+            Is.EqualTo(DragDropEffects.Move));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-drag-over-group-row"));
+    }
+
+    [AvaloniaTest]
     public void Results_RunsArchived()
     {
         using var host = new EditorTestHost();
