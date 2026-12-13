@@ -7,65 +7,122 @@
     <UserControl.Styles>
         <StyleInclude Source="/Views/Styles/ResultsPanelStyles.axaml" />
     </UserControl.Styles>
-    <StackPanel Width="260"
-                Spacing="8"
+    <StackPanel Width="316"
+                Spacing="10"
                 Margin="4">
-        <StackPanel Spacing="2">
-            <TextBlock Text="Перенести в группу"
-                       FontWeight="SemiBold" />
-            <TextBlock x:Name="SubtitleText"
-                       FontSize="12"
-                       Opacity="0.7"
-                       TextTrimming="CharacterEllipsis" />
+        <Grid ColumnDefinitions="Auto,*"
+              ColumnSpacing="8">
+            <TextBlock Text="Перенести"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <Border x:Name="SubjectPill"
+                    Grid.Column="1"
+                    Classes="move-subject-pill"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center">
+                <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon x:Name="SubjectPersonIcon"
+                              Data="{StaticResource PersonIcon}"
+                              Width="13"
+                              Height="13"
+                              Foreground="{StaticResource AppAccentBrush}"
+                              Margin="0,0,5,0"
+                              VerticalAlignment="Center" />
+                    <TextBlock x:Name="SubjectText"
+                               Grid.Column="1"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource AppPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </Grid>
+        <StackPanel x:Name="TargetsSection"
+                    Spacing="4">
+            <TextBlock Text="В существующую группу"
+                       Classes="move-section-label" />
+            <ScrollViewer x:Name="TargetsScroller"
+                          MaxHeight="200"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="TargetsList">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="2" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:QuizRunOptionViewModel">
+                            <Button Classes="move-target-item"
+                                    Click="OnTargetClick">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                    <PathIcon Grid.Column="0"
+                                              Data="{StaticResource FolderIcon}"
+                                              Width="14"
+                                              Height="14"
+                                              Foreground="{StaticResource AppPrimaryBrush}"
+                                              Opacity="0.65"
+                                              Margin="0,0,8,0"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Label}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <Border Grid.Column="2"
+                                            Classes="move-target-active-badge"
+                                            IsVisible="{Binding IsActive}"
+                                            Margin="6,0,0,0"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal"
+                                                    Spacing="4"
+                                                    VerticalAlignment="Center">
+                                            <Ellipse Width="6"
+                                                     Height="6"
+                                                     Fill="{StaticResource AppSuccessBrush}"
+                                                     VerticalAlignment="Center" />
+                                            <TextBlock Text="текущая"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AppSuccessBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding CountText}"
+                                               FontSize="12"
+                                               Opacity="0.6"
+                                               Margin="8,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </StackPanel>
-        <ScrollViewer x:Name="TargetsScroller"
-                      MaxHeight="200"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="TargetsList">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:QuizRunOptionViewModel">
-                        <Button Classes="move-target-item"
-                                Click="OnTargetClick">
-                            <Grid ColumnDefinitions="Auto,*,Auto"
-                                  ColumnSpacing="6">
-                                <Ellipse Width="7"
-                                         Height="7"
-                                         Fill="{StaticResource AppSuccessBrush}"
-                                         IsVisible="{Binding IsActive}"
-                                         VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding Label}"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding CountText}"
-                                           Opacity="0.65"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
         <Border x:Name="TargetsDivider"
                 Height="1"
                 Background="{StaticResource AppBorderSubtleBrush}" />
-        <TextBlock Text="В новую группу"
-                   FontWeight="SemiBold"
-                   FontSize="12" />
-        <TextBox x:Name="NewGroupNameBox"
-                 PlaceholderText="Новая группа (необязательно)"
-                 MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
-                 KeyDown="OnNewGroupNameKeyDown" />
-        <StackPanel Orientation="Horizontal"
-                    Spacing="8"
-                    HorizontalAlignment="Right">
-            <Button Content="Отмена"
-                    Click="OnCancelClick" />
-            <Button Content="Создать"
-                    Classes="primary"
-                    Click="OnCreateClick" />
+        <StackPanel Spacing="6">
+            <TextBlock Text="В новую группу"
+                       Classes="move-section-label" />
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="6">
+                <TextBox x:Name="NewGroupNameBox"
+                         Grid.Column="0"
+                         PlaceholderText="Название (необязательно)"
+                         MaxLength="{x:Static attempts:QuizRun.NameMaxLength}"
+                         VerticalAlignment="Center"
+                         KeyDown="OnNewGroupNameKeyDown" />
+                <Button x:Name="CreateAndMoveButton"
+                        Grid.Column="1"
+                        Content="Перенести"
+                        Classes="primary"
+                        Padding="10,6"
+                        VerticalAlignment="Stretch"
+                        Click="OnCreateClick" />
+            </Grid>
         </StackPanel>
     </StackPanel>
 </UserControl>

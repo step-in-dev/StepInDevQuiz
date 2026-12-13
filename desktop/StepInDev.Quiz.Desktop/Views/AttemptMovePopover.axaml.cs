@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -57,12 +58,15 @@ public partial class AttemptMovePopover : UserControl
         _panel = panel;
         _close = close;
         _attemptIds = rows.Select(row => row.Id).ToList();
-        SubtitleText.Text = rows.Count == 1
+        var isSingle = rows.Count == 1;
+        SubjectPersonIcon.IsVisible = isSingle;
+        SubjectText.Text = isSingle
             ? rows[0].FullName
-            : $"Выбрано: {rows.Count}";
+            : $"{rows.Count} {RussianCopy.Plural(rows.Count, "результат", "результата", "результатов")}";
+        ToolTip.SetTip(SubjectPill, isSingle ? rows[0].FullName : null);
         var targets = panel.GetMoveTargetsFor(rows);
         TargetsList.ItemsSource = targets;
-        TargetsScroller.IsVisible = targets.Count > 0;
+        TargetsSection.IsVisible = targets.Count > 0;
         TargetsDivider.IsVisible = targets.Count > 0;
         NewGroupNameBox.Text = string.Empty;
     }
@@ -84,8 +88,6 @@ public partial class AttemptMovePopover : UserControl
     }
 
     private void OnCreateClick(object? sender, RoutedEventArgs e) => SubmitNewGroup();
-
-    private void OnCancelClick(object? sender, RoutedEventArgs e) => Close();
 
     private void OnNewGroupNameKeyDown(object? sender, KeyEventArgs e)
     {

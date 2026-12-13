@@ -50,7 +50,10 @@ public sealed class ResultsPanelMoveTests
         Assert.That(
             popover.GetVisualDescendants().OfType<TextBlock>()
                 .Any(text => text.Text == "Иванов Иван"),
-            Is.True, "Single-row popover subtitle should be the student name");
+            Is.True, "Single-row popover subject pill should show the student name");
+        Assert.That(
+            popover.FindControl<PathIcon>("SubjectPersonIcon")?.IsVisible,
+            Is.True, "Single-row popover should show the person icon beside the student name");
         var targetButtons = popover.GetVisualDescendants().OfType<Button>()
             .Where(button => button.Classes.Contains("move-target-item"))
             .ToList();
@@ -120,8 +123,11 @@ public sealed class ResultsPanelMoveTests
         var popover = Popover(window)!;
         Assert.That(
             popover.GetVisualDescendants().OfType<TextBlock>()
-                .Any(text => text.Text == "Выбрано: 2"),
+                .Any(text => text.Text == "2 результата"),
             Is.True);
+        Assert.That(
+            popover.FindControl<PathIcon>("SubjectPersonIcon")?.IsVisible,
+            Is.False, "Multi-row popover should hide the single-person icon");
         var target = popover.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Classes.Contains("move-target-item")
                 && button.GetVisualDescendants().OfType<TextBlock>()

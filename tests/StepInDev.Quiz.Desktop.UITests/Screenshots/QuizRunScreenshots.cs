@@ -223,6 +223,50 @@ public sealed class QuizRunScreenshots
     }
 
     [AvaloniaTest]
+    public void Results_RunsMovePopoverMulti()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        var quizId = Guid.NewGuid();
+        var activeRun = Summary(quizId, "5 «Б»", Day, active: true, attempts: 3);
+        var archivedRun = Summary(quizId, "5 «А»", Day.AddDays(-1), active: false, attempts: 4);
+        var thirdRun = Summary(quizId, "5 «В»", Day.AddDays(-2), active: false, attempts: 2);
+        panel.RunsController.ApplyOverview(
+            quizId,
+            new QuizRunsOverview([activeRun, archivedRun, thirdRun], Day));
+        panel.RunsController.Select(archivedRun.Id);
+        panel.Attempts.Add(Row("Иванов Иван", archivedRun.Id, Day, submitted: true));
+        panel.Attempts.Add(Row("Петрова Анна", archivedRun.Id, Day.AddMinutes(5), submitted: true));
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+        panel.ShowResultsChrome = true;
+        panel.ApplyRowRunState();
+        panel.ToggleRowSelection(panel.Attempts[0], isShiftHeld: false);
+        panel.ToggleRowSelection(panel.Attempts[1], isShiftHeld: false);
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var selectionBar = view.FindControl<QuizAttemptSelectionBar>("SelectionBar")
+            ?? throw new AssertionException("SelectionBar should exist");
+        var bulkMoveButton = selectionBar.FindControl<Button>("BulkMoveButton")
+            ?? throw new AssertionException("BulkMoveButton should exist");
+        var popover = new AttemptMovePopover();
+        var flyout = new Flyout
+        {
+            Content = popover,
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+        };
+        popover.Configure(panel, [panel.Attempts[0], panel.Attempts[1]], flyout.Hide);
+        flyout.ShowAt(bulkMoveButton);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "results-runs-move-popover-multi"));
+    }
+
+    [AvaloniaTest]
     public void Results_AttemptRowContextMenu()
     {
         using var host = new EditorTestHost();
