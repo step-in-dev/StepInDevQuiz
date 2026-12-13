@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
         OffScreenMarginProperty,
         WindowDecorationMarginProperty,
         WindowStateProperty,
+        IsActiveProperty,
     ];
 
     private readonly string? _settingsPath;
@@ -179,7 +181,15 @@ public partial class MainWindow : Window
         });
     }
 
-    internal void ApplyChromeLayout(bool isExtended, Thickness offScreenMargin)
+    internal void ApplyChromeLayout(bool isExtended, Thickness offScreenMargin) =>
+        ApplyChromeLayout(isExtended, offScreenMargin, WindowState, OperatingSystem.IsLinux(), IsActive);
+
+    internal void ApplyChromeLayout(
+        bool isExtended,
+        Thickness offScreenMargin,
+        WindowState windowState,
+        bool isLinux,
+        bool isActive = true)
     {
         if (!_isComponentInitialized)
         {
@@ -192,6 +202,21 @@ public partial class MainWindow : Window
         HeaderBar.Padding = isExtended
             ? new Thickness(8, 2, 0, 2)
             : new Thickness(8, 6, 8, 4);
+
+        var showFrameBorder = isLinux && isExtended && windowState == WindowState.Normal;
+        WindowFrameBorder.IsVisible = showFrameBorder;
+        if (showFrameBorder)
+        {
+            WindowFrameBorder.BorderBrush = ResolveWindowFrameBorderBrush(isActive);
+        }
+    }
+
+    private IBrush? ResolveWindowFrameBorderBrush(bool isActive)
+    {
+        var key = isActive ? "WindowFrameActiveBorderBrush" : "WindowFrameInactiveBorderBrush";
+        return this.TryGetResource(key, ActualThemeVariant, out var value)
+            ? value as IBrush
+            : null;
     }
 
     private void UpdateChromeLayout() =>

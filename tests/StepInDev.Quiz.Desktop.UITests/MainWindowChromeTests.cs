@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -68,6 +69,55 @@ public sealed class MainWindowChromeTests
         Assert.That(brandBadge.IsVisible, Is.True);
         Assert.That(captionSpacer.Width, Is.EqualTo(MainWindow.CaptionButtonsReserveWidth));
         Assert.That(rootHost.Margin, Is.EqualTo(new Thickness(8)));
+    }
+
+    [AvaloniaTest]
+    public void WindowFrameBorder_ShowsOnlyOnLinuxExtendedNormalStateAndReflectsActiveState()
+    {
+        using var host = new EditorTestHost();
+        var window = ShowMainWindow(host, 1100, 720);
+
+        var frameBorder = FindByName<Border>(window, "WindowFrameBorder");
+        Assert.That(frameBorder.IsHitTestVisible, Is.False);
+        Assert.That(frameBorder.BorderThickness, Is.EqualTo(new Thickness(1)));
+        Assert.That(frameBorder.Background, Is.Null);
+        Assert.That(frameBorder.CornerRadius, Is.EqualTo(default(CornerRadius)));
+
+        var activeBrush = window.Resources["WindowFrameActiveBorderBrush"];
+        var inactiveBrush = window.Resources["WindowFrameInactiveBorderBrush"];
+        Assert.That(inactiveBrush, Is.Not.SameAs(activeBrush));
+        Assert.That(
+            ((SolidColorBrush)activeBrush!).Color,
+            Is.EqualTo(Color.Parse("#8A96A6")));
+        Assert.That(
+            ((SolidColorBrush)inactiveBrush!).Color,
+            Is.EqualTo(Color.Parse("#B8C0CC")));
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal, isLinux: true, isActive: true);
+        Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderBrush, Is.SameAs(activeBrush));
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal, isLinux: true, isActive: false);
+        Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderBrush, Is.SameAs(inactiveBrush));
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Maximized, isLinux: true);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.FullScreen, isLinux: true);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: false, default, WindowState.Normal, isLinux: true);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal, isLinux: false);
+        Assert.That(frameBorder.IsVisible, Is.False);
     }
 
     [AvaloniaTest]

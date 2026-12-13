@@ -21,6 +21,8 @@
     <Window.Resources>
         <!-- Match ExtendClientAreaTitleBarHeightHint so caption buttons touch the top window edge. -->
         <x:Double x:Key="CaptionButtonHeight">44</x:Double>
+        <SolidColorBrush x:Key="WindowFrameActiveBorderBrush" Color="#8A96A6" />
+        <SolidColorBrush x:Key="WindowFrameInactiveBorderBrush" Color="#B8C0CC" />
     </Window.Resources>
 
     <Window.WindowDecorationsTheme>
@@ -304,5 +306,15 @@
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
         </Border>
+
+        <!-- 1 px outer frame for Linux extended chrome: Window.Background is opaque, so
+             Avalonia's drawn-decorations border in the underlay layer is painted over.
+             Visibility/brush are driven by ApplyChromeLayout; IsHitTestVisible=False keeps
+             X11 edge resize grips, header drag, and caption buttons working. -->
+        <Border x:Name="WindowFrameBorder"
+                BorderBrush="{StaticResource WindowFrameActiveBorderBrush}"
+                BorderThickness="1"
+                IsHitTestVisible="False"
+                IsVisible="False" />
     </Panel>
 </Window>
