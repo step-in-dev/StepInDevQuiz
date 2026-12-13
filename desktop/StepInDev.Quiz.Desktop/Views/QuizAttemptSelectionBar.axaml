@@ -5,9 +5,20 @@
              x:DataType="vm:QuizAttemptsPanelViewModel"
              x:Name="Root">
     <Border Classes="selection-bar">
-        <Grid ColumnDefinitions="*,Auto"
+        <Grid ColumnDefinitions="Auto,*"
               ColumnSpacing="4">
+            <Button x:Name="ClearSelectionButton"
+                    Grid.Column="0"
+                    Classes="selection-action selection-clear"
+                    ToolTip.Tip="Снять выбор (Esc)"
+                    AutomationProperties.Name="Снять выбор"
+                    Command="{Binding ClearSelectionCommand}">
+                <PathIcon Data="{StaticResource DismissIcon}"
+                          Width="12"
+                          Height="12" />
+            </Button>
             <ScrollViewer x:Name="SelectionActionsScroller"
+                          Grid.Column="1"
                           HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollBarVisibility="Disabled">
                 <StackPanel Orientation="Horizontal"
@@ -52,16 +63,6 @@
                     </Button>
                 </StackPanel>
             </ScrollViewer>
-            <Button x:Name="ClearSelectionButton"
-                    Grid.Column="1"
-                    Classes="selection-action selection-clear"
-                    ToolTip.Tip="Снять выбор (Esc)"
-                    AutomationProperties.Name="Снять выбор"
-                    Command="{Binding ClearSelectionCommand}">
-                <PathIcon Data="{StaticResource DismissIcon}"
-                          Width="12"
-                          Height="12" />
-            </Button>
         </Grid>
     </Border>
 </UserControl>

@@ -327,21 +327,21 @@ public sealed class ResultsPanelMoveTests
             .Single(border => border.Classes.Contains("selection-bar"));
         Assert.That(selectionPill.Bounds.Width, Is.LessThan(window.Bounds.Width * 0.75),
             $"Selection pill should hug its actions instead of stretching across the pane (pill width={selectionPill.Bounds.Width}, window width={window.Bounds.Width}).");
-        var scrollerRight = scroller
-            .TranslatePoint(new Point(scroller.Bounds.Width, 0), window)!.Value.X;
-        var clearLeft = clearButton.TranslatePoint(new Point(0, 0), window)!.Value.X;
-        Assert.That(scrollerRight, Is.LessThanOrEqualTo(clearLeft + 0.01),
-            $"Actions must end before «×» starts (actions right={scrollerRight}, clear left={clearLeft}).");
+        var clearRight = clearButton
+            .TranslatePoint(new Point(clearButton.Bounds.Width, 0), window)!.Value.X;
+        var scrollerLeft = scroller.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        Assert.That(clearRight, Is.LessThanOrEqualTo(scrollerLeft + 0.01),
+            $"«×» must end before actions start (clear right={clearRight}, actions left={scrollerLeft}).");
 
         window.Width = 220;
         Dispatcher.UIThread.RunJobs();
         Assert.That(scroller.Extent.Width, Is.GreaterThan(scroller.Viewport.Width),
             "Extremely narrow pane should overflow the actions scroller (extent > viewport).");
-        var squeezedScrollerRight = scroller
-            .TranslatePoint(new Point(scroller.Bounds.Width, 0), window)!.Value.X;
-        var squeezedClearLeft = clearButton.TranslatePoint(new Point(0, 0), window)!.Value.X;
-        Assert.That(squeezedScrollerRight, Is.LessThanOrEqualTo(squeezedClearLeft + 0.01),
-            $"Clipped actions must end before «×» starts (actions right={squeezedScrollerRight}, clear left={squeezedClearLeft}).");
+        var squeezedClearRight = clearButton
+            .TranslatePoint(new Point(clearButton.Bounds.Width, 0), window)!.Value.X;
+        var squeezedScrollerLeft = scroller.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        Assert.That(squeezedClearRight, Is.LessThanOrEqualTo(squeezedScrollerLeft + 0.01),
+            $"«×» must end before clipped actions start (clear right={squeezedClearRight}, actions left={squeezedScrollerLeft}).");
     }
 
     [AvaloniaTest]
