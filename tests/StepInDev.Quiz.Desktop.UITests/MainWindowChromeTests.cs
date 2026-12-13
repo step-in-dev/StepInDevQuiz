@@ -164,6 +164,11 @@ public sealed class MainWindowChromeTests
             .SingleOrDefault(setter => setter.Property == WindowDrawnDecorations.DefaultShadowThicknessProperty);
         Assert.That(shadowSetter?.Value, Is.EqualTo(default(Thickness)));
 
+        var frameSetter = theme.Setters
+            .OfType<Setter>()
+            .SingleOrDefault(setter => setter.Property == WindowDrawnDecorations.DefaultFrameThicknessProperty);
+        Assert.That(frameSetter?.Value, Is.EqualTo(new Thickness(6, 4, 6, 6)));
+
         var brandBadge = FindByName<Image>(window, "AppBrandBadge");
         Assert.That(brandBadge.Width, Is.EqualTo(30));
         Assert.That(brandBadge.Height, Is.EqualTo(30));

@@ -29,8 +29,12 @@
         <ControlTheme TargetType="WindowDrawnDecorations"
                       BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
             <!-- MainWindow paints an opaque ImageBrush across the full window; zeroing the
-                 client-side shadow inset keeps caption buttons aligned with HeaderBar in Normal state. -->
+                 client-side shadow inset keeps caption buttons aligned with HeaderBar in Normal state,
+                 while a wider DefaultFrameThickness restores comfortable Linux CSD resize grips
+                 (TopLevelHost sets ResizeGripLayer.GripThickness = FrameThickness + ShadowThickness;
+                 PART_WindowBorder sits behind the opaque background, so the visible border stays 1 px). -->
             <Setter Property="DefaultShadowThickness" Value="0" />
+            <Setter Property="DefaultFrameThickness" Value="6,4,6,6" />
         </ControlTheme>
     </Window.WindowDecorationsTheme>
 
