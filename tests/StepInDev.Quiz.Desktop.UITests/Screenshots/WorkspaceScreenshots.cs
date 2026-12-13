@@ -72,9 +72,16 @@ public sealed class WorkspaceScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(narrowWindow, "shell-compact-header-extended-900"));
 
         narrowWindow.ApplyChromeLayout(
-            isExtended: true, default, WindowState.Normal, isLinux: true, isActive: false);
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.FullFrame, isActive: false);
         Dispatcher.UIThread.RunJobs();
         Assert.DoesNotThrow(() => Screenshot.Capture(narrowWindow, "shell-window-frame-inactive"));
+
+        narrowWindow.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.TopEdgeOnly, isActive: true, renderScaling: 1.0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(narrowWindow, "shell-window-frame-win10-top"));
 
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
         window.ApplyChromeLayout(isExtended: true, default);

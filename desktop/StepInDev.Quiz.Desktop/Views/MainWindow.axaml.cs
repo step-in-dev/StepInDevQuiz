@@ -18,6 +18,13 @@ public partial class MainWindow : Window
 {
     internal const double CaptionButtonsReserveWidth = 144;
 
+    internal enum WindowFrameBorderMode
+    {
+        None,
+        FullFrame,
+        TopEdgeOnly,
+    }
+
     private const double TitleBarDragThreshold = 4;
     private const int UrlColumnIndex = 3;
     private const double UrlColumnMinWidth = 170;
@@ -59,6 +66,7 @@ public partial class MainWindow : Window
         UpdateChromeLayout();
         UpdateUrlColumnLayout();
         PositionChanged += OnPositionChanged;
+        ScalingChanged += OnScalingChanged;
         RestorePlacement();
     }
 
@@ -181,15 +189,46 @@ public partial class MainWindow : Window
         });
     }
 
+    internal static WindowFrameBorderMode ResolveFrameBorderMode(
+        bool isLinux,
+        bool isWindows,
+        bool isWindows11OrLater)
+    {
+        if (isLinux)
+        {
+            return WindowFrameBorderMode.FullFrame;
+        }
+
+        if (isWindows && !isWindows11OrLater)
+        {
+            return WindowFrameBorderMode.TopEdgeOnly;
+        }
+
+        return WindowFrameBorderMode.None;
+    }
+
+    private static WindowFrameBorderMode ResolveCurrentFrameBorderMode() =>
+        ResolveFrameBorderMode(
+            OperatingSystem.IsLinux(),
+            OperatingSystem.IsWindows(),
+            OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000));
+
     internal void ApplyChromeLayout(bool isExtended, Thickness offScreenMargin) =>
-        ApplyChromeLayout(isExtended, offScreenMargin, WindowState, OperatingSystem.IsLinux(), IsActive);
+        ApplyChromeLayout(
+            isExtended,
+            offScreenMargin,
+            WindowState,
+            ResolveCurrentFrameBorderMode(),
+            IsActive,
+            RenderScaling);
 
     internal void ApplyChromeLayout(
         bool isExtended,
         Thickness offScreenMargin,
         WindowState windowState,
-        bool isLinux,
-        bool isActive = true)
+        WindowFrameBorderMode frameBorderMode,
+        bool isActive = true,
+        double renderScaling = 1)
     {
         if (!_isComponentInitialized)
         {
@@ -203,17 +242,40 @@ public partial class MainWindow : Window
             ? new Thickness(8, 2, 0, 2)
             : new Thickness(8, 6, 8, 4);
 
-        var showFrameBorder = isLinux && isExtended && windowState == WindowState.Normal;
-        WindowFrameBorder.IsVisible = showFrameBorder;
-        if (showFrameBorder)
-        {
-            WindowFrameBorder.BorderBrush = ResolveWindowFrameBorderBrush(isActive);
-        }
+        UpdateWindowFrameBorder(isExtended, windowState, frameBorderMode, isActive, renderScaling);
     }
 
-    private IBrush? ResolveWindowFrameBorderBrush(bool isActive)
+    private void UpdateWindowFrameBorder(
+        bool isExtended,
+        WindowState windowState,
+        WindowFrameBorderMode frameBorderMode,
+        bool isActive,
+        double renderScaling)
     {
-        var key = isActive ? "WindowFrameActiveBorderBrush" : "WindowFrameInactiveBorderBrush";
+        var showFrameBorder = isExtended
+            && windowState == WindowState.Normal
+            && frameBorderMode != WindowFrameBorderMode.None;
+        WindowFrameBorder.IsVisible = showFrameBorder;
+        if (!showFrameBorder)
+        {
+            return;
+        }
+
+        WindowFrameBorder.BorderThickness = frameBorderMode == WindowFrameBorderMode.TopEdgeOnly
+            ? new Thickness(0, 1.0 / Math.Max(renderScaling, 1.0), 0, 0)
+            : new Thickness(1);
+        WindowFrameBorder.BorderBrush = ResolveWindowFrameBorderBrush(frameBorderMode, isActive);
+    }
+
+    private IBrush? ResolveWindowFrameBorderBrush(WindowFrameBorderMode frameBorderMode, bool isActive)
+    {
+        var key = (frameBorderMode, isActive) switch
+        {
+            (WindowFrameBorderMode.TopEdgeOnly, true) => "Windows10TopFrameActiveBorderBrush",
+            (WindowFrameBorderMode.TopEdgeOnly, false) => "Windows10TopFrameInactiveBorderBrush",
+            (_, true) => "WindowFrameActiveBorderBrush",
+            (_, false) => "WindowFrameInactiveBorderBrush",
+        };
         return this.TryGetResource(key, ActualThemeVariant, out var value)
             ? value as IBrush
             : null;
@@ -221,6 +283,9 @@ public partial class MainWindow : Window
 
     private void UpdateChromeLayout() =>
         ApplyChromeLayout(IsExtendedIntoWindowDecorations, OffScreenMargin);
+
+    private void OnScalingChanged(object? sender, EventArgs e) =>
+        UpdateChromeLayout();
 
     private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

@@ -23,6 +23,8 @@
         <x:Double x:Key="CaptionButtonHeight">44</x:Double>
         <SolidColorBrush x:Key="WindowFrameActiveBorderBrush" Color="#8A96A6" />
         <SolidColorBrush x:Key="WindowFrameInactiveBorderBrush" Color="#B8C0CC" />
+        <SolidColorBrush x:Key="Windows10TopFrameActiveBorderBrush" Color="#707070" />
+        <SolidColorBrush x:Key="Windows10TopFrameInactiveBorderBrush" Color="#AAAAAA" />
     </Window.Resources>
 
     <Window.WindowDecorationsTheme>
@@ -311,10 +313,12 @@
                        VerticalAlignment="Center" />
         </Border>
 
-        <!-- 1 px outer frame for Linux extended chrome: Window.Background is opaque, so
-             Avalonia's drawn-decorations border in the underlay layer is painted over.
-             Visibility/brush are driven by ApplyChromeLayout; IsHitTestVisible=False keeps
-             X11 edge resize grips, header drag, and caption buttons working. -->
+        <!-- 1 px outer frame for Linux extended chrome, and the 1 physical px top edge on
+             Windows 10 (where DWM omits the top border in extended client-area mode):
+             Window.Background is opaque, so Avalonia's drawn-decorations border in the
+             underlay layer is painted over. Visibility/brush/thickness are driven by
+             ApplyChromeLayout; IsHitTestVisible=False keeps X11 edge resize grips,
+             header drag, and caption buttons working. -->
         <Border x:Name="WindowFrameBorder"
                 BorderBrush="{StaticResource WindowFrameActiveBorderBrush}"
                 BorderThickness="1"

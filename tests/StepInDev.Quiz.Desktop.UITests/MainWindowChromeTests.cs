@@ -72,8 +72,21 @@ public sealed class MainWindowChromeTests
     }
 
     [AvaloniaTest]
-    public void WindowFrameBorder_ShowsOnlyOnLinuxExtendedNormalStateAndReflectsActiveState()
+    public void WindowFrameBorder_AppliesPlatformModeActiveTintAndVisibilityMatrix()
     {
+        Assert.That(
+            MainWindow.ResolveFrameBorderMode(isLinux: true, isWindows: false, isWindows11OrLater: false),
+            Is.EqualTo(MainWindow.WindowFrameBorderMode.FullFrame));
+        Assert.That(
+            MainWindow.ResolveFrameBorderMode(isLinux: false, isWindows: true, isWindows11OrLater: false),
+            Is.EqualTo(MainWindow.WindowFrameBorderMode.TopEdgeOnly));
+        Assert.That(
+            MainWindow.ResolveFrameBorderMode(isLinux: false, isWindows: true, isWindows11OrLater: true),
+            Is.EqualTo(MainWindow.WindowFrameBorderMode.None));
+        Assert.That(
+            MainWindow.ResolveFrameBorderMode(isLinux: false, isWindows: false, isWindows11OrLater: false),
+            Is.EqualTo(MainWindow.WindowFrameBorderMode.None));
+
         using var host = new EditorTestHost();
         var window = ShowMainWindow(host, 1100, 720);
 
@@ -85,38 +98,77 @@ public sealed class MainWindowChromeTests
 
         var activeBrush = window.Resources["WindowFrameActiveBorderBrush"];
         var inactiveBrush = window.Resources["WindowFrameInactiveBorderBrush"];
+        var windows10ActiveBrush = window.Resources["Windows10TopFrameActiveBorderBrush"];
+        var windows10InactiveBrush = window.Resources["Windows10TopFrameInactiveBorderBrush"];
         Assert.That(inactiveBrush, Is.Not.SameAs(activeBrush));
+        Assert.That(windows10InactiveBrush, Is.Not.SameAs(windows10ActiveBrush));
         Assert.That(
             ((SolidColorBrush)activeBrush!).Color,
             Is.EqualTo(Color.Parse("#8A96A6")));
         Assert.That(
             ((SolidColorBrush)inactiveBrush!).Color,
             Is.EqualTo(Color.Parse("#B8C0CC")));
+        Assert.That(
+            ((SolidColorBrush)windows10ActiveBrush!).Color,
+            Is.EqualTo(Color.Parse("#707070")));
+        Assert.That(
+            ((SolidColorBrush)windows10InactiveBrush!).Color,
+            Is.EqualTo(Color.Parse("#AAAAAA")));
 
         window.ApplyChromeLayout(
-            isExtended: true, default, WindowState.Normal, isLinux: true, isActive: true);
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.FullFrame, isActive: true);
         Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderThickness, Is.EqualTo(new Thickness(1)));
         Assert.That(frameBorder.BorderBrush, Is.SameAs(activeBrush));
 
         window.ApplyChromeLayout(
-            isExtended: true, default, WindowState.Normal, isLinux: true, isActive: false);
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.FullFrame, isActive: false);
         Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderThickness, Is.EqualTo(new Thickness(1)));
         Assert.That(frameBorder.BorderBrush, Is.SameAs(inactiveBrush));
 
         window.ApplyChromeLayout(
-            isExtended: true, default, WindowState.Maximized, isLinux: true);
+            isExtended: true, default, WindowState.Maximized, MainWindow.WindowFrameBorderMode.FullFrame);
         Assert.That(frameBorder.IsVisible, Is.False);
 
         window.ApplyChromeLayout(
-            isExtended: true, default, WindowState.FullScreen, isLinux: true);
+            isExtended: true, default, WindowState.FullScreen, MainWindow.WindowFrameBorderMode.FullFrame);
         Assert.That(frameBorder.IsVisible, Is.False);
 
         window.ApplyChromeLayout(
-            isExtended: false, default, WindowState.Normal, isLinux: true);
+            isExtended: false, default, WindowState.Normal, MainWindow.WindowFrameBorderMode.FullFrame);
         Assert.That(frameBorder.IsVisible, Is.False);
 
         window.ApplyChromeLayout(
-            isExtended: true, default, WindowState.Normal, isLinux: false);
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.TopEdgeOnly, isActive: true, renderScaling: 1.0);
+        Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderThickness, Is.EqualTo(new Thickness(0, 1, 0, 0)));
+        Assert.That(frameBorder.BorderBrush, Is.SameAs(windows10ActiveBrush));
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal,
+            MainWindow.WindowFrameBorderMode.TopEdgeOnly, isActive: false, renderScaling: 1.5);
+        Assert.That(frameBorder.IsVisible, Is.True);
+        Assert.That(frameBorder.BorderThickness, Is.EqualTo(new Thickness(0, 1.0 / 1.5, 0, 0)));
+        Assert.That(frameBorder.BorderBrush, Is.SameAs(windows10InactiveBrush));
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Maximized, MainWindow.WindowFrameBorderMode.TopEdgeOnly);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.FullScreen, MainWindow.WindowFrameBorderMode.TopEdgeOnly);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: false, default, WindowState.Normal, MainWindow.WindowFrameBorderMode.TopEdgeOnly);
+        Assert.That(frameBorder.IsVisible, Is.False);
+
+        window.ApplyChromeLayout(
+            isExtended: true, default, WindowState.Normal, MainWindow.WindowFrameBorderMode.None);
         Assert.That(frameBorder.IsVisible, Is.False);
     }
 
