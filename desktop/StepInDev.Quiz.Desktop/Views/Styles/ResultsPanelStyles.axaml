@@ -98,7 +98,7 @@
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="8,5" />
-        <Setter Property="Margin" Value="0,6,0,2" />
+        <Setter Property="Margin" Value="0,6,0,0" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -244,10 +244,12 @@
     <Style Selector="Button.run-group-divider.drop-target">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="CornerRadius" Value="4,4,0,0" />
     </Style>
     <Style Selector="Button.run-group-divider.drop-target /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="CornerRadius" Value="4,4,0,0" />
     </Style>
     <Style Selector="Border.attempt-item.drop-target">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />

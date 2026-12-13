@@ -76,6 +76,55 @@ public sealed class ResultsPanelDragDropTests
     }
 
     [AvaloniaTest]
+    public void DragOverGroup_NoDeadZoneBetweenDividerAndRows()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out var archivedRun, out _);
+        var ivanov = panel.Attempts.Single(row => row.FullName == "Иванов Иван");
+        var archivedRows = RowsOf(panel, archivedRun.Id);
+
+        var (view, window) = ShowPanel(panel);
+        var handler = view.DragDropHandler;
+        handler.BeginActiveDrag([ivanov]);
+
+        var dropHost = view.FindControl<Border>("DropHost")
+            ?? throw new AssertionException("DropHost should exist.");
+        var divider = DividerFor(window, archivedRun.Id);
+        var firstRow = AttemptBorder(window, archivedRows[0]);
+        var lastRow = AttemptBorder(window, archivedRows[^1]);
+
+        var dividerOrigin = divider.TranslatePoint(default, dropHost)
+            ?? throw new AssertionException("Could not translate divider.");
+        var firstRowOrigin = firstRow.TranslatePoint(default, dropHost)
+            ?? throw new AssertionException("Could not translate first row.");
+        var lastRowOrigin = lastRow.TranslatePoint(default, dropHost)
+            ?? throw new AssertionException("Could not translate last row.");
+
+        var dividerBottom = dividerOrigin.Y + divider.Bounds.Height;
+        var lastRowBottom = lastRowOrigin.Y + lastRow.Bounds.Height;
+        var sampleX = firstRowOrigin.X + 80;
+
+        Assert.That(firstRowOrigin.Y - dividerBottom, Is.EqualTo(0).Within(0.01),
+            "Divider and first row should meet with no dead margin gap.");
+
+        for (var y = dividerOrigin.Y + 1; y <= lastRowBottom - 1; y += 0.5)
+        {
+            var hit = dropHost.InputHitTest(new Point(sampleX, y)) as Visual;
+            Assert.That(hit, Is.Not.Null, $"Expected hit visual at y={y:0.0}.");
+            Assert.That(handler.TryResolveDropTarget(hit!, out var target), Is.True,
+                $"Expected drop target at y={y:0.0} (dividerBottom={dividerBottom:0.0}, firstRowTop={firstRowOrigin.Y:0.0}).");
+            Assert.That(target.IsAllowed, Is.True, $"Expected allowed target at y={y:0.0}.");
+            Assert.That(target.TargetRunId, Is.EqualTo(archivedRun.Id), $"Expected archived run at y={y:0.0}.");
+            Assert.That(target.HighlightGroup, Is.True, $"Expected whole-group highlight at y={y:0.0}.");
+        }
+
+        handler.EndActiveDrag();
+    }
+
+    [AvaloniaTest]
     public void DragOverSameGroupRow_AndSingleGroupView_IgnoredWithoutHighlight()
     {
         using var host = new EditorTestHost();
