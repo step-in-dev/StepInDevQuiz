@@ -226,17 +226,18 @@ public sealed class AttemptDragDropHandler
 
     internal DragDropEffects UpdateDragOverPreview(Visual hit, Point pointerInOverlay)
     {
+        var title = _activeDragTitle ?? string.Empty;
         if (!TryResolveDropTarget(hit, out var target))
         {
             ClearDropTargetClass();
             _dragTooltipOverlay.Show(
-                _activeDragTitle!, string.Empty, pointerInOverlay, _dragOverlayHost.Bounds.Size);
+                title, string.Empty, pointerInOverlay, _dragOverlayHost.Bounds.Size);
             return DragDropEffects.None;
         }
 
         ApplyDropTargetClass(target);
         _dragTooltipOverlay.Show(
-            _activeDragTitle!, target.Subtitle, pointerInOverlay, _dragOverlayHost.Bounds.Size);
+            title, target.Subtitle, pointerInOverlay, _dragOverlayHost.Bounds.Size);
         return target.IsAllowed ? DragDropEffects.Move : DragDropEffects.None;
     }
 
@@ -386,9 +387,7 @@ public sealed class AttemptDragDropHandler
 
         if (target is { HighlightGroup: true, TargetRunId: Guid groupRunId })
         {
-            if (_highlightedGroupRunId == groupRunId
-                && _highlightedSingleControl is null
-                && _highlightedItemCount == _attemptsList.ItemCount)
+            if (IsCurrentGroupHighlight(groupRunId))
             {
                 return;
             }
@@ -412,6 +411,15 @@ public sealed class AttemptDragDropHandler
             _highlightedSingleControl = control;
         }
     }
+
+    // Fast path is only valid while every highlighted control is still in the
+    // visual tree: a poll can swap a row instance mid-drag without changing
+    // the item count, leaving the fresh row unhighlighted until re-entry.
+    private bool IsCurrentGroupHighlight(Guid groupRunId) =>
+        _highlightedGroupRunId == groupRunId
+        && _highlightedSingleControl is null
+        && _highlightedItemCount == _attemptsList.ItemCount
+        && _highlightedControls.All(control => control.IsAttachedToVisualTree());
 
     private void HighlightGroup(Guid targetRunId)
     {

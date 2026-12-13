@@ -179,6 +179,58 @@ public sealed class ResultsPanelDragDropTests
         AssertNoDropTargetClasses(window);
     }
 
+    [AvaloniaTest]
+    public void DragOverGroupRow_RowReplacedMidDrag_RehighlightsNewRowOnNextPreview()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out var archivedRun, out _);
+        var ivanov = panel.Attempts.Single(row => row.FullName == "Иванов Иван");
+        var replacedRow = RowsOf(panel, archivedRun.Id)[1];
+
+        var (view, window) = ShowPanel(panel);
+        var handler = view.DragDropHandler;
+        handler.BeginActiveDrag([ivanov]);
+        var replacedBorder = AttemptBorder(window, replacedRow);
+        Assert.That(handler.UpdateDragOverPreview(replacedBorder, PreviewPoint),
+            Is.EqualTo(DragDropEffects.Move));
+        AssertGroupHighlighted(window, archivedRun.Id, RowsOf(panel, archivedRun.Id));
+
+        // Simulate a poll that swaps one row instance for a fresh one mid-drag
+        // without changing the item count.
+        var replacedIndex = panel.Attempts.IndexOf(replacedRow);
+        panel.Attempts.RemoveAt(replacedIndex);
+        var replacement = Row("Козлова Мария", archivedRun.Id, T0.AddMinutes(3));
+        panel.Attempts.Insert(replacedIndex, replacement);
+        panel.ApplyRowRunState();
+        Dispatcher.UIThread.RunJobs();
+
+        var replacementBorder = AttemptBorder(window, replacement);
+        Assert.That(handler.UpdateDragOverPreview(replacementBorder, PreviewPoint),
+            Is.EqualTo(DragDropEffects.Move));
+        AssertGroupHighlighted(window, archivedRun.Id, RowsOf(panel, archivedRun.Id));
+        handler.EndActiveDrag();
+    }
+
+    [AvaloniaTest]
+    public void UpdateDragOverPreview_WithoutActiveDrag_ReturnsNoneWithoutThrowing()
+    {
+        using var host = new EditorTestHost();
+        var runStub = new FakeQuizRunService();
+        using var provider = BuildProvider(runStub, new FakeQuizAttemptService());
+        host.Shell.AttachServicesForTests(provider);
+        using var panel = CreatePanel(host, out _, out _, out _);
+
+        var (view, window) = ShowPanel(panel);
+        var border = AttemptBorder(window, panel.Attempts[0]);
+        Assert.That(
+            view.DragDropHandler.UpdateDragOverPreview(border, PreviewPoint),
+            Is.EqualTo(DragDropEffects.None));
+        AssertNoDropTargetClasses(window);
+    }
+
     private static ServiceProvider BuildProvider(
         FakeQuizRunService runs,
         FakeQuizAttemptService attempts) =>
