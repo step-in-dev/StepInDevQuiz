@@ -22,6 +22,30 @@ public partial class AttemptMovePopover : UserControl
         InitializeComponent();
     }
 
+    public static void ShowAt(
+        Control anchor,
+        QuizAttemptsPanelViewModel panel,
+        IReadOnlyList<QuizAttemptRowViewModel> rows)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        ArgumentNullException.ThrowIfNull(panel);
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var popover = new AttemptMovePopover();
+        var flyout = new Flyout
+        {
+            Content = popover,
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
+        };
+        popover.Configure(panel, rows, flyout.Hide);
+        flyout.Opened += (_, _) => popover.FocusNewGroupBox();
+        flyout.ShowAt(anchor);
+    }
+
     public void Configure(
         QuizAttemptsPanelViewModel panel,
         IReadOnlyList<QuizAttemptRowViewModel> rows,

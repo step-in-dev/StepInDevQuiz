@@ -117,17 +117,78 @@
     </Style>
     <Style Selector="Border.selection-bar">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppTextSelectionBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
-        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Padding" Value="10,0,6,0" />
         <Setter Property="Margin" Value="0" />
-        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.selection-bar TextBlock.selection-summary">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+    </Style>
+    <Style Selector="Border.selection-bar Border.selection-divider">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Background" Value="#332C7A7B" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="2,0" />
     </Style>
     <Style Selector="Border.selection-bar Button.selection-action">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Height" Value="28" />
-        <Setter Property="Padding" Value="10,2" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#1A2C7A7B" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#292C7A7B" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.danger">
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.danger /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#16C62828" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#24C62828" />
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.selection-clear">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="Border.selection-bar Button.selection-action.selection-clear:pointerover">
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="CheckBox.attempt-select-box">
         <Setter Property="Opacity" Value="0" />

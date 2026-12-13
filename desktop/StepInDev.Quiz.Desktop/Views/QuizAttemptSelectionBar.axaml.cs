@@ -1,7 +1,5 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Views;
@@ -13,39 +11,19 @@ public partial class QuizAttemptSelectionBar : UserControl
         InitializeComponent();
     }
 
-    private void OnNewGroupFlyoutOpened(object? sender, EventArgs e)
+    private void OnMoveClick(object? sender, RoutedEventArgs e)
     {
-        NewGroupNameBox.Text = string.Empty;
-        Dispatcher.UIThread.Post(() => NewGroupNameBox.Focus());
-    }
-
-    private void OnNewGroupNameKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
+        if (DataContext is not QuizAttemptsPanelViewModel panel)
         {
-            e.Handled = true;
-            SubmitNewGroup();
+            return;
         }
-        else if (e.Key == Key.Escape)
+
+        var rows = panel.ResolveActionRows(pivot: null);
+        if (rows.Count == 0)
         {
-            e.Handled = true;
-            HideNewGroupFlyout();
+            return;
         }
-    }
 
-    private void OnSubmitNewGroupClick(object? sender, RoutedEventArgs e) => SubmitNewGroup();
-
-    private void OnCancelNewGroupClick(object? sender, RoutedEventArgs e) => HideNewGroupFlyout();
-
-    private void HideNewGroupFlyout() => (BulkMoveNewButton.Flyout as Flyout)?.Hide();
-
-    private void SubmitNewGroup()
-    {
-        var text = NewGroupNameBox.Text;
-        HideNewGroupFlyout();
-        if (DataContext is QuizAttemptsPanelViewModel panel)
-        {
-            panel.MoveSelectedToNewRunCommand.Execute(text);
-        }
+        AttemptMovePopover.ShowAt(BulkMoveButton, panel, rows);
     }
 }

@@ -114,14 +114,6 @@ public partial class QuizAttemptsPanelView : UserControl
         }
 
         var rows = panel.ResolveActionRows(row);
-        var popover = new AttemptMovePopover();
-        var flyout = new Flyout
-        {
-            Content = popover,
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-        };
-        popover.Configure(panel, rows, flyout.Hide);
-        flyout.Opened += (_, _) => popover.FocusNewGroupBox();
         var anchor = FindRowBorder(row) ?? (Control)AttemptsList;
         // Defer until the context menu has closed so showing the flyout is
         // not swallowed by menu teardown.
@@ -129,7 +121,7 @@ public partial class QuizAttemptsPanelView : UserControl
         {
             if (anchor.IsAttachedToVisualTree())
             {
-                flyout.ShowAt(anchor);
+                AttemptMovePopover.ShowAt(anchor, panel, rows);
             }
         });
     }

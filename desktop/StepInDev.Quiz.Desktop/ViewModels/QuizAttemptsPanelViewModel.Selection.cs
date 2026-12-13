@@ -38,10 +38,10 @@ public sealed partial class QuizAttemptsPanelViewModel
     private void ClearSelection() => Selection.Clear(Attempts);
 
     [RelayCommand]
-    private void ToggleSelectAll() => Selection.ToggleAll(Attempts, RunsController.Summaries);
+    private void ToggleSelectAll() => Selection.ToggleAll(Attempts);
 
     internal void ToggleRowSelection(QuizAttemptRowViewModel row, bool isShiftHeld) =>
-        Selection.ToggleRow(row, Attempts, RunsController.Summaries, isShiftHeld);
+        Selection.ToggleRow(row, Attempts, isShiftHeld);
 
     /// <summary>
     /// File-manager rule: acting on a row inside a multi-selection acts on the
@@ -64,14 +64,6 @@ public sealed partial class QuizAttemptsPanelViewModel
         QuizAttemptSelectionController.BuildMoveTargetsFor(rows, RunsController.Summaries);
 
     [RelayCommand]
-    private async Task MoveSelectedToRunAsync(Guid targetRunId) =>
-        await MoveAttemptsToRunAsync(Selection.GetSelectedIds(Attempts), targetRunId);
-
-    [RelayCommand]
-    private async Task MoveSelectedToNewRunAsync(string? name) =>
-        await MoveAttemptsToNewRunAsync(Selection.GetSelectedIds(Attempts), name);
-
-    [RelayCommand]
     private async Task DeleteSelectedAttemptsAsync()
     {
         var attemptIds = Selection.GetSelectedIds(Attempts);
@@ -92,7 +84,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         {
             await _shell.Services.For<IQuizAttemptService>().UseAsync(service =>
                 service.DeleteAttempts(attemptIds, cancellationToken));
-            Selection.Forget(attemptIds, Attempts, RunsController.Summaries);
+            Selection.Forget(attemptIds, Attempts);
             await SyncFromEditorAsync(cancellationToken);
         }, ex => $"Не удалось удалить результаты: {FormatExceptionDetail(ex)}");
     }
@@ -115,7 +107,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         {
             var moved = await _shell.Services.For<IQuizRunService>().UseAsync(service =>
                 service.MoveAttempts(distinctIds, targetRunId, cancellationToken));
-            Selection.Forget(distinctIds, Attempts, RunsController.Summaries);
+            Selection.Forget(distinctIds, Attempts);
             await SyncFromEditorAsync(cancellationToken);
             if (!_disposed)
             {

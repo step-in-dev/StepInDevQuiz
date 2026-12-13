@@ -21,7 +21,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var rows = Rows(runs);
         var selection = new QuizAttemptSelectionController();
 
-        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[0], rows, isShiftHeld: false);
 
         Assert.That(rows[0].IsSelected, Is.True);
         Assert.That(selection.SelectedCount, Is.EqualTo(1));
@@ -29,7 +29,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
         Assert.That(selection.SelectionSummaryText, Is.EqualTo("Выбрано: 1"));
         Assert.That(selection.SelectAllState, Is.Null);
 
-        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[0], rows, isShiftHeld: false);
 
         Assert.That(rows[0].IsSelected, Is.False);
         Assert.That(selection.SelectedCount, Is.EqualTo(0));
@@ -42,17 +42,17 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var runs = Runs();
         var rows = Rows(runs);
         var selection = new QuizAttemptSelectionController();
-        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[0], rows, isShiftHeld: false);
 
-        selection.ToggleRow(rows[2], rows, runs, isShiftHeld: true);
+        selection.ToggleRow(rows[2], rows, isShiftHeld: true);
 
         Assert.That(rows.All(row => row.IsSelected), Is.True);
         Assert.That(selection.SelectAllState, Is.True);
 
         var backward = Rows(runs);
         var selection2 = new QuizAttemptSelectionController();
-        selection2.ToggleRow(backward[2], backward, runs, isShiftHeld: false);
-        selection2.ToggleRow(backward[0], backward, runs, isShiftHeld: true);
+        selection2.ToggleRow(backward[2], backward, isShiftHeld: false);
+        selection2.ToggleRow(backward[0], backward, isShiftHeld: true);
 
         Assert.That(backward.All(row => row.IsSelected), Is.True);
         Assert.That(selection2.GetSelectedIds(backward), Has.Count.EqualTo(3));
@@ -65,12 +65,12 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var rows = Rows(runs);
         var selection = new QuizAttemptSelectionController();
 
-        selection.ToggleAll(rows, runs);
+        selection.ToggleAll(rows);
 
         Assert.That(selection.SelectAllState, Is.True);
         Assert.That(selection.SelectedCount, Is.EqualTo(3));
 
-        selection.ToggleAll(rows, runs);
+        selection.ToggleAll(rows);
 
         Assert.That(selection.SelectAllState, Is.False);
         Assert.That(selection.SelectedCount, Is.EqualTo(0));
@@ -83,16 +83,16 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var runs = Runs();
         var rows = Rows(runs);
         var selection = new QuizAttemptSelectionController();
-        selection.ToggleRow(rows[1], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[1], rows, isShiftHeld: false);
         var replacement = Row(rows[1].Id, rows[1].FullName, runs[0].Id, submitted: true);
         var next = new List<QuizAttemptRowViewModel> { rows[0], replacement, rows[2] };
 
-        selection.Reconcile(next, runs);
+        selection.Reconcile(next);
 
         Assert.That(replacement.IsSelected, Is.True);
         Assert.That(selection.SelectedCount, Is.EqualTo(1));
 
-        selection.Reconcile([rows[0], rows[2]], runs);
+        selection.Reconcile([rows[0], rows[2]]);
 
         Assert.That(selection.SelectedCount, Is.EqualTo(0));
         Assert.That(selection.HasSelection, Is.False);
@@ -120,25 +120,6 @@ public sealed class QuizAttemptSelectionAndMoveTests
     }
 
     [Test]
-    public void MoveTargetItems_FollowSelectionAndClearWithIt()
-    {
-        var runs = Runs();
-        var rows = Rows(runs);
-        var selection = new QuizAttemptSelectionController();
-
-        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
-
-        Assert.That(selection.HasMoveTargets, Is.True);
-        Assert.That(selection.MoveTargetItems.Select(target => target.RunId),
-            Is.EqualTo(new[] { runs[1].Id }));
-
-        selection.Clear(rows);
-
-        Assert.That(selection.HasMoveTargets, Is.False);
-        Assert.That(selection.MoveTargetItems, Is.Empty);
-    }
-
-    [Test]
     public void SelectionController_InitialSelectAllState_IsFalse()
     {
         Assert.That(new QuizAttemptSelectionController().SelectAllState, Is.False);
@@ -150,11 +131,11 @@ public sealed class QuizAttemptSelectionAndMoveTests
         var runs = Runs();
         var rows = Rows(runs);
         var selection = new QuizAttemptSelectionController();
-        selection.ToggleRow(rows[0], rows, runs, isShiftHeld: false);
-        selection.ToggleRow(rows[1], rows, runs, isShiftHeld: false);
+        selection.ToggleRow(rows[0], rows, isShiftHeld: false);
+        selection.ToggleRow(rows[1], rows, isShiftHeld: false);
 
-        selection.Forget([rows[1].Id], rows, runs);
-        selection.ToggleRow(rows[2], rows, runs, isShiftHeld: true);
+        selection.Forget([rows[1].Id], rows);
+        selection.ToggleRow(rows[2], rows, isShiftHeld: true);
 
         Assert.That(rows[0].IsSelected, Is.True);
         Assert.That(rows[1].IsSelected, Is.False);
@@ -181,7 +162,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
     }
 
     [Test]
-    public async Task MoveSelectedToRun_CallsBatchServiceAndClearsSelection()
+    public async Task MoveAttemptsToRun_CallsBatchServiceAndClearsSelection()
     {
         await using var fx = await CreatePanelAsync();
         var rows = fx.Host.Panel.Attempts.ToList();
@@ -189,7 +170,8 @@ public sealed class QuizAttemptSelectionAndMoveTests
         fx.Host.Panel.ToggleRowSelection(rows[1], isShiftHeld: false);
         Assert.That(fx.Host.Panel.ShowSelectionBar, Is.True);
 
-        await fx.Host.Panel.MoveSelectedToRunCommand.ExecuteAsync(fx.FirstRun.Id);
+        await fx.Host.Panel.MoveAttemptsToRunAsync(
+            fx.Host.Panel.Selection.GetSelectedIds(fx.Host.Panel.Attempts), fx.FirstRun.Id);
 
         await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.MoveBatchCalls.Count == 1);
         Assert.That(fx.Host.Runs.MoveBatchCalls[0].TargetRunId, Is.EqualTo(fx.FirstRun.Id));
@@ -199,7 +181,7 @@ public sealed class QuizAttemptSelectionAndMoveTests
     }
 
     [Test]
-    public async Task MoveSelectedToNewRun_CallsServiceAndSelectsNewRun()
+    public async Task MoveAttemptsToNewRun_CallsServiceAndSelectsNewRun()
     {
         await using var fx = await CreatePanelAsync();
         var newRunId = Guid.NewGuid();
@@ -211,7 +193,8 @@ public sealed class QuizAttemptSelectionAndMoveTests
         fx.Host.Panel.ToggleRowSelection(rows[0], isShiftHeld: false);
         fx.Host.Panel.ToggleRowSelection(rows[1], isShiftHeld: false);
 
-        await fx.Host.Panel.MoveSelectedToNewRunCommand.ExecuteAsync("Поздние");
+        await fx.Host.Panel.MoveAttemptsToNewRunAsync(
+            fx.Host.Panel.Selection.GetSelectedIds(fx.Host.Panel.Attempts), "Поздние");
 
         await AttemptsPanelTestHost.WaitForAsync(() => fx.Host.Runs.MoveToNewRunCalls.Count == 1);
         Assert.That(fx.Host.Runs.MoveToNewRunCalls[0].Name, Is.EqualTo("Поздние"));

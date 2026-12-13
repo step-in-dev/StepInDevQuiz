@@ -384,7 +384,7 @@ public sealed partial class QuizAttemptsPanelViewModel
             previousRunId = row.RunId;
         }
 
-        Selection.Reconcile(Attempts, RunsController.Summaries);
+        Selection.Reconcile(Attempts);
         UpdateSplitGapHint();
     }
 

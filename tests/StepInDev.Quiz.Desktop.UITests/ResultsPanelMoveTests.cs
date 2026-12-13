@@ -189,21 +189,47 @@ public sealed class ResultsPanelMoveTests
         Assert.That(panel.Selection.SelectedCount, Is.EqualTo(2));
 
         var bulkMove = bar.FindControl<Button>("BulkMoveButton")!;
-        var flyout = bulkMove.Flyout as MenuFlyout
-            ?? throw new AssertionException("BulkMoveButton should use MenuFlyout");
-        flyout.ShowAt(bulkMove);
-        Dispatcher.UIThread.RunJobs();
-        var targetItem = window.GetVisualDescendants().OfType<MenuItem>()
-                        .Single(item => item.Header?.ToString()
-                ?.StartsWith("5 «А»", StringComparison.Ordinal) == true);
-        Click(window, targetItem, Center(targetItem));
+        Click(window, bulkMove, Center(bulkMove));
+        await WaitForAsync(() => Popover(window) is not null);
+
+        var popover = Popover(window)!;
+        Assert.That(
+            popover.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == "Выбрано: 2"),
+            Is.True);
+        var target = popover.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Classes.Contains("move-target-item")
+                && button.GetVisualDescendants().OfType<TextBlock>()
+                    .Any(text => text.Text == "5 «А»"));
+        Click(window, target, Center(target));
         await WaitForAsync(() => runStub.MoveBatchCalls.Count == 1);
 
         Assert.That(runStub.MoveBatchCalls[0].TargetRunId, Is.EqualTo(archivedRun.Id));
         Assert.That(runStub.MoveBatchCalls[0].AttemptIds.Distinct().Count(), Is.EqualTo(2));
         Assert.That(panel.Selection.SelectedCount, Is.EqualTo(0));
-
         Assert.That(panel.ShowSelectionBar, Is.False);
+        Assert.That(bar.IsVisible, Is.False);
+
+        // The same popover also creates a new group from the selection bar.
+        var newGroupIds = panel.Attempts.Take(2).Select(row => row.Id).ToList();
+        var freshCheckBoxes = window.GetVisualDescendants().OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Click(window, freshCheckBoxes[0], Center(freshCheckBoxes[0]));
+        Click(window, freshCheckBoxes[1], Center(freshCheckBoxes[1]));
+        await WaitForAsync(() => panel.Selection.SelectedCount == 2);
+
+        Click(window, bulkMove, Center(bulkMove));
+        await WaitForAsync(() => Popover(window) is not null);
+        var newGroupBox = Popover(window)!.GetVisualDescendants().OfType<TextBox>().Single();
+        newGroupBox.Text = "Поздние";
+        newGroupBox.Focus();
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await WaitForAsync(() => runStub.MoveToNewRunCalls.Count == 1);
+
+        Assert.That(runStub.MoveToNewRunCalls[0].AttemptIds, Is.EquivalentTo(newGroupIds));
+        Assert.That(runStub.MoveToNewRunCalls[0].Name, Is.EqualTo("Поздние"));
     }
 
     [AvaloniaTest]
@@ -263,10 +289,10 @@ public sealed class ResultsPanelMoveTests
         using var panel = CreatePanel(host, out _, out _, out _);
 
         // 560px stands in for a results pane squeezed by the tree pane at
-        // MainWindow.MinWidth (or after dragging the splitter): the action
-        // row (~490px) plus «Снять выбор» cannot fit side by side, so the
-        // actions must clip/scroll inside their own column instead of
-        // overflowing onto the clear button.
+        // MainWindow.MinWidth (or after dragging the splitter): the compact
+        // ghost selection bar (~290px) now fits without clipping, and only
+        // an extreme squeeze (220px below) still clips inside its scroller
+        // instead of overlapping the «×» clear button.
         var (view, window) = ShowPanel(panel, width: 560);
         var bar = view.FindControl<QuizAttemptSelectionBar>("SelectionBar")
             ?? throw new AssertionException("SelectionBar should exist.");
@@ -282,13 +308,27 @@ public sealed class ResultsPanelMoveTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.That(panel.ShowSelectionBar, Is.True);
-        Assert.That(scroller.Extent.Width, Is.GreaterThan(scroller.Viewport.Width),
-            "Narrow pane should overflow the actions scroller (extent > viewport).");
+        Assert.That(scroller.Extent.Width, Is.LessThanOrEqualTo(scroller.Viewport.Width + 0.01),
+            $"Compact bar should fit at 560px without clipping (extent={scroller.Extent.Width}, viewport={scroller.Viewport.Width}).");
+        var selectionPill = bar.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("selection-bar"));
+        Assert.That(selectionPill.Bounds.Width, Is.LessThan(window.Bounds.Width * 0.75),
+            $"Selection pill should hug its actions instead of stretching across the pane (pill width={selectionPill.Bounds.Width}, window width={window.Bounds.Width}).");
         var scrollerRight = scroller
             .TranslatePoint(new Point(scroller.Bounds.Width, 0), window)!.Value.X;
         var clearLeft = clearButton.TranslatePoint(new Point(0, 0), window)!.Value.X;
         Assert.That(scrollerRight, Is.LessThanOrEqualTo(clearLeft + 0.01),
-            $"Clipped actions must end before «Снять выбор» starts (actions right={scrollerRight}, clear left={clearLeft}).");
+            $"Actions must end before «×» starts (actions right={scrollerRight}, clear left={clearLeft}).");
+
+        window.Width = 220;
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scroller.Extent.Width, Is.GreaterThan(scroller.Viewport.Width),
+            "Extremely narrow pane should overflow the actions scroller (extent > viewport).");
+        var squeezedScrollerRight = scroller
+            .TranslatePoint(new Point(scroller.Bounds.Width, 0), window)!.Value.X;
+        var squeezedClearLeft = clearButton.TranslatePoint(new Point(0, 0), window)!.Value.X;
+        Assert.That(squeezedScrollerRight, Is.LessThanOrEqualTo(squeezedClearLeft + 0.01),
+            $"Clipped actions must end before «×» starts (actions right={squeezedScrollerRight}, clear left={squeezedClearLeft}).");
     }
 
     [AvaloniaTest]

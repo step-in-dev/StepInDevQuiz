@@ -163,8 +163,8 @@ public sealed class QuizRunScreenshots
         panel.ToggleRowSelection(panel.Attempts[2], isShiftHeld: false);
 
         // ~620px stands in for the results pane at MainWindow.MinWidth with the
-        // 280px tree pane beside it: the selection actions must clip/scroll
-        // inside their column instead of overlapping «Снять выбор».
+        // 280px tree pane beside it: the compact ghost selection bar now fits
+        // cleanly without clipping at this width.
         var window = new Window
         {
             Width = 620,

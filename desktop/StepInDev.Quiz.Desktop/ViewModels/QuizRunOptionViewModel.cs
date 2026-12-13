@@ -4,9 +4,9 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 /// <summary>
 /// One selectable/move-target group option: shared by the strip's «Ещё»
-/// overflow flyout, the contextual selection bar's flyout, and the
-/// single-row move popover. Commands are bound via <c>#Root</c> in XAML
-/// with <see cref="RunId"/> as the parameter.
+/// overflow flyout and the move popover (row menu and selection bar).
+/// Commands are bound via <c>#Root</c> in XAML with <see cref="RunId"/>
+/// as the parameter.
 /// </summary>
 public sealed class QuizRunOptionViewModel
 {
