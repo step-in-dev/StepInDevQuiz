@@ -217,6 +217,10 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,0,4,0" />
     </Style>
+    <Style Selector="CheckBox.attempt-select-box /template/ Grid#RootGrid &gt; Grid, CheckBox.attempt-select-header /template/ Grid#RootGrid &gt; Grid">
+        <Setter Property="Height" Value="20" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style Selector="Border.attempt-item.selected">
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
     </Style>

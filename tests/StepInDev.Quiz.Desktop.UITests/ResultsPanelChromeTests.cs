@@ -378,6 +378,74 @@ public sealed class ResultsPanelChromeTests
         }
     }
 
+    [AvaloniaTest]
+    public void AttemptRow_CompactSelectionCheckBox_KeepsPreGroupsRowHeight()
+    {
+        using var host = new EditorTestHost();
+        using var panel = new QuizAttemptsPanelViewModel(host.Shell, () => null);
+        panel.ShowResultsChrome = true;
+        panel.HasAttempts = true;
+        panel.HasSubmittedAttempts = true;
+
+        var stamp = QuizContentFixtures.CreatedAt.AddMinutes(2);
+        var viewableRow = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Иванов Иван",
+            Domain.Attempts.QuizAttemptStatus.Submitted,
+            QuizContentFixtures.CreatedAt,
+            stamp,
+            Correct: 3,
+            Total: 4,
+            ProgressUpdatedAt: stamp));
+        var legacyRow = new QuizAttemptRowViewModel(new QuizAttemptSummary(
+            Guid.NewGuid(),
+            "Legacy без прогресса",
+            Domain.Attempts.QuizAttemptStatus.Opened,
+            stamp,
+            SubmittedAt: null,
+            Correct: null,
+            Total: null));
+        Assert.That(viewableRow.CanViewAnswers, Is.True);
+        Assert.That(legacyRow.CanViewAnswers, Is.False);
+        panel.Attempts.Add(viewableRow);
+        panel.Attempts.Add(legacyRow);
+
+        var view = new QuizAttemptsPanelView { DataContext = panel };
+        var window = new Window { Width = 1100, Height = 520, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var headerCheckBox = window.GetVisualDescendants()
+            .OfType<CheckBox>()
+            .Single(checkBox => checkBox.Classes.Contains("attempt-select-header"));
+        var rowCheckBoxes = window.GetVisualDescendants()
+            .OfType<CheckBox>()
+            .Where(checkBox => checkBox.Classes.Contains("attempt-select-box"))
+            .ToList();
+        Assert.That(rowCheckBoxes, Has.Count.EqualTo(2));
+        Assert.That(headerCheckBox.Bounds.Height, Is.LessThanOrEqualTo(20.5));
+        foreach (var checkBox in rowCheckBoxes)
+        {
+            Assert.That(checkBox.Bounds.Height, Is.LessThanOrEqualTo(20.5));
+        }
+
+        var attemptBorders = window.GetVisualDescendants()
+            .OfType<Border>()
+            .Where(border => border.Classes.Contains("attempt-item"))
+            .ToList();
+        Assert.That(attemptBorders, Has.Count.EqualTo(2));
+        Assert.That(attemptBorders[0].Bounds.Height, Is.EqualTo(45.0).Within(1.0),
+            "Viewable attempt row should match pre-groups height (45px)");
+        Assert.That(attemptBorders[1].Bounds.Height, Is.LessThanOrEqualTo(45.0),
+            "Non-viewable attempt row should not exceed viewable row height");
+
+        Click(window, rowCheckBoxes[0], Center(rowCheckBoxes[0]));
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(1));
+
+        Click(window, headerCheckBox, Center(headerCheckBox));
+        Assert.That(panel.Selection.SelectedCount, Is.EqualTo(2));
+    }
+
     private static Point Center(Visual visual) =>
         new(Math.Max(visual.Bounds.Width / 2, 4), Math.Max(visual.Bounds.Height / 2, 4));
 
