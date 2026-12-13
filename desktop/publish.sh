@@ -31,7 +31,7 @@ publish_one() {
     -p:PublishSingleFile=true \
     -p:PublishReadyToRun=true \
     -p:PublishTrimmed=true \
-    -p:TrimMode=partial \
+    -p:TrimMode=full \
     -p:IncludeNativeLibrariesForSelfExtract=false \
     -p:DebugType=None \
     -p:DebugSymbols=false \
@@ -46,8 +46,9 @@ publish_one() {
   cp -f "$DESKTOP_ICON_SVG" "$out_dir/wwwroot/favicon.svg"
   cp -f "$DESKTOP_ICON_ICO" "$out_dir/wwwroot/favicon.ico"
 
-  # Native package PDBs still land in the folder; drop them from the distributable.
+  # Native package PDBs and unused Windows IIS in-process module still land in the folder; drop them.
   find "$out_dir" -type f -name '*.pdb' -delete
+  rm -f "$out_dir/aspnetcorev2_inprocess.dll"
 
   if [[ "$rid" == linux-* ]] && command -v strip >/dev/null 2>&1; then
     echo "    Stripping debug info from native libraries"

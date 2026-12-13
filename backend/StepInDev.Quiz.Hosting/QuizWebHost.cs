@@ -17,7 +17,7 @@ public static class QuizWebHost
         Action<WebApplicationBuilder>? configureBuilder = null,
         int? listenPort = null)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             Args = args,
             ContentRootPath = AppContext.BaseDirectory
@@ -45,7 +45,7 @@ public static class QuizWebHost
         ArgumentException.ThrowIfNullOrWhiteSpace(sqliteConnectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             EnvironmentName = Environments.Development,
             ContentRootPath = contentRootPath

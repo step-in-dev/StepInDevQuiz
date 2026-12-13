@@ -49,15 +49,16 @@ Two separate layers — do not mix them:
 
 UI labels and domain/application validation messages are in Russian. Use consistent typography: «кавычки-ёлочки» and the em-dash —.
 
-## Partial IL trimming (desktop publish)
+## IL trimming & ReadyToRun (desktop publish)
 
-`desktop/publish.sh` publishes with `PublishTrimmed=true` and `TrimMode=partial`. That also disables reflection-based `System.Text.Json` for the whole process at runtime.
+`desktop/publish.sh` publishes with `PublishTrimmed=true` and `TrimMode=full`. That also disables reflection-based `System.Text.Json` for the whole process at runtime, and `StepInDev.Quiz.Desktop.csproj` turns off unused runtime feature switches (`DebuggerSupport`, `MetadataUpdaterSupport`, `EnableUnsafeBinaryFormatterSerialization`, `EventSourceSupport`, `MetricsSupport`, `HttpActivityPropagationSupport`, `StartupHookSupport`, `AutoreleasePoolSupport`) when `PublishTrimmed=true` while keeping globalization enabled for `ru-RU`.
 
 - **Trimmable:** Domain, Application, Hosting, Desktop (`IsTrimmable=true` — trim analyzer runs on normal builds too).
-- **Rooted / untrimmed:** Infrastructure (and EF Core) so SQLite migrations and `DbContext` keep working.
+- **Rooted / untrimmed:** Explicit `<TrimmerRootAssembly>` roots in `StepInDev.Quiz.Desktop.csproj` (`StepInDev.Quiz.Infrastructure`, `Microsoft.EntityFrameworkCore*`, `Microsoft.Data.Sqlite`, `SQLitePCLRaw.*`, and `Avalonia.Fonts.Inter`) so SQLite migrations, `DbContext`, and the Inter font keep working while unused ASP.NET Core subsystems (MVC, Razor, Components, SignalR, Localization) are trimmed.
+- **ReadyToRun exclusions:** Cold non-startup assemblies (`DocumentFormat.OpenXml*`, `System.Private.Xml*`, `OpenAI.dll`, `System.ClientModel.dll`) are listed in `<PublishReadyToRunExclude>` in `StepInDev.Quiz.Desktop.csproj`; EF Core, SQLite, Avalonia, Kestrel, and `StepInDev.Quiz.*` stay in ReadyToRun.
 - Prefer source-generated `JsonSerializerContext` for every serialize/deserialize call site, Minimal APIs (no MVC), and compiled Avalonia bindings — no new reflection for views or JSON DTOs.
 - Treat new trim-analyzer warnings (`IL2026`, etc.) in trimmable projects as failures for the work you just did.
-- Trimmed `dotnet publish` may still emit many ILLink warnings from AspNetCore.Mvc / EF Core / Avalonia framework surfaces even when our code is clean — that is expected under `TrimMode=partial`. New warnings that name `StepInDev.Quiz.*` types (outside Infrastructure EF materialization) are not.
+- Trimmed `dotnet publish` may still emit ILLink warnings from EF Core / Avalonia framework surfaces even when our code is clean — that is expected. New warnings that name `StepInDev.Quiz.*` types (outside Infrastructure EF materialization) are not.
 - After changing trim-sensitive code, run `./desktop/publish.sh` then `./desktop/smoke-trimmed.sh` (xvfb + published `linux-x64` binary: migrate, settings JSON, `/health`, student host).
 
 ## EF insert conflicts

@@ -17,7 +17,7 @@ public static class ReviewWebHost
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             Args = args,
             ContentRootPath = AppContext.BaseDirectory
@@ -41,7 +41,7 @@ public static class ReviewWebHost
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRootPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(accessToken);
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
             EnvironmentName = Environments.Development,
             ContentRootPath = contentRootPath
