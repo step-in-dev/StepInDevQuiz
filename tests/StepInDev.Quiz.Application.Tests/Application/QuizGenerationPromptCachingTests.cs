@@ -82,9 +82,13 @@ public sealed class QuizGenerationPromptCachingTests
         Assert.That(
             GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null),
             Does.Contain(CompactJsonRule));
-        Assert.That(
-            GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null),
-            Is.EqualTo(GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null)));
+        var otherGeneration = await CaptureAsync(new QuizGenerationRequest(
+            "Decimals",
+            7,
+            QuizGenerationDifficulty.Challenge,
+            QuizGenerationQuestionTypes.SingleChoice));
+        Assert.That(otherGeneration.AuditorSystemPrompt, Is.EqualTo(generation.AuditorSystemPrompt));
+        Assert.That(GeneratedQuizWritingRules.OrderAndMatchingStyle, Does.Contain("rewrite the steps.\n- Matching:"));
         Assert.That(
             CrosswordLlmService.BuildWordsSystemPrompt(hasMaterials: false, teacherInstructions: null),
             Does.Contain(CompactJsonRule));
@@ -93,10 +97,10 @@ public sealed class QuizGenerationPromptCachingTests
             Does.Contain(CompactJsonRule));
     }
 
-    private static async Task<(string SystemPrompt, string UserPrompt)> CaptureAsync(QuizGenerationRequest request)
+    private static async Task<(string SystemPrompt, string UserPrompt, string AuditorSystemPrompt)> CaptureAsync(QuizGenerationRequest request)
     {
         var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(client).Generate(request, Settings);
-        return (client.SystemPrompts[0], client.UserPrompts[0]);
+        return (client.SystemPrompts[0], client.UserPrompts[0], client.SystemPrompts[1]);
     }
 }

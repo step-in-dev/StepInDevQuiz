@@ -72,7 +72,7 @@ internal static class GeneratedQuizWritingRules
     /// <summary>
     /// Order + Matching for variant prompts (and any caller that wants both without the generation cap).
     /// </summary>
-    public static string OrderAndMatchingStyle => OrderStyle + MatchingStyle;
+    public static string OrderAndMatchingStyle => OrderStyle.TrimEnd() + "\n" + MatchingStyle;
 
     /// <summary>
     /// Matching catalog line for generation: shared lead/tail with inline "Use this form at most once".

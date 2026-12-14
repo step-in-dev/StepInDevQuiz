@@ -23,8 +23,7 @@ internal static class GeneratedQuizAuditor
         {
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
-        return (JsonTypeInfo<List<QuizAuditRequestItem>>)
-            options.GetTypeInfo(typeof(List<QuizAuditRequestItem>));
+        return new GeneratedQuizAuditJsonContext(options).ListQuizAuditRequestItem;
     }
 
     public static async Task<IReadOnlyList<QuestionContent>> AuditAsync(
@@ -101,7 +100,7 @@ internal static class GeneratedQuizAuditor
 
             Output contract:
             - When a question is correct, return only { "number": 1, "ok": true }.
-            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change; omit it only for a plain default text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
+            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
             - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
             - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
 
@@ -291,7 +290,7 @@ internal static class GeneratedQuizAuditor
                 ? QuizVariantService.ProgramOutputLimits(source)
                 : (GeneratedOpenTextParser.MaxGeneratedProgramOutputLines,
                     GeneratedOpenTextParser.MaxGeneratedProgramOutputChars);
-            var maxParsing = source is not null && isOpenText;
+            var parseEnforcedRule = EnforcedRuleForParse(original, source, result, enforcedRule);
             var document = new GeneratedQuestionDocument
             {
                 Prompt = prompt,
@@ -305,7 +304,7 @@ internal static class GeneratedQuizAuditor
                 questionIndex,
                 assignPoints: false,
                 dropLongOpenText: false,
-                enforcedOpenTextRule: maxParsing ? enforcedRule ?? new OpenTextRule() : null,
+                enforcedOpenTextRule: parseEnforcedRule,
                 maxProgramOutputLines: maxLines,
                 maxProgramOutputChars: maxChars);
             if (parsed is null || parsed.Type != original.Type)
@@ -324,6 +323,25 @@ internal static class GeneratedQuizAuditor
         {
             return false;
         }
+    }
+
+    private static OpenTextRule? EnforcedRuleForParse(
+        QuestionContent original,
+        QuestionContent? source,
+        QuizAuditResultDocument result,
+        OpenTextRule? enforcedRule)
+    {
+        if (original.Type != QuestionType.OpenText)
+        {
+            return null;
+        }
+
+        if (source is not null)
+        {
+            return enforcedRule ?? new OpenTextRule();
+        }
+
+        return result.OpenTextRule is null ? original.OpenTextRule ?? new OpenTextRule() : null;
     }
 
     private static QuestionContent? SourceAt(

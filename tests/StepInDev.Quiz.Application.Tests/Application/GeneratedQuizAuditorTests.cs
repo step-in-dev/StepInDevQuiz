@@ -414,6 +414,29 @@ public sealed class GeneratedQuizAuditorTests
     }
 
     [Test]
+    public async Task Generate_OpenTextOmittedRule_PreservesOriginalModeOnRewrite()
+    {
+        const string code = "```python\ni = 1\nwhile i <= 4:\n    print(i)\n    i = i + 1\n```";
+        var numeric = await new QuizGenerationService(new FakeLlmChatClient(
+                LoopPrintQuizJson(),
+                FixedOpenTextAuditJson(1, $"Что выведет программа? Запиши последнее напечатанное число.\n{code}", "4")))
+            .Generate(Request("Python loops", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+        Assert.That(numeric.Questions[0].AcceptedAnswer, Is.EqualTo("4"));
+        Assert.That(numeric.Questions[0].OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
+
+        const string outputQuizJson = """
+            { "title": "Loops", "questions": [{ "prompt": "Что выведет программа?\n```python\ni = 1\nwhile i <= 2:\n    print(i)\n    i = i + 1\n```", "type": "open-text", "openTextRule": { "mode": "program-output" }, "acceptedAnswer": "1\n2", "points": 2 }] }
+            """;
+        var output = await new QuizGenerationService(new FakeLlmChatClient(
+                outputQuizJson,
+                FixedOpenTextAuditJson(1, $"Что выведет программа? Запиши точный вывод программы.\n{code}", "1\n2\n3\n4")))
+            .Generate(Request("Python loops", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+        Assert.That(output.Questions[0].Prompt, Does.Contain("точный вывод программы"));
+        Assert.That(output.Questions[0].AcceptedAnswer, Is.EqualTo("1\n2\n3\n4"));
+        Assert.That(output.Questions[0].OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.ProgramOutput));
+    }
+
+    [Test]
     public async Task Generate_SingleChoiceWrongFlag_FixesCorrectChoicePreservingPoints()
     {
         const string quizJson = """
@@ -498,6 +521,7 @@ public sealed class GeneratedQuizAuditorTests
     [TestCase(
         """{"results":[{"number":1,"ok":false,"prompt":"Which equals one half?","choices":[{"text":"2/4","isCorrect":true},{"text":"1/3","isCorrect":false}]}]}""",
         Description = "fewer than three choices")]
+    [TestCase("""{"results":[{"number":1,"ok":false,"prompt":"Which equals one half?","choices":[{"text":"2/4","isCorrect":false},{"text":"1/3","isCorrect":false},{"text":"2/3","isCorrect":false}]}]}""", Description = "zero correct on single-choice")]
     public async Task Generate_InvalidChoiceRewrite_KeepsOriginalQuestion(string auditJson)
     {
         var generated = await new QuizGenerationService(new FakeLlmChatClient(SingleChoiceJson(), auditJson))
@@ -520,11 +544,7 @@ public sealed class GeneratedQuizAuditorTests
                   "ok": false,
                   "reason": "The first two meanings are swapped.",
                   "prompt": "Match each term to its meaning.",
-                  "choices": [
-                    { "text": "photosynthesis", "match": "plants make food from light" },
-                    { "text": "respiration", "match": "cells release energy" },
-                    { "text": "transpiration", "match": "water leaves the plant" }
-                  ]
+                  "choices": [{ "text": "photosynthesis", "match": "plants make food from light" }, { "text": "respiration", "match": "cells release energy" }, { "text": "transpiration", "match": "water leaves the plant" }]
                 }
               ]
             }
@@ -542,6 +562,7 @@ public sealed class GeneratedQuizAuditorTests
     [TestCase(
         """{"results":[{"number":1,"ok":false,"prompt":"Match each term.","choices":[{"text":"layer","match":"one stack of pixels"},{"text":"selection","match":"the part tools affect"}]}]}""",
         Description = "fewer than three pairs")]
+    [TestCase("""{"results":[{"number":1,"ok":false,"prompt":"Match each term.","choices":[{"text":"layer","match":"one stack of pixels"},{"text":"background","match":"One stack of pixels"},{"text":"selection","match":"the part tools affect"}]}]}""", Description = "duplicate meanings")]
     public async Task Generate_InvalidMatchingRewrite_KeepsOriginalQuestion(string auditJson)
     {
         var generated = await new QuizGenerationService(new FakeLlmChatClient(MatchingQuizJson(), auditJson))
@@ -552,18 +573,7 @@ public sealed class GeneratedQuizAuditorTests
 
     private static string LoopPrintQuizJson() =>
         """
-        {
-          "title": "Loops",
-          "questions": [
-            {
-              "prompt": "Что выведет программа? Запиши ответ числом.\n```python\ni = 1\nwhile i <= 4:\n    print(i)\n    i = i + 1\n```",
-              "type": "open-text",
-              "openTextRule": { "mode": "numeric" },
-              "acceptedAnswer": "4",
-              "points": 3
-            }
-          ]
-        }
+        { "title": "Loops", "questions": [{ "prompt": "Что выведет программа? Запиши ответ числом.\n```python\ni = 1\nwhile i <= 4:\n    print(i)\n    i = i + 1\n```", "type": "open-text", "openTextRule": { "mode": "numeric" }, "acceptedAnswer": "4", "points": 3 }] }
         """;
 
     private static string MatchingQuizJson() =>
@@ -575,11 +585,7 @@ public sealed class GeneratedQuizAuditorTests
               "prompt": "Match each term to its meaning.",
               "type": "matching",
               "points": 2,
-              "choices": [
-                { "text": "photosynthesis", "match": "cells release energy", "isCorrect": true },
-                { "text": "respiration", "match": "plants make food from light" },
-                { "text": "transpiration", "match": "water leaves the plant", "isCorrect": true }
-              ]
+              "choices": [{ "text": "photosynthesis", "match": "cells release energy", "isCorrect": true }, { "text": "respiration", "match": "plants make food from light" }, { "text": "transpiration", "match": "water leaves the plant", "isCorrect": true }]
             }
           ]
         }
