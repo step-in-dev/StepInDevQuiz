@@ -344,4 +344,32 @@ public sealed class MaterialFolderToolsTests
         Assert.That(readFile.ParametersJsonSchema, Does.Contain("default and max: 400"));
         Assert.That(readFile.ParametersJsonSchema, Does.Contain("Omit or pass up to 400"));
     }
+
+    [Test]
+    public async Task TryBuildInlineFileList_ReturnsListAtMaxInlineFilesBoundary()
+    {
+        using var folder = new TempDirectory();
+        for (var index = 0; index < MaterialFolderTools.MaxInlineFiles; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.Path, $"file{index:D3}.md"), "x");
+        }
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list!.Split('\n'), Has.Length.EqualTo(MaterialFolderTools.MaxInlineFiles));
+        Assert.That(list, Does.StartWith("file000.md\n"));
+        Assert.That(list, Does.EndWith("\nfile099.md"));
+    }
+
+    [Test]
+    public async Task TryBuildInlineFileList_ReturnsNullWhenOnlyRootAgentsFileExists()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "AGENTS.md"), "teacher rules");
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.Null);
+    }
 }

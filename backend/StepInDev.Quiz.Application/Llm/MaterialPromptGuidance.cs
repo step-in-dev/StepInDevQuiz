@@ -27,14 +27,14 @@ internal static class MaterialPromptGuidance
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(guidanceLine);
         var header =
-            $"\n\nMaterials folder: available via list_files, grep, and read_file. {guidanceLine.Trim()}";
+            $"\nMaterials folder: available via list_files, grep, and read_file. {guidanceLine.Trim()}";
         if (string.IsNullOrWhiteSpace(inlineFileList))
         {
-            return header;
+            return header + "\n";
         }
 
         return header
             + "\nFiles in materials folder (use grep/read_file directly; do not call list_files for the root folder):\n"
-            + inlineFileList.Trim();
+            + inlineFileList.Trim() + "\n";
     }
 }

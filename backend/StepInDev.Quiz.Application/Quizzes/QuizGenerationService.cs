@@ -124,8 +124,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false,
-        bool assignPoints = true,
-        string? materialFilesSummary = null)
+        bool assignPoints = true, string? materialFilesSummary = null)
     {
         var profile = Profile(difficulty);
         var pointsTarget = assignPoints
@@ -250,8 +249,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {MaterialPromptGuidance.ToolCatalogBlock}
 
             {searchRules}
-            When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
-            You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
+            When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown. You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
             """
             : """
             You generate school quizzes. Reply with a json object only.

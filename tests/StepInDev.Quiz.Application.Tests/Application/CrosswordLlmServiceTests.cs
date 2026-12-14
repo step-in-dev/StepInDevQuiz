@@ -499,6 +499,8 @@ public sealed class CrosswordLlmServiceTests
             Settings);
 
         Assert.That(client.LastUserPrompt, Does.Contain("Files in materials folder"));
+        Assert.That(client.LastUserPrompt, Does.Contain("entries.\n\nMaterials folder:"));
+        Assert.That(client.LastUserPrompt, Does.Contain("notes.md\n\nTopic and focus:"));
         Assert.That(client.LastUserPrompt, Does.Contain("notes.md"));
         Assert.That(client.LastSystemPrompt, Does.Contain("batch independent read_file calls in parallel"));
         Assert.That(client.LastSystemPrompt, Does.Contain("up to 400 lines"));

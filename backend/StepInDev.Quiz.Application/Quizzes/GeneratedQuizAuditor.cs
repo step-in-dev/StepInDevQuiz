@@ -88,9 +88,9 @@ internal static class GeneratedQuizAuditor
     {
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         return $$"""
-            You audit generated school quiz questions for correctness. Reply with a json object only. Do not wrap it in markdown.
+            You audit generated school quiz questions for correctness. Do not wrap it in markdown.
 
-            Audit every question in the list. Reply with a compact minified JSON object only ({ "results": [...] }).
+            Audit every question in the list. Reply with a compact minified json object only ({ "results": [...] }).
 
             Checklist by defect class:
             - Code, logic, formulas, tables, and conceptual consistency (all types): Trace every program, loop, condition, expression, formula, or table step-by-step before verifying the key. Verify acceptedAnswer or every isCorrect flag matches the real result. Verify single-choice has exactly one true option and multiple-choice marks every true option true and every false option false. Verify Diagnose, Disagree, What changed, Apply, and Next step prompts are self-contained and factually consistent with their shown code or steps: the Diagnose code actually contains the described mistake, the correct choice is not already present in the shown steps, and nothing contradicts other questions or topic rules.
@@ -102,6 +102,7 @@ internal static class GeneratedQuizAuditor
             Output contract:
             - When a question is correct, return only { "number": 1, "ok": true }.
             - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
+            - Replacement bounds: `order` 3–5 steps, `matching` 3–6 pairs of `{ "text", "match" }`, choice questions at least 3 choices (`single-choice` exactly one true, `multiple-choice` at least one true).
             - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
             - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
 
@@ -131,9 +132,7 @@ internal static class GeneratedQuizAuditor
                   ]
                 }
               ]
-            }
-
-            {{teacherBlock}}
+            }{{teacherBlock}}
             """;
     }
 

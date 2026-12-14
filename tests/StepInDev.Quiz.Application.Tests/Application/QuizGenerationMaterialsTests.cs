@@ -218,6 +218,8 @@ public sealed class QuizGenerationMaterialsTests
         Assert.That(client1.SystemPrompts[0], Is.EqualTo(client2.SystemPrompts[0]));
         Assert.That(client1.UserPrompts[0], Is.Not.EqualTo(client2.UserPrompts[0]));
         Assert.That(client1.UserPrompts[0], Does.Contain("Files in materials folder"));
+        Assert.That(client1.UserPrompts[0], Does.Contain("questions).\n\nMaterials folder:"));
+        Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md\n\nQuestion plan"));
         Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md"));
         Assert.That(client1.UserPrompts[0], Does.Not.Contain("different.md"));
         Assert.That(client2.UserPrompts[0], Does.Contain("different.md"));
@@ -271,5 +273,62 @@ public sealed class QuizGenerationMaterialsTests
         Assert.That(user, Does.Contain("syllabus.md"));
         Assert.That(user, Does.Contain("notes.txt"));
         Assert.That(user, Does.Contain("Keep terms and notation from those files."));
+    }
+
+    [Test]
+    public async Task Generate_WithOversizedMaterialsFolder_OmitsInlineFileListFromUserPrompt()
+    {
+        using var folder = new TempDirectory();
+        for (var index = 0; index <= MaterialFolderTools.MaxInlineFiles; index++)
+        {
+            await File.WriteAllTextAsync(folder.File($"file{index:D3}.md"), "x");
+        }
+
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+
+        await new QuizGenerationService(client).Generate(
+            Request("Year 7 fractions", 3, materialsFolderPath: folder.Path),
+            Settings);
+
+        Assert.That(client.UserPrompts[0], Does.Contain("Materials folder: available via list_files, grep, and read_file."));
+        Assert.That(client.UserPrompts[0], Does.Contain("Names, terms, and notation in the questions come from those lines."));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Files in materials folder"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("file000.md"));
+    }
+
+    [Test]
+    public async Task CreateVariant_WithMaterialsFolder_InlinesFileListInUserPrompt()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("syllabus.md"), "Арифметика\n");
+        var source = new QuizContent(
+            Guid.NewGuid(),
+            "Сложение",
+            "AAAA2B",
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow,
+            [
+                new QuestionContent(
+                    Guid.NewGuid(),
+                    "Чему равно 2+2?",
+                    QuestionType.OpenText,
+                    "4",
+                    Array.Empty<ChoiceContent>())
+            ]);
+        const string variantJson = """
+            { "title": "Вариант", "questions": [{ "prompt": "Чему равно 3+3?", "type": "open-text", "acceptedAnswer": "6" }] }
+            """;
+        var client = new FakeLlmChatClient(variantJson, OkAuditJson(1));
+
+        var result = await new QuizVariantService(client).CreateVariant(
+            new QuizVariantRequest(source, MaterialsFolderPath: folder.Path),
+            Settings);
+
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Чему равно 3+3?"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[0], Does.Contain("Files in materials folder"));
+        Assert.That(client.UserPrompts[0], Does.Contain("syllabus.md"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Keep terms and notation from those files."));
+        Assert.That(client.SystemPrompts[0], Does.Contain("stop searching and work from the source questions alone"));
     }
 }

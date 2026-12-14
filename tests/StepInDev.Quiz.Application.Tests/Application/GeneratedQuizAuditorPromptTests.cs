@@ -36,10 +36,23 @@ public sealed class GeneratedQuizAuditorPromptTests
         var withTeacher = GeneratedQuizAuditor.BuildSystemPrompt("Use short prompts.");
 
         Assert.That(second, Is.EqualTo(first));
-        Assert.That(withTeacher, Does.Contain(first.TrimEnd()));
+        Assert.That(first, Does.Not.EndWith("\n\n"));
+        Assert.That(withTeacher, Does.StartWith(first));
         Assert.That(withTeacher, Does.Contain("----- AGENTS.md -----"));
         Assert.That(withTeacher, Does.Contain("Use short prompts."));
         Assert.That(withTeacher, Does.Contain("----- end AGENTS.md -----"));
+    }
+
+    [Test]
+    public void BuildSystemPrompt_IncludesReplacementBounds()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("Replacement bounds: `order` 3–5 steps"));
+        Assert.That(prompt, Does.Contain("`matching` 3–6 pairs of `{ \"text\", \"match\" }`"));
+        Assert.That(prompt, Does.Contain("choice questions at least 3 choices"));
+        Assert.That(prompt, Does.Contain("`single-choice` exactly one true"));
+        Assert.That(prompt, Does.Contain("`multiple-choice` at least one true"));
     }
 
     [Test]
