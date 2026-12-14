@@ -78,9 +78,8 @@ internal static class GeneratedOrderQuestionAuditor
                 BuildSystemPrompt(options?.TeacherInstructions),
                 BuildUserPrompt(payload),
                 configured,
-                tools: null,
-                progress: null,
-                cancellationToken: cancellationToken);
+                new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low),
+                cancellationToken);
 
             return ApplyResults(questions, orderSlots, content, options?.AcceptRewrite);
         }

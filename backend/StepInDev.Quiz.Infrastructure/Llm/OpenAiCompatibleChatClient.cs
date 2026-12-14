@@ -38,9 +38,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         string systemPrompt,
         string userPrompt,
         LlmSettings settings,
-        ILlmToolSession? tools = null,
-        IProgress<LlmToolActivity>? progress = null,
-        string? writingStatus = null,
+        LlmChatCallOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(systemPrompt);
@@ -79,11 +77,16 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             new ApiKeyCredential(configured.ApiKey),
             clientOptions);
 
+        var tools = options?.Tools;
+        var progress = options?.Progress;
+        var writingStatus = options?.WritingStatus;
+        var reasoningEffort = options?.ReasoningEffort ?? LlmReasoningEffort.None;
         var call = new CallState(
             progress,
             string.IsNullOrWhiteSpace(writingStatus)
                 ? LlmGenerationStatuses.WritingQuestions
-                : writingStatus);
+                : writingStatus,
+            reasoningEffort);
         _requestLog.BeginSession(
             configured.Model,
             configured.BaseUrl,
@@ -310,7 +313,11 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             tools is not null,
             logMessages);
 
-        var options = CreateOptions(includeProviderExtras, jsonObject, tools);
+        var options = OpenAiChatOptionsFactory.Create(
+            includeProviderExtras,
+            jsonObject,
+            tools,
+            call.ReasoningEffort);
         var startedAt = Stopwatch.GetTimestamp();
         var result = await client.CompleteChatAsync(messages, options, cancellationToken);
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
@@ -333,42 +340,6 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         }
 
         return completion;
-    }
-
-    private static ChatCompletionOptions CreateOptions(
-        bool includeProviderExtras,
-        bool jsonObject,
-        ILlmToolSession? tools)
-    {
-        var options = new ChatCompletionOptions
-        {
-            MaxOutputTokenCount = 16384,
-            Temperature = 0.2f
-        };
-
-        if (tools is not null)
-        {
-            foreach (var tool in tools.Tools)
-            {
-                options.Tools.Add(ChatTool.CreateFunctionTool(
-                    tool.Name,
-                    tool.Description,
-                    BinaryData.FromString(tool.ParametersJsonSchema)));
-            }
-        }
-
-        if (includeProviderExtras)
-        {
-#pragma warning disable OPENAI001
-            options.ReasoningEffortLevel = ChatReasoningEffortLevel.Low;
-#pragma warning restore OPENAI001
-            if (jsonObject)
-            {
-                options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
-            }
-        }
-
-        return options;
     }
 
     private static string ExtractRequiredText(ChatCompletion completion)
@@ -449,12 +420,16 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private static bool LooksLikeJsonObject(string text) =>
         LlmGenerationHelper.StripMarkdownFence(text).StartsWith('{');
 
-    private sealed class CallState(IProgress<LlmToolActivity>? progress, string writingStatus)
+    private sealed class CallState(
+        IProgress<LlmToolActivity>? progress,
+        string writingStatus,
+        LlmReasoningEffort reasoningEffort)
     {
         public int Turn;
         public bool IncludeProviderExtras { get; set; } = true;
         public IProgress<LlmToolActivity>? Progress { get; } = progress;
         public string WritingStatus { get; } = writingStatus;
+        public LlmReasoningEffort ReasoningEffort { get; } = reasoningEffort;
     }
 
     private sealed class RequestHeaderPolicy : PipelinePolicy

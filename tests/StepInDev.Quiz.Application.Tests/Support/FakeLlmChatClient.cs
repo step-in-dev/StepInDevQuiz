@@ -36,6 +36,10 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
 
     public List<IProgress<LlmToolActivity>?> ProgressPerCall { get; } = [];
 
+    public LlmReasoningEffort LastReasoningEffort { get; private set; }
+
+    public List<LlmReasoningEffort> ReasoningEffortsPerCall { get; } = [];
+
     public Action<int>? BeforeCall { get; init; }
 
     public Exception? ExceptionOnCall { get; init; }
@@ -46,20 +50,24 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
         string systemPrompt,
         string userPrompt,
         LlmSettings settings,
-        ILlmToolSession? tools = null,
-        IProgress<LlmToolActivity>? progress = null,
-        string? writingStatus = null,
+        LlmChatCallOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        var tools = options?.Tools;
+        var progress = options?.Progress;
+        var writingStatus = options?.WritingStatus;
+        var reasoningEffort = options?.ReasoningEffort ?? LlmReasoningEffort.None;
         CallCount++;
         LastSystemPrompt = systemPrompt;
         LastUserPrompt = userPrompt;
         LastWritingStatus = writingStatus;
         LastTools = tools;
+        LastReasoningEffort = reasoningEffort;
         SystemPrompts.Add(systemPrompt);
         UserPrompts.Add(userPrompt);
         ToolsPerCall.Add(tools);
         ProgressPerCall.Add(progress);
+        ReasoningEffortsPerCall.Add(reasoningEffort);
         Assert.That(systemPrompt, Does.Contain("json"));
         BeforeCall?.Invoke(CallCount);
         if (ExceptionOnCall is not null && CallCount == ExceptionAtCallNumber)

@@ -41,8 +41,7 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings,
-            tools: null,
-            progress: new CollectingProgress(reported));
+            new LlmChatCallOptions(Progress: new CollectingProgress(reported)));
 
         Assert.That(content, Does.Contain("\"title\""));
         Assert.That(
@@ -63,9 +62,9 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             "You generate crossword words. Reply with a json object only.",
             "Topic: computers",
             Settings,
-            tools: null,
-            progress: new CollectingProgress(reported),
-            writingStatus: LlmGenerationStatuses.WritingCrosswordWords);
+            new LlmChatCallOptions(
+                Progress: new CollectingProgress(reported),
+                WritingStatus: LlmGenerationStatuses.WritingCrosswordWords));
 
         Assert.That(
             reported.Select(item => item.DisplayText),
@@ -86,8 +85,7 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings,
-            tools,
-            progress: new CollectingProgress(reported));
+            new LlmChatCallOptions(tools, new CollectingProgress(reported)));
 
         Assert.That(content, Does.Contain("\"title\""));
         Assert.That(tools.ExecuteCount, Is.EqualTo(1));
@@ -112,8 +110,7 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings,
-            tools,
-            progress);
+            new LlmChatCallOptions(tools, progress));
 
         Assert.That(
             reported.Select(item => item.DisplayText),
@@ -133,8 +130,9 @@ public sealed class OpenAiCompatibleChatClientProgressTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings,
-            tools: new FakeToolSession(),
-            progress: new CollectingProgress(reported));
+            new LlmChatCallOptions(
+                Tools: new FakeToolSession(),
+                Progress: new CollectingProgress(reported)));
 
         Assert.That(
             reported.Select(item => item.DisplayText),

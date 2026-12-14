@@ -16,7 +16,7 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
         """{"error":{"message":"Unknown parameter: 'reasoning_effort'","type":"invalid_request_error"}}""";
 
     [Test]
-    public async Task CompleteJsonAsync_SendsLowReasoningEffortInRequestBody()
+    public async Task CompleteJsonAsync_DefaultsToNoneReasoningEffortInRequestBody()
     {
         var handler = new QueueHttpHandler(
             (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
@@ -26,6 +26,26 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings);
+
+        Assert.That(content, Does.Contain("\"title\""));
+        Assert.That(handler.Bodies, Has.Count.EqualTo(1));
+        Assert.That(
+            Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
+            Is.EqualTo("none"));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_WhenLowReasoningEffortRequested_SendsLowInRequestBody()
+    {
+        var handler = new QueueHttpHandler(
+            (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
+        var client = CreateClient(handler);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings,
+            new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low));
 
         Assert.That(content, Does.Contain("\"title\""));
         Assert.That(handler.Bodies, Has.Count.EqualTo(1));
@@ -51,7 +71,7 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
         Assert.That(handler.Bodies, Has.Count.EqualTo(2));
         Assert.That(
             Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
-            Is.EqualTo("low"));
+            Is.EqualTo("none"));
         Assert.That(Root(handler.Bodies[1]).TryGetProperty("reasoning_effort", out _), Is.False);
         Assert.That(Root(handler.Bodies[1]).TryGetProperty("response_format", out _), Is.False);
     }
@@ -69,13 +89,13 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings,
-            tools: new FakeToolSession());
+            new LlmChatCallOptions(Tools: new FakeToolSession()));
 
         Assert.That(content, Does.Contain("\"title\""));
         Assert.That(handler.Bodies, Has.Count.EqualTo(3));
         Assert.That(
             Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
-            Is.EqualTo("low"));
+            Is.EqualTo("none"));
         Assert.That(Root(handler.Bodies[2]).TryGetProperty("reasoning_effort", out _), Is.False);
         Assert.That(Root(handler.Bodies[2]).TryGetProperty("response_format", out _), Is.False);
     }

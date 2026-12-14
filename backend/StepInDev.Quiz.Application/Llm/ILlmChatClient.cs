@@ -1,13 +1,23 @@
 namespace StepInDev.Quiz.Application.Llm;
 
+public enum LlmReasoningEffort
+{
+    None = 0,
+    Low = 1
+}
+
+public sealed record LlmChatCallOptions(
+    ILlmToolSession? Tools = null,
+    IProgress<LlmToolActivity>? Progress = null,
+    string? WritingStatus = null,
+    LlmReasoningEffort ReasoningEffort = LlmReasoningEffort.None);
+
 public interface ILlmChatClient
 {
     Task<string> CompleteJsonAsync(
         string systemPrompt,
         string userPrompt,
         LlmSettings settings,
-        ILlmToolSession? tools = null,
-        IProgress<LlmToolActivity>? progress = null,
-        string? writingStatus = null,
+        LlmChatCallOptions? options = null,
         CancellationToken cancellationToken = default);
 }

@@ -173,7 +173,7 @@ public sealed class OpenAiCompatibleChatClientUsageTests
             "You generate school quizzes.",
             "Topic: fractions",
             Settings,
-            tools: new FakeToolSession());
+            new LlmChatCallOptions(Tools: new FakeToolSession()));
 
         Assert.That(content, Does.Contain("\"title\""));
         var usages = LoggedEntries(log).Select(entry => entry.Usage).ToArray();

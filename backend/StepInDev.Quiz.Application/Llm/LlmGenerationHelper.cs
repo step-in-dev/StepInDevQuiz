@@ -137,9 +137,7 @@ public static class LlmGenerationHelper
             request.SystemPrompt,
             request.UserPrompt,
             request.Configured,
-            request.Tools,
-            request.ToolProgress,
-            request.WritingStatus,
+            new LlmChatCallOptions(request.Tools, request.ToolProgress, request.WritingStatus),
             cancellationToken);
 
         try
@@ -153,9 +151,7 @@ public static class LlmGenerationHelper
                 request.SystemPrompt,
                 BuildRepairUserPrompt(request.UserPrompt, content, ex.Message, repairKind),
                 request.Configured,
-                tools: null,
-                progress: null,
-                request.WritingStatus,
+                new LlmChatCallOptions(WritingStatus: request.WritingStatus),
                 cancellationToken);
             return parse(repaired);
         }

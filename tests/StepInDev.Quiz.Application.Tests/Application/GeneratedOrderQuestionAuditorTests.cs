@@ -73,6 +73,8 @@ public sealed class GeneratedOrderQuestionAuditorTests
             generated.Questions[0].Choices.Select(choice => choice.Text),
             Is.EqualTo((string[])["Select the sky", "Choose the sky layer", "Choose Invert"]));
         Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(client.LastSystemPrompt, Does.Contain("json"));
