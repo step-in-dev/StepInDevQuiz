@@ -35,17 +35,23 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var wordCount = ClampWordCount(request.WordCount);
-        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
-        var systemPrompt = BuildWordsSystemPrompt(hasMaterials, teacherInstructions);
-        var userPrompt = BuildWordsUserPrompt(prompt, wordCount, hasMaterials);
+        var systemPrompt = BuildWordsSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions);
+        var userPrompt = BuildWordsUserPrompt(
+            prompt,
+            wordCount,
+            materialSession.HasMaterials,
+            materialSession.InlineFileList);
         return await CompleteAsync(
             new LlmCompletionRequest(
                 systemPrompt,
                 userPrompt,
                 configured,
-                tools,
+                materialSession.Tools,
                 toolProgress,
                 LlmGenerationStatuses.WritingCrosswordWords),
             document => ToGeneratedWords(document, wordCount, requireTitle: true),
@@ -70,21 +76,24 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var prompt = request.Prompt?.Trim() ?? string.Empty;
-        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
-        var systemPrompt = BuildCluesSystemPrompt(hasMaterials, teacherInstructions);
+        var systemPrompt = BuildCluesSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions);
         var userPrompt = BuildCluesUserPrompt(
             request.Words,
             request.ExistingEntries,
             prompt,
-            hasMaterials);
+            materialSession.HasMaterials,
+            materialSession.InlineFileList);
         return await CompleteAsync(
             new LlmCompletionRequest(
                 systemPrompt,
                 userPrompt,
                 configured,
-                tools,
+                materialSession.Tools,
                 toolProgress,
                 LlmGenerationStatuses.WritingCrosswordClues),
             document => ToGeneratedClues(document, request.Words),
@@ -304,18 +313,15 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         bool hasMaterials,
         string? teacherInstructions)
     {
+        var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the crossword from the topic directly");
         var intro = hasMaterials
-            ? """
+            ? $"""
             You generate school crossword word lists from a teacher-supplied materials folder.
 
-            You have tools to inspect that folder:
-            - list_files: list text files in the folder
-            - grep: search file contents with a regular expression
-            - read_file: read a file, a range of lines, or part of a long line
+            {MaterialPromptGuidance.ToolCatalogBlock}
 
-            Search the materials, then read the matching lines once.
+            {searchRules}
             When that text has enough standalone single-word terms for the requested number of words, reply with the crossword json only. Do not wrap it in markdown.
-            Do not call a tool again with a similar search.
             Names, terms, and spelling come from the materials. Do not replace them with a synonym from another book. Skip a materials term written in another alphabet rather than using it as a crossword word.
             """
             : """
@@ -367,13 +373,12 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
             """;
     }
 
-    internal static string BuildWordsUserPrompt(string prompt, int wordCount, bool hasMaterials)
+    internal static string BuildWordsUserPrompt(string prompt, int wordCount, bool hasMaterials, string? materialFilesSummary = null)
     {
         var materials = hasMaterials
-            ? """
-
-              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the words. Names and terms come from those lines.
-              """
+            ? MaterialPromptGuidance.FormatUserMaterialsBlock(
+                "Read the matching lines once, then write the words. Names and terms come from those lines.",
+                materialFilesSummary)
             : string.Empty;
 
         return $"""
@@ -387,16 +392,14 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
     internal static string BuildCluesSystemPrompt(bool hasMaterials, string? teacherInstructions)
     {
+        var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the clues from the given words and topic directly");
         var intro = hasMaterials
-            ? """
+            ? $"""
             You write crossword clues for a teacher-supplied list of words, using an optional materials folder.
 
-            You have tools to inspect that folder:
-            - list_files: list text files in the folder
-            - grep: search file contents with a regular expression
-            - read_file: read a file, a range of lines, or part of a long line
+            {MaterialPromptGuidance.ToolCatalogBlock}
 
-            Search the materials, then read the matching lines once.
+            {searchRules}
             When that text is enough for the clues, reply with the crossword json only. Do not wrap it in markdown.
             Names, terms, and spelling come from the materials when they cover a word.
             """
@@ -443,13 +446,13 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         IReadOnlyList<string> words,
         IReadOnlyList<CrosswordEntry> existingEntries,
         string prompt,
-        bool hasMaterials)
+        bool hasMaterials,
+        string? materialFilesSummary = null)
     {
         var materials = hasMaterials
-            ? """
-
-              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the clues.
-              """
+            ? MaterialPromptGuidance.FormatUserMaterialsBlock(
+                "Read the matching lines once, then write the clues.",
+                materialFilesSummary)
             : string.Empty;
 
         var topic = prompt.Length == 0

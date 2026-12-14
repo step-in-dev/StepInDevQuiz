@@ -9,6 +9,8 @@ public sealed class MaterialFolderTools : ILlmToolSession
     public const int MaxGrepSnippetChars = 300;
     public const int MaxReadBytes = 128 * 1024;
     public const int DefaultReadLineLimit = 400;
+    public const int MaxInlineFiles = 100;
+    public const int MaxInlineFileListChars = 4_000;
     public const int MaxAgentsFileBytes = 32 * 1024;
     public const string AgentsFileName = "AGENTS.md";
 
@@ -57,7 +59,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             """),
         new(
             "read_file",
-            "Read a text file, a range of lines, or part of a long line from the materials folder.",
+            "Read a text file, a range of lines (up to 400 lines per call), or part of a long line from the materials folder.",
             """
             {
               "type": "object",
@@ -72,7 +74,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
                 },
                 "limit": {
                   "type": "integer",
-                  "description": "Maximum number of lines to return."
+                  "description": "Maximum number of lines to return (default and max: 400). Omit or pass up to 400 to read a whole section in one call."
                 },
                 "column": {
                   "type": "integer",
@@ -100,6 +102,9 @@ public sealed class MaterialFolderTools : ILlmToolSession
     public IReadOnlyList<LlmToolDefinition> Tools => ToolDefinitions;
 
     public string? ReadRootAgentsFile() => _scanner.ReadRootAgentsFile();
+
+    public string? TryBuildInlineFileList() =>
+        _scanner.TryBuildInlineFileList(MaxInlineFiles, MaxInlineFileListChars);
 
     public Task<string> ExecuteAsync(
         string name,

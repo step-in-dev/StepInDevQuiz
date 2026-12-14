@@ -93,16 +93,19 @@ internal static class GeneratedQuizAuditor
             Audit every question in the list. Reply with a compact minified JSON object only ({ "results": [...] }).
 
             Checklist by defect class:
-            - Code, formulas, tables, and logic (all types): Trace every program, loop, condition, expression, formula, or table step-by-step before verifying the key. Verify acceptedAnswer or every isCorrect flag matches the real result. Verify single-choice has exactly one true option and multiple-choice marks every true option true and every false option false. Verify Diagnose, Disagree, What changed, and Next step prompts are self-contained and factually consistent with their shown code or steps.
-            - Open-text prompt vs. answer format: Verify the prompt wording agrees with openTextRule and the actual output. If a program prints multiple lines or values, do not ask for a single number («ответ числом» / numeric) unless the prompt asks for one specific number (such as the last printed value, count of printed lines, or final value of a variable) — either fix the prompt to ask for that single number, or switch to program-output with the exact printed output (up to 5 short lines, unless source pins the mode). Also verify the prompt prose does not state the expected answer directly.
-            - Order questions: Check every adjacent pair (i, i + 1) and other permutations for a unique valid order, and verify every line is natural, idiomatic code. Mark ok: false if any step uses an artificial or redundant expression added solely to fake a dependency (`i = n - n`, `i = n // n`, `x = a - a + 1`, `s = n * 0`), and rewrite with a natural chain (given input in the prompt, countdown, or naturally sequential procedure) instead of contorted syntax.
+            - Code, logic, formulas, tables, and conceptual consistency (all types): Trace every program, loop, condition, expression, formula, or table step-by-step before verifying the key. Verify acceptedAnswer or every isCorrect flag matches the real result. Verify single-choice has exactly one true option and multiple-choice marks every true option true and every false option false. Verify Diagnose, Disagree, What changed, Apply, and Next step prompts are self-contained and factually consistent with their shown code or steps: the Diagnose code actually contains the described mistake, the correct choice is not already present in the shown steps, and nothing contradicts other questions or topic rules.
+            - Open-text prompt vs. answer format: Verify the prompt wording agrees with openTextRule and the actual output. If a program prints multiple lines or values, do not ask for a single number («ответ числом» / numeric) unless the prompt asks for one specific number (such as the last printed value, count of printed lines, or final value of a variable) — either fix the prompt to ask for that single number, or switch to program-output with the exact printed output (up to 5 short lines, unless source pins the mode). Also verify the prompt prose does not leak acceptedAnswer or state the expected answer directly. Text mode answers are 1–2 tokens, numeric mode is one bare number, and program-output mode is at most 5 short lines.
+            - Order questions: Prompt-leak check — mark ok: false if the prompt contains the complete solved program or the ordered steps themselves, and rewrite the prompt to state only the goal and any given inputs (never put the complete program or ordered steps in the Order prompt). Strict linear data-dependency chain — check every adjacent pair (i, i + 1) and other permutations for a unique valid order; no swappable independent initializations (such as `n = int(input())` and `s = 0`); steps must form a complete working procedure. Natural idiomatic code — mark ok: false on synthetic dependency hacks (`i = n - n`, `i = n // n`, `x = a - a + 1`, `s = n * 0`): `i = n - n` is an artificial trick written only to fake a dependency. Rewrite using a variable already given in the prompt or a naturally single-variable countdown loop, instead of contorted syntax.
             - Matching questions: Verify every term accurately matches its meaning, terms and meanings are distinct, and no meaning restates its term.
+            - Rewrite formatting: Use backticks for inline code, fenced blocks (`python`, `pascal`, or plain) for multi-line code, pipe tables in prompts only (never in choice text, order steps, or matching terms/meanings), Order steps one line without indentation, and no isCorrect/acceptedAnswer on order/matching.
 
             Output contract:
             - When a question is correct, return only { "number": 1, "ok": true }.
             - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
             - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
             - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
+
+            Output compact minified JSON on a single line without indentation or extra whitespace outside string values (keep `\n` inside string values for code fences, tables, and multi-line output).
 
             JSON shape:
             {
@@ -130,9 +133,7 @@ internal static class GeneratedQuizAuditor
               ]
             }
 
-            {{GeneratedQuizWritingRules.SharedStyle}}
-            {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
-            {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
+            {{teacherBlock}}
             """;
     }
 

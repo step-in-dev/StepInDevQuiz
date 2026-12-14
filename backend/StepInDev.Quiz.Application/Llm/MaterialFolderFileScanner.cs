@@ -118,6 +118,32 @@ internal sealed class MaterialFolderFileScanner
         return string.Join('\n', lines);
     }
 
+    public string? TryBuildInlineFileList(int maxFiles, int maxChars)
+    {
+        var paths = new List<string>();
+        var totalChars = 0;
+        foreach (var file in EnumerateMaterialFiles(_rootPath))
+        {
+            var relative = ToRelativePath(file);
+            var addedChars = paths.Count == 0 ? relative.Length : relative.Length + 1;
+            if (paths.Count + 1 > maxFiles || totalChars + addedChars > maxChars)
+            {
+                return null;
+            }
+
+            paths.Add(relative);
+            totalChars += addedChars;
+        }
+
+        if (paths.Count == 0)
+        {
+            return null;
+        }
+
+        paths.Sort(StringComparer.Ordinal);
+        return string.Join('\n', paths);
+    }
+
     public bool TryResolveStart(string? relativePath, bool requireDirectory, out string fullPath, out string error)
     {
         if (string.IsNullOrWhiteSpace(relativePath))

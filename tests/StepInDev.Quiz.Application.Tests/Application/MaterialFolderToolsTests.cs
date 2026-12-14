@@ -272,4 +272,76 @@ public sealed class MaterialFolderToolsTests
 
         Assert.That(result, Is.EqualTo("Path is a directory. Use list_files or pass a file path."));
     }
+
+    [Test]
+    public async Task TryBuildInlineFileList_ReturnsSortedRelativePathsAndExcludesRootAgentsFile()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "z.md"), "z");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "a.md"), "a");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "syllabus.md"), "syllabus");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "AGENTS.md"), "root teacher rules");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "handout.pdf"), "%PDF-1.4 syllabus");
+        await File.WriteAllBytesAsync(Path.Combine(folder.Path, "binary.txt"), [0x68, 0x00, 0x69]);
+        Directory.CreateDirectory(Path.Combine(folder.Path, "unit1"));
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "unit1", "notes.txt"), "notes");
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "unit1", "AGENTS.md"), "nested");
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.EqualTo("a.md\nsyllabus.md\nunit1/AGENTS.md\nunit1/notes.txt\nz.md"));
+    }
+
+    [Test]
+    public void TryBuildInlineFileList_ReturnsNullForEmptyFolder()
+    {
+        using var folder = new TempDirectory();
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.Null);
+    }
+
+    [Test]
+    public async Task TryBuildInlineFileList_ReturnsNullWhenFileCountExceedsInlineBudget()
+    {
+        using var folder = new TempDirectory();
+        for (var index = 0; index <= MaterialFolderTools.MaxInlineFiles; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.Path, $"file{index:D3}.md"), "x");
+        }
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(MaterialFolderTools.MaxInlineFiles, Is.EqualTo(100));
+        Assert.That(list, Is.Null);
+    }
+
+    [Test]
+    public async Task TryBuildInlineFileList_ReturnsNullWhenPathLengthExceedsInlineBudget()
+    {
+        using var folder = new TempDirectory();
+        var baseName = new string('a', 80);
+        for (var index = 0; index < 50; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder.Path, $"{baseName}{index:D2}.md"), "x");
+        }
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.Null);
+    }
+
+    [Test]
+    public void ReadFileToolDefinition_Mentions400LineLimit()
+    {
+        using var folder = new TempDirectory();
+        var tools = new MaterialFolderTools(folder.Path);
+
+        var readFile = tools.Tools.Single(tool => tool.Name == "read_file");
+
+        Assert.That(readFile.Description, Does.Contain("up to 400 lines per call"));
+        Assert.That(readFile.ParametersJsonSchema, Does.Contain("default and max: 400"));
+        Assert.That(readFile.ParametersJsonSchema, Does.Contain("Omit or pass up to 400"));
+    }
 }

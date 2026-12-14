@@ -195,4 +195,81 @@ public sealed class QuizGenerationMaterialsTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Test]
+    public async Task Generate_WithSmallMaterialsFolder_InlinesFileListAndKeepsSystemPromptStaticAcrossFolders()
+    {
+        using var folder1 = new TempDirectory();
+        using var folder2 = new TempDirectory();
+        await File.WriteAllTextAsync(folder1.File("syllabus.md"), "Equivalent fractions\n");
+        await File.WriteAllTextAsync(folder1.File("AGENTS.md"), "Use short prompts.\n");
+        await File.WriteAllTextAsync(folder2.File("different.md"), "Decimals\n");
+        await File.WriteAllTextAsync(folder2.File("AGENTS.md"), "Use short prompts.\n");
+        var client1 = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client2 = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+
+        await new QuizGenerationService(client1).Generate(
+            Request("Year 7 fractions", 3, materialsFolderPath: folder1.Path),
+            Settings);
+        await new QuizGenerationService(client2).Generate(
+            Request("Year 7 fractions", 3, materialsFolderPath: folder2.Path),
+            Settings);
+
+        Assert.That(client1.SystemPrompts[0], Is.EqualTo(client2.SystemPrompts[0]));
+        Assert.That(client1.UserPrompts[0], Is.Not.EqualTo(client2.UserPrompts[0]));
+        Assert.That(client1.UserPrompts[0], Does.Contain("Files in materials folder"));
+        Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md"));
+        Assert.That(client1.UserPrompts[0], Does.Not.Contain("different.md"));
+        Assert.That(client2.UserPrompts[0], Does.Contain("different.md"));
+        Assert.That(client2.UserPrompts[0], Does.Not.Contain("syllabus.md"));
+        Assert.That(client1.UserPrompts[0], Does.Not.Contain("AGENTS.md"));
+        Assert.That(client1.UserPrompts[0], Does.Not.Contain("Use short prompts."));
+        Assert.That(client1.SystemPrompts[0], Does.Contain("Use short prompts."));
+    }
+
+    [Test]
+    public async Task Generate_WithMaterialsFolder_SystemPromptInstructsParallelReadsAndStoppingAfterTwoEmptySearches()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("syllabus.md"), "Equivalent fractions\n");
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+
+        await new QuizGenerationService(client).Generate(
+            Request("Year 7 fractions", 3, materialsFolderPath: folder.Path),
+            Settings);
+
+        Assert.That(client.SystemPrompts[0], Does.Contain("skip if the file list is already in the user message"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("batch independent read_file calls in parallel"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("up to 400 lines"));
+        Assert.That(
+            client.SystemPrompts[0],
+            Does.Contain("If two searches return no relevant matches for the topic, stop calling tools and write the quiz from the topic directly."));
+        Assert.That(client.UserPrompts[0], Does.Contain("syllabus.md"));
+    }
+
+    [Test]
+    public void VariantBuildPrompts_WithMaterials_IncludeInlineListAndSearchGuidance()
+    {
+        var question = new QuestionContent(
+            Guid.NewGuid(),
+            "Чему равно 2+2?",
+            QuestionType.OpenText,
+            "4",
+            Array.Empty<ChoiceContent>());
+        var slots = new List<(int Index, QuestionContent Question)> { (0, question) };
+
+        var system = QuizVariantService.BuildSystemPrompt(hasMaterials: true, teacherInstructions: null);
+        var user = QuizVariantService.BuildUserPrompt(
+            "Title",
+            slots,
+            hasMaterials: true,
+            materialFilesSummary: "syllabus.md\nnotes.txt");
+
+        Assert.That(system, Does.Contain("If two searches return no relevant matches"));
+        Assert.That(system, Does.Contain("stop searching and work from the source questions alone"));
+        Assert.That(system, Does.Contain("up to 400 lines"));
+        Assert.That(user, Does.Contain("syllabus.md"));
+        Assert.That(user, Does.Contain("notes.txt"));
+        Assert.That(user, Does.Contain("Keep terms and notation from those files."));
+    }
 }

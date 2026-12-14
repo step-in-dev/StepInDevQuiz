@@ -9,6 +9,12 @@ internal enum LlmRepairKind
     Crossword
 }
 
+internal sealed record MaterialSession(
+    ILlmToolSession? Tools,
+    string? TeacherInstructions,
+    bool HasMaterials,
+    string? InlineFileList);
+
 public static class LlmGenerationHelper
 {
     internal static LlmSettings RequireConfigured(LlmSettings settings)
@@ -39,15 +45,17 @@ public static class LlmGenerationHelper
         return new MaterialFolderTools(path);
     }
 
-    internal static (ILlmToolSession? Tools, string? TeacherInstructions, bool HasMaterials) CreateMaterialSession(
+    internal static MaterialSession CreateMaterialSession(
         string? materialsFolderPath,
         IProgress<LlmToolActivity>? toolProgress)
     {
         var tools = CreateMaterialTools(materialsFolderPath);
         string? teacherInstructions = null;
+        string? inlineFileList = null;
         if (tools is MaterialFolderTools materialTools)
         {
             teacherInstructions = materialTools.ReadRootAgentsFile();
+            inlineFileList = materialTools.TryBuildInlineFileList();
         }
 
         if (tools is not null && toolProgress is not null)
@@ -55,7 +63,7 @@ public static class LlmGenerationHelper
             tools = new ReportingLlmToolSession(tools, toolProgress);
         }
 
-        return (tools, teacherInstructions, tools is not null);
+        return new MaterialSession(tools, teacherInstructions, tools is not null, inlineFileList);
     }
 
     public static string StripMarkdownFence(string content)

@@ -3,7 +3,6 @@
   "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Grid.cs": 519,
   "backend/StepInDev.Quiz.Application/Crosswords/CrosswordGenerator.Search.cs": 1144,
   "backend/StepInDev.Quiz.Application/Quizzes/QuizDocxPlainText.cs": 736,
-  "backend/StepInDev.Quiz.Application/Quizzes/QuizGenerationService.cs": 509,
   "desktop/StepInDev.Quiz.Desktop/App.axaml": 502,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/MainViewModel.cs": 657,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuestionEditorViewModel.cs": 620,

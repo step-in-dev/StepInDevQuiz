@@ -59,22 +59,23 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var questionCount = ClampQuestionCount(request.QuestionCount);
-        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
         var systemPrompt = BuildSystemPrompt(
-            hasMaterials,
-            teacherInstructions,
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions,
             request.AssignPoints);
         var userPrompt = BuildUserPrompt(
             prompt,
             request.Difficulty,
             questionTypes,
             questionCount,
-            hasMaterials,
-            request.AssignPoints);
+            materialSession.HasMaterials,
+            request.AssignPoints,
+            materialSession.InlineFileList);
         var completionRequest = new LlmCompletionRequest(
-            systemPrompt, userPrompt, configured, tools, toolProgress);
+            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
         var generated = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
             completionRequest,
@@ -86,7 +87,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             generated.Questions,
             _chatClient,
             configured,
-            new QuizAuditOptions(toolProgress, teacherInstructions),
+            new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
             cancellationToken);
         return generated with { Questions = audited };
     }
@@ -123,17 +124,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false,
-        bool assignPoints = true)
+        bool assignPoints = true,
+        string? materialFilesSummary = null)
     {
         var profile = Profile(difficulty);
         var pointsTarget = assignPoints
             ? $"\n- {profile.PointsTarget}"
             : string.Empty;
         var materials = hasMaterials
-            ? """
-
-              Materials folder: available via list_files, grep, and read_file. Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.
-              """
+            ? MaterialPromptGuidance.FormatUserMaterialsBlock("Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.", materialFilesSummary)
             : string.Empty;
 
         return $"""
@@ -243,18 +242,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
         string? teacherInstructions = null,
         bool assignPoints = true)
     {
+        var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the quiz from the topic directly");
         var intro = hasMaterials
-            ? """
+            ? $"""
             You generate school quizzes from a teacher-supplied materials folder (a textbook chapter, notes, a worksheet).
 
-            You have tools to inspect that folder:
-            - list_files: list text files in the folder
-            - grep: search file contents with a regular expression
-            - read_file: read a file, a range of lines, or part of a long line
+            {MaterialPromptGuidance.ToolCatalogBlock}
 
-            Search the materials, then read the matching lines once.
+            {searchRules}
             When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown.
-            Do not call a tool again with a similar search.
             You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
             """
             : """

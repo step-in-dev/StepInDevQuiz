@@ -487,6 +487,50 @@ public sealed class CrosswordLlmServiceTests
         string? materialsFolderPath = null) =>
         new(prompt, wordCount, materialsFolderPath);
 
+    [Test]
+    public async Task GenerateWords_WithMaterialsFolder_InlinesFileListAndAddsSearchGuidance()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("notes.md"), "Процессор\n");
+        var client = new FakeLlmChatClient(TwoWordsJson());
+
+        await new CrosswordLlmService(client).GenerateWords(
+            WordsRequest("Информатика", 2, folder.Path),
+            Settings);
+
+        Assert.That(client.LastUserPrompt, Does.Contain("Files in materials folder"));
+        Assert.That(client.LastUserPrompt, Does.Contain("notes.md"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("batch independent read_file calls in parallel"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("up to 400 lines"));
+        Assert.That(
+            client.LastSystemPrompt,
+            Does.Contain("If two searches return no relevant matches for the topic, stop calling tools and write the crossword from the topic directly."));
+    }
+
+    [Test]
+    public async Task GenerateClues_WithMaterialsFolder_InlinesFileListAndAddsSearchGuidance()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("notes.md"), "Кот\n");
+        const string json = """
+            { "title": "Животные", "entries": [{ "word": "КОТ", "clue": "домашнее животное" }] }
+            """;
+        var client = new FakeLlmChatClient(json);
+
+        var clues = await new CrosswordLlmService(client).GenerateClues(
+            new CrosswordCluesGenerationRequest(["КОТ"], [], "Животные", folder.Path),
+            Settings);
+
+        Assert.That(clues, Has.Count.EqualTo(1));
+        Assert.That(client.LastUserPrompt, Does.Contain("Files in materials folder"));
+        Assert.That(client.LastUserPrompt, Does.Contain("notes.md"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("batch independent read_file calls in parallel"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("up to 400 lines"));
+        Assert.That(
+            client.LastSystemPrompt,
+            Does.Contain("If two searches return no relevant matches for the topic, stop calling tools and write the clues from the given words and topic directly."));
+    }
+
     private static string TwoWordsJson() =>
         """
         {

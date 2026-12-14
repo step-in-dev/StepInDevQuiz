@@ -78,14 +78,20 @@ public sealed class QuizVariantService : IQuizVariantService
                 "Все вопросы этого теста содержат изображение. Вариант для таких вопросов не создаётся.");
         }
 
-        var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
-        var systemPrompt = BuildSystemPrompt(hasMaterials, teacherInstructions);
-        var userPrompt = BuildUserPrompt(source.Title, textSlots, hasMaterials);
+        var systemPrompt = BuildSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions);
+        var userPrompt = BuildUserPrompt(
+            source.Title,
+            textSlots,
+            materialSession.HasMaterials,
+            materialSession.InlineFileList);
         var variant = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
-            new LlmCompletionRequest(systemPrompt, userPrompt, configured, tools, toolProgress),
+            new LlmCompletionRequest(systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress),
             content => ParseAndValidate(content, source, textSlots, imageSlots),
             LlmRepairKind.Variant,
             cancellationToken);
@@ -102,7 +108,7 @@ public sealed class QuizVariantService : IQuizVariantService
             configured,
             new QuizAuditOptions(
                 toolProgress,
-                teacherInstructions,
+                materialSession.TeacherInstructions,
                 sources,
                 (index, candidate) => AcceptAuditRewrite(sources, index, candidate)),
             cancellationToken);
@@ -186,17 +192,15 @@ public sealed class QuizVariantService : IQuizVariantService
 
     internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
     {
+        var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop searching and work from the source questions alone");
         var intro = hasMaterials
-            ? """
+            ? $"""
             You rewrite a ready school quiz into a parallel variant. The teacher may supply a materials folder.
 
-            You have tools to inspect that folder:
-            - list_files: list text files in the folder
-            - grep: search file contents with a regular expression
-            - read_file: read a file, a range of lines, or part of a long line
+            {MaterialPromptGuidance.ToolCatalogBlock}
 
+            {searchRules}
             Use the materials only to keep the same terms, notation, and commands. Do not invent synonyms from another book. When the materials are enough, reply with the quiz json only. Do not wrap it in markdown.
-            If the materials do not cover a question, stop searching and work from the source question alone. Do not call a tool again with a similar search.
             """
             : """
             You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
@@ -265,13 +269,13 @@ public sealed class QuizVariantService : IQuizVariantService
     internal static string BuildUserPrompt(
         string sourceTitle,
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
-        bool hasMaterials)
+        bool hasMaterials,
+        string? materialFilesSummary = null)
     {
         var materials = hasMaterials
-            ? """
-
-              Materials folder: available via list_files, grep, and read_file. Keep terms and notation from those files.
-              """
+            ? MaterialPromptGuidance.FormatUserMaterialsBlock(
+                "Keep terms and notation from those files.",
+                materialFilesSummary)
             : string.Empty;
 
         var builder = new StringBuilder();
