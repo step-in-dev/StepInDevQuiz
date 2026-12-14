@@ -50,15 +50,15 @@ public sealed class QuizVariantOpenTextTests
     {
         var rule = new OpenTextRule(OpenTextMode.ProgramOutput, IgnoreWhitespace: true);
         var source = ReadyQuiz(OpenText("Что напечатает треугольник из 3 строк?", "  *\n **\n***", rule));
-        var client = new FakeLlmChatClient(VariantJson("Что напечатает треугольник из 4 строк?", "   *\n  **\n ***\n****\n"));
+        var client = new FakeLlmChatClient(VariantJson("Что напечатает треугольник из 4 строк?", "   *\n  **\n ***\n****\n"), OkAuditJson(1));
 
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 
         var question = result.Quiz.Questions.Single();
         Assert.That(question.AcceptedAnswer, Is.EqualTo("   *\n  **\n ***\n****"));
         Assert.That(question.OpenTextRule, Is.EqualTo(rule));
-        Assert.That(client.CallCount, Is.EqualTo(1));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"program-output\" needs the exact printed text"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.SystemPrompts[0], Does.Contain("\"program-output\" needs the exact printed text"));
     }
 
     [Test]
@@ -67,7 +67,7 @@ public sealed class QuizVariantOpenTextTests
         var sourceOutput = string.Join('\n', Enumerable.Range(1, 10));
         var variantOutput = string.Join('\n', Enumerable.Range(2, 11));
         var source = ReadyQuiz(OpenText("Что напечатает цикл от 1 до 10?", sourceOutput, new OpenTextRule(OpenTextMode.ProgramOutput)));
-        var client = new FakeLlmChatClient(VariantJson("Что напечатает цикл от 2 до 12?", variantOutput));
+        var client = new FakeLlmChatClient(VariantJson("Что напечатает цикл от 2 до 12?", variantOutput), OkAuditJson(1));
 
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 
@@ -94,12 +94,13 @@ public sealed class QuizVariantOpenTextTests
         var source = ReadyQuiz(OpenText("Корень из 2 с точностью до сотых?", "1.41", rule));
         var client = new FakeLlmChatClient(
             VariantJson("Корень из 3 с точностью до сотых?", "1.73 см"),
-            VariantJson("Корень из 3 с точностью до сотых?", "1,73"));
+            VariantJson("Корень из 3 с точностью до сотых?", "1,73"),
+            OkAuditJson(1));
 
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 
         var question = result.Quiz.Questions.Single();
-        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("У вопроса 1 верный ответ должен быть числом."));
         Assert.That(question.AcceptedAnswer, Is.EqualTo("1,73"));
         Assert.That(question.OpenTextRule, Is.EqualTo(new OpenTextRule(OpenTextMode.Numeric, NumericTolerance: 0.01m)));
@@ -122,7 +123,7 @@ public sealed class QuizVariantOpenTextTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(json);
+        var client = new FakeLlmChatClient(json, OkAuditJson(1));
 
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 

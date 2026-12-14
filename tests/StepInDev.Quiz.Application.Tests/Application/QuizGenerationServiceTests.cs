@@ -21,7 +21,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_MapsAllQuestionTypesAndAssignsIds()
     {
-        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3)));
 
         var generated = await service.Generate(Request("Year 7 fractions", 3), Settings);
 
@@ -46,7 +46,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_SortsQuestionsByPointsAscending()
     {
-        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3)));
 
         var generated = await service.Generate(Request("Year 7 fractions", 3), Settings);
 
@@ -61,7 +61,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_SendsAudienceAndQuestionTypesInPrompts()
     {
-        var client = new FakeLlmChatClient(OpenTextJson());
+        var client = new FakeLlmChatClient(OpenTextJson(), OkAuditJson(1));
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -72,160 +72,160 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.OpenText),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Grade:"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Language:"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Difficulty: Challenge"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Question types: open-text"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Number of questions: 1"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Equivalent fractions"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
-        Assert.That(client.LastSystemPrompt, Does.Contain("If that topic explicitly asks for another language, use that language instead"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("grade"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("StepInDev"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Use only \"open-text\" questions"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("do not use only one of them"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("prefer a one-token acceptedAnswer"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Two tokens are allowed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("not several values from program output"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write it"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not join printed lines"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("do not ask the student to type the whole output"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\""));
-        Assert.That(client.LastSystemPrompt, Does.Contain("For Predict and Fill the gap, prefer an outcome"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("For What changed, the outcome is the effect of the one change"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("plain sentences"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Markdown pipe table"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Leave a blank line after the table"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Never put a table in choice text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("leave the top-left header cell empty"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("outer pipes"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not flatten a 2D grid"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Leave the corner empty only for those grids"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Bad 2D grid"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Good 2D grid"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("a program, a table, a figure"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not join statements with `;`"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Order steps and matching terms stay one line each"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("single backticks"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("order steps"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Wrap the whole fragment"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not leave those fragments unmarked"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("a[i] mod x = 0"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not wrap a whole sentence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("for i in range(4):"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("print(a + 2)"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Predict"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("does not appear in the prompt's own sentences"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("neither as a digit nor as a word"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Five and 5 are the same value"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("the target, not the answer"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Use a definition only on the Define slot"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("five different forms"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Order"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("not a whole sequence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("array order is the correct order"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Exactly one order reaches the goal"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("typing order does not matter"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("If swapping them still reaches the goal"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("linear data-dependency chain"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("a = int(input())"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("b = int(input())"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Open the photo"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Match each term to its meaning"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"type\": \"matching\""));
-        Assert.That(client.LastSystemPrompt, Does.Contain("text is the term"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("match is the meaning"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Diagnose"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("produce that failure"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("do not already have"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("already match the correct choice"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Next step"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Those steps contain no mistake"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("not the rest of the sequence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Apply"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("the rule, tool, or method that fits"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Choose the one that works"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("the same program except for one token"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Fill the gap"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("What changed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Write both short versions in the prompt"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not cite the first version's output"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("The first prints `7`"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("use the Predict slot instead"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("The answer must need both versions"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("a Predict question with a decoy"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("How does the output of the second differ from the first?"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("then ask what the second prints"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Disagree"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("two finished attempts"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Define"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("short meaning"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("A layer is a ___"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("What is a selection?"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("What is an environment?"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("in this lesson"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("must not state the answer to another question"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Each question stands alone"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not refer to where the knowledge came from"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Сопоставь каждую часть заголовка цикла `for` с её назначением."));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Grade:"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Language:"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Difficulty: Challenge"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Question types: open-text"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Number of questions: 1"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Equivalent fractions"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
+        Assert.That(client.SystemPrompts[0], Does.Contain("If that topic explicitly asks for another language, use that language instead"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("grade"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("StepInDev"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Use only \"open-text\" questions"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("do not use only one of them"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("prefer a one-token acceptedAnswer"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Two tokens are allowed"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("not several values from program output"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("The prompt says how to write it"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not join printed lines"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("do not ask the student to type the whole output"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("\"acceptedAnswer\": \"4\""));
+        Assert.That(client.SystemPrompts[0], Does.Contain("For Predict and Fill the gap, prefer an outcome"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("For What changed, the outcome is the effect of the one change"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("plain sentences"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("is a program. Write it in a fence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Markdown pipe table"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Leave a blank line after the table"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Never put a table in choice text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("leave the top-left header cell empty"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("outer pipes"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not flatten a 2D grid"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Leave the corner empty only for those grids"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Bad 2D grid"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Good 2D grid"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("a program, a table, a figure"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Those three marks"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not join statements with `;`"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Order steps and matching terms stay one line each"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("single backticks"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("order steps"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Wrap the whole fragment"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not leave those fragments unmarked"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("a[i] mod x = 0"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not wrap a whole sentence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("`print(2 * 3)`"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("for i in range(4):"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("print(a + 2)"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Predict"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("does not appear in the prompt's own sentences"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("neither as a digit nor as a word"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Five and 5 are the same value"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("the target, not the answer"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Use a definition only on the Define slot"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("five different forms"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Order"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("not a whole sequence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("array order is the correct order"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Exactly one order reaches the goal"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("typing order does not matter"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("If swapping them still reaches the goal"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("i = n - n"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("a = int(input())"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("b = int(input())"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Open the photo"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Match each term to its meaning"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("\"type\": \"matching\""));
+        Assert.That(client.SystemPrompts[0], Does.Contain("text is the term"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("match is the meaning"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Diagnose"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("produce that failure"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("do not already have"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("already match the correct choice"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Next step"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Those steps contain no mistake"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("not the rest of the sequence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Apply"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("the rule, tool, or method that fits"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Choose the one that works"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("the same program except for one token"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Fill the gap"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("What changed"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Write both short versions in the prompt"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not cite the first version's output"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("The first prints `7`"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("use the Predict slot instead"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("The answer must need both versions"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("a Predict question with a decoy"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("How does the output of the second differ from the first?"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("then ask what the second prints"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Disagree"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("two finished attempts"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Define"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("short meaning"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("A layer is a ___"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("What is a selection?"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("What is an environment?"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("in this lesson"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("must not state the answer to another question"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Each question stands alone"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not refer to where the knowledge came from"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Сопоставь каждую часть заголовка цикла `for` с её назначением."));
         Assert.That(
-            client.LastSystemPrompt,
+            client.SystemPrompts[0],
             Does.Contain("without mentioning the lesson or the topic. Use this form at most once. Names come from the topic or the materials."));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Matching may appear at most once"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Who is right?"));
-        var disagreeAt = client.LastSystemPrompt.IndexOf(
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Matching may appear at most once"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Who is right?"));
+        var disagreeAt = client.SystemPrompts[0].IndexOf(
             "- Disagree:",
             StringComparison.Ordinal);
-        var matchingAt = client.LastSystemPrompt.IndexOf(
+        var matchingAt = client.SystemPrompts[0].IndexOf(
             "- Matching:",
             StringComparison.Ordinal);
-        var defineAt = client.LastSystemPrompt.IndexOf(
+        var defineAt = client.SystemPrompts[0].IndexOf(
             "- Define:",
             StringComparison.Ordinal);
         Assert.That(disagreeAt, Is.GreaterThanOrEqualTo(0));
         Assert.That(matchingAt, Is.GreaterThan(disagreeAt));
         Assert.That(defineAt, Is.GreaterThan(matchingAt));
-        Assert.That(client.LastUserPrompt, Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
-        Assert.That(client.LastUserPrompt, Does.Contain("1. Predict, open-text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan in the user message"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not reorder, drop, or swap them"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Difficulty is how hard each item is"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("The question plan names the job"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Challenge is the demand, not the job"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("points: integer from 1 to 5"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("not on the question plan slot name"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("even when framed as a story, a code snippet, or two students arguing about that rule"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("3: trace 3 or more operations in sequence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("check every option independently against a rule or target result"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("4–5: trace multiple multi-step programs or branches to compare their outcomes"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("A code listing or a two-student dialogue does not raise points"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Most questions are 3 or 4 points; use 5 for multi-branch tracing."));
-        Assert.That(client.LastSystemPrompt, Does.Contain("When a question fits two bands, use the lower point value"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Vary points across the quiz"));
-        Assert.That(client.LastUserPrompt, Does.Contain("at most 8 lines"));
-        Assert.That(client.LastUserPrompt, Does.Contain("One nested loop or condition is allowed"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Up to about a third of the questions may use a fair edge"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("a few simple lines"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Harder items get higher points"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("4–5: transfer to a new situation (Apply)"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("evaluates two competing attempts or claims by working through both"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("choosing which single command, tool, or method fits a goal"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("do not prefix it with a meta-label"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("New situation:"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("\"acceptedAnswer\": \"4\",\n                  \"points\": 2"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Question plan (write the questions in this order; each item uses a different part of the topic):"));
+        Assert.That(client.UserPrompts[0], Does.Contain("1. Predict, open-text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Follow the question plan in the user message"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not reorder, drop, or swap them"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Difficulty is how hard each item is"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("The question plan names the job"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Challenge is the demand, not the job"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("points: integer from 1 to 5"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("not on the question plan slot name"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("even when framed as a story, a code snippet, or two students arguing about that rule"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("3: trace 3 or more operations in sequence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("check every option independently against a rule or target result"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("4–5: trace multiple multi-step programs or branches to compare their outcomes"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("A code listing or a two-student dialogue does not raise points"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Most questions are 3 or 4 points; use 5 for multi-branch tracing."));
+        Assert.That(client.SystemPrompts[0], Does.Contain("When a question fits two bands, use the lower point value"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Vary points across the quiz"));
+        Assert.That(client.UserPrompts[0], Does.Contain("at most 8 lines"));
+        Assert.That(client.UserPrompts[0], Does.Contain("One nested loop or condition is allowed"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Up to about a third of the questions may use a fair edge"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("a few simple lines"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Harder items get higher points"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("4–5: transfer to a new situation (Apply)"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("evaluates two competing attempts or claims by working through both"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("choosing which single command, tool, or method fits a goal"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("do not prefix it with a meta-label"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("New situation:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("\"acceptedAnswer\": \"4\",\n                  \"points\": 2"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule"));
     }
 
     [Test]
     public async Task Generate_AssignPointsOff_OmitsPointsFromPromptAndUsesDefault()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         var generated = await service.Generate(
@@ -237,17 +237,17 @@ public sealed class QuizGenerationServiceTests
                 AssignPoints: false),
             Settings);
 
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field on questions"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: integer from 1 to 5"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("A code listing or a two-student dialogue does not raise points"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("When a question fits two bands, use the lower point value"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Vary points across the quiz"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Most questions are 1 or 2 points"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Most questions are 3 or 4 points"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\": 2"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("points: required integer from 1 to 5"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a points field on questions"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: integer from 1 to 5"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("A code listing or a two-student dialogue does not raise points"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("When a question fits two bands, use the lower point value"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Vary points across the quiz"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 1 or 2 points"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 3 or 4 points"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("\"points\": 2"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: required integer from 1 to 5"));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
         Assert.That(generated.Questions[1].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
         Assert.That(generated.Questions[2].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
@@ -278,7 +278,7 @@ public sealed class QuizGenerationServiceTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1, 2)));
 
         var generated = await service.Generate(Request("Year 7 fractions", 2), Settings);
 
@@ -289,12 +289,12 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_AllTypesEightQuestions_SendsFullFormPlan()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         await service.Generate(Request("Equivalent fractions", 8), Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("""
+        Assert.That(client.UserPrompts[0], Does.Contain("""
             Question plan (write the questions in this order; each item uses a different part of the topic):
             1. Predict, open-text
             2. Order, order
@@ -305,27 +305,27 @@ public sealed class QuizGenerationServiceTests
             7. Matching, matching
             8. Choose the one that works, multiple-choice
             """));
-        Assert.That(client.LastUserPrompt, Does.Contain("6. Disagree, single-choice"));
-        Assert.That(client.LastUserPrompt.Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt.Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define,"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Fill the gap"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("What changed"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan"));
-        Assert.That(client.LastUserPrompt, Does.Contain("spread of jobs"));
-        Assert.That(client.LastUserPrompt, Does.Contain("one short recall"));
-        Assert.That(client.LastUserPrompt, Does.Contain("one mistake to find"));
-        Assert.That(client.LastUserPrompt, Does.Contain("one transfer"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Most classroom questions are 1 to 3 points"));
-        Assert.That(client.LastUserPrompt, Does.Contain("a few simple lines"));
-        Assert.That(client.LastUserPrompt, Does.Contain("At most one question may use a fair edge"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("a typical lesson check of working out a result"));
+        Assert.That(client.UserPrompts[0], Does.Contain("6. Disagree, single-choice"));
+        Assert.That(client.UserPrompts[0].Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.UserPrompts[0].Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Fill the gap"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("What changed"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Follow the question plan"));
+        Assert.That(client.UserPrompts[0], Does.Contain("spread of jobs"));
+        Assert.That(client.UserPrompts[0], Does.Contain("one short recall"));
+        Assert.That(client.UserPrompts[0], Does.Contain("one mistake to find"));
+        Assert.That(client.UserPrompts[0], Does.Contain("one transfer"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.UserPrompts[0], Does.Contain("a few simple lines"));
+        Assert.That(client.UserPrompts[0], Does.Contain("At most one question may use a fair edge"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("a typical lesson check of working out a result"));
     }
 
     [Test]
     public async Task Generate_OpenTextFourQuestions_OmitsUnavailableForms()
     {
-        var client = new FakeLlmChatClient(OpenTextJson());
+        var client = new FakeLlmChatClient(OpenTextJson(), OkAuditJson(1));
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -336,30 +336,30 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.OpenText),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("""
+        Assert.That(client.UserPrompts[0], Does.Contain("""
             1. Predict, open-text
             2. Diagnose, open-text
             3. Next step, open-text
             4. Apply, open-text
             """));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Order"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Disagree"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define,"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("multiple-choice"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Choose the one that works"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Order"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Disagree"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("multiple-choice"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Choose the one that works"));
     }
 
     [Test]
     public async Task Generate_MultipleChoiceOnly_RepeatsChooseTheOneThatWorks()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         await service.Generate(
             Request("Equivalent fractions", 3, QuizGenerationQuestionTypes.MultipleChoice),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("""
+        Assert.That(client.UserPrompts[0], Does.Contain("""
             1. Choose the one that works, multiple-choice
             2. Choose the one that works, multiple-choice
             3. Choose the one that works, multiple-choice
@@ -375,7 +375,7 @@ public sealed class QuizGenerationServiceTests
         string edgeMarker,
         string pointsMarker)
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(client).Generate(
             new QuizGenerationRequest(
                 "Equivalent fractions",
@@ -384,38 +384,38 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.All),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain(sizeMarker));
-        Assert.That(client.LastUserPrompt, Does.Contain(edgeMarker));
-        Assert.That(client.LastUserPrompt, Does.Contain(pointsMarker));
-        Assert.That(client.LastSystemPrompt, Does.Contain("No tricks"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Follow the question plan"));
+        Assert.That(client.UserPrompts[0], Does.Contain(sizeMarker));
+        Assert.That(client.UserPrompts[0], Does.Contain(edgeMarker));
+        Assert.That(client.UserPrompts[0], Does.Contain(pointsMarker));
+        Assert.That(client.SystemPrompts[0], Does.Contain("No tricks"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Follow the question plan"));
 
         if (difficulty != QuizGenerationDifficulty.Easy)
         {
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("at most 3 lines, with no nesting"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("Do not use edge cases"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("Most questions are 1 or 2 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("at most 3 lines, with no nesting"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Do not use edge cases"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 1 or 2 points"));
         }
 
         if (difficulty != QuizGenerationDifficulty.OnLevel)
         {
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("a few simple lines"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("At most one question may use a fair edge"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("a few simple lines"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("At most one question may use a fair edge"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most classroom questions are 1 to 3 points"));
         }
 
         if (difficulty != QuizGenerationDifficulty.Challenge)
         {
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("One nested loop or condition is allowed"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("Up to about a third of the questions may use a fair edge"));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("Most questions are 3 or 4 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("One nested loop or condition is allowed"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Up to about a third of the questions may use a fair edge"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 3 or 4 points"));
         }
     }
 
     [Test]
     public async Task Generate_EasyAndChallengePromptsDiffer()
     {
-        var easyClient = new FakeLlmChatClient(MixedTypesJson());
+        var easyClient = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(easyClient).Generate(
             new QuizGenerationRequest(
                 "Equivalent fractions",
@@ -424,7 +424,7 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.All),
             Settings);
 
-        var challengeClient = new FakeLlmChatClient(MixedTypesJson());
+        var challengeClient = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(challengeClient).Generate(
             new QuizGenerationRequest(
                 "Equivalent fractions",
@@ -433,42 +433,42 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.All),
             Settings);
 
-        Assert.That(easyClient.LastSystemPrompt, Is.EqualTo(challengeClient.LastSystemPrompt));
-        Assert.That(easyClient.LastUserPrompt, Is.Not.EqualTo(challengeClient.LastUserPrompt));
-        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("1: recall or recognize one fact"));
-        Assert.That(easyClient.LastSystemPrompt, Does.Contain("No tricks"));
-        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("No tricks"));
-        Assert.That(easyClient.LastSystemPrompt, Does.Contain("Follow the question plan"));
-        Assert.That(challengeClient.LastSystemPrompt, Does.Contain("Follow the question plan"));
-        Assert.That(easyClient.LastUserPrompt, Does.Contain("Easy is the demand, not the job"));
-        Assert.That(challengeClient.LastUserPrompt, Does.Contain("Challenge is the demand, not the job"));
+        Assert.That(easyClient.SystemPrompts[0], Is.EqualTo(challengeClient.SystemPrompts[0]));
+        Assert.That(easyClient.UserPrompts[0], Is.Not.EqualTo(challengeClient.UserPrompts[0]));
+        Assert.That(challengeClient.SystemPrompts[0], Does.Contain("1: recall or recognize one fact"));
+        Assert.That(easyClient.SystemPrompts[0], Does.Contain("No tricks"));
+        Assert.That(challengeClient.SystemPrompts[0], Does.Contain("No tricks"));
+        Assert.That(easyClient.SystemPrompts[0], Does.Contain("Follow the question plan"));
+        Assert.That(challengeClient.SystemPrompts[0], Does.Contain("Follow the question plan"));
+        Assert.That(easyClient.UserPrompts[0], Does.Contain("Easy is the demand, not the job"));
+        Assert.That(challengeClient.UserPrompts[0], Does.Contain("Challenge is the demand, not the job"));
     }
 
     [Test]
     public async Task Generate_AllTypesVsSingleChoiceInstructionsDiffer()
     {
-        var allClient = new FakeLlmChatClient(MixedTypesJson());
+        var allClient = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(allClient).Generate(
             Request("Fractions", 3, QuizGenerationQuestionTypes.All),
             Settings);
 
-        var singleClient = new FakeLlmChatClient(SingleChoiceJson());
+        var singleClient = new FakeLlmChatClient(SingleChoiceJson(), OkAuditJson(1));
         await new QuizGenerationService(singleClient).Generate(
             Request("Fractions", 1, QuizGenerationQuestionTypes.SingleChoice),
             Settings);
 
-        Assert.That(allClient.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice, open-text, order, matching"));
-        Assert.That(allClient.LastUserPrompt, Does.Contain("Use only \"single-choice\", \"multiple-choice\", \"open-text\", \"order\", and \"matching\" questions"));
-        Assert.That(allClient.LastUserPrompt, Does.Contain("do not use only one of them"));
-        Assert.That(singleClient.LastUserPrompt, Does.Contain("Question types: single-choice"));
-        Assert.That(singleClient.LastUserPrompt, Does.Contain("Use only \"single-choice\" questions"));
-        Assert.That(singleClient.LastUserPrompt, Does.Not.Contain("do not use only one of them"));
+        Assert.That(allClient.UserPrompts[0], Does.Contain("Question types: single-choice, multiple-choice, open-text, order, matching"));
+        Assert.That(allClient.UserPrompts[0], Does.Contain("Use only \"single-choice\", \"multiple-choice\", \"open-text\", \"order\", and \"matching\" questions"));
+        Assert.That(allClient.UserPrompts[0], Does.Contain("do not use only one of them"));
+        Assert.That(singleClient.UserPrompts[0], Does.Contain("Question types: single-choice"));
+        Assert.That(singleClient.UserPrompts[0], Does.Contain("Use only \"single-choice\" questions"));
+        Assert.That(singleClient.UserPrompts[0], Does.Not.Contain("do not use only one of them"));
     }
 
     [Test]
     public async Task Generate_TwoTypesOmitsUnselectedTypeInInstructions()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(client).Generate(
             Request(
                 "Fractions",
@@ -476,17 +476,17 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.MultipleChoice),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("Question types: single-choice, multiple-choice"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("open-text"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Use only \"single-choice\" and \"multiple-choice\" questions"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Do not include other question types"));
-        Assert.That(client.LastUserPrompt, Does.Contain("do not use only one of them"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Question types: single-choice, multiple-choice"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("open-text"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Use only \"single-choice\" and \"multiple-choice\" questions"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Do not include other question types"));
+        Assert.That(client.UserPrompts[0], Does.Contain("do not use only one of them"));
     }
 
     [Test]
     public async Task Generate_TruncatesExtraQuestionsToRequestedCount()
     {
-        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson()));
+        var service = new QuizGenerationService(new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3)));
 
         var generated = await service.Generate(Request("Fractions", 2), Settings);
 
@@ -498,7 +498,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_WithoutOrderType_OmitsOrderForm()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -508,14 +508,14 @@ public sealed class QuizGenerationServiceTests
                 QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.MultipleChoice | QuizGenerationQuestionTypes.OpenText),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Order, order"));
-        Assert.That(client.LastUserPrompt, Does.Contain("2. Diagnose, single-choice"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Order, order"));
+        Assert.That(client.UserPrompts[0], Does.Contain("2. Diagnose, single-choice"));
     }
 
     [Test]
     public async Task Generate_WithoutMatchingType_OmitsMatchingForm()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -528,8 +528,8 @@ public sealed class QuizGenerationServiceTests
                     | QuizGenerationQuestionTypes.Order),
             Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Matching, matching"));
-        Assert.That(client.LastUserPrompt, Does.Contain("""
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Matching, matching"));
+        Assert.That(client.UserPrompts[0], Does.Contain("""
             6. Disagree, single-choice
             7. Choose the one that works, multiple-choice
             8. Define, single-choice
@@ -539,12 +539,12 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_AllTypesTwelveQuestions_KeepsOnceFormsOnce()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         var service = new QuizGenerationService(client);
 
         await service.Generate(Request("Equivalent fractions", 12), Settings);
 
-        Assert.That(client.LastUserPrompt, Does.Contain("""
+        Assert.That(client.UserPrompts[0], Does.Contain("""
             1. Predict, open-text
             2. Order, order
             3. Diagnose, single-choice
@@ -558,9 +558,9 @@ public sealed class QuizGenerationServiceTests
             11. Predict, open-text
             12. Order, order
             """));
-        Assert.That(client.LastUserPrompt.Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt.Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Define,"));
+        Assert.That(client.UserPrompts[0].Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.UserPrompts[0].Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
     }
 
     [Test]
@@ -582,7 +582,7 @@ public sealed class QuizGenerationServiceTests
               ]
             }
             """;
-        var generated = await new QuizGenerationService(new FakeLlmChatClient(json))
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1, 2)))
             .Generate(Request("Plants", 1, QuizGenerationQuestionTypes.Matching), Settings);
 
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
@@ -607,7 +607,7 @@ public sealed class QuizGenerationServiceTests
     [TestCase("синтез речи")]
     public async Task Generate_KeepsOpenTextWithAtMostTwoTokens(string acceptedAnswer)
     {
-        var client = new FakeLlmChatClient(OpenTextJson(acceptedAnswer));
+        var client = new FakeLlmChatClient(OpenTextJson(acceptedAnswer), OkAuditJson(1));
         var service = new QuizGenerationService(client);
 
         var generated = await service.Generate(
@@ -617,13 +617,13 @@ public sealed class QuizGenerationServiceTests
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
         Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
         Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo(acceptedAnswer));
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
     }
 
     [Test]
     public async Task Generate_NormalizesOpenTextWhiteSpaceBetweenTwoTokens()
     {
-        var generated = await new QuizGenerationService(new FakeLlmChatClient(OpenTextJson("синтез  речи")))
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(OpenTextJson("синтез  речи"), OkAuditJson(1)))
             .Generate(Request("AI", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
         Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("синтез речи"));
@@ -633,21 +633,21 @@ public sealed class QuizGenerationServiceTests
     [TestCase("one half exactly")]
     public async Task Generate_DropsOpenTextWithMoreThanTwoTokens(string acceptedAnswer)
     {
-        var client = new FakeLlmChatClient(ChoiceThenOpenTextJson(acceptedAnswer));
+        var client = new FakeLlmChatClient(ChoiceThenOpenTextJson(acceptedAnswer), OkAuditJson(1));
         var service = new QuizGenerationService(client);
 
         var generated = await service.Generate(Request("Mixed", 2), Settings);
 
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
         Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.SingleChoice));
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
     }
 
     [Test]
     public async Task Generate_RetriesOnceAfterInvalidJsonAndSucceeds()
     {
         const string badJson = "{ not json";
-        var client = new FakeLlmChatClient(badJson, SingleChoiceJson());
+        var client = new FakeLlmChatClient(badJson, SingleChoiceJson(), OkAuditJson(1));
         var reported = new List<LlmToolActivity>();
         var service = new QuizGenerationService(client);
 
@@ -657,8 +657,8 @@ public sealed class QuizGenerationServiceTests
             toolProgress: new CollectingProgress(reported));
 
         Assert.That(generated.Title, Is.EqualTo("Fractions"));
-        Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.UserPrompts, Has.Count.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.UserPrompts, Has.Count.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
         Assert.That(client.UserPrompts[1], Does.Contain(badJson));
         Assert.That(client.UserPrompts[1], Does.Contain("некорректный JSON"));
@@ -669,7 +669,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
-            Is.EqualTo(RepairStatusOnly));
+            Is.EqualTo(RepairThenCheckingQuestions));
     }
 
     [Test]
@@ -691,7 +691,7 @@ public sealed class QuizGenerationServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(duplicateChoices, SingleChoiceJson());
+        var client = new FakeLlmChatClient(duplicateChoices, SingleChoiceJson(), OkAuditJson(1));
         var reported = new List<LlmToolActivity>();
         var service = new QuizGenerationService(client);
 
@@ -701,7 +701,7 @@ public sealed class QuizGenerationServiceTests
             toolProgress: new CollectingProgress(reported));
 
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
-        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("повторяется текст варианта"));
         Assert.That(client.UserPrompts[1], Does.Contain("Paris"));
         Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
@@ -711,7 +711,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
-            Is.EqualTo(RepairStatusOnly));
+            Is.EqualTo(RepairThenCheckingQuestions));
     }
 
     [Test]
@@ -745,7 +745,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_DoesNotRetryWhenFirstResponseIsValid()
     {
-        var client = new FakeLlmChatClient(SingleChoiceJson());
+        var client = new FakeLlmChatClient(SingleChoiceJson(), OkAuditJson(1));
         var reported = new List<LlmToolActivity>();
         var service = new QuizGenerationService(client);
 
@@ -754,9 +754,9 @@ public sealed class QuizGenerationServiceTests
             Settings,
             toolProgress: new CollectingProgress(reported));
 
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(client.ProgressPerCall[0], Is.Not.Null);
-        Assert.That(reported, Is.Empty);
+        Assert.That(reported.Select(activity => activity.DisplayText), Is.EqualTo(CheckingQuestionsStatusOnly));
     }
 
     [Test]

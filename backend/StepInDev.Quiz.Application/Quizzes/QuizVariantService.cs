@@ -96,15 +96,15 @@ public sealed class QuizVariantService : IQuizVariantService
             sources[index] = question;
         }
 
-        var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
+        var audited = await GeneratedQuizAuditor.AuditAsync(
             variant.Questions,
             _chatClient,
             configured,
-            new OrderQuestionAuditOptions(
+            new QuizAuditOptions(
                 toolProgress,
                 teacherInstructions,
                 sources,
-                (index, candidate) => AcceptOrderRewrite(sources, index, candidate)),
+                (index, candidate) => AcceptAuditRewrite(sources, index, candidate)),
             cancellationToken);
         return new QuizVariantResult(variant with { Questions = audited }, imageSlots.Count);
     }
@@ -349,7 +349,7 @@ public sealed class QuizVariantService : IQuizVariantService
             normalized.NumericTolerance);
     }
 
-    private static bool AcceptOrderRewrite(
+    private static bool AcceptAuditRewrite(
         QuestionContent?[] sources,
         int index,
         QuestionContent candidate)
@@ -359,14 +359,20 @@ public sealed class QuizVariantService : IQuizVariantService
             return true;
         }
 
-        if (string.Equals(source.Prompt.Trim(), candidate.Prompt.Trim(), StringComparison.Ordinal))
+        try
+        {
+            if (source.Type != QuestionType.Matching)
+            {
+                EnsurePromptDiffers(source, candidate, index);
+            }
+
+            EnsureAnswerDiffers(source, candidate, index);
+            return true;
+        }
+        catch (QuizGenerationException)
         {
             return false;
         }
-
-        var sourceSteps = source.Choices.Select(choice => choice.Text.Trim());
-        var candidateSteps = candidate.Choices.Select(choice => choice.Text.Trim());
-        return !sourceSteps.SequenceEqual(candidateSteps, StringComparer.OrdinalIgnoreCase);
     }
 
     private static void EnsurePromptDiffers(QuestionContent source, QuestionContent variant, int index)
@@ -426,7 +432,7 @@ public sealed class QuizVariantService : IQuizVariantService
         }
     }
 
-    private static OpenTextRule? PreserveOpenTextRule(QuestionContent source)
+    internal static OpenTextRule? PreserveOpenTextRule(QuestionContent source)
     {
         if (source.Type != QuestionType.OpenText || source.OpenTextRule is not { } rule)
         {
@@ -440,7 +446,7 @@ public sealed class QuizVariantService : IQuizVariantService
             rule.NumericTolerance).NormalizeForStorage();
     }
 
-    private static (int Lines, int Chars) ProgramOutputLimits(QuestionContent source)
+    internal static (int Lines, int Chars) ProgramOutputLimits(QuestionContent source)
     {
         var answer = (source.AcceptedAnswer ?? string.Empty)
             .Replace("\r\n", "\n", StringComparison.Ordinal)

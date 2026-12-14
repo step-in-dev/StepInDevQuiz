@@ -50,10 +50,10 @@ public sealed class GenerationProgressBinderTests
 
         toolCall = "Вызов list_files";
         GenerationProgressBinder.Apply(
-            LlmToolActivity.Status(LlmGenerationStatuses.CheckingOrder),
+            LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions),
             text => activity = text,
             text => toolCall = text);
-        Assert.That(activity, Is.EqualTo(LlmGenerationStatuses.CheckingOrder));
+        Assert.That(activity, Is.EqualTo(LlmGenerationStatuses.CheckingQuestions));
         Assert.That(toolCall, Is.Empty);
     }
 }

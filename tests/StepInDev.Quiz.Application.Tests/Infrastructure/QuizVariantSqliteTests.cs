@@ -7,6 +7,7 @@ using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence.Sqlite;
 using StepInDev.Quiz.Infrastructure.Repositories;
+using static StepInDev.Quiz.Application.Tests.Support.GenerationFixtures;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
 
@@ -124,7 +125,8 @@ public sealed class QuizVariantSqliteTests
                     }
                   ]
                 }
-                """);
+                """,
+                OkAuditJson(1, 2));
 
             var variantService = new QuizVariantService(client);
             result = await variantService.CreateVariant(new QuizVariantRequest(source), Settings);

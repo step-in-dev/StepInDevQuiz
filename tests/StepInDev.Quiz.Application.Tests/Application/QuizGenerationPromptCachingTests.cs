@@ -80,8 +80,11 @@ public sealed class QuizGenerationPromptCachingTests
             QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null),
             Does.Contain(CompactJsonRule));
         Assert.That(
-            GeneratedOrderQuestionAuditor.BuildSystemPrompt(teacherInstructions: null),
+            GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null),
             Does.Contain(CompactJsonRule));
+        Assert.That(
+            GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null),
+            Is.EqualTo(GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null)));
         Assert.That(
             CrosswordLlmService.BuildWordsSystemPrompt(hasMaterials: false, teacherInstructions: null),
             Does.Contain(CompactJsonRule));
@@ -92,8 +95,8 @@ public sealed class QuizGenerationPromptCachingTests
 
     private static async Task<(string SystemPrompt, string UserPrompt)> CaptureAsync(QuizGenerationRequest request)
     {
-        var client = new FakeLlmChatClient(MixedTypesJson());
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
         await new QuizGenerationService(client).Generate(request, Settings);
-        return (client.LastSystemPrompt, client.LastUserPrompt);
+        return (client.SystemPrompts[0], client.UserPrompts[0]);
     }
 }

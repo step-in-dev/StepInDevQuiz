@@ -82,11 +82,11 @@ public sealed class QuizGenerationService : IQuizGenerationService
             LlmRepairKind.Quiz,
             cancellationToken);
 
-        var audited = await GeneratedOrderQuestionAuditor.AuditAsync(
+        var audited = await GeneratedQuizAuditor.AuditAsync(
             generated.Questions,
             _chatClient,
             configured,
-            new OrderQuestionAuditOptions(toolProgress, teacherInstructions),
+            new QuizAuditOptions(toolProgress, teacherInstructions),
             cancellationToken);
         return generated with { Questions = audited };
     }

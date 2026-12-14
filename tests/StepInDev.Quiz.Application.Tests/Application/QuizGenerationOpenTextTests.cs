@@ -54,12 +54,13 @@ public sealed class QuizGenerationOpenTextTests
     {
         var client = new FakeLlmChatClient(
             OpenTextQuizJson("12 см", """{ "mode": "numeric" }"""),
-            OpenTextQuizJson("12", """{ "mode": "numeric" }"""));
+            OpenTextQuizJson("12", """{ "mode": "numeric" }"""),
+            OkAuditJson(1));
 
         var generated = await new QuizGenerationService(client)
             .Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("У вопроса 1 верный ответ должен быть числом."));
         Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("12"));
     }
@@ -111,7 +112,7 @@ public sealed class QuizGenerationOpenTextTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(json);
+        var client = new FakeLlmChatClient(json, OkAuditJson(1));
 
         var generated = await new QuizGenerationService(client).Generate(Request("Python", 2), Settings);
 
@@ -227,11 +228,11 @@ public sealed class QuizGenerationOpenTextTests
     [Test]
     public async Task BuildSystemPrompt_DocumentsOpenTextModes()
     {
-        var client = new FakeLlmChatClient(OpenTextQuizJson("4", """{ "mode": "numeric" }"""));
+        var client = new FakeLlmChatClient(OpenTextQuizJson("4", """{ "mode": "numeric" }"""), OkAuditJson(1));
 
         await new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
-        var prompt = client.LastSystemPrompt;
+        var prompt = client.SystemPrompts[0];
         Assert.That(prompt, Does.Contain("Its \"mode\" is \"text\", \"numeric\", or \"program-output\""));
         Assert.That(prompt, Does.Match("\"openTextRule\": \\{ \"mode\": \"numeric\" \\},\\s*\"acceptedAnswer\": \"4\""));
         Assert.That(prompt, Does.Contain("\"openTextRule\": { \"mode\": \"program-output\" }"));
@@ -243,10 +244,10 @@ public sealed class QuizGenerationOpenTextTests
 
     private static async Task<QuestionContent> GenerateSingle(string json)
     {
-        var client = new FakeLlmChatClient(json);
+        var client = new FakeLlmChatClient(json, OkAuditJson(1));
         var generated = await new QuizGenerationService(client)
             .Generate(Request("Topic", 1, QuizGenerationQuestionTypes.OpenText), Settings);
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         return generated.Questions.Single();
     }
 

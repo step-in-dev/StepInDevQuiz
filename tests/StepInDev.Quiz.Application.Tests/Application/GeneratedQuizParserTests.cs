@@ -26,7 +26,7 @@ public sealed class GeneratedQuizParserTests
             }
             ```
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json));
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var generated = await service.Generate(Request("Geography", 1), Settings);
 

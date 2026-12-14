@@ -1,0 +1,341 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Domain.Quizzes;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+internal sealed record QuizAuditOptions(
+    IProgress<LlmToolActivity>? ToolProgress = null,
+    string? TeacherInstructions = null,
+    IReadOnlyList<QuestionContent?>? SourceByIndex = null,
+    Func<int, QuestionContent, bool>? AcceptRewrite = null);
+
+internal static class GeneratedQuizAuditor
+{
+    private static readonly JsonTypeInfo<List<QuizAuditRequestItem>> RequestListTypeInfo =
+        CreateRequestListTypeInfo();
+
+    private static JsonTypeInfo<List<QuizAuditRequestItem>> CreateRequestListTypeInfo()
+    {
+        var options = new JsonSerializerOptions(GeneratedQuizAuditJsonContext.Default.Options)
+        {
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+        return (JsonTypeInfo<List<QuizAuditRequestItem>>)
+            options.GetTypeInfo(typeof(List<QuizAuditRequestItem>));
+    }
+
+    public static async Task<IReadOnlyList<QuestionContent>> AuditAsync(
+        IReadOnlyList<QuestionContent> questions,
+        ILlmChatClient chatClient,
+        LlmSettings settings,
+        QuizAuditOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(questions);
+
+        var auditSlots = new List<(int QuestionIndex, QuestionContent Question)>();
+        for (var index = 0; index < questions.Count; index++)
+        {
+            var question = questions[index];
+            if (string.IsNullOrWhiteSpace(question.ImageId))
+            {
+                auditSlots.Add((index, question));
+            }
+        }
+
+        if (auditSlots.Count == 0)
+        {
+            return questions;
+        }
+
+        ArgumentNullException.ThrowIfNull(chatClient);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        try
+        {
+            var configured = settings.Normalized();
+            var payload = new List<QuizAuditRequestItem>(auditSlots.Count);
+            for (var slotIndex = 0; slotIndex < auditSlots.Count; slotIndex++)
+            {
+                var (questionIndex, question) = auditSlots[slotIndex];
+                var source = SourceAt(options?.SourceByIndex, questionIndex);
+                payload.Add(ToRequestItem(slotIndex + 1, question, source));
+            }
+
+            options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
+            var content = await chatClient.CompleteJsonAsync(
+                BuildSystemPrompt(options?.TeacherInstructions),
+                BuildUserPrompt(payload),
+                configured,
+                new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low),
+                cancellationToken);
+
+            return ApplyResults(questions, auditSlots, content, options);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return questions;
+        }
+    }
+
+    internal static string BuildSystemPrompt(string? teacherInstructions)
+    {
+        var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
+        return $$"""
+            You audit generated school quiz questions for correctness. Reply with a json object only. Do not wrap it in markdown.
+
+            Audit every question in the list. Reply with a compact minified JSON object only ({ "results": [...] }).
+
+            Checklist by defect class:
+            - Code, formulas, tables, and logic (all types): Trace every program, loop, condition, expression, formula, or table step-by-step before verifying the key. Verify acceptedAnswer or every isCorrect flag matches the real result. Verify single-choice has exactly one true option and multiple-choice marks every true option true and every false option false. Verify Diagnose, Disagree, What changed, and Next step prompts are self-contained and factually consistent with their shown code or steps.
+            - Open-text prompt vs. answer format: Verify the prompt wording agrees with openTextRule and the actual output. If a program prints multiple lines or values, do not ask for a single number («ответ числом» / numeric) unless the prompt asks for one specific number (such as the last printed value, count of printed lines, or final value of a variable) — either fix the prompt to ask for that single number, or switch to program-output with the exact printed output (up to 5 short lines, unless source pins the mode). Also verify the prompt prose does not state the expected answer directly.
+            - Order questions: Check every adjacent pair (i, i + 1) and other permutations for a unique valid order, and verify every line is natural, idiomatic code. Mark ok: false if any step uses an artificial or redundant expression added solely to fake a dependency (`i = n - n`, `i = n // n`, `x = a - a + 1`, `s = n * 0`), and rewrite with a natural chain (given input in the prompt, countdown, or naturally sequential procedure) instead of contorted syntax.
+            - Matching questions: Verify every term accurately matches its meaning, terms and meanings are distinct, and no meaning restates its term.
+
+            Output contract:
+            - When a question is correct, return only { "number": 1, "ok": true }.
+            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt", "acceptedAnswer", and optional "openTextRule"; single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
+            - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
+            - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
+
+            JSON shape:
+            {
+              "results": [
+                { "number": 1, "ok": true },
+                {
+                  "number": 2,
+                  "ok": false,
+                  "reason": "The program prints four lines, so a single number is not the whole output.",
+                  "prompt": "...",
+                  "acceptedAnswer": "1\n2\n3\n4",
+                  "openTextRule": { "mode": "program-output" }
+                },
+                {
+                  "number": 3,
+                  "ok": false,
+                  "reason": "A step uses `i = n - n` only to fake a dependency.",
+                  "prompt": "...",
+                  "choices": [
+                    { "text": "..." },
+                    { "text": "..." },
+                    { "text": "..." }
+                  ]
+                }
+              ]
+            }
+
+            {{GeneratedQuizWritingRules.SharedStyle}}
+            {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
+            {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
+            """;
+    }
+
+    private static string BuildUserPrompt(List<QuizAuditRequestItem> payload)
+    {
+        var json = JsonSerializer.Serialize(payload, RequestListTypeInfo);
+        return $"""
+            Audit the questions below. Return a json object with a results array. Use the same number as in this list.
+
+            {json}
+            """;
+    }
+
+    private static QuizAuditRequestItem ToRequestItem(
+        int number,
+        QuestionContent question,
+        QuestionContent? source)
+    {
+        var isOpenText = question.Type == QuestionType.OpenText;
+        return new QuizAuditRequestItem(
+            number,
+            GeneratedQuizParser.ToJsonTypeName(question.Type),
+            question.Prompt,
+            isOpenText ? question.AcceptedAnswer : null,
+            ToOpenTextRulePayload(question),
+            ToChoicePayloads(question),
+            source is null ? null : ToSourcePayload(source));
+    }
+
+    private static QuizAuditSourcePayload ToSourcePayload(QuestionContent source) =>
+        new(
+            source.Prompt,
+            source.Type == QuestionType.OpenText ? source.AcceptedAnswer : null,
+            ToChoicePayloads(source));
+
+    private static QuizAuditOpenTextRulePayload? ToOpenTextRulePayload(QuestionContent question)
+    {
+        if (question.Type != QuestionType.OpenText)
+        {
+            return null;
+        }
+
+        var rule = QuizVariantService.PreserveOpenTextRule(question);
+        if (rule is null)
+        {
+            return null;
+        }
+
+        return new QuizAuditOpenTextRulePayload(
+            GeneratedOpenTextParser.ToJsonModeName(rule.Mode),
+            rule.CaseSensitive ? true : null,
+            rule.IgnoreWhitespace ? true : null,
+            rule.NumericTolerance,
+            rule.AdditionalAcceptedAnswers);
+    }
+
+    private static List<QuizAuditChoicePayload>? ToChoicePayloads(QuestionContent question)
+    {
+        return question.Type switch
+        {
+            QuestionType.OpenText => null,
+            QuestionType.Order => question.Choices
+                .Select(choice => new QuizAuditChoicePayload(choice.Text))
+                .ToList(),
+            QuestionType.Matching => question.Choices
+                .Select(choice => new QuizAuditChoicePayload(choice.Text, Match: choice.Match))
+                .ToList(),
+            _ => question.Choices
+                .Select(choice => new QuizAuditChoicePayload(choice.Text, IsCorrect: choice.IsCorrect))
+                .ToList()
+        };
+    }
+
+    private static IReadOnlyList<QuestionContent> ApplyResults(
+        IReadOnlyList<QuestionContent> questions,
+        List<(int QuestionIndex, QuestionContent Question)> auditSlots,
+        string? content,
+        QuizAuditOptions? options)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return questions;
+        }
+
+        var json = GeneratedQuizParser.StripMarkdownFence(content);
+        var document = JsonSerializer.Deserialize(
+            json,
+            GeneratedQuizAuditJsonContext.Default.QuizAuditResponseDocument);
+        if (document?.Results is null || document.Results.Count == 0)
+        {
+            return questions;
+        }
+
+        QuestionContent[]? rewritten = null;
+        foreach (var result in document.Results)
+        {
+            if (result is null
+                || result.Ok != false
+                || result.Number < 1
+                || result.Number > auditSlots.Count)
+            {
+                continue;
+            }
+
+            var (questionIndex, original) = auditSlots[result.Number - 1];
+            var source = SourceAt(options?.SourceByIndex, questionIndex);
+            if (!TryRewrite(result, original, source, questionIndex, out var candidate))
+            {
+                continue;
+            }
+
+            if (options?.AcceptRewrite is not null && !options.AcceptRewrite(questionIndex, candidate))
+            {
+                continue;
+            }
+
+            rewritten ??= [.. questions];
+            rewritten[questionIndex] = candidate;
+        }
+
+        return rewritten ?? questions;
+    }
+
+    private static bool TryRewrite(
+        QuizAuditResultDocument result,
+        QuestionContent original,
+        QuestionContent? source,
+        int questionIndex,
+        out QuestionContent rewritten)
+    {
+        rewritten = original;
+        var prompt = result.Prompt?.Trim() ?? string.Empty;
+        if (prompt.Length == 0)
+        {
+            return false;
+        }
+
+        var isOpenText = original.Type == QuestionType.OpenText;
+        if (isOpenText && result.Choices is { Count: > 0 })
+        {
+            return false;
+        }
+
+        if (!isOpenText && (result.Choices is null || result.Choices.Any(choice => choice is null)))
+        {
+            return false;
+        }
+
+        try
+        {
+            var enforcedRule = isOpenText && source is not null
+                ? QuizVariantService.PreserveOpenTextRule(source)
+                : null;
+            var (maxLines, maxChars) = isOpenText && source is not null
+                ? QuizVariantService.ProgramOutputLimits(source)
+                : (GeneratedOpenTextParser.MaxGeneratedProgramOutputLines,
+                    GeneratedOpenTextParser.MaxGeneratedProgramOutputChars);
+            var maxParsing = source is not null && isOpenText;
+            var document = new GeneratedQuestionDocument
+            {
+                Prompt = prompt,
+                Type = GeneratedQuizParser.ToJsonTypeName(original.Type),
+                AcceptedAnswer = isOpenText ? result.AcceptedAnswer : null,
+                OpenTextRule = isOpenText ? result.OpenTextRule : null,
+                Choices = isOpenText ? null : result.Choices
+            };
+            var parsed = GeneratedQuizParser.ToQuestion(
+                document,
+                questionIndex,
+                assignPoints: false,
+                dropLongOpenText: false,
+                enforcedOpenTextRule: maxParsing ? enforcedRule ?? new OpenTextRule() : null,
+                maxProgramOutputLines: maxLines,
+                maxProgramOutputChars: maxChars);
+            if (parsed is null || parsed.Type != original.Type)
+            {
+                return false;
+            }
+
+            rewritten = parsed with
+            {
+                Points = original.Points,
+                OpenTextRule = source is not null && isOpenText ? enforcedRule : parsed.OpenTextRule
+            };
+            return true;
+        }
+        catch (QuizGenerationException)
+        {
+            return false;
+        }
+    }
+
+    private static QuestionContent? SourceAt(
+        IReadOnlyList<QuestionContent?>? sourceByIndex,
+        int questionIndex)
+    {
+        if (sourceByIndex is null
+            || (uint)questionIndex >= (uint)sourceByIndex.Count)
+        {
+            return null;
+        }
+
+        return sourceByIndex[questionIndex];
+    }
+}

@@ -2,6 +2,7 @@ using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Application.Tests.Support;
+using static StepInDev.Quiz.Application.Tests.Support.GenerationFixtures;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
 
@@ -10,7 +11,7 @@ public sealed class QuizVariantServiceTests
 {
     private static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
     private static readonly string ImageId = new string('a', QuizImage.IdLength);
-    private static readonly string[] RepairStatusOnly = [LlmGenerationStatuses.Repairing];
+    private static readonly string[] RepairThenCheckingQuestions = [LlmGenerationStatuses.Repairing, LlmGenerationStatuses.CheckingQuestions];
 
     [Test]
     public async Task CreateVariant_ValidResponse_PreservesPointsOrderAndDiffers()
@@ -18,7 +19,7 @@ public sealed class QuizVariantServiceTests
         var source = ReadyQuiz(
             OpenText("Чему равно 2+2?", "4", points: 2),
             SingleChoice("Какое равно 1/2?", "2/4", "1/3", "2/3", "3/4", points: 3));
-        var client = new FakeLlmChatClient(ValidVariantJson());
+        var client = new FakeLlmChatClient(ValidVariantJson(), OkAuditJson(1, 2));
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
@@ -33,28 +34,28 @@ public sealed class QuizVariantServiceTests
         Assert.That(
             result.Quiz.Questions[1].Choices.Single(choice => choice.IsCorrect).Text,
             Is.EqualTo("3/6"));
-        Assert.That(client.CallCount, Is.EqualTo(1));
-        Assert.That(client.LastUserPrompt, Does.Contain("Rewrite each question"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("parallel variant"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not include a points field"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("\"points\":"));
-        Assert.That(client.LastSystemPrompt, Does.Not.Contain("Use this form at most once"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("source questions are the only reference"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("When the rules conflict, keep this priority"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("same language as the source questions"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("The prompt says how to write that answer"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("`print(2 * 3)`"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("is a program. Write it in a fence"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Markdown pipe table"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Leave a blank line after the table"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Never put a table in choice text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("leave the top-left header cell empty"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("outer pipes"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Do not flatten a 2D grid"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Leave the corner empty only for those grids"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Bad 2D grid"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Write any program, table, figure text"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Those three marks"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[0], Does.Contain("Rewrite each question"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("parallel variant"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a points field"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("\"points\":"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Use this form at most once"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("source questions are the only reference"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("When the rules conflict, keep this priority"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("same language as the source questions"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("The prompt says how to write that answer"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("`print(2 * 3)`"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("is a program. Write it in a fence"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Markdown pipe table"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Leave a blank line after the table"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Never put a table in choice text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("leave the top-left header cell empty"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("outer pipes"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not flatten a 2D grid"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Leave the corner empty only for those grids"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Bad 2D grid"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Write any program, table, figure text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Those three marks"));
     }
 
     [Test]
@@ -111,14 +112,14 @@ public sealed class QuizVariantServiceTests
             "Nested agents must not reach the prompt.\n");
 
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4", points: 2));
-        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson(), OkAuditJson(1));
         try
         {
             await new QuizVariantService(client).CreateVariant(
                 new QuizVariantRequest(source, folder),
                 Settings);
 
-            var prompt = client.LastSystemPrompt;
+            var prompt = client.SystemPrompts[0];
             var rules = prompt.IndexOf("title and every prompt must be non-empty", StringComparison.Ordinal);
             var start = prompt.IndexOf("----- AGENTS.md -----", StringComparison.Ordinal);
             var body = prompt.IndexOf("Avoid asking which colour fill(0, 80, 255) produces.", StringComparison.Ordinal);
@@ -132,8 +133,8 @@ public sealed class QuizVariantServiceTests
             Assert.That(body, Is.GreaterThan(start));
             Assert.That(end, Is.GreaterThan(body));
             Assert.That(prompt, Does.Not.Contain("Nested agents must not reach the prompt."));
-            Assert.That(client.LastUserPrompt, Does.Not.Contain("fill(0, 80, 255)"));
-            Assert.That(client.CallCount, Is.EqualTo(1));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("fill(0, 80, 255)"));
+            Assert.That(client.CallCount, Is.EqualTo(2));
         }
         finally
         {
@@ -149,7 +150,7 @@ public sealed class QuizVariantServiceTests
         var source = ReadyQuiz(
             OpenText("Чему равно 2+2?", "4", points: 1),
             imageQuestion);
-        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson(), OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
@@ -161,9 +162,9 @@ public sealed class QuizVariantServiceTests
         Assert.That(result.Quiz.Questions[1].Prompt, Is.EqualTo("Что на рисунке?"));
         Assert.That(result.Quiz.Questions[1].ImageId, Is.EqualTo(ImageId));
         Assert.That(result.Quiz.Questions[1].Id, Is.Not.EqualTo(imageQuestion.Id));
-        Assert.That(client.LastUserPrompt, Does.Contain("Number of questions to rewrite: 1"));
-        Assert.That(client.LastUserPrompt, Does.Not.Contain("Что на рисунке?"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Чему равно 2+2?"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Number of questions to rewrite: 1"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Что на рисунке?"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Чему равно 2+2?"));
     }
 
     [Test]
@@ -172,7 +173,7 @@ public sealed class QuizVariantServiceTests
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
             OpenTextVariantJson("Чему равно 2+2?", "6"),
-            OpenTextVariantJson("Чему равно 5+1?", "6"));
+            OpenTextVariantJson("Чему равно 5+1?", "6"), OkAuditJson(1));
         var service = new QuizVariantService(client);
         var progress = new List<LlmToolActivity>();
 
@@ -182,13 +183,13 @@ public sealed class QuizVariantServiceTests
             new CollectingProgress(progress));
 
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
-        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("формулировка совпадает"));
         Assert.That(client.ProgressPerCall[0], Is.Not.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             progress.Select(item => item.DisplayText),
-            Is.EqualTo(RepairStatusOnly));
+            Is.EqualTo(RepairThenCheckingQuestions));
         Assert.That(client.ToolsPerCall[1], Is.Null);
     }
 
@@ -230,17 +231,17 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(sameAnswerJson);
+        var client = new FakeLlmChatClient(sameAnswerJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Слой в редакторе изображений — это…"));
         Assert.That(
             result.Quiz.Questions[0].Choices.Single(choice => choice.IsCorrect).Text,
             Is.EqualTo("слой пикселей"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("fixed lesson term may stay the same"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("fixed lesson term may stay the same"));
     }
 
     [Test]
@@ -248,15 +249,15 @@ public sealed class QuizVariantServiceTests
     {
         var source = ReadyQuiz(OpenText("Какая команда выводит текст на экран?", "print"));
         var client = new FakeLlmChatClient(
-            OpenTextVariantJson("Какой вызов печатает строку в консоль?", "print"));
+            OpenTextVariantJson("Какой вызов печатает строку в консоль?", "print"), OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Какой вызов печатает строку в консоль?"));
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("print"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("fixed lesson term may stay the same"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("fixed lesson term may stay the same"));
     }
 
     [Test]
@@ -352,13 +353,13 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public async Task CreateVariant_WithoutTextOrderQuestions_SkipsAudit()
+    public async Task CreateVariant_WithImageOrderAndTextQuestion_AuditsTextOnly()
     {
         var imageOrder = Order("По рисунку", "Шаг 1", "Шаг 2", "Шаг 3") with { ImageId = ImageId };
         var source = ReadyQuiz(
             OpenText("Чему равно 2+2?", "4", points: 1),
             imageOrder);
-        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson(), OkAuditJson(1));
         var reported = new List<LlmToolActivity>();
         var service = new QuizVariantService(client);
 
@@ -367,10 +368,13 @@ public sealed class QuizVariantServiceTests
             Settings,
             new CollectingProgress(reported));
 
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(result.CopiedImageQuestions, Is.EqualTo(1));
         Assert.That(result.Quiz.Questions[1].Prompt, Is.EqualTo("По рисунку"));
-        Assert.That(reported.Select(item => item.DisplayText), Does.Not.Contain(LlmGenerationStatuses.CheckingOrder));
+        Assert.That(client.UserPrompts[1], Does.Contain("Чему равно 5+1?"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("По рисунку"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("Шаг 1"));
+        Assert.That(reported.Select(item => item.DisplayText), Does.Contain(LlmGenerationStatuses.CheckingQuestions));
     }
 
     [Test]
@@ -388,7 +392,7 @@ public sealed class QuizVariantServiceTests
                 "Открыть снимок",
                 "Выделить облака",
                 "Инвертировать"),
-            AmbiguousAuditJson(
+            FixedOrderAuditJson(
                 1,
                 "Расставь строки так, чтобы программа напечатала удвоенный ввод плюс три.",
                 "`x = int(input())`",
@@ -408,11 +412,10 @@ public sealed class QuizVariantServiceTests
             Is.EqualTo((string[])["`x = int(input())`", "`y = x * 2`", "`z = y + 3`", "`print(z)`"]));
         Assert.That(result.Quiz.Questions[0].Points, Is.EqualTo(4));
         Assert.That(result.Quiz.Questions[0].Choices.Select(choice => choice.IsCorrect), Is.All.False);
-        Assert.That(client.LastUserPrompt, Does.Contain("sourcePrompt"));
-        Assert.That(client.LastUserPrompt, Does.Contain("sourceSteps"));
-        Assert.That(client.LastUserPrompt, Does.Contain("Поставь шаги по порядку."));
-        Assert.That(client.LastUserPrompt, Does.Contain("Открыть файл"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("json"));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"source\""));
+        Assert.That(client.UserPrompts[1], Does.Contain("Поставь шаги по порядку."));
+        Assert.That(client.UserPrompts[1], Does.Contain("Открыть файл"));
+        Assert.That(client.SystemPrompts[1], Does.Contain("json"));
     }
 
     [Test]
@@ -430,7 +433,7 @@ public sealed class QuizVariantServiceTests
                 "Открыть снимок",
                 "Выделить облака",
                 "Инвертировать"),
-            AmbiguousAuditJson(
+            FixedOrderAuditJson(
                 1,
                 "Поставь шаги по порядку.",
                 "Открыть файл",
@@ -462,7 +465,7 @@ public sealed class QuizVariantServiceTests
                 "Открыть снимок",
                 "Выделить облака",
                 "Инвертировать"),
-            AmbiguousAuditJson(
+            FixedOrderAuditJson(
                 1,
                 "Собери рабочую последовательность.",
                 "Открыть файл",
@@ -503,15 +506,15 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(samePromptDifferentPairsJson);
+        var client = new FakeLlmChatClient(samePromptDifferentPairsJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var result = await service.CreateVariant(new QuizVariantRequest(source), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(1));
+        Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Сопоставь каждое понятие с его значением."));
         Assert.That(result.Quiz.Questions[0].Choices[0].Text, Is.EqualTo("кисть"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Matching may keep the same stem"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Matching may keep the same stem"));
     }
 
     [Test]
@@ -603,7 +606,7 @@ public sealed class QuizVariantServiceTests
             QuestionType.OpenText,
             "4",
             []));
-        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson());
+        var client = new FakeLlmChatClient(OpenTextOnlyVariantJson(), OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -618,7 +621,7 @@ public sealed class QuizVariantServiceTests
     {
         var source = ReadyQuiz(
             SingleChoice("Что на рисунке?", "Круг", "Квадрат", "Треугольник", "Овал") with { ImageId = ImageId });
-        var client = new FakeLlmChatClient(ValidVariantJson());
+        var client = new FakeLlmChatClient(ValidVariantJson(), OkAuditJson(1, 2));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -632,7 +635,7 @@ public sealed class QuizVariantServiceTests
     public void CreateVariant_UnconfiguredSettings_Throws()
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
-        var service = new QuizVariantService(new FakeLlmChatClient(OpenTextOnlyVariantJson()));
+        var service = new QuizVariantService(new FakeLlmChatClient(OpenTextOnlyVariantJson(), OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.CreateVariant(new QuizVariantRequest(source), LlmSettings.Empty));
@@ -739,29 +742,6 @@ public sealed class QuizVariantServiceTests
                 {
                   "prompt": {{escapedPrompt}},
                   "type": "order",
-                  "choices": [
-                    {{choices}}
-                  ]
-                }
-              ]
-            }
-            """;
-    }
-
-    private static string AmbiguousAuditJson(int number, string prompt, params string[] steps)
-    {
-        var choices = string.Join(
-            ",\n        ",
-            steps.Select(step => $"{{ \"text\": {System.Text.Json.JsonSerializer.Serialize(step)} }}"));
-        var escapedPrompt = System.Text.Json.JsonSerializer.Serialize(prompt);
-        return $$"""
-            {
-              "results": [
-                {
-                  "number": {{number}},
-                  "ambiguous": true,
-                  "reason": "Steps 1 and 2 can be swapped with the same result.",
-                  "prompt": {{escapedPrompt}},
                   "choices": [
                     {{choices}}
                   ]

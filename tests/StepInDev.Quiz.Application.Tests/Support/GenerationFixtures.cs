@@ -7,9 +7,9 @@ internal static class GenerationFixtures
 {
     public static readonly LlmSettings Settings = new("https://api.deepseek.com", "test-key", "deepseek-flash");
     public static readonly string[] RepairStatusOnly = [LlmGenerationStatuses.Repairing];
-    public static readonly string[] CheckingOrderStatusOnly = [LlmGenerationStatuses.CheckingOrder];
-    public static readonly string[] RepairThenCheckingOrder =
-        [LlmGenerationStatuses.Repairing, LlmGenerationStatuses.CheckingOrder];
+    public static readonly string[] CheckingQuestionsStatusOnly = [LlmGenerationStatuses.CheckingQuestions];
+    public static readonly string[] RepairThenCheckingQuestions =
+        [LlmGenerationStatuses.Repairing, LlmGenerationStatuses.CheckingQuestions];
 
     public static QuizGenerationRequest Request(
         string prompt,
@@ -131,11 +131,12 @@ internal static class GenerationFixtures
             """;
     }
 
-    public static string NotAmbiguousAuditJson(params int[] numbers)
+    public static string OkAuditJson(params int[] numbers)
     {
-        var items = numbers.Length == 0
-            ? "{ \"number\": 1, \"ambiguous\": false }"
-            : string.Join(",\n    ", numbers.Select(number => $"{{ \"number\": {number}, \"ambiguous\": false }}"));
+        var effective = numbers.Length == 0 ? new[] { 1 } : numbers;
+        var items = string.Join(
+            ",\n    ",
+            effective.Select(number => $"{{ \"number\": {number}, \"ok\": true }}"));
         return $$"""
             {
               "results": [
@@ -145,7 +146,7 @@ internal static class GenerationFixtures
             """;
     }
 
-    public static string AmbiguousAuditJson(int number, string prompt, params string[] steps)
+    public static string FixedOrderAuditJson(int number, string prompt, params string[] steps)
     {
         var choices = string.Join(
             ",\n        ",
@@ -156,12 +157,39 @@ internal static class GenerationFixtures
               "results": [
                 {
                   "number": {{number}},
-                  "ambiguous": true,
+                  "ok": false,
                   "reason": "Steps 1 and 2 can be swapped with the same result.",
                   "prompt": {{escapedPrompt}},
                   "choices": [
                     {{choices}}
                   ]
+                }
+              ]
+            }
+            """;
+    }
+
+    public static string FixedOpenTextAuditJson(
+        int number,
+        string prompt,
+        string acceptedAnswer,
+        string? openTextRuleJson = null)
+    {
+        var ruleFragment = openTextRuleJson is null
+            ? string.Empty
+            : $"\"openTextRule\": {openTextRuleJson},";
+        var escapedPrompt = System.Text.Json.JsonSerializer.Serialize(prompt);
+        var escapedAnswer = System.Text.Json.JsonSerializer.Serialize(acceptedAnswer);
+        return $$"""
+            {
+              "results": [
+                {
+                  "number": {{number}},
+                  "ok": false,
+                  "reason": "The prompt and the accepted answer do not match.",
+                  "prompt": {{escapedPrompt}},
+                  {{ruleFragment}}
+                  "acceptedAnswer": {{escapedAnswer}}
                 }
               ]
             }
