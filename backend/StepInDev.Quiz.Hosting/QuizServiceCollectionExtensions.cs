@@ -13,6 +13,8 @@ namespace StepInDev.Quiz.Hosting;
 
 public static class QuizServiceCollectionExtensions
 {
+    public const string LlmRequestLogEnvVar = "STEPINDEV_LLM_LOG";
+
     public static IServiceCollection AddQuizCoreServices(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -23,11 +25,7 @@ public static class QuizServiceCollectionExtensions
         services.AddSingleton<IGenerationPreferencesStore>(settings);
         services.AddSingleton<IUiPreferencesStore>(settings);
         services.AddSingleton<INewQuizDefaultsStore>(settings);
-#if DEBUG
-        services.AddSingleton<ILlmRequestLog>(_ => new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath()));
-#else
-        services.AddSingleton<ILlmRequestLog>(_ => NullLlmRequestLog.Instance);
-#endif
+        services.AddSingleton<ILlmRequestLog>(_ => CreateLlmRequestLog());
         services.AddSingleton<ILlmChatClient, OpenAiCompatibleChatClient>();
         services.AddScoped<IQuizRepository, EfQuizRepository>();
         services.AddScoped<ICrosswordRepository, EfCrosswordRepository>();
@@ -64,4 +62,16 @@ public static class QuizServiceCollectionExtensions
         services.AddSqliteQuizDbContext(QuizPaths.GetDesktopSqliteConnectionString());
         return services.AddQuizCoreServices();
     }
+
+    public static bool IsLlmRequestLogEnabled(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.Equals(trimmed, "1", StringComparison.Ordinal)
+            || string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static ILlmRequestLog CreateLlmRequestLog() =>
+        IsLlmRequestLogEnabled(Environment.GetEnvironmentVariable(LlmRequestLogEnvVar))
+            ? new FileLlmRequestLog(QuizPaths.GetLlmRequestLogPath())
+            : NullLlmRequestLog.Instance;
 }

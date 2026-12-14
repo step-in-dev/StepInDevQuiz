@@ -1,5 +1,6 @@
 using System.ClientModel;
 using System.ClientModel.Primitives;
+using System.Diagnostics;
 using System.Net;
 using OpenAI;
 using OpenAI.Chat;
@@ -309,18 +310,24 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             logMessages);
 
         var options = CreateOptions(includeProviderExtras, jsonObject, tools);
-        var completion = (await client.CompleteChatAsync(messages, options, cancellationToken)).Value;
-        if (completion.FinishReason == ChatFinishReason.Length)
-        {
-            throw new QuizGenerationException("Ответ модели оборвался до полного JSON.");
-        }
+        var startedAt = Stopwatch.GetTimestamp();
+        var result = await client.CompleteChatAsync(messages, options, cancellationToken);
+        var elapsed = Stopwatch.GetElapsedTime(startedAt);
+        var completion = result.Value;
+        var usage = LlmUsageExtractor.Extract(result, elapsed);
 
         _requestLog.RecordTurn(
             call.Turn,
             jsonObject,
             tools is not null,
             logMessages,
-            ToResponseBody(completion));
+            ToResponseBody(completion),
+            usage);
+
+        if (completion.FinishReason == ChatFinishReason.Length)
+        {
+            throw new QuizGenerationException("Ответ модели оборвался до полного JSON.");
+        }
 
         return completion;
     }
