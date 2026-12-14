@@ -63,9 +63,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             request.MaterialsFolderPath,
             toolProgress);
         var systemPrompt = BuildSystemPrompt(
-            request.Difficulty,
-            questionTypes,
-            questionCount,
             hasMaterials,
             teacherInstructions,
             request.AssignPoints);
@@ -74,7 +71,8 @@ public sealed class QuizGenerationService : IQuizGenerationService
             request.Difficulty,
             questionTypes,
             questionCount,
-            hasMaterials);
+            hasMaterials,
+            request.AssignPoints);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, tools, toolProgress);
         var generated = await LlmGenerationHelper.CompleteWithRepairAsync(
@@ -124,8 +122,13 @@ public sealed class QuizGenerationService : IQuizGenerationService
         QuizGenerationDifficulty difficulty,
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
-        bool hasMaterials = false)
+        bool hasMaterials = false,
+        bool assignPoints = true)
     {
+        var profile = Profile(difficulty);
+        var pointsTarget = assignPoints
+            ? $"\n- {profile.PointsTarget}"
+            : string.Empty;
         var materials = hasMaterials
             ? """
 
@@ -135,8 +138,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
         return $"""
             Difficulty: {DifficultyLabel(difficulty)}
+            - {profile.Instruction}
+            - {profile.SizeRule}
+            - {profile.EdgeRule}{pointsTarget}
             Question types: {QuestionTypesLabel(questionTypes)}
-            Number of questions: {questionCount}
+            - {QuestionTypesInstruction(questionTypes)}
+            Number of questions: {questionCount} (return exactly {questionCount} questions).
             {materials}
             Question plan (write the questions in this order; each item uses a different part of the topic):
             {BuildQuestionPlan(questionCount, questionTypes)}
@@ -232,9 +239,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
     }
 
     internal static string BuildSystemPrompt(
-        QuizGenerationDifficulty difficulty,
-        QuizGenerationQuestionTypes questionTypes,
-        int questionCount,
         bool hasMaterials = false,
         string? teacherInstructions = null,
         bool assignPoints = true)
@@ -260,7 +264,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints);
         var matchingWithCap = GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce;
-        var profile = Profile(difficulty);
         var pointsAudience = assignPoints
             ? $"""
               - points: integer from 1 to 5 for each question, based on how many steps the student must perform to answer — not on the question plan slot name:
@@ -268,7 +271,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 - 2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action, or ordering a short sequence.
                 - 3: trace 3 or more operations in sequence, find the step where a sequence fails, or check every option independently against a rule or target result (such as multiple-choice where each option must be verified).
                 - 4–5: trace multiple multi-step programs or branches to compare their outcomes, or trace a loop or condition with an edge case.
-                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. {profile.PointsTarget} When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
+                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
               """
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
@@ -278,14 +281,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return $$"""
             {{intro}}
 
-            Allowed question types: {{FormatQuotedTypeNames(TypeJsonNames(questionTypes))}}.
-            Include an answer key. Do not invent other question types.
+            Use only the allowed question types listed in the user message. Include an answer key. Do not invent other question types.
 
             JSON shape:
             {{jsonShape}}
 
             Audience:
-            - Difficulty: {{profile.Instruction}}
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
@@ -312,15 +313,12 @@ public sealed class QuizGenerationService : IQuizGenerationService
             {{matchingWithCap}}
             - Define: the stem names one term and asks what it means ("What is a selection?", "A layer is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A layer is a ___"), or a new situation that asks which rule or tool fits. Good: "What is a selection?" with four short meanings.
             - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
-            - {{profile.EdgeRule}} No tricks. The result must be determined.
             - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
-            - {{profile.SizeRule}} No tricks and no undefined behavior. The result must be determined.
-            Question types:
-            {{QuestionTypesInstruction(questionTypes)}}
+            - No tricks and no undefined behavior. The result must be determined.
 
             Rules:
             - title and every prompt must be non-empty.
-            - Return exactly {{questionCount}} questions.
+            - Return exactly the requested number of questions.
             {{pointsRule}}
             {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
             """;

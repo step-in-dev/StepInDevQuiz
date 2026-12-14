@@ -35,7 +35,8 @@ public sealed class CrosswordLlmServiceTests
 
         Assert.That(client.LastUserPrompt, Does.Contain("Number of words: 2"));
         Assert.That(client.LastUserPrompt, Does.Contain("Информатика, 5 класс"));
-        Assert.That(client.LastSystemPrompt, Does.Contain("Return exactly 2 entries"));
+        Assert.That(client.LastUserPrompt, Does.Contain("Return exactly 2 entries"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("Return exactly the requested number of entries"));
         Assert.That(client.LastSystemPrompt, Does.Contain("same language as the teacher's topic text"));
         Assert.That(client.LastSystemPrompt, Does.Contain("single alphabet/script"));
         Assert.That(client.LastSystemPrompt, Does.Contain("standalone single-word terms"));
@@ -49,7 +50,7 @@ public sealed class CrosswordLlmServiceTests
     [Test]
     public void BuildWordsSystemPrompt_WithoutMaterials_FollowsTopicLanguageAndSingleAlphabet()
     {
-        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(10, hasMaterials: false, teacherInstructions: null);
+        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(hasMaterials: false, teacherInstructions: null);
 
         Assert.That(prompt, Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
         Assert.That(prompt, Does.Contain("If that topic explicitly asks for another language"));
@@ -64,7 +65,7 @@ public sealed class CrosswordLlmServiceTests
     [Test]
     public void BuildWordsSystemPrompt_WithMaterials_FollowsMaterialsLanguageAndSingleAlphabet()
     {
-        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(10, hasMaterials: true, teacherInstructions: null);
+        var prompt = CrosswordLlmService.BuildWordsSystemPrompt(hasMaterials: true, teacherInstructions: null);
 
         Assert.That(prompt, Does.Contain("enough standalone single-word terms for the requested number of words"));
         Assert.That(prompt, Does.Contain("Do not drop an adjective or qualifier"));

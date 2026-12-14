@@ -38,7 +38,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var (tools, teacherInstructions, hasMaterials) = LlmGenerationHelper.CreateMaterialSession(
             request.MaterialsFolderPath,
             toolProgress);
-        var systemPrompt = BuildWordsSystemPrompt(wordCount, hasMaterials, teacherInstructions);
+        var systemPrompt = BuildWordsSystemPrompt(hasMaterials, teacherInstructions);
         var userPrompt = BuildWordsUserPrompt(prompt, wordCount, hasMaterials);
         return await CompleteAsync(
             new LlmCompletionRequest(
@@ -301,7 +301,6 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
     }
 
     internal static string BuildWordsSystemPrompt(
-        int wordCount,
         bool hasMaterials,
         string? teacherInstructions)
     {
@@ -345,7 +344,8 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
             Rules:
             - title and every word and clue must be non-empty.
-            - Return exactly {{wordCount}} entries.
+            - Return exactly the requested number of entries.
+            - Output compact minified JSON on a single line without indentation or extra whitespace outside string values.
             - Each word is one token: letters, digits, and hyphen only. No spaces.
             - Pick only standalone single-word terms. If a concept is a multi-word phrase whose modifier carries the meaning, skip it. Do not drop an adjective or qualifier, and do not glue the words together.
             - Prefer the canonical base form: a singular nominative noun, or an established single-token term or abbreviation written in the crossword's alphabet. Do not use a plural or a standalone adjective unless the term itself is only used that way.
@@ -378,6 +378,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
         return $"""
             Number of words: {wordCount}
+            Return exactly {wordCount} entries.
             {materials}
             Topic and focus:
             {prompt}
@@ -424,6 +425,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
 
             Rules:
             - Return one entry for each requested word. Do not add, drop, or rename words.
+            - Output compact minified JSON on a single line without indentation or extra whitespace outside string values.
             - Copy each word exactly as given (you may uppercase it).
             - Clue length is at most {{CrosswordLimits.MaxClueLength}} characters.
             - Each clue is a single line: no CR or LF characters.

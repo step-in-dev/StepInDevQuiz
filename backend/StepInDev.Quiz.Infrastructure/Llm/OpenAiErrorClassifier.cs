@@ -55,7 +55,8 @@ internal static class OpenAiErrorClassifier
     {
         var message = exception.Message ?? string.Empty;
         return message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase);
+            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("reasoning_effort", StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool LooksLikeToolsUnsupported(ClientResultException exception)

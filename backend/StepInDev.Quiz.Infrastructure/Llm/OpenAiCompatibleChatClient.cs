@@ -208,16 +208,17 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             return await CompleteTurnAsync(
                 client,
                 messages,
-                includeProviderExtras: true,
-                jsonObject,
+                includeProviderExtras: call.IncludeProviderExtras,
+                jsonObject: jsonObject && call.IncludeProviderExtras,
                 tools,
                 call,
                 cancellationToken);
         }
         catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
         {
-            if (OpenAiErrorClassifier.ShouldRetryWithoutProviderExtras(ex))
+            if (call.IncludeProviderExtras && OpenAiErrorClassifier.ShouldRetryWithoutProviderExtras(ex))
             {
+                call.IncludeProviderExtras = false;
                 try
                 {
                     return await CompleteTurnAsync(
@@ -356,9 +357,15 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             }
         }
 
-        if (includeProviderExtras && jsonObject)
+        if (includeProviderExtras)
         {
-            options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
+#pragma warning disable OPENAI001
+            options.ReasoningEffortLevel = ChatReasoningEffortLevel.Low;
+#pragma warning restore OPENAI001
+            if (jsonObject)
+            {
+                options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
+            }
         }
 
         return options;
@@ -445,6 +452,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private sealed class CallState(IProgress<LlmToolActivity>? progress, string writingStatus)
     {
         public int Turn;
+        public bool IncludeProviderExtras { get; set; } = true;
         public IProgress<LlmToolActivity>? Progress { get; } = progress;
         public string WritingStatus { get; } = writingStatus;
     }

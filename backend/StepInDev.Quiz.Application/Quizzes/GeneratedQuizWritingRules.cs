@@ -39,6 +39,7 @@ internal static class GeneratedQuizWritingRules
           | 1 | 2 | 5 |
           | 2 | 3 | 6 |
         - Those three marks — single backticks, fenced programs, and prompt pipe tables — are the only markdown. Do not wrap the JSON reply in a fence.
+        - Output compact minified JSON on a single line without indentation or extra whitespace outside string values (keep `\n` inside string values for code fences, tables, and multi-line output).
         """;
 
     /// <summary>
