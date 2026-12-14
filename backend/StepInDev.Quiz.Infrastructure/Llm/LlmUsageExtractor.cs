@@ -60,6 +60,10 @@ internal static class LlmUsageExtractor
         {
             return default;
         }
+        catch (InvalidOperationException)
+        {
+            return default;
+        }
     }
 
     private static RawMetrics ReadRawMetrics(JsonElement root)
@@ -113,7 +117,9 @@ internal static class LlmUsageExtractor
             return null;
         }
 
-        return value.TryGetInt32(out var result) ? result : null;
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result)
+            ? result
+            : null;
     }
 
     private static int? TryGetNestedInt32(JsonElement parent, string name, string nestedName)

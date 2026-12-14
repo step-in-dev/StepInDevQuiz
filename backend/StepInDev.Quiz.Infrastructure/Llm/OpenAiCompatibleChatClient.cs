@@ -314,7 +314,9 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var result = await client.CompleteChatAsync(messages, options, cancellationToken);
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
         var completion = result.Value;
-        var usage = LlmUsageExtractor.Extract(result, elapsed);
+        var usage = _requestLog is NullLlmRequestLog
+            ? null
+            : LlmUsageExtractor.Extract(result, elapsed);
 
         _requestLog.RecordTurn(
             call.Turn,

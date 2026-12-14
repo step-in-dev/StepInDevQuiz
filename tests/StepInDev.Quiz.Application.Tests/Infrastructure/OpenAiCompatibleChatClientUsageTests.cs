@@ -88,6 +88,43 @@ public sealed class OpenAiCompatibleChatClientUsageTests
     }
 
     [Test]
+    public async Task CompleteJsonAsync_NullOptionalUsageFields_LogsCoreTokensWithoutThrowing()
+    {
+        var usageJson = """
+            {
+              "prompt_tokens": 1000,
+              "prompt_cache_hit_tokens": null,
+              "prompt_cache_miss_tokens": null,
+              "completion_tokens": 120,
+              "total_tokens": 1120,
+              "prompt_tokens_details": { "cached_tokens": null },
+              "completion_tokens_details": { "reasoning_tokens": null }
+            }
+            """;
+        var handler = new QueueHttpHandler(ChatCompletionJson("""{"title":"T"}""", "stop", usageJson));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings);
+
+        Assert.That(content, Does.Contain("\"title\""));
+        var usage = SingleLoggedUsage(log);
+        Assert.That(usage, Is.Not.Null);
+        Assert.That(usage!.InputTokens, Is.EqualTo(1000));
+        Assert.That(usage.OutputTokens, Is.EqualTo(120));
+        Assert.That(usage.TotalTokens, Is.EqualTo(1120));
+        // Null detail fields fall back to the SDK's zero-valued details objects.
+        Assert.That(usage.CachedInputTokens, Is.EqualTo(0));
+        Assert.That(usage.UncachedInputTokens, Is.EqualTo(1000));
+        Assert.That(usage.ReasoningTokens, Is.EqualTo(0));
+        Assert.That(usage.FinishReason, Is.EqualTo("stop"));
+        Assert.That(usage.DurationMs, Is.Not.Null.And.GreaterThanOrEqualTo(0));
+    }
+
+    [Test]
     public async Task CompleteJsonAsync_NoUsageInResponse_LogsNullUsage()
     {
         var handler = new QueueHttpHandler(ChatCompletionJson("""{"title":"T"}""", "stop", usageJson: null));

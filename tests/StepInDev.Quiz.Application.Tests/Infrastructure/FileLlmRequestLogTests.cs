@@ -377,4 +377,46 @@ public sealed class FileLlmRequestLogTests
             }
         }
     }
+
+    [Test]
+    public void RecordTurn_WithReasoningCharsOnly_WritesReasoningCharsSegments()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
+            log.RecordTurn(
+                1,
+                jsonObject: true,
+                toolsEnabled: false,
+                [new LlmRequestLogMessage("user", "Grade: Year 7")],
+                """{"title":"Fractions"}""",
+                usage: new LlmTurnUsage
+                {
+                    InputTokens = 100,
+                    OutputTokens = 10,
+                    TotalTokens = 110,
+                    CachedInputTokens = 40,
+                    UncachedInputTokens = 60,
+                    ReasoningChars = 42,
+                    FinishReason = "stop",
+                    DurationMs = 100
+                });
+
+            var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("#1: in=100 (cached=40, uncached=60) out=10 (reasoning_chars=42) total=110 | 100ms | stop"));
+            Assert.That(text, Does.Contain("Session total (1 turn): in=100 (cached=40, uncached=60, cache_hit=40%) out=10 (reasoning_chars=42) total=110 | 100ms"));
+            Assert.That(text, Does.Not.Contain("(reasoning="));
+        }
+        finally
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
 }
