@@ -101,7 +101,7 @@ internal static class GeneratedQuizAuditor
 
             Output contract:
             - When a question is correct, return only { "number": 1, "ok": true }.
-            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt", "acceptedAnswer", and optional "openTextRule"; single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
+            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change; omit it only for a plain default text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
             - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
             - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
 
@@ -176,7 +176,7 @@ internal static class GeneratedQuizAuditor
             return null;
         }
 
-        var rule = QuizVariantService.PreserveOpenTextRule(question);
+        var rule = question.OpenTextRule?.NormalizeForStorage();
         if (rule is null)
         {
             return null;

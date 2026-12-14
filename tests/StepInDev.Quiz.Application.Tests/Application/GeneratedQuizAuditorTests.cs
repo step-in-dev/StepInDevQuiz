@@ -92,6 +92,21 @@ public sealed class GeneratedQuizAuditorTests
     }
 
     [Test]
+    public async Task Generate_OpenTextWithExtras_AuditPayloadIncludesAdditionalAcceptedAnswers()
+    {
+        const string quizJson = """
+            { "title": "Science", "questions": [{ "prompt": "Верно ли утверждение?", "type": "open-text", "openTextRule": { "mode": "text", "additionalAcceptedAnswers": ["Истина"] }, "acceptedAnswer": "True" }] }
+            """;
+        var client = new FakeLlmChatClient(quizJson, OkAuditJson(1));
+
+        await new QuizGenerationService(client).Generate(Request("Science", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+
+        Assert.That(client.UserPrompts[1], Does.Contain("\"mode\":\"text\""));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"additionalAcceptedAnswers\":[\"Истина\"]"));
+        Assert.That(client.SystemPrompts[1], Does.Contain("always include \"openTextRule\""));
+    }
+
+    [Test]
     public async Task Generate_OrderFlagged_ReplacesPromptAndStepsPreservingPoints()
     {
         const string quizJson = """
@@ -517,14 +532,7 @@ public sealed class GeneratedQuizAuditorTests
         var generated = await new QuizGenerationService(new FakeLlmChatClient(MatchingQuizJson(), auditJson))
             .Generate(Request("Plants", 1, QuizGenerationQuestionTypes.Matching), Settings);
 
-        Assert.That(
-            generated.Questions[0].Choices.Select(choice => choice.Match),
-            Is.EqualTo((string[])
-            [
-                "plants make food from light",
-                "cells release energy",
-                "water leaves the plant"
-            ]));
+        Assert.That(generated.Questions[0].Choices.Select(choice => choice.Match), Is.EqualTo((string[])["plants make food from light", "cells release energy", "water leaves the plant"]));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(2));
     }
 
@@ -539,14 +547,7 @@ public sealed class GeneratedQuizAuditorTests
         var generated = await new QuizGenerationService(new FakeLlmChatClient(MatchingQuizJson(), auditJson))
             .Generate(Request("Plants", 1, QuizGenerationQuestionTypes.Matching), Settings);
 
-        Assert.That(
-            generated.Questions[0].Choices.Select(choice => choice.Match),
-            Is.EqualTo((string[])
-            [
-                "cells release energy",
-                "plants make food from light",
-                "water leaves the plant"
-            ]));
+        Assert.That(generated.Questions[0].Choices.Select(choice => choice.Match), Is.EqualTo((string[])["cells release energy", "plants make food from light", "water leaves the plant"]));
     }
 
     private static string LoopPrintQuizJson() =>
