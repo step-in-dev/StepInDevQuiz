@@ -341,7 +341,18 @@ internal static class GeneratedQuizAuditor
             return enforcedRule ?? new OpenTextRule();
         }
 
-        return result.OpenTextRule is null ? original.OpenTextRule ?? new OpenTextRule() : null;
+        if (result.OpenTextRule is not null)
+        {
+            return null;
+        }
+
+        var answerUnchanged = string.Equals(
+            result.AcceptedAnswer?.Trim(),
+            original.AcceptedAnswer,
+            StringComparison.Ordinal);
+        return answerUnchanged
+            ? original.OpenTextRule ?? new OpenTextRule()
+            : QuizVariantService.PreserveOpenTextRule(original) ?? new OpenTextRule();
     }
 
     private static QuestionContent? SourceAt(

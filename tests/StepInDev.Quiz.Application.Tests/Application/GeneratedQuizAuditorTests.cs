@@ -437,6 +437,26 @@ public sealed class GeneratedQuizAuditorTests
     }
 
     [Test]
+    public async Task Generate_OpenTextOmittedRuleWithChangedAnswer_DropsStaleExtrasButKeepsThemWhenAnswerUnchanged()
+    {
+        const string quizJson = """
+            { "title": "Logic", "questions": [{ "prompt": "Что вернёт `1 > 2`?", "type": "open-text", "openTextRule": { "mode": "text", "additionalAcceptedAnswers": ["Ложь"] }, "acceptedAnswer": "False", "points": 2 }] }
+            """;
+        var changed = await new QuizGenerationService(new FakeLlmChatClient(
+                quizJson,
+                FixedOpenTextAuditJson(1, "Что вернёт `2 > 1`?", "True")))
+            .Generate(Request("Logic", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+        Assert.That(changed.Questions[0].AcceptedAnswer, Is.EqualTo("True"));
+        Assert.That(changed.Questions[0].OpenTextRule, Is.Null);
+
+        var unchanged = await new QuizGenerationService(new FakeLlmChatClient(
+                quizJson,
+                FixedOpenTextAuditJson(1, "Какое значение имеет `1 > 2`?", "False")))
+            .Generate(Request("Logic", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+        Assert.That(unchanged.Questions[0].OpenTextRule!.AdditionalAcceptedAnswers, Is.EqualTo((string[])["Ложь"]));
+    }
+
+    [Test]
     public async Task Generate_SingleChoiceWrongFlag_FixesCorrectChoicePreservingPoints()
     {
         const string quizJson = """
@@ -537,17 +557,7 @@ public sealed class GeneratedQuizAuditorTests
     public async Task Generate_MatchingWrongPairs_FixesPairsPreservingPoints()
     {
         const string auditJson = """
-            {
-              "results": [
-                {
-                  "number": 1,
-                  "ok": false,
-                  "reason": "The first two meanings are swapped.",
-                  "prompt": "Match each term to its meaning.",
-                  "choices": [{ "text": "photosynthesis", "match": "plants make food from light" }, { "text": "respiration", "match": "cells release energy" }, { "text": "transpiration", "match": "water leaves the plant" }]
-                }
-              ]
-            }
+            { "results": [{ "number": 1, "ok": false, "reason": "The first two meanings are swapped.", "prompt": "Match each term to its meaning.", "choices": [{ "text": "photosynthesis", "match": "plants make food from light" }, { "text": "respiration", "match": "cells release energy" }, { "text": "transpiration", "match": "water leaves the plant" }] }] }
             """;
         var generated = await new QuizGenerationService(new FakeLlmChatClient(MatchingQuizJson(), auditJson))
             .Generate(Request("Plants", 1, QuizGenerationQuestionTypes.Matching), Settings);
@@ -578,16 +588,6 @@ public sealed class GeneratedQuizAuditorTests
 
     private static string MatchingQuizJson() =>
         """
-        {
-          "title": "Terms",
-          "questions": [
-            {
-              "prompt": "Match each term to its meaning.",
-              "type": "matching",
-              "points": 2,
-              "choices": [{ "text": "photosynthesis", "match": "cells release energy", "isCorrect": true }, { "text": "respiration", "match": "plants make food from light" }, { "text": "transpiration", "match": "water leaves the plant", "isCorrect": true }]
-            }
-          ]
-        }
+        { "title": "Terms", "questions": [{ "prompt": "Match each term to its meaning.", "type": "matching", "points": 2, "choices": [{ "text": "photosynthesis", "match": "cells release energy", "isCorrect": true }, { "text": "respiration", "match": "plants make food from light" }, { "text": "transpiration", "match": "water leaves the plant", "isCorrect": true }] }] }
         """;
 }
