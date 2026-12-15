@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -194,11 +195,6 @@ internal static class GeneratedQuizAuditor
                 continue;
             }
             var slot = slots[slotIndex];
-            if (slot.TargetType is null && slot.Question is null)
-            {
-                continue;
-            }
-
             var source = SourceAt(options?.SourceByIndex, slotIndex);
             if (!TryRewrite(result, slot, source, slotIndex, out var candidate))
             {
@@ -219,11 +215,11 @@ internal static class GeneratedQuizAuditor
         QuizAuditDraftSlot slot,
         QuestionContent? source,
         int questionIndex,
-        out QuestionContent rewritten)
+        [NotNullWhen(true)] out QuestionContent? rewritten)
     {
         var targetType = slot.TargetType ?? slot.Question!.Type;
         var originalQuestion = slot.Question;
-        rewritten = originalQuestion!;
+        rewritten = originalQuestion;
         var prompt = result.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
         {

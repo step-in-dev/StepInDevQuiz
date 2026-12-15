@@ -167,7 +167,7 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public async Task CreateVariant_SamePrompt_RepairsThenSucceeds()
+    public async Task CreateVariant_SamePrompt_AuditorFixes()
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
@@ -193,7 +193,7 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public void CreateVariant_RepairStillFails_ThrowsWithMessage()
+    public void CreateVariant_AuditorCannotFixSamePromptThrows()
     {
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
@@ -317,7 +317,7 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public void CreateVariant_OrderSameSteps_ThrowsEvenAfterRepair()
+    public void CreateVariant_OrderSameSteps_ThrowsAfterAudit()
     {
         var source = ReadyQuiz(Order(
             "Поставь шаги по порядку.",
@@ -516,7 +516,7 @@ public sealed class QuizVariantServiceTests
     }
 
     [Test]
-    public void CreateVariant_MatchingSamePairs_ThrowsEvenAfterRepair()
+    public void CreateVariant_MatchingSamePairs_ThrowsAfterAudit()
     {
         var source = ReadyQuiz(Matching(
             "Сопоставь термины.",

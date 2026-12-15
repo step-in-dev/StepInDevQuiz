@@ -673,7 +673,7 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
-    public async Task Generate_RetriesOnceAfterValidationErrorAndSucceeds()
+    public async Task Generate_ValidationError_AuditorFixesInTwoCalls()
     {
         const string duplicateChoices = """
             {
@@ -715,7 +715,7 @@ public sealed class QuizGenerationServiceTests
     }
 
     [Test]
-    public void Generate_RetriesOnceThenThrowsWhenRepairStillInvalid()
+    public void Generate_ValidationError_AuditorCannotFixThrows()
     {
         const string duplicateChoices = """
             {

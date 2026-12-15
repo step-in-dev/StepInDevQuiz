@@ -68,7 +68,7 @@ public sealed class QuizGenerationOpenTextTests
     }
 
     [Test]
-    public async Task Generate_NumericRule_NonNumberTriggersRepair()
+    public async Task Generate_NumericRule_NonNumber_AuditorFixes()
     {
         var client = new FakeLlmChatClient(
             OpenTextQuizJson("12 см", """{ "mode": "numeric" }"""),
@@ -140,7 +140,7 @@ public sealed class QuizGenerationOpenTextTests
     }
 
     [Test]
-    public void Generate_EveryProgramOutputDropped_RepairsThenFails()
+    public void Generate_EveryProgramOutputDropped_AuditorCannotFixThrows()
     {
         var output = string.Join('\n', Enumerable.Range(1, 9));
         var client = new FakeLlmChatClient(

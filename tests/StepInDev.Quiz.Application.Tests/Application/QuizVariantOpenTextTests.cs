@@ -88,7 +88,7 @@ public sealed class QuizVariantOpenTextTests
     }
 
     [Test]
-    public async Task CreateVariant_Numeric_RepairsNonNumberAndKeepsTolerance()
+    public async Task CreateVariant_Numeric_AuditorFixesNonNumberAndKeepsTolerance()
     {
         var rule = new OpenTextRule(OpenTextMode.Numeric, NumericTolerance: 0.01m, AdditionalAcceptedAnswers: ["1,414"]);
         var source = ReadyQuiz(OpenText("Корень из 2 с точностью до сотых?", "1.41", rule));
