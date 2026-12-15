@@ -12,7 +12,7 @@ public sealed class OrderStepIndentationTests
         ["`i = 1`", "`while i <= n:`", "    `print(i)`", "    `i = i + 1`"];
 
     private static readonly string[] PascalIndentedSteps =
-        ["`s := 0;`", "`for var i := 1 to n do`", "  `s := s + i;`", "  `WriteLn(s);`"];
+        ["`s := 0;`", "`for var i := 1 to n do`", "  `begin`", "  `s := s + i;`", "`end;`"];
 
     private static readonly string[] DedentedSteps = ["`a`", "`b`", "    `c`", "    `d`"];
 
@@ -23,6 +23,7 @@ public sealed class OrderStepIndentationTests
     private static readonly string[] SameTokenSteps = ["`s := 0;`", "  `end;`", "`end;`"];
 
     private static readonly string[] RawPascalSteps = ["`s := 0;`", "  `s := s + i;`", "`WriteLn(s);`"];
+
     [Test]
     public void Split_LeadingSpacesOutsideBackticks()
     {
@@ -175,8 +176,9 @@ public sealed class OrderStepIndentationTests
                 "Put the Pascal lines in order so the program prints the sum.",
                 "`s := 0;`",
                 "`for var i := 1 to n do`",
-                "  `s := s + i;`",
-                "`  WriteLn(s);`"),
+                "  `begin`",
+                "`  s := s + i;`",
+                "`end;`"),
             OkAuditJson(1));
 
         var generated = await new QuizGenerationService(client).Generate(
@@ -240,6 +242,18 @@ public sealed class OrderStepIndentationTests
     {
         var source = OrderQuestion("`a`", "  `b`", "`c`");
         var variant = OrderQuestion("`a`", "`b`", "    `c`");
+
+        var ex = Assert.Throws<QuizGenerationException>(
+            () => QuizVariantService.EnsureAnswerDiffers(source, variant, 0));
+
+        Assert.That(ex!.Message, Does.Contain("шаги совпадают с исходными"));
+    }
+
+    [Test]
+    public void EnsureAnswerDiffers_SourceWithSpacesInsideBackticksMatchesCanonicalVariant()
+    {
+        var source = OrderQuestion("`s := 0;`", "`    s := s + i;`", "`WriteLn(s);`");
+        var variant = OrderQuestion("`s := 0;`", "    `s := s + i;`", "`WriteLn(s);`");
 
         var ex = Assert.Throws<QuizGenerationException>(
             () => QuizVariantService.EnsureAnswerDiffers(source, variant, 0));

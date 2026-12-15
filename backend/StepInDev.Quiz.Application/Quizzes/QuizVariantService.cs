@@ -361,8 +361,14 @@ public sealed class QuizVariantService : IQuizVariantService
             }
             case QuestionType.Order:
             {
-                var sourceSteps = source.Choices.Select(choice => choice.Text.Trim()).ToList();
-                var variantSteps = variant.Choices.Select(choice => choice.Text.Trim()).ToList();
+                // Compare canonical bodies (indent folded out) so a source step
+                // written with spaces inside backticks still matches its variant form.
+                var sourceSteps = source.Choices
+                    .Select(choice => OrderStepIndentation.Split(choice.Text).Body.Trim())
+                    .ToList();
+                var variantSteps = variant.Choices
+                    .Select(choice => OrderStepIndentation.Split(choice.Text).Body.Trim())
+                    .ToList();
                 if (sourceSteps.SequenceEqual(variantSteps, StringComparer.OrdinalIgnoreCase))
                 {
                     throw new QuizGenerationException(

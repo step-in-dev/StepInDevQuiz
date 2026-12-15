@@ -111,6 +111,38 @@ public sealed class QuizDocxOrderIndentationTests
     }
 
     [Test]
+    public void Build_OrderPlainIndentedStep_EmitsCodeIndentBeforeTextSegment()
+    {
+        var quiz = CreateQuiz(
+            "Отступы",
+            Question.Create(
+                Guid.NewGuid(),
+                "Порядок строк",
+                QuestionType.Order,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "`s := 0;`", false),
+                    Choice.Create(Guid.NewGuid(), "  s := s + 1;", false),
+                    Choice.Create(Guid.NewGuid(), "`WriteLn(s);`", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var line = document.Questions[0].OptionLines.Single(optionLine =>
+            optionLine.Segments.Any(segment => segment.Text == "s := s + 1;"));
+
+        Assert.That(
+            line.Segments.Select(segment => segment.Kind),
+            Is.EqualTo(new[]
+            {
+                QuizDocxSegmentKind.Text,
+                QuizDocxSegmentKind.CodeIndent,
+                QuizDocxSegmentKind.Text
+            }));
+        Assert.That(line.Segments[1].Text, Is.EqualTo("  "));
+        Assert.That(line.Segments[2].Text, Is.EqualTo("s := s + 1;"));
+    }
+
+    [Test]
     public void Write_CodeIndentRun_IsMonospaceWithoutShadingOrBorder()
     {
         var document = new QuizDocxDocumentBuilder(new Random(42)).Build(PythonAndPascalQuiz());
