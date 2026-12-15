@@ -14,6 +14,7 @@
         <Button x:Name="AddButton"
                         DockPanel.Dock="Left"
                         VerticalAlignment="Top"
+                        Margin="0,2,0,2"
                         Classes="material-add-btn"
                         Content="{Binding AddButtonText}"
                         IsEnabled="{Binding !IsBusy}"

@@ -112,7 +112,10 @@ internal static class MaterialVirtualPath
             return [];
         }
 
-        if (Path.IsPathRooted(relativePath))
+        // Backslash-rooted paths are only recognized as rooted on Windows;
+        // reject leading separators of either kind on every platform.
+        if (Path.IsPathRooted(relativePath)
+            || relativePath.StartsWith('/') || relativePath.StartsWith('\\'))
         {
             error = "Path must be relative to the materials folder.";
             return null;

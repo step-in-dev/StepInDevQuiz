@@ -58,22 +58,32 @@ public sealed class GenerationDialogScreenshots
     {
         using var host = new EditorTestHost();
         var viewModel = new GenerateQuizViewModel(host.Shell);
-        viewModel.Materials.SetSelections(
-        [
-            MaterialSelection.BuiltIn("stepindev"),
-            MaterialSelection.Folder("/home/teacher/materials")
-        ]);
-        var window = new GenerateQuizWindow
+        var materialsFolder = Directory.CreateDirectory(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "lesson-materials"));
+        try
         {
-            Width = 680,
-            Height = 640,
-            DataContext = viewModel
-        };
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
+            File.WriteAllText(Path.Combine(materialsFolder.FullName, "notes.txt"), "notes");
+            viewModel.Materials.SetSelections(
+            [
+                MaterialSelection.BuiltIn("stepindev"),
+                MaterialSelection.Folder(materialsFolder.FullName)
+            ]);
+            var window = new GenerateQuizWindow
+            {
+                Width = 680,
+                Height = 640,
+                DataContext = viewModel
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
 
-        Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
-        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-idle"));
+            Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+            Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-quiz-dialog-idle"));
+        }
+        finally
+        {
+            Directory.Delete(materialsFolder.FullName, recursive: true);
+        }
     }
 
     [AvaloniaTest]

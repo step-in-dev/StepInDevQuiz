@@ -41,7 +41,8 @@
           BeforeTargets="CoreCompile"
           Inputs="@(_BuiltInMaterialFiles)"
           Outputs="$(BuiltInMaterialsZip)">
-    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <MakeDir Directories="$(IntermediateOutputPath);$([System.IO.Path]::GetDirectoryName('$(BuiltInMaterialsZip)'))" />
+    <FileWrites Include="$(BuiltInMaterialsZip)" />
     <ZipDirectory SourceDirectory="$(BuiltInMaterialsSource)"
                   DestinationFile="$(BuiltInMaterialsZip)"
                   Overwrite="true" />

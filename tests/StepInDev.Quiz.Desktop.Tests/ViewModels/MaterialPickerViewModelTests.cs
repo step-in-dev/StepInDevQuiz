@@ -154,6 +154,59 @@ public sealed class MaterialPickerViewModelTests
     }
 
     [Test]
+    public async Task AddFilesCommand_PickerThrows_ReportsErrorInsteadOfThrowing()
+    {
+        var picker = new MaterialPickerViewModel([]);
+        string? reported = null;
+        picker.ReportStatus = message => reported = message;
+        picker.PickFilesAsync = () => throw new InvalidOperationException("boom");
+
+        await picker.AddFilesCommand.ExecuteAsync(null);
+
+        Assert.That(reported, Does.Contain("Ошибка выбора файлов: boom"));
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+    }
+
+    [Test]
+    public async Task AddFolderCommand_BusyWhilePickerOpen_DoesNotAddSelection()
+    {
+        var picker = new MaterialPickerViewModel([]);
+        picker.PickFolderAsync = () =>
+        {
+            picker.IsBusy = true;
+            return Task.FromResult<string?>("/lessons");
+        };
+
+        await picker.AddFolderCommand.ExecuteAsync(null);
+
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+    }
+
+    [Test]
+    public async Task AddFolderCommand_AfterUnsupportedDrop_ClearsWarning()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        try
+        {
+            var picker = new MaterialPickerViewModel([]);
+            var reported = new List<string>();
+            picker.ReportStatus = reported.Add;
+            picker.PickFolderAsync = () => Task.FromResult<string?>(folder.FullName);
+
+            picker.AddDroppedPaths([Path.Combine(folder.FullName, "book.pdf")]);
+            await picker.AddFolderCommand.ExecuteAsync(null);
+
+            Assert.That(reported, Has.Count.EqualTo(2));
+            Assert.That(reported[^1], Is.Empty);
+            Assert.That(picker.SelectedMaterials, Does.Contain(MaterialSelection.Folder(folder.FullName)));
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [Test]
     public void SetSelections_ExplicitEmpty_StaysEmpty()
     {
         var picker = new MaterialPickerViewModel();

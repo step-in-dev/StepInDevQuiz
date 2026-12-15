@@ -12,7 +12,7 @@ namespace StepInDev.Quiz.Application.Llm;
 /// </summary>
 internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
 {
-    private readonly List<Mount> _mounts;
+    private readonly List<MaterialMount> _mounts;
 
     public CompositeMaterialFileSystem(IReadOnlyList<MaterialSelection> selections)
     {
@@ -22,7 +22,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
         var sole = selections.Count == 1;
         foreach (var selection in selections)
         {
-            _mounts.Add(CreateMount(selection, sole, usedRootSegments));
+            _mounts.Add(MaterialMountFactory.CreateMount(selection, sole, usedRootSegments));
         }
     }
 
@@ -227,7 +227,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
     }
 
     private static bool ResolveInMount(
-        Mount mount,
+        MaterialMount mount,
         string[] inner,
         bool requireDirectory,
         out IMaterialEntry? entry,
@@ -239,7 +239,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
     }
 
     private static bool ResolveBuiltInMount(
-        Mount mount,
+        MaterialMount mount,
         string[] inner,
         bool requireDirectory,
         out IMaterialEntry? entry,
@@ -253,8 +253,8 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
             return true;
         }
 
-        if (inner.Length == 1
-            && BuiltInMaterialCatalog.TryGetPackFileName(mount.Pack!, inner[0], out var actual))
+        var joined = string.Join("/", inner);
+        if (BuiltInMaterialCatalog.TryGetPackFileName(mount.Pack!, joined, out var actual))
         {
             if (requireDirectory)
             {
@@ -266,12 +266,19 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
             return true;
         }
 
+        if (BuiltInMaterialCatalog.ListFiles(mount.Pack!)
+            .Any(fileName => fileName.StartsWith(joined + "/", StringComparison.OrdinalIgnoreCase)))
+        {
+            entry = MaterialEntry.Directory(MaterialVirtualPath.Join(mount.Prefix, joined));
+            return true;
+        }
+
         error = NotFoundError(requireDirectory);
         return false;
     }
 
     private static bool ResolveFolderMount(
-        Mount mount,
+        MaterialMount mount,
         string[] inner,
         bool requireDirectory,
         out IMaterialEntry? entry,
@@ -289,7 +296,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
         return true;
     }
 
-    private static IEnumerable<IMaterialEntry> EnumerateMount(Mount mount, string[] inner)
+    private static IEnumerable<IMaterialEntry> EnumerateMount(MaterialMount mount, string[] inner)
     {
         return mount.Kind switch
         {
@@ -299,7 +306,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
         };
     }
 
-    private static IEnumerable<IMaterialEntry> EnumerateFolderMount(Mount mount, string[] inner)
+    private static IEnumerable<IMaterialEntry> EnumerateFolderMount(MaterialMount mount, string[] inner)
     {
         var relative = inner.Length == 0 ? null : string.Join("/", inner);
         if (!mount.Scanner!.TryResolveStart(relative, requireDirectory: true, out var start, out _))
@@ -313,7 +320,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
         }
     }
 
-    private static IEnumerable<IMaterialEntry> EnumerateBuiltInMount(Mount mount, string[] inner)
+    private static IEnumerable<IMaterialEntry> EnumerateBuiltInMount(MaterialMount mount, string[] inner)
     {
         if (inner.Length == 0)
         {
@@ -321,42 +328,52 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
             {
                 yield return CreateBuiltInEntry(mount, fileName);
             }
+
+            yield break;
         }
-        else if (inner.Length == 1
-            && BuiltInMaterialCatalog.TryGetPackFileName(mount.Pack!, inner[0], out var actual))
+
+        var joined = string.Join("/", inner);
+        if (BuiltInMaterialCatalog.TryGetPackFileName(mount.Pack!, joined, out var actual))
         {
             yield return CreateBuiltInEntry(mount, actual!);
+            yield break;
+        }
+
+        foreach (var fileName in BuiltInMaterialCatalog.ListFiles(mount.Pack!)
+            .Where(name => name.StartsWith(joined + "/", StringComparison.OrdinalIgnoreCase)))
+        {
+            yield return CreateBuiltInEntry(mount, fileName);
         }
     }
 
     private static string NotFoundError(bool requireDirectory) =>
         requireDirectory ? "Path is not a directory." : "Path not found.";
 
-    private Mount? FindPrefixedMount(string firstSegment) =>
+    private MaterialMount? FindPrefixedMount(string firstSegment) =>
         _mounts.FirstOrDefault(m =>
             m.Kind != MaterialSelectionKind.File
             && m.Prefix.Length > 0
             && MaterialVirtualPath.SegmentEquals(m.Prefix, firstSegment));
 
-    private Mount? FindRootFolderMount() =>
+    private MaterialMount? FindRootFolderMount() =>
         _mounts.FirstOrDefault(m =>
             m.Kind == MaterialSelectionKind.Folder && m.Prefix.Length == 0);
 
-    private static MaterialEntry CreateFileEntry(Mount mount) =>
+    private static MaterialEntry CreateFileEntry(MaterialMount mount) =>
         MaterialEntry.DiskFile(mount.Prefix, mount.DiskPath!);
 
-    private static MaterialEntry CreateBuiltInEntry(Mount mount, string actualFileName)
+    private static MaterialEntry CreateBuiltInEntry(MaterialMount mount, string actualFileName)
     {
         var virtualPath = MaterialVirtualPath.Join(mount.Prefix, actualFileName);
         return new MaterialEntry(
             virtualPath,
-            actualFileName,
+            actualFileName.Split('/')[^1],
             isDirectory: false,
             () => BuiltInMaterialCatalog.OpenFile(mount.Pack!, actualFileName)
                 ?? throw new IOException($"Built-in material file not found: {actualFileName}"));
     }
 
-    private static MaterialEntry CreateFolderEntry(Mount mount, string fullPath)
+    private static MaterialEntry CreateFolderEntry(MaterialMount mount, string fullPath)
     {
         var relative = mount.Scanner!.ToRelativePath(fullPath);
         var virtualPath = relative == "."
@@ -373,118 +390,4 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
             isHiddenFromTools: mount.Scanner.IsRootAgentsFile(fullPath));
     }
 
-    private static Mount CreateMount(
-        MaterialSelection selection,
-        bool sole,
-        HashSet<string> usedRootSegments)
-    {
-        var value = selection.Value?.Trim() ?? string.Empty;
-        return selection.Kind switch
-        {
-            MaterialSelectionKind.BuiltInPack => CreateBuiltInMount(value, usedRootSegments),
-            MaterialSelectionKind.Folder => CreateFolderMount(value, sole, usedRootSegments),
-            MaterialSelectionKind.File => CreateFileMount(value, usedRootSegments),
-            _ => throw new QuizGenerationException($"Неподдерживаемый материал: {value}")
-        };
-    }
-
-    private static Mount CreateBuiltInMount(string packId, HashSet<string> usedRootSegments)
-    {
-        if (!BuiltInMaterialCatalog.TryGetPack(packId, out var pack))
-        {
-            throw new QuizGenerationException($"Встроенный материал «{packId}» не найден.");
-        }
-
-        return new Mount
-        {
-            Kind = MaterialSelectionKind.BuiltInPack,
-            Prefix = UniqueSegment(pack.VirtualFolderName, usedRootSegments),
-            Pack = pack
-        };
-    }
-
-    private static Mount CreateFolderMount(string path, bool sole, HashSet<string> usedRootSegments)
-    {
-        if (!Directory.Exists(path))
-        {
-            throw new QuizGenerationException($"Папка с материалами не найдена: {path}");
-        }
-
-        return new Mount
-        {
-            Kind = MaterialSelectionKind.Folder,
-            Prefix = sole ? string.Empty : UniqueSegment(FolderSegmentName(path), usedRootSegments),
-            Scanner = new MaterialFolderFileScanner(path)
-        };
-    }
-
-    private static Mount CreateFileMount(string path, HashSet<string> usedRootSegments)
-    {
-        if (!File.Exists(path))
-        {
-            throw new QuizGenerationException($"Файл с материалами не найден: {path}");
-        }
-
-        if (!MaterialFolderFileScanner.IsAllowedTextFile(path))
-        {
-            throw new QuizGenerationException(
-                $"Файл с материалами «{Path.GetFileName(path)}» не является текстовым.");
-        }
-
-        return new Mount
-        {
-            Kind = MaterialSelectionKind.File,
-            Prefix = UniqueFileName(Path.GetFileName(path), usedRootSegments),
-            DiskPath = Path.GetFullPath(path)
-        };
-    }
-
-    private static string FolderSegmentName(string path)
-    {
-        var trimmed = path.Trim().TrimEnd('/', '\\');
-        var name = Path.GetFileName(trimmed);
-        return string.IsNullOrWhiteSpace(name) || name is "." or ".." ? "Материалы" : name;
-    }
-
-    private static string UniqueSegment(string baseName, HashSet<string> used)
-    {
-        var candidate = baseName;
-        var suffix = 2;
-        while (!used.Add(candidate))
-        {
-            candidate = $"{baseName} ({suffix})";
-            suffix++;
-        }
-
-        return candidate;
-    }
-
-    private static string UniqueFileName(string fileName, HashSet<string> used)
-    {
-        var stem = Path.GetFileNameWithoutExtension(fileName);
-        var extension = Path.GetExtension(fileName);
-        var candidate = fileName;
-        var suffix = 2;
-        while (!used.Add(candidate))
-        {
-            candidate = $"{stem} ({suffix}){extension}";
-            suffix++;
-        }
-
-        return candidate;
-    }
-
-    private sealed class Mount
-    {
-        public required MaterialSelectionKind Kind { get; init; }
-
-        /// <summary>Virtual root segment; empty only for a sole custom-folder mount.</summary>
-        public required string Prefix { get; init; }
-
-        public MaterialFolderFileScanner? Scanner { get; init; }
-
-        public BuiltInMaterialPack? Pack { get; init; }
-
-        public string? DiskPath { get; init; }
-    }
 }

@@ -111,7 +111,10 @@ public static class BuiltInMaterialCatalog
         using var resource = assembly.GetManifestResourceStream(ManifestResourceName);
         if (resource is null)
         {
-            return result;
+            // A missing embedded archive is a packaging bug: fail fast instead
+            // of silently showing empty packs at runtime.
+            throw new InvalidOperationException(
+                $"Встроенный архив материалов не найден в сборке: {ManifestResourceName}");
         }
 
         using var archive = new ZipArchive(resource, ZipArchiveMode.Read, leaveOpen: false);

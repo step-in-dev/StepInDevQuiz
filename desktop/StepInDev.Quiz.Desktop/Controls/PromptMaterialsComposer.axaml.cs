@@ -71,14 +71,21 @@ public partial class PromptMaterialsComposer : UserControl
 
     private void OnComposerDragLeave(object? sender, DragEventArgs e)
     {
-        Frame.Classes.Remove("drag-over");
+        // DragLeave also fires when crossing from the prompt box into the
+        // chips bar inside this frame; only clear the highlight when the
+        // pointer actually leaves the frame.
+        if (IsOutsideFrame(e))
+        {
+            Frame.Classes.Remove("drag-over");
+        }
+
         e.Handled = true;
     }
 
     private void OnComposerDrop(object? sender, DragEventArgs e)
     {
         Frame.Classes.Remove("drag-over");
-        if (Materials is { } picker && !picker.IsBusy)
+        if (Materials is { } picker && !IsBusy && !picker.IsBusy)
         {
             picker.AddDroppedPaths(MaterialFileDrop.TryGetPaths(e));
         }
@@ -87,5 +94,12 @@ public partial class PromptMaterialsComposer : UserControl
     }
 
     private bool CanAcceptDrop(DragEventArgs e) =>
-        !IsBusy && Materials is not null && MaterialFileDrop.HasFiles(e);
+        !IsBusy && Materials is { IsBusy: false } && MaterialFileDrop.HasFiles(e);
+
+    private bool IsOutsideFrame(DragEventArgs e)
+    {
+        var point = e.GetPosition(Frame);
+        return point.X < 0 || point.Y < 0
+            || point.X > Frame.Bounds.Width || point.Y > Frame.Bounds.Height;
+    }
 }

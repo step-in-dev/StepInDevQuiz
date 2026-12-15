@@ -25,7 +25,16 @@ public partial class CreateVariantWindow : Window
 
     private void OnMaterialsDragLeave(object? sender, DragEventArgs e)
     {
-        MaterialsFrame.Classes.Remove("drag-over");
+        // DragLeave also fires when crossing from the frame padding into the
+        // chips bar inside it; only clear the highlight when the pointer
+        // actually leaves the frame.
+        var point = e.GetPosition(MaterialsFrame);
+        if (point.X < 0 || point.Y < 0
+            || point.X > MaterialsFrame.Bounds.Width || point.Y > MaterialsFrame.Bounds.Height)
+        {
+            MaterialsFrame.Classes.Remove("drag-over");
+        }
+
         e.Handled = true;
     }
 

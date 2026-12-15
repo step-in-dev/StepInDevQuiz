@@ -168,7 +168,6 @@ public partial class MaterialPickerViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(AddFilesCommand))]
     [NotifyCanExecuteChangedFor(nameof(AddFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveChipCommand))]
-    [NotifyPropertyChangedFor(nameof(AddButtonText))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -194,7 +193,24 @@ public partial class MaterialPickerViewModel : ViewModelBase
             return;
         }
 
-        var paths = await PickFilesAsync();
+        IReadOnlyList<string> paths;
+        try
+        {
+            paths = await PickFilesAsync();
+        }
+        catch (Exception ex)
+        {
+            ReportStatus?.Invoke($"Ошибка выбора файлов: {ex.Message}");
+            return;
+        }
+
+        // The picker may be non-modal on some platforms: generation may have
+        // started while it was open, so re-check before mutating selections.
+        if (IsBusy)
+        {
+            return;
+        }
+
         AddPaths(paths, reportUnsupported: true);
     }
 
@@ -206,10 +222,26 @@ public partial class MaterialPickerViewModel : ViewModelBase
             return;
         }
 
-        var path = await PickFolderAsync();
+        string? path;
+        try
+        {
+            path = await PickFolderAsync();
+        }
+        catch (Exception ex)
+        {
+            ReportStatus?.Invoke($"Ошибка выбора папки: {ex.Message}");
+            return;
+        }
+
+        if (IsBusy)
+        {
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(path))
         {
             AddSelection(MaterialSelection.Folder(path.Trim()));
+            ReportStatus?.Invoke(string.Empty);
         }
     }
 

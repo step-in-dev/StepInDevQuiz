@@ -137,6 +137,36 @@ public sealed class CompositeMaterialToolsTests
     }
 
     [Test]
+    public async Task ReadFile_BackslashRootedPath_RejectedAsNotRelative()
+    {
+        var tools = new MaterialFolderTools([MaterialSelection.BuiltIn("stepindev")]);
+
+        var read = await tools.ExecuteAsync(
+            "read_file",
+            """{"path":"\\StepInDev\\Основы Python.txt"}""",
+            CancellationToken.None);
+
+        Assert.That(read, Does.Contain("Path must be relative to the materials folder."));
+    }
+
+    [Test]
+    public async Task FolderMount_PathWithDotSegment_UsesRealFolderName()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("notes.md"), "plain root\n");
+        var tools = new MaterialFolderTools(
+        [
+            MaterialSelection.BuiltIn("stepindev"),
+            MaterialSelection.Folder(folder.Path + "/.")
+        ]);
+
+        var listed = await tools.ExecuteAsync("list_files", "{}", CancellationToken.None);
+
+        Assert.That(listed, Does.Contain($"{Path.GetFileName(folder.Path)}/notes.md"));
+        Assert.That(listed, Does.Not.Contain("Материалы/notes.md"));
+    }
+
+    [Test]
     public async Task Tools_RejectTraversalAcrossVirtualRoots()
     {
         var tools = new MaterialFolderTools([MaterialSelection.BuiltIn("stepindev")]);
