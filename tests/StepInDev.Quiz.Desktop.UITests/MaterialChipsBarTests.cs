@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -124,4 +126,78 @@ public sealed class MaterialChipsBarTests
         Dispatcher.UIThread.RunJobs();
     }
 
+
+    [AvaloniaTest]
+    public async Task CreateVariant_DragOverChipsBar_HighlightsFrame_AndDropClearsIt()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби");
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 360,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var filePath = Path.Combine(folder.FullName, "lesson.txt");
+        await File.WriteAllTextAsync(filePath, "text");
+        try
+        {
+            var frame = window.FindControl<Border>("MaterialsFrame")!;
+            var chipsBar = window.GetVisualDescendants().OfType<MaterialChipsBar>().Single();
+            var bounds = chipsBar.Bounds;
+            var point = chipsBar.TranslatePoint(new Point(bounds.Width / 2, bounds.Height / 2), window)!.Value;
+            var item = await window.StorageProvider.TryGetFileFromPathAsync(new Uri(filePath));
+            Assert.That(item, Is.Not.Null);
+            var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.CreateFile(item!));
+
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(frame.Classes.Contains("drag-over"), Is.True);
+
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(viewModel.Materials.SelectedMaterials, Does.Contain(MaterialSelection.File(filePath)));
+            Assert.That(frame.Classes.Contains("drag-over"), Is.False);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void ComposerFrameDragOver_RecolorsPromptAndFooter()
+    {
+        using var host = new EditorTestHost();
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = new GenerateQuizViewModel(host.Shell)
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var composer = window.GetVisualDescendants().OfType<PromptMaterialsComposer>().Single();
+        var frame = composer.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-frame"));
+        var footer = composer.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-footer"));
+        var templateBorder = window.PromptBox.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Name == "PART_BorderElement");
+
+        frame.Classes.Add("drag-over");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(window.PromptBox.Background, Is.SameAs(frame.Background));
+        Assert.That(templateBorder.Background, Is.SameAs(frame.Background));
+        Assert.That(footer.Background, Is.SameAs(frame.Background));
+    }
 }

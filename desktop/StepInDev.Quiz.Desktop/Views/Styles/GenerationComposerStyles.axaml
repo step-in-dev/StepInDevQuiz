@@ -14,15 +14,6 @@
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
     </Style>
-    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-    </Style>
-    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt:focus /template/ Border#PART_BorderElement">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-    </Style>
-    <Style Selector="Border.composer-frame.drag-over Border.composer-footer">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-    </Style>
     <Style Selector="Border.composer-footer">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
@@ -42,6 +33,20 @@
     <Style Selector="TextBox.composer-prompt:focus /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <!-- Avalonia styles resolve by declaration order, so the drag-over
+         child rules must follow the base prompt/footer rules above. -->
+    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over Border.composer-footer">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
     </Style>
     <Style Selector="Border.material-chip">
         <Setter Property="Background" Value="White" />
