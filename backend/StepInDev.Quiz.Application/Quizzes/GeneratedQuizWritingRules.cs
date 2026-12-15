@@ -43,6 +43,14 @@ internal static class GeneratedQuizWritingRules
         """;
 
     /// <summary>
+    /// Domain pedagogy rules shared by quiz generation, variant, and audit prompts.
+    /// </summary>
+    public const string DomainPedagogyRules = """
+        - Colours: never ask students to guess or name a colour from raw RGB numbers such as `fill(0, 80, 255)`; an arbitrary RGB triple cannot be deduced visually from numbers alone.
+        - Executors (such as Робот, Черепашка, Дейв) run only commands from their command set, so write «Была выполнена программа» rather than «Робот выполнил программу»; the computer executes programs, loops, branches, and functions.
+        """;
+
+    /// <summary>
     /// Order constraints shared by generation and variant prompts.
     /// </summary>
     public const string OrderStyle = """

@@ -60,7 +60,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var questionCount = ClampQuestionCount(request.QuestionCount);
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
-            request.MaterialsFolderPath,
+            request.Materials,
             toolProgress);
         var systemPrompt = BuildSystemPrompt(
             materialSession.HasMaterials,
@@ -297,6 +297,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
             - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             {{GeneratedQuizWritingRules.SharedStyle}}
+            {{GeneratedQuizWritingRules.DomainPedagogyRules}}
             - Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
 
             Question form:

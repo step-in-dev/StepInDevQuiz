@@ -110,7 +110,7 @@ public partial class GenerateQuizViewModel : LlmGenerationDialogViewModel
         {
             if (!await RememberPreferencesAsync(current => current with
                 {
-                    MaterialsFolderPath = MaterialsFolderPath,
+                    QuizMaterials = SelectedMaterials,
                     Difficulty = SelectedDifficultyOption.Value,
                     QuestionTypes = SelectedQuestionTypes(),
                     QuestionCount = ResolvedQuestionCount(),
@@ -126,7 +126,7 @@ public partial class GenerateQuizViewModel : LlmGenerationDialogViewModel
                 ResolvedQuestionCount(),
                 SelectedDifficultyOption.Value,
                 SelectedQuestionTypes(),
-                MaterialsFolderOrNull,
+                SelectedMaterials,
                 AssignPoints);
             if (GenerateOverride is not null)
             {
@@ -147,7 +147,7 @@ public partial class GenerateQuizViewModel : LlmGenerationDialogViewModel
     internal void ApplyPreferences(GenerationPreferences preferences)
     {
         var normalized = preferences.Normalized();
-        MaterialsFolderPath = normalized.MaterialsFolderPath;
+        Materials.SetSelections(normalized.QuizMaterials);
         SelectedDifficultyOption = DifficultyOptions.FirstOrDefault(option => option.Value == normalized.Difficulty)
             ?? DifficultyOptions.First(option => option.Value == QuizGenerationService.DefaultDifficulty);
         QuestionCount = normalized.QuestionCount;

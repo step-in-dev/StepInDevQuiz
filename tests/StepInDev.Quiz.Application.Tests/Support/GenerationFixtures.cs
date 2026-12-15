@@ -15,14 +15,14 @@ internal static class GenerationFixtures
         string prompt,
         int questionCount,
         QuizGenerationQuestionTypes questionTypes = QuizGenerationQuestionTypes.All,
-        string? materialsFolderPath = null)
+        IReadOnlyList<MaterialSelection>? materials = null)
     {
         return new QuizGenerationRequest(
             prompt,
             questionCount,
             QuizGenerationDifficulty.OnLevel,
             questionTypes,
-            materialsFolderPath);
+            materials);
     }
 
     public static string MixedTypesJson()

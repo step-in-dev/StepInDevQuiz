@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Application.Tests.Application;
@@ -7,9 +8,11 @@ namespace StepInDev.Quiz.Application.Tests.Application;
 public sealed class GenerationPreferencesTests
 {
     [Test]
-    public void Empty_UsesGenerationDefaults()
+    public void Empty_UsesGenerationDefaultsAndBuiltinMaterials()
     {
-        Assert.That(GenerationPreferences.Empty.MaterialsFolderPath, Is.Empty);
+        Assert.That(GenerationPreferences.Empty.QuizMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
+        Assert.That(GenerationPreferences.Empty.CrosswordMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
+        Assert.That(GenerationPreferences.Empty.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.BuiltIn("stepindev") }));
         Assert.That(GenerationPreferences.Empty.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
         Assert.That(GenerationPreferences.Empty.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
         Assert.That(GenerationPreferences.Empty.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -23,10 +26,9 @@ public sealed class GenerationPreferencesTests
     }
 
     [Test]
-    public void Normalized_TrimsFolderClampsCountAndMasksTypes()
+    public void Normalized_TrimsMaterialsClampsCountAndMasksTypes()
     {
         var normalized = new GenerationPreferences(
-            "  /lessons/year7  ",
             QuizGenerationDifficulty.Easy,
             QuizGenerationQuestionTypes.All | (QuizGenerationQuestionTypes)1024,
             99,
@@ -34,9 +36,25 @@ public sealed class GenerationPreferencesTests
             CrosswordWordCount: 99,
             QuizPrompt: "  дроби  ",
             CrosswordWordsPrompt: "  информатика  ",
-            CrosswordCluesPrompt: "  5 класс  ").Normalized();
+            CrosswordCluesPrompt: "  5 класс  ")
+        {
+            QuizMaterials =
+            [
+                MaterialSelection.Folder("  /lessons/year7  "),
+                MaterialSelection.BuiltIn(" stepindev "),
+                MaterialSelection.Folder("/lessons/year7"),
+                MaterialSelection.File("  "),
+                null!
+            ],
+            CrosswordMaterials = [MaterialSelection.BuiltIn("programs-rb")]
+        }.Normalized();
 
-        Assert.That(normalized.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(normalized.QuizMaterials, Is.EqualTo(new[]
+        {
+            MaterialSelection.Folder("/lessons/year7"),
+            MaterialSelection.BuiltIn("stepindev")
+        }));
+        Assert.That(normalized.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.BuiltIn("programs-rb") }));
         Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Easy));
         Assert.That(normalized.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.All));
         Assert.That(normalized.QuestionCount, Is.EqualTo(QuizGenerationService.MaxQuestionCount));
@@ -48,10 +66,22 @@ public sealed class GenerationPreferencesTests
     }
 
     [Test]
+    public void Normalized_ExplicitEmptyMaterials_StaysEmpty()
+    {
+        var normalized = new GenerationPreferences
+        {
+            QuizMaterials = [],
+            CrosswordMaterials = []
+        }.Normalized();
+
+        Assert.That(normalized.QuizMaterials, Is.Empty);
+        Assert.That(normalized.CrosswordMaterials, Is.Empty);
+    }
+
+    [Test]
     public void Normalized_NonPositiveQuestionCount_UsesDefault()
     {
         var normalized = new GenerationPreferences(
-            string.Empty,
             QuestionCount: 0).Normalized();
 
         Assert.That(normalized.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -62,24 +92,25 @@ public sealed class GenerationPreferencesTests
     public void Normalized_NonPositiveCrosswordWordCount_UsesDefault()
     {
         var normalized = new GenerationPreferences(
-            string.Empty,
             CrosswordWordCount: 0).Normalized();
 
         Assert.That(normalized.CrosswordWordCount, Is.EqualTo(CrosswordLlmService.DefaultWordCount));
     }
 
     [Test]
-    public void Normalized_UndefinedDifficulty_UsesDefault()
+    public void Normalized_UndefinedDifficulty_UsesDefaultAndKeepsOtherFields()
     {
         var normalized = new GenerationPreferences(
-            "/lessons/year7",
             (QuizGenerationDifficulty)99,
             QuizGenerationQuestionTypes.OpenText,
             5,
-            AssignPoints: false).Normalized();
+            AssignPoints: false)
+        {
+            QuizMaterials = [MaterialSelection.Folder("/lessons/year7")]
+        }.Normalized();
 
         Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
-        Assert.That(normalized.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(normalized.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(normalized.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
         Assert.That(normalized.QuestionCount, Is.EqualTo(5));
         Assert.That(normalized.AssignPoints, Is.False);
@@ -89,7 +120,6 @@ public sealed class GenerationPreferencesTests
     public void Normalized_FormerMixedDifficulty_FallsBackToOnLevel()
     {
         var normalized = new GenerationPreferences(
-            "/lessons/year7",
             (QuizGenerationDifficulty)3).Normalized();
 
         Assert.That(normalized.Difficulty, Is.EqualTo(QuizGenerationDifficulty.OnLevel));

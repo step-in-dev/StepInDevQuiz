@@ -6,13 +6,13 @@ namespace StepInDev.Quiz.Application.Crosswords;
 public sealed record CrosswordWordsGenerationRequest(
     string Prompt,
     int WordCount,
-    string? MaterialsFolderPath = null);
+    IReadOnlyList<MaterialSelection>? Materials = null);
 
 public sealed record CrosswordCluesGenerationRequest(
     IReadOnlyList<string> Words,
     IReadOnlyList<CrosswordEntry> ExistingEntries,
     string? Prompt = null,
-    string? MaterialsFolderPath = null);
+    IReadOnlyList<MaterialSelection>? Materials = null);
 
 public sealed record GeneratedCrosswordWords(
     string Title,

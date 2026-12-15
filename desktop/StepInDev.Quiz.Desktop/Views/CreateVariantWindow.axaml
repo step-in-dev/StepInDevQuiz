@@ -12,6 +12,9 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         CanResize="True">
+    <Window.Styles>
+        <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
+    </Window.Styles>
     <DockPanel Margin="16">
         <DockPanel DockPanel.Dock="Bottom"
                    LastChildFill="False"
@@ -46,24 +49,21 @@
                 <TextBlock Text="Будет создан параллельный вариант с другими числами и формулировками, но той же сложностью и типами вопросов."
                            TextWrapping="Wrap"
                            Opacity="0.75" />
-                <TextBlock Text="Папка с материалами (необязательно)"
+                <TextBlock Text="Материалы (необязательно)"
                            Margin="0,8,0,0"
                            TextWrapping="Wrap" />
-                <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
+                <TextBlock Text="Встроенные и свои текстовые материалы, которые модель может искать, например программа или конспект. PDF пропускаются."
                            TextWrapping="Wrap"
                            Opacity="0.7" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBox Grid.Column="0"
-                             Text="{Binding MaterialsFolderPath}"
-                             IsReadOnly="True"
-                             PlaceholderText="Нет" />
-                    <Button Grid.Column="1"
-                            Content="Обзор"
-                            Command="{Binding BrowseMaterialsFolderCommand}" />
-                    <Button Grid.Column="2"
-                            Content="Очистить"
-                            Command="{Binding ClearMaterialsFolderCommand}" />
-                </Grid>
+                <Border Classes="composer-frame"
+                        Padding="6,4"
+                        DragDrop.AllowDrop="True"
+                        DragDrop.DragEnter="OnMaterialsDragEnter"
+                        DragDrop.DragOver="OnMaterialsDragOver"
+                        DragDrop.DragLeave="OnMaterialsDragLeave"
+                        DragDrop.Drop="OnMaterialsDrop">
+                    <controls:MaterialChipsBar DataContext="{Binding Materials}" />
+                </Border>
                 <controls:LlmGenerationProgress Hint="Обычно занимает до минуты" />
             </StackPanel>
         </ScrollViewer>

@@ -35,7 +35,7 @@
                         Command="{Binding GenerateCommand}" />
             </StackPanel>
         </DockPanel>
-        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto"
+        <Grid RowDefinitions="Auto,Auto,*,Auto"
               RowSpacing="8">
             <StackPanel Spacing="8">
                 <Border Background="{StaticResource AppWarningWashBrush}"
@@ -65,39 +65,14 @@
             <TextBlock Grid.Row="1"
                        Text="Тема и акцент"
                        TextWrapping="Wrap" />
-            <TextBox x:Name="PromptBox"
-                     Grid.Row="2"
-                     Text="{Binding Prompt}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     MinHeight="120"
-                     VerticalAlignment="Stretch"
-                     VerticalContentAlignment="Top"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     IsReadOnly="{Binding IsBusy}"
-                     PlaceholderText="{Binding PromptPlaceholder}" />
-            <StackPanel Grid.Row="3"
-                        Spacing="8">
-                <TextBlock Text="Папка с материалами (необязательно)"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="Текстовые файлы, которые модель может искать, например программа или конспект. PDF пропускаются."
-                           TextWrapping="Wrap"
-                           Opacity="0.7" />
-                <Grid ColumnDefinitions="*,Auto,Auto"
-                      ColumnSpacing="8">
-                    <TextBox Grid.Column="0"
-                             Text="{Binding MaterialsFolderPath}"
-                             IsReadOnly="True"
-                             PlaceholderText="Нет" />
-                    <Button Grid.Column="1"
-                            Content="Обзор"
-                            Command="{Binding BrowseMaterialsFolderCommand}" />
-                    <Button Grid.Column="2"
-                            Content="Очистить"
-                            Command="{Binding ClearMaterialsFolderCommand}" />
-                </Grid>
-            </StackPanel>
-            <controls:LlmGenerationProgress Grid.Row="4"
+            <controls:PromptMaterialsComposer x:Name="Composer"
+                                              Grid.Row="2"
+                                              MinHeight="120"
+                                              Prompt="{Binding Prompt}"
+                                              Placeholder="{Binding PromptPlaceholder}"
+                                              Materials="{Binding Materials}"
+                                              IsBusy="{Binding IsBusy}" />
+            <controls:LlmGenerationProgress Grid.Row="3"
                                             Hint="Обычно занимает 1–2 минуты" />
         </Grid>
     </DockPanel>

@@ -22,7 +22,7 @@ public sealed class GeneratedQuizAuditorPromptTests
     {
         var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
 
-        Assert.That(prompt.Length, Is.LessThan(5_500));
+        Assert.That(prompt.Length, Is.LessThan(6_000));
         Assert.That(
             prompt,
             Does.Contain("Output compact minified JSON on a single line without indentation"));
@@ -94,4 +94,14 @@ public sealed class GeneratedQuizAuditorPromptTests
             GeneratedQuizWritingRules.OrderStyle,
             Does.Contain("state only the goal and any pre-existing inputs"));
     }
+    [Test]
+    public void BuildSystemPrompt_IncludesDomainPedagogyRules()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("fill(0, 80, 255)"));
+        Assert.That(prompt, Does.Contain("Была выполнена программа"));
+        Assert.That(prompt, Does.Not.Contain("StepInDev"));
+    }
+
 }

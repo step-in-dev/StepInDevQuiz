@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Support;
@@ -45,13 +46,13 @@ public sealed class QuizGenerationPromptCachingTests
                 5,
                 QuizGenerationDifficulty.Easy,
                 QuizGenerationQuestionTypes.SingleChoice,
-                folder));
+                [MaterialSelection.Folder(folder)]));
             var materialsChallenge = await CaptureAsync(new QuizGenerationRequest(
                 "Decimals",
                 20,
                 QuizGenerationDifficulty.Challenge,
                 QuizGenerationQuestionTypes.All,
-                folder));
+                [MaterialSelection.Folder(folder)]));
 
             Assert.That(materialsChallenge.SystemPrompt, Is.EqualTo(materialsBaseline.SystemPrompt));
             Assert.That(materialsBaseline.SystemPrompt, Is.Not.EqualTo(baseline.SystemPrompt));

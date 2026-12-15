@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -15,17 +16,16 @@ public sealed class GenerateQuizViewModelTests
     {
         using var host = new GenerateQuizTestHost();
         host.ViewModel.ApplyPreferences(new GenerationPreferences(
-            "/lessons/year7",
             (QuizGenerationDifficulty)99,
             QuizGenerationQuestionTypes.OpenText,
             5,
             AssignPoints: false,
-            QuizPrompt: "  дроби  "));
+            QuizPrompt: "  дроби  ") { QuizMaterials = [MaterialSelection.Folder("/lessons/year7")] });
 
         Assert.That(
             host.ViewModel.SelectedDifficultyOption.Value,
             Is.EqualTo(QuizGenerationService.DefaultDifficulty));
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(host.ViewModel.IncludeOpenText, Is.True);
         Assert.That(host.ViewModel.IncludeSingleChoice, Is.False);
         Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(5));
@@ -38,7 +38,6 @@ public sealed class GenerateQuizViewModelTests
     {
         using var host = new GenerateQuizTestHost();
         host.ViewModel.ApplyPreferences(new GenerationPreferences(
-            string.Empty,
             QuestionTypes: QuizGenerationQuestionTypes.None));
 
         Assert.That(host.ViewModel.IncludeSingleChoice, Is.True);
@@ -53,18 +52,17 @@ public sealed class GenerateQuizViewModelTests
     {
         using var host = new GenerateQuizTestHost();
         host.Preferences.Stored = new GenerationPreferences(
-            "/materials",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.Matching,
             7,
             AssignPoints: false,
             CrosswordWordCount: 14,
             QuizPrompt: "Эквивалентные дроби",
-            CrosswordWordsPrompt: "информатика");
+            CrosswordWordsPrompt: "информатика") { QuizMaterials = [MaterialSelection.Folder("/materials")] };
 
         await host.ViewModel.LoadAsync();
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.ViewModel.SelectedDifficultyOption.Value, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.ViewModel.IncludeSingleChoice, Is.True);
         Assert.That(host.ViewModel.IncludeMatching, Is.True);
@@ -109,10 +107,10 @@ public sealed class GenerateQuizViewModelTests
     }
 
     [Test]
-    public void ClearMaterialsFolder_DoesNotSave()
+    public void RemoveMaterialChip_DoesNotSave()
     {
         using var host = new GenerateQuizTestHost();
-        host.ViewModel.MaterialsFolderPath = "/old";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/old")]);
         host.ViewModel.SelectedDifficultyOption = host.ViewModel.DifficultyOptions
             .First(option => option.Value == QuizGenerationDifficulty.Easy);
         host.ViewModel.IncludeSingleChoice = true;
@@ -123,21 +121,22 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.QuestionCount = 4;
         host.ViewModel.AssignPoints = false;
 
-        host.ViewModel.ClearMaterialsFolderCommand.Execute(null);
+        host.ViewModel.Materials.RemoveChipCommand.Execute(host.ViewModel.Materials.SelectedChips[0]);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.Empty);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public async Task BrowseMaterialsFolder_DoesNotSave()
+    public async Task AddMaterialFolder_DoesNotSave()
     {
         using var host = new GenerateQuizTestHost();
-        host.ViewModel.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
+        host.ViewModel.Materials.SetSelections([]);
+        host.ViewModel.Materials.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
 
-        await host.ViewModel.BrowseMaterialsFolderCommand.ExecuteAsync(null);
+        await host.ViewModel.Materials.AddFolderCommand.ExecuteAsync(null);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons") }));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
@@ -277,7 +276,6 @@ public sealed class GenerateQuizViewModelTests
     {
         using var host = new GenerateQuizTestHost();
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             CrosswordWordCount: 14,
             CrosswordWordsPrompt: "информатика",
             CrosswordCluesPrompt: "5 класс");
@@ -286,7 +284,7 @@ public sealed class GenerateQuizViewModelTests
         host.ViewModel.Prompt = "Fractions";
         host.ViewModel.QuestionCount = 6;
         host.ViewModel.AssignPoints = false;
-        host.ViewModel.MaterialsFolderPath = "/lessons";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/lessons")]);
         host.ViewModel.GenerateOverride = (_, _, _) => Task.CompletedTask;
 
         await host.ViewModel.GenerateCommand.ExecuteAsync(null);
@@ -297,7 +295,7 @@ public sealed class GenerateQuizViewModelTests
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(6));
         Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
         Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("Fractions"));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.Preferences.Stored.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons") }));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));
         Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("информатика"));
         Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));

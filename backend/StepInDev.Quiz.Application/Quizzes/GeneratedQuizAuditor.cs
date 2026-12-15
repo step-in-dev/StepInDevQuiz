@@ -110,6 +110,9 @@ internal static class GeneratedQuizAuditor
             - Matching questions: Verify every term accurately matches its meaning, terms and meanings are distinct, and no meaning restates its term.
             - Rewrite formatting: Use backticks for inline code, fenced blocks (`python`, `pascal`, or plain) for multi-line code, pipe tables in prompts only (never in choice text, order steps, or matching terms/meanings), Order steps one line (keep leading spaces before backticks for nested code: 4/level Python, 2/level Pascal), and no isCorrect/acceptedAnswer on order/matching.
 
+            {{GeneratedQuizWritingRules.DomainPedagogyRules}}
+            - Rewrite questions that break these rules.
+
             Output contract:
             - Items carrying a "validationError" failed structural validation and MUST return "ok": false with a valid full replacement fixing that error (plus any logic/content defects).
             - When a question is correct, return only { "number": 1, "ok": true }.

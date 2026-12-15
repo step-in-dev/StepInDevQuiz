@@ -348,7 +348,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
+        ShellDialogs.BindMaterialPickers(viewModel, owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
@@ -459,7 +459,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
+        ShellDialogs.BindMaterialPickers(viewModel, owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
@@ -513,7 +513,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        viewModel.PickFolderAsync = () => ShellDialogs.PickFolderAsync(owner);
+        ShellDialogs.BindMaterialPickers(viewModel, owner);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
@@ -522,7 +522,7 @@ public partial class MainViewModel : ViewModelBase
 
     public async Task CreateVariantAndOpenAsync(
         Guid quizId,
-        string? materialsFolderPath = null,
+        IReadOnlyList<MaterialSelection>? materials = null,
         IProgress<LlmToolActivity>? toolProgress = null,
         CancellationToken cancellationToken = default)
     {
@@ -539,7 +539,7 @@ public partial class MainViewModel : ViewModelBase
 
         var settings = await settingsStore.Load(cancellationToken);
         var result = await variantService.CreateVariant(
-            new QuizVariantRequest(source, materialsFolderPath),
+            new QuizVariantRequest(source, materials),
             settings,
             toolProgress,
             cancellationToken);

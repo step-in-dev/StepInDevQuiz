@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -17,15 +18,14 @@ public sealed class GenerateCrosswordViewModelTests
     {
         using var host = new Host();
         host.Preferences.Stored = new GenerationPreferences(
-            "/materials",
             CrosswordWordCount: 14,
             QuizPrompt: "дроби",
             CrosswordWordsPrompt: "информатика",
-            CrosswordCluesPrompt: "5 класс");
+            CrosswordCluesPrompt: "5 класс") { CrosswordMaterials = [MaterialSelection.Folder("/materials")] };
 
         await host.ViewModel.LoadAsync();
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.ViewModel.WordCount, Is.EqualTo(14));
         Assert.That(host.ViewModel.Prompt, Is.EqualTo("информатика"));
     }
@@ -37,14 +37,13 @@ public sealed class GenerateCrosswordViewModelTests
             CrosswordGenerationMode.CluesOnly,
             wordsNeedingClue: ["ПРОЦЕССОР"]);
         host.Preferences.Stored = new GenerationPreferences(
-            "/materials",
             CrosswordWordsPrompt: "информатика",
-            CrosswordCluesPrompt: "5 класс");
+            CrosswordCluesPrompt: "5 класс") { CrosswordMaterials = [MaterialSelection.Folder("/materials")] };
 
         await host.ViewModel.LoadAsync();
 
         Assert.That(host.ViewModel.Prompt, Is.EqualTo("5 класс"));
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
     }
 
     [Test]
@@ -88,7 +87,6 @@ public sealed class GenerateCrosswordViewModelTests
     {
         using var host = new Host();
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.OpenText,
             7,
@@ -98,7 +96,7 @@ public sealed class GenerateCrosswordViewModelTests
         host.ViewModel.CloseRequested = () => closed++;
         host.ViewModel.Prompt = "Информатика";
         host.ViewModel.WordCount = 4;
-        host.ViewModel.MaterialsFolderPath = "/materials";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/materials")]);
         CrosswordWordsGenerationRequest? captured = null;
         host.ViewModel.GenerateWordsOverride = (request, _, _) =>
         {
@@ -118,7 +116,7 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(4));
         Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("Информатика"));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));
         Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
@@ -154,12 +152,11 @@ public sealed class GenerateCrosswordViewModelTests
             wordsNeedingClue: ["ПРОЦЕССОР"],
             filledEntries: [new CrosswordEntry("КОТ", "животное")]);
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             CrosswordWordCount: 14,
             CrosswordWordsPrompt: "информатика");
         host.ViewModel.CloseRequested = () => { };
         host.ViewModel.Prompt = "5 класс";
-        host.ViewModel.MaterialsFolderPath = "/materials";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/materials")]);
         CrosswordCluesGenerationRequest? captured = null;
         host.ViewModel.GenerateCluesOverride = (request, _, _) =>
         {
@@ -178,7 +175,7 @@ public sealed class GenerateCrosswordViewModelTests
         Assert.That(host.ViewModel.Result!.Title, Is.Empty);
         Assert.That(host.ViewModel.Result.Entries[0].Clue, Is.EqualTo("микросхема"));
         Assert.That(host.Preferences.Stored.CrosswordCluesPrompt, Is.EqualTo("5 класс"));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));
         Assert.That(host.Preferences.Stored.CrosswordWordsPrompt, Is.EqualTo("информатика"));
     }
@@ -318,36 +315,36 @@ public sealed class GenerateCrosswordViewModelTests
     }
 
     [Test]
-    public async Task BrowseMaterialsFolder_DoesNotSave()
+    public async Task AddMaterialFolder_DoesNotSave()
     {
         using var host = new Host();
-        host.ViewModel.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
+        host.ViewModel.Materials.SetSelections([]);
+        host.ViewModel.Materials.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
 
-        await host.ViewModel.BrowseMaterialsFolderCommand.ExecuteAsync(null);
+        await host.ViewModel.Materials.AddFolderCommand.ExecuteAsync(null);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons") }));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
     [Test]
-    public void ClearMaterialsFolder_DoesNotSave()
+    public void RemoveMaterialChip_DoesNotSave()
     {
         using var host = new Host();
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.OpenText,
             7,
             AssignPoints: false,
             CrosswordWordCount: 14);
-        host.ViewModel.MaterialsFolderPath = "/old";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/old")]);
         host.ViewModel.WordCount = 14;
 
-        host.ViewModel.ClearMaterialsFolderCommand.Execute(null);
+        host.ViewModel.Materials.RemoveChipCommand.Execute(host.ViewModel.Materials.SelectedChips[0]);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.Empty);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/old"));
+        Assert.That(host.Preferences.Stored.CrosswordMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));
         Assert.That(host.Preferences.Stored.CrosswordWordCount, Is.EqualTo(14));

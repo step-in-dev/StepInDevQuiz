@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Controls.PromptMaterialsComposer"
+             x:DataType="controls:PromptMaterialsComposer"
+             DragDrop.AllowDrop="True"
+             DragDrop.DragEnter="OnComposerDragEnter"
+             DragDrop.DragOver="OnComposerDragOver"
+             DragDrop.DragLeave="OnComposerDragLeave"
+             DragDrop.Drop="OnComposerDrop">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
+    </UserControl.Styles>
+    <Border x:Name="Frame"
+            Classes="composer-frame">
+        <Grid RowDefinitions="*,Auto">
+            <TextBox x:Name="PromptTextBox"
+                     Classes="composer-prompt"
+                     Text="{Binding Prompt, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
+                     PlaceholderText="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalAlignment="Stretch"
+                     VerticalContentAlignment="Top"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     IsReadOnly="{Binding IsBusy, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
+            <Border Grid.Row="1"
+                    Classes="composer-footer">
+                <controls:MaterialChipsBar DataContext="{Binding Materials, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

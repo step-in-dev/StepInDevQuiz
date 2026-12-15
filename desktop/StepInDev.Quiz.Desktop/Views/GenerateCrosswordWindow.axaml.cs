@@ -10,6 +10,9 @@ public partial class GenerateCrosswordWindow : Window
         InitializeComponent();
     }
 
+    /// <summary>Inner prompt box of the composer (focus target on open).</summary>
+    internal TextBox PromptBox => Composer.PromptBox;
+
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);

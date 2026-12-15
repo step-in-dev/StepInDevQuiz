@@ -22,6 +22,12 @@ internal sealed class MaterialFolderFileScanner
         ".yml"
     };
 
+    /// <summary>Supported material file extensions, dot included (desktop file-picker filter).</summary>
+    public static IReadOnlyList<string> AllowedTextExtensions { get; } = [.. AllowedExtensions];
+
+    public static bool HasAllowedExtension(string path) =>
+        AllowedExtensions.Contains(Path.GetExtension(path));
+
     private static readonly HashSet<string> SkippedDirectoryNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git",

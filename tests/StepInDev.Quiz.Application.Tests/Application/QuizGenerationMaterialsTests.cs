@@ -1,3 +1,4 @@
+using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Support;
@@ -34,7 +35,7 @@ public sealed class QuizGenerationMaterialsTests
         {
             var reported = new List<LlmToolActivity>();
             var generated = await new QuizGenerationService(client).Generate(
-                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder)]),
                 Settings,
                 toolProgress: new CollectingProgress(reported));
 
@@ -69,7 +70,7 @@ public sealed class QuizGenerationMaterialsTests
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizGenerationService(client).Generate(
-                Request("Fractions", 1, materialsFolderPath: missing),
+                Request("Fractions", 1, materials: [MaterialSelection.Folder(missing)]),
                 Settings));
 
         Assert.That(ex!.Message, Does.Contain("Папка с материалами"));
@@ -93,7 +94,7 @@ public sealed class QuizGenerationMaterialsTests
         try
         {
             await new QuizGenerationService(client).Generate(
-                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder)]),
                 Settings);
 
             var prompt = client.SystemPrompts[0];
@@ -132,7 +133,7 @@ public sealed class QuizGenerationMaterialsTests
         try
         {
             await new QuizGenerationService(client).Generate(
-                Request("Layers", 1, QuizGenerationQuestionTypes.Order, materialsFolderPath: folder),
+                Request("Layers", 1, QuizGenerationQuestionTypes.Order, materials: [MaterialSelection.Folder(folder)]),
                 Settings);
 
             Assert.That(client.CallCount, Is.EqualTo(2));
@@ -158,7 +159,7 @@ public sealed class QuizGenerationMaterialsTests
         try
         {
             await new QuizGenerationService(client).Generate(
-                Request("Year 7 fractions", 3, materialsFolderPath: folder),
+                Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder)]),
                 Settings);
 
             Assert.That(client.SystemPrompts[0], Does.Not.Contain("----- AGENTS.md -----"));
@@ -183,7 +184,7 @@ public sealed class QuizGenerationMaterialsTests
         {
             var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
                 new QuizGenerationService(client).Generate(
-                    Request("Fractions", 1, materialsFolderPath: folder),
+                    Request("Fractions", 1, materials: [MaterialSelection.Folder(folder)]),
                     Settings));
 
             Assert.That(ex!.Message, Does.Contain("AGENTS.md"));
@@ -209,10 +210,10 @@ public sealed class QuizGenerationMaterialsTests
         var client2 = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
 
         await new QuizGenerationService(client1).Generate(
-            Request("Year 7 fractions", 3, materialsFolderPath: folder1.Path),
+            Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder1.Path)]),
             Settings);
         await new QuizGenerationService(client2).Generate(
-            Request("Year 7 fractions", 3, materialsFolderPath: folder2.Path),
+            Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder2.Path)]),
             Settings);
 
         Assert.That(client1.SystemPrompts[0], Is.EqualTo(client2.SystemPrompts[0]));
@@ -237,7 +238,7 @@ public sealed class QuizGenerationMaterialsTests
         var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
 
         await new QuizGenerationService(client).Generate(
-            Request("Year 7 fractions", 3, materialsFolderPath: folder.Path),
+            Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
         Assert.That(client.SystemPrompts[0], Does.Contain("skip if the file list is already in the user message"));
@@ -287,7 +288,7 @@ public sealed class QuizGenerationMaterialsTests
         var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
 
         await new QuizGenerationService(client).Generate(
-            Request("Year 7 fractions", 3, materialsFolderPath: folder.Path),
+            Request("Year 7 fractions", 3, materials: [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain("Materials folder: available via list_files, grep, and read_file."));
@@ -321,7 +322,7 @@ public sealed class QuizGenerationMaterialsTests
         var client = new FakeLlmChatClient(variantJson, OkAuditJson(1));
 
         var result = await new QuizVariantService(client).CreateVariant(
-            new QuizVariantRequest(source, MaterialsFolderPath: folder.Path),
+            new QuizVariantRequest(source, Materials: [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Чему равно 3+3?"));
@@ -331,4 +332,42 @@ public sealed class QuizGenerationMaterialsTests
         Assert.That(client.UserPrompts[0], Does.Contain("Keep terms and notation from those files."));
         Assert.That(client.SystemPrompts[0], Does.Contain("stop searching and work from the source questions alone"));
     }
+    [Test]
+    public async Task Generate_WithoutMaterials_IncludesDomainPedagogyRules()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+
+        await new QuizGenerationService(client).Generate(Request("Year 7 fractions", 3), Settings);
+
+        Assert.That(client.SystemPrompts[0], Does.Contain("fill(0, 80, 255)"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Была выполнена программа"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("StepInDev"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("is_free_left"));
+        // The audit prompt (second call) carries the same pedagogy rules.
+        Assert.That(client.SystemPrompts[1], Does.Contain("fill(0, 80, 255)"));
+        Assert.That(client.SystemPrompts[1], Does.Contain("Была выполнена программа"));
+        // Crossword prompts must not gain the quiz-only rules.
+        var words = CrosswordLlmService.BuildWordsSystemPrompt(hasMaterials: false, teacherInstructions: null);
+        var clues = CrosswordLlmService.BuildCluesSystemPrompt(hasMaterials: true, teacherInstructions: null);
+        Assert.That(words, Does.Not.Contain("Была выполнена программа"));
+        Assert.That(clues, Does.Not.Contain("fill(0, 80, 255)"));
+        Assert.That(QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null),
+            Does.Contain("Была выполнена программа"));
+    }
+
+    [Test]
+    public async Task Generate_WithBuiltInPack_AttachesToolsAndInlinesVirtualPaths()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3)) { ExecuteListFiles = true };
+
+        await new QuizGenerationService(client).Generate(
+            Request("Year 7 fractions", 3, materials: [MaterialSelection.BuiltIn("stepindev")]),
+            Settings);
+
+        Assert.That(client.ToolsPerCall[0], Is.Not.Null);
+        Assert.That(client.UserPrompts[0], Does.Contain("StepInDev/Основы Python.txt"));
+        Assert.That(client.LastToolResult, Does.Contain("StepInDev/Основы Python.txt"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Была выполнена программа"));
+    }
+
 }

@@ -347,7 +347,7 @@ public sealed class GeneratedQuizAuditRepairTests
 
         Assert.That(prompt, Does.Contain("\"validationError\""));
         Assert.That(prompt, Does.Contain("MUST return \"ok\": false"));
-        Assert.That(prompt.Length, Is.LessThan(5_500));
+        Assert.That(prompt.Length, Is.LessThan(6_000));
     }
 
     private static string ValidPlusDuplicateQuizJson() =>

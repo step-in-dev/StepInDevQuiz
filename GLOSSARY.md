@@ -24,7 +24,7 @@ Shared vocabulary for StepInDev Quiz: maps English code concepts to their canoni
 | Save integrity vs. Readiness | «Готов к прохождению» (`QuizReadiness`) | Save integrity (`Quiz.EnsureIntegrity`) allows saving incomplete drafts; readiness gates whether students can take a quiz | Mixing readiness rules into save validation |
 | Package vs. Word export | Пакет (`.sidquiz`, `.sidcross`) vs. Экспорт в Word (`.docx`) | Packages are lossless zip/JSON import-export archives (with images for quizzes); `.docx` is a printable sheet (`QuizDocxWriter`) | — |
 | `Crossword` / `CrosswordEntry` | кроссворд / слова и описания | Grid generated from `WORD - clue` lines; students solve it in the browser without attempt collection | `Quiz` |
-| Materials folder | Папка с материалами | Optional folder of text files searched by LLM tools (`MaterialFolderTools`) during quiz/variant/crossword generation (PDFs skipped) | — |
+| Materials (`MaterialSelection` / `MaterialPickerViewModel`) | Материалы | Optional sources searched by LLM tools (`MaterialFolderTools`) during quiz/variant/crossword generation (PDFs skipped): built-in packs «StepInDev» and «Программы по инф-ке РБ 2026/2027» shipped in the app, plus custom folders/files attached as chips in the «+ Материалы» picker. Quiz and crossword selections persist separately (`QuizMaterials` / `CrosswordMaterials`); a root `AGENTS.md` in a custom folder feeds the system prompt | «Папка с материалами» (legacy single-folder field, migrated on load) |
 
 ## Hosts & player surfaces
 

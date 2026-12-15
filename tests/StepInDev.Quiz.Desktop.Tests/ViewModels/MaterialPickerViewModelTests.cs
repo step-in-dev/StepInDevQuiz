@@ -1,0 +1,153 @@
+using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Desktop.ViewModels;
+
+namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
+
+[TestFixture]
+public sealed class MaterialPickerViewModelTests
+{
+    [Test]
+    public void DefaultSelections_SelectStepInDevChipAndOption()
+    {
+        var picker = new MaterialPickerViewModel();
+
+        Assert.That(picker.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.BuiltIn("stepindev") }));
+        Assert.That(picker.HasSelectedMaterials, Is.True);
+        Assert.That(picker.AddButtonText, Is.EqualTo("+"));
+        Assert.That(picker.SelectedChips, Has.Count.EqualTo(1));
+        Assert.That(picker.SelectedChips[0].Label, Is.EqualTo("StepInDev"));
+        Assert.That(picker.SelectedChips[0].IsBuiltIn, Is.True);
+        Assert.That(picker.SelectedChips[0].IsMissing, Is.False);
+        Assert.That(picker.SelectedChips[0].ToolTip, Does.Contain("6 файлов"));
+        Assert.That(picker.BuiltInOptions.Single(option => option.PackId == "stepindev").IsSelected, Is.True);
+        Assert.That(picker.BuiltInOptions.Single(option => option.PackId == "programs-rb").IsSelected, Is.False);
+    }
+
+    [Test]
+    public void TogglingBuiltInOption_AddsAndRemovesChipImmediately()
+    {
+        var picker = new MaterialPickerViewModel([]);
+        var programs = picker.BuiltInOptions.Single(option => option.PackId == "programs-rb");
+
+        programs.IsSelected = true;
+
+        Assert.That(picker.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.BuiltIn("programs-rb") }));
+        Assert.That(picker.SelectedChips[0].Label, Is.EqualTo("Программы по инф-ке РБ 2026/2027"));
+
+        programs.IsSelected = false;
+
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+        Assert.That(picker.HasSelectedMaterials, Is.False);
+        Assert.That(picker.AddButtonText, Is.EqualTo("+ Материалы"));
+    }
+
+    [Test]
+    public async Task AddFolderAndFilesCommands_AppendChipsAndDeduplicate()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var filePath = Path.Combine(folder.FullName, "notes.txt");
+        await File.WriteAllTextAsync(filePath, "notes");
+        try
+        {
+            var picker = new MaterialPickerViewModel([]);
+            picker.PickFolderAsync = () => Task.FromResult<string?>(folder.FullName);
+            picker.PickFilesAsync = () => Task.FromResult<IReadOnlyList<string>>([filePath]);
+
+            await picker.AddFolderCommand.ExecuteAsync(null);
+            await picker.AddFolderCommand.ExecuteAsync(null);
+            await picker.AddFilesCommand.ExecuteAsync(null);
+
+            Assert.That(picker.SelectedMaterials, Is.EqualTo(new[]
+            {
+                MaterialSelection.Folder(folder.FullName),
+                MaterialSelection.File(filePath)
+            }));
+            Assert.That(picker.SelectedChips[0].IsFolder, Is.True);
+            Assert.That(picker.SelectedChips[1].IsFile, Is.True);
+            Assert.That(picker.SelectedChips[1].Label, Is.EqualTo("notes.txt"));
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [Test]
+    public void RemoveChip_RemovesSelectionAndUnchecksBuiltInOption()
+    {
+        var picker = new MaterialPickerViewModel();
+
+        picker.RemoveChipCommand.Execute(picker.SelectedChips[0]);
+
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+        Assert.That(picker.BuiltInOptions.Single(option => option.PackId == "stepindev").IsSelected, Is.False);
+    }
+
+    [Test]
+    public void MissingCustomPath_ChipShowsWarningState()
+    {
+        var picker = new MaterialPickerViewModel([]);
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "gone.txt");
+
+        picker.SetSelections([MaterialSelection.File(missing), MaterialSelection.Folder(missing + "-dir")]);
+
+        Assert.That(picker.SelectedChips, Has.Count.EqualTo(2));
+        Assert.That(picker.SelectedChips[0].IsMissing, Is.True);
+        Assert.That(picker.SelectedChips[0].ToolTip, Does.Contain("Не найдено"));
+        Assert.That(picker.SelectedChips[1].IsMissing, Is.True);
+    }
+
+    [Test]
+    public async Task AddDroppedPaths_AddsFolderAndTxt_ReportsPdf()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var txtPath = Path.Combine(folder.FullName, "lesson.md");
+        var pdfPath = Path.Combine(folder.FullName, "book.pdf");
+        await File.WriteAllTextAsync(txtPath, "text");
+        await File.WriteAllTextAsync(pdfPath, "%PDF");
+        try
+        {
+            var picker = new MaterialPickerViewModel([]);
+            string? reported = null;
+            picker.ReportStatus = message => reported = message;
+
+            picker.AddDroppedPaths([folder.FullName, txtPath, pdfPath]);
+
+            Assert.That(picker.SelectedMaterials, Is.EqualTo(new[]
+            {
+                MaterialSelection.Folder(folder.FullName),
+                MaterialSelection.File(txtPath)
+            }));
+            Assert.That(reported, Does.Contain("book.pdf"));
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [Test]
+    public void SetSelections_ExplicitEmpty_StaysEmpty()
+    {
+        var picker = new MaterialPickerViewModel();
+        picker.SetSelections([]);
+
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+        Assert.That(picker.BuiltInOptions.All(option => !option.IsSelected), Is.True);
+    }
+
+    [Test]
+    public void SetSelections_NormalizesDuplicatesAndBlanks()
+    {
+        var picker = new MaterialPickerViewModel([]);
+
+        picker.SetSelections(
+        [
+            MaterialSelection.Folder("  /lessons  "),
+            MaterialSelection.Folder("/lessons"),
+            MaterialSelection.File(" ")
+        ]);
+
+        Assert.That(picker.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons") }));
+    }
+}

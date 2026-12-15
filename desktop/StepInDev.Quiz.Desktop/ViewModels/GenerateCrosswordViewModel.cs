@@ -61,7 +61,7 @@ public partial class GenerateCrosswordViewModel : LlmGenerationDialogViewModel
     public async Task LoadAsync() =>
         await LoadPreferencesAsync(preferences =>
         {
-            MaterialsFolderPath = preferences.MaterialsFolderPath;
+            Materials.SetSelections(preferences.CrosswordMaterials);
             WordCount = preferences.CrosswordWordCount;
             Prompt = IsWordsAndCluesMode
                 ? preferences.CrosswordWordsPrompt
@@ -84,13 +84,13 @@ public partial class GenerateCrosswordViewModel : LlmGenerationDialogViewModel
                 if (!await RememberPreferencesAsync(current => IsWordsAndCluesMode
                     ? current with
                     {
-                        MaterialsFolderPath = MaterialsFolderPath,
+                        CrosswordMaterials = SelectedMaterials,
                         CrosswordWordCount = ResolvedWordCount(),
                         CrosswordWordsPrompt = Prompt
                     }
                     : current with
                     {
-                        MaterialsFolderPath = MaterialsFolderPath,
+                        CrosswordMaterials = SelectedMaterials,
                         CrosswordCluesPrompt = Prompt
                     }))
                 {
@@ -102,7 +102,7 @@ public partial class GenerateCrosswordViewModel : LlmGenerationDialogViewModel
                     var request = new CrosswordWordsGenerationRequest(
                         Prompt,
                         ResolvedWordCount(),
-                        MaterialsFolderOrNull);
+                        SelectedMaterials);
                     Result = GenerateWordsOverride is not null
                         ? await GenerateWordsOverride(request, toolProgress, cancellationToken)
                         : await Shell.GenerateCrosswordWordsAsync(request, toolProgress, cancellationToken);
@@ -113,7 +113,7 @@ public partial class GenerateCrosswordViewModel : LlmGenerationDialogViewModel
                         WordsNeedingClue,
                         FilledEntries,
                         Prompt,
-                        MaterialsFolderOrNull);
+                        SelectedMaterials);
                     var clues = GenerateCluesOverride is not null
                         ? await GenerateCluesOverride(request, toolProgress, cancellationToken)
                         : await Shell.GenerateCrosswordCluesAsync(request, toolProgress, cancellationToken);

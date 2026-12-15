@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             x:Class="StepInDev.Quiz.Desktop.Controls.MaterialChipsBar"
+             x:DataType="vm:MaterialPickerViewModel"
+             DragDrop.AllowDrop="True"
+             DragDrop.DragEnter="OnMaterialDragEnter"
+             DragDrop.DragOver="OnMaterialDragOver"
+             DragDrop.DragLeave="OnMaterialDragLeave"
+             DragDrop.Drop="OnMaterialDrop">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
+    </UserControl.Styles>
+    <DockPanel>
+        <DropDownButton x:Name="AddButton"
+                        DockPanel.Dock="Left"
+                        VerticalAlignment="Top"
+                        Classes="material-add-btn"
+                        Content="{Binding AddButtonText}"
+                        IsEnabled="{Binding !IsBusy}"
+                        ToolTip.Tip="Добавить материалы">
+            <DropDownButton.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                    <StackPanel Spacing="8"
+                                MinWidth="300"
+                                x:DataType="vm:MaterialPickerViewModel"
+                                DataContext="{Binding $parent[DropDownButton].DataContext}">
+                        <TextBlock Text="Встроенные материалы"
+                                   FontSize="12"
+                                   Opacity="0.7" />
+                        <ItemsControl ItemsSource="{Binding BuiltInOptions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BuiltInMaterialOptionViewModel">
+                                    <CheckBox IsChecked="{Binding IsSelected}"
+                                              Margin="4,2">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DisplayName}" />
+                                            <TextBlock Text="{Binding Description}"
+                                                       FontSize="12"
+                                                       Opacity="0.65" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Height="1"
+                                Background="{StaticResource AppBorderSubtleBrush}"
+                                Margin="0,4" />
+                        <StackPanel Spacing="4">
+                            <Button Classes="material-menu-action"
+                                    Command="{Binding AddFilesCommand}"
+                                    Click="OnAddFilesClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
+                                    <TextBlock Text="Добавить файл…" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="material-menu-action"
+                                    Command="{Binding AddFolderCommand}"
+                                    Click="OnAddFolderClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
+                                    <TextBlock Text="Добавить папку…" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Flyout>
+            </DropDownButton.Flyout>
+        </DropDownButton>
+        <ItemsControl ItemsSource="{Binding SelectedChips}"
+                      Margin="4,0,0,0">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MaterialChipViewModel">
+                    <Border Classes="material-chip"
+                            Classes.missing="{Binding IsMissing}"
+                            ToolTip.Tip="{Binding ToolTip}"
+                            Margin="0,2,4,2">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource BookOpenIcon}"
+                                      Width="13" Height="13"
+                                      IsVisible="{Binding IsBuiltIn}" />
+                            <PathIcon Data="{StaticResource FolderIcon}"
+                                      Width="13" Height="13"
+                                      IsVisible="{Binding IsFolder}" />
+                            <PathIcon Data="{StaticResource DocumentIcon}"
+                                      Width="13" Height="13"
+                                      IsVisible="{Binding IsFile}" />
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            <Button Classes="material-chip-remove"
+                                    Command="{Binding RemoveCommand}"
+                                    ToolTip.Tip="Убрать материал">
+                                <PathIcon Data="{StaticResource DismissIcon}" Width="10" Height="10" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DockPanel>
+</UserControl>

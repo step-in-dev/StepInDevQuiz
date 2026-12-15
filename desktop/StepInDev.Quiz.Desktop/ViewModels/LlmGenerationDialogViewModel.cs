@@ -13,24 +13,22 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
     protected LlmGenerationDialogViewModel(MainViewModel shell)
     {
         Shell = shell;
+        Materials = new MaterialPickerViewModel();
+        Materials.ReportStatus = message => SetStatus(message);
     }
 
     protected MainViewModel Shell { get; }
 
     public Action? CloseRequested { get; set; }
 
-    public Func<Task<string?>>? PickFolderAsync { get; set; }
-
     public Func<Task>? ShowSettingsAsync { get; set; }
 
     internal bool AllowClose { get; private set; }
 
-    [ObservableProperty]
-    public partial string MaterialsFolderPath { get; set; } = string.Empty;
+    /// <summary>Material chips edited in the composer; persisted only when generation starts.</summary>
+    public MaterialPickerViewModel Materials { get; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BrowseMaterialsFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ClearMaterialsFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenSettingsCommand))]
     public partial bool IsBusy { get; set; }
 
@@ -48,8 +46,7 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
 
     public ElapsedClock Elapsed { get; private set; } = new();
 
-    protected string? MaterialsFolderOrNull =>
-        string.IsNullOrWhiteSpace(MaterialsFolderPath) ? null : MaterialsFolderPath.Trim();
+    protected IReadOnlyList<MaterialSelection> SelectedMaterials => Materials.SelectedMaterials;
 
     internal void SetTimeProvider(TimeProvider timeProvider)
     {
@@ -131,27 +128,6 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private async Task BrowseMaterialsFolderAsync()
-    {
-        if (PickFolderAsync is null)
-        {
-            return;
-        }
-
-        var path = await PickFolderAsync();
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            MaterialsFolderPath = path;
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanBrowseMaterialsFolder))]
-    private void ClearMaterialsFolder()
-    {
-        MaterialsFolderPath = string.Empty;
-    }
-
     [RelayCommand]
     private void Cancel() => RequestClose();
 
@@ -227,7 +203,11 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
         IsStatusError = isError;
     }
 
-    partial void OnIsBusyChanged(bool value) => NotifyBusyDependentCommands();
+    partial void OnIsBusyChanged(bool value)
+    {
+        Materials.IsBusy = value;
+        NotifyBusyDependentCommands();
+    }
 
     protected abstract void NotifyBusyDependentCommands();
 
@@ -238,8 +218,6 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
         CurrentToolCall = string.Empty;
         _operationCts?.Cancel();
     }
-
-    private bool CanBrowseMaterialsFolder() => !IsBusy;
 
     private bool CanOpenSettings() => !IsBusy;
 }

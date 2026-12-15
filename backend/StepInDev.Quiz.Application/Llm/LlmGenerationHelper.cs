@@ -29,27 +29,22 @@ public static class LlmGenerationHelper
         return configured;
     }
 
-    internal static ILlmToolSession? CreateMaterialTools(string? materialsFolderPath)
+    internal static ILlmToolSession? CreateMaterialTools(IReadOnlyList<MaterialSelection>? materials)
     {
-        var path = materialsFolderPath?.Trim() ?? string.Empty;
-        if (path.Length == 0)
+        var normalized = MaterialSelection.NormalizeList(materials);
+        if (normalized.Count == 0)
         {
             return null;
         }
 
-        if (!Directory.Exists(path))
-        {
-            throw new QuizGenerationException("Папка с материалами не найдена.");
-        }
-
-        return new MaterialFolderTools(path);
+        return new MaterialFolderTools(normalized);
     }
 
     internal static MaterialSession CreateMaterialSession(
-        string? materialsFolderPath,
+        IReadOnlyList<MaterialSelection>? materials,
         IProgress<LlmToolActivity>? toolProgress)
     {
-        var tools = CreateMaterialTools(materialsFolderPath);
+        var tools = CreateMaterialTools(materials);
         string? teacherInstructions = null;
         string? inlineFileList = null;
         if (tools is MaterialFolderTools materialTools)

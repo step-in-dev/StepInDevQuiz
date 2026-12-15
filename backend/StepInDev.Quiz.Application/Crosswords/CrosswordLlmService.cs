@@ -36,7 +36,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var wordCount = ClampWordCount(request.WordCount);
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
-            request.MaterialsFolderPath,
+            request.Materials,
             toolProgress);
         var systemPrompt = BuildWordsSystemPrompt(
             materialSession.HasMaterials,
@@ -77,7 +77,7 @@ public sealed class CrosswordLlmService : ICrosswordLlmService
         var configured = LlmGenerationHelper.RequireConfigured(settings);
         var prompt = request.Prompt?.Trim() ?? string.Empty;
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
-            request.MaterialsFolderPath,
+            request.Materials,
             toolProgress);
         var systemPrompt = BuildCluesSystemPrompt(
             materialSession.HasMaterials,

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
@@ -16,11 +17,11 @@ public sealed class CreateVariantViewModelTests
     public async Task LoadAsync_AppliesStoredMaterialsFolder()
     {
         using var host = new CreateVariantTestHost();
-        host.Preferences.Stored = new GenerationPreferences("/materials");
+        host.Preferences.Stored = new GenerationPreferences { QuizMaterials = [MaterialSelection.Folder("/materials")] };
 
         await host.ViewModel.LoadAsync();
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.ViewModel.SourceTitle, Is.EqualTo("Дроби"));
     }
 
@@ -29,7 +30,6 @@ public sealed class CreateVariantViewModelTests
     {
         using var host = new CreateVariantTestHost();
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.OpenText,
             7,
@@ -37,7 +37,7 @@ public sealed class CreateVariantViewModelTests
             QuizPrompt: "дроби");
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
-        host.ViewModel.MaterialsFolderPath = "/materials";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/materials")]);
         var called = 0;
         host.ViewModel.CreateOverride = (_, _, _, _) =>
         {
@@ -51,7 +51,7 @@ public sealed class CreateVariantViewModelTests
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.ViewModel.AllowClose, Is.True);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuizPrompt, Is.EqualTo("дроби"));
     }
@@ -62,7 +62,7 @@ public sealed class CreateVariantViewModelTests
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
-        host.ViewModel.MaterialsFolderPath = "/materials";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/materials")]);
         host.ViewModel.CreateOverride = (_, _, _, _) =>
             throw new QuizGenerationException("Нужна готовность");
 
@@ -74,7 +74,7 @@ public sealed class CreateVariantViewModelTests
         Assert.That(host.ViewModel.Status, Is.EqualTo("Нужна готовность"));
         Assert.That(host.ViewModel.IsBusy, Is.False);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(1));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/materials"));
+        Assert.That(host.Preferences.Stored.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/materials") }));
     }
 
     [Test]
@@ -144,13 +144,13 @@ public sealed class CreateVariantViewModelTests
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
-        host.ViewModel.MaterialsFolderPath = "/changed";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/changed")]);
 
         host.ViewModel.RequestClose();
 
         Assert.That(closed, Is.EqualTo(1));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.Preferences.Stored.QuizMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
     }
 
     [Test]
@@ -159,7 +159,7 @@ public sealed class CreateVariantViewModelTests
         using var host = new CreateVariantTestHost();
         var closed = 0;
         host.ViewModel.CloseRequested = () => closed++;
-        host.ViewModel.MaterialsFolderPath = "/changed";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/changed")]);
 
         host.ViewModel.CancelCommand.Execute(null);
 
@@ -181,14 +181,15 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public async Task BrowseMaterialsFolder_DoesNotSave()
+    public async Task AddMaterialFolder_DoesNotSave()
     {
         using var host = new CreateVariantTestHost();
-        host.ViewModel.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
+        host.ViewModel.Materials.SetSelections([]);
+        host.ViewModel.Materials.PickFolderAsync = () => Task.FromResult<string?>("/lessons");
 
-        await host.ViewModel.BrowseMaterialsFolderCommand.ExecuteAsync(null);
+        await host.ViewModel.Materials.AddFolderCommand.ExecuteAsync(null);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.EqualTo("/lessons"));
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons") }));
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
     }
 
@@ -225,22 +226,21 @@ public sealed class CreateVariantViewModelTests
     }
 
     [Test]
-    public void ClearMaterialsFolder_DoesNotSave()
+    public void RemoveMaterialChip_DoesNotSave()
     {
         using var host = new CreateVariantTestHost();
         host.Preferences.Stored = new GenerationPreferences(
-            "/old",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.OpenText,
             7,
             AssignPoints: false);
-        host.ViewModel.MaterialsFolderPath = "/old";
+        host.ViewModel.Materials.SetSelections([MaterialSelection.Folder("/old")]);
 
-        host.ViewModel.ClearMaterialsFolderCommand.Execute(null);
+        host.ViewModel.Materials.RemoveChipCommand.Execute(host.ViewModel.Materials.SelectedChips[0]);
 
-        Assert.That(host.ViewModel.MaterialsFolderPath, Is.Empty);
+        Assert.That(host.ViewModel.Materials.SelectedMaterials, Is.Empty);
         Assert.That(host.Preferences.SaveCallCount, Is.EqualTo(0));
-        Assert.That(host.Preferences.Stored.MaterialsFolderPath, Is.EqualTo("/old"));
+        Assert.That(host.Preferences.Stored.QuizMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
         Assert.That(host.Preferences.Stored.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(host.Preferences.Stored.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
         Assert.That(host.Preferences.Stored.QuestionCount, Is.EqualTo(7));

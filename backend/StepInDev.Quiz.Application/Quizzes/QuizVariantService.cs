@@ -79,7 +79,7 @@ public sealed class QuizVariantService : IQuizVariantService
         }
 
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
-            request.MaterialsFolderPath,
+            request.Materials,
             toolProgress);
         var systemPrompt = BuildSystemPrompt(
             materialSession.HasMaterials,
@@ -198,6 +198,7 @@ public sealed class QuizVariantService : IQuizVariantService
             {{jsonShape}}
 
             {{GeneratedQuizWritingRules.SharedStyle}}
+            {{GeneratedQuizWritingRules.DomainPedagogyRules}}
             {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
 
             Rules:

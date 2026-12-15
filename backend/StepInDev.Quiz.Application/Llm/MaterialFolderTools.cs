@@ -86,7 +86,7 @@ public sealed class MaterialFolderTools : ILlmToolSession
             """)
     ];
 
-    private readonly MaterialFolderFileScanner _scanner;
+    private readonly IMaterialFileSystem _fileSystem;
 
     public MaterialFolderTools(string rootPath)
     {
@@ -96,15 +96,27 @@ public sealed class MaterialFolderTools : ILlmToolSession
             throw new DirectoryNotFoundException(rootPath);
         }
 
-        _scanner = new MaterialFolderFileScanner(rootPath);
+        _fileSystem = new FolderMaterialFileSystem(rootPath);
+    }
+
+    public MaterialFolderTools(IReadOnlyList<MaterialSelection> selections)
+    {
+        ArgumentNullException.ThrowIfNull(selections);
+        var normalized = MaterialSelection.NormalizeList(selections);
+        if (normalized.Count == 0)
+        {
+            throw new ArgumentException("At least one material selection is required.", nameof(selections));
+        }
+
+        _fileSystem = new CompositeMaterialFileSystem(normalized);
     }
 
     public IReadOnlyList<LlmToolDefinition> Tools => ToolDefinitions;
 
-    public string? ReadRootAgentsFile() => _scanner.ReadRootAgentsFile();
+    public string? ReadRootAgentsFile() => _fileSystem.ReadRootAgentsFile();
 
     public string? TryBuildInlineFileList() =>
-        _scanner.TryBuildInlineFileList(MaxInlineFiles, MaxInlineFileListChars);
+        _fileSystem.TryBuildInlineFileList(MaxInlineFiles, MaxInlineFileListChars);
 
     public Task<string> ExecuteAsync(
         string name,
@@ -124,15 +136,15 @@ public sealed class MaterialFolderTools : ILlmToolSession
 
         return name switch
         {
-            "list_files" => _scanner.ListFiles(OptionalString(args, "path")),
+            "list_files" => _fileSystem.ListFiles(OptionalString(args, "path")),
             "grep" => MaterialFolderFileReader.Grep(
-                _scanner,
+                _fileSystem,
                 OptionalString(args, "pattern"),
                 OptionalString(args, "path"),
                 OptionalString(args, "glob"),
                 OptionalBoolean(args, "case_insensitive")),
             "read_file" => MaterialFolderFileReader.ReadFile(
-                _scanner,
+                _fileSystem,
                 OptionalString(args, "path"),
                 OptionalInt(args, "offset"),
                 OptionalInt(args, "limit"),

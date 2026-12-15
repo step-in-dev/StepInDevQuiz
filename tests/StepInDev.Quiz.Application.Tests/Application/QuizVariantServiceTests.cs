@@ -115,7 +115,7 @@ public sealed class QuizVariantServiceTests
         try
         {
             await new QuizVariantService(client).CreateVariant(
-                new QuizVariantRequest(source, folder),
+                new QuizVariantRequest(source, [MaterialSelection.Folder(folder)]),
                 Settings);
 
             var prompt = client.SystemPrompts[0];

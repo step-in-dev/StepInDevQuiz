@@ -3,6 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Crosswords;
@@ -199,6 +200,42 @@ public static class ShellDialogs
         });
 
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<IReadOnlyList<string>> PickMaterialFilesAsync(Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        var patterns = MaterialFolderFileScanner.AllowedTextExtensions
+            .Select(extension => $"*{extension}")
+            .ToList();
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Файлы материалов",
+            AllowMultiple = true,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Текстовые файлы")
+                {
+                    Patterns = patterns
+                }
+            ]
+        });
+
+        return files
+            .Select(file => file.TryGetLocalPath())
+            .Where(path => path is not null)
+            .Select(path => path!)
+            .ToList();
+    }
+
+    /// <summary>Wires native file/folder pickers into a generation dialog's material picker.</summary>
+    public static void BindMaterialPickers(LlmGenerationDialogViewModel viewModel, Window owner)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(owner);
+        viewModel.Materials.PickFilesAsync = () => PickMaterialFilesAsync(owner);
+        viewModel.Materials.PickFolderAsync = () => PickFolderAsync(owner);
     }
 
     public static Task<string?> PromptTextAsync(

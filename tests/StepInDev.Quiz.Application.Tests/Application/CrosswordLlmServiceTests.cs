@@ -187,7 +187,7 @@ public sealed class CrosswordLlmServiceTests
         {
             var reported = new List<LlmToolActivity>();
             await new CrosswordLlmService(client).GenerateWords(
-                WordsRequest("Информатика", 2, folder),
+                WordsRequest("Информатика", 2, [MaterialSelection.Folder(folder)]),
                 Settings,
                 toolProgress: new CollectingProgress(reported));
 
@@ -214,7 +214,7 @@ public sealed class CrosswordLlmServiceTests
         var missing = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
-            new CrosswordLlmService(client).GenerateWords(WordsRequest("Тема", 2, missing), Settings));
+            new CrosswordLlmService(client).GenerateWords(WordsRequest("Тема", 2, [MaterialSelection.Folder(missing)]), Settings));
 
         Assert.That(ex!.Message, Does.Contain("Папка с материалами"));
         Assert.That(client.CallCount, Is.EqualTo(0));
@@ -484,8 +484,8 @@ public sealed class CrosswordLlmServiceTests
     private static CrosswordWordsGenerationRequest WordsRequest(
         string prompt,
         int wordCount,
-        string? materialsFolderPath = null) =>
-        new(prompt, wordCount, materialsFolderPath);
+        IReadOnlyList<MaterialSelection>? materials = null) =>
+        new(prompt, wordCount, materials);
 
     [Test]
     public async Task GenerateWords_WithMaterialsFolder_InlinesFileListAndAddsSearchGuidance()
@@ -495,7 +495,7 @@ public sealed class CrosswordLlmServiceTests
         var client = new FakeLlmChatClient(TwoWordsJson());
 
         await new CrosswordLlmService(client).GenerateWords(
-            WordsRequest("Информатика", 2, folder.Path),
+            WordsRequest("Информатика", 2, [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
         Assert.That(client.LastUserPrompt, Does.Contain("Files in materials folder"));
@@ -520,7 +520,7 @@ public sealed class CrosswordLlmServiceTests
         var client = new FakeLlmChatClient(json);
 
         var clues = await new CrosswordLlmService(client).GenerateClues(
-            new CrosswordCluesGenerationRequest(["КОТ"], [], "Животные", folder.Path),
+            new CrosswordCluesGenerationRequest(["КОТ"], [], "Животные", [MaterialSelection.Folder(folder.Path)]),
             Settings);
 
         Assert.That(clues, Has.Count.EqualTo(1));

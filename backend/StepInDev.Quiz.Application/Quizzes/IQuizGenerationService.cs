@@ -26,7 +26,7 @@ public sealed record QuizGenerationRequest(
     int QuestionCount,
     QuizGenerationDifficulty Difficulty,
     QuizGenerationQuestionTypes QuestionTypes,
-    string? MaterialsFolderPath = null,
+    IReadOnlyList<MaterialSelection>? Materials = null,
     bool AssignPoints = true);
 
 public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionContent> Questions);

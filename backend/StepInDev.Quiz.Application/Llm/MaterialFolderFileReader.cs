@@ -8,7 +8,7 @@ internal static class MaterialFolderFileReader
     private const char TruncationMark = '…';
 
     public static string Grep(
-        MaterialFolderFileScanner scanner,
+        IMaterialFileSystem fileSystem,
         string? pattern,
         string? relativePath,
         string? glob,
@@ -24,7 +24,7 @@ internal static class MaterialFolderFileReader
             return regexError;
         }
 
-        if (!TryResolveGrepFiles(scanner, relativePath, out var files, out var pathError))
+        if (!TryResolveGrepFiles(fileSystem, relativePath, out var files, out var pathError))
         {
             return pathError;
         }
@@ -33,12 +33,12 @@ internal static class MaterialFolderFileReader
         var truncated = false;
         foreach (var file in files)
         {
-            if (!MaterialFolderFileScanner.MatchesGlob(scanner.ToRelativePath(file), Path.GetFileName(file), glob))
+            if (!MaterialFolderFileScanner.MatchesGlob(file.VirtualPath, file.Name, glob))
             {
                 continue;
             }
 
-            if (!TryScanFileForGrepHits(scanner, file, regex, hits, out truncated, out var timeoutError))
+            if (!TryScanFileForGrepHits(file, regex, hits, out truncated, out var timeoutError))
             {
                 return timeoutError;
             }
@@ -63,7 +63,7 @@ internal static class MaterialFolderFileReader
     }
 
     public static string ReadFile(
-        MaterialFolderFileScanner scanner,
+        IMaterialFileSystem fileSystem,
         string? relativePath,
         int? offset,
         int? limit,
@@ -74,22 +74,22 @@ internal static class MaterialFolderFileReader
             return "A path is required.";
         }
 
-        if (!scanner.TryResolveInsideRoot(relativePath, out var fullPath, out var error))
+        if (!fileSystem.TryResolveVirtual(relativePath, requireDirectory: false, out var entry, out var error))
         {
-            return error;
+            return IsPathEscapeError(error) ? error : "File not found.";
         }
 
-        if (Directory.Exists(fullPath))
+        if (entry!.IsDirectory)
         {
             return "Path is a directory. Use list_files or pass a file path.";
         }
 
-        if (!File.Exists(fullPath) || scanner.IsRootAgentsFile(fullPath))
+        if (entry.IsHiddenFromTools)
         {
             return "File not found.";
         }
 
-        if (!MaterialFolderFileScanner.IsAllowedTextFile(fullPath))
+        if (!fileSystem.IsAllowedTextFile(entry))
         {
             return "That file is not a readable text file.";
         }
@@ -99,11 +99,11 @@ internal static class MaterialFolderFileReader
             ? Math.Min(limit.Value, MaterialFolderTools.DefaultReadLineLimit)
             : MaterialFolderTools.DefaultReadLineLimit;
         var startColumn = column is > 1 ? column.Value : 1;
-        var options = new ReadSliceOptions(scanner.ToRelativePath(fullPath), startLine, maxLines, startColumn);
+        var options = new ReadSliceOptions(entry.VirtualPath, startLine, maxLines, startColumn);
 
         try
         {
-            using var reader = new StreamReader(fullPath, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            using var reader = new StreamReader(entry.OpenRead(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             if (!TrySkipToStartLine(reader, options.RelativePath, options.StartLine, out var skipError))
             {
                 return skipError;
@@ -148,45 +148,49 @@ internal static class MaterialFolderFileReader
         }
     }
 
+    private static bool IsPathEscapeError(string error) =>
+        error.Contains("outside", StringComparison.Ordinal)
+        || error.Contains("relative", StringComparison.Ordinal);
+
     private static bool TryResolveGrepFiles(
-        MaterialFolderFileScanner scanner,
+        IMaterialFileSystem fileSystem,
         string? relativePath,
-        out IEnumerable<string> files,
+        out IEnumerable<IMaterialEntry> files,
         out string error)
     {
-        if (!scanner.TryResolveStart(relativePath, requireDirectory: false, out var start, out error))
+        if (!fileSystem.TryResolveVirtual(relativePath, requireDirectory: false, out var entry, out error))
         {
             files = [];
             return false;
         }
 
-        if (!File.Exists(start))
+        if (entry!.IsDirectory)
         {
-            files = scanner.EnumerateMaterialFiles(start);
+            files = fileSystem.EnumerateFilesUnder(entry);
             return true;
         }
 
-        if (scanner.IsRootAgentsFile(start))
+        if (entry.IsHiddenFromTools)
         {
             files = [];
             error = "File not found.";
             return false;
         }
 
-        if (!MaterialFolderFileScanner.IsAllowedTextFile(start))
+        if (!fileSystem.IsAllowedTextFile(entry))
         {
             files = [];
             error = "That file is not a searchable text file.";
             return false;
         }
 
-        files = [start];
+        files = [entry];
+        error = string.Empty;
         return true;
     }
 
     private static bool TryScanFileForGrepHits(
-        MaterialFolderFileScanner scanner,
-        string file,
+        IMaterialEntry file,
         Regex regex,
         List<string> hits,
         out bool truncated,
@@ -196,7 +200,7 @@ internal static class MaterialFolderFileReader
         error = string.Empty;
         try
         {
-            using var reader = new StreamReader(file, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            using var reader = new StreamReader(file.OpenRead(), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             var lineNumber = 0;
             string? line;
             while ((line = reader.ReadLine()) is not null)
@@ -208,7 +212,7 @@ internal static class MaterialFolderFileReader
                     continue;
                 }
 
-                hits.Add($"{scanner.ToRelativePath(file)}:{lineNumber}:{match.Index + 1}:{FormatGrepSnippet(line, match)}");
+                hits.Add($"{file.VirtualPath}:{lineNumber}:{match.Index + 1}:{FormatGrepSnippet(line, match)}");
                 if (hits.Count >= MaterialFolderTools.MaxGrepHits)
                 {
                     truncated = true;
@@ -223,7 +227,7 @@ internal static class MaterialFolderFileReader
         }
         catch (IOException ex)
         {
-            hits.Add($"{scanner.ToRelativePath(file)}: {ex.Message}");
+            hits.Add($"{file.VirtualPath}: {ex.Message}");
         }
 
         return true;

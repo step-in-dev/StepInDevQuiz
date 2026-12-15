@@ -193,7 +193,6 @@ public sealed partial class FileAppSettingsStore :
         }
 
         return new GenerationPreferences(
-            stored.MaterialsFolderPath ?? string.Empty,
             stored.Difficulty ?? QuizGenerationService.DefaultDifficulty,
             stored.QuestionTypes ?? QuizGenerationService.DefaultQuestionTypes,
             stored.QuestionCount ?? QuizGenerationService.DefaultQuestionCount,
@@ -201,7 +200,11 @@ public sealed partial class FileAppSettingsStore :
             stored.CrosswordWordCount ?? CrosswordLlmService.DefaultWordCount,
             stored.QuizPrompt ?? string.Empty,
             stored.CrosswordWordsPrompt ?? string.Empty,
-            stored.CrosswordCluesPrompt ?? string.Empty).Normalized();
+            stored.CrosswordCluesPrompt ?? string.Empty)
+        {
+            QuizMaterials = StoredMaterialSelections.Resolve(stored.QuizMaterials, stored.MaterialsFolderPath),
+            CrosswordMaterials = StoredMaterialSelections.Resolve(stored.CrosswordMaterials, stored.MaterialsFolderPath)
+        }.Normalized();
     }
 
     private void WriteGenerationPreferences(GenerationPreferences preferences)
@@ -209,7 +212,9 @@ public sealed partial class FileAppSettingsStore :
         var document = ReadDocument();
         document.Generation = new StoredGenerationPreferences
         {
-            MaterialsFolderPath = preferences.MaterialsFolderPath,
+            MaterialsFolderPath = null,
+            QuizMaterials = StoredMaterialSelections.ToStored(preferences.QuizMaterials),
+            CrosswordMaterials = StoredMaterialSelections.ToStored(preferences.CrosswordMaterials),
             Difficulty = preferences.Difficulty,
             QuestionTypes = preferences.QuestionTypes,
             QuestionCount = preferences.QuestionCount,
@@ -359,6 +364,10 @@ public sealed partial class FileAppSettingsStore :
     internal sealed class StoredGenerationPreferences
     {
         public string? MaterialsFolderPath { get; set; }
+
+        public List<StoredMaterialSelection>? QuizMaterials { get; set; }
+
+        public List<StoredMaterialSelection>? CrosswordMaterials { get; set; }
 
         public QuizGenerationDifficulty? Difficulty { get; set; }
 

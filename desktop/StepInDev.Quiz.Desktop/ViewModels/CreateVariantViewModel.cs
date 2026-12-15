@@ -16,10 +16,10 @@ public partial class CreateVariantViewModel : LlmGenerationDialogViewModel
         SourceTitle = string.IsNullOrWhiteSpace(sourceTitle) ? "Без названия" : sourceTitle.Trim();
     }
 
-    internal Func<Guid, string?, IProgress<LlmToolActivity>?, CancellationToken, Task>? CreateOverride { get; set; }
+    internal Func<Guid, IReadOnlyList<MaterialSelection>?, IProgress<LlmToolActivity>?, CancellationToken, Task>? CreateOverride { get; set; }
 
     public async Task LoadAsync() =>
-        await LoadPreferencesAsync(preferences => MaterialsFolderPath = preferences.MaterialsFolderPath);
+        await LoadPreferencesAsync(preferences => Materials.SetSelections(preferences.QuizMaterials));
 
     [ObservableProperty]
     public partial string SourceTitle { get; set; }
@@ -28,18 +28,18 @@ public partial class CreateVariantViewModel : LlmGenerationDialogViewModel
     private Task CreateAsync() =>
         RunOperationAsync("Создание варианта…", async (toolProgress, cancellationToken) =>
         {
-            if (!await RememberPreferencesAsync(current => current with { MaterialsFolderPath = MaterialsFolderPath }))
+            if (!await RememberPreferencesAsync(current => current with { QuizMaterials = SelectedMaterials }))
             {
                 return false;
             }
 
             if (CreateOverride is not null)
             {
-                await CreateOverride(_quizId, MaterialsFolderOrNull, toolProgress, cancellationToken);
+                await CreateOverride(_quizId, SelectedMaterials, toolProgress, cancellationToken);
             }
             else
             {
-                await Shell.CreateVariantAndOpenAsync(_quizId, MaterialsFolderOrNull, toolProgress, cancellationToken);
+                await Shell.CreateVariantAndOpenAsync(_quizId, SelectedMaterials, toolProgress, cancellationToken);
             }
 
             return true;

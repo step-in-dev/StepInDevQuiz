@@ -4,7 +4,7 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 public sealed record QuizVariantRequest(
     QuizContent Source,
-    string? MaterialsFolderPath = null);
+    IReadOnlyList<MaterialSelection>? Materials = null);
 
 public sealed record QuizVariantResult(
     GeneratedQuiz Quiz,

@@ -35,10 +35,12 @@ public sealed class GenerationDialogScreenshots
     {
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
-        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
-        {
-            MaterialsFolderPath = "/home/teacher/materials"
-        };
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби");
+        viewModel.Materials.SetSelections(
+        [
+            MaterialSelection.BuiltIn("stepindev"),
+            MaterialSelection.Folder("/home/teacher/materials")
+        ]);
         var window = new CreateVariantWindow
         {
             Width = 640,
@@ -55,11 +57,17 @@ public sealed class GenerationDialogScreenshots
     public void GenerateQuizDialog_Idle()
     {
         using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        viewModel.Materials.SetSelections(
+        [
+            MaterialSelection.BuiltIn("stepindev"),
+            MaterialSelection.Folder("/home/teacher/materials")
+        ]);
         var window = new GenerateQuizWindow
         {
             Width = 680,
             Height = 640,
-            DataContext = new GenerateQuizViewModel(host.Shell)
+            DataContext = viewModel
         };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -131,10 +139,12 @@ public sealed class GenerationDialogScreenshots
     {
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
-        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби")
-        {
-            MaterialsFolderPath = "/home/teacher/materials"
-        };
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби");
+        viewModel.Materials.SetSelections(
+        [
+            MaterialSelection.BuiltIn("stepindev"),
+            MaterialSelection.Folder("/home/teacher/materials")
+        ]);
         viewModel.CreateOverride = async (_, _, progress, cancellationToken) =>
         {
             progress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.StudyingTask));

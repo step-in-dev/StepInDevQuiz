@@ -56,10 +56,11 @@ public sealed class FileAppSettingsStoreTests
         var store = new FileAppSettingsStore(path);
         IGenerationPreferencesStore generation = store;
 
-        await store.Save(new GenerationPreferences("  /lessons/year7  "));
+        await store.Save(new GenerationPreferences { QuizMaterials = [MaterialSelection.Folder("  /lessons/year7  ")], CrosswordMaterials = [MaterialSelection.BuiltIn("programs-rb")] });
         var loaded = await generation.Load();
 
-        Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(loaded.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
+        Assert.That(loaded.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.BuiltIn("programs-rb") }));
         Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
         Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
         Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -79,7 +80,6 @@ public sealed class FileAppSettingsStoreTests
         IGenerationPreferencesStore generation = store;
 
         await store.Save(new GenerationPreferences(
-            "  /lessons/year7  ",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
             7,
@@ -87,14 +87,12 @@ public sealed class FileAppSettingsStoreTests
             CrosswordWordCount: 12,
             QuizPrompt: "  дроби  ",
             CrosswordWordsPrompt: "  информатика  ",
-            CrosswordCluesPrompt: "  5 класс  "));
+            CrosswordCluesPrompt: "  5 класс  ") { QuizMaterials = [MaterialSelection.Folder("  /lessons/year7  ")] });
         var loaded = await generation.Load();
 
-        Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(loaded.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
-        Assert.That(
-            loaded.QuestionTypes,
-            Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText));
+        Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText));
         Assert.That(loaded.QuestionCount, Is.EqualTo(7));
         Assert.That(loaded.AssignPoints, Is.False);
         Assert.That(loaded.CrosswordWordCount, Is.EqualTo(12));
@@ -122,7 +120,8 @@ public sealed class FileAppSettingsStoreTests
 
         var loaded = await generation.Load();
 
-        Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(loaded.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
+        Assert.That(loaded.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
         Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationService.DefaultQuestionTypes));
         Assert.That(loaded.QuestionCount, Is.EqualTo(QuizGenerationService.DefaultQuestionCount));
@@ -157,7 +156,8 @@ public sealed class FileAppSettingsStoreTests
         var loaded = await generation.Load();
 
         Assert.That(loaded.Difficulty, Is.EqualTo(QuizGenerationService.DefaultDifficulty));
-        Assert.That(loaded.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(loaded.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
+        Assert.That(loaded.CrosswordMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(loaded.QuestionTypes, Is.EqualTo(QuizGenerationQuestionTypes.OpenText));
         Assert.That(loaded.QuestionCount, Is.EqualTo(5));
         Assert.That(loaded.AssignPoints, Is.False);
@@ -172,7 +172,6 @@ public sealed class FileAppSettingsStoreTests
         IGenerationPreferencesStore generation = store;
 
         await store.Save(new GenerationPreferences(
-            "/old",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.OpenText,
             7,
@@ -181,11 +180,11 @@ public sealed class FileAppSettingsStoreTests
             CrosswordWordsPrompt: "информатика"));
         var updated = await generation.Update(current => current with
         {
-            MaterialsFolderPath = "  /lessons/year7  ",
+            QuizMaterials = [MaterialSelection.Folder("  /lessons/year7  ")],
             QuizPrompt = "  дроби  "
         });
 
-        Assert.That(updated.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(updated.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(updated.QuizPrompt, Is.EqualTo("дроби"));
         Assert.That(updated.Difficulty, Is.EqualTo(QuizGenerationDifficulty.Challenge));
         Assert.That(updated.QuestionCount, Is.EqualTo(7));
@@ -197,18 +196,18 @@ public sealed class FileAppSettingsStoreTests
     }
 
     [Test]
-    public async Task Save_EmptyPath_ClearsRememberedFolder()
+    public async Task Save_EmptyPreferences_UsesDefaultBuiltinMaterials()
     {
         using var temp = new TempDirectory();
         var path = temp.File("settings.json");
         var store = new FileAppSettingsStore(path);
         IGenerationPreferencesStore generation = store;
 
-        await store.Save(new GenerationPreferences("/lessons/year7"));
+        await store.Save(new GenerationPreferences { QuizMaterials = [MaterialSelection.Folder("/lessons/year7")] });
         await store.Save(GenerationPreferences.Empty);
         var loaded = await generation.Load();
 
-        Assert.That(loaded.MaterialsFolderPath, Is.Empty);
+        Assert.That(loaded.QuizMaterials, Is.EqualTo(BuiltInMaterialCatalog.DefaultSelections));
         Assert.That(loaded.AssignPoints, Is.True);
     }
 
@@ -565,7 +564,7 @@ public sealed class FileAppSettingsStoreTests
         IUiPreferencesStore ui = store;
 
         await store.Save(new LlmSettings("https://api.deepseek.com", "secret-key", "deepseek-flash"));
-        await store.Save(new GenerationPreferences("/lessons/year7"));
+        await store.Save(new GenerationPreferences { QuizMaterials = [MaterialSelection.Folder("/lessons/year7")] });
         await store.Save(new UiPreferences(320));
         await store.Save(new LlmSettings("https://openrouter.ai/api/v1", "other-key", "other-model"));
 
@@ -576,7 +575,7 @@ public sealed class FileAppSettingsStoreTests
         Assert.That(loadedLlm.BaseUrl, Is.EqualTo("https://openrouter.ai/api/v1"));
         Assert.That(loadedLlm.ApiKey, Is.EqualTo("other-key"));
         Assert.That(loadedLlm.Model, Is.EqualTo("other-model"));
-        Assert.That(loadedGeneration.MaterialsFolderPath, Is.EqualTo("/lessons/year7"));
+        Assert.That(loadedGeneration.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
         Assert.That(loadedUi.TreePaneWidth, Is.EqualTo(320));
     }
 
@@ -730,7 +729,6 @@ public sealed class FileAppSettingsStoreTests
         var store = new FileAppSettingsStore(path);
 
         await store.Save(new GenerationPreferences(
-            "/lessons",
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.OpenText,
             8,
