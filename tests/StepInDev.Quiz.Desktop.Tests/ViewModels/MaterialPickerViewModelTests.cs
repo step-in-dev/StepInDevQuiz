@@ -109,7 +109,7 @@ public sealed class MaterialPickerViewModelTests
         {
             var picker = new MaterialPickerViewModel([]);
             string? reported = null;
-            picker.ReportStatus = message => reported = message;
+            picker.ReportStatus = (message, _) => reported = message;
 
             picker.AddDroppedPaths([folder.FullName, txtPath, pdfPath]);
 
@@ -138,7 +138,7 @@ public sealed class MaterialPickerViewModelTests
         {
             var picker = new MaterialPickerViewModel([]);
             var reported = new List<string>();
-            picker.ReportStatus = reported.Add;
+            picker.ReportStatus = (message, _) => reported.Add(message);
 
             picker.AddDroppedPaths([pdfPath]);
             picker.AddDroppedPaths([txtPath]);
@@ -158,12 +158,18 @@ public sealed class MaterialPickerViewModelTests
     {
         var picker = new MaterialPickerViewModel([]);
         string? reported = null;
-        picker.ReportStatus = message => reported = message;
+        var reportedError = false;
+        picker.ReportStatus = (message, isError) =>
+        {
+            reported = message;
+            reportedError = isError;
+        };
         picker.PickFilesAsync = () => throw new InvalidOperationException("boom");
 
         await picker.AddFilesCommand.ExecuteAsync(null);
 
         Assert.That(reported, Does.Contain("Ошибка выбора файлов: boom"));
+        Assert.That(reportedError, Is.True);
         Assert.That(picker.SelectedMaterials, Is.Empty);
     }
 
@@ -190,7 +196,7 @@ public sealed class MaterialPickerViewModelTests
         {
             var picker = new MaterialPickerViewModel([]);
             var reported = new List<string>();
-            picker.ReportStatus = reported.Add;
+            picker.ReportStatus = (message, _) => reported.Add(message);
             picker.PickFolderAsync = () => Task.FromResult<string?>(folder.FullName);
 
             picker.AddDroppedPaths([Path.Combine(folder.FullName, "book.pdf")]);

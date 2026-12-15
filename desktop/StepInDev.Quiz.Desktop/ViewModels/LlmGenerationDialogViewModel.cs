@@ -14,7 +14,7 @@ public abstract partial class LlmGenerationDialogViewModel : ViewModelBase, ILlm
     {
         Shell = shell;
         Materials = new MaterialPickerViewModel();
-        Materials.ReportStatus = message => SetStatus(message);
+        Materials.ReportStatus = (message, isError) => SetStatus(message, isError);
     }
 
     protected MainViewModel Shell { get; }

@@ -155,7 +155,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
     public Func<Task<string?>>? PickFolderAsync { get; set; }
 
     /// <summary>Non-blocking status callback (e.g. unsupported dropped files).</summary>
-    public Action<string>? ReportStatus { get; set; }
+    public Action<string, bool>? ReportStatus { get; set; }
 
     public IReadOnlyList<BuiltInMaterialOptionViewModel> BuiltInOptions { get; }
 
@@ -200,7 +200,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ReportStatus?.Invoke($"Ошибка выбора файлов: {ex.Message}");
+            ReportStatus?.Invoke($"Ошибка выбора файлов: {ex.Message}", true);
             return;
         }
 
@@ -229,7 +229,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ReportStatus?.Invoke($"Ошибка выбора папки: {ex.Message}");
+            ReportStatus?.Invoke($"Ошибка выбора папки: {ex.Message}", true);
             return;
         }
 
@@ -241,7 +241,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(path))
         {
             AddSelection(MaterialSelection.Folder(path.Trim()));
-            ReportStatus?.Invoke(string.Empty);
+            ReportStatus?.Invoke(string.Empty, false);
         }
     }
 
@@ -295,12 +295,12 @@ public partial class MaterialPickerViewModel : ViewModelBase
 
         if (reportUnsupported && unsupported.Count > 0)
         {
-            ReportStatus?.Invoke($"Пропущены неподдерживаемые файлы: {string.Join(", ", unsupported)}");
+            ReportStatus?.Invoke($"Пропущены неподдерживаемые файлы: {string.Join(", ", unsupported)}", false);
         }
         else if (addedAny)
         {
             // A successful add supersedes an earlier unsupported-files warning.
-            ReportStatus?.Invoke(string.Empty);
+            ReportStatus?.Invoke(string.Empty, false);
         }
     }
 

@@ -58,8 +58,8 @@ public sealed class GenerationDialogScreenshots
     {
         using var host = new EditorTestHost();
         var viewModel = new GenerateQuizViewModel(host.Shell);
-        var materialsFolder = Directory.CreateDirectory(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "lesson-materials"));
+        var rootFolder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var materialsFolder = Directory.CreateDirectory(Path.Combine(rootFolder, "lesson-materials"));
         try
         {
             File.WriteAllText(Path.Combine(materialsFolder.FullName, "notes.txt"), "notes");
@@ -82,7 +82,7 @@ public sealed class GenerationDialogScreenshots
         }
         finally
         {
-            Directory.Delete(materialsFolder.FullName, recursive: true);
+            Directory.Delete(rootFolder, recursive: true);
         }
     }
 

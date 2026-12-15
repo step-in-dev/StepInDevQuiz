@@ -48,6 +48,19 @@ public partial class MaterialChipsBar : UserControl
         InitializeComponent();
     }
 
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        // Inside a host drop frame the frame stays the single drop target:
+        // the bar must not become a target itself, otherwise crossing its
+        // boundary flickers the frame highlight and a cancelled drag (Esc)
+        // can leave the highlight stuck. Standalone, the bar is the target.
+        if (IsInsideDropFrame())
+        {
+            DragDrop.SetAllowDrop(this, false);
+        }
+    }
+
     private void OnAddFilesClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
 
     private void OnAddFolderClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();

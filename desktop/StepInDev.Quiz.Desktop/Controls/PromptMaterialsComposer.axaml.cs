@@ -71,14 +71,9 @@ public partial class PromptMaterialsComposer : UserControl
 
     private void OnComposerDragLeave(object? sender, DragEventArgs e)
     {
-        // DragLeave also fires when crossing from the prompt box into the
-        // chips bar inside this frame; only clear the highlight when the
-        // pointer actually leaves the frame.
-        if (IsOutsideFrame(e))
-        {
-            Frame.Classes.Remove("drag-over");
-        }
-
+        // The chips bar is not a drop target inside this frame, so DragLeave
+        // here means the drag truly left or was cancelled: clear always.
+        Frame.Classes.Remove("drag-over");
         e.Handled = true;
     }
 
@@ -95,11 +90,4 @@ public partial class PromptMaterialsComposer : UserControl
 
     private bool CanAcceptDrop(DragEventArgs e) =>
         !IsBusy && Materials is { IsBusy: false } && MaterialFileDrop.HasFiles(e);
-
-    private bool IsOutsideFrame(DragEventArgs e)
-    {
-        var point = e.GetPosition(Frame);
-        return point.X < 0 || point.Y < 0
-            || point.X > Frame.Bounds.Width || point.Y > Frame.Bounds.Height;
-    }
 }

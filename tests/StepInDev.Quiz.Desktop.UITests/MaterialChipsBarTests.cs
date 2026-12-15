@@ -159,6 +159,17 @@ public sealed class MaterialChipsBarTests
             Dispatcher.UIThread.RunJobs();
             Assert.That(frame.Classes.Contains("drag-over"), Is.True);
 
+            // A DragLeave at an inside point simulates cancelling the drag
+            // (e.g. Esc): the highlight must not stay stuck.
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragLeave, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(frame.Classes.Contains("drag-over"), Is.False);
+
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(frame.Classes.Contains("drag-over"), Is.True);
+
             window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Copy);
             Dispatcher.UIThread.RunJobs();
 

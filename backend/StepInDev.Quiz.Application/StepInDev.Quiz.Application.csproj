@@ -36,13 +36,13 @@
     <EmbeddedResource Include="$(BuiltInMaterialsZip)"
                       LogicalName="StepInDev.Quiz.Application.Materials.zip" />
     <_BuiltInMaterialFiles Include="$(MSBuildThisFileDirectory)..\..\materials\**\*" />
+    <FileWrites Include="$(BuiltInMaterialsZip)" />
   </ItemGroup>
   <Target Name="PackBuiltInMaterials"
           BeforeTargets="CoreCompile"
           Inputs="@(_BuiltInMaterialFiles)"
           Outputs="$(BuiltInMaterialsZip)">
     <MakeDir Directories="$(IntermediateOutputPath);$([System.IO.Path]::GetDirectoryName('$(BuiltInMaterialsZip)'))" />
-    <FileWrites Include="$(BuiltInMaterialsZip)" />
     <ZipDirectory SourceDirectory="$(BuiltInMaterialsSource)"
                   DestinationFile="$(BuiltInMaterialsZip)"
                   Overwrite="true" />
