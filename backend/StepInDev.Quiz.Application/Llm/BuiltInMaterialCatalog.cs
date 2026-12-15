@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Reflection;
 
@@ -43,7 +44,7 @@ public static class BuiltInMaterialCatalog
     public static IReadOnlyList<MaterialSelection> DefaultSelections { get; } =
         [MaterialSelection.BuiltIn(StepInDevPackId)];
 
-    public static bool TryGetPack(string? id, out BuiltInMaterialPack? pack)
+    public static bool TryGetPack(string? id, [NotNullWhen(true)] out BuiltInMaterialPack? pack)
     {
         var trimmed = id?.Trim() ?? string.Empty;
         pack = Packs.FirstOrDefault(candidate =>

@@ -83,6 +83,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
         <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
     </Style>
+    <Style Selector="Button.material-add-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="White" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.material-chip-remove:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
     <Style Selector="Button.material-menu-action">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />

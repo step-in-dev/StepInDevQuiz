@@ -32,11 +32,13 @@ public sealed partial class BuiltInMaterialOptionViewModel : ViewModelBase
 public sealed partial class MaterialChipViewModel : ViewModelBase
 {
     private readonly Action _remove;
+    private readonly Func<bool> _canRemove;
 
-    public MaterialChipViewModel(MaterialSelection selection, Action remove)
+    public MaterialChipViewModel(MaterialSelection selection, Action remove, Func<bool>? canRemove = null)
     {
         Selection = selection;
         _remove = remove;
+        _canRemove = canRemove ?? (() => true);
         Label = CreateLabel(selection);
         ToolTip = CreateToolTip(selection);
         IsMissing = CheckMissing(selection);
@@ -56,15 +58,19 @@ public sealed partial class MaterialChipViewModel : ViewModelBase
 
     public bool IsFile => Selection.Kind == MaterialSelectionKind.File;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRemove))]
     private void Remove() => _remove();
+
+    internal void NotifyRemoveCanExecuteChanged() => RemoveCommand.NotifyCanExecuteChanged();
+
+    private bool CanRemove() => _canRemove();
 
     private static string CreateLabel(MaterialSelection selection)
     {
         if (selection.Kind == MaterialSelectionKind.BuiltInPack)
         {
             return BuiltInMaterialCatalog.TryGetPack(selection.Value, out var pack)
-                ? pack!.DisplayName
+                ? pack.DisplayName
                 : selection.Value;
         }
 
@@ -76,14 +82,35 @@ public sealed partial class MaterialChipViewModel : ViewModelBase
     {
         if (selection.Kind == MaterialSelectionKind.BuiltInPack)
         {
-            return BuiltInMaterialCatalog.TryGetPack(selection.Value, out var pack)
-                ? $"{pack!.DisplayName} — {BuiltInMaterialCatalog.CountFiles(pack)} файлов"
-                : $"Встроенный материал не найден: {selection.Value}";
+            if (!BuiltInMaterialCatalog.TryGetPack(selection.Value, out var pack))
+            {
+                return $"Встроенный материал не найден: {selection.Value}";
+            }
+
+            var count = BuiltInMaterialCatalog.CountFiles(pack);
+            return $"{pack.DisplayName} — {count} {FilesWord(count)}";
         }
 
         return CheckMissing(selection)
             ? $"Не найдено: {selection.Value}"
             : selection.Value;
+    }
+
+    private static string FilesWord(int count)
+    {
+        var lastDigit = count % 10;
+        var lastTwoDigits = count % 100;
+        if (lastDigit == 1 && lastTwoDigits != 11)
+        {
+            return "файл";
+        }
+
+        if (lastDigit is >= 2 and <= 4 && lastTwoDigits is < 12 or > 14)
+        {
+            return "файла";
+        }
+
+        return "файлов";
     }
 
     private static bool CheckMissing(MaterialSelection selection)
@@ -238,7 +265,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
     }
 
     private static bool IsSupportedMaterialFile(string path) =>
-        MaterialFolderFileScanner.AllowedTextExtensions.Contains(
+        MaterialFolderTools.AllowedTextExtensions.Contains(
             Path.GetExtension(path),
             StringComparer.OrdinalIgnoreCase);
 
@@ -317,7 +344,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
                 {
                     RemoveSelection(captured);
                 }
-            }));
+            }, () => !IsBusy));
         }
 
         HasSelectedMaterials = SelectedChips.Count > 0;
@@ -330,12 +357,19 @@ public partial class MaterialPickerViewModel : ViewModelBase
             return false;
         }
 
-        var comparison = left.Kind == MaterialSelectionKind.BuiltInPack
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        return string.Equals(left.Value.Trim(), right.Value.Trim(), comparison);
+        return left.Kind == MaterialSelectionKind.BuiltInPack
+            ? string.Equals(left.Value.Trim(), right.Value.Trim(), StringComparison.OrdinalIgnoreCase)
+            : MaterialSelection.PathsEqual(left.Value, right.Value);
     }
 
     private bool CanEditMaterials() => !IsBusy;
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        foreach (var chip in SelectedChips)
+        {
+            chip.NotifyRemoveCanExecuteChanged();
+        }
+    }
 }
 

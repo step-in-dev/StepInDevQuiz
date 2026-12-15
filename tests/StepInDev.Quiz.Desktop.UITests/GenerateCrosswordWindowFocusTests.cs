@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using StepInDev.Quiz.Desktop.TestSupport;
@@ -45,5 +46,27 @@ public sealed class GenerateCrosswordWindowFocusTests
 
         var focused = window.FocusManager?.GetFocusedElement();
         Assert.That(focused, Is.SameAs(window.PromptBox));
+    }
+
+    [AvaloniaTest]
+    public void TypingIntoPromptBox_UpdatesViewModelPromptAndEnablesGenerate()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateCrosswordViewModel(host.Shell, CrosswordGenerationMode.WordsAndClues);
+        var window = new GenerateCrosswordWindow
+        {
+            Width = 640,
+            Height = 560,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
+
+        window.KeyTextInput("Информатика, 5 класс");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Prompt, Is.EqualTo("Информатика, 5 класс"));
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.True);
     }
 }

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using StepInDev.Quiz.Desktop.TestSupport;
@@ -26,5 +27,27 @@ public sealed class GenerateQuizWindowFocusTests
 
         var focused = window.FocusManager?.GetFocusedElement();
         Assert.That(focused, Is.SameAs(window.PromptBox));
+    }
+
+    [AvaloniaTest]
+    public void TypingIntoPromptBox_UpdatesViewModelPromptAndEnablesGenerate()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
+
+        window.KeyTextInput("Дроби, 7 класс");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.Prompt, Is.EqualTo("Дроби, 7 класс"));
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.True);
     }
 }

@@ -9,7 +9,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="StepInDev.Quiz.Application.Tests" />
-    <InternalsVisibleTo Include="stepindev-quiz" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,15 +23,25 @@
        Debug, Release, tests, and trimmed single-file publishes all carry the
        same corpus with no extra copy step. ZipDirectory is a built-in MSBuild
        task; the archive is read back via ZipArchive (trimmer-safe). -->
+  <!-- IntermediateOutputPath is only assigned in the imported targets, after
+       this project body is evaluated, so compose the same layout from
+       BaseIntermediateOutputPath (obj\<Configuration>\<TargetFramework>[\<RID>]\). -->
   <PropertyGroup>
-    <BuiltInMaterialsZip>$(MSBuildThisFileDirectory)obj\$(Configuration)\$(TargetFramework)\StepInDev.Quiz.Application.Materials.zip</BuiltInMaterialsZip>
+    <BuiltInMaterialsZip>$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)$(Configuration)\$(TargetFramework)\</BuiltInMaterialsZip>
+    <BuiltInMaterialsZip Condition="'$(RuntimeIdentifier)' != ''">$(BuiltInMaterialsZip)$(RuntimeIdentifier)\</BuiltInMaterialsZip>
+    <BuiltInMaterialsZip>$(BuiltInMaterialsZip)StepInDev.Quiz.Application.Materials.zip</BuiltInMaterialsZip>
     <BuiltInMaterialsSource>$(MSBuildThisFileDirectory)..\..\materials</BuiltInMaterialsSource>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(BuiltInMaterialsZip)"
                       LogicalName="StepInDev.Quiz.Application.Materials.zip" />
+    <_BuiltInMaterialFiles Include="$(MSBuildThisFileDirectory)..\..\materials\**\*" />
   </ItemGroup>
-  <Target Name="PackBuiltInMaterials" BeforeTargets="CoreCompile">
+  <Target Name="PackBuiltInMaterials"
+          BeforeTargets="CoreCompile"
+          Inputs="@(_BuiltInMaterialFiles)"
+          Outputs="$(BuiltInMaterialsZip)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
     <ZipDirectory SourceDirectory="$(BuiltInMaterialsSource)"
                   DestinationFile="$(BuiltInMaterialsZip)"
                   Overwrite="true" />

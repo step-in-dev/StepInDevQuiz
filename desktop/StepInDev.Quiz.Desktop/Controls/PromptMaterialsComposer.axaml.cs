@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -13,7 +14,9 @@ namespace StepInDev.Quiz.Desktop.Controls;
 public partial class PromptMaterialsComposer : UserControl
 {
     public static readonly StyledProperty<string?> PromptProperty =
-        AvaloniaProperty.Register<PromptMaterialsComposer, string?>(nameof(Prompt));
+        AvaloniaProperty.Register<PromptMaterialsComposer, string?>(
+            nameof(Prompt),
+            defaultBindingMode: BindingMode.TwoWay);
 
     public static readonly StyledProperty<string?> PlaceholderProperty =
         AvaloniaProperty.Register<PromptMaterialsComposer, string?>(nameof(Placeholder));

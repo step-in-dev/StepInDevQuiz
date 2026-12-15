@@ -206,7 +206,7 @@ public static class ShellDialogs
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var patterns = MaterialFolderFileScanner.AllowedTextExtensions
+        var patterns = MaterialFolderTools.AllowedTextExtensions
             .Select(extension => $"*{extension}")
             .ToList();
         var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions

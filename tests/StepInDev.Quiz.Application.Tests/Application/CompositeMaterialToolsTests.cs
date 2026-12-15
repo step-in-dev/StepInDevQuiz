@@ -77,6 +77,20 @@ public sealed class CompositeMaterialToolsTests
     }
 
     [Test]
+    public async Task ListFiles_OnCustomFileMount_ReportsNotADirectory()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("notes.md"), "plain root\n");
+        var tools = new MaterialFolderTools([MaterialSelection.File(folder.File("notes.md"))]);
+
+        var listed = await tools.ExecuteAsync("list_files", """{"path":"notes.md"}""", CancellationToken.None);
+        var read = await tools.ExecuteAsync("read_file", """{"path":"notes.md"}""", CancellationToken.None);
+
+        Assert.That(listed, Does.Contain("Path is not a directory"));
+        Assert.That(read, Does.Contain("plain root"));
+    }
+
+    [Test]
     public async Task CustomFiles_MountAtRootAndDisambiguateDuplicateNames()
     {
         using var first = new TempDirectory();

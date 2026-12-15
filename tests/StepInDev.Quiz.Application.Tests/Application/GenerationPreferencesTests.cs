@@ -66,6 +66,30 @@ public sealed class GenerationPreferencesTests
     }
 
     [Test]
+    public void Normalized_TrailingSlashFolder_Deduplicates()
+    {
+        var normalized = new GenerationPreferences
+        {
+            QuizMaterials =
+            [
+                MaterialSelection.Folder("/lessons/year7"),
+                MaterialSelection.Folder("/lessons/year7/")
+            ]
+        }.Normalized();
+
+        Assert.That(normalized.QuizMaterials, Is.EqualTo(new[] { MaterialSelection.Folder("/lessons/year7") }));
+    }
+
+    [Test]
+    public void PathsEqual_RootAndCaseByPlatform()
+    {
+        Assert.That(MaterialSelection.PathsEqual("/", "/"), Is.True);
+        Assert.That(MaterialSelection.PathsEqual("/lessons/", "/lessons"), Is.True);
+        Assert.That(MaterialSelection.PathsEqual("/Lessons", "/lessons"), Is.EqualTo(OperatingSystem.IsWindows()));
+        Assert.That(MaterialSelection.PathsEqual(null, "/lessons"), Is.False);
+    }
+
+    [Test]
     public void Normalized_ExplicitEmptyMaterials_StaysEmpty()
     {
         var normalized = new GenerationPreferences

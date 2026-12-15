@@ -212,6 +212,12 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
 
         if (segments.Length == 1)
         {
+            if (requireDirectory)
+            {
+                error = "Path is not a directory.";
+                return true;
+            }
+
             entry = CreateFileEntry(mount);
             return true;
         }
@@ -392,7 +398,7 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
         return new Mount
         {
             Kind = MaterialSelectionKind.BuiltInPack,
-            Prefix = UniqueSegment(pack!.VirtualFolderName, usedRootSegments),
+            Prefix = UniqueSegment(pack.VirtualFolderName, usedRootSegments),
             Pack = pack
         };
     }

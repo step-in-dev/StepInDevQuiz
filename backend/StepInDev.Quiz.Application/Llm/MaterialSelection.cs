@@ -25,7 +25,39 @@ public sealed record MaterialSelection(MaterialSelectionKind Kind, string Value)
         var value = Value?.Trim() ?? string.Empty;
         return Kind == MaterialSelectionKind.BuiltInPack
             ? $"{(int)Kind}|{value.ToLowerInvariant()}"
-            : $"{(int)Kind}|{value}";
+            : $"{(int)Kind}|{NormalizePathKey(value)}";
+    }
+
+    /// <summary>
+    /// Compares two custom material paths for deduplication: trailing directory
+    /// separators are ignored (except at the root), and on Windows the comparison
+    /// is case-insensitive to match the file system.
+    /// </summary>
+    public static bool PathsEqual(string? left, string? right)
+    {
+        if (left is null || right is null)
+        {
+            return left is null && right is null;
+        }
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return string.Equals(NormalizePathKey(left), NormalizePathKey(right), comparison);
+    }
+
+    private static string NormalizePathKey(string value)
+    {
+        var trimmed = value.Trim();
+        var separators = OperatingSystem.IsWindows() ? "/\\" : "/";
+        var rootLength = Path.GetPathRoot(trimmed)?.Length ?? 0;
+        var end = trimmed.Length;
+        while (end > rootLength && separators.Contains(trimmed[end - 1]))
+        {
+            end--;
+        }
+
+        return end == trimmed.Length ? trimmed : trimmed[..end];
     }
 
     /// <summary>
@@ -41,7 +73,8 @@ public sealed record MaterialSelection(MaterialSelectionKind Kind, string Value)
         }
 
         var result = new List<MaterialSelection>(selections.Count);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var selection in selections)
         {
             if (selection is null

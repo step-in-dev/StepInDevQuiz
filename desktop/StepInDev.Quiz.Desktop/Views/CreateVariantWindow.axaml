@@ -55,7 +55,8 @@
                 <TextBlock Text="Встроенные и свои текстовые материалы, которые модель может искать, например программа или конспект. PDF пропускаются."
                            TextWrapping="Wrap"
                            Opacity="0.7" />
-                <Border Classes="composer-frame"
+                <Border x:Name="MaterialsFrame"
+                        Classes="composer-frame"
                         Padding="6,4"
                         DragDrop.AllowDrop="True"
                         DragDrop.DragEnter="OnMaterialsDragEnter"

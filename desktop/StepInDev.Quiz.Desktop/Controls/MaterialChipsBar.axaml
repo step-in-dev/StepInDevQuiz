@@ -12,19 +12,19 @@
         <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
     </UserControl.Styles>
     <DockPanel>
-        <DropDownButton x:Name="AddButton"
+        <Button x:Name="AddButton"
                         DockPanel.Dock="Left"
                         VerticalAlignment="Top"
                         Classes="material-add-btn"
                         Content="{Binding AddButtonText}"
                         IsEnabled="{Binding !IsBusy}"
                         ToolTip.Tip="Добавить материалы">
-            <DropDownButton.Flyout>
+            <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedLeft">
                     <StackPanel Spacing="8"
                                 MinWidth="300"
                                 x:DataType="vm:MaterialPickerViewModel"
-                                DataContext="{Binding $parent[DropDownButton].DataContext}">
+                                DataContext="{Binding $parent[Button].DataContext}">
                         <TextBlock Text="Встроенные материалы"
                                    FontSize="12"
                                    Opacity="0.7" />
@@ -66,8 +66,8 @@
                         </StackPanel>
                     </StackPanel>
                 </Flyout>
-            </DropDownButton.Flyout>
-        </DropDownButton>
+            </Button.Flyout>
+        </Button>
         <ItemsControl ItemsSource="{Binding SelectedChips}"
                       Margin="4,0,0,0">
             <ItemsControl.ItemsPanel>
@@ -91,7 +91,7 @@
                             <PathIcon Data="{StaticResource DocumentIcon}"
                                       Width="13" Height="13"
                                       IsVisible="{Binding IsFile}" />
-                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
                             <Button Classes="material-chip-remove"
                                     Command="{Binding RemoveCommand}"
                                     ToolTip.Tip="Убрать материал">

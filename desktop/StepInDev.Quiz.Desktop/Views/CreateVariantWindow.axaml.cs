@@ -16,16 +16,22 @@ public partial class CreateVariantWindow : Window
     private void OnMaterialsDragEnter(object? sender, DragEventArgs e) =>
         MaterialFileDrop.HandleDragOver(e, CanAcceptDrop(e));
 
-    private void OnMaterialsDragOver(object? sender, DragEventArgs e) =>
-        MaterialFileDrop.HandleDragOver(e, CanAcceptDrop(e));
-
-    private static void OnMaterialsDragLeave(object? sender, DragEventArgs e)
+    private void OnMaterialsDragOver(object? sender, DragEventArgs e)
     {
+        var accept = CanAcceptDrop(e);
+        MaterialsFrame.Classes.Set("drag-over", accept);
+        MaterialFileDrop.HandleDragOver(e, accept);
+    }
+
+    private void OnMaterialsDragLeave(object? sender, DragEventArgs e)
+    {
+        MaterialsFrame.Classes.Remove("drag-over");
         e.Handled = true;
     }
 
     private void OnMaterialsDrop(object? sender, DragEventArgs e)
     {
+        MaterialsFrame.Classes.Remove("drag-over");
         if (DataContext is CreateVariantViewModel viewModel && !viewModel.Materials.IsBusy)
         {
             viewModel.Materials.AddDroppedPaths(MaterialFileDrop.TryGetPaths(e));

@@ -137,6 +137,44 @@ public sealed class MaterialPickerViewModelTests
     }
 
     [Test]
+    public void BuiltInChipToolTip_UsesRussianPluralForm()
+    {
+        var picker = new MaterialPickerViewModel([MaterialSelection.BuiltIn("programs-rb")]);
+
+        Assert.That(picker.SelectedChips[0].ToolTip, Does.Contain("3 файла"));
+        Assert.That(picker.SelectedChips[0].ToolTip, Does.Not.Contain("3 файлов"));
+    }
+
+    [Test]
+    public void Busy_DisablesChipRemoveCommand()
+    {
+        var picker = new MaterialPickerViewModel();
+        var chip = picker.SelectedChips[0];
+
+        picker.IsBusy = true;
+
+        Assert.That(chip.RemoveCommand.CanExecute(null), Is.False);
+
+        picker.IsBusy = false;
+
+        Assert.That(chip.RemoveCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public void SetSelections_TrailingSlashFolder_Deduplicates()
+    {
+        var picker = new MaterialPickerViewModel([]);
+
+        picker.SetSelections(
+        [
+            MaterialSelection.Folder("/lessons"),
+            MaterialSelection.Folder("/lessons/")
+        ]);
+
+        Assert.That(picker.SelectedMaterials, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void SetSelections_NormalizesDuplicatesAndBlanks()
     {
         var picker = new MaterialPickerViewModel([]);

@@ -14,6 +14,10 @@ public sealed class MaterialFolderTools : ILlmToolSession
     public const int MaxAgentsFileBytes = 32 * 1024;
     public const string AgentsFileName = "AGENTS.md";
 
+    /// <summary>File extensions accepted as text materials (also used for picker filters).</summary>
+    public static IReadOnlyList<string> AllowedTextExtensions =>
+        MaterialFolderFileScanner.AllowedTextExtensions;
+
     private static readonly LlmToolDefinition[] ToolDefinitions =
     [
         new(
