@@ -35,19 +35,57 @@ internal static class GeneratedQuizAuditor
     {
         ArgumentNullException.ThrowIfNull(questions);
 
-        var auditSlots = new List<(int QuestionIndex, QuestionContent Question)>();
+        var slots = new List<QuizAuditDraftSlot>(questions.Count);
+        foreach (var question in questions)
+        {
+            slots.Add(new QuizAuditDraftSlot(
+                Question: question,
+                RawDraft: null,
+                TargetType: question.Type,
+                Points: question.Points,
+                ValidationError: null,
+                IsLongOpenTextFailure: false,
+                IsPreservedImage: false));
+        }
+
+        var audited = await AuditDraftsAsync(slots, chatClient, settings, options, cancellationToken);
+        var result = new QuestionContent[questions.Count];
         for (var index = 0; index < questions.Count; index++)
         {
-            var question = questions[index];
-            if (string.IsNullOrWhiteSpace(question.ImageId))
+            result[index] = audited[index] ?? questions[index];
+        }
+
+        return result;
+    }
+
+    public static async Task<IReadOnlyList<QuestionContent?>> AuditDraftsAsync(
+        IReadOnlyList<QuizAuditDraftSlot> slots,
+        ILlmChatClient chatClient,
+        LlmSettings settings,
+        QuizAuditOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(slots);
+
+        var auditSlots = new List<int>();
+        var output = new QuestionContent?[slots.Count];
+        for (var index = 0; index < slots.Count; index++)
+        {
+            var slot = slots[index];
+            output[index] = slot.Question;
+            var isAuditable = !slot.IsPreservedImage
+                && (slot.Question is not null
+                    ? string.IsNullOrWhiteSpace(slot.Question.ImageId)
+                    : slot.TargetType is not null);
+            if (isAuditable)
             {
-                auditSlots.Add((index, question));
+                auditSlots.Add(index);
             }
         }
 
         if (auditSlots.Count == 0)
         {
-            return questions;
+            return output;
         }
 
         ArgumentNullException.ThrowIfNull(chatClient);
@@ -57,11 +95,11 @@ internal static class GeneratedQuizAuditor
         {
             var configured = settings.Normalized();
             var payload = new List<QuizAuditRequestItem>(auditSlots.Count);
-            for (var slotIndex = 0; slotIndex < auditSlots.Count; slotIndex++)
+            for (var auditIndex = 0; auditIndex < auditSlots.Count; auditIndex++)
             {
-                var (questionIndex, question) = auditSlots[slotIndex];
-                var source = SourceAt(options?.SourceByIndex, questionIndex);
-                payload.Add(ToRequestItem(slotIndex + 1, question, source));
+                var slotIndex = auditSlots[auditIndex];
+                var source = SourceAt(options?.SourceByIndex, slotIndex);
+                payload.Add(GeneratedQuizDraftParser.ToRequestItem(auditIndex + 1, slots[slotIndex], source));
             }
 
             options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
@@ -72,7 +110,8 @@ internal static class GeneratedQuizAuditor
                 new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low),
                 cancellationToken);
 
-            return ApplyResults(questions, auditSlots, content, options);
+            ApplyResults(output, slots, auditSlots, content, options);
+            return output;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -80,7 +119,7 @@ internal static class GeneratedQuizAuditor
         }
         catch (Exception)
         {
-            return questions;
+            return output;
         }
     }
 
@@ -100,6 +139,7 @@ internal static class GeneratedQuizAuditor
             - Rewrite formatting: Use backticks for inline code, fenced blocks (`python`, `pascal`, or plain) for multi-line code, pipe tables in prompts only (never in choice text, order steps, or matching terms/meanings), Order steps one line without indentation, and no isCorrect/acceptedAnswer on order/matching.
 
             Output contract:
+            - Items carrying a "validationError" failed structural validation and MUST return "ok": false with a valid full replacement fixing that error (plus any logic/content defects).
             - When a question is correct, return only { "number": 1, "ok": true }.
             - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
             - Replacement bounds: `order` 3–5 steps, `matching` 3–6 pairs of `{ "text", "match" }`, choice questions at least 3 choices (`single-choice` exactly one true, `multiple-choice` at least one true).
@@ -146,75 +186,16 @@ internal static class GeneratedQuizAuditor
             """;
     }
 
-    private static QuizAuditRequestItem ToRequestItem(
-        int number,
-        QuestionContent question,
-        QuestionContent? source)
-    {
-        var isOpenText = question.Type == QuestionType.OpenText;
-        return new QuizAuditRequestItem(
-            number,
-            GeneratedQuizParser.ToJsonTypeName(question.Type),
-            question.Prompt,
-            isOpenText ? question.AcceptedAnswer : null,
-            ToOpenTextRulePayload(question),
-            ToChoicePayloads(question),
-            source is null ? null : ToSourcePayload(source));
-    }
-
-    private static QuizAuditSourcePayload ToSourcePayload(QuestionContent source) =>
-        new(
-            source.Prompt,
-            source.Type == QuestionType.OpenText ? source.AcceptedAnswer : null,
-            ToChoicePayloads(source));
-
-    private static QuizAuditOpenTextRulePayload? ToOpenTextRulePayload(QuestionContent question)
-    {
-        if (question.Type != QuestionType.OpenText)
-        {
-            return null;
-        }
-
-        var rule = question.OpenTextRule?.NormalizeForStorage();
-        if (rule is null)
-        {
-            return null;
-        }
-
-        return new QuizAuditOpenTextRulePayload(
-            GeneratedOpenTextParser.ToJsonModeName(rule.Mode),
-            rule.CaseSensitive ? true : null,
-            rule.IgnoreWhitespace ? true : null,
-            rule.NumericTolerance,
-            rule.AdditionalAcceptedAnswers);
-    }
-
-    private static List<QuizAuditChoicePayload>? ToChoicePayloads(QuestionContent question)
-    {
-        return question.Type switch
-        {
-            QuestionType.OpenText => null,
-            QuestionType.Order => question.Choices
-                .Select(choice => new QuizAuditChoicePayload(choice.Text))
-                .ToList(),
-            QuestionType.Matching => question.Choices
-                .Select(choice => new QuizAuditChoicePayload(choice.Text, Match: choice.Match))
-                .ToList(),
-            _ => question.Choices
-                .Select(choice => new QuizAuditChoicePayload(choice.Text, IsCorrect: choice.IsCorrect))
-                .ToList()
-        };
-    }
-
-    private static IReadOnlyList<QuestionContent> ApplyResults(
-        IReadOnlyList<QuestionContent> questions,
-        List<(int QuestionIndex, QuestionContent Question)> auditSlots,
+    private static void ApplyResults(
+        QuestionContent?[] output,
+        IReadOnlyList<QuizAuditDraftSlot> slots,
+        List<int> auditSlots,
         string? content,
         QuizAuditOptions? options)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
-            return questions;
+            return;
         }
 
         var json = GeneratedQuizParser.StripMarkdownFence(content);
@@ -223,10 +204,9 @@ internal static class GeneratedQuizAuditor
             GeneratedQuizAuditJsonContext.Default.QuizAuditResponseDocument);
         if (document?.Results is null || document.Results.Count == 0)
         {
-            return questions;
+            return;
         }
 
-        QuestionContent[]? rewritten = null;
         foreach (var result in document.Results)
         {
             if (result is null
@@ -237,40 +217,45 @@ internal static class GeneratedQuizAuditor
                 continue;
             }
 
-            var (questionIndex, original) = auditSlots[result.Number - 1];
-            var source = SourceAt(options?.SourceByIndex, questionIndex);
-            if (!TryRewrite(result, original, source, questionIndex, out var candidate))
+            var slotIndex = auditSlots[result.Number - 1];
+            var slot = slots[slotIndex];
+            if (slot.TargetType is null && slot.Question is null)
             {
                 continue;
             }
 
-            if (options?.AcceptRewrite is not null && !options.AcceptRewrite(questionIndex, candidate))
+            var source = SourceAt(options?.SourceByIndex, slotIndex);
+            if (!TryRewrite(result, slot, source, slotIndex, out var candidate))
             {
                 continue;
             }
 
-            rewritten ??= [.. questions];
-            rewritten[questionIndex] = candidate;
+            if (options?.AcceptRewrite is not null && !options.AcceptRewrite(slotIndex, candidate))
+            {
+                continue;
+            }
+
+            output[slotIndex] = candidate;
         }
-
-        return rewritten ?? questions;
     }
 
     private static bool TryRewrite(
         QuizAuditResultDocument result,
-        QuestionContent original,
+        QuizAuditDraftSlot slot,
         QuestionContent? source,
         int questionIndex,
         out QuestionContent rewritten)
     {
-        rewritten = original;
+        var targetType = slot.TargetType ?? slot.Question!.Type;
+        var originalQuestion = slot.Question;
+        rewritten = originalQuestion!;
         var prompt = result.Prompt?.Trim() ?? string.Empty;
         if (prompt.Length == 0)
         {
             return false;
         }
 
-        var isOpenText = original.Type == QuestionType.OpenText;
+        var isOpenText = targetType == QuestionType.OpenText;
         if (isOpenText && result.Choices is { Count: > 0 })
         {
             return false;
@@ -290,11 +275,17 @@ internal static class GeneratedQuizAuditor
                 ? QuizVariantService.ProgramOutputLimits(source)
                 : (GeneratedOpenTextParser.MaxGeneratedProgramOutputLines,
                     GeneratedOpenTextParser.MaxGeneratedProgramOutputChars);
-            var parseEnforcedRule = EnforcedRuleForParse(original, source, result, enforcedRule);
+            var parseEnforcedRule = EnforcedRuleForParse(
+                targetType,
+                originalQuestion,
+                slot.RawDraft,
+                source,
+                result,
+                enforcedRule);
             var document = new GeneratedQuestionDocument
             {
                 Prompt = prompt,
-                Type = GeneratedQuizParser.ToJsonTypeName(original.Type),
+                Type = GeneratedQuizParser.ToJsonTypeName(targetType),
                 AcceptedAnswer = isOpenText ? result.AcceptedAnswer : null,
                 OpenTextRule = isOpenText ? result.OpenTextRule : null,
                 Choices = isOpenText ? null : result.Choices
@@ -307,14 +298,14 @@ internal static class GeneratedQuizAuditor
                 enforcedOpenTextRule: parseEnforcedRule,
                 maxProgramOutputLines: maxLines,
                 maxProgramOutputChars: maxChars);
-            if (parsed is null || parsed.Type != original.Type)
+            if (parsed is null || parsed.Type != targetType)
             {
                 return false;
             }
 
             rewritten = parsed with
             {
-                Points = original.Points,
+                Points = slot.Points,
                 OpenTextRule = source is not null && isOpenText ? enforcedRule : parsed.OpenTextRule
             };
             return true;
@@ -326,12 +317,14 @@ internal static class GeneratedQuizAuditor
     }
 
     private static OpenTextRule? EnforcedRuleForParse(
-        QuestionContent original,
+        QuestionType targetType,
+        QuestionContent? originalQuestion,
+        GeneratedQuestionDocument? rawDraft,
         QuestionContent? source,
         QuizAuditResultDocument result,
         OpenTextRule? enforcedRule)
     {
-        if (original.Type != QuestionType.OpenText)
+        if (targetType != QuestionType.OpenText)
         {
             return null;
         }
@@ -346,13 +339,19 @@ internal static class GeneratedQuizAuditor
             return null;
         }
 
-        var answerUnchanged = string.Equals(
-            result.AcceptedAnswer?.Trim(),
-            original.AcceptedAnswer,
-            StringComparison.Ordinal);
-        return answerUnchanged
-            ? original.OpenTextRule ?? new OpenTextRule()
-            : QuizVariantService.PreserveOpenTextRule(original) ?? new OpenTextRule();
+        if (originalQuestion is not null)
+        {
+            var answerUnchanged = string.Equals(
+                result.AcceptedAnswer?.Trim(),
+                originalQuestion.AcceptedAnswer,
+                StringComparison.Ordinal);
+            return answerUnchanged
+                ? originalQuestion.OpenTextRule ?? new OpenTextRule()
+                : QuizVariantService.PreserveOpenTextRule(originalQuestion) ?? new OpenTextRule();
+        }
+
+        var draftRule = GeneratedOpenTextParser.TryParseRuleForDraft(rawDraft?.OpenTextRule);
+        return draftRule ?? new OpenTextRule();
     }
 
     private static QuestionContent? SourceAt(

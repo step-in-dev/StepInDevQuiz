@@ -94,13 +94,13 @@ public sealed class QuizVariantOpenTextTests
         var source = ReadyQuiz(OpenText("Корень из 2 с точностью до сотых?", "1.41", rule));
         var client = new FakeLlmChatClient(
             VariantJson("Корень из 3 с точностью до сотых?", "1.73 см"),
-            VariantJson("Корень из 3 с точностью до сотых?", "1,73"),
-            OkAuditJson(1));
+            FixedOpenTextAuditJson(1, "Корень из 3 с точностью до сотых?", "1,73"));
 
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 
         var question = result.Quiz.Questions.Single();
-        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("У вопроса 1 верный ответ должен быть числом."));
         Assert.That(question.AcceptedAnswer, Is.EqualTo("1,73"));
         Assert.That(question.OpenTextRule, Is.EqualTo(new OpenTextRule(OpenTextMode.Numeric, NumericTolerance: 0.01m)));

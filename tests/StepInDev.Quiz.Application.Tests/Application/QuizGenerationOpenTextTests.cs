@@ -54,15 +54,16 @@ public sealed class QuizGenerationOpenTextTests
     {
         var client = new FakeLlmChatClient(
             OpenTextQuizJson("12 см", """{ "mode": "numeric" }"""),
-            OpenTextQuizJson("12", """{ "mode": "numeric" }"""),
-            OkAuditJson(1));
+            FixedOpenTextAuditJson(1, "What is the answer?", "12", """{ "mode": "numeric" }"""));
 
         var generated = await new QuizGenerationService(client)
             .Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("У вопроса 1 верный ответ должен быть числом."));
         Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("12"));
+        Assert.That(generated.Questions[0].OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
     }
 
     [Test]
@@ -131,6 +132,7 @@ public sealed class QuizGenerationOpenTextTests
             new QuizGenerationService(client).Generate(Request("Python", 1, QuizGenerationQuestionTypes.OpenText), Settings));
 
         Assert.That(ex!.Message, Does.Contain("вывод программы — не больше 8 строк и 200 символов"));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.CallCount, Is.EqualTo(2));
     }
 

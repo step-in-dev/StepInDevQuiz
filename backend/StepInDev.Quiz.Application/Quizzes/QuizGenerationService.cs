@@ -76,31 +76,48 @@ public sealed class QuizGenerationService : IQuizGenerationService
             materialSession.InlineFileList);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
-        var generated = await LlmGenerationHelper.CompleteWithRepairAsync(
+        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
             completionRequest,
-            content => ParseOrThrowEmpty(content, questionCount, request.AssignPoints),
+            content => GeneratedQuizDraftParser.ParseQuizDraft(content, questionCount, request.AssignPoints),
             LlmRepairKind.Quiz,
             cancellationToken);
 
-        var audited = await GeneratedQuizAuditor.AuditAsync(
-            generated.Questions,
+        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+            draft.Slots,
             _chatClient,
             configured,
             new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
             cancellationToken);
-        return generated with { Questions = audited };
-    }
-
-    private static GeneratedQuiz ParseOrThrowEmpty(string? content, int questionCount, bool assignPoints)
-    {
-        if (string.IsNullOrWhiteSpace(content))
+        var questions = audited
+            .Where(question => question is not null)
+            .Select(question => question!)
+            .OrderBy(question => question.Points)
+            .ToList();
+        if (questions.Count == 0)
         {
-            throw new QuizGenerationException("Модель вернула пустой ответ.");
+            throw NoSurvivingQuestions(draft.Slots);
         }
 
-        return Parse(content, questionCount, assignPoints);
+        return new GeneratedQuiz(draft.Title, questions);
     }
+
+    private static QuizGenerationException NoSurvivingQuestions(IReadOnlyList<QuizAuditDraftSlot> slots)
+    {
+        if (slots.Count > 0 && slots.All(slot => slot.IsLongOpenTextFailure))
+        {
+            return new QuizGenerationException(AllOpenTextDroppedMessage());
+        }
+
+        var firstError = slots
+            .Select(slot => slot.ValidationError)
+            .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
+        return new QuizGenerationException(
+            firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+    }
+
+    private static string AllOpenTextDroppedMessage() =>
+        $"Все открытые вопросы отброшены: верный ответ должен содержать не больше двух токенов, а вывод программы — не больше {GeneratedOpenTextParser.MaxGeneratedProgramOutputLines} строк и {GeneratedOpenTextParser.MaxGeneratedProgramOutputChars} символов. Сократите ответ или сделайте вопрос с вариантами.";
 
     public static int ClampQuestionCount(int questionCount)
     {
@@ -114,8 +131,32 @@ public sealed class QuizGenerationService : IQuizGenerationService
 
     internal static GeneratedQuiz Parse(string content, int questionCount, bool assignPoints = true)
     {
-        var document = GeneratedQuizParser.DeserializeDocument(content);
-        return ToGeneratedQuiz(document, ClampQuestionCount(questionCount), assignPoints);
+        var draft = GeneratedQuizDraftParser.ParseQuizDraft(
+            content,
+            ClampQuestionCount(questionCount),
+            assignPoints);
+        var questions = new List<QuestionContent>(draft.Slots.Count);
+        foreach (var slot in draft.Slots)
+        {
+            if (slot.Question is not null)
+            {
+                questions.Add(slot.Question);
+            }
+            else if (!slot.IsLongOpenTextFailure)
+            {
+                throw new QuizGenerationException(
+                    slot.ValidationError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+            }
+        }
+
+        if (questions.Count == 0)
+        {
+            throw new QuizGenerationException(AllOpenTextDroppedMessage());
+        }
+
+        // Persist easiest-first so the editor and student player show that order.
+        // OrderBy is stable, so equal points keep the model's relative order.
+        return new GeneratedQuiz(draft.Title, questions.OrderBy(question => question.Points).ToList());
     }
 
     internal static string BuildUserPrompt(
@@ -348,7 +389,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
                 "Most questions are 1 or 2 points."),
             QuizGenerationDifficulty.Challenge => new DifficultyProfile(
                 Instruction:
-                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 5 steps and matching questions 5–6 pairs. Follow the question plan. Challenge is the demand, not the job.",
+                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 4–5 steps (never repeat or pad steps just to reach 5) and matching questions 5–6 pairs. Follow the question plan. Challenge is the demand, not the job.",
                 SizeRule:
                 "Keep a program, a calculation, or a quoted passage to at most 8 lines. One nested loop or condition is allowed.",
                 EdgeRule:
@@ -438,54 +479,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
             2 => $"\"{names[0]}\" and \"{names[1]}\"",
             _ => $"{string.Join(", ", names.Take(names.Count - 1).Select(name => $"\"{name}\""))}, and \"{names[^1]}\""
         };
-    }
-
-    private static GeneratedQuiz ToGeneratedQuiz(
-        GeneratedQuizDocument document,
-        int questionCount,
-        bool assignPoints)
-    {
-        var title = document.Title?.Trim() ?? string.Empty;
-        if (title.Length == 0)
-        {
-            throw new QuizGenerationException("У сгенерированного теста нет названия.");
-        }
-
-        if (document.Questions is null || document.Questions.Count == 0)
-        {
-            throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
-        }
-
-        var take = Math.Min(document.Questions.Count, questionCount);
-        var questions = new List<QuestionContent>(take);
-        var droppedLongOpenText = 0;
-        for (var index = 0; index < take; index++)
-        {
-            var content = GeneratedQuizParser.ToQuestion(document.Questions[index], index, assignPoints);
-            if (content is not null)
-            {
-                questions.Add(content);
-            }
-            else
-            {
-                droppedLongOpenText++;
-            }
-        }
-
-        if (questions.Count == 0)
-        {
-            if (droppedLongOpenText > 0)
-            {
-                throw new QuizGenerationException(
-                    $"Все открытые вопросы отброшены: верный ответ должен содержать не больше двух токенов, а вывод программы — не больше {GeneratedOpenTextParser.MaxGeneratedProgramOutputLines} строк и {GeneratedOpenTextParser.MaxGeneratedProgramOutputChars} символов. Сократите ответ или сделайте вопрос с вариантами.");
-            }
-
-            throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
-        }
-
-        // Persist easiest-first so the editor and student player show that order.
-        // OrderBy is stable, so equal points keep the model's relative order.
-        return new GeneratedQuiz(title, questions.OrderBy(question => question.Points).ToList());
     }
 
     private readonly record struct QuestionFormSpec(

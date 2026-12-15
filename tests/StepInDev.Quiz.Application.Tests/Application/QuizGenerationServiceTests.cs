@@ -691,7 +691,8 @@ public sealed class QuizGenerationServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(duplicateChoices, SingleChoiceJson(), OkAuditJson(1));
+        const string auditFix = """{"results":[{"number":1,"ok":false,"reason":"Duplicate choice text.","prompt":"Pick one","choices":[{"text":"Paris","isCorrect":true},{"text":"Lyon","isCorrect":false},{"text":"Marseille","isCorrect":false}]}]}""";
+        var client = new FakeLlmChatClient(duplicateChoices, auditFix);
         var reported = new List<LlmToolActivity>();
         var service = new QuizGenerationService(client);
 
@@ -699,19 +700,18 @@ public sealed class QuizGenerationServiceTests
             Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice),
             Settings,
             toolProgress: new CollectingProgress(reported));
-
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
-        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("повторяется текст варианта"));
         Assert.That(client.UserPrompts[1], Does.Contain("Paris"));
-        Assert.That(client.UserPrompts[1], Does.Contain("Original request:"));
-        Assert.That(client.UserPrompts[1], Does.Contain("Capitals"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("Original request:"));
         Assert.That(client.ToolsPerCall[1], Is.Null);
-        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             reported.Select(activity => activity.DisplayText),
-            Is.EqualTo(RepairThenCheckingQuestions));
+            Is.EqualTo(CheckingQuestionsStatusOnly));
     }
 
     [Test]
@@ -733,12 +733,12 @@ public sealed class QuizGenerationServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(duplicateChoices, duplicateChoices);
+        var client = new FakeLlmChatClient(duplicateChoices, OkAuditJson(1));
         var service = new QuizGenerationService(client);
-
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Capitals", 1, QuizGenerationQuestionTypes.SingleChoice), Settings));
         Assert.That(ex!.Message, Does.Contain("повторяется текст варианта"));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.CallCount, Is.EqualTo(2));
     }
 

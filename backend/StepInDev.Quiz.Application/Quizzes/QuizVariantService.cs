@@ -89,21 +89,21 @@ public sealed class QuizVariantService : IQuizVariantService
             textSlots,
             materialSession.HasMaterials,
             materialSession.InlineFileList);
-        var variant = await LlmGenerationHelper.CompleteWithRepairAsync(
+        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
             new LlmCompletionRequest(systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress),
-            content => ParseAndValidate(content, source, textSlots, imageSlots),
+            content => GeneratedQuizDraftParser.ParseVariantDraft(content, source, textSlots, imageSlots),
             LlmRepairKind.Variant,
             cancellationToken);
 
-        var sources = new QuestionContent?[variant.Questions.Count];
+        var sources = new QuestionContent?[source.Questions.Count];
         foreach (var (index, question) in textSlots)
         {
             sources[index] = question;
         }
 
-        var audited = await GeneratedQuizAuditor.AuditAsync(
-            variant.Questions,
+        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+            draft.Slots,
             _chatClient,
             configured,
             new QuizAuditOptions(
@@ -112,7 +112,32 @@ public sealed class QuizVariantService : IQuizVariantService
                 sources,
                 (index, candidate) => AcceptAuditRewrite(sources, index, candidate)),
             cancellationToken);
-        return new QuizVariantResult(variant with { Questions = audited }, imageSlots.Count);
+
+        var surviving = new List<QuestionContent>(draft.Slots.Count);
+        var survivingText = 0;
+        for (var index = 0; index < draft.Slots.Count; index++)
+        {
+            if (audited[index] is { } question)
+            {
+                surviving.Add(question);
+                if (!draft.Slots[index].IsPreservedImage)
+                {
+                    survivingText++;
+                }
+            }
+        }
+
+        if (survivingText == 0)
+        {
+            var firstError = draft.Slots
+                .Where(slot => !slot.IsPreservedImage)
+                .Select(slot => slot.ValidationError)
+                .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
+            throw new QuizGenerationException(
+                firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+        }
+
+        return new QuizVariantResult(new GeneratedQuiz(draft.Title, surviving), imageSlots.Count);
     }
 
     internal static GeneratedQuiz ParseAndValidate(
@@ -121,73 +146,20 @@ public sealed class QuizVariantService : IQuizVariantService
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
         IReadOnlyList<(int Index, QuestionContent Question)> imageSlots)
     {
-        if (string.IsNullOrWhiteSpace(content))
+        var draft = GeneratedQuizDraftParser.ParseVariantDraft(content, source, textSlots, imageSlots);
+        var questions = new List<QuestionContent>(draft.Slots.Count);
+        foreach (var slot in draft.Slots)
         {
-            throw new QuizGenerationException("Модель вернула пустой ответ.");
-        }
-
-        var document = GeneratedQuizParser.DeserializeDocument(content);
-        var title = document.Title?.Trim() ?? string.Empty;
-        if (title.Length == 0)
-        {
-            title = QuizVariantTitle.BaseTitle(source.Title);
-        }
-
-        if (document.Questions is null || document.Questions.Count != textSlots.Count)
-        {
-            throw new QuizGenerationException(
-                $"Вариант должен содержать ровно {textSlots.Count} вопрос(ов) без изображения.");
-        }
-
-        var generatedBySlot = new QuestionContent?[source.Questions.Count];
-        for (var i = 0; i < textSlots.Count; i++)
-        {
-            var (sourceIndex, sourceQuestion) = textSlots[i];
-            var enforcedRule = PreserveOpenTextRule(sourceQuestion);
-            var (maxOutputLines, maxOutputChars) = ProgramOutputLimits(sourceQuestion);
-            var parsed = GeneratedQuizParser.ToQuestion(
-                document.Questions[i],
-                i,
-                assignPoints: true,
-                dropLongOpenText: false,
-                enforcedOpenTextRule: enforcedRule ?? new OpenTextRule(),
-                maxProgramOutputLines: maxOutputLines,
-                maxProgramOutputChars: maxOutputChars)
-                ?? throw new QuizGenerationException($"У вопроса {i + 1} нет формулировки.");
-
-            if (parsed.Type != sourceQuestion.Type)
+            if (slot.Question is null)
             {
                 throw new QuizGenerationException(
-                    $"У вопроса {i + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».");
+                    slot.ValidationError ?? $"Не удалось собрать вопрос {questions.Count + 1}.");
             }
 
-            if (sourceQuestion.Type != QuestionType.Matching)
-            {
-                EnsurePromptDiffers(sourceQuestion, parsed, i);
-            }
-
-            EnsureAnswerDiffers(sourceQuestion, parsed, i);
-
-            generatedBySlot[sourceIndex] = parsed with
-            {
-                Points = sourceQuestion.Points,
-                OpenTextRule = enforcedRule
-            };
+            questions.Add(slot.Question);
         }
 
-        foreach (var (index, question) in imageSlots)
-        {
-            generatedBySlot[index] = GeneratedQuizParser.CloneWithNewIds(question);
-        }
-
-        var questions = new List<QuestionContent>(source.Questions.Count);
-        for (var index = 0; index < generatedBySlot.Length; index++)
-        {
-            questions.Add(generatedBySlot[index]
-                ?? throw new QuizGenerationException($"Не удалось собрать вопрос {index + 1}."));
-        }
-
-        return new GeneratedQuiz(title, questions);
+        return new GeneratedQuiz(draft.Title, questions);
     }
 
     internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
@@ -379,7 +351,7 @@ public sealed class QuizVariantService : IQuizVariantService
         }
     }
 
-    private static void EnsurePromptDiffers(QuestionContent source, QuestionContent variant, int index)
+    internal static void EnsurePromptDiffers(QuestionContent source, QuestionContent variant, int index)
     {
         if (string.Equals(source.Prompt.Trim(), variant.Prompt.Trim(), StringComparison.Ordinal))
         {
@@ -388,7 +360,7 @@ public sealed class QuizVariantService : IQuizVariantService
         }
     }
 
-    private static void EnsureAnswerDiffers(QuestionContent source, QuestionContent variant, int index)
+    internal static void EnsureAnswerDiffers(QuestionContent source, QuestionContent variant, int index)
     {
         switch (source.Type)
         {

@@ -370,9 +370,10 @@ public sealed class GeneratedQuizParserTests
             service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
         Assert.That(ex!.Message, Does.Contain("не больше двух токенов"));
         Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("не больше двух токенов"));
-        Assert.That(client.UserPrompts[1], Does.Contain("Topic and focus:"));
-        Assert.That(client.UserPrompts[1], Does.Contain("Fractions"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("Topic and focus:"));
     }
 
     [Test]

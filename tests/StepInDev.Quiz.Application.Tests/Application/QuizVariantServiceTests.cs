@@ -172,23 +172,23 @@ public sealed class QuizVariantServiceTests
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
             OpenTextVariantJson("Чему равно 2+2?", "6"),
-            OpenTextVariantJson("Чему равно 5+1?", "6"), OkAuditJson(1));
+            FixedOpenTextAuditJson(1, "Чему равно 5+1?", "6"));
         var service = new QuizVariantService(client);
         var progress = new List<LlmToolActivity>();
-
         var result = await service.CreateVariant(
             new QuizVariantRequest(source),
             Settings,
             new CollectingProgress(progress));
-
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
-        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("формулировка совпадает"));
-        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
+        Assert.That(client.UserPrompts[1], Does.Contain("\"source\""));
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
             progress.Select(item => item.DisplayText),
-            Is.EqualTo(RepairThenCheckingQuestions));
+            Is.EqualTo(CheckingQuestionsStatusOnly));
         Assert.That(client.ToolsPerCall[1], Is.Null);
     }
 
@@ -198,13 +198,12 @@ public sealed class QuizVariantServiceTests
         var source = ReadyQuiz(OpenText("Чему равно 2+2?", "4"));
         var client = new FakeLlmChatClient(
             OpenTextVariantJson("Чему равно 2+2?", "6"),
-            OpenTextVariantJson("Чему равно 2+2?", "8"));
+            OkAuditJson(1));
         var service = new QuizVariantService(client);
-
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.CreateVariant(new QuizVariantRequest(source), Settings));
-
         Assert.That(ex!.Message, Does.Contain("формулировка совпадает"));
+        Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.CallCount, Is.EqualTo(2));
     }
 

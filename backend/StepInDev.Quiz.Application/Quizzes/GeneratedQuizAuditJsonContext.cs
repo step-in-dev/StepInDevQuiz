@@ -27,7 +27,8 @@ internal sealed record QuizAuditRequestItem(
     string? AcceptedAnswer = null,
     QuizAuditOpenTextRulePayload? OpenTextRule = null,
     IReadOnlyList<QuizAuditChoicePayload>? Choices = null,
-    QuizAuditSourcePayload? Source = null);
+    QuizAuditSourcePayload? Source = null,
+    string? ValidationError = null);
 
 internal sealed class QuizAuditResponseDocument
 {

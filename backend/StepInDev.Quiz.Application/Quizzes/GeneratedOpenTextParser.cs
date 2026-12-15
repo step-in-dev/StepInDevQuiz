@@ -113,6 +113,43 @@ internal static class GeneratedOpenTextParser
             OpenTextRule: rule?.NormalizeForStorage());
     }
 
+    /// <summary>
+    /// Safely parses a draft's <c>openTextRule</c> flags for audit repair: returns <c>null</c>
+    /// instead of throwing on an unknown mode or a negative numeric tolerance.
+    /// </summary>
+    internal static OpenTextRule? TryParseRuleForDraft(GeneratedOpenTextRuleDocument? document)
+    {
+        if (document is null)
+        {
+            return null;
+        }
+
+        var mode = document.Mode?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "text" => (OpenTextMode?)OpenTextMode.Text,
+            "numeric" or "number" => OpenTextMode.Numeric,
+            "program-output" or "programoutput" or "program_output" or "output" => OpenTextMode.ProgramOutput,
+            _ => null
+        };
+        if (mode is null
+            || (mode == OpenTextMode.Numeric && document.NumericTolerance is < 0m))
+        {
+            return null;
+        }
+
+        return new OpenTextRule(
+            mode.Value,
+            CaseSensitive: document.CaseSensitive == true,
+            IgnoreWhitespace: document.IgnoreWhitespace == true,
+            NumericTolerance: document.NumericTolerance is > 0m ? document.NumericTolerance : null)
+            .NormalizeForStorage();
+    }
+
+    internal static bool IsLongOpenTextError(string? message) =>
+        message is not null
+        && (message.Contains("не больше двух токенов", StringComparison.Ordinal)
+            || message.Contains("вывод программы слишком длинный", StringComparison.Ordinal));
+
     private static OpenTextRule? ParseRule(GeneratedOpenTextRuleDocument? document, int index)
     {
         if (document is null)

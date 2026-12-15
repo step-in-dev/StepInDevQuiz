@@ -140,22 +140,41 @@ internal static class GeneratedQuizParser
             source.OpenTextRule);
     }
 
-    private static int ClampPoints(int? points) =>
+    internal static int ClampPoints(int? points) =>
         points is null
             ? QuizLimits.DefaultQuestionPoints
             : QuizLimits.NormalizeQuestionPoints(points.Value);
 
+    internal static bool TryParseQuestionType(string? type, out QuestionType parsed)
+    {
+        switch (type?.Trim().ToLowerInvariant())
+        {
+            case "single-choice" or "singlechoice":
+                parsed = QuestionType.SingleChoice;
+                return true;
+            case "multiple-choice" or "multiplechoice":
+                parsed = QuestionType.MultipleChoice;
+                return true;
+            case "open-text" or "opentext" or "open-question":
+                parsed = QuestionType.OpenText;
+                return true;
+            case "order":
+                parsed = QuestionType.Order;
+                return true;
+            case "matching":
+                parsed = QuestionType.Matching;
+                return true;
+            default:
+                parsed = default;
+                return false;
+        }
+    }
+
     private static QuestionType ParseQuestionType(string? type, int index)
     {
-        return type?.Trim().ToLowerInvariant() switch
-        {
-            "single-choice" or "singlechoice" => QuestionType.SingleChoice,
-            "multiple-choice" or "multiplechoice" => QuestionType.MultipleChoice,
-            "open-text" or "opentext" or "open-question" => QuestionType.OpenText,
-            "order" => QuestionType.Order,
-            "matching" => QuestionType.Matching,
-            _ => throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{type}».")
-        };
+        return TryParseQuestionType(type, out var parsed)
+            ? parsed
+            : throw new QuizGenerationException($"У вопроса {index + 1} неподдерживаемый тип «{type}».");
     }
 
     private static List<ChoiceContent> ToChoices(
