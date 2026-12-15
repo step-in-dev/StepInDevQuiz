@@ -6,7 +6,6 @@
              DragDrop.AllowDrop="True"
              DragDrop.DragEnter="OnMaterialDragEnter"
              DragDrop.DragOver="OnMaterialDragOver"
-             DragDrop.DragLeave="OnMaterialDragLeave"
              DragDrop.Drop="OnMaterialDrop">
     <UserControl.Styles>
         <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
