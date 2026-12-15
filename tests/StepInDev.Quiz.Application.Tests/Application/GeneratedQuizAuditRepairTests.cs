@@ -355,6 +355,38 @@ public sealed class GeneratedQuizAuditRepairTests
     }
 
     [Test]
+    public async Task CreateVariant_LeadingImageQuestion_AuditNumberMatchesValidationError()
+    {
+        var imageQuestion = SourceSingleChoice("Что на рисунке?", 1, "Круг", "Квадрат", "Треугольник", "Овал")
+            with { ImageId = ImageId };
+        var source = ReadyQuiz(
+            imageQuestion,
+            SourceOpenText("Чему равно 2+2?", "4", points: 2));
+        var variantJson = QuizJson(OpenTextQuestion("Чему равно 2+2?", 1, "6"));
+        var auditJson = FixedOpenTextAuditJson(2, "Чему равно 3+3?", "6");
+        var client = new FakeLlmChatClient(variantJson, auditJson);
+
+        var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
+
+        var items = AuditItems(client.UserPrompts[1]);
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].GetProperty("number").GetInt32(), Is.EqualTo(2));
+        Assert.That(
+            items[0].GetProperty("validationError").GetString(),
+            Does.Contain("У вопроса 2"));
+        Assert.That(
+            items[0].GetProperty("validationError").GetString(),
+            Does.Contain("формулировка совпадает"));
+        Assert.That(result.CopiedImageQuestions, Is.EqualTo(1));
+        Assert.That(result.Quiz.Questions, Has.Count.EqualTo(2));
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Что на рисунке?"));
+        Assert.That(result.Quiz.Questions[0].ImageId, Is.EqualTo(ImageId));
+        Assert.That(result.Quiz.Questions[1].Prompt, Is.EqualTo("Чему равно 3+3?"));
+        Assert.That(result.Quiz.Questions[1].AcceptedAnswer, Is.EqualTo("6"));
+        Assert.That(result.Quiz.Questions[1].Points, Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task CreateVariant_WrongType_AuditorFixesAsSourceType()
     {
         var source = ReadyQuiz(SourceOpenText("Чему равно 2+2?", "4", points: 2));

@@ -88,7 +88,9 @@ internal static class GeneratedQuizDraftParser
         for (var i = 0; i < textSlots.Count; i++)
         {
             var (sourceIndex, sourceQuestion) = textSlots[i];
-            slots[sourceIndex] = ParseVariantSlot(document.Questions[i], i, sourceQuestion);
+            // Pass sourceIndex (not the text-slot position i) so validation-error
+            // numbering matches audit numbers, which use the slot position.
+            slots[sourceIndex] = ParseVariantSlot(document.Questions[i], sourceIndex, sourceQuestion);
         }
 
         var result = new List<QuizAuditDraftSlot>(slots.Length);
