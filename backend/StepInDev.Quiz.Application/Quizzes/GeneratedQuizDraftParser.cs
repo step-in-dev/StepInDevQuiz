@@ -45,6 +45,18 @@ internal static class GeneratedQuizDraftParser
             slots.Add(ParseQuizSlot(document.Questions[index], index, assignPoints));
         }
 
+        // No slot has a known target type (every item is null or an unrecognized
+        // type): the auditor has no schema to repair against, so treat this as a
+        // document-level failure and let CompleteWithRepairAsync regenerate.
+        if (slots.Count > 0 && slots.All(slot => slot.TargetType is null))
+        {
+            var firstError = slots
+                .Select(slot => slot.ValidationError)
+                .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
+            throw new QuizGenerationException(
+                firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+        }
+
         return new QuizAuditDraft(title, slots);
     }
 
@@ -361,6 +373,14 @@ internal static class GeneratedQuizDraftParser
         {
             if (choice is null)
             {
+                // Keep a placeholder so payload indices stay aligned with the
+                // validation error (e.g. "У варианта 1 ... нет текста.").
+                result.Add(new QuizAuditChoicePayload(
+                    string.Empty,
+                    Match: targetType == QuestionType.Matching ? string.Empty : null,
+                    IsCorrect: targetType is QuestionType.Order or QuestionType.Matching
+                        ? null
+                        : false));
                 continue;
             }
 

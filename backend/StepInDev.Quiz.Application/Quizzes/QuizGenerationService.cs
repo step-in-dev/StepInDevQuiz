@@ -129,36 +129,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
     }
 
-    internal static GeneratedQuiz Parse(string content, int questionCount, bool assignPoints = true)
-    {
-        var draft = GeneratedQuizDraftParser.ParseQuizDraft(
-            content,
-            ClampQuestionCount(questionCount),
-            assignPoints);
-        var questions = new List<QuestionContent>(draft.Slots.Count);
-        foreach (var slot in draft.Slots)
-        {
-            if (slot.Question is not null)
-            {
-                questions.Add(slot.Question);
-            }
-            else if (!slot.IsLongOpenTextFailure)
-            {
-                throw new QuizGenerationException(
-                    slot.ValidationError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
-            }
-        }
-
-        if (questions.Count == 0)
-        {
-            throw new QuizGenerationException(AllOpenTextDroppedMessage());
-        }
-
-        // Persist easiest-first so the editor and student player show that order.
-        // OrderBy is stable, so equal points keep the model's relative order.
-        return new GeneratedQuiz(draft.Title, questions.OrderBy(question => question.Points).ToList());
-    }
-
     internal static string BuildUserPrompt(
         string prompt,
         QuizGenerationDifficulty difficulty,

@@ -308,6 +308,10 @@ public sealed class GeneratedQuizAuditRepairTests
         Assert.That(
             items[0].GetProperty("validationError").GetString(),
             Does.Contain("нет текста"));
+        var choices = items[0].GetProperty("choices");
+        Assert.That(choices.GetArrayLength(), Is.EqualTo(3));
+        Assert.That(choices[0].GetProperty("text").GetString(), Is.Empty);
+        Assert.That(choices[1].GetProperty("text").GetString(), Is.EqualTo("1/3"));
     }
 
     [Test]
@@ -446,6 +450,33 @@ public sealed class GeneratedQuizAuditRepairTests
         var validationError = items[0].GetProperty("validationError").GetString();
         Assert.That(validationError, Does.Contain("не должен содержать варианты"));
         Assert.That(validationError, Does.Not.Contain("нет текста"));
+    }
+
+    [Test]
+    public async Task Generate_HigherPointInvalidFirst_AuditUsesDraftOrderThenSortsEasiestFirst()
+    {
+        var quizJson = QuizJson(
+            SingleChoiceQuestion("Pick one", 3, "Paris", "paris", "Lyon"),
+            SingleChoiceQuestion("Which equals one half?", 1, "2/4", "1/3", "2/3"));
+        var auditJson = AuditSingleChoiceRewrite(1, "Pick one", "Paris", "Lyon", "Marseille");
+        var client = new FakeLlmChatClient(quizJson, auditJson);
+
+        var generated = await new QuizGenerationService(client).Generate(Request("Capitals", 2), Settings);
+
+        var items = AuditItems(client.UserPrompts[1]);
+        Assert.That(items[0].GetProperty("number").GetInt32(), Is.EqualTo(1));
+        Assert.That(
+            items[0].GetProperty("validationError").GetString(),
+            Does.Contain("У вопроса 1"));
+        Assert.That(items[1].GetProperty("number").GetInt32(), Is.EqualTo(2));
+        Assert.That(items[1].TryGetProperty("validationError", out _), Is.False);
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Which equals one half?"));
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(1));
+        Assert.That(generated.Questions[1].Prompt, Is.EqualTo("Pick one"));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(3));
+        Assert.That(
+            generated.Questions[1].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["Paris", "Lyon", "Marseille"]));
     }
 
     [Test]

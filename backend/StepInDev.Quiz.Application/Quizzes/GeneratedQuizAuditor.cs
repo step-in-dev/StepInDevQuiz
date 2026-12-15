@@ -26,38 +26,6 @@ internal static class GeneratedQuizAuditor
         return new GeneratedQuizAuditJsonContext(options).ListQuizAuditRequestItem;
     }
 
-    public static async Task<IReadOnlyList<QuestionContent>> AuditAsync(
-        IReadOnlyList<QuestionContent> questions,
-        ILlmChatClient chatClient,
-        LlmSettings settings,
-        QuizAuditOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(questions);
-
-        var slots = new List<QuizAuditDraftSlot>(questions.Count);
-        foreach (var question in questions)
-        {
-            slots.Add(new QuizAuditDraftSlot(
-                Question: question,
-                RawDraft: null,
-                TargetType: question.Type,
-                Points: question.Points,
-                ValidationError: null,
-                IsLongOpenTextFailure: false,
-                IsPreservedImage: false));
-        }
-
-        var audited = await AuditDraftsAsync(slots, chatClient, settings, options, cancellationToken);
-        var result = new QuestionContent[questions.Count];
-        for (var index = 0; index < questions.Count; index++)
-        {
-            result[index] = audited[index] ?? questions[index];
-        }
-
-        return result;
-    }
-
     public static async Task<IReadOnlyList<QuestionContent?>> AuditDraftsAsync(
         IReadOnlyList<QuizAuditDraftSlot> slots,
         ILlmChatClient chatClient,

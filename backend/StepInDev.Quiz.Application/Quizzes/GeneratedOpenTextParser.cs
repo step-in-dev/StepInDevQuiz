@@ -125,7 +125,8 @@ internal static class GeneratedOpenTextParser
 
     /// <summary>
     /// Safely parses a draft's <c>openTextRule</c> flags for audit repair: returns <c>null</c>
-    /// instead of throwing on an unknown mode or a negative numeric tolerance.
+    /// instead of throwing on an unknown mode. A negative numeric tolerance is dropped
+    /// (only the tolerance, not the mode or flags) so the intended mode stays visible.
     /// </summary>
     internal static OpenTextRule? TryParseRuleForDraft(GeneratedOpenTextRuleDocument? document)
     {
@@ -134,8 +135,7 @@ internal static class GeneratedOpenTextParser
             return null;
         }
 
-        if (!TryParseMode(document.Mode, out var mode)
-            || (mode == OpenTextMode.Numeric && document.NumericTolerance is < 0m))
+        if (!TryParseMode(document.Mode, out var mode))
         {
             return null;
         }

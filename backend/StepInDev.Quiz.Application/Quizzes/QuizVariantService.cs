@@ -140,28 +140,6 @@ public sealed class QuizVariantService : IQuizVariantService
         return new QuizVariantResult(new GeneratedQuiz(draft.Title, surviving), imageSlots.Count);
     }
 
-    internal static GeneratedQuiz ParseAndValidate(
-        string? content,
-        QuizContent source,
-        IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
-        IReadOnlyList<(int Index, QuestionContent Question)> imageSlots)
-    {
-        var draft = GeneratedQuizDraftParser.ParseVariantDraft(content, source, textSlots, imageSlots);
-        var questions = new List<QuestionContent>(draft.Slots.Count);
-        foreach (var slot in draft.Slots)
-        {
-            if (slot.Question is null)
-            {
-                throw new QuizGenerationException(
-                    slot.ValidationError ?? $"Не удалось собрать вопрос {questions.Count + 1}.");
-            }
-
-            questions.Add(slot.Question);
-        }
-
-        return new GeneratedQuiz(draft.Title, questions);
-    }
-
     internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop searching and work from the source questions alone");

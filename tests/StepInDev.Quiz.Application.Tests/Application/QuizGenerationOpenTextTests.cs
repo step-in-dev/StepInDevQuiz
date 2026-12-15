@@ -50,6 +50,24 @@ public sealed class QuizGenerationOpenTextTests
     }
 
     [Test]
+    public async Task Generate_NegativeTolerance_AuditorFixOmitsRule_KeepsNumericModeWithoutTolerance()
+    {
+        var client = new FakeLlmChatClient(
+            OpenTextQuizJson("4", """{ "mode": "numeric", "numericTolerance": -1 }"""),
+            FixedOpenTextAuditJson(1, "What is 2 + 2?", "4"));
+
+        var generated = await new QuizGenerationService(client)
+            .Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
+
+        Assert.That(client.UserPrompts[1], Does.Contain("\"mode\":\"numeric\""));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("numericTolerance"));
+        Assert.That(client.UserPrompts[1], Does.Contain("точность не может быть отрицательной"));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("4"));
+        Assert.That(generated.Questions[0].OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
+        Assert.That(generated.Questions[0].OpenTextRule!.NumericTolerance, Is.Null);
+    }
+
+    [Test]
     public async Task Generate_NumericRule_NonNumberTriggersRepair()
     {
         var client = new FakeLlmChatClient(

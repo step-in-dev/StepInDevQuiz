@@ -309,11 +309,39 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
+        var client = new FakeLlmChatClient(json, json);
+        var service = new QuizGenerationService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Logic", 1), Settings));
         Assert.That(ex!.Message, Does.Contain("неподдерживаемый тип"));
+        Assert.That(client.CallCount, Is.EqualTo(2));
+        Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
+        Assert.That(client.UserPrompts[1], Does.Contain("неподдерживаемый тип"));
+    }
+
+    [Test]
+    public async Task Generate_AllUnknownTypes_RepairedOnceThenSucceeds()
+    {
+        const string badJson = """{"title":"Bad","questions":[{"prompt":"Is this true?","type":"true-false","choices":[]}]}""";
+        var client = new FakeLlmChatClient(badJson, SingleChoiceJson(), OkAuditJson(1));
+        var reported = new List<LlmToolActivity>();
+
+        var generated = await new QuizGenerationService(client).Generate(
+            Request("Logic", 1, QuizGenerationQuestionTypes.SingleChoice),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Which equals one half?"));
+        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
+        Assert.That(client.UserPrompts[1], Does.Contain("неподдерживаемый тип"));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(
+            reported.Select(activity => activity.DisplayText),
+            Is.EqualTo(RepairThenCheckingQuestions));
     }
 
     [Test]
