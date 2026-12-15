@@ -348,7 +348,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, owner);
+        ShellDialogs.BindMaterialPickers(viewModel, window);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
@@ -459,7 +459,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, owner);
+        ShellDialogs.BindMaterialPickers(viewModel, window);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();
@@ -513,7 +513,7 @@ public partial class MainViewModel : ViewModelBase
             DataContext = viewModel
         };
         viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, owner);
+        ShellDialogs.BindMaterialPickers(viewModel, window);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
         GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
         await viewModel.LoadAsync();

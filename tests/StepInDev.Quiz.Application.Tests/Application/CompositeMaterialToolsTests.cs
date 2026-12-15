@@ -115,6 +115,28 @@ public sealed class CompositeMaterialToolsTests
     }
 
     [Test]
+    public async Task GrepGlob_MatchesDisambiguatedFileByVirtualNameOnly()
+    {
+        using var first = new TempDirectory();
+        using var second = new TempDirectory();
+        await File.WriteAllTextAsync(first.File("notes.md"), "needle first\n");
+        await File.WriteAllTextAsync(second.File("notes.md"), "needle second\n");
+        var tools = new MaterialFolderTools(
+        [
+            MaterialSelection.File(first.File("notes.md")),
+            MaterialSelection.File(second.File("notes.md"))
+        ]);
+
+        var grep = await tools.ExecuteAsync(
+            "grep",
+            """{"pattern":"needle","glob":"notes.md"}""",
+            CancellationToken.None);
+
+        Assert.That(grep, Does.Contain("notes.md:"));
+        Assert.That(grep, Does.Not.Contain("notes (2).md"));
+    }
+
+    [Test]
     public async Task Tools_RejectTraversalAcrossVirtualRoots()
     {
         var tools = new MaterialFolderTools([MaterialSelection.BuiltIn("stepindev")]);

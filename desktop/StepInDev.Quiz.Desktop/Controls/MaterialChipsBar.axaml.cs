@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -47,9 +48,15 @@ public partial class MaterialChipsBar : UserControl
         InitializeComponent();
     }
 
-    private void OnAddFilesClick(object? sender, RoutedEventArgs e) => AddButton.Flyout?.Hide();
+    private void OnAddFilesClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
 
-    private void OnAddFolderClick(object? sender, RoutedEventArgs e) => AddButton.Flyout?.Hide();
+    private void OnAddFolderClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
+
+    // Button raises Click before executing its Command. Hiding the flyout
+    // synchronously would detach the popup and clear the button's
+    // DataContext (hence Command) before the command runs, so post the hide.
+    private void HideFlyoutAfterClick() =>
+        Dispatcher.UIThread.Post(() => AddButton.Flyout?.Hide());
 
     // Outside the composer the bar only reports drag effects and lets the
     // event bubble to the hosting frame (e.g. CreateVariantWindow), which
@@ -73,8 +80,10 @@ public partial class MaterialChipsBar : UserControl
 
     private void OnMaterialDrop(object? sender, DragEventArgs e)
     {
-        // Inside the prompt composer the composer owns the drop (single handling).
-        if (IsInsideComposer())
+        // Hosts with their own drop frame (prompt composer, create-variant
+        // frame) own the drop so their drag-over highlight clears; the bar
+        // handles drops only when standalone.
+        if (IsInsideDropFrame())
         {
             return;
         }
@@ -89,6 +98,11 @@ public partial class MaterialChipsBar : UserControl
 
     private bool IsInsideComposer() =>
         this.FindAncestorOfType<PromptMaterialsComposer>() is not null;
+
+    private bool IsInsideDropFrame() =>
+        IsInsideComposer()
+        || this.GetVisualAncestors().OfType<Border>()
+            .Any(border => border.Classes.Contains("composer-frame"));
 
     private bool CanAcceptDrop(DragEventArgs e) =>
         DataContext is MaterialPickerViewModel picker

@@ -14,6 +14,15 @@
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
     </Style>
+    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over TextBox.composer-prompt:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over Border.composer-footer">
+        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
+    </Style>
     <Style Selector="Border.composer-footer">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />

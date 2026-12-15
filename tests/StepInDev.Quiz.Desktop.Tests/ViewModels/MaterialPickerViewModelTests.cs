@@ -127,6 +127,33 @@ public sealed class MaterialPickerViewModelTests
     }
 
     [Test]
+    public async Task AddDroppedPaths_ValidDropAfterUnsupported_ClearsWarning()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var txtPath = Path.Combine(folder.FullName, "lesson.txt");
+        var pdfPath = Path.Combine(folder.FullName, "book.pdf");
+        await File.WriteAllTextAsync(txtPath, "text");
+        await File.WriteAllTextAsync(pdfPath, "%PDF");
+        try
+        {
+            var picker = new MaterialPickerViewModel([]);
+            var reported = new List<string>();
+            picker.ReportStatus = reported.Add;
+
+            picker.AddDroppedPaths([pdfPath]);
+            picker.AddDroppedPaths([txtPath]);
+
+            Assert.That(reported, Has.Count.EqualTo(2));
+            Assert.That(reported[0], Does.Contain("book.pdf"));
+            Assert.That(reported[1], Is.Empty);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [Test]
     public void SetSelections_ExplicitEmpty_StaysEmpty()
     {
         var picker = new MaterialPickerViewModel();

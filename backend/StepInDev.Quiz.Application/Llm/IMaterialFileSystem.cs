@@ -63,9 +63,11 @@ internal sealed class MaterialEntry : IMaterialEntry
 
     public static MaterialEntry DiskFile(string virtualPath, string diskPath, bool isHiddenFromTools = false)
     {
+        // Name is the virtual (possibly disambiguated) file name, not the disk
+        // one, so glob matching sees e.g. "notes (2).md" as mounted.
         return new MaterialEntry(
             virtualPath,
-            Path.GetFileName(diskPath),
+            virtualPath.Split('/')[^1],
             isDirectory: false,
             () => File.OpenRead(diskPath),
             isHiddenFromTools,

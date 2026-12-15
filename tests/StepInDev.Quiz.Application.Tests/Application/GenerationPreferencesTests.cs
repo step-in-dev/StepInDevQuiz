@@ -86,6 +86,9 @@ public sealed class GenerationPreferencesTests
         Assert.That(MaterialSelection.PathsEqual("/", "/"), Is.True);
         Assert.That(MaterialSelection.PathsEqual("/lessons/", "/lessons"), Is.True);
         Assert.That(MaterialSelection.PathsEqual("/Lessons", "/lessons"), Is.EqualTo(OperatingSystem.IsWindows()));
+        Assert.That(
+            MaterialSelection.PathsEqual("C:\\docs\\a.txt", "C:/docs/a.txt"),
+            Is.EqualTo(OperatingSystem.IsWindows()));
         Assert.That(MaterialSelection.PathsEqual(null, "/lessons"), Is.False);
     }
 

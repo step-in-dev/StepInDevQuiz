@@ -39,9 +39,9 @@ public sealed partial class MaterialChipViewModel : ViewModelBase
         Selection = selection;
         _remove = remove;
         _canRemove = canRemove ?? (() => true);
-        Label = CreateLabel(selection);
-        ToolTip = CreateToolTip(selection);
         IsMissing = CheckMissing(selection);
+        Label = CreateLabel(selection);
+        ToolTip = CreateToolTip(selection, IsMissing);
     }
 
     public MaterialSelection Selection { get; }
@@ -78,7 +78,7 @@ public sealed partial class MaterialChipViewModel : ViewModelBase
         return string.IsNullOrWhiteSpace(name) ? selection.Value : name;
     }
 
-    private static string CreateToolTip(MaterialSelection selection)
+    private static string CreateToolTip(MaterialSelection selection, bool isMissing)
     {
         if (selection.Kind == MaterialSelectionKind.BuiltInPack)
         {
@@ -91,7 +91,7 @@ public sealed partial class MaterialChipViewModel : ViewModelBase
             return $"{pack.DisplayName} — {count} {FilesWord(count)}";
         }
 
-        return CheckMissing(selection)
+        return isMissing
             ? $"Не найдено: {selection.Value}"
             : selection.Value;
     }
@@ -236,6 +236,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
     private void AddPaths(IEnumerable<string> paths, bool reportUnsupported)
     {
         var unsupported = new List<string>();
+        var addedAny = false;
         foreach (var rawPath in paths ?? [])
         {
             var path = rawPath?.Trim() ?? string.Empty;
@@ -247,10 +248,12 @@ public partial class MaterialPickerViewModel : ViewModelBase
             if (Directory.Exists(path))
             {
                 AddSelection(MaterialSelection.Folder(path));
+                addedAny = true;
             }
             else if (File.Exists(path) && IsSupportedMaterialFile(path))
             {
                 AddSelection(MaterialSelection.File(path));
+                addedAny = true;
             }
             else
             {
@@ -261,6 +264,11 @@ public partial class MaterialPickerViewModel : ViewModelBase
         if (reportUnsupported && unsupported.Count > 0)
         {
             ReportStatus?.Invoke($"Пропущены неподдерживаемые файлы: {string.Join(", ", unsupported)}");
+        }
+        else if (addedAny)
+        {
+            // A successful add supersedes an earlier unsupported-files warning.
+            ReportStatus?.Invoke(string.Empty);
         }
     }
 

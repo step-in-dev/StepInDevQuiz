@@ -49,6 +49,11 @@ public sealed record MaterialSelection(MaterialSelectionKind Kind, string Value)
     private static string NormalizePathKey(string value)
     {
         var trimmed = value.Trim();
+        if (OperatingSystem.IsWindows())
+        {
+            trimmed = trimmed.Replace('\\', '/');
+        }
+
         var separators = OperatingSystem.IsWindows() ? "/\\" : "/";
         var rootLength = Path.GetPathRoot(trimmed)?.Length ?? 0;
         var end = trimmed.Length;
