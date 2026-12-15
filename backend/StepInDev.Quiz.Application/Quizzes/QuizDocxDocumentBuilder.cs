@@ -217,7 +217,7 @@ public sealed class QuizDocxDocumentBuilder
         {
             var id = display[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            lines.AddRange(QuizDocxPlainText.PrefixedLines(
+            lines.AddRange(BuildOrderStepLines(
                 QuizDocxLetters.Label(index),
                 byId[id].Text));
         }
@@ -233,6 +233,39 @@ public sealed class QuizDocxDocumentBuilder
                 [],
                 question.Points),
             new QuizDocxAnswer(number, QuizDocxPlainText.PlainAnswer(answer)));
+    }
+
+    private static IReadOnlyList<QuizDocxLine> BuildOrderStepLines(string label, string stepText)
+    {
+        var (indentSpaces, body) = OrderStepIndentation.Split(stepText);
+        var stepLines = QuizDocxPlainText.PrefixedLines(label, body);
+        if (indentSpaces <= 0 || stepLines.Count == 0 || stepLines[0].Table is not null)
+        {
+            return stepLines;
+        }
+
+        var firstSegments = stepLines[0].Segments;
+        if (firstSegments.Count < 2 || firstSegments[0].Kind != QuizDocxSegmentKind.Text)
+        {
+            return stepLines;
+        }
+
+        var spaces = new string(
+            ' ',
+            Math.Min(indentSpaces, OrderStepIndentation.MaxRenderIndentSpaces));
+        var updated = new List<QuizDocxSegment>(firstSegments.Count + 1)
+        {
+            firstSegments[0],
+            new(QuizDocxSegmentKind.CodeIndent, spaces)
+        };
+        for (var i = 1; i < firstSegments.Count; i++)
+        {
+            updated.Add(firstSegments[i]);
+        }
+
+        var result = stepLines.ToList();
+        result[0] = new QuizDocxLine(updated);
+        return result;
     }
 
     private (QuizDocxQuestionBlock Block, QuizDocxAnswer Answer) BuildMatching(int number, Question question)

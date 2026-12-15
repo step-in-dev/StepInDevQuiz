@@ -242,12 +242,14 @@ internal static class GeneratedQuizParser
                 $"Вопрос {index + 1} должен содержать от {MinGeneratedChoiceCount} до {MaxGeneratedOrderStepCount} шагов.");
         }
 
+        var normalized = OrderStepIndentation.NormalizeGeneratedSteps(
+            choices.Select(choice => choice?.Text).ToList());
         var steps = new List<ChoiceContent>(choices.Count);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
-            var text = choices[choiceIndex]?.Text?.Trim() ?? string.Empty;
-            if (text.Length == 0)
+            var text = normalized[choiceIndex];
+            if (string.IsNullOrWhiteSpace(text))
             {
                 throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
             }

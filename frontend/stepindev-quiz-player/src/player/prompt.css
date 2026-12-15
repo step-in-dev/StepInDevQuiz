@@ -168,3 +168,8 @@
   background: var(--code-inline-bg);
   color: var(--code-fg);
 }
+
+/* 1D Parsons: fixed indentation for nested code steps in Order cards. */
+.step .choice-text[data-indent] {
+  padding-left: min(calc(var(--step-indent, 0) * 0.6em), 40%);
+}

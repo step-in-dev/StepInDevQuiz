@@ -56,6 +56,35 @@ public sealed class GeneratedQuizAuditorPromptTests
     }
 
     [Test]
+    public void BuildSystemPrompt_InstructsPreservingNestedCodeIndentationInOrderSteps()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(
+            prompt,
+            Does.Contain("mark ok: false if nested code lacks leading spaces"));
+        Assert.That(prompt, Does.Contain("4/level Python, 2/level Pascal, before backticks"));
+        Assert.That(
+            prompt,
+            Does.Contain("Order steps one line (keep leading spaces before backticks for nested code"));
+        Assert.That(prompt, Does.Not.Contain("Order steps one line without indentation"));
+    }
+
+    [Test]
+    public void OrderStyle_InstructsPreservingNestedCodeIndentationBeforeBackticks()
+    {
+        var style = GeneratedQuizWritingRules.OrderStyle;
+
+        Assert.That(style, Does.Contain("spaces before the opening backtick"));
+        Assert.That(style, Does.Contain("4 spaces per level in Python"));
+        Assert.That(style, Does.Contain("2 spaces per level in Pascal"));
+        Assert.That(style, Does.Contain("\"    `print(i)`\""));
+        Assert.That(style, Does.Contain("\"  `s := s + i;`\""));
+        Assert.That(style, Does.Contain("    `print(i)`"));
+        Assert.That(style, Does.Not.Contain("without indentation"));
+    }
+
+    [Test]
     public void OrderStyle_ForbidsCompleteProgramInOrderPrompt()
     {
         Assert.That(

@@ -2,6 +2,7 @@ import { answerTextMaxLength } from '../attempt-limits';
 import type { Choice, Question } from '../document';
 import { fieldName } from './answers';
 import { appendChoiceText } from './prompt-dom';
+import { splitStepIndent } from './step-indent';
 
 export function createStepCard(
   ownerDocument: globalThis.Document,
@@ -20,7 +21,12 @@ export function createStepCard(
   grip.textContent = '⠿';
   rail.append(grip);
   row.append(rail);
-  appendChoiceText(ownerDocument, row, text);
+  const { indent, body } = splitStepIndent(text);
+  const choiceText = appendChoiceText(ownerDocument, row, body);
+  if (indent > 0) {
+    choiceText.dataset.indent = String(indent);
+    choiceText.style.setProperty('--step-indent', String(indent));
+  }
   return row;
 }
 

@@ -385,7 +385,9 @@ internal static class GeneratedQuizDraftParser
             }
 
             result.Add(new QuizAuditChoicePayload(
-                choice.Text?.Trim() ?? string.Empty,
+                targetType == QuestionType.Order
+                    ? OrderStepIndentation.NormalizeSingleStep(choice.Text)
+                    : choice.Text?.Trim() ?? string.Empty,
                 Match: targetType == QuestionType.Matching ? choice.Match?.Trim() : null,
                 IsCorrect: targetType is QuestionType.Order or QuestionType.Matching
                     ? null

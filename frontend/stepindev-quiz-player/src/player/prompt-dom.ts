@@ -58,7 +58,7 @@ export function appendChoiceText(
   ownerDocument: globalThis.Document,
   parent: HTMLElement,
   text: string,
-): void {
+): HTMLSpanElement {
   const wrapper = ownerDocument.createElement('span');
   wrapper.className = 'choice-text';
   const segments = splitCodeFences(text);
@@ -71,6 +71,7 @@ export function appendChoiceText(
   }
 
   parent.append(wrapper);
+  return wrapper;
 }
 
 function appendSegments(
