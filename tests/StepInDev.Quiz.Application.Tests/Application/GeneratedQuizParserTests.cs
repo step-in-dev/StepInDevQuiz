@@ -53,7 +53,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("One", 1), Settings));
@@ -72,7 +72,7 @@ public sealed class GeneratedQuizParserTests
             "{\"title\":\"Bad\",\"questions\":[{\"prompt\":\"Pick one\",\"type\":\"single-choice\",\"choices\":["
             + choiceJson
             + "]}]}";
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("One", 1), Settings));
@@ -98,7 +98,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Capitals", 1), Settings));
@@ -123,7 +123,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
@@ -152,7 +152,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Order", 1, QuizGenerationQuestionTypes.Order), Settings));
@@ -177,7 +177,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
@@ -210,7 +210,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
@@ -239,7 +239,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
@@ -265,7 +265,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
@@ -291,7 +291,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Match", 1, QuizGenerationQuestionTypes.Matching), Settings));
@@ -309,7 +309,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Logic", 1), Settings));
@@ -335,7 +335,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("One", 1), Settings));
@@ -353,7 +353,7 @@ public sealed class GeneratedQuizParserTests
               ]
             }
             """;
-        var service = new QuizGenerationService(new FakeLlmChatClient(json) { RepeatLastResponse = true });
+        var service = new QuizGenerationService(new FakeLlmChatClient(json, OkAuditJson(1)));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Science", 1), Settings));
@@ -363,7 +363,7 @@ public sealed class GeneratedQuizParserTests
     [Test]
     public void Generate_RejectsQuizWhenEveryOpenTextAnswerIsDropped()
     {
-        var client = new FakeLlmChatClient(OpenTextJson("the Pacific Ocean")) { RepeatLastResponse = true };
+        var client = new FakeLlmChatClient(OpenTextJson("the Pacific Ocean"), OkAuditJson(1));
         var service = new QuizGenerationService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>

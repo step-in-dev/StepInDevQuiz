@@ -99,7 +99,10 @@ internal static class GeneratedQuizAuditor
             {
                 var slotIndex = auditSlots[auditIndex];
                 var source = SourceAt(options?.SourceByIndex, slotIndex);
-                payload.Add(GeneratedQuizDraftParser.ToRequestItem(auditIndex + 1, slots[slotIndex], source));
+                // Number by slot position so each item's number matches the
+                // "У вопроса N ..." numbering inside any validationError, even
+                // when earlier slots are skipped (unknown type, preserved image).
+                payload.Add(GeneratedQuizDraftParser.ToRequestItem(slotIndex + 1, slots[slotIndex], source));
             }
 
             options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
@@ -207,17 +210,21 @@ internal static class GeneratedQuizAuditor
             return;
         }
 
+        var auditable = new HashSet<int>(auditSlots);
         foreach (var result in document.Results)
         {
             if (result is null
                 || result.Ok != false
-                || result.Number < 1
-                || result.Number > auditSlots.Count)
+                || result.Number < 1)
             {
                 continue;
             }
 
-            var slotIndex = auditSlots[result.Number - 1];
+            var slotIndex = result.Number - 1;
+            if ((uint)slotIndex >= (uint)slots.Count || !auditable.Contains(slotIndex))
+            {
+                continue;
+            }
             var slot = slots[slotIndex];
             if (slot.TargetType is null && slot.Question is null)
             {

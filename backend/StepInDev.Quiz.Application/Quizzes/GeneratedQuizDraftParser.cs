@@ -129,33 +129,15 @@ internal static class GeneratedQuizDraftParser
                 isLongOpenTextFailure: false);
         }
 
-        var nullChoiceIndex = NullChoiceIndex(raw);
-        if (nullChoiceIndex >= 0)
-        {
-            return InvalidSlot(
-                raw,
-                TryTargetType(raw),
-                points,
-                $"У варианта {nullChoiceIndex + 1} вопроса {index + 1} нет текста.",
-                isLongOpenTextFailure: false);
-        }
-
         try
         {
             var parsed = GeneratedQuizParser.ToQuestion(
                 raw,
                 index,
                 assignPoints,
-                dropLongOpenText: false);
-            if (parsed is null)
-            {
-                return InvalidSlot(
-                    raw,
-                    TryTargetType(raw),
-                    points,
-                    $"У вопроса {index + 1} верный ответ должен содержать не больше двух токенов.",
-                    isLongOpenTextFailure: true);
-            }
+                dropLongOpenText: false)
+                ?? throw new QuizGenerationException(
+                    $"У вопроса {index + 1} верный ответ должен содержать не больше двух токенов.");
 
             return new QuizAuditDraftSlot(
                 Question: parsed,
@@ -192,14 +174,14 @@ internal static class GeneratedQuizDraftParser
                 isLongOpenTextFailure: false);
         }
 
-        var nullChoiceIndex = NullChoiceIndex(raw);
-        if (nullChoiceIndex >= 0)
+        if (!GeneratedQuizParser.TryParseQuestionType(raw.Type, out var parsedType)
+            || parsedType != sourceQuestion.Type)
         {
             return InvalidSlot(
                 raw,
                 sourceQuestion.Type,
                 sourceQuestion.Points,
-                $"У варианта {nullChoiceIndex + 1} вопроса {index + 1} нет текста.",
+                $"У вопроса {index + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».",
                 isLongOpenTextFailure: false);
         }
 
@@ -216,11 +198,6 @@ internal static class GeneratedQuizDraftParser
                 maxProgramOutputLines: maxOutputLines,
                 maxProgramOutputChars: maxOutputChars)
                 ?? throw new QuizGenerationException($"У вопроса {index + 1} нет формулировки.");
-            if (parsed.Type != sourceQuestion.Type)
-            {
-                throw new QuizGenerationException(
-                    $"У вопроса {index + 1} тип должен остаться «{GeneratedQuizParser.ToJsonTypeName(sourceQuestion.Type)}».");
-            }
 
             if (sourceQuestion.Type != QuestionType.Matching)
             {
@@ -270,9 +247,6 @@ internal static class GeneratedQuizDraftParser
 
     private static QuestionType? TryTargetType(GeneratedQuestionDocument raw) =>
         GeneratedQuizParser.TryParseQuestionType(raw.Type, out var parsed) ? parsed : null;
-
-    private static int NullChoiceIndex(GeneratedQuestionDocument raw) =>
-        raw.Choices?.FindIndex(choice => choice is null) ?? -1;
 
     private static QuizAuditRequestItem ToValidRequestItem(
         int number,

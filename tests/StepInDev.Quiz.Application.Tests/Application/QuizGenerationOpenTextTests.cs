@@ -40,7 +40,7 @@ public sealed class QuizGenerationOpenTextTests
     public void Generate_NumericRule_RejectsNegativeTolerance()
     {
         var client = new FakeLlmChatClient(
-            OpenTextQuizJson("4", """{ "mode": "numeric", "numericTolerance": -1 }""")) { RepeatLastResponse = true };
+            OpenTextQuizJson("4", """{ "mode": "numeric", "numericTolerance": -1 }"""), OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings));
@@ -126,7 +126,7 @@ public sealed class QuizGenerationOpenTextTests
     {
         var output = string.Join('\n', Enumerable.Range(1, 9));
         var client = new FakeLlmChatClient(
-            OpenTextQuizJson(output, """{ "mode": "program-output" }""")) { RepeatLastResponse = true };
+            OpenTextQuizJson(output, """{ "mode": "program-output" }"""), OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizGenerationService(client).Generate(Request("Python", 1, QuizGenerationQuestionTypes.OpenText), Settings));
@@ -193,7 +193,7 @@ public sealed class QuizGenerationOpenTextTests
     [Test]
     public void Generate_UnknownMode_Throws()
     {
-        var client = new FakeLlmChatClient(OpenTextQuizJson("4", """{ "mode": "regex" }""")) { RepeatLastResponse = true };
+        var client = new FakeLlmChatClient(OpenTextQuizJson("4", """{ "mode": "regex" }"""), OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings));

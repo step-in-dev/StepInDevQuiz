@@ -328,6 +328,95 @@ public sealed class GeneratedQuizAuditRepairTests
     }
 
     [Test]
+    public async Task Generate_SkippedUnknownTypeSlot_AuditNumbersMatchValidationError()
+    {
+        var quizJson = QuizJson(
+            """{"prompt":"Is this true?","type":"true-false","choices":[]}""",
+            SingleChoiceQuestion("Which equals one half?", 1, "2/4", "1/3", "2/3"),
+            SingleChoiceQuestion("Pick one", 2, "Paris", "paris", "Lyon"));
+        var auditJson = AuditSingleChoiceRewrite(3, "Pick one", "Paris", "Lyon", "Marseille");
+        var client = new FakeLlmChatClient(quizJson, auditJson);
+
+        var generated = await new QuizGenerationService(client).Generate(Request("Mixed", 3), Settings);
+
+        var items = AuditItems(client.UserPrompts[1]);
+        Assert.That(items, Has.Count.EqualTo(2));
+        Assert.That(items[0].GetProperty("number").GetInt32(), Is.EqualTo(2));
+        Assert.That(items[0].TryGetProperty("validationError", out _), Is.False);
+        Assert.That(items[1].GetProperty("number").GetInt32(), Is.EqualTo(3));
+        Assert.That(
+            items[1].GetProperty("validationError").GetString(),
+            Does.Contain("У вопроса 3"));
+        Assert.That(generated.Questions, Has.Count.EqualTo(2));
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Which equals one half?"));
+        Assert.That(
+            generated.Questions[1].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["Paris", "Lyon", "Marseille"]));
+    }
+
+    [Test]
+    public async Task CreateVariant_WrongType_AuditorFixesAsSourceType()
+    {
+        var source = ReadyQuiz(SourceOpenText("Чему равно 2+2?", "4", points: 2));
+        var variantJson = QuizJson(SingleChoiceQuestion("Какое равно половине?", 1, "3/6", "1/3", "2/5"));
+        var auditJson = FixedOpenTextAuditJson(1, "Чему равно 3+3?", "6");
+        var client = new FakeLlmChatClient(variantJson, auditJson);
+
+        var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
+
+        var items = AuditItems(client.UserPrompts[1]);
+        Assert.That(items[0].GetProperty("type").GetString(), Is.EqualTo("open-text"));
+        Assert.That(
+            items[0].GetProperty("validationError").GetString(),
+            Does.Contain("тип должен остаться «open-text»"));
+        Assert.That(items[0].TryGetProperty("source", out _), Is.True);
+        Assert.That(result.Quiz.Questions, Has.Count.EqualTo(1));
+        Assert.That(result.Quiz.Questions[0].Type, Is.EqualTo(QuestionType.OpenText));
+        Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Чему равно 3+3?"));
+        Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
+        Assert.That(result.Quiz.Questions[0].Points, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Generate_NonNumberOpenText_AuditorOmitsRule_PreservesDraftNumericMode()
+    {
+        const string quizJson = """{"title":"T","questions":[{"prompt":"What is 6 + 6?","type":"open-text","openTextRule":{"mode":"numeric"},"acceptedAnswer":"12 см"}]}""";
+        var auditJson = FixedOpenTextAuditJson(1, "What is 6 + 6?", "12");
+        var client = new FakeLlmChatClient(quizJson, auditJson);
+
+        var generated = await new QuizGenerationService(client).Generate(
+            Request("Math", 1, QuizGenerationQuestionTypes.OpenText),
+            Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("12"));
+        Assert.That(generated.Questions[0].OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
+        var items = AuditItems(client.UserPrompts[1]);
+        Assert.That(
+            items[0].GetProperty("validationError").GetString(),
+            Does.Contain("должен быть числом"));
+    }
+
+    [Test]
+    public async Task Generate_OpenTextWithNullChoice_ValidationErrorIsOpenTextChoicesError()
+    {
+        const string quizJson = """{"title":"T","questions":[{"prompt":"Capital of France?","type":"open-text","acceptedAnswer":"Paris","choices":[null]}]}""";
+        var auditJson = FixedOpenTextAuditJson(1, "Capital of France?", "Paris");
+        var client = new FakeLlmChatClient(quizJson, auditJson);
+
+        var generated = await new QuizGenerationService(client).Generate(
+            Request("Geography", 1, QuizGenerationQuestionTypes.OpenText),
+            Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(1));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("Paris"));
+        var items = AuditItems(client.UserPrompts[1]);
+        var validationError = items[0].GetProperty("validationError").GetString();
+        Assert.That(validationError, Does.Contain("не должен содержать варианты"));
+        Assert.That(validationError, Does.Not.Contain("нет текста"));
+    }
+
+    [Test]
     public void BuildUserPrompt_Challenge_OrderStepsFourToFive()
     {
         var prompt = QuizGenerationService.BuildUserPrompt(

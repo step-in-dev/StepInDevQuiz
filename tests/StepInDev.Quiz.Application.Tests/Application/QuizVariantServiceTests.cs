@@ -274,7 +274,7 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(longAnswerJson, longAnswerJson);
+        var client = new FakeLlmChatClient(longAnswerJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -307,7 +307,7 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(sameCorrectJson, sameCorrectJson);
+        var client = new FakeLlmChatClient(sameCorrectJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -340,7 +340,7 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(sameStepsJson, sameStepsJson);
+        var client = new FakeLlmChatClient(sameStepsJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -539,7 +539,7 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(samePairsJson, samePairsJson);
+        var client = new FakeLlmChatClient(samePairsJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
@@ -569,7 +569,7 @@ public sealed class QuizVariantServiceTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(wrongTypeJson, wrongTypeJson);
+        var client = new FakeLlmChatClient(wrongTypeJson, OkAuditJson(1));
         var service = new QuizVariantService(client);
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>

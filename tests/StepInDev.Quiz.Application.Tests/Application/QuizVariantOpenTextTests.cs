@@ -79,7 +79,7 @@ public sealed class QuizVariantOpenTextTests
     {
         var source = ReadyQuiz(OpenText("Что напечатает?", "1\n2", new OpenTextRule(OpenTextMode.ProgramOutput)));
         var json = VariantJson("Что напечатает другой цикл?", string.Join('\n', Enumerable.Range(1, 9)));
-        var client = new FakeLlmChatClient(json) { RepeatLastResponse = true };
+        var client = new FakeLlmChatClient(json, OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings));
@@ -135,7 +135,7 @@ public sealed class QuizVariantOpenTextTests
     public void CreateVariant_CaseSensitiveText_StillRejectsLongAnswer()
     {
         var source = ReadyQuiz(OpenText("Что вернёт `2 > 1`?", "True", new OpenTextRule(CaseSensitive: true)));
-        var client = new FakeLlmChatClient(VariantJson("Что вернёт `1 > 2`?", "это будет False")) { RepeatLastResponse = true };
+        var client = new FakeLlmChatClient(VariantJson("Что вернёт `1 > 2`?", "это будет False"), OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings));
@@ -160,7 +160,7 @@ public sealed class QuizVariantOpenTextTests
               ]
             }
             """;
-        var client = new FakeLlmChatClient(json) { RepeatLastResponse = true };
+        var client = new FakeLlmChatClient(json, OkAuditJson(1));
 
         var ex = Assert.ThrowsAsync<QuizGenerationException>(() =>
             new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings));

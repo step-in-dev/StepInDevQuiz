@@ -29,19 +29,29 @@ internal static class GeneratedOpenTextParser
 
     public static OpenTextMode ParseMode(string? mode, int index)
     {
-        if (string.IsNullOrWhiteSpace(mode))
-        {
-            return OpenTextMode.Text;
-        }
+        return TryParseMode(mode, out var parsed)
+            ? parsed
+            : throw new QuizGenerationException(
+                $"У вопроса {index + 1} неподдерживаемый режим открытого ответа «{mode}».");
+    }
 
-        return mode.Trim().ToLowerInvariant() switch
+    private static bool TryParseMode(string? mode, out OpenTextMode parsedMode)
+    {
+        switch (mode?.Trim().ToLowerInvariant())
         {
-            "text" => OpenTextMode.Text,
-            "numeric" or "number" => OpenTextMode.Numeric,
-            "program-output" or "programoutput" or "program_output" or "output" => OpenTextMode.ProgramOutput,
-            _ => throw new QuizGenerationException(
-                $"У вопроса {index + 1} неподдерживаемый режим открытого ответа «{mode}».")
-        };
+            case null or "" or "text":
+                parsedMode = OpenTextMode.Text;
+                return true;
+            case "numeric" or "number":
+                parsedMode = OpenTextMode.Numeric;
+                return true;
+            case "program-output" or "programoutput" or "program_output" or "output":
+                parsedMode = OpenTextMode.ProgramOutput;
+                return true;
+            default:
+                parsedMode = default;
+                return false;
+        }
     }
 
     /// <summary>
@@ -124,21 +134,14 @@ internal static class GeneratedOpenTextParser
             return null;
         }
 
-        var mode = document.Mode?.Trim().ToLowerInvariant() switch
-        {
-            null or "" or "text" => (OpenTextMode?)OpenTextMode.Text,
-            "numeric" or "number" => OpenTextMode.Numeric,
-            "program-output" or "programoutput" or "program_output" or "output" => OpenTextMode.ProgramOutput,
-            _ => null
-        };
-        if (mode is null
+        if (!TryParseMode(document.Mode, out var mode)
             || (mode == OpenTextMode.Numeric && document.NumericTolerance is < 0m))
         {
             return null;
         }
 
         return new OpenTextRule(
-            mode.Value,
+            mode,
             CaseSensitive: document.CaseSensitive == true,
             IgnoreWhitespace: document.IgnoreWhitespace == true,
             NumericTolerance: document.NumericTolerance is > 0m ? document.NumericTolerance : null)

@@ -199,7 +199,8 @@ internal static class GeneratedQuizParser
         var correctCount = 0;
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
+            var choice = choices[choiceIndex];
+            var text = choice?.Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
                 throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
@@ -210,12 +211,12 @@ internal static class GeneratedQuizParser
                 throw new QuizGenerationException($"У вопроса {index + 1} повторяется текст варианта.");
             }
 
-            if (choices[choiceIndex].IsCorrect)
+            if (choice?.IsCorrect == true)
             {
                 correctCount++;
             }
 
-            result.Add(new ChoiceContent(Guid.NewGuid(), text, choices[choiceIndex].IsCorrect));
+            result.Add(new ChoiceContent(Guid.NewGuid(), text, choice?.IsCorrect ?? false));
         }
 
         if (type == QuestionType.SingleChoice && correctCount != 1)
@@ -245,7 +246,7 @@ internal static class GeneratedQuizParser
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
+            var text = choices[choiceIndex]?.Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
                 throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
@@ -277,13 +278,14 @@ internal static class GeneratedQuizParser
         var seenMeanings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var choiceIndex = 0; choiceIndex < choices.Count; choiceIndex++)
         {
-            var text = choices[choiceIndex].Text?.Trim() ?? string.Empty;
+            var choice = choices[choiceIndex];
+            var text = choice?.Text?.Trim() ?? string.Empty;
             if (text.Length == 0)
             {
                 throw new QuizGenerationException($"У варианта {choiceIndex + 1} вопроса {index + 1} нет текста.");
             }
 
-            var match = choices[choiceIndex].Match?.Trim() ?? string.Empty;
+            var match = choice?.Match?.Trim() ?? string.Empty;
             if (match.Length == 0)
             {
                 throw new QuizGenerationException($"У пары {choiceIndex + 1} вопроса {index + 1} нет значения.");
