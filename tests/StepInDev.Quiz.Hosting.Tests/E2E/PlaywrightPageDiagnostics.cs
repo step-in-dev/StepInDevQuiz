@@ -156,6 +156,11 @@ internal sealed class PlaywrightPageDiagnostics : IDisposable
     {
         lock (_gate)
         {
+            if (_detached)
+            {
+                return;
+            }
+
             _pageErrors.Add($"+{_stopwatch.ElapsedMilliseconds}ms pageerror: {message}");
         }
     }
@@ -169,6 +174,11 @@ internal sealed class PlaywrightPageDiagnostics : IDisposable
 
         lock (_gate)
         {
+            if (_detached)
+            {
+                return;
+            }
+
             _consoleErrors.Add($"+{_stopwatch.ElapsedMilliseconds}ms console.error: {message.Text}");
         }
     }
@@ -178,6 +188,11 @@ internal sealed class PlaywrightPageDiagnostics : IDisposable
         var entry = $"+{_stopwatch.ElapsedMilliseconds}ms -> {request.Method} {FormatPath(request.Url)}";
         lock (_gate)
         {
+            if (_detached)
+            {
+                return;
+            }
+
             AddTimelineLocked(entry);
         }
     }
@@ -188,6 +203,11 @@ internal sealed class PlaywrightPageDiagnostics : IDisposable
             $"+{_stopwatch.ElapsedMilliseconds}ms <- {response.Status} {response.Request.Method} {FormatPath(response.Url)}";
         lock (_gate)
         {
+            if (_detached)
+            {
+                return;
+            }
+
             AddTimelineLocked(entry);
             if (response.Status >= 400)
             {
@@ -203,6 +223,11 @@ internal sealed class PlaywrightPageDiagnostics : IDisposable
             $"+{_stopwatch.ElapsedMilliseconds}ms requestfailed: {request.Method} {FormatPath(request.Url)} — {failure}";
         lock (_gate)
         {
+            if (_detached)
+            {
+                return;
+            }
+
             _failedRequests.Add(entry);
         }
     }
