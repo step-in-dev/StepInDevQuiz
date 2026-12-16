@@ -71,14 +71,14 @@ public partial class QuizEditorViewModel
     internal static string FormatQuestionsAddedMessage(int added, int requested)
     {
         var word = RussianCopy.Plural(added, "вопрос", "вопроса", "вопросов");
-        var verb = added == 1 ? "Добавлен" : "Добавлено";
+        var verb = added % 10 == 1 && added % 100 != 11 ? "Добавлен" : "Добавлено";
         var undo = "Ctrl+Z, чтобы отменить";
-        if (added == requested)
+        if (added >= requested)
         {
             return $"{verb} {added} {word} — {undo}";
         }
 
-        return $"{verb} {added} из {requested} {word} (остальные отброшены при проверке) — {undo}";
+        return $"{verb} {added} {word} из {requested} (остальные отброшены при проверке) — {undo}";
     }
 
     internal void FlashQuestions(IReadOnlyList<QuestionEditorViewModel> targets)

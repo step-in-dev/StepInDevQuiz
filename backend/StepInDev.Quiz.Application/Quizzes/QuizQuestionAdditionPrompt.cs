@@ -49,18 +49,16 @@ internal static class QuizQuestionAdditionPrompt
             Additional focus from the teacher:
             {focus}
             """;
+        var selectedTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
         return QuizGenerationService.ComposeUserPrompt(
             new QuizGenerationUserPromptSpec(
                 request.Difficulty,
-                request.QuestionTypes & QuizGenerationQuestionTypes.All,
+                QuizQuestionPlan.TypesAnnouncedInUserPrompt(selectedTypes, alreadyPresentOnceTypes),
                 questionCount,
                 materialSession.HasMaterials,
                 request.AssignPoints,
                 materialSession.InlineFileList),
-            QuizQuestionPlan.BuildQuestionPlan(
-                questionCount,
-                request.QuestionTypes & QuizGenerationQuestionTypes.All,
-                alreadyPresentOnceTypes),
+            QuizQuestionPlan.BuildQuestionPlan(questionCount, selectedTypes, alreadyPresentOnceTypes),
             trailing);
     }
 
@@ -75,7 +73,17 @@ internal static class QuizQuestionAdditionPrompt
         var title = existingQuiz.Title?.Trim() ?? string.Empty;
         if (title.Length > 0)
         {
-            builder.Append("Existing quiz title: ").Append(title).Append('\n');
+            builder.Append("Existing quiz title: ").Append(title);
+        }
+
+        if (usableQuestions.Count == 0)
+        {
+            return builder.ToString();
+        }
+
+        if (builder.Length > 0)
+        {
+            builder.Append('\n');
         }
 
         builder.Append("Existing questions:");
@@ -123,14 +131,19 @@ internal static class QuizQuestionAdditionPrompt
     {
         return question.Type switch
         {
-            QuestionType.SingleChoice or QuestionType.MultipleChoice =>
-                "correct: " + Truncate(JoinCorrectChoices(question), KeyPreviewLimit),
+            QuestionType.SingleChoice or QuestionType.MultipleChoice => FormatCorrectKey(question),
             QuestionType.OpenText =>
                 Truncate(question.AcceptedAnswer ?? string.Empty, KeyPreviewLimit),
             QuestionType.Order => FormatOrderKey(question),
             QuestionType.Matching => Truncate(JoinMatchingTerms(question), KeyPreviewLimit),
             _ => string.Empty
         };
+    }
+
+    private static string FormatCorrectKey(QuestionContent question)
+    {
+        var correct = JoinCorrectChoices(question);
+        return correct.Length == 0 ? string.Empty : "correct: " + Truncate(correct, KeyPreviewLimit);
     }
 
     private static string JoinCorrectChoices(QuestionContent question) =>
@@ -152,7 +165,7 @@ internal static class QuizQuestionAdditionPrompt
             .ToList();
         if (steps.Count == 0)
         {
-            return "0 steps";
+            return string.Empty;
         }
 
         var joined = string.Join(" → ", steps);

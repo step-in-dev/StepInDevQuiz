@@ -17,6 +17,19 @@ internal static class QuizQuestionPlan
         new("What changed", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false)
     ];
 
+    internal static QuizGenerationQuestionTypes TypesAnnouncedInUserPrompt(
+        QuizGenerationQuestionTypes selectedTypes,
+        QuizGenerationQuestionTypes alreadyPresentOnceTypes)
+    {
+        if (alreadyPresentOnceTypes.HasFlag(QuizGenerationQuestionTypes.Matching)
+            && selectedTypes != QuizGenerationQuestionTypes.Matching)
+        {
+            return selectedTypes & ~QuizGenerationQuestionTypes.Matching;
+        }
+
+        return selectedTypes;
+    }
+
     internal static string BuildQuestionPlan(
         int questionCount,
         QuizGenerationQuestionTypes questionTypes,

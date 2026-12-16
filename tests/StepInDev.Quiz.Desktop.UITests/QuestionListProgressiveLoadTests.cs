@@ -141,6 +141,26 @@ public sealed class QuestionListProgressiveLoadTests
     }
 
     [AvaloniaTest]
+    public void AppendGeneratedQuestions_OnLargeQuiz_RealizesTheNewBatch()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
+        var (_, questionsList, _, _) = ShowEditor(host);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(IncrementalQuestionList.BackgroundPreloadLimit));
+
+        host.Editor.AppendGeneratedQuestions(
+            [
+                QuizContentFixtures.SingleChoiceQuestion("G1"),
+                QuizContentFixtures.SingleChoiceQuestion("G2"),
+                QuizContentFixtures.SingleChoiceQuestion("G3")
+            ],
+            requestedCount: 3);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(questionsList.ItemCount, Is.EqualTo(11));
+        AssertPrefix(questionsList.Items.Cast<QuestionEditorViewModel>().ToList(), host.Editor.Questions);
+    }
+
+    [AvaloniaTest]
     public void LargeQuiz_ScrollingNearBottom_RealizesRemainingQuestions()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));

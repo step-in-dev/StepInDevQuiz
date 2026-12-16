@@ -11,7 +11,7 @@ internal readonly record struct QuizGenerationUserPromptSpec(
     bool AssignPoints,
     string? MaterialFilesSummary);
 
-public sealed class QuizGenerationService : IQuizGenerationService
+public sealed partial class QuizGenerationService : IQuizGenerationService
 {
     public const int DefaultQuestionCount = 10;
     public const int DefaultAdditionalQuestionCount = 5;
@@ -83,82 +83,17 @@ public sealed class QuizGenerationService : IQuizGenerationService
             configured,
             new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
             cancellationToken);
-        var questions = CollectSurvivingQuestions(audited, draft.Slots);
-        return new GeneratedQuiz(draft.Title, questions);
-    }
-
-    public async Task<GeneratedQuestionsResult> GenerateAdditionalQuestions(
-        QuizQuestionAdditionRequest request,
-        LlmSettings settings,
-        IProgress<LlmToolActivity>? toolProgress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(request.ExistingQuiz);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        var remainingCapacity = QuizLimits.MaxQuestionsPerQuiz - request.ExistingQuiz.Questions.Count;
-        if (remainingCapacity <= 0)
-        {
-            throw new QuizGenerationException(
-                $"В тесте уже максимум вопросов ({QuizLimits.MaxQuestionsPerQuiz}).");
-        }
-
-        var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
-        if (questionTypes == QuizGenerationQuestionTypes.None)
-        {
-            throw new QuizGenerationException("Выберите хотя бы один тип вопросов.");
-        }
-
-        var usableExisting = QuizQuestionAdditionPrompt.GetUsableQuestions(request.ExistingQuiz);
-        var prompt = request.Prompt?.Trim() ?? string.Empty;
-        if (prompt.Length == 0 && usableExisting.Count == 0)
-        {
-            throw new QuizGenerationException("Опишите, какие вопросы нужно добавить.");
-        }
-
-        var configured = LlmGenerationHelper.RequireConfigured(settings);
-        var questionCount = ClampAdditionalQuestionCount(request.QuestionCount, remainingCapacity);
-        var materialSession = LlmGenerationHelper.CreateMaterialSession(request.Materials, toolProgress);
-        var alreadyPresentOnceTypes = usableExisting.Any(question => question.Type == QuestionType.Matching)
-            ? QuizGenerationQuestionTypes.Matching
-            : QuizGenerationQuestionTypes.None;
-        var additionRequest = request with { Prompt = prompt, QuestionTypes = questionTypes };
-        var systemPrompt = QuizQuestionAdditionPrompt.BuildSystemPrompt(
-            materialSession.HasMaterials,
-            materialSession.TeacherInstructions,
-            request.AssignPoints);
-        var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
-            additionRequest,
-            usableExisting,
-            questionCount,
-            materialSession,
-            alreadyPresentOnceTypes);
-        var completionRequest = new LlmCompletionRequest(
-            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
-        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
-            _chatClient,
-            completionRequest,
-            content => GeneratedQuizDraftParser.ParseAdditionalQuestionsDraft(
-                content,
-                questionCount,
-                request.AssignPoints),
-            LlmRepairKind.AdditionalQuestions,
-            cancellationToken);
-
-        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+        var questions = CollectSurvivingQuestions(
+            audited,
             draft.Slots,
-            _chatClient,
-            configured,
-            new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
-            cancellationToken);
-        var questions = CollectSurvivingQuestions(audited, draft.Slots);
-        return new GeneratedQuestionsResult(questions, questionCount);
+            GeneratedQuizDraftParser.EmptyQuizDraftMessage);
+        return new GeneratedQuiz(draft.Title, questions);
     }
 
     private static List<QuestionContent> CollectSurvivingQuestions(
         IReadOnlyList<QuestionContent?> audited,
-        IReadOnlyList<QuizAuditDraftSlot> slots)
+        IReadOnlyList<QuizAuditDraftSlot> slots,
+        string emptyFallback)
     {
         var questions = audited
             .Where(question => question is not null)
@@ -167,13 +102,15 @@ public sealed class QuizGenerationService : IQuizGenerationService
             .ToList();
         if (questions.Count == 0)
         {
-            throw NoSurvivingQuestions(slots);
+            throw NoSurvivingQuestions(slots, emptyFallback);
         }
 
         return questions;
     }
 
-    private static QuizGenerationException NoSurvivingQuestions(IReadOnlyList<QuizAuditDraftSlot> slots)
+    private static QuizGenerationException NoSurvivingQuestions(
+        IReadOnlyList<QuizAuditDraftSlot> slots,
+        string emptyFallback)
     {
         if (slots.Count > 0 && slots.All(slot => slot.IsLongOpenTextFailure))
         {
@@ -183,8 +120,7 @@ public sealed class QuizGenerationService : IQuizGenerationService
         var firstError = slots
             .Select(slot => slot.ValidationError)
             .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
-        return new QuizGenerationException(
-            firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+        return new QuizGenerationException(firstError ?? emptyFallback);
     }
 
     private static string AllOpenTextDroppedMessage() =>
@@ -198,22 +134,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         }
 
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
-    }
-
-    public static int ClampAdditionalQuestionCount(int questionCount, int maxAllowed)
-    {
-        var cap = Math.Clamp(maxAllowed, 0, MaxQuestionCount);
-        if (cap == 0)
-        {
-            return 0;
-        }
-
-        if (questionCount <= 0)
-        {
-            return Math.Min(DefaultAdditionalQuestionCount, cap);
-        }
-
-        return Math.Clamp(questionCount, MinQuestionCount, cap);
     }
 
     internal static string BuildUserPrompt(

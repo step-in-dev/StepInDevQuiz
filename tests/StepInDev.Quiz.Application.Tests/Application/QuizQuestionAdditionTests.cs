@@ -47,6 +47,36 @@ public sealed class QuizQuestionAdditionTests
     }
 
     [Test]
+    public void FormatExistingQuizContext_OmitsQuestionsHeaderWhenNoneAreUsable()
+    {
+        var titled = QuizQuestionAdditionPrompt.FormatExistingQuizContext(Quiz("Дроби"), []);
+        var untitled = QuizQuestionAdditionPrompt.FormatExistingQuizContext(Quiz("  "), []);
+
+        Assert.That(titled, Is.EqualTo("Existing quiz title: Дроби"));
+        Assert.That(titled, Does.Not.Contain("Existing questions:"));
+        Assert.That(untitled, Is.Empty);
+    }
+
+    [Test]
+    public void FormatExistingQuizContext_OmitsDanglingCorrectWhenNoChoiceIsMarked()
+    {
+        var unmarked = new QuestionContent(
+            Guid.NewGuid(),
+            "Which equals one half?",
+            QuestionType.SingleChoice,
+            string.Empty,
+            [
+                new ChoiceContent(Guid.NewGuid(), "2/4", false),
+                new ChoiceContent(Guid.NewGuid(), "3/4", false)
+            ]);
+        var formatted = QuizQuestionAdditionPrompt.FormatExistingQuizContext(Quiz("Дроби", unmarked), [unmarked]);
+
+        Assert.That(formatted, Does.Contain("single-choice: Which equals one half?"));
+        Assert.That(formatted, Does.Not.Contain("correct:"));
+        Assert.That(formatted, Does.Not.Contain(" | "));
+    }
+
+    [Test]
     public void FormatExistingQuizContext_TruncatesLongPromptsAndCapsLargeQuizzes()
     {
         var longPrompt = new string('a', 400);
@@ -142,6 +172,58 @@ public sealed class QuizQuestionAdditionTests
 
         Assert.That(withExistingMatching, Does.Not.Contain("Matching, matching"));
         Assert.That(matchingOnly, Does.Contain("Matching, matching"));
+    }
+
+    [Test]
+    public void TypesAnnouncedInUserPrompt_OmitsMatchingWhenAlreadyPresentUnlessMatchingOnly()
+    {
+        Assert.That(
+            QuizQuestionPlan.TypesAnnouncedInUserPrompt(
+                QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.Matching,
+                QuizGenerationQuestionTypes.Matching),
+            Is.EqualTo(QuizGenerationQuestionTypes.SingleChoice));
+        Assert.That(
+            QuizQuestionPlan.TypesAnnouncedInUserPrompt(
+                QuizGenerationQuestionTypes.Matching,
+                QuizGenerationQuestionTypes.Matching),
+            Is.EqualTo(QuizGenerationQuestionTypes.Matching));
+        Assert.That(
+            QuizQuestionPlan.TypesAnnouncedInUserPrompt(
+                QuizGenerationQuestionTypes.All,
+                QuizGenerationQuestionTypes.None),
+            Is.EqualTo(QuizGenerationQuestionTypes.All));
+    }
+
+    [Test]
+    public async Task GenerateAdditionalQuestions_ExistingMatching_DoesNotAnnounceMatchingUnlessMatchingOnly()
+    {
+        var existing = Quiz("Дроби", Matching("Match terms.", "numerator", "denominator"));
+        var client = new FakeLlmChatClient(QuestionsJson(), OkAuditJson(1));
+        var service = new QuizGenerationService(client);
+
+        await service.GenerateAdditionalQuestions(
+            Addition(existing) with
+            {
+                QuestionTypes = QuizGenerationQuestionTypes.SingleChoice | QuizGenerationQuestionTypes.Matching
+            },
+            Settings);
+
+        var user = client.UserPrompts[0];
+        Assert.That(user, Does.Contain("Question types: single-choice"));
+        Assert.That(user, Does.Not.Contain("Question types: single-choice, matching"));
+        Assert.That(user, Does.Contain("Use only \"single-choice\" questions. Do not include other question types."));
+        Assert.That(user, Does.Not.Contain("do not use only one of them"));
+        Assert.That(user, Does.Not.Contain("Matching, matching"));
+        Assert.That(user, Does.Contain("1. "));
+    }
+
+    [Test]
+    public void ParseAdditionalQuestionsDraft_EmptyQuestions_UsesAdditionalCopy()
+    {
+        var ex = Assert.Throws<QuizGenerationException>(() =>
+            GeneratedQuizDraftParser.ParseAdditionalQuestionsDraft("""{ "questions": [] }""", 1, assignPoints: true));
+
+        Assert.That(ex!.Message, Is.EqualTo("В ответе модели должен быть хотя бы один вопрос."));
     }
 
     [Test]

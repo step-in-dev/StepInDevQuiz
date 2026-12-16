@@ -364,5 +364,5 @@ public partial class QuizEditorView : UserControl
         _navigator.RevealAfterLayout(question);
 
     private void OnQuestionsGenerated(object? sender, QuestionEditorViewModel question) =>
-        _navigator.RevealAfterLayout(question);
+        _navigator.RevealAfterLayout(question, flushAll: true);
 }

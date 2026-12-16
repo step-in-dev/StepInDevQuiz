@@ -150,6 +150,36 @@ public sealed class GenerateQuestionsViewModelTests
     }
 
     [Test]
+    public async Task Generate_WhenCapacityClampsCount_DoesNotOverwriteSavedAdditionalCount()
+    {
+        using var host = new Host(QuizContentFixtures.ManyQuestionsQuiz(QuizLimits.MaxQuestionsPerQuiz - 2));
+        host.Preferences.Stored = new GenerationPreferences { AdditionalQuestionCount = 10 };
+        await host.ViewModel.LoadAsync();
+        Assert.That(host.ViewModel.QuestionCount, Is.EqualTo(2));
+        host.ViewModel.GenerateOverride = (_, _, _) =>
+            Task.FromResult(new GeneratedQuestionsResult([], 2));
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(host.Preferences.Stored.AdditionalQuestionCount, Is.EqualTo(10));
+    }
+
+    [Test]
+    public async Task Generate_WhenUserPicksBelowCapacity_SavesThatCount()
+    {
+        using var host = new Host(QuizContentFixtures.ManyQuestionsQuiz(QuizLimits.MaxQuestionsPerQuiz - 2));
+        host.Preferences.Stored = new GenerationPreferences { AdditionalQuestionCount = 10 };
+        await host.ViewModel.LoadAsync();
+        host.ViewModel.QuestionCount = 1;
+        host.ViewModel.GenerateOverride = (_, _, _) =>
+            Task.FromResult(new GeneratedQuestionsResult([], 1));
+
+        await host.ViewModel.GenerateCommand.ExecuteAsync(null);
+
+        Assert.That(host.Preferences.Stored.AdditionalQuestionCount, Is.EqualTo(1));
+    }
+
+    [Test]
     public void HeaderSummary_UsesTitleAndQuestionCount()
     {
         using var empty = new Host(QuizContentFixtures.EmptyQuiz("  "));

@@ -120,7 +120,13 @@ public sealed class QuizEditorGenerateQuestionsTests
             Is.EqualTo("Добавлено 5 вопросов — Ctrl+Z, чтобы отменить"));
         Assert.That(
             QuizEditorViewModel.FormatQuestionsAddedMessage(3, 5),
-            Is.EqualTo("Добавлено 3 из 5 вопроса (остальные отброшены при проверке) — Ctrl+Z, чтобы отменить"));
+            Is.EqualTo("Добавлено 3 вопроса из 5 (остальные отброшены при проверке) — Ctrl+Z, чтобы отменить"));
+        Assert.That(
+            QuizEditorViewModel.FormatQuestionsAddedMessage(21, 21),
+            Is.EqualTo("Добавлен 21 вопрос — Ctrl+Z, чтобы отменить"));
+        Assert.That(
+            QuizEditorViewModel.FormatQuestionsAddedMessage(1, 5),
+            Is.EqualTo("Добавлен 1 вопрос из 5 (остальные отброшены при проверке) — Ctrl+Z, чтобы отменить"));
     }
 
     [Test]
@@ -142,7 +148,7 @@ public sealed class QuizEditorGenerateQuestionsTests
             requestedCount: 5);
         Assert.That(
             host.Notifier.Successes.Single(),
-            Is.EqualTo("Добавлено 2 из 5 вопроса (остальные отброшены при проверке) — Ctrl+Z, чтобы отменить"));
+            Is.EqualTo("Добавлено 2 вопроса из 5 (остальные отброшены при проверке) — Ctrl+Z, чтобы отменить"));
     }
 
     [Test]

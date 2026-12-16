@@ -9,6 +9,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public partial class GenerateQuestionsViewModel : QuizGenerationOptionsDialogViewModel
 {
     private readonly QuizContent _existingQuiz;
+    private int _preferredAdditionalQuestionCount = QuizGenerationService.DefaultAdditionalQuestionCount;
 
     public GenerateQuestionsViewModel(MainViewModel shell, QuizContent existingQuiz, int existingAttemptCount = 0)
         : base(shell)
@@ -80,7 +81,7 @@ public partial class GenerateQuestionsViewModel : QuizGenerationOptionsDialogVie
                     QuizMaterials = SelectedMaterials,
                     Difficulty = SelectedDifficultyOption.Value,
                     QuestionTypes = SelectedQuestionTypes(),
-                    AdditionalQuestionCount = ResolvedQuestionCount(),
+                    AdditionalQuestionCount = AdditionalQuestionCountToPersist(),
                     AssignPoints = AssignPoints
                 }))
             {
@@ -119,10 +120,25 @@ public partial class GenerateQuestionsViewModel : QuizGenerationOptionsDialogVie
             QuestionCount is null ? 0 : (int)QuestionCount.Value,
             MaxQuestionCount);
 
+    private int AdditionalQuestionCountToPersist()
+    {
+        var resolved = ResolvedQuestionCount();
+        var preferred = QuizGenerationService.ClampAdditionalQuestionCount(
+            _preferredAdditionalQuestionCount,
+            QuizGenerationService.MaxQuestionCount);
+        if (resolved < preferred && resolved == MaxQuestionCount)
+        {
+            return preferred;
+        }
+
+        return resolved;
+    }
+
     private void ApplyPreferences(GenerationPreferences preferences)
     {
         ApplyCommonPreferences(preferences);
         var normalized = preferences.Normalized();
+        _preferredAdditionalQuestionCount = normalized.AdditionalQuestionCount;
         QuestionCount = Math.Min(normalized.AdditionalQuestionCount, Math.Max(1, MaxQuestionCount));
         Prompt = string.Empty;
     }

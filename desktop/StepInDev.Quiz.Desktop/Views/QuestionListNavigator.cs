@@ -33,9 +33,13 @@ internal sealed class QuestionListNavigator
         Dispatcher.UIThread.Post(() => FocusNewPrompt(allowRetry: true), DispatcherPriority.Loaded);
     }
 
-    public void RevealAfterLayout(QuestionEditorViewModel question)
+    public void RevealAfterLayout(QuestionEditorViewModel question, bool flushAll = false)
     {
-        if (_getDataContext() is QuizEditorViewModel editor)
+        if (flushAll)
+        {
+            _incrementalQuestions.FlushAll();
+        }
+        else if (_getDataContext() is QuizEditorViewModel editor)
         {
             var index = editor.Questions.IndexOf(question);
             if (index >= 0)

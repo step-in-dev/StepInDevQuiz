@@ -19,6 +19,9 @@ internal sealed record QuizAuditDraft(string Title, IReadOnlyList<QuizAuditDraft
 
 internal static class GeneratedQuizDraftParser
 {
+    internal const string EmptyQuizDraftMessage = "В сгенерированном тесте должен быть хотя бы один вопрос.";
+    internal const string EmptyAdditionalQuestionsMessage = "В ответе модели должен быть хотя бы один вопрос.";
+
     internal static QuizAuditDraft ParseQuizDraft(string? content, int questionCount, bool assignPoints)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -35,10 +38,10 @@ internal static class GeneratedQuizDraftParser
 
         if (document.Questions is null || document.Questions.Count == 0)
         {
-            throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
+            throw new QuizGenerationException(EmptyQuizDraftMessage);
         }
 
-        var slots = ParseSlots(document.Questions, questionCount, assignPoints);
+        var slots = ParseSlots(document.Questions, questionCount, assignPoints, EmptyQuizDraftMessage);
         return new QuizAuditDraft(title, slots);
     }
 
@@ -55,10 +58,10 @@ internal static class GeneratedQuizDraftParser
         var document = GeneratedQuizParser.DeserializeDocument(content);
         if (document.Questions is null || document.Questions.Count == 0)
         {
-            throw new QuizGenerationException("В ответе модели должен быть хотя бы один вопрос.");
+            throw new QuizGenerationException(EmptyAdditionalQuestionsMessage);
         }
 
-        var slots = ParseSlots(document.Questions, questionCount, assignPoints);
+        var slots = ParseSlots(document.Questions, questionCount, assignPoints, EmptyAdditionalQuestionsMessage);
         return new QuizAuditDraft(string.Empty, slots);
     }
 
@@ -130,7 +133,8 @@ internal static class GeneratedQuizDraftParser
     private static List<QuizAuditDraftSlot> ParseSlots(
         List<GeneratedQuestionDocument> questions,
         int questionCount,
-        bool assignPoints)
+        bool assignPoints,
+        string emptyFallback)
     {
         var take = Math.Min(questions.Count, questionCount);
         var slots = new List<QuizAuditDraftSlot>(take);
@@ -147,8 +151,7 @@ internal static class GeneratedQuizDraftParser
             var firstError = slots
                 .Select(slot => slot.ValidationError)
                 .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
-            throw new QuizGenerationException(
-                firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+            throw new QuizGenerationException(firstError ?? emptyFallback);
         }
 
         return slots;
