@@ -12,27 +12,35 @@
         <StyleInclude Source="/Views/Styles/GenerationComposerStyles.axaml" />
     </UserControl.Styles>
     <Border x:Name="Frame"
-            Classes="composer-frame">
-        <Grid RowDefinitions="*,Auto">
-            <TextBox x:Name="PromptTextBox"
-                     Classes="composer-prompt"
-                     MinHeight="72"
-                     Text="{Binding Prompt, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
-                     PlaceholderText="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     VerticalAlignment="Stretch"
-                     VerticalContentAlignment="Top"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     IsReadOnly="{Binding IsBusy, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
-            <Border Grid.Row="1"
-                    Classes="composer-footer">
-                <ScrollViewer MaxHeight="124"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <controls:MaterialChipsBar DataContext="{Binding Materials, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
-                </ScrollViewer>
+            Classes="composer-frame composer-frame-layered">
+        <Panel>
+            <Border Classes="composer-content">
+                <Grid RowDefinitions="*,Auto"
+                      Margin="1">
+                    <TextBox x:Name="PromptTextBox"
+                             Classes="composer-prompt"
+                             MinHeight="72"
+                             Text="{Binding Prompt, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
+                             PlaceholderText="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             VerticalAlignment="Stretch"
+                             VerticalContentAlignment="Top"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             IsReadOnly="{Binding IsBusy, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
+                    <Border Grid.Row="1"
+                            Classes="composer-footer">
+                        <ScrollViewer MaxHeight="124"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <controls:MaterialChipsBar DataContext="{Binding Materials, RelativeSource={RelativeSource AncestorType=controls:PromptMaterialsComposer}}" />
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
             </Border>
-        </Grid>
+            <Border x:Name="FrameStroke"
+                    Classes="composer-frame-stroke"
+                    IsHitTestVisible="False" />
+        </Panel>
     </Border>
 </UserControl>

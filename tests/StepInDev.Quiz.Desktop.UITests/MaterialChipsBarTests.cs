@@ -292,6 +292,39 @@ public sealed class MaterialChipsBarTests
         Assert.That(templateBorder.Background, Is.SameAs(frame.Background));
         Assert.That(footer.Background, Is.SameAs(frame.Background));
     }
+
+    [AvaloniaTest]
+    public void ComposerFrame_RendersStrokeOverlayAboveClippedContent()
+    {
+        using var host = new EditorTestHost();
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = new GenerateQuizViewModel(host.Shell)
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var composer = window.GetVisualDescendants().OfType<PromptMaterialsComposer>().Single();
+        var frame = composer.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-frame"));
+        var content = composer.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-content"));
+        var stroke = composer.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-frame-stroke"));
+        var layers = ((Panel)frame.Child!).Children;
+
+        Assert.That(frame.BorderThickness, Is.EqualTo(new Thickness(0)));
+        Assert.That(frame.ClipToBounds, Is.False);
+        Assert.That(content.ClipToBounds, Is.True);
+        Assert.That(content.CornerRadius, Is.EqualTo(stroke.CornerRadius));
+        Assert.That(stroke.IsHitTestVisible, Is.False);
+        Assert.That(stroke.BorderThickness, Is.EqualTo(new Thickness(1)));
+        Assert.That(stroke.BorderBrush, Is.SameAs(frame.BorderBrush));
+        Assert.That(layers.IndexOf(stroke), Is.GreaterThan(layers.IndexOf(content)));
+    }
+
     [AvaloniaTest]
     public void FlyoutBuiltInCheckBox_Click_TogglesPackAndKeepsFlyoutOpen()
     {

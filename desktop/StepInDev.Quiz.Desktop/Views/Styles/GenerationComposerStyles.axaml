@@ -14,6 +14,26 @@
         <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
     </Style>
+    <Style Selector="Border.composer-frame.composer-frame-layered">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
+    <Style Selector="Border.composer-content">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.composer-frame-stroke">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.composer-frame:focus-within Border.composer-frame-stroke">
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="Border.composer-frame.drag-over Border.composer-frame-stroke">
+        <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
+    </Style>
     <Style Selector="Border.composer-footer">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
@@ -23,7 +43,7 @@
     <Style Selector="TextBox.composer-prompt">
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="3,3,0,0" />
+        <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Padding" Value="8" />
     </Style>
     <Style Selector="TextBox.composer-prompt:pointerover /template/ Border#PART_BorderElement">
