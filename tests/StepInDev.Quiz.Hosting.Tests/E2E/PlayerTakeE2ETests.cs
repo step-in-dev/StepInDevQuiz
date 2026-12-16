@@ -16,6 +16,7 @@ public sealed class PlayerTakeE2ETests
     private IBrowserContext _context = null!;
     private IPage _page = null!;
     private ArithmeticQuizSeed.SeededQuiz _seeded = null!;
+    private PlaywrightPageDiagnostics? _diagnostics;
 
     [SetUp]
     public async Task SetUp()
@@ -23,11 +24,16 @@ public sealed class PlayerTakeE2ETests
         _factory = new KestrelStudentHostFactory();
         _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
+        _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
     }
 
     [TearDown]
     public async Task TearDown()
     {
+        _diagnostics?.WriteIfTestFailed();
+        _diagnostics?.Dispose();
+        _diagnostics = null;
+
         if (_context is not null)
         {
             await _context.DisposeAsync();
@@ -78,11 +84,16 @@ public sealed class PlayerTakeE2ETests
         var player = _page.Locator("stepindev-player");
         var firstChoice = player.Locator(".choices label").Filter(new() { HasText = "4" });
         await firstChoice.WaitForAsync();
-        await _page.RunAndWaitForResponseAsync(
+        var progressResponse = await _page.RunAndWaitForResponseAsync(
             () => firstChoice.ClickAsync(),
             response =>
-                response.Url.Contains($"/api/quizzes/{_seeded.Code}/progress", StringComparison.Ordinal)
-                && response.Status == 204);
+                string.Equals(response.Request.Method, "POST", StringComparison.OrdinalIgnoreCase)
+                && response.Url.Contains($"/api/quizzes/{_seeded.Code}/progress", StringComparison.Ordinal));
+        if (progressResponse.Status != 204)
+        {
+            var body = await progressResponse.TextAsync();
+            Assert.Fail($"Expected 204 from progress save, got {progressResponse.Status}: {body}");
+        }
 
         var inProgress = await ListAttempts(_seeded.QuizId);
         Assert.That(inProgress, Has.Count.EqualTo(1));

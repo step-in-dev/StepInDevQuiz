@@ -13,6 +13,7 @@ public sealed class CrosswordTakeE2ETests
     private KestrelStudentHostFactory _factory = null!;
     private IBrowserContext _context = null!;
     private IPage _page = null!;
+    private PlaywrightPageDiagnostics? _diagnostics;
 
     [SetUp]
     public async Task SetUp()
@@ -20,11 +21,16 @@ public sealed class CrosswordTakeE2ETests
         _factory = new KestrelStudentHostFactory();
         _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
         _page = await _context.NewPageAsync();
+        _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
     }
 
     [TearDown]
     public async Task TearDown()
     {
+        _diagnostics?.WriteIfTestFailed();
+        _diagnostics?.Dispose();
+        _diagnostics = null;
+
         if (_context is not null)
         {
             await _context.DisposeAsync();
