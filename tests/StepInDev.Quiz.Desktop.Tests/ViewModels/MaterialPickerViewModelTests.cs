@@ -213,6 +213,32 @@ public sealed class MaterialPickerViewModelTests
     }
 
     [Test]
+    public void Busy_TogglingBuiltInOption_RevertsWithoutChangingSelections()
+    {
+        var picker = new MaterialPickerViewModel([]);
+        var programs = picker.BuiltInOptions.Single(option => option.PackId == "programs-rb");
+        picker.IsBusy = true;
+
+        programs.IsSelected = true;
+
+        Assert.That(programs.IsSelected, Is.False);
+        Assert.That(picker.SelectedMaterials, Is.Empty);
+    }
+
+    [Test]
+    public void RemoveChip_ClearsReportedStatus()
+    {
+        var picker = new MaterialPickerViewModel();
+        var reported = new List<string>();
+        picker.ReportStatus = (message, _) => reported.Add(message);
+
+        picker.RemoveChipCommand.Execute(picker.SelectedChips[0]);
+
+        Assert.That(reported, Has.Count.EqualTo(1));
+        Assert.That(reported[0], Is.Empty);
+    }
+
+    [Test]
     public void SetSelections_ExplicitEmpty_StaysEmpty()
     {
         var picker = new MaterialPickerViewModel();

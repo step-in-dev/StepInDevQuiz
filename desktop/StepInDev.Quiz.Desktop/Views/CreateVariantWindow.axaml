@@ -63,7 +63,11 @@
                         DragDrop.DragOver="OnMaterialsDragOver"
                         DragDrop.DragLeave="OnMaterialsDragLeave"
                         DragDrop.Drop="OnMaterialsDrop">
-                    <controls:MaterialChipsBar DataContext="{Binding Materials}" />
+                    <ScrollViewer MaxHeight="124"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <controls:MaterialChipsBar DataContext="{Binding Materials}" />
+                    </ScrollViewer>
                 </Border>
                 <controls:LlmGenerationProgress Hint="Обычно занимает до минуты" />
             </StackPanel>

@@ -241,7 +241,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(path))
         {
             AddSelection(MaterialSelection.Folder(path.Trim()));
-            ReportStatus?.Invoke(string.Empty, false);
+            ClearStatus();
         }
     }
 
@@ -300,7 +300,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         else if (addedAny)
         {
             // A successful add supersedes an earlier unsupported-files warning.
-            ReportStatus?.Invoke(string.Empty, false);
+            ClearStatus();
         }
     }
 
@@ -312,22 +312,32 @@ public partial class MaterialPickerViewModel : ViewModelBase
     private void OnBuiltInOptionChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(BuiltInMaterialOptionViewModel.IsSelected)
-            || sender is not BuiltInMaterialOptionViewModel option
-            || IsBusy)
+            || sender is not BuiltInMaterialOptionViewModel option)
         {
             return;
         }
 
         var present = ContainsBuiltIn(option.PackId);
+        if (IsBusy)
+        {
+            // Edits are ignored while busy; revert the toggle so the UI and
+            // the selections stay in agreement.
+            option.IsSelected = present;
+            return;
+        }
+
         if (option.IsSelected && !present)
         {
             AddSelection(MaterialSelection.BuiltIn(option.PackId));
+            ClearStatus();
         }
         else if (!option.IsSelected && present)
         {
             RemoveSelection(MaterialSelection.BuiltIn(option.PackId));
         }
     }
+
+    private void ClearStatus() => ReportStatus?.Invoke(string.Empty, false);
 
     private bool ContainsBuiltIn(string packId) =>
         _selections.Any(selection =>
@@ -360,6 +370,7 @@ public partial class MaterialPickerViewModel : ViewModelBase
         {
             SyncBuiltInOptions();
             RebuildChips();
+            ClearStatus();
         }
     }
 

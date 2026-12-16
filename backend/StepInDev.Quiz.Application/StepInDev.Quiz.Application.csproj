@@ -22,7 +22,10 @@
   <!-- Bundle the built-in material packs (materials/) as an embedded zip so
        Debug, Release, tests, and trimmed single-file publishes all carry the
        same corpus with no extra copy step. ZipDirectory is a built-in MSBuild
-       task; the archive is read back via ZipArchive (trimmer-safe). -->
+       task; the archive is read back via ZipArchive (trimmer-safe).
+       Note: Inputs/Outputs timestamp semantics mean deleting a file under
+       materials/ without editing another one needs a rebuild/clean to take
+       effect; the path layout below assumes the default relative obj/. -->
   <!-- IntermediateOutputPath is only assigned in the imported targets, after
        this project body is evaluated, so compose the same layout from
        BaseIntermediateOutputPath (obj\<Configuration>\<TargetFramework>[\<RID>]\). -->

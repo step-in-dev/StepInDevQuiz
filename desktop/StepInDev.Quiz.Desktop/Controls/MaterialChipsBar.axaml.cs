@@ -94,10 +94,10 @@ public partial class MaterialChipsBar : UserControl
     // (standalone): inside a host drop frame AllowDrop is disabled above,
     // so drag events route straight to the frame instead.
     private void OnMaterialDragEnter(object? sender, DragEventArgs e) =>
-        MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
+        MaterialFileDrop.HandleDragOver(e, CanAcceptDrop(e));
 
     private void OnMaterialDragOver(object? sender, DragEventArgs e) =>
-        MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
+        MaterialFileDrop.HandleDragOver(e, CanAcceptDrop(e));
 
     private void OnMaterialDrop(object? sender, DragEventArgs e)
     {

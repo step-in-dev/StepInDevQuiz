@@ -218,4 +218,91 @@ public sealed class MaterialChipsBarTests
         Assert.That(templateBorder.Background, Is.SameAs(frame.Background));
         Assert.That(footer.Background, Is.SameAs(frame.Background));
     }
+    [AvaloniaTest]
+    public void FlyoutBuiltInCheckBox_Click_TogglesPackAndKeepsFlyoutOpen()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        var window = ShowQuizWindowWithOpenFlyout(viewModel, out var addButton);
+        var flyout = (Flyout)addButton.Flyout!;
+        var content = (Control)flyout.Content!;
+        var checkBox = content.GetVisualDescendants().OfType<CheckBox>()
+            .Single(box => box.GetVisualDescendants().OfType<TextBlock>()
+                .Any(block => block.Text == "Программы по инф-ке РБ 2026/2027"));
+
+        ClickCenter(window, checkBox);
+
+        Assert.That(addButton.Flyout!.IsOpen, Is.True);
+        Assert.That(viewModel.Materials.SelectedMaterials, Does.Contain(MaterialSelection.BuiltIn("programs-rb")));
+        Assert.That(viewModel.Materials.SelectedChips, Has.Count.EqualTo(2));
+    }
+
+    [AvaloniaTest]
+    public async Task GenerateQuiz_DropOnPromptBox_AddsChipAndClearsHighlight()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var filePath = Path.Combine(folder.FullName, "lesson.txt");
+        await File.WriteAllTextAsync(filePath, "text");
+        try
+        {
+            var frame = window.GetVisualDescendants().OfType<PromptMaterialsComposer>().Single()
+                .GetVisualDescendants().OfType<Border>()
+                .Single(border => border.Classes.Contains("composer-frame"));
+            var bounds = window.PromptBox.Bounds;
+            var point = window.PromptBox.TranslatePoint(new Point(bounds.Width / 2, bounds.Height / 2), window)!.Value;
+            var item = await window.StorageProvider.TryGetFileFromPathAsync(new Uri(filePath));
+            Assert.That(item, Is.Not.Null);
+            var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.CreateFile(item!));
+
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(frame.Classes.Contains("drag-over"), Is.True);
+
+            window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(viewModel.Materials.SelectedMaterials, Does.Contain(MaterialSelection.File(filePath)));
+            Assert.That(frame.Classes.Contains("drag-over"), Is.False);
+        }
+        finally
+        {
+            Directory.Delete(folder.FullName, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void ManyChips_PromptBoxKeepsMinimumHeight()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        viewModel.Materials.SetSelections(
+            Enumerable.Range(0, 60).Select(i => MaterialSelection.File($"/missing/material-{i}.txt")).ToList());
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var footer = window.GetVisualDescendants().OfType<PromptMaterialsComposer>().Single()
+            .GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("composer-footer"));
+
+        Assert.That(window.PromptBox.Bounds.Height, Is.GreaterThanOrEqualTo(72));
+        Assert.That(footer.Bounds.Height, Is.LessThanOrEqualTo(140));
+    }
 }
