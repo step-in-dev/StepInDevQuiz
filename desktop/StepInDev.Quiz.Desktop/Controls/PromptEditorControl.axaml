@@ -5,62 +5,69 @@
              x:Class="StepInDev.Quiz.Desktop.Controls.PromptEditorControl"
              x:DataType="vm:QuestionEditorViewModel">
     <Border Classes="prompt-editor-frame">
-        <StackPanel x:Name="EditorHost">
-            <Border Classes="prompt-toolbar">
-                <DockPanel>
-                    <ToggleButton x:Name="PreviewToggleButton"
-                                  DockPanel.Dock="Right"
-                                  Classes="icon quiet prompt-tool"
-                                  ToolTip.Tip="Показать, как вопрос увидят ученики"
-                                  IsCheckedChanged="OnPreviewToggleChanged">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <PathIcon Data="{StaticResource EyeIcon}" Width="14" Height="14" />
-                            <TextBlock Text="Предпросмотр" FontSize="12" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ToggleButton>
-                    <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button x:Name="InlineCodeButton"
-                                Classes="icon quiet prompt-tool"
-                                ToolTip.Tip="Код в строке (Ctrl+E)"
-                                Click="OnInlineCodeClick">
-                            <PathIcon Data="{StaticResource CodeIcon}" Width="16" Height="16" />
-                        </Button>
-                        <Button x:Name="CodeBlockButton"
-                                Classes="icon quiet prompt-tool"
-                                ToolTip.Tip="Блок кода (Ctrl+Shift+E)"
-                                Click="OnCodeBlockButtonClick">
+        <Panel>
+            <Border Classes="prompt-editor-content">
+                <StackPanel x:Name="EditorHost"
+                            Margin="1">
+                    <Border Classes="prompt-toolbar">
+                        <DockPanel>
+                            <ToggleButton x:Name="PreviewToggleButton"
+                                          DockPanel.Dock="Right"
+                                          Classes="icon quiet prompt-tool"
+                                          ToolTip.Tip="Показать, как вопрос увидят ученики"
+                                          IsCheckedChanged="OnPreviewToggleChanged">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <PathIcon Data="{StaticResource EyeIcon}" Width="14" Height="14" />
+                                    <TextBlock Text="Предпросмотр" FontSize="12" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
                             <StackPanel Orientation="Horizontal" Spacing="2">
-                                <PathIcon Data="{StaticResource CodeBlockIcon}" Width="16" Height="16" />
-                                <PathIcon Data="{StaticResource ChevronDownIcon}" Width="10" Height="10" />
+                                <Button x:Name="InlineCodeButton"
+                                        Classes="icon quiet prompt-tool"
+                                        ToolTip.Tip="Код в строке (Ctrl+E)"
+                                        Click="OnInlineCodeClick">
+                                    <PathIcon Data="{StaticResource CodeIcon}" Width="16" Height="16" />
+                                </Button>
+                                <Button x:Name="CodeBlockButton"
+                                        Classes="icon quiet prompt-tool"
+                                        ToolTip.Tip="Блок кода (Ctrl+Shift+E)"
+                                        Click="OnCodeBlockButtonClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <PathIcon Data="{StaticResource CodeBlockIcon}" Width="16" Height="16" />
+                                        <PathIcon Data="{StaticResource ChevronDownIcon}" Width="10" Height="10" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TableButton"
+                                        Classes="icon quiet prompt-tool"
+                                        ToolTip.Tip="Таблица: вставить новую или изменить ту, где стоит курсор"
+                                        Click="OnTableButtonClick">
+                                    <PathIcon Data="{StaticResource TableAddIcon}" Width="16" Height="16" />
+                                </Button>
+                                <Border Width="1"
+                                        Height="16"
+                                        Margin="4,0"
+                                        Background="{StaticResource AppBorderSubtleBrush}" />
+                                <Button x:Name="ImageButton"
+                                        Classes="icon quiet prompt-tool"
+                                        Command="{Binding AddImageCommand}"
+                                        ToolTip.Tip="{Binding ImageToolbarTooltip}">
+                                    <PathIcon Data="{StaticResource ImageAddIcon}" Width="16" Height="16" />
+                                </Button>
                             </StackPanel>
-                        </Button>
-                        <Button x:Name="TableButton"
-                                Classes="icon quiet prompt-tool"
-                                ToolTip.Tip="Таблица: вставить новую или изменить ту, где стоит курсор"
-                                Click="OnTableButtonClick">
-                            <PathIcon Data="{StaticResource TableAddIcon}" Width="16" Height="16" />
-                        </Button>
-                        <Border Width="1"
-                                Height="16"
-                                Margin="4,0"
-                                Background="{StaticResource AppBorderSubtleBrush}" />
-                        <Button x:Name="ImageButton"
-                                Classes="icon quiet prompt-tool"
-                                Command="{Binding AddImageCommand}"
-                                ToolTip.Tip="{Binding ImageToolbarTooltip}">
-                            <PathIcon Data="{StaticResource ImageAddIcon}" Width="16" Height="16" />
-                        </Button>
-                    </StackPanel>
-                </DockPanel>
+                        </DockPanel>
+                    </Border>
+                    <TextBox x:Name="PromptBox"
+                             Classes="question-prompt"
+                             Text="{Binding Prompt}"
+                             PlaceholderText="Текст вопроса"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             ClearSelectionOnLostFocus="False"
+                             views:TextBoxFormattingMenu.IsEnabled="True" />
+                </StackPanel>
             </Border>
-            <TextBox x:Name="PromptBox"
-                     Classes="question-prompt"
-                     Text="{Binding Prompt}"
-                     PlaceholderText="Текст вопроса"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     ClearSelectionOnLostFocus="False"
-                     views:TextBoxFormattingMenu.IsEnabled="True" />
-        </StackPanel>
+            <Border Classes="prompt-editor-stroke"
+                    IsHitTestVisible="False" />
+        </Panel>
     </Border>
 </UserControl>

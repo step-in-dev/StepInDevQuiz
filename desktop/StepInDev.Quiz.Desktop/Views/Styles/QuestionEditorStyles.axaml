@@ -24,19 +24,25 @@
     </Style>
     <Style Selector="Border.prompt-editor-frame">
         <Setter Property="Background" Value="White" />
-        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.prompt-editor-content">
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
-    <Style Selector="Border.prompt-editor-frame:focus-within">
+    <Style Selector="Border.prompt-editor-stroke">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.prompt-editor-frame:focus-within Border.prompt-editor-stroke">
         <Setter Property="BorderBrush" Value="{StaticResource AppAccentBrush}" />
     </Style>
     <Style Selector="Border.prompt-toolbar">
         <Setter Property="Background" Value="{StaticResource AppStripeBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="CornerRadius" Value="3,3,0,0" />
         <Setter Property="Padding" Value="6,3" />
     </Style>
     <Style Selector="Button.prompt-tool, ToggleButton.prompt-tool">
@@ -53,7 +59,7 @@
     <Style Selector="TextBox.question-prompt">
         <Setter Property="Background" Value="White" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="0,0,3,3" />
+        <Setter Property="CornerRadius" Value="0" />
         <Setter Property="MinHeight" Value="56" />
         <Setter Property="MaxHeight" Value="400" />
         <Setter Property="FontSize" Value="14" />

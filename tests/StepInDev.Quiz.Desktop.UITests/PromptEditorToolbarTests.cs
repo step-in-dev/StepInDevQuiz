@@ -452,6 +452,34 @@ public sealed class PromptEditorToolbarTests
     }
 
     [AvaloniaTest]
+    public void PromptEditorFrame_RendersStrokeOverlayAboveClippedContent()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
+        var (_, editor) = Show(host);
+
+        var frame = editor.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("prompt-editor-frame"));
+        var content = editor.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("prompt-editor-content"));
+        var stroke = editor.GetVisualDescendants().OfType<Border>()
+            .Single(border => border.Classes.Contains("prompt-editor-stroke"));
+        var layers = ((Panel)frame.Child!).Children;
+        var idleBrush = stroke.BorderBrush;
+
+        editor.PromptBox.Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(frame.BorderThickness, Is.EqualTo(new Thickness(0)));
+        Assert.That(frame.ClipToBounds, Is.False);
+        Assert.That(content.ClipToBounds, Is.True);
+        Assert.That(content.CornerRadius, Is.EqualTo(stroke.CornerRadius));
+        Assert.That(stroke.IsHitTestVisible, Is.False);
+        Assert.That(stroke.BorderThickness, Is.EqualTo(new Thickness(1)));
+        Assert.That(stroke.BorderBrush, Is.Not.SameAs(idleBrush));
+        Assert.That(layers.IndexOf(stroke), Is.GreaterThan(layers.IndexOf(content)));
+    }
+
+    [AvaloniaTest]
     public void CodeBlockButton_SecondMouseClick_ClosesMenu()
     {
         using var host = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz(prompt: "Дано:"));
