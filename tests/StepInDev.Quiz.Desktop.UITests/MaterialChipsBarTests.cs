@@ -46,6 +46,13 @@ public sealed class MaterialChipsBarTests
             ? content.GetVisualDescendants().OfType<CheckBox>().ToList()
             : [];
         Assert.That(checkBoxes, Has.Count.EqualTo(2));
+
+        var flyoutContent = (Control)((Flyout)addButton.Flyout).Content!;
+        var flyoutTexts = flyoutContent.GetVisualDescendants().OfType<TextBlock>()
+            .Select(block => block.Text)
+            .ToList();
+        Assert.That(flyoutTexts, Does.Contain("Только текстовые файлы (md, txt и др.)"));
+        Assert.That(flyoutTexts.Any(text => text?.Contains("PDF", StringComparison.OrdinalIgnoreCase) == true), Is.False);
     }
 
     [AvaloniaTest]
@@ -189,6 +196,73 @@ public sealed class MaterialChipsBarTests
             Directory.Delete(folder.FullName, recursive: true);
         }
     }
+
+    [AvaloniaTest]
+    public void CreateVariant_NoImageQuestions_HidesWarningAndEnablesCreate()
+    {
+        using var host = new EditorTestHost();
+        var (window, viewModel) = ShowCreateVariantWindow(host, imageQuestionCount: 0, totalQuestionCount: 5);
+        var warning = window.FindControl<Border>("ImageQuestionsWarning")!;
+
+        Assert.That(warning.IsVisible, Is.False);
+        Assert.That(WindowTextBlocks(window).Any(text => text?.Contains("PDF", StringComparison.OrdinalIgnoreCase) == true), Is.False);
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.True);
+    }
+
+    [AvaloniaTest]
+    public void CreateVariant_PartialImageQuestions_ShowsWarningAndEnablesCreate()
+    {
+        using var host = new EditorTestHost();
+        var (window, viewModel) = ShowCreateVariantWindow(host, imageQuestionCount: 2, totalQuestionCount: 5);
+        var warning = window.FindControl<Border>("ImageQuestionsWarning")!;
+
+        Assert.That(warning.IsVisible, Is.True);
+        Assert.That(WarningText(warning), Is.EqualTo("2 вопроса с изображением перенесутся в новый вариант без изменений."));
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.True);
+    }
+
+    [AvaloniaTest]
+    public void CreateVariant_AllImageQuestions_ShowsBlockingWarningAndDisablesCreate()
+    {
+        using var host = new EditorTestHost();
+        var (window, viewModel) = ShowCreateVariantWindow(host, imageQuestionCount: 3, totalQuestionCount: 3);
+        var warning = window.FindControl<Border>("ImageQuestionsWarning")!;
+
+        Assert.That(warning.IsVisible, Is.True);
+        Assert.That(WarningText(warning), Is.EqualTo("Все вопросы этого теста содержат изображение — создать вариант нельзя."));
+        // Avalonia keeps Button.IsEnabled true for a command-bound button; the
+        // disabled state comes from Command.CanExecute (see the greyed «Создать»
+        // button in the all-images screenshot).
+        Assert.That(FindCreateButton(window).Command, Is.SameAs(viewModel.CreateCommand));
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.False);
+    }
+
+    private static (CreateVariantWindow Window, CreateVariantViewModel ViewModel) ShowCreateVariantWindow(
+        EditorTestHost host,
+        int imageQuestionCount,
+        int totalQuestionCount)
+    {
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби", imageQuestionCount, totalQuestionCount);
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 400,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, viewModel);
+    }
+
+    private static Button FindCreateButton(Window window) =>
+        window.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Content as string == "Создать");
+
+    private static string? WarningText(Border warning) =>
+        warning.GetVisualDescendants().OfType<TextBlock>().Single().Text;
+
+    private static List<string?> WindowTextBlocks(Window window) =>
+        window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text).ToList();
 
     [AvaloniaTest]
     public void ComposerFrameDragOver_RecolorsPromptAndFooter()

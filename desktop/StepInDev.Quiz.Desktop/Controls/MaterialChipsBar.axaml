@@ -64,6 +64,12 @@
                                     <TextBlock Text="Добавить папку…" />
                                 </StackPanel>
                             </Button>
+                            <TextBlock x:Name="SupportedFilesHint"
+                                       Text="Только текстовые файлы (md, txt и др.)"
+                                       FontSize="12"
+                                       Opacity="0.65"
+                                       Margin="8,2,8,0"
+                                       TextWrapping="Wrap" />
                         </StackPanel>
                     </StackPanel>
                 </Flyout>

@@ -49,12 +49,17 @@
                 <TextBlock Text="Будет создан параллельный вариант с другими числами и формулировками, но той же сложностью и типами вопросов."
                            TextWrapping="Wrap"
                            Opacity="0.75" />
+                <Border x:Name="ImageQuestionsWarning"
+                        Background="{StaticResource AppWarningWashBrush}"
+                        CornerRadius="4"
+                        Padding="8,6"
+                        IsVisible="{Binding ShowImageQuestionsWarning}">
+                    <TextBlock Text="{Binding ImageQuestionsWarningText}"
+                               TextWrapping="Wrap" />
+                </Border>
                 <TextBlock Text="Материалы (необязательно)"
                            Margin="0,8,0,0"
                            TextWrapping="Wrap" />
-                <TextBlock Text="Встроенные и свои текстовые материалы, которые модель может искать, например программа или конспект. PDF пропускаются."
-                           TextWrapping="Wrap"
-                           Opacity="0.7" />
                 <Border x:Name="MaterialsFrame"
                         Classes="composer-frame"
                         Padding="6,4"

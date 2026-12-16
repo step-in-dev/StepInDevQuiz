@@ -507,11 +507,9 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
-        var viewModel = new CreateVariantViewModel(this, quizId, sourceTitle);
-        var window = new CreateVariantWindow
-        {
-            DataContext = viewModel
-        };
+        var (imageCount, totalCount) = await CreateVariantViewModel.LoadSourceCountsAsync(Services, quizId);
+        var viewModel = new CreateVariantViewModel(this, quizId, sourceTitle, imageCount, totalCount);
+        var window = new CreateVariantWindow { DataContext = viewModel };
         viewModel.CloseRequested = window.Close;
         ShellDialogs.BindMaterialPickers(viewModel, window);
         viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);

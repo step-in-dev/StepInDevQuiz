@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
@@ -12,6 +13,7 @@ using SkiaSharp;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -51,6 +53,68 @@ public sealed class GenerationDialogScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog"));
+    }
+
+    [AvaloniaTest]
+    public void CreateVariantDialog_WithImageWarning()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби", imageQuestionCount: 2, totalQuestionCount: 5);
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 400,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-image-warning"));
+    }
+
+    [AvaloniaTest]
+    public void CreateVariantDialog_AllImagesBlocked()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new CreateVariantViewModel(host.Shell, host.Seed.Id, "Дроби", imageQuestionCount: 3, totalQuestionCount: 3);
+        var window = new CreateVariantWindow
+        {
+            Width = 640,
+            Height = 400,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "create-variant-dialog-all-images"));
+    }
+
+    [AvaloniaTest]
+    public void MaterialsFlyout_Open()
+    {
+        using var host = new EditorTestHost();
+        var viewModel = new GenerateQuizViewModel(host.Shell);
+        var window = new GenerateQuizWindow
+        {
+            Width = 680,
+            Height = 640,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var chipsBar = window.GetVisualDescendants().OfType<MaterialChipsBar>().Single();
+        var addButton = chipsBar.FindControl<Button>("AddButton")!;
+        var bounds = addButton.Bounds;
+        var point = addButton.TranslatePoint(new Point(bounds.Width / 2, bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(addButton.Flyout!.IsOpen, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "materials-flyout-open"));
     }
 
     [AvaloniaTest]

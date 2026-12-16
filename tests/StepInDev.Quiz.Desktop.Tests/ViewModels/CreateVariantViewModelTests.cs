@@ -5,6 +5,7 @@ using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
@@ -247,6 +248,90 @@ public sealed class CreateVariantViewModelTests
         Assert.That(host.Preferences.Stored.AssignPoints, Is.False);
     }
 
+    [Test]
+    public void ImageWarning_WhenNoImageQuestions_HiddenAndCreateEnabled()
+    {
+        using var host = new CreateVariantTestHost();
+        var defaults = new CreateVariantViewModel(host.Shell, QuizId, "Дроби");
+        var explicitZero = new CreateVariantViewModel(host.Shell, QuizId, "Дроби", imageQuestionCount: 0, totalQuestionCount: 5);
+
+        foreach (var viewModel in new[] { defaults, explicitZero })
+        {
+            Assert.That(viewModel.ShowImageQuestionsWarning, Is.False);
+            Assert.That(viewModel.ImageQuestionsWarningText, Is.Empty);
+            Assert.That(viewModel.AllQuestionsHaveImages, Is.False);
+            Assert.That(viewModel.CreateCommand.CanExecute(null), Is.True);
+        }
+
+        Assert.That(explicitZero.ImageQuestionCount, Is.EqualTo(0));
+        Assert.That(explicitZero.TotalQuestionCount, Is.EqualTo(5));
+    }
+
+    [TestCase(1, "1 вопрос с изображением перенесётся в новый вариант без изменений.")]
+    [TestCase(2, "2 вопроса с изображением перенесутся в новый вариант без изменений.")]
+    [TestCase(4, "4 вопроса с изображением перенесутся в новый вариант без изменений.")]
+    [TestCase(5, "5 вопросов с изображением перенесутся в новый вариант без изменений.")]
+    [TestCase(11, "11 вопросов с изображением перенесутся в новый вариант без изменений.")]
+    [TestCase(21, "21 вопрос с изображением перенесётся в новый вариант без изменений.")]
+    [TestCase(22, "22 вопроса с изображением перенесутся в новый вариант без изменений.")]
+    [TestCase(25, "25 вопросов с изображением перенесутся в новый вариант без изменений.")]
+    public void ImageWarning_PartialQuestions_PluralizedAndCreateEnabled(int imageCount, string expectedText)
+    {
+        using var host = new CreateVariantTestHost();
+        var viewModel = new CreateVariantViewModel(host.Shell, QuizId, "Дроби", imageCount, totalQuestionCount: 30);
+
+        Assert.That(viewModel.ImageQuestionCount, Is.EqualTo(imageCount));
+        Assert.That(viewModel.TotalQuestionCount, Is.EqualTo(30));
+        Assert.That(viewModel.ShowImageQuestionsWarning, Is.True);
+        Assert.That(viewModel.AllQuestionsHaveImages, Is.False);
+        Assert.That(viewModel.ImageQuestionsWarningText, Is.EqualTo(expectedText));
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.True);
+    }
+
+    [TestCase(1, 1)]
+    [TestCase(3, 3)]
+    public void ImageWarning_WhenAllQuestionsHaveImages_BlocksCreate(int imageCount, int totalCount)
+    {
+        using var host = new CreateVariantTestHost();
+        var viewModel = new CreateVariantViewModel(host.Shell, QuizId, "Дроби", imageCount, totalCount);
+
+        Assert.That(viewModel.ShowImageQuestionsWarning, Is.True);
+        Assert.That(viewModel.AllQuestionsHaveImages, Is.True);
+        Assert.That(viewModel.ImageQuestionsWarningText, Is.EqualTo("Все вопросы этого теста содержат изображение — создать вариант нельзя."));
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
+    public void ImageWarning_WhenQuizIsEmpty_DoesNotBlockCreate()
+    {
+        using var host = new CreateVariantTestHost();
+        var viewModel = new CreateVariantViewModel(host.Shell, QuizId, "Дроби", imageQuestionCount: 0, totalQuestionCount: 0);
+
+        Assert.That(viewModel.AllQuestionsHaveImages, Is.False);
+        Assert.That(viewModel.ShowImageQuestionsWarning, Is.False);
+        Assert.That(viewModel.ImageQuestionsWarningText, Is.Empty);
+        Assert.That(viewModel.CreateCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
+    public async Task LoadSourceCountsAsync_CountsOnlyNonWhitespaceImageIds()
+    {
+        using var host = new CreateVariantTestHost();
+        var now = DateTimeOffset.UtcNow;
+        host.QuizService.Seed(new QuizContent(QuizId, "Дроби", "AAAA2B", now, now,
+        [
+            new QuestionContent(Guid.NewGuid(), "С изображением", QuestionType.SingleChoice, "A", [], ImageId: "img-1"),
+            new QuestionContent(Guid.NewGuid(), "Пробельный ImageId", QuestionType.SingleChoice, "A", [], ImageId: "   "),
+            new QuestionContent(Guid.NewGuid(), "Без изображения", QuestionType.SingleChoice, "A", []),
+            new QuestionContent(Guid.NewGuid(), "С изображением 2", QuestionType.OpenText, "42", [], ImageId: "img-2")
+        ]));
+
+        var (imageCount, totalCount) = await CreateVariantViewModel.LoadSourceCountsAsync(host.Shell.Services, QuizId);
+
+        Assert.That(imageCount, Is.EqualTo(2));
+        Assert.That(totalCount, Is.EqualTo(4));
+    }
+
     private sealed class CreateVariantTestHost : IDisposable
     {
         private readonly ServiceProvider _provider;
@@ -254,9 +339,10 @@ public sealed class CreateVariantViewModelTests
         public CreateVariantTestHost()
         {
             Preferences = new FakeGenerationPreferencesStore();
+            QuizService = new FakeQuizService();
             var services = new ServiceCollection();
             services.AddScoped<IGenerationPreferencesStore>(_ => Preferences);
-            services.AddScoped<IQuizService>(_ => new FakeQuizService());
+            services.AddScoped<IQuizService>(_ => QuizService);
             services.AddScoped<IQuizFolderService>(_ => new FakeQuizFolderService());
             _provider = services.BuildServiceProvider();
 
@@ -266,6 +352,8 @@ public sealed class CreateVariantViewModelTests
         }
 
         public FakeGenerationPreferencesStore Preferences { get; }
+
+        public FakeQuizService QuizService { get; }
 
         public MainViewModel Shell { get; }
 
