@@ -21,6 +21,10 @@ public sealed record GenerationPreferences(
     public IReadOnlyList<MaterialSelection> CrosswordMaterials { get; init; } =
         BuiltInMaterialCatalog.DefaultSelections;
 
+    /// <summary>Default batch size when adding LLM-generated questions to an existing quiz.</summary>
+    public int AdditionalQuestionCount { get; init; } =
+        QuizGenerationService.DefaultAdditionalQuestionCount;
+
     public static GenerationPreferences Empty { get; } = new();
 
     public GenerationPreferences Normalized()
@@ -36,7 +40,10 @@ public sealed record GenerationPreferences(
             CrosswordCluesPrompt?.Trim() ?? string.Empty)
         {
             QuizMaterials = MaterialSelection.NormalizeList(QuizMaterials),
-            CrosswordMaterials = MaterialSelection.NormalizeList(CrosswordMaterials)
+            CrosswordMaterials = MaterialSelection.NormalizeList(CrosswordMaterials),
+            AdditionalQuestionCount = QuizGenerationService.ClampAdditionalQuestionCount(
+                AdditionalQuestionCount,
+                QuizGenerationService.MaxQuestionCount)
         };
     }
 
@@ -50,6 +57,7 @@ public sealed record GenerationPreferences(
         && QuizPrompt == other.QuizPrompt
         && CrosswordWordsPrompt == other.CrosswordWordsPrompt
         && CrosswordCluesPrompt == other.CrosswordCluesPrompt
+        && AdditionalQuestionCount == other.AdditionalQuestionCount
         && MaterialsEqual(QuizMaterials, other.QuizMaterials)
         && MaterialsEqual(CrosswordMaterials, other.CrosswordMaterials);
 
@@ -64,6 +72,7 @@ public sealed record GenerationPreferences(
         hash.Add(QuizPrompt);
         hash.Add(CrosswordWordsPrompt);
         hash.Add(CrosswordCluesPrompt);
+        hash.Add(AdditionalQuestionCount);
         AddMaterialsHash(ref hash, QuizMaterials);
         AddMaterialsHash(ref hash, CrosswordMaterials);
         return hash.ToHashCode();

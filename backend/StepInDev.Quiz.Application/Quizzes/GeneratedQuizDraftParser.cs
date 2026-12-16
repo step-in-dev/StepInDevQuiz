@@ -38,26 +38,28 @@ internal static class GeneratedQuizDraftParser
             throw new QuizGenerationException("В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
-        var take = Math.Min(document.Questions.Count, questionCount);
-        var slots = new List<QuizAuditDraftSlot>(take);
-        for (var index = 0; index < take; index++)
-        {
-            slots.Add(ParseQuizSlot(document.Questions[index], index, assignPoints));
-        }
-
-        // No slot has a known target type (every item is null or an unrecognized
-        // type): the auditor has no schema to repair against, so treat this as a
-        // document-level failure and let CompleteWithRepairAsync regenerate.
-        if (slots.Count > 0 && slots.All(slot => slot.TargetType is null))
-        {
-            var firstError = slots
-                .Select(slot => slot.ValidationError)
-                .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
-            throw new QuizGenerationException(
-                firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
-        }
-
+        var slots = ParseSlots(document.Questions, questionCount, assignPoints);
         return new QuizAuditDraft(title, slots);
+    }
+
+    internal static QuizAuditDraft ParseAdditionalQuestionsDraft(
+        string? content,
+        int questionCount,
+        bool assignPoints)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new QuizGenerationException("Модель вернула пустой ответ.");
+        }
+
+        var document = GeneratedQuizParser.DeserializeDocument(content);
+        if (document.Questions is null || document.Questions.Count == 0)
+        {
+            throw new QuizGenerationException("В ответе модели должен быть хотя бы один вопрос.");
+        }
+
+        var slots = ParseSlots(document.Questions, questionCount, assignPoints);
+        return new QuizAuditDraft(string.Empty, slots);
     }
 
     internal static QuizAuditDraft ParseVariantDraft(
@@ -123,6 +125,33 @@ internal static class GeneratedQuizDraftParser
         return slot.Question is { } question
             ? ToValidRequestItem(number, slot, question, source)
             : ToInvalidRequestItem(number, slot, source);
+    }
+
+    private static List<QuizAuditDraftSlot> ParseSlots(
+        List<GeneratedQuestionDocument> questions,
+        int questionCount,
+        bool assignPoints)
+    {
+        var take = Math.Min(questions.Count, questionCount);
+        var slots = new List<QuizAuditDraftSlot>(take);
+        for (var index = 0; index < take; index++)
+        {
+            slots.Add(ParseQuizSlot(questions[index], index, assignPoints));
+        }
+
+        // No slot has a known target type (every item is null or an unrecognized
+        // type): the auditor has no schema to repair against, so treat this as a
+        // document-level failure and let CompleteWithRepairAsync regenerate.
+        if (slots.Count > 0 && slots.All(slot => slot.TargetType is null))
+        {
+            var firstError = slots
+                .Select(slot => slot.ValidationError)
+                .FirstOrDefault(error => !string.IsNullOrWhiteSpace(error));
+            throw new QuizGenerationException(
+                firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
+        }
+
+        return slots;
     }
 
     private static QuizAuditDraftSlot ParseQuizSlot(

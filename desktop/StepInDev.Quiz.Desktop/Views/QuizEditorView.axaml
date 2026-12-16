@@ -3,8 +3,6 @@
              xmlns:views="using:StepInDev.Quiz.Desktop.Views"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
-             xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
-             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorView"
              x:DataType="vm:QuizEditorViewModel"
              Focusable="True"
@@ -254,129 +252,7 @@
         <StyleInclude Source="/Views/Styles/QuestionEditorStyles.axaml" />
     </UserControl.Styles>
     <DockPanel>
-        <Border DockPanel.Dock="Top"
-                Background="{StaticResource AppCardBrush}"
-                BorderBrush="{StaticResource AppBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
-                Padding="16,8">
-            <StackPanel Spacing="8">
-                <controls:PairWrapPanel Spacing="12"
-                                        StretchFirstChild="True">
-                    <Grid ColumnDefinitions="Auto,*"
-                          ColumnSpacing="12"
-                          MinWidth="220"
-                          VerticalAlignment="Center">
-                        <Panel VerticalAlignment="Center"
-                               Width="22"
-                               Height="22">
-                            <Ellipse Width="22"
-                                     Height="22"
-                                     Fill="#2E7D32"
-                                     IsVisible="{Binding IsReady}"
-                                     ToolTip.Tip="Готов к прохождению" />
-                            <Button IsVisible="{Binding HasReadinessIssues}"
-                                    Cursor="Help"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    Padding="0"
-                                    Width="22"
-                                    Height="22">
-                                <Ellipse Width="22"
-                                         Height="22"
-                                         Fill="{StaticResource AppErrorBrush}" />
-                                <Button.Flyout>
-                                    <Flyout Placement="BottomEdgeAlignedLeft">
-                                        <ScrollViewer MaxHeight="240"
-                                                      MaxWidth="420">
-                                            <ItemsControl ItemsSource="{Binding ReadinessIssues}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="domain:QuizIssue">
-                                                        <TextBlock Text="{Binding Message}"
-                                                                   TextWrapping="Wrap"
-                                                                   Margin="0,0,0,6" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
-                                    </Flyout>
-                                </Button.Flyout>
-                            </Button>
-                        </Panel>
-                        <TextBox Grid.Column="1"
-                                 Text="{Binding Title}"
-                                 PlaceholderText="Название теста"
-                                 HorizontalAlignment="Stretch"
-                                 VerticalAlignment="Center" />
-                    </Grid>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="4"
-                                VerticalAlignment="Center">
-                        <Button ToolTip.Tip="Добавить вопрос"
-                                Classes="icon quiet"
-                                Command="{Binding AddQuestionCommand}">
-                            <PathIcon Data="{StaticResource AddIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="{Binding PasteTooltip}"
-                                ToolTip.ShowOnDisabled="True"
-                                Classes="icon quiet"
-                                Command="{Binding PasteQuestionCommand}">
-                            <PathIcon Data="{StaticResource ClipboardPasteIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="Отменить"
-                                ToolTip.ShowOnDisabled="True"
-                                Classes="icon quiet"
-                                Command="{Binding UndoCommand}">
-                            <PathIcon Data="{StaticResource ArrowUndoIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="Повторить"
-                                ToolTip.ShowOnDisabled="True"
-                                Classes="icon quiet"
-                                Command="{Binding RedoCommand}">
-                            <PathIcon Data="{StaticResource ArrowRedoIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="Копировать код"
-                                Classes="icon quiet"
-                                Command="{Binding CopyCodeCommand}">
-                            <TextBlock Text="{Binding Code}"
-                                       FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                       FontWeight="SemiBold"
-                                       FontSize="14"
-                                       VerticalAlignment="Center" />
-                        </Button>
-                        <Button ToolTip.Tip="Открыть в браузере"
-                                Classes="icon quiet"
-                                Command="{Binding TakeInBrowserCommand}">
-                            <PathIcon Data="{StaticResource OpenInBrowserIcon}"
-                                      Width="16"
-                                      Height="16" />
-                        </Button>
-                        <Button ToolTip.Tip="Ещё"
-                                Classes="icon quiet">
-                            <PathIcon Data="{StaticResource MoreHorizontalIcon}"
-                                      Width="16"
-                                      Height="16" />
-                            <Button.Flyout>
-                                <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                    <MenuItem Header="Копировать адрес"
-                                              Command="{Binding CopyQuizUrlCommand}" />
-                                    <MenuItem Header="Сменить код"
-                                              Command="{Binding RegenerateCodeCommand}" />
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
-                    </StackPanel>
-                </controls:PairWrapPanel>
-            </StackPanel>
-        </Border>
+        <views:QuizEditorHeaderBar DockPanel.Dock="Top" />
 
         <Grid DockPanel.Dock="Top"
               Margin="0,12,0,0"

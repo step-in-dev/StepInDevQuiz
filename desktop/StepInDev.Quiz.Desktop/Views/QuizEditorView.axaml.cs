@@ -140,6 +140,7 @@ public partial class QuizEditorView : UserControl
             _subscribedEditor.QuestionAdded -= OnQuestionAdded;
             _subscribedEditor.QuestionMoved -= OnQuestionMoved;
             _subscribedEditor.QuestionRestored -= OnQuestionRestored;
+            _subscribedEditor.QuestionsGenerated -= OnQuestionsGenerated;
             _subscribedEditor.HistoryApplied -= OnHistoryApplied;
             _subscribedEditor.PropertyChanged -= OnEditorPropertyChanged;
             _subscribedEditor.Questions.CollectionChanged -= OnQuestionsCollectionChanged;
@@ -157,6 +158,7 @@ public partial class QuizEditorView : UserControl
             editor.QuestionAdded += OnQuestionAdded;
             editor.QuestionMoved += OnQuestionMoved;
             editor.QuestionRestored += OnQuestionRestored;
+            editor.QuestionsGenerated += OnQuestionsGenerated;
             editor.HistoryApplied += OnHistoryApplied;
             editor.PropertyChanged += OnEditorPropertyChanged;
             editor.Questions.CollectionChanged += OnQuestionsCollectionChanged;
@@ -359,5 +361,8 @@ public partial class QuizEditorView : UserControl
         _navigator.RevealAfterLayout(question);
 
     private void OnQuestionRestored(object? sender, QuestionEditorViewModel question) =>
+        _navigator.RevealAfterLayout(question);
+
+    private void OnQuestionsGenerated(object? sender, QuestionEditorViewModel question) =>
         _navigator.RevealAfterLayout(question);
 }

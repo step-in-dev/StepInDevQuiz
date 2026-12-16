@@ -15,7 +15,7 @@ public sealed partial class QuizAttemptsPanelViewModel
         (title, message, initial, placeholder, maxLength, allowEmpty) =>
             ShellDialogs.PromptTextAsync(title, message, initial, placeholder, maxLength, allowEmpty);
 
-    private int TotalResultsCount => Math.Max(RunsController.TotalAttemptCount, Attempts.Count);
+    internal int TotalResultsCount => Math.Max(RunsController.TotalAttemptCount, Attempts.Count);
 
     public bool ShowOverflow => HasAttempts && RunsController.ShowClearAllAttempts;
 

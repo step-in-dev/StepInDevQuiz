@@ -103,16 +103,21 @@ internal static class GeneratedQuizWritingRules
     /// <summary>
     /// Canonical JSON sample for the quiz object the model must return.
     /// </summary>
-    public static string JsonShapeExample(bool includePoints)
+    public static string JsonShapeExample(bool includePoints, bool includeTitle = true)
     {
         var pointsJson2 = includePoints ? ",\n                  \"points\": 2" : string.Empty;
         var pointsJson3 = includePoints ? ",\n                  \"points\": 3" : string.Empty;
         var pointsJson1 = includePoints ? ",\n                  \"points\": 1" : string.Empty;
+        var titleJson = includeTitle
+            ? """
+                  "title": "Quiz title",
+
+              """
+            : string.Empty;
 
         return $$"""
             {
-              "title": "Quiz title",
-              "questions": [
+            {{titleJson}}  "questions": [
                 {
                   "prompt": "A student wanted only the sky inverted. They selected the sky, then chose Invert on the background layer. What went wrong?",
                   "type": "single-choice",

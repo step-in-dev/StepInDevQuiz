@@ -6,7 +6,8 @@ internal enum LlmRepairKind
 {
     Quiz,
     Variant,
-    Crossword
+    Crossword,
+    AdditionalQuestions
 }
 
 internal sealed record MaterialSession(
@@ -108,6 +109,10 @@ public static class LlmGenerationHelper
                 "crossword JSON",
                 "Return a corrected crossword as a json object only. Do not call tools. Keep the same topic, words, and language. Fix only what the error requires.",
                 "The previous crossword JSON was invalid."),
+            LlmRepairKind.AdditionalQuestions => (
+                "additional questions JSON",
+                "Return corrected additional questions as a json object only ({ \"questions\": [...] }). Do not call tools. Keep the same topic, question plan, and language, and do not duplicate existing questions. Fix only what the error requires.",
+                "The previous questions JSON was invalid."),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
         };
         var error = string.IsNullOrWhiteSpace(errorMessage) ? defaultError : errorMessage.Trim();

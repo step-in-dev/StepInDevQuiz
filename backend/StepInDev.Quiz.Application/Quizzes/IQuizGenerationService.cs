@@ -31,10 +31,29 @@ public sealed record QuizGenerationRequest(
 
 public sealed record GeneratedQuiz(string Title, IReadOnlyList<QuestionContent> Questions);
 
+public sealed record QuizQuestionAdditionRequest(
+    QuizContent ExistingQuiz,
+    string Prompt,
+    int QuestionCount,
+    QuizGenerationDifficulty Difficulty,
+    QuizGenerationQuestionTypes QuestionTypes,
+    IReadOnlyList<MaterialSelection>? Materials = null,
+    bool AssignPoints = true);
+
+public sealed record GeneratedQuestionsResult(
+    IReadOnlyList<QuestionContent> Questions,
+    int RequestedCount);
+
 public interface IQuizGenerationService
 {
     Task<GeneratedQuiz> Generate(
         QuizGenerationRequest request,
+        LlmSettings settings,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default);
+
+    Task<GeneratedQuestionsResult> GenerateAdditionalQuestions(
+        QuizQuestionAdditionRequest request,
         LlmSettings settings,
         IProgress<LlmToolActivity>? toolProgress = null,
         CancellationToken cancellationToken = default);

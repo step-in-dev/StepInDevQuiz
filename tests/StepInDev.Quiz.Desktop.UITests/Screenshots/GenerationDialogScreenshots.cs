@@ -325,4 +325,79 @@ public sealed class GenerationDialogScreenshots
         viewModel.RequestClose();
         UiPump.Until(() => !viewModel.IsBusy, TimeSpan.FromSeconds(2));
     }
+
+    [AvaloniaTest]
+    public void GenerateQuestionsDialog_Idle()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new GenerateQuestionsViewModel(host.Shell, host.Seed);
+        var rootFolder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var materialsFolder = Directory.CreateDirectory(Path.Combine(rootFolder, "lesson-materials"));
+        try
+        {
+            File.WriteAllText(Path.Combine(materialsFolder.FullName, "notes.txt"), "notes");
+            viewModel.Materials.SetSelections(
+            [
+                MaterialSelection.BuiltIn("stepindev"),
+                MaterialSelection.Folder(materialsFolder.FullName)
+            ]);
+            var window = new GenerateQuestionsWindow
+            {
+                Width = 680,
+                Height = 660,
+                DataContext = viewModel
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.That(window.FocusManager?.GetFocusedElement(), Is.SameAs(window.PromptBox));
+            Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-questions-dialog-idle"));
+        }
+        finally
+        {
+            Directory.Delete(rootFolder, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void GenerateQuestionsDialog_WithAttemptsWarning()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.SingleChoiceQuiz(title: "Дроби", prompt: "Какое равно половине?"));
+        var viewModel = new GenerateQuestionsViewModel(host.Shell, host.Seed, existingAttemptCount: 3);
+        var window = new GenerateQuestionsWindow
+        {
+            Width = 680,
+            Height = 660,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(viewModel.ShowAttemptsWarning, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-questions-dialog-attempts"));
+    }
+
+    [AvaloniaTest]
+    public void GenerateQuestionsDialog_EmptyQuizPromptRequired()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz(title: "Новый тест"));
+        var viewModel = new GenerateQuestionsViewModel(host.Shell, host.Seed);
+        var window = new GenerateQuestionsWindow
+        {
+            Width = 680,
+            Height = 660,
+            DataContext = viewModel
+        };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var addButton = window.GetVisualDescendants()
+            .OfType<Button>()
+            .Single(button => button.Content as string == "Добавить");
+        Assert.That(viewModel.GenerateCommand.CanExecute(null), Is.False);
+        Assert.That(addButton.IsEffectivelyEnabled, Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "generate-questions-dialog-empty"));
+    }
 }

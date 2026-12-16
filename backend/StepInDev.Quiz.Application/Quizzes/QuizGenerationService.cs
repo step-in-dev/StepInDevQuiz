@@ -3,9 +3,18 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
+internal readonly record struct QuizGenerationUserPromptSpec(
+    QuizGenerationDifficulty Difficulty,
+    QuizGenerationQuestionTypes QuestionTypes,
+    int QuestionCount,
+    bool HasMaterials,
+    bool AssignPoints,
+    string? MaterialFilesSummary);
+
 public sealed class QuizGenerationService : IQuizGenerationService
 {
     public const int DefaultQuestionCount = 10;
+    public const int DefaultAdditionalQuestionCount = 5;
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = GeneratedQuizParser.MinGeneratedChoiceCount;
@@ -13,21 +22,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
     public const int MaxGeneratedMatchingPairCount = GeneratedQuizParser.MaxGeneratedMatchingPairCount;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
     public const QuizGenerationQuestionTypes DefaultQuestionTypes = QuizGenerationQuestionTypes.All;
-
-    private static readonly QuestionFormSpec[] QuestionForms =
-    [
-        new("Predict", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
-        new("Order", [QuizGenerationQuestionTypes.Order], Once: false),
-        new("Diagnose", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
-        new("Next step", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
-        new("Apply", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false),
-        new("Disagree", [QuizGenerationQuestionTypes.SingleChoice], Once: true),
-        new("Matching", [QuizGenerationQuestionTypes.Matching], Once: true),
-        new("Choose the one that works", [QuizGenerationQuestionTypes.MultipleChoice, QuizGenerationQuestionTypes.SingleChoice], Once: false),
-        new("Define", [QuizGenerationQuestionTypes.SingleChoice], Once: true, OmitWhen: QuizGenerationQuestionTypes.Matching),
-        new("Fill the gap", [QuizGenerationQuestionTypes.OpenText, QuizGenerationQuestionTypes.SingleChoice], Once: false),
-        new("What changed", [QuizGenerationQuestionTypes.SingleChoice, QuizGenerationQuestionTypes.OpenText], Once: false)
-    ];
 
     private readonly ILlmChatClient _chatClient;
 
@@ -89,6 +83,83 @@ public sealed class QuizGenerationService : IQuizGenerationService
             configured,
             new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
             cancellationToken);
+        var questions = CollectSurvivingQuestions(audited, draft.Slots);
+        return new GeneratedQuiz(draft.Title, questions);
+    }
+
+    public async Task<GeneratedQuestionsResult> GenerateAdditionalQuestions(
+        QuizQuestionAdditionRequest request,
+        LlmSettings settings,
+        IProgress<LlmToolActivity>? toolProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.ExistingQuiz);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var remainingCapacity = QuizLimits.MaxQuestionsPerQuiz - request.ExistingQuiz.Questions.Count;
+        if (remainingCapacity <= 0)
+        {
+            throw new QuizGenerationException(
+                $"В тесте уже максимум вопросов ({QuizLimits.MaxQuestionsPerQuiz}).");
+        }
+
+        var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
+        if (questionTypes == QuizGenerationQuestionTypes.None)
+        {
+            throw new QuizGenerationException("Выберите хотя бы один тип вопросов.");
+        }
+
+        var usableExisting = QuizQuestionAdditionPrompt.GetUsableQuestions(request.ExistingQuiz);
+        var prompt = request.Prompt?.Trim() ?? string.Empty;
+        if (prompt.Length == 0 && usableExisting.Count == 0)
+        {
+            throw new QuizGenerationException("Опишите, какие вопросы нужно добавить.");
+        }
+
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
+        var questionCount = ClampAdditionalQuestionCount(request.QuestionCount, remainingCapacity);
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(request.Materials, toolProgress);
+        var alreadyPresentOnceTypes = usableExisting.Any(question => question.Type == QuestionType.Matching)
+            ? QuizGenerationQuestionTypes.Matching
+            : QuizGenerationQuestionTypes.None;
+        var additionRequest = request with { Prompt = prompt, QuestionTypes = questionTypes };
+        var systemPrompt = QuizQuestionAdditionPrompt.BuildSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions,
+            request.AssignPoints);
+        var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
+            additionRequest,
+            usableExisting,
+            questionCount,
+            materialSession,
+            alreadyPresentOnceTypes);
+        var completionRequest = new LlmCompletionRequest(
+            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
+        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
+            completionRequest,
+            content => GeneratedQuizDraftParser.ParseAdditionalQuestionsDraft(
+                content,
+                questionCount,
+                request.AssignPoints),
+            LlmRepairKind.AdditionalQuestions,
+            cancellationToken);
+
+        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+            draft.Slots,
+            _chatClient,
+            configured,
+            new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
+            cancellationToken);
+        var questions = CollectSurvivingQuestions(audited, draft.Slots);
+        return new GeneratedQuestionsResult(questions, questionCount);
+    }
+
+    private static List<QuestionContent> CollectSurvivingQuestions(
+        IReadOnlyList<QuestionContent?> audited,
+        IReadOnlyList<QuizAuditDraftSlot> slots)
+    {
         var questions = audited
             .Where(question => question is not null)
             .Select(question => question!)
@@ -96,10 +167,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             .ToList();
         if (questions.Count == 0)
         {
-            throw NoSurvivingQuestions(draft.Slots);
+            throw NoSurvivingQuestions(slots);
         }
 
-        return new GeneratedQuiz(draft.Title, questions);
+        return questions;
     }
 
     private static QuizGenerationException NoSurvivingQuestions(IReadOnlyList<QuizAuditDraftSlot> slots)
@@ -129,145 +200,95 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return Math.Clamp(questionCount, MinQuestionCount, MaxQuestionCount);
     }
 
+    public static int ClampAdditionalQuestionCount(int questionCount, int maxAllowed)
+    {
+        var cap = Math.Clamp(maxAllowed, 0, MaxQuestionCount);
+        if (cap == 0)
+        {
+            return 0;
+        }
+
+        if (questionCount <= 0)
+        {
+            return Math.Min(DefaultAdditionalQuestionCount, cap);
+        }
+
+        return Math.Clamp(questionCount, MinQuestionCount, cap);
+    }
+
     internal static string BuildUserPrompt(
         string prompt,
         QuizGenerationDifficulty difficulty,
         QuizGenerationQuestionTypes questionTypes,
         int questionCount,
         bool hasMaterials = false,
-        bool assignPoints = true, string? materialFilesSummary = null)
+        bool assignPoints = true, string? materialFilesSummary = null) =>
+        ComposeUserPrompt(
+            new QuizGenerationUserPromptSpec(
+                difficulty,
+                questionTypes,
+                questionCount,
+                hasMaterials,
+                assignPoints,
+                materialFilesSummary),
+            BuildQuestionPlan(questionCount, questionTypes),
+            $"""
+            Topic and focus:
+            {prompt}
+            """);
+
+    internal static string ComposeUserPrompt(
+        QuizGenerationUserPromptSpec spec,
+        string questionPlan,
+        string trailingSections)
     {
-        var profile = Profile(difficulty);
-        var pointsTarget = assignPoints
+        var profile = Profile(spec.Difficulty);
+        var pointsTarget = spec.AssignPoints
             ? $"\n- {profile.PointsTarget}"
             : string.Empty;
-        var materials = hasMaterials
-            ? MaterialPromptGuidance.FormatUserMaterialsBlock("Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.", materialFilesSummary)
+        var materials = spec.HasMaterials
+            ? MaterialPromptGuidance.FormatUserMaterialsBlock("Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.", spec.MaterialFilesSummary)
             : string.Empty;
 
         return $"""
-            Difficulty: {DifficultyLabel(difficulty)}
+            Difficulty: {DifficultyLabel(spec.Difficulty)}
             - {profile.Instruction}
             - {profile.SizeRule}
             - {profile.EdgeRule}{pointsTarget}
-            Question types: {QuestionTypesLabel(questionTypes)}
-            - {QuestionTypesInstruction(questionTypes)}
-            Number of questions: {questionCount} (return exactly {questionCount} questions).
+            Question types: {QuestionTypesLabel(spec.QuestionTypes)}
+            - {QuestionTypesInstruction(spec.QuestionTypes)}
+            Number of questions: {spec.QuestionCount} (return exactly {spec.QuestionCount} questions).
             {materials}
             Question plan (write the questions in this order; each item uses a different part of the topic):
-            {BuildQuestionPlan(questionCount, questionTypes)}
-            Topic and focus:
-            {prompt}
+            {questionPlan}
+            {trailingSections}
             """;
     }
 
-    internal static string BuildQuestionPlan(int questionCount, QuizGenerationQuestionTypes questionTypes)
-    {
-        var slots = AssignQuestionPlan(questionCount, questionTypes);
-        var lines = new string[slots.Count];
-        for (var index = 0; index < slots.Count; index++)
-        {
-            lines[index] = $"{index + 1}. {slots[index].Form}, {slots[index].Type}";
-        }
-
-        return string.Join('\n', lines);
-    }
-
-    private static List<QuestionPlanSlot> AssignQuestionPlan(
-        int questionCount,
-        QuizGenerationQuestionTypes questionTypes)
-    {
-        var usable = new List<QuestionPlanSlot>(QuestionForms.Length);
-        var repeatable = new List<QuestionPlanSlot>(QuestionForms.Length);
-        foreach (var form in QuestionForms)
-        {
-            if (form.OmitWhen != QuizGenerationQuestionTypes.None
-                && questionTypes.HasFlag(form.OmitWhen))
-            {
-                continue;
-            }
-
-            var type = ResolveFormType(form.PreferredTypes, questionTypes);
-            if (type is null)
-            {
-                continue;
-            }
-
-            var slot = new QuestionPlanSlot(form.Name, type);
-            usable.Add(slot);
-            if (!form.Once)
-            {
-                repeatable.Add(slot);
-            }
-        }
-
-        if (repeatable.Count == 0)
-        {
-            repeatable.AddRange(usable);
-        }
-
-        var slots = new List<QuestionPlanSlot>(questionCount);
-        foreach (var slot in usable)
-        {
-            if (slots.Count == questionCount)
-            {
-                break;
-            }
-
-            slots.Add(slot);
-        }
-
-        var repeatIndex = 0;
-        while (slots.Count < questionCount)
-        {
-            var candidateIndex = repeatIndex % repeatable.Count;
-            var candidate = repeatable[candidateIndex];
-            if (slots.Count > 0
-                && candidate.Form == slots[^1].Form
-                && repeatable.Count > 1)
-            {
-                candidateIndex = (candidateIndex + 1) % repeatable.Count;
-                candidate = repeatable[candidateIndex];
-            }
-
-            slots.Add(candidate);
-            repeatIndex = candidateIndex + 1;
-        }
-
-        return slots;
-    }
-
-    private static string? ResolveFormType(
-        QuizGenerationQuestionTypes[] preferredTypes,
-        QuizGenerationQuestionTypes selectedTypes)
-    {
-        return preferredTypes
-            .Where(candidate => selectedTypes.HasFlag(candidate))
-            .Select(JsonName)
-            .FirstOrDefault();
-    }
+    internal static string BuildQuestionPlan(int questionCount, QuizGenerationQuestionTypes questionTypes) =>
+        QuizQuestionPlan.BuildQuestionPlan(questionCount, questionTypes);
 
     internal static string BuildSystemPrompt(
         bool hasMaterials = false,
         string? teacherInstructions = null,
-        bool assignPoints = true)
+        bool assignPoints = true,
+        bool includeTitle = true,
+        string? extraAudienceRule = null)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the quiz from the topic directly");
-        var intro = hasMaterials
-            ? $"""
-            You generate school quizzes from a teacher-supplied materials folder (a textbook chapter, notes, a worksheet).
-
-            {MaterialPromptGuidance.ToolCatalogBlock}
-
-            {searchRules}
-            When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown. You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
-            """
-            : """
-            You generate school quizzes. Reply with a json object only.
-            """;
+        var intro = SystemIntro(hasMaterials, includeTitle, searchRules);
+        var extraAudience = string.IsNullOrWhiteSpace(extraAudienceRule)
+            ? string.Empty
+            : extraAudienceRule.Trim() + "\n";
+        var languageRule = includeTitle
+            ? "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead."
+            : "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead.";
+        var titleRule = includeTitle
+            ? "- title and every prompt must be non-empty."
+            : "- Every prompt must be non-empty.";
 
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
-        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints);
+        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints, includeTitle);
         var matchingWithCap = GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce;
         var pointsAudience = assignPoints
             ? $"""
@@ -295,10 +316,10 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
-            - Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
+            {{extraAudience}}- Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
             {{GeneratedQuizWritingRules.SharedStyle}}
             {{GeneratedQuizWritingRules.DomainPedagogyRules}}
-            - Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under "Topic and focus". If that topic explicitly asks for another language, use that language instead.
+            {{languageRule}}
 
             Question form:
             - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a table, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
@@ -323,10 +344,42 @@ public sealed class QuizGenerationService : IQuizGenerationService
             - No tricks and no undefined behavior. The result must be determined.
 
             Rules:
-            - title and every prompt must be non-empty.
+            {{titleRule}}
             - Return exactly the requested number of questions.
             {{pointsRule}}
             {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
+            """;
+    }
+
+    private static string SystemIntro(bool hasMaterials, bool includeTitle, string searchRules)
+    {
+        if (includeTitle)
+        {
+            return hasMaterials
+                ? $"""
+                You generate school quizzes from a teacher-supplied materials folder (a textbook chapter, notes, a worksheet).
+
+                {MaterialPromptGuidance.ToolCatalogBlock}
+
+                {searchRules}
+                When that text is enough for the requested number of questions, reply with the quiz json only. Do not wrap it in markdown. You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
+                """
+                : """
+                You generate school quizzes. Reply with a json object only.
+                """;
+        }
+
+        return hasMaterials
+            ? $"""
+            You generate additional school quiz questions to append to an existing quiz from a teacher-supplied materials folder (a textbook chapter, notes, a worksheet).
+
+            {MaterialPromptGuidance.ToolCatalogBlock}
+
+            {searchRules}
+            When that text is enough for the requested number of questions, reply with the questions json only. Do not wrap it in markdown. You may invent a short situation that stays inside what the materials teach. Names, terms, notation, commands, and wording come from the materials. Do not replace them with a synonym from another book or another tool. The correct outcome must follow from the materials and must not contradict them.
+            """
+            : """
+            You generate additional school quiz questions to append to an existing quiz. Reply with a json object only.
             """;
     }
 
@@ -428,19 +481,6 @@ public sealed class QuizGenerationService : IQuizGenerationService
         return names;
     }
 
-    private static string JsonName(QuizGenerationQuestionTypes type)
-    {
-        return type switch
-        {
-            QuizGenerationQuestionTypes.SingleChoice => "single-choice",
-            QuizGenerationQuestionTypes.MultipleChoice => "multiple-choice",
-            QuizGenerationQuestionTypes.OpenText => "open-text",
-            QuizGenerationQuestionTypes.Order => "order",
-            QuizGenerationQuestionTypes.Matching => "matching",
-            _ => throw new ArgumentOutOfRangeException(nameof(type))
-        };
-    }
-
     private static string FormatQuotedTypeNames(List<string> names)
     {
         return names.Count switch
@@ -451,12 +491,4 @@ public sealed class QuizGenerationService : IQuizGenerationService
             _ => $"{string.Join(", ", names.Take(names.Count - 1).Select(name => $"\"{name}\""))}, and \"{names[^1]}\""
         };
     }
-
-    private readonly record struct QuestionFormSpec(
-        string Name,
-        QuizGenerationQuestionTypes[] PreferredTypes,
-        bool Once,
-        QuizGenerationQuestionTypes OmitWhen = QuizGenerationQuestionTypes.None);
-
-    private readonly record struct QuestionPlanSlot(string Form, string Type);
 }

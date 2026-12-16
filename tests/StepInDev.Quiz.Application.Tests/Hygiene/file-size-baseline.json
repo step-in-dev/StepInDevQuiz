@@ -8,7 +8,6 @@
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuestionEditorViewModel.cs": 620,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuizAttemptsPanelViewModel.cs": 573,
   "desktop/StepInDev.Quiz.Desktop/ViewModels/QuizEditorViewModel.cs": 881,
-  "desktop/StepInDev.Quiz.Desktop/Views/QuizEditorView.axaml": 564,
   "frontend/stepindev-quiz-player/src/crossword/crossword-element.spec.ts": 619,
   "frontend/stepindev-quiz-player/src/crossword/crossword-render.ts": 551,
   "frontend/stepindev-quiz-player/src/crossword/crossword-state.ts": 737,

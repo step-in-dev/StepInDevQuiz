@@ -646,7 +646,9 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void NotifyQuestionAddabilityChanged()
     {
         OnPropertyChanged(nameof(CanAddQuestion));
+        OnPropertyChanged(nameof(GenerateQuestionsTooltip));
         AddQuestionCommand.NotifyCanExecuteChanged();
+        GenerateQuestionsCommand.NotifyCanExecuteChanged();
         PasteQuestionCommand.NotifyCanExecuteChanged();
     }
 
@@ -688,31 +690,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         }
     }
 
-    internal void FlashQuestion(QuestionEditorViewModel question)
-    {
-        foreach (var other in Questions)
-        {
-            other.IsJustMoved = ReferenceEquals(other, question);
-        }
-
-        _ = FadeMovedFlashAsync(question);
-    }
-
-    private async Task FadeMovedFlashAsync(QuestionEditorViewModel question)
-    {
-        try
-        {
-            await _movedFlashGate.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(800, cancellationToken);
-                question.IsJustMoved = false;
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-    }
+    internal void FlashQuestion(QuestionEditorViewModel question) => FlashQuestions([question]);
 
     private void OnQuestionsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {

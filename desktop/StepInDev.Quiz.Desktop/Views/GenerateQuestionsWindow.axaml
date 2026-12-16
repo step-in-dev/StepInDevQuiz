@@ -1,0 +1,131 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+        xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+        x:Class="StepInDev.Quiz.Desktop.Views.GenerateQuestionsWindow"
+        x:DataType="vm:GenerateQuestionsViewModel"
+        Title="Сгенерировать вопросы"
+        Width="680"
+        Height="660"
+        MinWidth="560"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        CanResize="True">
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Bottom"
+                   LastChildFill="False"
+                   Margin="0,12,0,0">
+            <Button DockPanel.Dock="Left"
+                    Classes="icon quiet"
+                    Command="{Binding OpenSettingsCommand}"
+                    ToolTip.Tip="Настройки">
+                <PathIcon Data="{StaticResource SettingsIcon}"
+                          Width="16"
+                          Height="16" />
+            </Button>
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <Button Content="Отмена"
+                        IsCancel="True"
+                        Command="{Binding CancelCommand}" />
+                <Button Content="Добавить"
+                        Classes="primary"
+                        Command="{Binding GenerateCommand}" />
+            </StackPanel>
+        </DockPanel>
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
+              RowSpacing="8">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding HeaderSummary}"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <Border x:Name="AttemptsWarningBanner"
+                        Background="{StaticResource AppWarningWashBrush}"
+                        CornerRadius="4"
+                        Padding="8,6"
+                        IsVisible="{Binding ShowAttemptsWarning}">
+                    <TextBlock Text="{Binding AttemptsWarningText}"
+                               TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+            <Grid Grid.Row="1"
+                  ColumnDefinitions="*,*,Auto"
+                  ColumnSpacing="12"
+                  RowDefinitions="Auto,Auto,Auto"
+                  RowSpacing="4">
+                <TextBlock Text="Сложность" />
+                <TextBlock Grid.Column="1"
+                           Text="Типы вопросов" />
+                <TextBlock Grid.Column="2"
+                           Text="Число вопросов" />
+                <ComboBox Grid.Row="1"
+                          ItemsSource="{Binding DifficultyOptions}"
+                          SelectedItem="{Binding SelectedDifficultyOption}"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="{Binding !IsBusy}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GenerationDifficultyOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <DropDownButton Grid.Row="1"
+                                Grid.Column="1"
+                                Content="{Binding SelectedTypesSummary}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                IsEnabled="{Binding !IsBusy}">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft">
+                            <StackPanel Spacing="8"
+                                        MinWidth="220"
+                                        x:DataType="vm:GenerateQuestionsViewModel"
+                                        DataContext="{Binding $parent[DropDownButton].DataContext}">
+                                <CheckBox Content="Один вариант"
+                                          IsChecked="{Binding IncludeSingleChoice}" />
+                                <CheckBox Content="Несколько вариантов"
+                                          IsChecked="{Binding IncludeMultipleChoice}" />
+                                <CheckBox Content="По порядку"
+                                          IsChecked="{Binding IncludeOrder}" />
+                                <CheckBox Content="Соответствие"
+                                          IsChecked="{Binding IncludeMatching}" />
+                                <CheckBox Content="Краткий ответ"
+                                          IsChecked="{Binding IncludeOpenText}" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <NumericUpDown Grid.Row="1"
+                               Grid.Column="2"
+                               Value="{Binding QuestionCount}"
+                               controls:NumericUpDownAssist.EmptyValue="{Binding EmptyQuestionCountFallback}"
+                               Minimum="1"
+                               Maximum="{Binding MaxQuestionCount}"
+                               Increment="1"
+                               FormatString="0"
+                               MinWidth="110"
+                               IsEnabled="{Binding !IsBusy}" />
+                <CheckBox Grid.Row="2"
+                          Grid.ColumnSpan="3"
+                          Margin="0,4,0,0"
+                          Content="Назначать баллы"
+                          IsChecked="{Binding AssignPoints}"
+                          IsEnabled="{Binding !IsBusy}" />
+            </Grid>
+            <TextBlock Grid.Row="2"
+                       Text="{Binding PromptLabel}"
+                       TextWrapping="Wrap" />
+            <controls:PromptMaterialsComposer x:Name="Composer"
+                                              Grid.Row="3"
+                                              MinHeight="160"
+                                              Prompt="{Binding Prompt}"
+                                              Placeholder="{Binding PromptPlaceholder}"
+                                              Materials="{Binding Materials}"
+                                              IsBusy="{Binding IsBusy}" />
+            <controls:LlmGenerationProgress Grid.Row="4"
+                                            Hint="Обычно занимает 1–2 минуты" />
+        </Grid>
+    </DockPanel>
+</Window>
