@@ -137,6 +137,23 @@ public sealed class CompositeMaterialToolsTests
     }
 
     [Test]
+    public async Task ListFiles_MoreThan500Files_ReportsTruncation()
+    {
+        using var folder = new TempDirectory();
+        for (var i = 0; i <= 500; i++)
+        {
+            await File.WriteAllTextAsync(folder.File($"f{i:000}.txt"), "x\n");
+        }
+
+        var tools = new MaterialFolderTools([MaterialSelection.Folder(folder.Path)]);
+
+        var listed = await tools.ExecuteAsync("list_files", "{}", CancellationToken.None);
+
+        Assert.That(listed, Does.Contain("(truncated at 500 files)"));
+        Assert.That(listed.Split('\n'), Has.Length.EqualTo(501));
+    }
+
+    [Test]
     public async Task ReadFile_BackslashRootedPath_RejectedAsNotRelative()
     {
         var tools = new MaterialFolderTools([MaterialSelection.BuiltIn("stepindev")]);

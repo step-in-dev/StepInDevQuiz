@@ -52,18 +52,23 @@ public sealed class MaterialChipsBarTests
     public void AddFilesAction_Click_RunsPickFilesAndClosesFlyout()
     {
         var pickFilesCalls = 0;
+        var flyoutOpenDuringPick = true;
+        Button? addButtonRef = null;
         using var host = new EditorTestHost();
         var viewModel = new GenerateQuizViewModel(host.Shell);
         viewModel.Materials.PickFilesAsync = () =>
         {
             pickFilesCalls++;
+            flyoutOpenDuringPick = addButtonRef!.Flyout!.IsOpen;
             return Task.FromResult<IReadOnlyList<string>>([]);
         };
         var window = ShowQuizWindowWithOpenFlyout(viewModel, out var addButton);
+        addButtonRef = addButton;
 
         ClickActionButton(window, addButton, "Добавить файл…");
 
         Assert.That(pickFilesCalls, Is.EqualTo(1));
+        Assert.That(flyoutOpenDuringPick, Is.False);
         Assert.That(addButton.Flyout!.IsOpen, Is.False);
     }
 
@@ -155,6 +160,9 @@ public sealed class MaterialChipsBarTests
             transfer.Add(DataTransferItem.CreateFile(item!));
 
             window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Copy);
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(frame.Classes.Contains("drag-over"), Is.True);
+
             window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Copy);
             Dispatcher.UIThread.RunJobs();
             Assert.That(frame.Classes.Contains("drag-over"), Is.True);

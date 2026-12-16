@@ -48,7 +48,7 @@
                                 Margin="0,4" />
                         <StackPanel Spacing="4">
                             <Button Classes="material-menu-action"
-                                    Command="{Binding AddFilesCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
                                     Click="OnAddFilesClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
@@ -56,7 +56,7 @@
                                 </StackPanel>
                             </Button>
                             <Button Classes="material-menu-action"
-                                    Command="{Binding AddFolderCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
                                     Click="OnAddFolderClick">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />

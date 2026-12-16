@@ -59,27 +59,27 @@ public partial class PromptMaterialsComposer : UserControl
     /// <summary>The inner prompt box (focus/edit target for the owning window).</summary>
     internal TextBox PromptBox => PromptTextBox;
 
-    private void OnComposerDragEnter(object? sender, DragEventArgs e) =>
-        MaterialFileDrop.HandleDragOver(e, CanAcceptDrop(e));
-
-    private void OnComposerDragOver(object? sender, DragEventArgs e)
+    private void OnComposerDragEnter(object? sender, DragEventArgs e)
     {
         var accept = CanAcceptDrop(e);
-        Frame.Classes.Set("drag-over", accept);
+        Frame.Classes.Set(MaterialFileDrop.DragOverClass, accept);
         MaterialFileDrop.HandleDragOver(e, accept);
     }
+
+    private void OnComposerDragOver(object? sender, DragEventArgs e) =>
+        OnComposerDragEnter(sender, e);
 
     private void OnComposerDragLeave(object? sender, DragEventArgs e)
     {
         // The chips bar is not a drop target inside this frame, so DragLeave
         // here means the drag truly left or was cancelled: clear always.
-        Frame.Classes.Remove("drag-over");
+        Frame.Classes.Remove(MaterialFileDrop.DragOverClass);
         e.Handled = true;
     }
 
     private void OnComposerDrop(object? sender, DragEventArgs e)
     {
-        Frame.Classes.Remove("drag-over");
+        Frame.Classes.Remove(MaterialFileDrop.DragOverClass);
         if (Materials is { } picker && !IsBusy && !picker.IsBusy)
         {
             picker.AddDroppedPaths(MaterialFileDrop.TryGetPaths(e));

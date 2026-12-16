@@ -2,8 +2,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.Controls;
@@ -11,6 +11,8 @@ namespace StepInDev.Quiz.Desktop.Controls;
 /// <summary>Shared drag-and-drop plumbing for material file paths.</summary>
 internal static class MaterialFileDrop
 {
+    public const string DragOverClass = "drag-over";
+
     public static bool HasFiles(DragEventArgs e) => TryGetPaths(e).Count > 0;
 
     public static IReadOnlyList<string> TryGetPaths(DragEventArgs e)
@@ -61,35 +63,41 @@ public partial class MaterialChipsBar : UserControl
         }
     }
 
-    private void OnAddFilesClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
+    private void OnAddFilesClick(object? sender, RoutedEventArgs e) =>
+        HideFlyoutAndExecute(sender, picker => picker.AddFilesCommand);
 
-    private void OnAddFolderClick(object? sender, RoutedEventArgs e) => HideFlyoutAfterClick();
+    private void OnAddFolderClick(object? sender, RoutedEventArgs e) =>
+        HideFlyoutAndExecute(sender, picker => picker.AddFolderCommand);
 
-    // Button raises Click before executing its Command. Hiding the flyout
-    // synchronously would detach the popup and clear the button's
-    // DataContext (hence Command) before the command runs, so post the hide.
-    private void HideFlyoutAfterClick() =>
-        Dispatcher.UIThread.Post(() => AddButton.Flyout?.Hide());
-
-    // Outside the composer the bar only reports drag effects and lets the
-    // event bubble to the hosting frame (e.g. CreateVariantWindow), which
-    // owns the drag-over highlight and the final handling. Inside the
-    // composer the composer handles everything itself.
-    private void OnMaterialDragEnter(object? sender, DragEventArgs e)
+    // Capture the picker and close the flyout before starting the native
+    // picker. (Binding Command on the menu buttons instead would invoke the
+    // picker while the flyout is still open, and hiding synchronously from
+    // Click would detach the popup and clear the button's Command.)
+    private void HideFlyoutAndExecute(
+        object? sender,
+        Func<MaterialPickerViewModel, IAsyncRelayCommand> command)
     {
-        if (!IsInsideComposer())
+        if ((sender as Control)?.DataContext is not MaterialPickerViewModel picker)
         {
-            MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
+            return;
+        }
+
+        AddButton.Flyout?.Hide();
+        var relayCommand = command(picker);
+        if (relayCommand.CanExecute(null))
+        {
+            _ = relayCommand.ExecuteAsync(null);
         }
     }
 
-    private void OnMaterialDragOver(object? sender, DragEventArgs e)
-    {
-        if (!IsInsideComposer())
-        {
-            MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
-        }
-    }
+    // These handlers run only when the bar itself is the drop target
+    // (standalone): inside a host drop frame AllowDrop is disabled above,
+    // so drag events route straight to the frame instead.
+    private void OnMaterialDragEnter(object? sender, DragEventArgs e) =>
+        MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
+
+    private void OnMaterialDragOver(object? sender, DragEventArgs e) =>
+        MaterialFileDrop.SetDragEffects(e, CanAcceptDrop(e));
 
     private void OnMaterialDrop(object? sender, DragEventArgs e)
     {
@@ -109,11 +117,8 @@ public partial class MaterialChipsBar : UserControl
         e.Handled = true;
     }
 
-    private bool IsInsideComposer() =>
-        this.FindAncestorOfType<PromptMaterialsComposer>() is not null;
-
     private bool IsInsideDropFrame() =>
-        IsInsideComposer()
+        this.FindAncestorOfType<PromptMaterialsComposer>() is not null
         || this.GetVisualAncestors().OfType<Border>()
             .Any(border => border.Classes.Contains("composer-frame"));
 

@@ -225,7 +225,9 @@ internal sealed class MaterialFolderFileScanner
 
             foreach (var file in TryEnumerateFiles(directory))
             {
-                if (yielded >= MaterialFolderTools.MaxListedFiles)
+                // One past the listing cap: callers detect truncation by
+                // seeing the extra entry.
+                if (yielded > MaterialFolderTools.MaxListedFiles)
                 {
                     yield break;
                 }
