@@ -194,9 +194,6 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             """;
     }
 
-    internal static string BuildQuestionPlan(int questionCount, QuizGenerationQuestionTypes questionTypes) =>
-        QuizQuestionPlan.BuildQuestionPlan(questionCount, questionTypes);
-
     internal static string BuildSystemPrompt(
         bool hasMaterials = false,
         string? teacherInstructions = null,

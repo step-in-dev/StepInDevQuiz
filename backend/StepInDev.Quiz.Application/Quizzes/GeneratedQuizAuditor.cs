@@ -85,7 +85,7 @@ internal static class GeneratedQuizAuditor
                 new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low),
                 cancellationToken);
 
-            ApplyResults(output, slots, auditSlots, content, options);
+            ApplyResults(output, slots, auditSlots, content, options, calibratePoints);
             return output;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -190,7 +190,8 @@ internal static class GeneratedQuizAuditor
         IReadOnlyList<QuizAuditDraftSlot> slots,
         List<int> auditSlots,
         string? content,
-        QuizAuditOptions? options)
+        QuizAuditOptions? options,
+        bool calibratePoints)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
@@ -207,7 +208,6 @@ internal static class GeneratedQuizAuditor
         }
 
         var auditable = new HashSet<int>(auditSlots);
-        var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
         foreach (var result in document.Results)
         {
             ApplyResult(result, output, slots, auditable, options, calibratePoints);

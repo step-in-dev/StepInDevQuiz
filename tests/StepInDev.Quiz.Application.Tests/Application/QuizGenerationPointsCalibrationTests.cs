@@ -187,12 +187,11 @@ public sealed class QuizGenerationPointsCalibrationTests
     public void JsonShapeExample_AlignsFewShotPointsWithRubric()
     {
         var example = GeneratedQuizWritingRules.JsonShapeExample(includePoints: true);
+        var document = GeneratedQuizParser.DeserializeDocument(example);
 
-        AssertPointsFollow(example, "A student wanted only the sky inverted", 2);
-        AssertPointsFollow(example, "Which of these print 6?", 3);
-        AssertPointsFollow(example, "What does this print? Write the number only.", 2);
-        AssertPointsFollow(example, "Put these steps in order so the saved photo", 2);
-        AssertPointsFollow(example, "Match each term to its meaning.", 1);
+        Assert.That(
+            document.Questions!.Select(question => question.Points).ToList(),
+            Is.EqualTo(new List<int?> { 2, 3, 2, 2, 1 }));
         Assert.That(GeneratedQuizWritingRules.JsonShapeExample(includePoints: false), Does.Not.Contain("\"points\""));
     }
 
@@ -309,6 +308,7 @@ public sealed class QuizGenerationPointsCalibrationTests
     {
         var existing = Quiz(
             "Дроби",
+            Open("Write one half as a decimal.", "0.5"),
             Single("Which equals one half?", "2/4", "1/3", "2/3", points: 3));
         var client = new FakeLlmChatClient(
             AdditionalJson(4),
@@ -317,6 +317,7 @@ public sealed class QuizGenerationPointsCalibrationTests
             Addition(existing),
             Settings);
 
+        Assert.That(client.UserPrompts[0], Does.Contain("[1 pt] open-text: Write one half as a decimal."));
         Assert.That(client.UserPrompts[0], Does.Contain("[3 pts] single-choice: Which equals one half?"));
         Assert.That(client.SystemPrompts[1], Does.Contain("Points tier calibration"));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(2));
@@ -352,6 +353,37 @@ public sealed class QuizGenerationPointsCalibrationTests
         Assert.That(client.SystemPrompts[1], Does.Not.Contain("Points tier calibration"));
         Assert.That(result.Quiz.Questions[0].Points, Is.EqualTo(2));
         Assert.That(result.Quiz.Questions[1].Points, Is.EqualTo(3));
+    }
+
+    [Test]
+    public async Task AuditDraftsAsync_CalibratePointsWithSourceByIndex_KeepsDraftPoints()
+    {
+        var question = Open("stem", "4", points: 2);
+        var slots = new[]
+        {
+            new QuizAuditDraftSlot(
+                question,
+                RawDraft: null,
+                TargetType: QuestionType.OpenText,
+                Points: 2,
+                ValidationError: null,
+                IsLongOpenTextFailure: false,
+                IsPreservedImage: false)
+        };
+        var client = new FakeLlmChatClient(TierAuditJson((1, "complex")));
+
+        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+            slots,
+            client,
+            Settings,
+            new QuizAuditOptions(
+                SourceByIndex: [question],
+                CalibratePoints: true,
+                Difficulty: QuizGenerationDifficulty.Challenge));
+
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Points tier calibration"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("classify every item"));
+        Assert.That(audited[0]!.Points, Is.EqualTo(2));
     }
 
     [Test]
@@ -453,14 +485,6 @@ public sealed class QuizGenerationPointsCalibrationTests
             QuestionType.MultipleChoice,
             string.Empty,
             choices.Select(choice => new ChoiceContent(Guid.NewGuid(), choice.Text, choice.Correct)).ToList());
-
-    private static void AssertPointsFollow(string example, string marker, int points)
-    {
-        var at = example.IndexOf(marker, StringComparison.Ordinal);
-        Assert.That(at, Is.GreaterThanOrEqualTo(0), marker);
-        var window = example[at..Math.Min(example.Length, at + 900)];
-        Assert.That(window, Does.Contain($"\"points\": {points}"));
-    }
 
     private static string AdditionalJson(int points) =>
         $$"""{"questions":[{"prompt":"What is 3/6 as a decimal?","type":"open-text","acceptedAnswer":"0.5","points":{{points}}}]}""";
