@@ -134,12 +134,11 @@ public sealed class GeneratedQuizAuditorPromptTests
             QuizGenerationQuestionTypes.All,
             5);
 
+        Assert.That(prompt, Does.Contain("matching questions 5–6 pairs"));
         Assert.That(
             prompt,
-            Does.Contain("matching questions 5–6 pairs when the topic has enough distinct terms"));
-        Assert.That(
-            prompt,
-            Does.Contain("use 3–4 pairs rather than padding with descriptive phrases or tautologies"));
+            Does.Contain("never pad with extra terms or tautologies just to reach 5–6"));
+        Assert.That(prompt, Does.Contain("never repeat or pad steps just to reach 5"));
     }
 
     [Test]
@@ -147,10 +146,12 @@ public sealed class GeneratedQuizAuditorPromptTests
     {
         var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
 
-        Assert.That(prompt, Does.Contain("prose description instead of a concise term/symbol"));
-        Assert.That(prompt, Does.Contain("пара круглых скобок после имени"));
-        Assert.That(prompt, Does.Contain("states only syntax position"));
-        Assert.That(prompt, Does.Contain("shared words give away the match"));
-        Assert.That(prompt, Does.Contain("role-based meanings"));
+        Assert.That(prompt, Does.Contain("concise term/symbol/named concept"));
+        Assert.That(prompt, Does.Contain("a meaning restates it or is only position"));
+        Assert.That(prompt, Does.Contain("overlap gives the match away without knowing the topic"));
+        Assert.That(prompt, Does.Contain("`{ \"text\", \"match\" }` pairs"));
+        Assert.That(
+            prompt,
+            Does.Contain("""{"text":"...","match":"..."},{"text":"...","match":"..."},{"text":"...","match":"..."}"""));
     }
 }

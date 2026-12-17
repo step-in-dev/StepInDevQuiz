@@ -573,6 +573,9 @@ public sealed class GeneratedQuizAuditorTests
         """{"results":[{"number":1,"ok":false,"prompt":"Match each term.","choices":[{"text":"layer","match":"one stack of pixels"},{"text":"selection","match":"the part tools affect"}]}]}""",
         Description = "fewer than three pairs")]
     [TestCase("""{"results":[{"number":1,"ok":false,"prompt":"Match each term.","choices":[{"text":"layer","match":"one stack of pixels"},{"text":"background","match":"One stack of pixels"},{"text":"selection","match":"the part tools affect"}]}]}""", Description = "duplicate meanings")]
+    [TestCase(
+        """{"results":[{"number":1,"ok":false,"prompt":"Match each term.","choices":[{"text":"layer"},{"text":"selection"},{"text":"background"}]}]}""",
+        Description = "choices omit match")]
     public async Task Generate_InvalidMatchingRewrite_KeepsOriginalQuestion(string auditJson)
     {
         var generated = await new QuizGenerationService(new FakeLlmChatClient(MatchingQuizJson(), auditJson))

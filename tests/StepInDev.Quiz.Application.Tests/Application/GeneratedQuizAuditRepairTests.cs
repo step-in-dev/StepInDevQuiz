@@ -350,6 +350,25 @@ public sealed class GeneratedQuizAuditRepairTests
         Assert.That(prompt.Length, Is.LessThan(6_000));
     }
 
+    [Test]
+    public async Task Generate_DescriptiveMatchingPairs_RewritesToRealTerms()
+    {
+        const string quizJson = """
+            {"title":"Functions","questions":[{"prompt":"Match each part.","type":"matching","points":1,"choices":[{"text":"пара круглых скобок после имени","match":"то, что ставится после имени"},{"text":"слово def","match":"то, с чего начинается описание"},{"text":"двоеточие в конце заголовка","match":"то, что ставится в конце заголовка"}]}]}
+            """;
+        const string auditJson = """
+            {"results":[{"number":1,"ok":false,"reason":"Terms describe syntax position.","prompt":"Match each part of a function header.","choices":[{"text":"`()`","match":"заключают список параметров функции"},{"text":"`def`","match":"начинает описание функции"},{"text":"`:`","match":"открывает тело функции"}]}]}
+            """;
+
+        var generated = await new QuizGenerationService(new FakeLlmChatClient(quizJson, auditJson))
+            .Generate(Request("Functions", 1, QuizGenerationQuestionTypes.Matching), Settings);
+
+        Assert.That(
+            generated.Questions[0].Choices.Select(choice => choice.Text),
+            Is.EqualTo((string[])["`()`", "`def`", "`:`"]));
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(1));
+    }
+
     private static string ValidPlusDuplicateQuizJson() =>
         QuizJson(
             SingleChoiceQuestion("Which equals one half?", 1, "2/4", "1/3", "2/3"),
