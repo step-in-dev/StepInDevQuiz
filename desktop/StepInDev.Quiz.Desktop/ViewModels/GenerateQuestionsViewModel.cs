@@ -32,7 +32,7 @@ public partial class GenerateQuestionsViewModel : QuizGenerationOptionsDialogVie
             : $"«{QuizTitle}» · сейчас {ExistingQuestionCount} {RussianCopy.Plural(ExistingQuestionCount, "вопрос", "вопроса", "вопросов")}";
         ShowAttemptsWarning = ExistingAttemptCount > 0;
         AttemptsWarningText = ShowAttemptsWarning
-            ? $"У теста уже есть {ExistingAttemptCount} {RussianCopy.Plural(ExistingAttemptCount, "результат", "результата", "результатов")} — новые вопросы появятся только в следующих прохождениях."
+            ? $"У теста уже есть {ExistingAttemptCount} {RussianCopy.Plural(ExistingAttemptCount, "результат", "результата", "результатов")}. Завершённые попытки не изменятся; если тест проходят сейчас, новые вопросы повлияют на текущий результат."
             : string.Empty;
         IsPromptOptional = ExistingUsableQuestionCount > 0;
         PromptLabel = IsPromptOptional ? "Пожелания (необязательно)" : "Тема и акцент";

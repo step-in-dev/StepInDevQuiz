@@ -172,6 +172,8 @@ public sealed class QuizQuestionAdditionTests
 
         Assert.That(withExistingMatching, Does.Not.Contain("Matching, matching"));
         Assert.That(matchingOnly, Does.Contain("Matching, matching"));
+        Assert.That(matchingOnly, Does.Contain("1. Matching, matching"));
+        Assert.That(matchingOnly, Does.Contain("3. Matching, matching"));
     }
 
     [Test]
@@ -215,6 +217,41 @@ public sealed class QuizQuestionAdditionTests
         Assert.That(user, Does.Not.Contain("do not use only one of them"));
         Assert.That(user, Does.Not.Contain("Matching, matching"));
         Assert.That(user, Does.Contain("1. "));
+    }
+
+    [Test]
+    public async Task GenerateAdditionalQuestions_MatchingOnly_OmitsAtMostOnceCap()
+    {
+        var existing = Quiz("Дроби", Matching("Match terms.", "numerator", "denominator"));
+        var client = new FakeLlmChatClient(QuestionsJson(), OkAuditJson(1));
+        var service = new QuizGenerationService(client);
+
+        await service.GenerateAdditionalQuestions(
+            Addition(existing) with { QuestionTypes = QuizGenerationQuestionTypes.Matching },
+            Settings);
+
+        Assert.That(client.UserPrompts[0], Does.Contain("Question types: matching"));
+        Assert.That(client.UserPrompts[0], Does.Contain("1. Matching, matching"));
+        Assert.That(
+            client.SystemPrompts[0],
+            Does.Not.Contain("Use this form at most once. Names come from the topic or the materials."));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not repeat or paraphrase existing questions"));
+    }
+
+    [Test]
+    public async Task Generate_MatchingOnly_OmitsAtMostOnceCap()
+    {
+        var client = new FakeLlmChatClient(QuizJson(), OkAuditJson(1));
+        var service = new QuizGenerationService(client);
+
+        await service.Generate(
+            Request("Дроби", 3, QuizGenerationQuestionTypes.Matching),
+            Settings);
+
+        Assert.That(client.UserPrompts[0], Does.Contain("1. Matching, matching"));
+        Assert.That(
+            client.SystemPrompts[0],
+            Does.Not.Contain("Use this form at most once. Names come from the topic or the materials."));
     }
 
     [Test]
@@ -383,6 +420,21 @@ public sealed class QuizQuestionAdditionTests
               "type": "open-text",
               "acceptedAnswer": "0.5",
               "points": {{points}}
+            }
+          ]
+        }
+        """;
+
+    private static string QuizJson() =>
+        """
+        {
+          "title": "Дроби",
+          "questions": [
+            {
+              "prompt": "What is 3/6 as a decimal?",
+              "type": "open-text",
+              "acceptedAnswer": "0.5",
+              "points": 1
             }
           ]
         }

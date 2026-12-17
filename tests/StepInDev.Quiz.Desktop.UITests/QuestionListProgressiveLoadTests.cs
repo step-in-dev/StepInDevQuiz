@@ -161,6 +161,34 @@ public sealed class QuestionListProgressiveLoadTests
     }
 
     [AvaloniaTest]
+    public void AppendGeneratedQuestions_FromResultsTab_PinsFirstNewCard()
+    {
+        using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(8));
+        var (_, questionsList, scrollViewer, window) = ShowEditor(host);
+        host.Editor.SelectResultsTabCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.False);
+
+        host.Editor.AppendGeneratedQuestions(
+            [
+                QuizContentFixtures.SingleChoiceQuestion("G1"),
+                QuizContentFixtures.SingleChoiceQuestion("G2"),
+                QuizContentFixtures.SingleChoiceQuestion("G3")
+            ],
+            requestedCount: 3);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Editor.IsQuestionsTabSelected, Is.True);
+        Assert.That(questionsList.ItemCount, Is.EqualTo(11));
+        var card = FindQuestionCard(questionsList, 8);
+        var top = card.TranslatePoint(new Point(0, 0), scrollViewer);
+        Assert.That(top, Is.Not.Null);
+        Assert.That(top!.Value.Y, Is.LessThan(24), "The first new card should sit at the top of the viewport");
+    }
+
+    [AvaloniaTest]
     public void LargeQuiz_ScrollingNearBottom_RealizesRemainingQuestions()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(25));

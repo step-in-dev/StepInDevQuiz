@@ -98,8 +98,9 @@ public sealed class GenerateQuestionsViewModelTests
 
         using var one = new Host(QuizContentFixtures.SingleChoiceQuiz(), existingAttemptCount: 1);
         Assert.That(one.ViewModel.ShowAttemptsWarning, Is.True);
-        Assert.That(one.ViewModel.AttemptsWarningText, Does.Contain("1 результат"));
-        Assert.That(one.ViewModel.AttemptsWarningText, Does.Contain("следующих прохождениях"));
+        Assert.That(one.ViewModel.AttemptsWarningText, Is.EqualTo(
+            "У теста уже есть 1 результат. Завершённые попытки не изменятся; если тест проходят сейчас, новые вопросы повлияют на текущий результат."));
+        Assert.That(one.ViewModel.AttemptsWarningText, Does.Not.Contain("следующих прохождениях"));
 
         using var few = new Host(QuizContentFixtures.SingleChoiceQuiz(), existingAttemptCount: 3);
         Assert.That(few.ViewModel.AttemptsWarningText, Does.Contain("3 результата"));

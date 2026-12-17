@@ -73,6 +73,11 @@ internal static class QuizQuestionPlan
             }
         }
 
+        if (usable.Count == 0)
+        {
+            return [];
+        }
+
         if (repeatable.Count == 0)
         {
             repeatable.AddRange(usable);

@@ -52,6 +52,12 @@ internal sealed class QuestionListNavigator
         // is already laid out and painted at the old scroll offset.
         _questionsList.UpdateLayout();
         RevealQuestionCard(question);
+        if (flushAll)
+        {
+            // Generate from «Результаты» makes the questions tab visible in the same turn;
+            // containers may still be null until Loaded, as with add/paste.
+            Dispatcher.UIThread.Post(() => RevealQuestionCard(question), DispatcherPriority.Loaded);
+        }
     }
 
     private void FocusNewPrompt(bool allowRetry)

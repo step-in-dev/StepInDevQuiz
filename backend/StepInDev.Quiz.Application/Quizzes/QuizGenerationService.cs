@@ -59,7 +59,8 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         var systemPrompt = BuildSystemPrompt(
             materialSession.HasMaterials,
             materialSession.TeacherInstructions,
-            request.AssignPoints);
+            request.AssignPoints,
+            matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
         var userPrompt = BuildUserPrompt(
             prompt,
             request.Difficulty,
@@ -193,7 +194,8 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         string? teacherInstructions = null,
         bool assignPoints = true,
         bool includeTitle = true,
-        string? extraAudienceRule = null)
+        string? extraAudienceRule = null,
+        bool matchingAtMostOnce = true)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the quiz from the topic directly");
         var intro = SystemIntro(hasMaterials, includeTitle, searchRules);
@@ -209,7 +211,9 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints, includeTitle);
-        var matchingWithCap = GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce;
+        var matchingWithCap = matchingAtMostOnce
+            ? GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce
+            : GeneratedQuizWritingRules.MatchingStyle;
         var pointsAudience = assignPoints
             ? $"""
               - points: integer from 1 to 5 for each question, based on how many steps the student must perform to answer — not on the question plan slot name:

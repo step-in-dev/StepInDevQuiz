@@ -35,17 +35,19 @@ public sealed partial class QuizGenerationService
             throw new QuizGenerationException("Опишите, какие вопросы нужно добавить.");
         }
 
-        var configured = LlmGenerationHelper.RequireConfigured(settings);
-        var questionCount = ClampAdditionalQuestionCount(request.QuestionCount, remainingCapacity);
-        var materialSession = LlmGenerationHelper.CreateMaterialSession(request.Materials, toolProgress);
         var alreadyPresentOnceTypes = usableExisting.Any(question => question.Type == QuestionType.Matching)
             ? QuizGenerationQuestionTypes.Matching
             : QuizGenerationQuestionTypes.None;
+
+        var configured = LlmGenerationHelper.RequireConfigured(settings);
+        var questionCount = ClampAdditionalQuestionCount(request.QuestionCount, remainingCapacity);
+        var materialSession = LlmGenerationHelper.CreateMaterialSession(request.Materials, toolProgress);
         var additionRequest = request with { Prompt = prompt, QuestionTypes = questionTypes };
         var systemPrompt = QuizQuestionAdditionPrompt.BuildSystemPrompt(
             materialSession.HasMaterials,
             materialSession.TeacherInstructions,
-            request.AssignPoints);
+            request.AssignPoints,
+            matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
         var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
             additionRequest,
             usableExisting,

@@ -24,13 +24,15 @@ internal static class QuizQuestionAdditionPrompt
     internal static string BuildSystemPrompt(
         bool hasMaterials = false,
         string? teacherInstructions = null,
-        bool assignPoints = true) =>
+        bool assignPoints = true,
+        bool matchingAtMostOnce = true) =>
         QuizGenerationService.BuildSystemPrompt(
             hasMaterials,
             teacherInstructions,
             assignPoints,
             includeTitle: false,
-            extraAudienceRule: DedupAudienceRule);
+            extraAudienceRule: DedupAudienceRule,
+            matchingAtMostOnce: matchingAtMostOnce);
 
     internal static string BuildUserPrompt(
         QuizQuestionAdditionRequest request,
