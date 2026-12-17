@@ -46,10 +46,13 @@ public sealed class QuizEditorHeaderScreenshots
         Assert.That(MenuItem(header, "GenerateQuestionsMenuItem").IsEffectivelyEnabled, Is.True);
         var pasteItem = MenuItem(header, "PasteQuestionMenuItem");
         Assert.That(pasteItem.IsEffectivelyEnabled, Is.False);
+        Assert.That(ToolTip.GetShowOnDisabled(pasteItem), Is.False);
+        var pasteIcon = MenuIcon(pasteItem);
         Assert.That(
-            IconColor(pasteItem),
+            SolidColor(pasteIcon.Foreground),
             Is.EqualTo(DisabledIconColor(window)),
             "Disabled «Вставить вопрос» icon should use the same dim foreground as other quiet icons.");
+        Assert.That(pasteIcon.Opacity, Is.EqualTo(0.8).Within(0.01));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-header-add-menu-paste-disabled"));
     }
 
@@ -71,12 +74,12 @@ public sealed class QuizEditorHeaderScreenshots
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-header-add-menu-paste-enabled"));
 
-        pasteItem.Command!.Execute(pasteItem.CommandParameter);
-        Dispatcher.UIThread.RunJobs();
+        Click(window, pasteItem);
 
         Assert.That(host.Editor.Questions, Has.Count.EqualTo(2));
         Assert.That(host.Editor.Questions[1].Id, Is.Not.EqualTo(source.Id));
         Assert.That(host.Editor.Questions[1].Prompt, Is.EqualTo(source.Prompt));
+        Assert.That(AddSplit(window).Flyout!.IsOpen, Is.False);
     }
 
     [AvaloniaTest]
@@ -90,6 +93,10 @@ public sealed class QuizEditorHeaderScreenshots
         var split = AddSplit(window);
 
         Assert.That(split.IsEffectivelyEnabled, Is.False);
+        Assert.That(ToolTip.GetShowOnDisabled(split), Is.True);
+        Assert.That(
+            ToolTip.GetTip(split)?.ToString(),
+            Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-header-add-disabled"));
     }
 
@@ -124,13 +131,10 @@ public sealed class QuizEditorHeaderScreenshots
         Assert.That(editor.Questions, Has.Count.EqualTo(before), "Chevron click must not add a question.");
     }
 
-    private static Color IconColor(MenuItem item)
-    {
-        var icon = item.GetVisualDescendants().OfType<PathIcon>().FirstOrDefault()
-            ?? item.Icon as PathIcon
-            ?? throw new AssertionException($"{item.Name} should show a PathIcon.");
-        return SolidColor(icon.Foreground);
-    }
+    private static PathIcon MenuIcon(MenuItem item) =>
+        item.GetVisualDescendants().OfType<PathIcon>().FirstOrDefault()
+        ?? item.Icon as PathIcon
+        ?? throw new AssertionException($"{item.Name} should show a PathIcon.");
 
     private static Color DisabledIconColor(Window window) =>
         SolidColor(window.FindResource("AppIconDisabledForegroundBrush") as IBrush);

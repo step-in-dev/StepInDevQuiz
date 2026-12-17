@@ -87,7 +87,7 @@
                                 <MenuItem x:Name="PasteQuestionMenuItem"
                                           Header="Вставить вопрос"
                                           ToolTip.Tip="{Binding PasteTooltip}"
-                                          ToolTip.ShowOnDisabled="True"
+                                          ToolTip.ShowOnDisabled="False"
                                           Command="{Binding PasteQuestionCommand}">
                                     <MenuItem.Icon>
                                         <PathIcon Data="{StaticResource ClipboardPasteIcon}"

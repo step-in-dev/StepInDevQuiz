@@ -9,7 +9,7 @@ namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 public sealed class QuizEditorGenerateQuestionsTests
 {
     [Test]
-    public void GenerateQuestionsCommand_DisabledAtCapacity_UpdatesTooltip()
+    public void GenerateQuestionsCommand_DisabledAtCapacity_UpdatesAddQuestionTooltip()
     {
         using var host = new EditorTestHost(QuizContentFixtures.ManyQuestionsQuiz(QuizLimits.MaxQuestionsPerQuiz));
 
