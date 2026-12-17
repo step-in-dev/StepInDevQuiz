@@ -62,14 +62,14 @@ internal static class GeneratedQuizWritingRules
     /// Matching stem through "topic."; generation inserts the at-most-once cap before the tail.
     /// </summary>
     private const string MatchingLead = """
-        - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one term; match is that term's meaning. Write 3 to 6 pairs. Terms are distinct. Meanings are distinct. A meaning does not restate the term. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. The prompt names what is being matched (for example, the parts of a `for` loop header) without mentioning the lesson or the topic.
+        - Matching: the prompt asks the student to match each term to its meaning. Each choice text is one concise real term, symbol, keyword, command, or named concept (such as `def`, `()`, `:`, or «параметры») — never a prose description of where something sits or looks like (such as «пара круглых скобок после имени»). Each match explains that term's role, purpose, or behavior, not its position in the syntax. Write 3 to 6 pairs; use fewer pairs rather than padding with invented descriptions when the topic has only a few real terms. Terms are distinct. Meanings are distinct. A meaning does not restate the term or echo distinctive words from it so the pair cannot be matched by word overlap alone without knowing the topic. The JSON array order is the term order. The student sees those terms in that order and the meanings shuffled. The prompt names what is being matched (for example, the parts of a `for` loop header) without mentioning the lesson or the topic.
         """;
 
     /// <summary>
     /// Matching remainder after the optional generation-only cap.
     /// </summary>
     private const string MatchingTail = """
-         Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning, or a meaning that restates the term. Good: three to six distinct terms from the lesson, each with a short distinct meaning.
+         Names come from the topic or the materials. No isCorrect and no acceptedAnswer. Bad: two terms share a meaning; a meaning that restates the term; or a descriptive term with a positional or word-overlap meaning such as «пара круглых скобок после имени» → «то, что ставится после имени в строке описания функции». Good: three to six distinct real terms or symbols from the lesson, each paired with a short, distinct role-based meaning without echoed clues (such as `()` → «заключают список параметров функции»).
         """;
 
     /// <summary>

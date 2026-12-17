@@ -335,7 +335,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 "Target tiers: 1 (recall) and 2 (apply) only; keep every question within 1–2 points."),
             QuizGenerationDifficulty.Challenge => new DifficultyProfile(
                 Instruction:
-                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 4–5 steps (never repeat or pad steps just to reach 5) and matching questions 5–6 pairs. Follow the question plan. Challenge is the demand, not the job.",
+                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 4–5 steps (never repeat or pad steps just to reach 5) and matching questions 5–6 pairs when the topic has enough distinct terms (use 3–4 pairs rather than padding with descriptive phrases or tautologies). Follow the question plan. Challenge is the demand, not the job.",
                 SizeRule:
                 "Keep a program, a calculation, or a quoted passage to at most 8 lines. One nested loop or condition is allowed.",
                 EdgeRule:

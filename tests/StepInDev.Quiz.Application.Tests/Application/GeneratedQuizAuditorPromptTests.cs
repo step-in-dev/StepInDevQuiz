@@ -104,4 +104,53 @@ public sealed class GeneratedQuizAuditorPromptTests
         Assert.That(prompt, Does.Not.Contain("StepInDev"));
     }
 
+    [Test]
+    public void MatchingStyle_ForbidsDescriptiveTermsPositionalMeaningsAndWordOverlap()
+    {
+        var matchingStyle = GeneratedQuizWritingRules.MatchingStyle;
+        var matchingOnce = GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce;
+        var variantPrompt = QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null);
+
+        foreach (var prompt in new[] { matchingStyle, matchingOnce, variantPrompt })
+        {
+            Assert.That(
+                prompt,
+                Does.Contain("concise real term, symbol, keyword, command, or named concept"));
+            Assert.That(prompt, Does.Contain("пара круглых скобок после имени"));
+            Assert.That(prompt, Does.Contain("word overlap alone"));
+            Assert.That(prompt, Does.Contain("`()` → «заключают список параметров функции»"));
+            Assert.That(
+                prompt,
+                Does.Contain("use fewer pairs rather than padding with invented descriptions"));
+        }
+    }
+
+    [Test]
+    public void BuildUserPrompt_Challenge_ForbidsPaddingMatchingPairs()
+    {
+        var prompt = QuizGenerationService.BuildUserPrompt(
+            "Functions",
+            QuizGenerationDifficulty.Challenge,
+            QuizGenerationQuestionTypes.All,
+            5);
+
+        Assert.That(
+            prompt,
+            Does.Contain("matching questions 5–6 pairs when the topic has enough distinct terms"));
+        Assert.That(
+            prompt,
+            Does.Contain("use 3–4 pairs rather than padding with descriptive phrases or tautologies"));
+    }
+
+    [Test]
+    public void BuildSystemPrompt_ForbidsDescriptiveTermsAndWordOverlapInMatching()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("prose description instead of a concise term/symbol"));
+        Assert.That(prompt, Does.Contain("пара круглых скобок после имени"));
+        Assert.That(prompt, Does.Contain("states only syntax position"));
+        Assert.That(prompt, Does.Contain("shared words give away the match"));
+        Assert.That(prompt, Does.Contain("role-based meanings"));
+    }
 }
