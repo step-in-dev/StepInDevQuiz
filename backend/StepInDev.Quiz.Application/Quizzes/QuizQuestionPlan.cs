@@ -33,16 +33,52 @@ internal static class QuizQuestionPlan
     internal static string BuildQuestionPlan(
         int questionCount,
         QuizGenerationQuestionTypes questionTypes,
-        QuizGenerationQuestionTypes alreadyPresentOnceTypes = QuizGenerationQuestionTypes.None)
+        QuizGenerationQuestionTypes alreadyPresentOnceTypes = QuizGenerationQuestionTypes.None,
+        QuizGenerationDifficulty difficulty = QuizGenerationDifficulty.OnLevel,
+        bool assignPoints = false)
     {
         var slots = AssignQuestionPlan(questionCount, questionTypes, alreadyPresentOnceTypes);
         var lines = new string[slots.Count];
         for (var index = 0; index < slots.Count; index++)
         {
-            lines[index] = $"{index + 1}. {slots[index].Form}, {slots[index].Type}";
+            var slot = slots[index];
+            var line = $"{index + 1}. {slot.Form}, {slot.Type}";
+            if (assignPoints)
+            {
+                line += $", {GeneratedQuestionPointsRubric.FormatPlanTarget(TargetTier(slot.Form, difficulty))}";
+            }
+
+            lines[index] = line;
         }
 
         return string.Join('\n', lines);
+    }
+
+    private static GeneratedQuestionPointsTier TargetTier(string form, QuizGenerationDifficulty difficulty)
+    {
+        return form switch
+        {
+            "Matching" or "Define" => GeneratedQuestionPointsTier.Recall,
+            "Fill the gap" => difficulty == QuizGenerationDifficulty.Challenge
+                ? GeneratedQuestionPointsTier.Apply
+                : GeneratedQuestionPointsTier.Recall,
+            "Next step" or "Apply" => difficulty == QuizGenerationDifficulty.Easy
+                ? GeneratedQuestionPointsTier.Recall
+                : GeneratedQuestionPointsTier.Apply,
+            "Predict" or "Order" or "Diagnose" => difficulty == QuizGenerationDifficulty.Challenge
+                ? GeneratedQuestionPointsTier.MultiStep
+                : GeneratedQuestionPointsTier.Apply,
+            "Disagree" => difficulty == QuizGenerationDifficulty.Easy
+                ? GeneratedQuestionPointsTier.Apply
+                : GeneratedQuestionPointsTier.MultiStep,
+            "Choose the one that works" or "What changed" => difficulty switch
+            {
+                QuizGenerationDifficulty.Easy => GeneratedQuestionPointsTier.Apply,
+                QuizGenerationDifficulty.Challenge => GeneratedQuestionPointsTier.Complex,
+                _ => GeneratedQuestionPointsTier.MultiStep
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(form), form, null)
+        };
     }
 
     private static List<QuestionPlanSlot> AssignQuestionPlan(

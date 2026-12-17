@@ -195,18 +195,18 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.SystemPrompts[0], Does.Contain("Difficulty is how hard each item is"));
         Assert.That(client.SystemPrompts[0], Does.Contain("The question plan names the job"));
         Assert.That(client.UserPrompts[0], Does.Contain("Challenge is the demand, not the job"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("points: integer from 1 to 5"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("not on the question plan slot name"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("even when framed as a story, a code snippet, or two students arguing about that rule"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("3: trace 3 or more operations in sequence"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("check every option independently against a rule or target result"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("4–5: trace multiple multi-step programs or branches to compare their outcomes"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("points: integer from 1 to 4"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("not on prompt length or surface framing"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("1 (recall):"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("2 (apply):"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("3 (multi-step):"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("4 (complex, Challenge only):"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Questions of equivalent student effort must receive the same points"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("When a question is borderline between two tiers, use the lower tier"));
         Assert.That(client.SystemPrompts[0], Does.Contain("A code listing or a two-student dialogue does not raise points"));
-        Assert.That(client.UserPrompts[0], Does.Contain("Most questions are 3 or 4 points; use 5 for multi-branch tracing."));
-        Assert.That(client.SystemPrompts[0], Does.Contain("When a question fits two bands, use the lower point value"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("Vary points across the quiz"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Target tiers: 2 (apply), 3 (multi-step), and 4 (complex)"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Follow each question plan slot's target tier"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("do not inflate or jitter points just to create variety"));
         Assert.That(client.UserPrompts[0], Does.Contain("at most 8 lines"));
         Assert.That(client.UserPrompts[0], Does.Contain("One nested loop or condition is allowed"));
         Assert.That(client.UserPrompts[0], Does.Contain("Up to about a third of the questions may use a fair edge"));
@@ -219,7 +219,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.SystemPrompts[0], Does.Contain("do not prefix it with a meta-label"));
         Assert.That(client.SystemPrompts[0], Does.Contain("New situation:"));
         Assert.That(client.SystemPrompts[0], Does.Contain("\"acceptedAnswer\": \"4\",\n                  \"points\": 2"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("points: required integer from 1 to 4 on every question"));
     }
 
     [Test]
@@ -238,16 +238,16 @@ public sealed class QuizGenerationServiceTests
             Settings);
 
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a points field on questions"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: integer from 1 to 5"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("1: recall or recognize one fact, term, definition, or syntax rule"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: integer from 1 to 4"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("1 (recall):"));
         Assert.That(client.SystemPrompts[0], Does.Not.Contain("A code listing or a two-student dialogue does not raise points"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("When a question fits two bands, use the lower point value"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("Vary points across the quiz"));
-        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most classroom questions are 1 to 3 points"));
-        Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 1 or 2 points"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("When a question is borderline between two tiers, use the lower tier"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("do not inflate or jitter points just to create variety"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("Target tiers:"));
+        Assert.That(client.UserPrompts[0], Does.Not.Contain("target:"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 3 or 4 points"));
         Assert.That(client.SystemPrompts[0], Does.Not.Contain("\"points\": 2"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: required integer from 1 to 5"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("points: required integer from 1 to 4"));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
         Assert.That(generated.Questions[1].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
         Assert.That(generated.Questions[2].Points, Is.EqualTo(QuizLimits.DefaultQuestionPoints));
@@ -296,14 +296,14 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(client.UserPrompts[0], Does.Contain("""
             Question plan (write the questions in this order; each item uses a different part of the topic):
-            1. Predict, open-text
-            2. Order, order
-            3. Diagnose, single-choice
-            4. Next step, single-choice
-            5. Apply, single-choice
-            6. Disagree, single-choice
-            7. Matching, matching
-            8. Choose the one that works, multiple-choice
+            1. Predict, open-text, target: apply (2 pts)
+            2. Order, order, target: apply (2 pts)
+            3. Diagnose, single-choice, target: apply (2 pts)
+            4. Next step, single-choice, target: apply (2 pts)
+            5. Apply, single-choice, target: apply (2 pts)
+            6. Disagree, single-choice, target: multi-step (3 pts)
+            7. Matching, matching, target: recall (1 pt)
+            8. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             """));
         Assert.That(client.UserPrompts[0], Does.Contain("6. Disagree, single-choice"));
         Assert.That(client.UserPrompts[0].Split("Disagree", StringSplitOptions.None), Has.Length.EqualTo(2));
@@ -316,7 +316,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[0], Does.Contain("one short recall"));
         Assert.That(client.UserPrompts[0], Does.Contain("one mistake to find"));
         Assert.That(client.UserPrompts[0], Does.Contain("one transfer"));
-        Assert.That(client.UserPrompts[0], Does.Contain("Most classroom questions are 1 to 3 points"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)"));
         Assert.That(client.UserPrompts[0], Does.Contain("a few simple lines"));
         Assert.That(client.UserPrompts[0], Does.Contain("At most one question may use a fair edge"));
         Assert.That(client.SystemPrompts[0], Does.Not.Contain("a typical lesson check of working out a result"));
@@ -337,10 +337,10 @@ public sealed class QuizGenerationServiceTests
             Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain("""
-            1. Predict, open-text
-            2. Diagnose, open-text
-            3. Next step, open-text
-            4. Apply, open-text
+            1. Predict, open-text, target: apply (2 pts)
+            2. Diagnose, open-text, target: apply (2 pts)
+            3. Next step, open-text, target: apply (2 pts)
+            4. Apply, open-text, target: apply (2 pts)
             """));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Order"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Disagree"));
@@ -360,15 +360,15 @@ public sealed class QuizGenerationServiceTests
             Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain("""
-            1. Choose the one that works, multiple-choice
-            2. Choose the one that works, multiple-choice
-            3. Choose the one that works, multiple-choice
+            1. Choose the one that works, multiple-choice, target: multi-step (3 pts)
+            2. Choose the one that works, multiple-choice, target: multi-step (3 pts)
+            3. Choose the one that works, multiple-choice, target: multi-step (3 pts)
             """));
     }
 
-    [TestCase(QuizGenerationDifficulty.Easy, "at most 3 lines, with no nesting", "Do not use edge cases", "Most questions are 1 or 2 points")]
-    [TestCase(QuizGenerationDifficulty.OnLevel, "a few simple lines", "At most one question may use a fair edge", "Most classroom questions are 1 to 3 points")]
-    [TestCase(QuizGenerationDifficulty.Challenge, "One nested loop or condition is allowed", "Up to about a third of the questions may use a fair edge", "Most questions are 3 or 4 points")]
+    [TestCase(QuizGenerationDifficulty.Easy, "at most 3 lines, with no nesting", "Do not use edge cases", "Target tiers: 1 (recall) and 2 (apply) only")]
+    [TestCase(QuizGenerationDifficulty.OnLevel, "a few simple lines", "At most one question may use a fair edge", "Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)")]
+    [TestCase(QuizGenerationDifficulty.Challenge, "One nested loop or condition is allowed", "Up to about a third of the questions may use a fair edge", "Target tiers: 2 (apply), 3 (multi-step), and 4 (complex)")]
     public async Task Generate_DifficultyChangesLimits(
         QuizGenerationDifficulty difficulty,
         string sizeMarker,
@@ -394,21 +394,21 @@ public sealed class QuizGenerationServiceTests
         {
             Assert.That(client.UserPrompts[0], Does.Not.Contain("at most 3 lines, with no nesting"));
             Assert.That(client.UserPrompts[0], Does.Not.Contain("Do not use edge cases"));
-            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 1 or 2 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Target tiers: 1 (recall) and 2 (apply) only"));
         }
 
         if (difficulty != QuizGenerationDifficulty.OnLevel)
         {
             Assert.That(client.UserPrompts[0], Does.Not.Contain("a few simple lines"));
             Assert.That(client.UserPrompts[0], Does.Not.Contain("At most one question may use a fair edge"));
-            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most classroom questions are 1 to 3 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("do not use 4 on On-level"));
         }
 
         if (difficulty != QuizGenerationDifficulty.Challenge)
         {
             Assert.That(client.UserPrompts[0], Does.Not.Contain("One nested loop or condition is allowed"));
             Assert.That(client.UserPrompts[0], Does.Not.Contain("Up to about a third of the questions may use a fair edge"));
-            Assert.That(client.UserPrompts[0], Does.Not.Contain("Most questions are 3 or 4 points"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("keep recall slots (Matching or Define) at 1"));
         }
     }
 
@@ -435,7 +435,7 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(easyClient.SystemPrompts[0], Is.EqualTo(challengeClient.SystemPrompts[0]));
         Assert.That(easyClient.UserPrompts[0], Is.Not.EqualTo(challengeClient.UserPrompts[0]));
-        Assert.That(challengeClient.SystemPrompts[0], Does.Contain("1: recall or recognize one fact"));
+        Assert.That(challengeClient.SystemPrompts[0], Does.Contain("1 (recall): direct recall"));
         Assert.That(easyClient.SystemPrompts[0], Does.Contain("No tricks"));
         Assert.That(challengeClient.SystemPrompts[0], Does.Contain("No tricks"));
         Assert.That(easyClient.SystemPrompts[0], Does.Contain("Follow the question plan"));
@@ -530,9 +530,9 @@ public sealed class QuizGenerationServiceTests
 
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Matching, matching"));
         Assert.That(client.UserPrompts[0], Does.Contain("""
-            6. Disagree, single-choice
-            7. Choose the one that works, multiple-choice
-            8. Define, single-choice
+            6. Disagree, single-choice, target: multi-step (3 pts)
+            7. Choose the one that works, multiple-choice, target: multi-step (3 pts)
+            8. Define, single-choice, target: recall (1 pt)
             """));
     }
 
@@ -545,18 +545,18 @@ public sealed class QuizGenerationServiceTests
         await service.Generate(Request("Equivalent fractions", 12), Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain("""
-            1. Predict, open-text
-            2. Order, order
-            3. Diagnose, single-choice
-            4. Next step, single-choice
-            5. Apply, single-choice
-            6. Disagree, single-choice
-            7. Matching, matching
-            8. Choose the one that works, multiple-choice
-            9. Fill the gap, open-text
-            10. What changed, single-choice
-            11. Predict, open-text
-            12. Order, order
+            1. Predict, open-text, target: apply (2 pts)
+            2. Order, order, target: apply (2 pts)
+            3. Diagnose, single-choice, target: apply (2 pts)
+            4. Next step, single-choice, target: apply (2 pts)
+            5. Apply, single-choice, target: apply (2 pts)
+            6. Disagree, single-choice, target: multi-step (3 pts)
+            7. Matching, matching, target: recall (1 pt)
+            8. Choose the one that works, multiple-choice, target: multi-step (3 pts)
+            9. Fill the gap, open-text, target: recall (1 pt)
+            10. What changed, single-choice, target: multi-step (3 pts)
+            11. Predict, open-text, target: apply (2 pts)
+            12. Order, order, target: apply (2 pts)
             """));
         Assert.That(client.UserPrompts[0].Split("Matching, matching", StringSplitOptions.None), Has.Length.EqualTo(2));
         Assert.That(client.UserPrompts[0].Split("Disagree, single-choice", StringSplitOptions.None), Has.Length.EqualTo(2));

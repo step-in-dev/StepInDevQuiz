@@ -58,6 +58,9 @@ internal sealed class QuizAuditResultDocument
 
     [JsonPropertyName("choices")]
     public List<GeneratedChoiceDocument>? Choices { get; set; }
+
+    [JsonPropertyName("tier")]
+    public string? Tier { get; set; }
 }
 
 [JsonSourceGenerationOptions(

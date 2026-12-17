@@ -69,7 +69,11 @@ public sealed partial class QuizGenerationService
             draft.Slots,
             _chatClient,
             configured,
-            new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
+            new QuizAuditOptions(
+                toolProgress,
+                materialSession.TeacherInstructions,
+                CalibratePoints: request.AssignPoints,
+                Difficulty: request.Difficulty),
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,

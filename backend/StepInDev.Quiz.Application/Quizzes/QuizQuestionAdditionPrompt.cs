@@ -47,7 +47,7 @@ internal static class QuizQuestionAdditionPrompt
             ? "(none — continue the existing quiz's topic and language with fresh questions covering untested aspects)"
             : prompt;
         var trailing = $"""
-            {FormatExistingQuizContext(request.ExistingQuiz, usableQuestions)}
+            {FormatExistingQuizContext(request.ExistingQuiz, usableQuestions, request.AssignPoints)}
             Additional focus from the teacher:
             {focus}
             """;
@@ -60,13 +60,19 @@ internal static class QuizQuestionAdditionPrompt
                 materialSession.HasMaterials,
                 request.AssignPoints,
                 materialSession.InlineFileList),
-            QuizQuestionPlan.BuildQuestionPlan(questionCount, selectedTypes, alreadyPresentOnceTypes),
+            QuizQuestionPlan.BuildQuestionPlan(
+                questionCount,
+                selectedTypes,
+                alreadyPresentOnceTypes,
+                request.Difficulty,
+                request.AssignPoints),
             trailing);
     }
 
     internal static string FormatExistingQuizContext(
         QuizContent existingQuiz,
-        IReadOnlyList<QuestionContent> usableQuestions)
+        IReadOnlyList<QuestionContent> usableQuestions,
+        bool includePoints = false)
     {
         ArgumentNullException.ThrowIfNull(existingQuiz);
         ArgumentNullException.ThrowIfNull(usableQuestions);
@@ -93,7 +99,7 @@ internal static class QuizQuestionAdditionPrompt
         var omitted = 0;
         for (var index = 0; index < usableQuestions.Count; index++)
         {
-            var line = FormatExistingQuestionLine(index + 1, usableQuestions[index]);
+            var line = FormatExistingQuestionLine(index + 1, usableQuestions[index], includePoints);
             var remaining = usableQuestions.Count - index;
             if (index > 0
                 && builder.Length - questionsStart + line.Length + 1 + OmittedNoteLength(remaining)
@@ -119,14 +125,18 @@ internal static class QuizQuestionAdditionPrompt
     private static int OmittedNoteLength(int remaining) =>
         $"\n... ({remaining} more existing questions omitted for brevity).".Length;
 
-    private static string FormatExistingQuestionLine(int number, QuestionContent question)
+    private static string FormatExistingQuestionLine(int number, QuestionContent question, bool includePoints)
     {
         var typeName = GeneratedQuizParser.ToJsonTypeName(question.Type);
         var imageTag = string.IsNullOrWhiteSpace(question.ImageId) ? string.Empty : " [with image]";
         var prompt = Truncate(question.Prompt ?? string.Empty, PromptPreviewLimit);
         var key = FormatKeySummary(question);
         var keySuffix = key.Length == 0 ? string.Empty : " | " + key;
-        return $"{number}. {typeName}{imageTag}: {prompt}{keySuffix}";
+        var unit = question.Points == 1 ? "pt" : "pts";
+        var pointsPrefix = includePoints
+            ? $"[{question.Points} {unit}] "
+            : string.Empty;
+        return $"{number}. {pointsPrefix}{typeName}{imageTag}: {prompt}{keySuffix}";
     }
 
     private static string FormatKeySummary(QuestionContent question)

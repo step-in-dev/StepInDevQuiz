@@ -64,7 +64,7 @@ public sealed class GeneratedQuizAuditorTests
         Assert.That(client.SystemPrompts[1], Does.Contain("countdown"));
         Assert.That(client.SystemPrompts[1], Does.Contain("Keep the same type, topic, difficulty, and language"));
         Assert.That(client.SystemPrompts[1], Does.Contain("do not introduce constructs foreign to the topic"));
-        Assert.That(client.SystemPrompts[1], Does.Contain("{ \"number\": 1, \"ok\": true }"));
+        Assert.That(client.SystemPrompts[1], Does.Contain("{ \"number\": 1, \"ok\": true, \"tier\": \"recall\" }"));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
             Is.EqualTo(CheckingQuestionsStatusOnly));

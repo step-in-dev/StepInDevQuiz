@@ -126,7 +126,7 @@ internal static class GeneratedQuizWritingRules
                     { "text": "Invert always affects the whole image", "isCorrect": false },
                     { "text": "A selection is ignored by Invert", "isCorrect": false },
                     { "text": "They needed to flatten first", "isCorrect": false }
-                  ]{{pointsJson3}}
+                  ]{{pointsJson2}}
                 },
                 {
                   "prompt": "Which of these print 6?",

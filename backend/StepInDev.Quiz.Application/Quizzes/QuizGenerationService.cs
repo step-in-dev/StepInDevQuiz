@@ -82,7 +82,11 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             draft.Slots,
             _chatClient,
             configured,
-            new QuizAuditOptions(toolProgress, materialSession.TeacherInstructions),
+            new QuizAuditOptions(
+                toolProgress,
+                materialSession.TeacherInstructions,
+                CalibratePoints: request.AssignPoints,
+                Difficulty: request.Difficulty),
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,
@@ -152,7 +156,11 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 hasMaterials,
                 assignPoints,
                 materialFilesSummary),
-            BuildQuestionPlan(questionCount, questionTypes),
+            QuizQuestionPlan.BuildQuestionPlan(
+                questionCount,
+                questionTypes,
+                difficulty: difficulty,
+                assignPoints: assignPoints),
             $"""
             Topic and focus:
             {prompt}
@@ -215,17 +223,10 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             ? GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce
             : GeneratedQuizWritingRules.MatchingStyle;
         var pointsAudience = assignPoints
-            ? $"""
-              - points: integer from 1 to 5 for each question, based on how many steps the student must perform to answer — not on the question plan slot name:
-                - 1: recall or recognize one fact, term, definition, or syntax rule — even when framed as a story, a code snippet, or two students arguing about that rule — or match terms to meanings.
-                - 2: one-step calculation, 1–2 step trace, applying one rule to pick a command or next action, or ordering a short sequence.
-                - 3: trace 3 or more operations in sequence, find the step where a sequence fails, or check every option independently against a rule or target result (such as multiple-choice where each option must be verified).
-                - 4–5: trace multiple multi-step programs or branches to compare their outcomes, or trace a loop or condition with an edge case.
-                A code listing or a two-student dialogue does not raise points if the student can answer from one rule without tracing the lines. When a question fits two bands, use the lower point value. Vary points across the quiz to match the work each question takes; do not give every question the same weight.
-              """
+            ? GeneratedQuestionPointsRubric.GeneratorPointsAudience
             : "- Do not include a points field on questions. Every question uses the same default weight.";
         var pointsRule = assignPoints
-            ? "- points: required integer from 1 to 5 on every question, after choices, acceptedAnswer, or openTextRule."
+            ? GeneratedQuestionPointsRubric.GeneratorPointsRule
             : "- Do not include a points field on questions.";
 
         return $$"""
@@ -334,7 +335,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 EdgeRule:
                 "Do not use edge cases (empty input, zero, an empty selection, undo after two steps).",
                 PointsTarget:
-                "Most questions are 1 or 2 points."),
+                "Target tiers: 1 (recall) and 2 (apply) only; keep every question within 1–2 points."),
             QuizGenerationDifficulty.Challenge => new DifficultyProfile(
                 Instruction:
                 "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 4–5 steps (never repeat or pad steps just to reach 5) and matching questions 5–6 pairs. Follow the question plan. Challenge is the demand, not the job.",
@@ -343,7 +344,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 EdgeRule:
                 "Up to about a third of the questions may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
                 PointsTarget:
-                "Most questions are 3 or 4 points; use 5 for multi-branch tracing."),
+                "Target tiers: 2 (apply), 3 (multi-step), and 4 (complex) for multi-branch or nested work; keep recall slots (Matching or Define) at 1."),
             _ => new DifficultyProfile(
                 Instruction:
                 "On-level — classroom-typical demand, not easier and not a stretch. Follow the question plan. A lesson check is a spread of jobs, not copies of working out a result: one short recall (Matching or Define), several applications of the taught skill, one mistake to find (Diagnose), and one transfer to a new situation (Apply). Difficulty does not change those jobs.",
@@ -352,7 +353,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 EdgeRule:
                 "At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
                 PointsTarget:
-                "Most classroom questions are 1 to 3 points; use 4 or 5 only when the question genuinely requires multi-step tracing across cases.")
+                "Target tiers: 1 (recall), 2 (apply), and 3 (multi-step); do not use 4 on On-level.")
         };
     }
 

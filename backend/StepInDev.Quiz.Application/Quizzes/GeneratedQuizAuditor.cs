@@ -11,7 +11,9 @@ internal sealed record QuizAuditOptions(
     IProgress<LlmToolActivity>? ToolProgress = null,
     string? TeacherInstructions = null,
     IReadOnlyList<QuestionContent?>? SourceByIndex = null,
-    Func<int, QuestionContent, bool>? AcceptRewrite = null);
+    Func<int, QuestionContent, bool>? AcceptRewrite = null,
+    bool CalibratePoints = false,
+    QuizGenerationDifficulty? Difficulty = null);
 
 internal static class GeneratedQuizAuditor
 {
@@ -75,9 +77,10 @@ internal static class GeneratedQuizAuditor
             }
 
             options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
+            var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
             var content = await chatClient.CompleteJsonAsync(
-                BuildSystemPrompt(options?.TeacherInstructions),
-                BuildUserPrompt(payload),
+                BuildSystemPrompt(options?.TeacherInstructions, calibratePoints),
+                BuildUserPrompt(payload, calibratePoints, options?.Difficulty),
                 configured,
                 new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low),
                 cancellationToken);
@@ -95,9 +98,24 @@ internal static class GeneratedQuizAuditor
         }
     }
 
-    internal static string BuildSystemPrompt(string? teacherInstructions)
+    internal static string BuildSystemPrompt(string? teacherInstructions, bool calibratePoints = false)
     {
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
+        var calibrationChecklist = calibratePoints
+            ? "\n" + GeneratedQuestionPointsRubric.AuditorCalibrationChecklist
+            : string.Empty;
+        var okTrueReturn = calibratePoints
+            ? """{ "number": 1, "ok": true, "tier": "recall" }"""
+            : """only { "number": 1, "ok": true }""";
+        var okFalseTier = calibratePoints
+            ? " \"tier\" classifying the rewritten question,"
+            : string.Empty;
+        var okTrueJson = calibratePoints
+            ? ", \"tier\": \"recall\""
+            : string.Empty;
+        var rewriteTierJson = calibratePoints
+            ? "\n      \"tier\": \"apply\","
+            : string.Empty;
         return $$"""
             You audit generated school quiz questions for correctness. Do not wrap it in markdown.
 
@@ -108,15 +126,15 @@ internal static class GeneratedQuizAuditor
             - Open-text prompt vs. answer format: Verify the prompt wording agrees with openTextRule and the actual output. If a program prints multiple lines or values, do not ask for a single number («ответ числом» / numeric) unless the prompt asks for one specific number (such as the last printed value, count of printed lines, or final value of a variable) — either fix the prompt to ask for that single number, or switch to program-output with the exact printed output (up to 5 short lines, unless source pins the mode). Also verify the prompt prose does not leak acceptedAnswer or state the expected answer directly. Text mode answers are 1–2 tokens, numeric mode is one bare number, and program-output mode is at most 5 short lines.
             - Order questions: Prompt-leak check — mark ok: false if the prompt contains the complete solved program or the ordered steps themselves, and rewrite the prompt to state only the goal and any given inputs (never put the complete program or ordered steps in the Order prompt). Strict linear data-dependency chain — check every adjacent pair (i, i + 1) and other permutations for a unique valid order; no swappable independent initializations (such as `n = int(input())` and `s = 0`); steps must form a complete working procedure. Natural idiomatic code — mark ok: false on synthetic dependency hacks (`i = n - n`, `i = n // n`, `x = a - a + 1`, `s = n * 0`): `i = n - n` is an artificial trick written only to fake a dependency. Rewrite using a variable already given in the prompt or a naturally single-variable countdown loop, instead of contorted syntax. Code indentation — mark ok: false if nested code lacks leading spaces (4/level Python, 2/level Pascal, before backticks) or wrong depth.
             - Matching questions: Verify every term accurately matches its meaning, terms and meanings are distinct, and no meaning restates its term.
-            - Rewrite formatting: Use backticks for inline code, fenced blocks (`python`, `pascal`, or plain) for multi-line code, pipe tables in prompts only (never in choice text, order steps, or matching terms/meanings), Order steps one line (keep leading spaces before backticks for nested code: 4/level Python, 2/level Pascal), and no isCorrect/acceptedAnswer on order/matching.
+            - Rewrite formatting: Use backticks for inline code, fenced blocks (`python`, `pascal`, or plain) for multi-line code, pipe tables in prompts only (never in choice text, order steps, or matching terms/meanings), Order steps one line (keep leading spaces before backticks for nested code: 4/level Python, 2/level Pascal), and no isCorrect/acceptedAnswer on order/matching.{{calibrationChecklist}}
 
             {{GeneratedQuizWritingRules.DomainPedagogyRules}}
             - Rewrite questions that break these rules.
 
             Output contract:
             - Items carrying a "validationError" failed structural validation and MUST return "ok": false with a valid full replacement fixing that error (plus any logic/content defects).
-            - When a question is correct, return only { "number": 1, "ok": true }.
-            - When a question has a bug, return number, "ok": false, a short "reason", and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
+            - When a question is correct, return {{okTrueReturn}}.
+            - When a question has a bug, return number, "ok": false, a short "reason",{{okFalseTier}} and the full replacement fields for that same type: open-text uses "prompt" and "acceptedAnswer", plus "openTextRule" whenever the question uses numeric, program-output, or any non-default option — always include "openTextRule" in those cases, do not omit it just because it did not change. If you omit "openTextRule", the original rule is kept; send "openTextRule": { "mode": "text" } only when intentionally resetting the question to a plain text answer. single-choice, multiple-choice, order, and matching use "prompt" and "choices" matching that type's schema.
             - Replacement bounds: `order` 3–5 steps, `matching` 3–6 pairs of `{ "text", "match" }`, choice questions at least 3 choices (`single-choice` exactly one true, `multiple-choice` at least one true).
             - Keep the same type, topic, difficulty, and language; do not introduce constructs foreign to the topic. For Order rewrites, switching to a given input variable in the prompt or a single-variable loop using the same language constructs is explicitly allowed to avoid synthetic hacks.
             - When source is present (variant mode), keep the same openTextRule mode as the question/source and do not rewrite back to source.
@@ -126,11 +144,11 @@ internal static class GeneratedQuizAuditor
             JSON shape:
             {
               "results": [
-                { "number": 1, "ok": true },
+                { "number": 1, "ok": true{{okTrueJson}} },
                 {
                   "number": 2,
                   "ok": false,
-                  "reason": "The program prints four lines, so a single number is not the whole output.",
+                  "reason": "The program prints four lines, so a single number is not the whole output.",{{rewriteTierJson}}
                   "prompt": "...",
                   "acceptedAnswer": "1\n2\n3\n4",
                   "openTextRule": { "mode": "program-output" }
@@ -138,7 +156,7 @@ internal static class GeneratedQuizAuditor
                 {
                   "number": 3,
                   "ok": false,
-                  "reason": "A step uses `i = n - n` only to fake a dependency.",
+                  "reason": "A step uses `i = n - n` only to fake a dependency.",{{rewriteTierJson}}
                   "prompt": "...",
                   "choices": [
                     { "text": "..." },
@@ -151,13 +169,19 @@ internal static class GeneratedQuizAuditor
             """;
     }
 
-    private static string BuildUserPrompt(List<QuizAuditRequestItem> payload)
+    private static string BuildUserPrompt(
+        List<QuizAuditRequestItem> payload,
+        bool calibratePoints = false,
+        QuizGenerationDifficulty? difficulty = null)
     {
         var json = JsonSerializer.Serialize(payload, RequestListTypeInfo);
+        var constraint = calibratePoints
+            ? GeneratedQuestionPointsRubric.AuditorDifficultyConstraint(difficulty) + "\n\n"
+            : string.Empty;
         return $"""
             Audit the questions below. Return a json object with a results array. Use the same number as in this list.
 
-            {json}
+            {constraint}{json}
             """;
     }
 
@@ -183,33 +207,79 @@ internal static class GeneratedQuizAuditor
         }
 
         var auditable = new HashSet<int>(auditSlots);
+        var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
         foreach (var result in document.Results)
         {
-            if (result is null
-                || result.Ok != false
-                || result.Number < 1)
-            {
-                continue;
-            }
+            ApplyResult(result, output, slots, auditable, options, calibratePoints);
+        }
+    }
 
-            var slotIndex = result.Number - 1;
-            if ((uint)slotIndex >= (uint)slots.Count || !auditable.Contains(slotIndex))
-            {
-                continue;
-            }
-            var slot = slots[slotIndex];
-            var source = SourceAt(options?.SourceByIndex, slotIndex);
-            if (!TryRewrite(result, slot, source, slotIndex, out var candidate))
-            {
-                continue;
-            }
+    private static void ApplyResult(
+        QuizAuditResultDocument? result,
+        QuestionContent?[] output,
+        IReadOnlyList<QuizAuditDraftSlot> slots,
+        HashSet<int> auditable,
+        QuizAuditOptions? options,
+        bool calibratePoints)
+    {
+        if (result is null || result.Number < 1)
+        {
+            return;
+        }
 
-            if (options?.AcceptRewrite is not null && !options.AcceptRewrite(slotIndex, candidate))
-            {
-                continue;
-            }
+        var slotIndex = result.Number - 1;
+        if ((uint)slotIndex >= (uint)slots.Count || !auditable.Contains(slotIndex))
+        {
+            return;
+        }
 
-            output[slotIndex] = candidate;
+        if (result.Ok == true)
+        {
+            TryCalibrateExisting(output, slotIndex, result.Tier, options, calibratePoints);
+            return;
+        }
+
+        if (result.Ok != false)
+        {
+            return;
+        }
+
+        var slot = slots[slotIndex];
+        var source = SourceAt(options?.SourceByIndex, slotIndex);
+        if (!TryRewrite(result, slot, source, slotIndex, out var candidate))
+        {
+            return;
+        }
+
+        if (options?.AcceptRewrite is not null && !options.AcceptRewrite(slotIndex, candidate))
+        {
+            return;
+        }
+
+        if (calibratePoints
+            && GeneratedQuestionPointsRubric.TryResolvePoints(result.Tier, candidate, options?.Difficulty) is { } calibrated)
+        {
+            candidate = candidate with { Points = calibrated };
+        }
+
+        output[slotIndex] = candidate;
+    }
+
+    private static void TryCalibrateExisting(
+        QuestionContent?[] output,
+        int slotIndex,
+        string? rawTier,
+        QuizAuditOptions? options,
+        bool calibratePoints)
+    {
+        if (!calibratePoints || output[slotIndex] is not { } existing)
+        {
+            return;
+        }
+
+        if (GeneratedQuestionPointsRubric.TryResolvePoints(rawTier, existing, options?.Difficulty) is { } calibrated)
+        {
+            output[slotIndex] = existing with { Points = calibrated };
         }
     }
 
