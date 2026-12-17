@@ -174,4 +174,50 @@ public sealed class GeneratedQuizAuditorPromptTests
             on,
             Does.Not.Contain("{\"number\":4,\"ok\":false,\"reason\":\"Descriptive term.\",\"tier\":\"apply\""));
     }
+
+    [Test]
+    public void BuildSystemPrompt_IncludesChoiceQualityAndGroundingChecks()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("conspicuously longer/more detailed than distractors"));
+        Assert.That(prompt, Does.Contain("two defensible answers"));
+        Assert.That(prompt, Does.Contain("reveals another's answer"));
+        Assert.That(prompt, Does.Contain("keep facts/terms grounded in them"));
+    }
+
+    [Test]
+    public void GeneratorAndVariantSystemPrompts_StayCompactAndDocumentWorkField()
+    {
+        var generatorPrompt = QuizGenerationService.BuildSystemPrompt();
+        var variantPrompt = QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null);
+
+        Assert.That(generatorPrompt.Length, Is.LessThan(17_500));
+        Assert.That(variantPrompt.Length, Is.LessThan(13_500));
+
+        foreach (var prompt in new[] { generatorPrompt, variantPrompt })
+        {
+            Assert.That(prompt, Does.Contain("Optional \"work\" field"));
+            Assert.That(prompt, Does.Contain("comparable in length and detail to the correct choice"));
+        }
+
+        foreach (var includePoints in new[] { true, false })
+        {
+            var example = GeneratedQuizWritingRules.JsonShapeExample(includePoints);
+            var mcStart = example.IndexOf("\"type\": \"multiple-choice\"", StringComparison.Ordinal);
+            var mcWork = example.IndexOf("\"work\":", mcStart, StringComparison.Ordinal);
+            var mcChoices = example.IndexOf("\"choices\":", mcStart, StringComparison.Ordinal);
+            Assert.That(mcWork, Is.GreaterThan(mcStart));
+            Assert.That(mcWork, Is.LessThan(mcChoices));
+
+            var otStart = example.IndexOf("\"type\": \"open-text\"", StringComparison.Ordinal);
+            var otWork = example.IndexOf("\"work\":", otStart, StringComparison.Ordinal);
+            var otRule = example.IndexOf("\"openTextRule\":", otStart, StringComparison.Ordinal);
+            Assert.That(otWork, Is.GreaterThan(otStart));
+            Assert.That(otWork, Is.LessThan(otRule));
+
+            var matchingStart = example.IndexOf("\"type\": \"matching\"", StringComparison.Ordinal);
+            Assert.That(example[matchingStart..], Does.Not.Contain("\"work\":"));
+        }
+    }
 }

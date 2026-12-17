@@ -253,12 +253,12 @@ public sealed class QuizGenerationOpenTextTests
         await new QuizGenerationService(client).Generate(Request("Math", 1, QuizGenerationQuestionTypes.OpenText), Settings);
 
         var prompt = client.SystemPrompts[0];
-        Assert.That(prompt, Does.Contain("Its \"mode\" is \"text\", \"numeric\", or \"program-output\""));
+        Assert.That(prompt, Does.Contain("Optional \"openTextRule\" sets \"mode\": \"text\" (default — omit rule), \"numeric\", or \"program-output\""));
         Assert.That(prompt, Does.Match("\"openTextRule\": \\{ \"mode\": \"numeric\" \\},\\s*\"acceptedAnswer\": \"4\""));
         Assert.That(prompt, Does.Contain("\"openTextRule\": { \"mode\": \"program-output\" }"));
         Assert.That(prompt, Does.Contain("\"numericTolerance\""));
         Assert.That(prompt, Does.Contain("\"ignoreWhitespace\": true"));
-        Assert.That(prompt, Does.Contain("never list case, spacing, ё/е, or decimal-separator variants"));
+        Assert.That(prompt, Does.Contain("checker already accepts case, spacing, ё/е, and decimal-separator variants"));
         Assert.That(prompt, Does.Contain("Only open-text questions may include openTextRule."));
     }
 

@@ -6,7 +6,7 @@ namespace StepInDev.Quiz.Infrastructure.Llm;
 internal static class OpenAiChatOptionsFactory
 {
     public static ChatCompletionOptions Create(
-        bool includeProviderExtras,
+        bool includeReasoningEffort,
         bool jsonObject,
         ILlmToolSession? tools,
         LlmReasoningEffort reasoningEffort)
@@ -28,15 +28,16 @@ internal static class OpenAiChatOptionsFactory
             }
         }
 
-        if (includeProviderExtras)
+        if (includeReasoningEffort)
         {
 #pragma warning disable OPENAI001
             options.ReasoningEffortLevel = ToReasoningEffortLevel(reasoningEffort);
 #pragma warning restore OPENAI001
-            if (jsonObject)
-            {
-                options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
-            }
+        }
+
+        if (jsonObject)
+        {
+            options.ResponseFormat = ChatResponseFormat.CreateJsonObjectFormat();
         }
 
         return options;

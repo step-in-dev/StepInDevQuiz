@@ -14,7 +14,11 @@ internal sealed record MaterialSession(
     ILlmToolSession? Tools,
     string? TeacherInstructions,
     bool HasMaterials,
-    string? InlineFileList);
+    string? InlineFileList,
+    CapturingLlmToolSession? Capture = null)
+{
+    public string? CapturedMaterialExcerpts => Capture?.FormatCapturedExcerpts();
+}
 
 public static class LlmGenerationHelper
 {
@@ -54,12 +58,19 @@ public static class LlmGenerationHelper
             inlineFileList = materialTools.TryBuildInlineFileList();
         }
 
+        CapturingLlmToolSession? capture = null;
+        if (tools is not null)
+        {
+            capture = new CapturingLlmToolSession(tools);
+            tools = capture;
+        }
+
         if (tools is not null && toolProgress is not null)
         {
             tools = new ReportingLlmToolSession(tools, toolProgress);
         }
 
-        return new MaterialSession(tools, teacherInstructions, tools is not null, inlineFileList);
+        return new MaterialSession(tools, teacherInstructions, tools is not null, inlineFileList, capture);
     }
 
     public static string StripMarkdownFence(string content)

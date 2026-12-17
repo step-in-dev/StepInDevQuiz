@@ -14,6 +14,8 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
     private static readonly LlmSettings Settings = new("https://api.example.test/v1", "test-key", "test-model");
     private const string ReasoningRejectedJson =
         """{"error":{"message":"Unknown parameter: 'reasoning_effort'","type":"invalid_request_error"}}""";
+    private const string ResponseFormatRejectedJson =
+        """{"error":{"message":"Parameter 'response_format' is not supported","type":"invalid_request_error"}}""";
 
     [Test]
     public async Task CompleteJsonAsync_DefaultsToNoneReasoningEffortInRequestBody()
@@ -55,7 +57,7 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
     }
 
     [Test]
-    public async Task CompleteJsonAsync_WhenProviderRejectsReasoningEffort_RetriesWithoutProviderExtras()
+    public async Task CompleteJsonAsync_WhenProviderRejectsReasoningEffort_RetriesKeepingJsonObject()
     {
         var handler = new QueueHttpHandler(
             (HttpStatusCode.BadRequest, ReasoningRejectedJson),
@@ -73,7 +75,53 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
             Is.EqualTo("none"));
         Assert.That(Root(handler.Bodies[1]).TryGetProperty("reasoning_effort", out _), Is.False);
+        Assert.That(
+            Root(handler.Bodies[1]).GetProperty("response_format").GetProperty("type").GetString(),
+            Is.EqualTo("json_object"));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_WhenProviderRejectsResponseFormat_RetriesKeepingReasoningEffort()
+    {
+        var handler = new QueueHttpHandler(
+            (HttpStatusCode.BadRequest, ResponseFormatRejectedJson),
+            (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
+        var client = CreateClient(handler);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings);
+
+        Assert.That(content, Does.Contain("\"title\""));
+        Assert.That(handler.Bodies, Has.Count.EqualTo(2));
+        Assert.That(
+            Root(handler.Bodies[0]).GetProperty("response_format").GetProperty("type").GetString(),
+            Is.EqualTo("json_object"));
         Assert.That(Root(handler.Bodies[1]).TryGetProperty("response_format", out _), Is.False);
+        Assert.That(
+            Root(handler.Bodies[1]).GetProperty("reasoning_effort").GetString(),
+            Is.EqualTo("none"));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_WhenProviderRejectsReasoningEffortThenResponseFormat_RetriesBothSequentially()
+    {
+        var handler = new QueueHttpHandler(
+            (HttpStatusCode.BadRequest, ReasoningRejectedJson),
+            (HttpStatusCode.BadRequest, ResponseFormatRejectedJson),
+            (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
+        var client = CreateClient(handler);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings);
+
+        Assert.That(content, Does.Contain("\"title\""));
+        Assert.That(handler.Bodies, Has.Count.EqualTo(3));
+        Assert.That(Root(handler.Bodies[2]).TryGetProperty("reasoning_effort", out _), Is.False);
+        Assert.That(Root(handler.Bodies[2]).TryGetProperty("response_format", out _), Is.False);
     }
 
     [Test]
@@ -98,6 +146,30 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             Is.EqualTo("none"));
         Assert.That(Root(handler.Bodies[2]).TryGetProperty("reasoning_effort", out _), Is.False);
         Assert.That(Root(handler.Bodies[2]).TryGetProperty("response_format", out _), Is.False);
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_MultiTurnToolCallAfterReasoningEffortFallback_KeepsJsonObjectOnFinalWriteTurn()
+    {
+        var handler = new QueueHttpHandler(
+            (HttpStatusCode.BadRequest, ReasoningRejectedJson),
+            (HttpStatusCode.OK, ToolCallsJson("list_files", "{}")),
+            (HttpStatusCode.OK, ChatCompletionJson("Here is a summary before JSON.")),
+            (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
+        var client = CreateClient(handler);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings,
+            new LlmChatCallOptions(Tools: new FakeToolSession()));
+
+        Assert.That(content, Does.Contain("\"title\""));
+        Assert.That(handler.Bodies, Has.Count.EqualTo(4));
+        Assert.That(Root(handler.Bodies[3]).TryGetProperty("reasoning_effort", out _), Is.False);
+        Assert.That(
+            Root(handler.Bodies[3]).GetProperty("response_format").GetProperty("type").GetString(),
+            Is.EqualTo("json_object"));
     }
 
     private static OpenAiCompatibleChatClient CreateClient(QueueHttpHandler handler)

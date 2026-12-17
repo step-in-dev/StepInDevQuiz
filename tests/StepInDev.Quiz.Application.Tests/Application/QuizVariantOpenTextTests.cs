@@ -58,7 +58,7 @@ public sealed class QuizVariantOpenTextTests
         Assert.That(question.AcceptedAnswer, Is.EqualTo("   *\n  **\n ***\n****"));
         Assert.That(question.OpenTextRule, Is.EqualTo(rule));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.SystemPrompts[0], Does.Contain("\"program-output\" needs the exact printed text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("`program-output` = exact printed lines/spacing"));
     }
 
     [Test]

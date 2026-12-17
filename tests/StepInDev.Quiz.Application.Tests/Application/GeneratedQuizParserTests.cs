@@ -401,7 +401,7 @@ public sealed class GeneratedQuizParserTests
         Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("не больше двух токенов"));
-        Assert.That(client.UserPrompts[1], Does.Not.Contain("Topic and focus:"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("Original request:"));
     }
 
     [Test]
@@ -453,5 +453,85 @@ public sealed class GeneratedQuizParserTests
 
         Assert.ThrowsAsync<QuizGenerationException>(() =>
             service.Generate(Request("Fractions", 1), LlmSettings.Empty));
+    }
+
+    [Test]
+    public void DeserializeAndParse_IgnoresOptionalWorkField()
+    {
+        const string json = """
+            {
+              "title": "Trace check",
+              "questions": [
+                {
+                  "prompt": "Pick one half.",
+                  "type": "single-choice",
+                  "work": "2/4 = 1/2 (T), others F",
+                  "choices": [
+                    { "text": "2/4", "isCorrect": true },
+                    { "text": "1/3", "isCorrect": false },
+                    { "text": "2/3", "isCorrect": false }
+                  ],
+                  "points": 1
+                },
+                {
+                  "prompt": "Pick all equal to 6.",
+                  "type": "multiple-choice",
+                  "work": "2*3=6 (T), 4+2=6 (T), 5+2=7 (F)",
+                  "choices": [
+                    { "text": "2 * 3", "isCorrect": true },
+                    { "text": "4 + 2", "isCorrect": true },
+                    { "text": "5 + 2", "isCorrect": false }
+                  ],
+                  "points": 2
+                },
+                {
+                  "prompt": "Compute 2 + 2.",
+                  "type": "open-text",
+                  "work": "2+2=4",
+                  "openTextRule": { "mode": "numeric" },
+                  "acceptedAnswer": "4",
+                  "points": 1
+                },
+                {
+                  "prompt": "Put steps in order.",
+                  "type": "order",
+                  "work": "open->edit->save; unique",
+                  "choices": [
+                    { "text": "Open" },
+                    { "text": "Edit" },
+                    { "text": "Save" }
+                  ],
+                  "points": 2
+                },
+                {
+                  "prompt": "Match terms.",
+                  "type": "matching",
+                  "work": "3 distinct pairs",
+                  "choices": [
+                    { "text": "A", "match": "First" },
+                    { "text": "B", "match": "Second" },
+                    { "text": "C", "match": "Third" }
+                  ],
+                  "points": 1
+                }
+              ]
+            }
+            """;
+
+        var draft = GeneratedQuizDraftParser.ParseQuizDraft(json, 5, assignPoints: true);
+
+        Assert.That(draft.Title, Is.EqualTo("Trace check"));
+        Assert.That(draft.Slots, Has.Count.EqualTo(5));
+        foreach (var slot in draft.Slots)
+        {
+            Assert.That(slot.ValidationError, Is.Null);
+            Assert.That(slot.Question, Is.Not.Null);
+            Assert.That(slot.Question!.Prompt, Does.Not.Contain("work"));
+            Assert.That(slot.Question.AcceptedAnswer, Does.Not.Contain("2+2=4"));
+            Assert.That(slot.Question.Choices.Select(c => c.Text), Has.None.Contains("work"));
+        }
+
+        Assert.That(draft.Slots[2].Question!.AcceptedAnswer, Is.EqualTo("4"));
+        Assert.That(draft.Slots[2].Question!.OpenTextRule!.Mode, Is.EqualTo(OpenTextMode.Numeric));
     }
 }

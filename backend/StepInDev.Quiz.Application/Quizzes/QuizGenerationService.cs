@@ -61,14 +61,24 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             materialSession.TeacherInstructions,
             request.AssignPoints,
             matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
-        var userPrompt = BuildUserPrompt(
-            prompt,
-            request.Difficulty,
-            questionTypes,
+        var questionPlan = QuizQuestionPlan.BuildQuestionPlan(
             questionCount,
-            materialSession.HasMaterials,
-            request.AssignPoints,
-            materialSession.InlineFileList);
+            questionTypes,
+            difficulty: request.Difficulty,
+            assignPoints: request.AssignPoints);
+        var userPrompt = ComposeUserPrompt(
+            new QuizGenerationUserPromptSpec(
+                request.Difficulty,
+                questionTypes,
+                questionCount,
+                materialSession.HasMaterials,
+                request.AssignPoints,
+                materialSession.InlineFileList),
+            questionPlan,
+            $"""
+            Topic and focus:
+            {prompt}
+            """);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
         var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
@@ -86,7 +96,11 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 toolProgress,
                 materialSession.TeacherInstructions,
                 CalibratePoints: request.AssignPoints,
-                Difficulty: request.Difficulty),
+                Difficulty: request.Difficulty,
+                Context: new QuizAuditContext(
+                    Topic: prompt,
+                    QuestionPlan: questionPlan,
+                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,
@@ -238,32 +252,27 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
-            {{extraAudience}}- Choice questions: prefer four options; include at least three. Distractors are plausible mistakes, not jokes and not "all of the above" or "none of the above". Do not repeat choice text on the same question. Wrong choices are different mistakes, not rewordings of the same mistake.
+            {{extraAudience}}- Choice questions: prefer four options (at least three), all distinct.
             {{GeneratedQuizWritingRules.SharedStyle}}
             {{GeneratedQuizWritingRules.DomainPedagogyRules}}
             {{languageRule}}
 
             Question form:
-            - Each question stands alone. The student has only that prompt and its choices, not the textbook, the materials, or another question. When the answer depends on a program, a table, a figure, a dialogue, or two opinions, write them in the prompt. Do not mention the textbook, a figure number, "the program", or "the second student" unless that text is in the same prompt.
-            - Do not refer to where the knowledge came from. Do not say that something was covered, shown, discussed, or studied in a topic, a lesson, a chapter, a paragraph, the textbook, the materials, or class, and do not open with a recap of the lesson. State the setup or the question directly. Bad: «В теме «Цикл `for`» рассматривалась общая форма этого цикла. Сопоставь элементы этой формы с их значением.» Good: «Сопоставь каждую часть заголовка цикла `for` с её назначением.» Bad: «Как было показано на уроке, …». Good: start with the situation or the question itself.
-            - Bad: "Two students argue about the function in the Turtle program. Who is right?" The program and both claims are missing, so the question points at a textbook page. Good: quote the short program and both claims, then ask which claim matches what that program does.
-            - For Predict and Fill the gap, prefer an outcome the student must work out. For What changed, the outcome is the effect of the one change, not the second result on its own. Use a definition only on the Define slot or a Matching pair. Order, Next step, Apply, Disagree, Matching, and Define keep the jobs defined below.
-            - The JSON samples show the schema and five different forms. They are not the only forms.
-            - Predict: the value the student must work out (what is printed, what a named variable holds, the result of a calculation, or what follows from a short passage). The answer is that value only. A numeric answer uses openTextRule mode "numeric". A short output of a few lines may be the answer with openTextRule mode "program-output". If the program prints more than a few short lines, do not ask the student to type the whole output. Ask for one value (the last printed line, the final value of a named variable, or how many lines), or use a choice question whose options are the layouts.
-            - The value the student must give does not appear in the prompt's own sentences, neither as a digit nor as a word. Five and 5 are the same value, and so are пять and 5. A program or a calculation may contain that value once, as an input, inside a code fence or inline code. The sentences around it do not use it as a wish, a goal, or an expected result. Bad: "The student wants the action done five times" above a loop `for i in range(5)`, with accepted answer 5. Good: "The student wants the action done on each pass" above that same loop; the sentence has neither five nor 5. A stated result may appear once when the student must choose which option produces it, because that result is the target, not the answer.
+            - Each question stands alone: include any needed program, table, figure text, dialogue, or claims inside the prompt. Never refer to a textbook, figure number, lesson, chapter, topic, materials, or class — state the setup or question directly. Bad: «В теме «Цикл `for`» рассматривалась общая форма этого цикла. Сопоставь элементы этой формы с их значением.» Good: «Сопоставь каждую часть заголовка цикла `for` с её назначением.»
+            - Follow the question plan in the user message in order; use each slot's form and type without reordering, dropping, or swapping. Use a definition only on Define or Matching; for Predict and Fill the gap, prefer an outcome the student must work out. The JSON samples show the schema and five forms, not every form.
+            - Never put the expected answer in the prompt prose, neither as a digit nor as a word (Five = 5, пять = 5). Code/calculation may contain that value once as an input, never as a prose wish or goal (Bad: "done five times" above `range(5)` with answer 5; Good: "done on each pass"). A target result may appear once when choosing which snippet produces it (the target, not the answer).
+            - Predict: value the student must work out (printed output, variable value, calculation, or passage consequence). Use `numeric` for one number or `program-output` for <= 5 short lines; if a program prints more, ask for one specific value (last line, final variable, line count) or use choices.
             {{GeneratedQuizWritingRules.OrderStyle}}
-            - Diagnose: one mistake in a few lines, a calculation, a reading, or a tool sequence. The answer is the line, the wrong step, the wrong menu, or what they see because of that mistake. The shown code, calculation, or steps produce that failure. The correct choice is a change those lines do not already have. Bad: the prompt says those steps failed, but they already match the correct choice. Good: the shown steps contain the mistake, and the correct choice is the change that removes it.
-            - Next step: the prompt states the goal and the correct steps already done. Those steps contain no mistake. The answer is the one next action, not the rest of the sequence. Open-text only when that action is one token (a command, a menu name, or an operator). Bad: the shown steps already contain a mistake, or the student is asked for the whole remaining sequence. Good: the done steps are right, and the correct choice is the next command or menu.
-            - Apply: a new situation, with new names or numbers, not the worked example copied. The answer is the rule, tool, or method that fits, not the value produced by applying it. Open-text is that name, one or two tokens. Describe the scenario directly in the prompt; do not prefix it with a meta-label such as "New situation:" or «Новая обстановка:». Bad: the prompt asks for the computed result of the new numbers, or opens with a label that only marks the form. Good: a fresh situation stated as ordinary prose, and the answer is the named method, tool, or rule from the lesson.
-            - Choose the one that works: a few snippets, expressions, or actions; which ones produce a stated result. If the options would be the same program except for one token or one condition, put that program in the prompt with the gap marked and make the options the differing part, as in `a[i] > max` and `a[i] < max`.
+            - Diagnose: one mistake in short code, calculation, or steps; the shown lines must actually produce that failure, and the correct choice must fix it without already being present in the shown lines.
+            - Next step: state the goal and correct steps already done (no mistake in them); ask for the one next action, not the rest of the sequence (open-text only if one token).
+            - Apply: a fresh situation with new names/numbers; the answer is the fitting rule, tool, or method (not a computed value). State the scenario in plain prose — do not prefix with a meta-label like "New situation:" or «Новая обстановка:».
+            - Choose the one that works: pick which snippet/expression/action produces a stated result. When options share the same program except one token/condition, put the program with a gap in the prompt and only the differing part in the choices (`a[i] > max` vs `a[i] < max`).
             - Fill the gap: one missing token (number, word, operator, flag, or menu name) that makes the shown result true.
-            - What changed: two short versions differ by one detail. The answer must need both versions: a student who reads only one of them cannot answer. Ask how the second result differs from the first, or show one version and name the one change in the stem, then ask for the new result. Write both short versions in the prompt when you show two listings. Do not show two full listings and ask only what the second one prints; the first listing then plays no part, and the item is a Predict question with a decoy. Do not cite the first version's output unless that first program is also in the prompt. Open-text: show one listing, name the one change in the stem, and ask for the new result in one or two tokens. Bad: "Two versions differ by one function. The first prints `7`. What does the second print?" above a single listing — the first version is missing. Bad: two listings that differ only in `range(1, 4)` vs `range(1, 5)`, then "What does the second print?" — the first listing plays no part. Good: the same two listings, then "How does the output of the second differ from the first?" with choices such as "one more number at the end", "one number fewer", "the same output", "starts one number later". Good: one listing with `range(1, 4)`, then "If `4` is replaced with `5`, what is the last printed number?". If the item needs only one program, use the Predict slot instead.
-            - Disagree: two claims, or two finished attempts at the same goal; which claim matches the text, the program, or the tool, or which attempt fails and which step makes it fail. Use this form at most once. Write both sides in the prompt, plus the few lines or tool steps they are about. "Who is right?" must be decidable from that prompt.
+            - What changed: two short versions differing by one detail; the answer must require both versions (never show two listings and ask only what the second prints — that is Predict with a decoy; never cite the first output without showing the first program). Ask how the second result differs from the first (e.g., "How does the output of the second differ from the first?"), or show one listing, name the one change in the stem, and ask for the new result (open-text in 1–2 tokens). If only one program is needed, use Predict instead.
+            - Disagree: two claims or finished attempts at the same goal (at most once). Include both sides and the code/steps they discuss so "Who is right?" is decidable from the prompt alone.
             {{matchingWithCap}}
-            - Define: the stem names one term and asks what it means ("What is a selection?", "A layer is a..."). It does not mention a lesson, a chapter, the textbook, or the materials. Each choice is a short meaning. Exactly one matches how the materials use that term. Wrong choices are nearby meanings from the same topic. Use this form at most once. Bad: a one-token blank ("A layer is a ___"), or a new situation that asks which rule or tool fits. Good: "What is a selection?" with four short meanings.
-            - Follow the question plan in the user message. The JSON questions stay in that order. Use the form and type named on each item. Do not reorder, drop, or swap them.
-            - You may invent the situation and the order of steps. When the topic or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling. A synonym from another book or another tool is a different fact. The correct result must follow from the topic or the materials. Do not invent facts the materials contradict.
-            - No tricks and no undefined behavior. The result must be determined.
+            - Define: name one term and ask its meaning (at most once; no lesson/textbook reference). Choices are short nearby meanings from the same topic, exactly one accurate. Bad: one-token blank ("A layer is a ___"). Good: "What is a selection?" with four short meanings.
+            - Grounding & determinism: you may invent scenarios, but keep exact spelling for terms, notation, commands, and menu items from the topic or materials (no foreign synonyms). No tricks or undefined behavior.
 
             Rules:
             {{titleRule}}

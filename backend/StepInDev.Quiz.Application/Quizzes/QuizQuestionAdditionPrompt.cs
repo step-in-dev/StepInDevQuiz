@@ -36,10 +36,11 @@ internal static class QuizQuestionAdditionPrompt
 
     internal static string BuildUserPrompt(
         QuizQuestionAdditionRequest request,
-        IReadOnlyList<QuestionContent> usableQuestions,
         int questionCount,
         MaterialSession materialSession,
-        QuizGenerationQuestionTypes alreadyPresentOnceTypes)
+        QuizGenerationQuestionTypes alreadyPresentOnceTypes,
+        string questionPlan,
+        string existingContext)
     {
         ArgumentNullException.ThrowIfNull(request);
         var prompt = request.Prompt?.Trim() ?? string.Empty;
@@ -47,7 +48,7 @@ internal static class QuizQuestionAdditionPrompt
             ? "(none — continue the existing quiz's topic and language with fresh questions covering untested aspects)"
             : prompt;
         var trailing = $"""
-            {FormatExistingQuizContext(request.ExistingQuiz, usableQuestions, request.AssignPoints)}
+            {existingContext}
             Additional focus from the teacher:
             {focus}
             """;
@@ -60,12 +61,7 @@ internal static class QuizQuestionAdditionPrompt
                 materialSession.HasMaterials,
                 request.AssignPoints,
                 materialSession.InlineFileList),
-            QuizQuestionPlan.BuildQuestionPlan(
-                questionCount,
-                selectedTypes,
-                alreadyPresentOnceTypes,
-                request.Difficulty,
-                request.AssignPoints),
+            questionPlan,
             trailing);
     }
 

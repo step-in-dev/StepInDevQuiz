@@ -51,12 +51,17 @@ internal static class OpenAiErrorClassifier
         return new QuizGenerationException("Запрос к провайдеру не выполнен.", exception);
     }
 
-    public static bool ShouldRetryWithoutProviderExtras(ClientResultException exception)
+    public static bool LooksLikeReasoningEffortUnsupported(ClientResultException exception)
+    {
+        var message = exception.Message ?? string.Empty;
+        return message.Contains("reasoning_effort", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool LooksLikeJsonObjectUnsupported(ClientResultException exception)
     {
         var message = exception.Message ?? string.Empty;
         return message.Contains("response_format", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("reasoning_effort", StringComparison.OrdinalIgnoreCase);
+            || message.Contains("json_object", StringComparison.OrdinalIgnoreCase);
     }
 
     public static bool LooksLikeToolsUnsupported(ClientResultException exception)

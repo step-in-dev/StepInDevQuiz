@@ -110,7 +110,10 @@ public sealed class QuizVariantService : IQuizVariantService
                 toolProgress,
                 materialSession.TeacherInstructions,
                 sources,
-                (index, candidate) => AcceptAuditRewrite(sources, index, candidate)),
+                (index, candidate) => AcceptAuditRewrite(sources, index, candidate),
+                Context: new QuizAuditContext(
+                    Topic: source.Title?.Trim(),
+                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
             cancellationToken);
 
         var surviving = new List<QuestionContent>(draft.Slots.Count);
@@ -163,36 +166,19 @@ public sealed class QuizVariantService : IQuizVariantService
         return $$"""
             {{intro}}
 
-            For every source question, write one parallel question that tests the same skill.
-            Keep the same type and the same job the original question does (predict a result, diagnose a mistake, apply a rule, order steps, match terms, and so on).
-            Keep the same difficulty. Change the numbers, names, variable values, and situation so the correct answer is different when that answer is a computed value or a chosen scenario outcome.
-            When the correct answer is a fixed term from the source questions or the materials (a definition, a command name, a menu item), rewrite the stem and the wrong choices; the correct option text may stay the same if no other correct wording exists.
-            When the source questions or the materials already name a term, a person, a notation, a command, or a menu item, use that name with the same spelling.
-            Do not invent facts the source questions or the materials contradict.
-            Each question stands alone. Write any program, table, figure text, or dialogue in the prompt itself.
-            Do not refer to the textbook, a lesson, a chapter, or "the materials".
-            Cover the same parts of the topic. Do not make the variant easier or harder than the source.
-            Write in the same language as the source questions.
-            A prompt that only rewords the source is not a variant. Change the situation, the values, or what is being asked about.
-            Two variant questions must not test the same fact.
+            For every source question, write one parallel question testing the same skill, form (predict, diagnose, apply, order, match, etc.), type, and difficulty, in the same language as the source questions.
+            Change numbers, names, values, or situation so the answer differs when it is a computed value or scenario outcome; do not merely reword the prompt, and do not test the same fact twice.
+            Each question stands alone: write any program, table, figure text, or dialogue in the prompt, and never refer to a textbook, lesson, chapter, or "the materials".
 
-            Sources of truth, in this order:
-            1. The source questions. Their terms, notation, and facts are correct by definition.
+            Sources of truth (in order):
+            1. The source questions — their terms, notation, commands, and facts are correct by definition (keep exact spelling).
             2. The materials, when they cover the point.
-            3. Nothing else. Do not bring in terms, commands, or facts that neither the source quiz nor the materials contain.
+            3. Nothing else — do not bring in external terms, commands, or facts, and never contradict the source or materials.
 
             When the rules conflict, keep this priority:
-            1. Every answer is correct and matches the source and the materials.
+            1. Every answer is correct and matches the source and materials.
             2. The question tests the same skill at the same difficulty.
-            3. The answer differs from the source.
-            Never make an answer wrong, or mark a true option false, just to make it differ.
-
-            When the topic offers little to vary:
-            - Computed or scenario answers: change the input values, names, or situation; that is always possible.
-            - Fixed-term answers: ask about a sibling term of the same kind that the source quiz or the materials name (another command, another menu item, another part of the same structure), or keep the term and rewrite the stem.
-            - multiple-choice: swap in a different true item of the same category, or turn a correct option into a nearby mistake and a distractor into a true fact; both must stay true or false as marked.
-            - matching: when the topic or materials name more terms of the same kind, replace at least one term; otherwise keep the terms and reword each meaning so it stays accurate.
-            - order: a parallel procedure is best; rewording the same procedure's steps is acceptable when no other procedure exists.
+            3. The answer differs from the source (never make an answer wrong or flip a true option just to differ).
 
             JSON shape:
             {{jsonShape}}
@@ -202,16 +188,13 @@ public sealed class QuizVariantService : IQuizVariantService
             {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
 
             Rules:
-            - Return exactly the requested number of questions, in the same order as the source list.
-            - Use the same type string on each question as in the source list.
-            - Do not include a points field; points are copied from the source.
-            - Every non-matching prompt must differ from the source prompt. Matching may keep the same stem when the pairs differ.
-            - open-text: a computed value must differ from the source; a fixed lesson term may stay the same when the stem is rewritten.
-            - open-text with openTextRule in the source: keep the same kind of answer, because the source rule is copied onto the variant and you do not need to repeat it. "numeric" needs one bare number on a similar scale; "program-output" needs the exact printed text, with its line breaks and spacing; "caseSensitive" text keeps the exact letter case.
-            - multiple-choice: the set of correct option texts must differ from the source, without making any option wrong.
-            - order: the steps must differ from the source; rewording the same procedure is acceptable when no other procedure exists.
-            - matching: the term/meaning pairs must differ from the source; replace at least one term when the topic allows, otherwise reword meanings accurately.
-            - single-choice: prefer a different correct option text; a fixed lesson term may stay the same when the stem and wrong choices are rewritten.
+            - Return the exact requested count in the same order and with the same type string as the source list. Do not include a points field (copied from source).
+            - Every non-matching prompt must differ from the source prompt; matching may keep the stem when pairs differ.
+            - open-text: computed values must differ; a fixed term may stay the same (or switch to a sibling term from the source/materials) when the stem is rewritten. Keep the same answer kind as any source openTextRule (copied onto the variant automatically): `numeric` = bare number on a similar scale, `program-output` = exact printed lines/spacing, `caseSensitive` = exact letter case.
+            - single-choice: prefer a different correct option; a fixed lesson term may stay the same (or switch to a sibling term) when the stem and distractors are rewritten.
+            - multiple-choice: the set of correct option texts must differ from the source (swap in another true item of the same category, or flip a true option into a nearby mistake and a distractor into a true fact — every option accurately marked).
+            - order: steps must differ from the source (prefer a parallel procedure; rewording the same procedure's steps is acceptable when no other exists).
+            - matching: pairs must differ from the source (replace at least one term when the topic/materials allow, otherwise reword meanings accurately).
             {{GeneratedQuizWritingRules.TypeConstraints}}
             - title and every prompt must be non-empty.{{teacherBlock}}
             """;

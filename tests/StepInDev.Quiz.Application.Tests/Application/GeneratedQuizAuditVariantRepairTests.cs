@@ -175,7 +175,11 @@ public sealed class GeneratedQuizAuditVariantRepairTests
 
     private static List<JsonElement> AuditItems(string userPrompt)
     {
-        var jsonStart = userPrompt.IndexOf('[', StringComparison.Ordinal);
+        const string marker = "Questions to audit:\n";
+        var markerIndex = userPrompt.LastIndexOf(marker, StringComparison.Ordinal);
+        var jsonStart = markerIndex >= 0
+            ? markerIndex + marker.Length
+            : userPrompt.IndexOf('[', StringComparison.Ordinal);
         Assert.That(jsonStart, Is.GreaterThanOrEqualTo(0));
         using var document = JsonDocument.Parse(userPrompt[jsonStart..]);
         return document.RootElement.EnumerateArray().Select(item => item.Clone()).ToList();

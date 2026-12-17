@@ -206,54 +206,60 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         CallState call,
         CancellationToken cancellationToken)
     {
-        try
+        while (true)
         {
-            return await CompleteTurnAsync(
-                client,
-                messages,
-                includeProviderExtras: call.IncludeProviderExtras,
-                jsonObject: jsonObject && call.IncludeProviderExtras,
-                tools,
-                call,
-                cancellationToken);
+            var sendJsonObject = jsonObject && call.IncludeJsonObject;
+            try
+            {
+                return await CompleteTurnAsync(
+                    client,
+                    messages,
+                    call.IncludeReasoningEffort,
+                    sendJsonObject,
+                    tools,
+                    call,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
+            {
+                if (TryDisableRejectedExtras(ex, sendJsonObject, call))
+                {
+                    continue;
+                }
+
+                if (tools is not null && OpenAiErrorClassifier.LooksLikeToolsUnsupported(ex))
+                {
+                    throw OpenAiErrorClassifier.ToolsUnsupported(ex);
+                }
+
+                throw OpenAiErrorClassifier.Wrap(ex);
+            }
         }
-        catch (ClientResultException ex) when (ex.Status == (int)HttpStatusCode.BadRequest)
+    }
+
+    private static bool TryDisableRejectedExtras(
+        ClientResultException ex,
+        bool sentJsonObject,
+        CallState call)
+    {
+        var disabled = false;
+        if (call.IncludeReasoningEffort && OpenAiErrorClassifier.LooksLikeReasoningEffortUnsupported(ex))
         {
-            if (call.IncludeProviderExtras && OpenAiErrorClassifier.ShouldRetryWithoutProviderExtras(ex))
-            {
-                call.IncludeProviderExtras = false;
-                try
-                {
-                    return await CompleteTurnAsync(
-                        client,
-                        messages,
-                        includeProviderExtras: false,
-                        jsonObject: false,
-                        tools,
-                        call,
-                        cancellationToken);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
-                catch (ClientResultException retryEx) when (retryEx.Status == (int)HttpStatusCode.BadRequest && tools is not null && OpenAiErrorClassifier.LooksLikeToolsUnsupported(retryEx))
-                {
-                    throw OpenAiErrorClassifier.ToolsUnsupported(retryEx);
-                }
-                catch (Exception retryEx)
-                {
-                    throw OpenAiErrorClassifier.Wrap(retryEx);
-                }
-            }
-
-            if (tools is not null && OpenAiErrorClassifier.LooksLikeToolsUnsupported(ex))
-            {
-                throw OpenAiErrorClassifier.ToolsUnsupported(ex);
-            }
-
-            throw OpenAiErrorClassifier.Wrap(ex);
+            call.IncludeReasoningEffort = false;
+            disabled = true;
         }
+
+        if (sentJsonObject && OpenAiErrorClassifier.LooksLikeJsonObjectUnsupported(ex))
+        {
+            call.IncludeJsonObject = false;
+            disabled = true;
+        }
+
+        return disabled;
     }
 
     private static async Task AppendToolCallResultsAsync(
@@ -299,7 +305,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private async Task<ChatCompletion> CompleteTurnAsync(
         ChatClient client,
         IReadOnlyList<ChatMessage> messages,
-        bool includeProviderExtras,
+        bool includeReasoningEffort,
         bool jsonObject,
         ILlmToolSession? tools,
         CallState call,
@@ -314,7 +320,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             logMessages);
 
         var options = OpenAiChatOptionsFactory.Create(
-            includeProviderExtras,
+            includeReasoningEffort,
             jsonObject,
             tools,
             call.ReasoningEffort);
@@ -426,7 +432,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         LlmReasoningEffort reasoningEffort)
     {
         public int Turn;
-        public bool IncludeProviderExtras { get; set; } = true;
+        public bool IncludeReasoningEffort { get; set; } = true;
+        public bool IncludeJsonObject { get; set; } = true;
         public IProgress<LlmToolActivity>? Progress { get; } = progress;
         public string WritingStatus { get; } = writingStatus;
         public LlmReasoningEffort ReasoningEffort { get; } = reasoningEffort;

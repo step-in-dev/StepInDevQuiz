@@ -47,12 +47,23 @@ public sealed partial class QuizGenerationService
             materialSession.TeacherInstructions,
             request.AssignPoints,
             matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
+        var questionPlan = QuizQuestionPlan.BuildQuestionPlan(
+            questionCount,
+            questionTypes,
+            alreadyPresentOnceTypes,
+            request.Difficulty,
+            request.AssignPoints);
+        var existingContext = QuizQuestionAdditionPrompt.FormatExistingQuizContext(
+            request.ExistingQuiz,
+            usableExisting,
+            request.AssignPoints);
         var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
             additionRequest,
-            usableExisting,
             questionCount,
             materialSession,
-            alreadyPresentOnceTypes);
+            alreadyPresentOnceTypes,
+            questionPlan,
+            existingContext);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
         var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
@@ -73,7 +84,12 @@ public sealed partial class QuizGenerationService
                 toolProgress,
                 materialSession.TeacherInstructions,
                 CalibratePoints: request.AssignPoints,
-                Difficulty: request.Difficulty),
+                Difficulty: request.Difficulty,
+                Context: new QuizAuditContext(
+                    Topic: prompt.Length > 0 ? prompt : request.ExistingQuiz.Title?.Trim(),
+                    QuestionPlan: questionPlan,
+                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts,
+                    ExistingQuestions: string.IsNullOrWhiteSpace(existingContext) ? null : existingContext)),
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,

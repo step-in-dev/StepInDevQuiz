@@ -301,9 +301,16 @@ public sealed class QuizQuestionAdditionTests
             Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain(existingPrompt));
-        Assert.That(client.UserPrompts[1], Does.Contain("What is 3/6 as a decimal?"));
-        Assert.That(client.UserPrompts[1], Does.Not.Contain(existingPrompt));
-        Assert.That(client.UserPrompts[1], Does.Not.Contain("\"number\": 2"));
+        var auditPrompt = client.UserPrompts[1];
+        Assert.That(auditPrompt, Does.Contain("Existing quiz context"));
+        Assert.That(auditPrompt, Does.Contain(existingPrompt));
+        const string marker = "Questions to audit:\n";
+        var markerIndex = auditPrompt.LastIndexOf(marker, StringComparison.Ordinal);
+        Assert.That(markerIndex, Is.GreaterThanOrEqualTo(0));
+        var auditedJson = auditPrompt[(markerIndex + marker.Length)..];
+        Assert.That(auditedJson, Does.Contain("What is 3/6 as a decimal?"));
+        Assert.That(auditedJson, Does.Not.Contain(existingPrompt));
+        Assert.That(auditedJson, Does.Not.Contain("\"number\":2"));
     }
 
     [Test]

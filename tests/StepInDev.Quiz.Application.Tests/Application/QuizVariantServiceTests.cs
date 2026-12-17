@@ -47,13 +47,13 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.SystemPrompts[0], Does.Contain("is a program. Write it in a fence"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Markdown pipe table"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Leave a blank line after the table"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("Never put a table in choice text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("in the prompt only (never in choice text"));
         Assert.That(client.SystemPrompts[0], Does.Contain("leave the top-left header cell empty"));
         Assert.That(client.SystemPrompts[0], Does.Contain("outer pipes"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not flatten a 2D grid"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Leave the corner empty only for those grids"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Bad 2D grid"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("Write any program, table, figure text"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("write any program, table, figure text"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Those three marks"));
     }
 
@@ -512,7 +512,7 @@ public sealed class QuizVariantServiceTests
         Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(result.Quiz.Questions[0].Prompt, Is.EqualTo("Сопоставь каждое понятие с его значением."));
         Assert.That(result.Quiz.Questions[0].Choices[0].Text, Is.EqualTo("кисть"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("Matching may keep the same stem"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("matching may keep the stem when pairs differ"));
     }
 
     [Test]
