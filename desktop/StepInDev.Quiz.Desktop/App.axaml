@@ -53,7 +53,7 @@
             <SolidColorBrush x:Key="AppSuccessWashBrush" Color="{StaticResource AppSuccessWashColor}" />
             <SolidColorBrush x:Key="AppWarningWashBrush" Color="{StaticResource AppWarningWashColor}" />
             <BoxShadows x:Key="NotificationCardBoxShadow">0 2 8 0 #40000000</BoxShadows>
-
+            <x:Double x:Key="TextControlPlaceholderOpacity">0.78</x:Double>
         </ResourceDictionary>
     </Application.Resources>
 
