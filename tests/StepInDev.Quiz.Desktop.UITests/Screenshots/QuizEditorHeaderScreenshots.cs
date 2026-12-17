@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Desktop.Views;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -42,7 +44,12 @@ public sealed class QuizEditorHeaderScreenshots
         OpenAddMenu(window);
 
         Assert.That(MenuItem(header, "GenerateQuestionsMenuItem").IsEffectivelyEnabled, Is.True);
-        Assert.That(MenuItem(header, "PasteQuestionMenuItem").IsEffectivelyEnabled, Is.False);
+        var pasteItem = MenuItem(header, "PasteQuestionMenuItem");
+        Assert.That(pasteItem.IsEffectivelyEnabled, Is.False);
+        Assert.That(
+            IconColor(pasteItem),
+            Is.EqualTo(DisabledIconColor(window)),
+            "Disabled «Вставить вопрос» icon should use the same dim foreground as other quiet icons.");
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-header-add-menu-paste-disabled"));
     }
 
@@ -60,7 +67,7 @@ public sealed class QuizEditorHeaderScreenshots
         OpenAddMenu(window);
         var pasteItem = MenuItem(header, "PasteQuestionMenuItem");
         Assert.That(pasteItem.IsEffectivelyEnabled, Is.True);
-        Assert.That(ToolTip.GetTip(pasteItem)?.ToString(), Does.Contain(host.Editor.PasteTooltip));
+        Assert.That(ToolTip.GetTip(pasteItem)?.ToString(), Is.EqualTo("Вставить: «Pick one»"));
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "editor-header-add-menu-paste-enabled"));
 
@@ -98,14 +105,40 @@ public sealed class QuizEditorHeaderScreenshots
         ?? throw new AssertionException($"Menu item «{name}» should be in the add split-button flyout.");
 
     private static Button PrimaryButton(SplitButton split) =>
-        split.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_PrimaryButton");
+        NamedPart(split, "PART_PrimaryButton");
+
+    private static Button SecondaryButton(SplitButton split) =>
+        NamedPart(split, "PART_SecondaryButton");
+
+    private static Button NamedPart(SplitButton split, string name) =>
+        split.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
 
     private static void OpenAddMenu(Window window)
     {
         var split = AddSplit(window);
-        split.Flyout!.ShowAt(split);
-        Dispatcher.UIThread.RunJobs();
+        var editor = split.DataContext as QuizEditorViewModel
+            ?? throw new AssertionException("Add split-button should bind to QuizEditorViewModel.");
+        var before = editor.Questions.Count;
+        Click(window, SecondaryButton(split));
+        Assert.That(split.Flyout!.IsOpen, Is.True, "Chevron half should open the add menu.");
+        Assert.That(editor.Questions, Has.Count.EqualTo(before), "Chevron click must not add a question.");
     }
+
+    private static Color IconColor(MenuItem item)
+    {
+        var icon = item.GetVisualDescendants().OfType<PathIcon>().FirstOrDefault()
+            ?? item.Icon as PathIcon
+            ?? throw new AssertionException($"{item.Name} should show a PathIcon.");
+        return SolidColor(icon.Foreground);
+    }
+
+    private static Color DisabledIconColor(Window window) =>
+        SolidColor(window.FindResource("AppIconDisabledForegroundBrush") as IBrush);
+
+    private static Color SolidColor(IBrush? brush) =>
+        brush is ISolidColorBrush solid
+            ? solid.Color
+            : throw new AssertionException("Icon foreground should be a solid color brush.");
 
     private static void Click(Window window, Control control)
     {

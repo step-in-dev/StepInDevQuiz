@@ -16,15 +16,11 @@ public sealed class QuizEditorGenerateQuestionsTests
         Assert.That(host.Editor.CanAddQuestion, Is.False);
         Assert.That(host.Editor.GenerateQuestionsCommand.CanExecute(null), Is.False);
         Assert.That(
-            host.Editor.GenerateQuestionsTooltip,
-            Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
-        Assert.That(
             host.Editor.AddQuestionTooltip,
             Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
 
         using var ready = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         Assert.That(ready.Editor.GenerateQuestionsCommand.CanExecute(null), Is.True);
-        Assert.That(ready.Editor.GenerateQuestionsTooltip, Is.EqualTo("Сгенерировать вопросы…"));
         Assert.That(ready.Editor.AddQuestionTooltip, Is.EqualTo("Добавить вопрос"));
     }
 

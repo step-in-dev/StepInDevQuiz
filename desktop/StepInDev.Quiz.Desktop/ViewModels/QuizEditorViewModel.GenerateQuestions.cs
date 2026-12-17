@@ -10,11 +10,6 @@ public partial class QuizEditorViewModel
 {
     public event EventHandler<QuestionEditorViewModel>? QuestionsGenerated;
 
-    public string GenerateQuestionsTooltip =>
-        CanAddQuestion
-            ? "Сгенерировать вопросы…"
-            : $"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})";
-
     public string AddQuestionTooltip =>
         CanAddQuestion
             ? "Добавить вопрос"

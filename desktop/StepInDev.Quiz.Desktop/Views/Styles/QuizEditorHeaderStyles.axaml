@@ -99,4 +99,7 @@
     <Style Selector="SplitButton.icon.quiet:disabled /template/ Button.split-part PathIcon">
         <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
     </Style>
+    <Style Selector="MenuItem:disabled PathIcon">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
 </Styles>
