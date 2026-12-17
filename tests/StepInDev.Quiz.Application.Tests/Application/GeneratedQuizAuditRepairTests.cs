@@ -369,6 +369,7 @@ public sealed class GeneratedQuizAuditRepairTests
         Assert.That(
             generated.Questions[0].Choices.Select(choice => choice.Match),
             Is.EqualTo((string[])["заключают список параметров функции", "начинает описание функции", "открывает тело функции"]));
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Match each part of a function header."));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(1));
     }
 

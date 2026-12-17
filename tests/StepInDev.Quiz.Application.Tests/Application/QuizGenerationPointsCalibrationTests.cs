@@ -401,6 +401,7 @@ public sealed class QuizGenerationPointsCalibrationTests
         Assert.That(onAgain, Is.EqualTo(on));
         Assert.That(on, Does.Contain("Points tier calibration"));
         Assert.That(on, Does.Contain("return only { \"number\": 1, \"ok\": true, \"tier\": \"recall\" }"));
+        Assert.That(on, Does.Contain("\"number\":4,\"ok\":false,\"reason\":\"Descriptive term.\",\"tier\":\"recall\""));
         Assert.That(off, Does.Not.Contain("Points tier calibration"));
         Assert.That(off, Does.Not.Contain("\"tier\""));
     }

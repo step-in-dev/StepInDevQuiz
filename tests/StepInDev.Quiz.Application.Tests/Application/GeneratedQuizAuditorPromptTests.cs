@@ -146,12 +146,32 @@ public sealed class GeneratedQuizAuditorPromptTests
     {
         var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
 
+        Assert.That(prompt, Does.Contain("Verify every pair is accurate and terms/meanings are distinct"));
         Assert.That(prompt, Does.Contain("concise term/symbol/named concept"));
         Assert.That(prompt, Does.Contain("a meaning restates it or is only position"));
         Assert.That(prompt, Does.Contain("overlap gives the match away without knowing the topic"));
-        Assert.That(prompt, Does.Contain("`{ \"text\", \"match\" }` pairs"));
         Assert.That(
             prompt,
             Does.Contain("""{"text":"...","match":"..."},{"text":"...","match":"..."},{"text":"...","match":"..."}"""));
+    }
+
+    [Test]
+    public void BuildSystemPrompt_MatchingRewriteFewShot_UsesRecallTierWhenCalibratingPoints()
+    {
+        var off = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+        var on = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null, calibratePoints: true);
+
+        Assert.That(off, Does.Not.Contain("\"tier\""));
+        Assert.That(
+            on,
+            Does.Contain(
+                """{"number":4,"ok":false,"reason":"Descriptive term.","tier":"recall","prompt":"...","choices":[{"text":"...","match":"..."}"""));
+        Assert.That(
+            on,
+            Does.Contain(
+                """{"number":3,"ok":false,"reason":"A step uses `i = n - n` only to fake a dependency.","tier":"apply","prompt":"...","choices":[{"text":"..."}"""));
+        Assert.That(
+            on,
+            Does.Not.Contain("{\"number\":4,\"ok\":false,\"reason\":\"Descriptive term.\",\"tier\":\"apply\""));
     }
 }
