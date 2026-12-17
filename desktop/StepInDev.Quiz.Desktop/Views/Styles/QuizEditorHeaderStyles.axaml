@@ -1,0 +1,102 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="SplitButton.icon.quiet">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="SplitButton">
+                <Border x:Name="PART_Border"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto">
+                        <Button x:Name="PART_PrimaryButton"
+                                Grid.Column="0"
+                                Classes="split-part"
+                                Focusable="False"
+                                MinWidth="28"
+                                Height="30"
+                                Padding="6,0"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        <Border x:Name="PART_Separator"
+                                Grid.Column="1"
+                                Width="1"
+                                Margin="0,5"
+                                Background="Transparent" />
+                        <Button x:Name="PART_SecondaryButton"
+                                Grid.Column="2"
+                                Classes="split-part"
+                                Focusable="False"
+                                MinWidth="18"
+                                Height="30"
+                                Padding="3,0">
+                            <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                      Width="12"
+                                      Height="12"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="SplitButton.icon.quiet /template/ Button.split-part">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet /template/ Button.split-part /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:pointerover /template/ Border#PART_Border,
+                     SplitButton.icon.quiet:flyout-open /template/ Border#PART_Border">
+        <Setter Property="BorderBrush" Value="{StaticResource AppBorderSubtleBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:pointerover /template/ Border#PART_Separator,
+                     SplitButton.icon.quiet:flyout-open /template/ Border#PART_Separator">
+        <Setter Property="Background" Value="{StaticResource AppBorderSubtleBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet /template/ Button.split-part:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet /template/ Button.split-part:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppPressedBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:flyout-open /template/ Button#PART_SecondaryButton /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:disabled">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+        <Setter Property="Opacity" Value="0.8" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:disabled /template/ Border#PART_Border">
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:disabled /template/ Border#PART_Separator">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:disabled PathIcon">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+    <Style Selector="SplitButton.icon.quiet:disabled /template/ Button.split-part PathIcon">
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+</Styles>

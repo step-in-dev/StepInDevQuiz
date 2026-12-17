@@ -5,6 +5,9 @@
              xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorHeaderBar"
              x:DataType="vm:QuizEditorViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/QuizEditorHeaderStyles.axaml" />
+    </UserControl.Styles>
     <Border Background="{StaticResource AppCardBrush}"
             BorderBrush="{StaticResource AppBorderBrush}"
             BorderThickness="1"
@@ -62,29 +65,39 @@
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
                             VerticalAlignment="Center">
-                    <Button ToolTip.Tip="Добавить вопрос"
-                            Classes="icon quiet"
-                            Command="{Binding AddQuestionCommand}">
+                    <SplitButton x:Name="AddQuestionSplitButton"
+                                 ToolTip.Tip="{Binding AddQuestionTooltip}"
+                                 ToolTip.ShowOnDisabled="True"
+                                 Classes="icon quiet"
+                                 Command="{Binding AddQuestionCommand}">
                         <PathIcon Data="{StaticResource AddIcon}"
                                   Width="16"
                                   Height="16" />
-                    </Button>
-                    <Button ToolTip.Tip="{Binding GenerateQuestionsTooltip}"
-                            ToolTip.ShowOnDisabled="True"
-                            Classes="icon quiet"
-                            Command="{Binding GenerateQuestionsCommand}">
-                        <PathIcon Data="{StaticResource SparkleIcon}"
-                                  Width="16"
-                                  Height="16" />
-                    </Button>
-                    <Button ToolTip.Tip="{Binding PasteTooltip}"
-                            ToolTip.ShowOnDisabled="True"
-                            Classes="icon quiet"
-                            Command="{Binding PasteQuestionCommand}">
-                        <PathIcon Data="{StaticResource ClipboardPasteIcon}"
-                                  Width="16"
-                                  Height="16" />
-                    </Button>
+                        <SplitButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuItem x:Name="GenerateQuestionsMenuItem"
+                                          Header="Сгенерировать вопросы…"
+                                          Command="{Binding GenerateQuestionsCommand}">
+                                    <MenuItem.Icon>
+                                        <PathIcon Data="{StaticResource SparkleIcon}"
+                                                  Width="16"
+                                                  Height="16" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem x:Name="PasteQuestionMenuItem"
+                                          Header="Вставить вопрос"
+                                          ToolTip.Tip="{Binding PasteTooltip}"
+                                          ToolTip.ShowOnDisabled="True"
+                                          Command="{Binding PasteQuestionCommand}">
+                                    <MenuItem.Icon>
+                                        <PathIcon Data="{StaticResource ClipboardPasteIcon}"
+                                                  Width="16"
+                                                  Height="16" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </MenuFlyout>
+                        </SplitButton.Flyout>
+                    </SplitButton>
                     <Button ToolTip.Tip="Отменить"
                             ToolTip.ShowOnDisabled="True"
                             Classes="icon quiet"

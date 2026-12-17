@@ -18,10 +18,42 @@ public sealed class QuizEditorGenerateQuestionsTests
         Assert.That(
             host.Editor.GenerateQuestionsTooltip,
             Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
+        Assert.That(
+            host.Editor.AddQuestionTooltip,
+            Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
 
         using var ready = new EditorTestHost(QuizContentFixtures.SingleChoiceQuiz());
         Assert.That(ready.Editor.GenerateQuestionsCommand.CanExecute(null), Is.True);
         Assert.That(ready.Editor.GenerateQuestionsTooltip, Is.EqualTo("Сгенерировать вопросы…"));
+        Assert.That(ready.Editor.AddQuestionTooltip, Is.EqualTo("Добавить вопрос"));
+    }
+
+    [Test]
+    public void AddQuestionTooltip_RaisesPropertyChangedWhenReachingAndLeavingCapacity()
+    {
+        using var host = new EditorTestHost(
+            QuizContentFixtures.ManyQuestionsQuiz(QuizLimits.MaxQuestionsPerQuiz - 1));
+        Assert.That(host.Editor.AddQuestionTooltip, Is.EqualTo("Добавить вопрос"));
+
+        var changed = new HashSet<string>();
+        host.Editor.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not null)
+            {
+                changed.Add(args.PropertyName);
+            }
+        };
+
+        host.Editor.AddQuestionCommand.Execute(null);
+        Assert.That(
+            host.Editor.AddQuestionTooltip,
+            Is.EqualTo($"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})"));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.AddQuestionTooltip)));
+
+        changed.Clear();
+        host.Editor.RemoveQuestionCommand.Execute(host.Editor.Questions[^1]);
+        Assert.That(host.Editor.AddQuestionTooltip, Is.EqualTo("Добавить вопрос"));
+        Assert.That(changed, Does.Contain(nameof(QuizEditorViewModel.AddQuestionTooltip)));
     }
 
     [Test]

@@ -15,6 +15,11 @@ public partial class QuizEditorViewModel
             ? "Сгенерировать вопросы…"
             : $"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})";
 
+    public string AddQuestionTooltip =>
+        CanAddQuestion
+            ? "Добавить вопрос"
+            : $"Достигнут лимит вопросов ({QuizLimits.MaxQuestionsPerQuiz})";
+
     internal Func<QuizContent, int, Task<GeneratedQuestionsResult?>>? ShowGenerateQuestionsDialogAsync { get; set; }
 
     [RelayCommand(CanExecute = nameof(CanAddQuestion))]

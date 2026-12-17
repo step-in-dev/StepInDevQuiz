@@ -646,6 +646,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     private void NotifyQuestionAddabilityChanged()
     {
         OnPropertyChanged(nameof(CanAddQuestion));
+        OnPropertyChanged(nameof(AddQuestionTooltip));
         OnPropertyChanged(nameof(GenerateQuestionsTooltip));
         AddQuestionCommand.NotifyCanExecuteChanged();
         GenerateQuestionsCommand.NotifyCanExecuteChanged();
