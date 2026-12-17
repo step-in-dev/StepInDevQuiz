@@ -62,6 +62,7 @@ internal static class GeneratedQuizAuditor
         ArgumentNullException.ThrowIfNull(chatClient);
         ArgumentNullException.ThrowIfNull(settings);
 
+        var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
         try
         {
             var configured = settings.Normalized();
@@ -77,7 +78,6 @@ internal static class GeneratedQuizAuditor
             }
 
             options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
-            var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
             var content = await chatClient.CompleteJsonAsync(
                 BuildSystemPrompt(options?.TeacherInstructions, calibratePoints),
                 BuildUserPrompt(payload, calibratePoints, options?.Difficulty),
@@ -86,7 +86,7 @@ internal static class GeneratedQuizAuditor
                 cancellationToken);
 
             ApplyResults(output, slots, auditSlots, content, options, calibratePoints);
-            return output;
+            return FinishCalibration(output, options, calibratePoints);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -94,7 +94,7 @@ internal static class GeneratedQuizAuditor
         }
         catch (Exception)
         {
-            return output;
+            return FinishCalibration(output, options, calibratePoints);
         }
     }
 
@@ -105,7 +105,7 @@ internal static class GeneratedQuizAuditor
             ? "\n" + GeneratedQuestionPointsRubric.AuditorCalibrationChecklist
             : string.Empty;
         var okTrueReturn = calibratePoints
-            ? """{ "number": 1, "ok": true, "tier": "recall" }"""
+            ? """only { "number": 1, "ok": true, "tier": "recall" }"""
             : """only { "number": 1, "ok": true }""";
         var okFalseTier = calibratePoints
             ? " \"tier\" classifying the rewritten question,"
@@ -212,6 +212,36 @@ internal static class GeneratedQuizAuditor
         {
             ApplyResult(result, output, slots, auditable, options, calibratePoints);
         }
+    }
+
+    private static QuestionContent?[] FinishCalibration(
+        QuestionContent?[] output,
+        QuizAuditOptions? options,
+        bool calibratePoints)
+    {
+        if (!calibratePoints)
+        {
+            return output;
+        }
+
+        for (var index = 0; index < output.Length; index++)
+        {
+            if (output[index] is not { } question)
+            {
+                continue;
+            }
+
+            var points = GeneratedQuestionPointsRubric.ApplyGuardrails(
+                question.Points,
+                question,
+                options?.Difficulty);
+            if (points != question.Points)
+            {
+                output[index] = question with { Points = points };
+            }
+        }
+
+        return output;
     }
 
     private static void ApplyResult(

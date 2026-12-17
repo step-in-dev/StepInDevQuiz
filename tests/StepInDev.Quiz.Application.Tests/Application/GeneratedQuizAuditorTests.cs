@@ -154,7 +154,7 @@ public sealed class GeneratedQuizAuditorTests
             Is.EqualTo((string[])["`x = int(input())`", "`y = x * 2`", "`z = y + 3`", "`print(z)`"]));
         Assert.That(generated.Questions[1].Choices.Select(choice => choice.IsCorrect), Is.All.False);
         Assert.That(generated.Questions[1].AcceptedAnswer, Is.Empty);
-        Assert.That(generated.Questions[1].Points, Is.EqualTo(4));
+        Assert.That(generated.Questions[1].Points, Is.EqualTo(3));
         Assert.That(client.CallCount, Is.EqualTo(2));
     }
 

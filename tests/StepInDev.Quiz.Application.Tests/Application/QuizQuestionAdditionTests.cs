@@ -349,7 +349,7 @@ public sealed class QuizQuestionAdditionTests
     }
 
     [Test]
-    public async Task GenerateAdditionalQuestions_AssignPointsTrue_KeepsGeneratedPoints()
+    public async Task GenerateAdditionalQuestions_AssignPointsTrue_CapsDraftPointsWhenAuditorOmitsTier()
     {
         var client = new FakeLlmChatClient(QuestionsJson(points: 4), OkAuditJson(1));
         var service = new QuizGenerationService(client);
@@ -358,7 +358,7 @@ public sealed class QuizQuestionAdditionTests
             Addition(Quiz("Дроби", Single("Which equals one half?", "2/4"))),
             Settings);
 
-        Assert.That(generated.Questions[0].Points, Is.EqualTo(4));
+        Assert.That(generated.Questions[0].Points, Is.EqualTo(3));
     }
 
     private static QuizQuestionAdditionRequest Addition(

@@ -69,6 +69,9 @@ public sealed class QuizGenerationPointsCalibrationTests
         Assert.That(
             GeneratedQuestionPointsRubric.TryResolvePoints("recall", single, QuizGenerationDifficulty.OnLevel),
             Is.EqualTo(1));
+        Assert.That(
+            GeneratedQuestionPointsRubric.ApplyGuardrails(1, multi, QuizGenerationDifficulty.OnLevel),
+            Is.EqualTo(2));
     }
 
     [Test]
@@ -397,7 +400,7 @@ public sealed class QuizGenerationPointsCalibrationTests
         Assert.That(on.Length, Is.LessThan(7_000));
         Assert.That(onAgain, Is.EqualTo(on));
         Assert.That(on, Does.Contain("Points tier calibration"));
-        Assert.That(on, Does.Contain("\"tier\": \"recall\""));
+        Assert.That(on, Does.Contain("return only { \"number\": 1, \"ok\": true, \"tier\": \"recall\" }"));
         Assert.That(off, Does.Not.Contain("Points tier calibration"));
         Assert.That(off, Does.Not.Contain("\"tier\""));
     }

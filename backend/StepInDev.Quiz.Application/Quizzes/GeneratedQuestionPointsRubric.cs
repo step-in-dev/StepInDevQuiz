@@ -88,22 +88,24 @@ internal static class GeneratedQuestionPointsRubric
             return null;
         }
 
-        var points = MapTierToPoints(tier, difficulty);
-        points = ApplyQuestionTypeGuardrails(points, question);
-        return QuizLimits.NormalizeQuestionPoints(points);
+        return ApplyGuardrails((int)tier, question, difficulty);
     }
 
-    private static int MapTierToPoints(
-        GeneratedQuestionPointsTier tier,
+    public static int ApplyGuardrails(
+        int points,
+        QuestionContent question,
         QuizGenerationDifficulty? difficulty)
     {
+        ArgumentNullException.ThrowIfNull(question);
         var maxPoints = difficulty switch
         {
             QuizGenerationDifficulty.Easy => 2,
             QuizGenerationDifficulty.Challenge => 4,
             _ => 3
         };
-        return Math.Min((int)tier, maxPoints);
+        points = Math.Min(points, maxPoints);
+        points = ApplyQuestionTypeGuardrails(points, question);
+        return QuizLimits.NormalizeQuestionPoints(points);
     }
 
     private static int ApplyQuestionTypeGuardrails(int points, QuestionContent question)
