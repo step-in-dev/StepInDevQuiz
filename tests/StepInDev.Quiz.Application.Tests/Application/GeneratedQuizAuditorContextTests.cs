@@ -24,6 +24,9 @@ public sealed class GeneratedQuizAuditorContextTests
         await session.ExecuteAsync("read_file", """{"path":"missing.md"}""", CancellationToken.None);
         inner.NextResult = "# empty.md lines 1\n(empty range)";
         await session.ExecuteAsync("read_file", """{"path":"empty.md"}""", CancellationToken.None);
+
+        Assert.That(session.FormatCapturedExcerpts(), Is.Null);
+
         inner.NextResult = "# notes.md lines 1-2\nA line with (empty range) in the body\nMore";
         await session.ExecuteAsync("read_file", """{"path":"notes.md"}""", CancellationToken.None);
 
