@@ -231,7 +231,7 @@ public sealed class QuizDocxWriterTests
         Assert.That(xml, Does.Contain("Calibri"));
         Assert.That(xml, Does.Contain("Courier New"));
         Assert.That(xml, Does.Contain("w:fill=\"F4F5F7\""));
-        Assert.That(xml, Does.Contain("w:fill=\"F7F8FA\""));
+        Assert.That(xml, Does.Not.Contain("w:fill=\"F7F8FA\""));
         Assert.That(xml, Does.Contain("w:noProof"));
         Assert.That(xml, Does.Contain("w:val=\"ru-RU\""));
         Assert.That(xml, Does.Contain("print(x)"));
@@ -271,7 +271,7 @@ public sealed class QuizDocxWriterTests
         var code = paragraphs.First(paragraph =>
             paragraph.InnerText.Contains("min := 0;", StringComparison.Ordinal));
         Assert.That(code.ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("400"));
-        Assert.That(code.ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+        Assert.That(code.ParagraphProperties?.Shading, Is.Null);
     }
 
     [Test]
@@ -332,7 +332,7 @@ public sealed class QuizDocxWriterTests
         Assert.That(codeCellWidth?.Width?.Value, Is.EqualTo("5000"));
         Assert.That(
             rows.SelectMany(row => row.Elements<TableCell>()).All(cell =>
-                cell.TableCellProperties?.Shading?.Fill?.Value == "F7F8FA"),
+                cell.TableCellProperties?.Shading is null),
             Is.True);
     }
 

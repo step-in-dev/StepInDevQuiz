@@ -310,12 +310,6 @@ public static partial class QuizDocxWriter
             Color = CodeBlockBorderColor
         });
         properties.AppendChild(borders);
-        properties.AppendChild(new Shading
-        {
-            Val = ShadingPatternValues.Clear,
-            Fill = CodeBlockFill,
-            Color = "auto"
-        });
         return properties;
     }
 

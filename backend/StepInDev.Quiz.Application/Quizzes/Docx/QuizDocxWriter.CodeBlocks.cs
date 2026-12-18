@@ -31,12 +31,6 @@ public static partial class QuizDocxWriter
             Color = CodeBlockBorderColor
         });
         properties.AppendChild(borders);
-        properties.AppendChild(new Shading
-        {
-            Val = ShadingPatternValues.Clear,
-            Fill = CodeBlockFill,
-            Color = "auto"
-        });
         table.AppendChild(properties);
 
         var grid = new TableGrid();
@@ -99,12 +93,6 @@ public static partial class QuizDocxWriter
             properties.AppendChild(new NoWrap());
         }
 
-        properties.AppendChild(new Shading
-        {
-            Val = ShadingPatternValues.Clear,
-            Fill = CodeBlockFill,
-            Color = "auto"
-        });
         properties.AppendChild(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center });
         var margins = new TableCellMargin();
         margins.AppendChild(new LeftMargin

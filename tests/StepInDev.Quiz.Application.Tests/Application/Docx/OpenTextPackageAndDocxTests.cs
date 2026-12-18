@@ -135,7 +135,7 @@ public sealed class OpenTextPackageAndDocxTests
         Assert.That(answers.Select(paragraph => paragraph.InnerText), Is.EqualTo(TriangleAnswerTexts));
         foreach (var codeLine in answers.Skip(1))
         {
-            Assert.That(codeLine.ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+            Assert.That(codeLine.ParagraphProperties?.Shading, Is.Null);
             Assert.That(codeLine.Descendants<RunFonts>().Single().Ascii?.Value, Is.EqualTo("Courier New"));
         }
 
@@ -182,7 +182,7 @@ public sealed class OpenTextPackageAndDocxTests
         Assert.That(answers.Select(paragraph => paragraph.InnerText), Is.EqualTo(OutputWithExtraAnswerTexts));
         Assert.That(answers[3].ParagraphProperties?.Shading, Is.Null);
         Assert.That(answers[3].ParagraphProperties?.Indentation?.Left?.Value, Is.EqualTo("240"));
-        Assert.That(answers[5].ParagraphProperties?.Shading?.Fill?.Value, Is.EqualTo("F7F8FA"));
+        Assert.That(answers[5].ParagraphProperties?.Shading, Is.Null);
         Assert.That(AllTexts(answers), Has.None.Contains("\n"));
     }
 
