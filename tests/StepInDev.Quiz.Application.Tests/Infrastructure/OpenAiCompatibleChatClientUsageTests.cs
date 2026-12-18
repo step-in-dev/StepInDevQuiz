@@ -221,6 +221,105 @@ public sealed class OpenAiCompatibleChatClientUsageTests
         Assert.That(usage.FinishReason, Is.EqualTo("length"));
     }
 
+    [Test]
+    public void CompleteJsonAsync_EmptyContentWithReasoningContent_LogsReasoningAndThrowsEmptyResponse()
+    {
+        const string reasoning = "The JSON object should list each audited question.";
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("", "stop", usageJson: null, reasoningContent: reasoning));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(async () => await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings));
+
+        Assert.That(ex!.IsEmptyResponse, Is.True);
+        Assert.That(ex.Message, Is.EqualTo(QuizGenerationException.EmptyResponseMessage));
+        var response = SingleLoggedResponse(log);
+        Assert.That(response, Does.Contain("(empty content)"));
+        Assert.That(response, Does.Contain("--- reasoning_content ---"));
+        Assert.That(response, Does.Contain(reasoning));
+    }
+
+    [Test]
+    public void CompleteJsonAsync_WhitespaceContentWithReasoning_LogsWhitespaceLengthAndReasoning()
+    {
+        const string reasoning = "Thinking in the generic reasoning field.";
+        const string usageJson = """
+            {
+              "prompt_tokens": 10,
+              "completion_tokens": 20,
+              "total_tokens": 30
+            }
+            """;
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("    ", "stop", usageJson, reasoning: reasoning));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(async () => await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings));
+
+        Assert.That(ex!.IsEmptyResponse, Is.True);
+        var response = SingleLoggedResponse(log);
+        Assert.That(response, Does.Contain("(whitespace-only content: 4 chars)"));
+        Assert.That(response, Does.Contain("--- reasoning_content ---"));
+        Assert.That(response, Does.Contain(reasoning));
+        Assert.That(SingleLoggedUsage(log)!.ReasoningChars, Is.EqualTo(reasoning.Length));
+    }
+
+    [Test]
+    public void CompleteJsonAsync_EmptyContentWithoutReasoning_LogsEmptyMarkerOnly()
+    {
+        var handler = new QueueHttpHandler(ChatCompletionJson("", "stop", usageJson: null));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(async () => await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings));
+
+        Assert.That(ex!.IsEmptyResponse, Is.True);
+        var response = SingleLoggedResponse(log);
+        Assert.That(response, Is.EqualTo("(empty content)"));
+        Assert.That(response, Does.Not.Contain("--- reasoning_content ---"));
+    }
+
+    [Test]
+    public async Task CompleteJsonAsync_NonEmptyContentWithReasoningContent_DoesNotDumpReasoningInResponseBody()
+    {
+        const string reasoning = "This thinking must not appear in a normal turn.";
+        const string usageJson = """
+            {
+              "prompt_tokens": 10,
+              "completion_tokens": 20,
+              "total_tokens": 30
+            }
+            """;
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("""{"title":"T"}""", "stop", usageJson, reasoningContent: reasoning));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings);
+
+        Assert.That(content, Is.EqualTo("""{"title":"T"}"""));
+        var response = SingleLoggedResponse(log);
+        Assert.That(response, Is.EqualTo("""{"title":"T"}"""));
+        Assert.That(response, Does.Not.Contain("(empty content)"));
+        Assert.That(response, Does.Not.Contain("--- reasoning_content ---"));
+        Assert.That(response, Does.Not.Contain(reasoning));
+        Assert.That(SingleLoggedUsage(log)!.ReasoningChars, Is.EqualTo(reasoning.Length));
+    }
+
     private static OpenAiCompatibleChatClient CreateClient(HttpMessageHandler handler, RecordingRequestLog log)
     {
         var httpClient = new HttpClient(handler);
@@ -235,6 +334,14 @@ public sealed class OpenAiCompatibleChatClientUsageTests
         return entries[0].Usage;
     }
 
+    private static string SingleLoggedResponse(RecordingRequestLog log)
+    {
+        var entries = LoggedEntries(log);
+        Assert.That(entries, Has.Length.EqualTo(1));
+        Assert.That(entries[0].Response, Is.Not.Null);
+        return entries[0].Response!;
+    }
+
     private static RecordedTurn[] LoggedEntries(RecordingRequestLog log) =>
         log.Turns.Where(entry => entry.Response is not null).ToArray();
 
@@ -242,7 +349,8 @@ public sealed class OpenAiCompatibleChatClientUsageTests
         string content,
         string finishReason,
         string? usageJson,
-        string? reasoningContent = null)
+        string? reasoningContent = null,
+        string? reasoning = null)
     {
         var message = new JsonObject
         {
@@ -252,6 +360,11 @@ public sealed class OpenAiCompatibleChatClientUsageTests
         if (reasoningContent is not null)
         {
             message["reasoning_content"] = reasoningContent;
+        }
+
+        if (reasoning is not null)
+        {
+            message["reasoning"] = reasoning;
         }
 
         var choice = new JsonObject

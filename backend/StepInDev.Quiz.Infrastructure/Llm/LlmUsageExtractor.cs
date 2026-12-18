@@ -5,15 +5,39 @@ using StepInDev.Quiz.Application.Llm;
 
 namespace StepInDev.Quiz.Infrastructure.Llm;
 
+internal readonly record struct LlmResponseDiagnostics(LlmTurnUsage? Usage, string? ReasoningContent);
+
 internal static class LlmUsageExtractor
 {
-    public static LlmTurnUsage? Extract(ClientResult<ChatCompletion> result, TimeSpan duration)
+    public static LlmTurnUsage? Extract(ClientResult<ChatCompletion> result, TimeSpan duration) =>
+        ExtractDiagnostics(result, duration).Usage;
+
+    public static LlmResponseDiagnostics ExtractDiagnostics(ClientResult<ChatCompletion> result, TimeSpan duration)
     {
         ArgumentNullException.ThrowIfNull(result);
 
         var completion = result.Value;
         var sdkUsage = completion.Usage;
         var raw = TryReadRawMetrics(result.GetRawResponse()?.Content);
+        return new LlmResponseDiagnostics(BuildUsage(completion, sdkUsage, raw, duration), raw.ReasoningContent);
+    }
+
+    public static string FormatEmptyResponseBody(string rawBody, string? reasoningContent)
+    {
+        var marker = rawBody.Length == 0
+            ? "(empty content)"
+            : $"(whitespace-only content: {rawBody.Length} chars)";
+        return string.IsNullOrWhiteSpace(reasoningContent)
+            ? marker
+            : $"{marker}\n\n--- reasoning_content ---\n{reasoningContent}";
+    }
+
+    private static LlmTurnUsage? BuildUsage(
+        ChatCompletion completion,
+        ChatTokenUsage? sdkUsage,
+        RawMetrics raw,
+        TimeSpan duration)
+    {
         if (sdkUsage is null && !raw.HasUsage)
         {
             return null;
@@ -38,7 +62,7 @@ internal static class LlmUsageExtractor
             CachedInputTokens = cachedTokens,
             UncachedInputTokens = uncachedTokens,
             ReasoningTokens = reasoningTokens,
-            ReasoningChars = raw.ReasoningChars,
+            ReasoningChars = raw.ReasoningContent?.Length,
             FinishReason = FormatFinishReason(completion.FinishReason),
             DurationMs = Math.Max(0L, (long)Math.Round(duration.TotalMilliseconds))
         };
@@ -68,11 +92,11 @@ internal static class LlmUsageExtractor
 
     private static RawMetrics ReadRawMetrics(JsonElement root)
     {
-        var reasoningChars = TryGetReasoningChars(root);
+        var reasoningContent = TryGetReasoningContent(root);
         var usage = ReadUsageObject(root);
         if (usage is null)
         {
-            return new RawMetrics { ReasoningChars = reasoningChars };
+            return new RawMetrics { ReasoningContent = reasoningContent };
         }
 
         var usageElement = usage.Value;
@@ -86,7 +110,7 @@ internal static class LlmUsageExtractor
             CacheMissTokens = TryGetInt32(usageElement, "prompt_cache_miss_tokens"),
             CachedTokensDetail = TryGetNestedInt32(usageElement, "prompt_tokens_details", "cached_tokens"),
             ReasoningTokens = TryGetNestedInt32(usageElement, "completion_tokens_details", "reasoning_tokens"),
-            ReasoningChars = reasoningChars
+            ReasoningContent = reasoningContent
         };
     }
 
@@ -137,7 +161,7 @@ internal static class LlmUsageExtractor
         return TryGetInt32(nested, nestedName);
     }
 
-    private static int? TryGetReasoningChars(JsonElement root)
+    private static string? TryGetReasoningContent(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -149,10 +173,10 @@ internal static class LlmUsageExtractor
             return null;
         }
 
-        return ReadFirstChoiceReasoningChars(choices);
+        return ReadFirstChoiceReasoningContent(choices);
     }
 
-    private static int? ReadFirstChoiceReasoningChars(JsonElement choices)
+    private static string? ReadFirstChoiceReasoningContent(JsonElement choices)
     {
         if (choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0)
         {
@@ -170,17 +194,23 @@ internal static class LlmUsageExtractor
             return null;
         }
 
-        return ReadReasoningChars(message);
+        return ReadReasoningContent(message);
     }
 
-    private static int? ReadReasoningChars(JsonElement message)
+    private static string? ReadReasoningContent(JsonElement message)
     {
         if (message.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
-        if (!message.TryGetProperty("reasoning_content", out var reasoning))
+        return ReadReasoningField(message, "reasoning_content")
+            ?? ReadReasoningField(message, "reasoning");
+    }
+
+    private static string? ReadReasoningField(JsonElement message, string name)
+    {
+        if (!message.TryGetProperty(name, out var reasoning))
         {
             return null;
         }
@@ -191,7 +221,7 @@ internal static class LlmUsageExtractor
         }
 
         var text = reasoning.GetString();
-        return string.IsNullOrEmpty(text) ? null : text.Length;
+        return string.IsNullOrEmpty(text) ? null : text;
     }
 
     private static string? FormatFinishReason(ChatFinishReason finishReason) =>
@@ -223,6 +253,6 @@ internal static class LlmUsageExtractor
 
         public int? ReasoningTokens { get; init; }
 
-        public int? ReasoningChars { get; init; }
+        public string? ReasoningContent { get; init; }
     }
 }

@@ -328,17 +328,17 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var result = await client.CompleteChatAsync(messages, options, cancellationToken);
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
         var completion = result.Value;
-        var usage = _requestLog is NullLlmRequestLog
-            ? null
-            : LlmUsageExtractor.Extract(result, elapsed);
-
-        _requestLog.RecordTurn(
-            call.Turn,
-            jsonObject,
-            tools is not null,
-            logMessages,
-            ToResponseBody(completion),
-            usage);
+        if (_requestLog is not NullLlmRequestLog)
+        {
+            var diagnostics = LlmUsageExtractor.ExtractDiagnostics(result, elapsed);
+            _requestLog.RecordTurn(
+                call.Turn,
+                jsonObject,
+                tools is not null,
+                logMessages,
+                ToResponseBody(completion, diagnostics.ReasoningContent),
+                diagnostics.Usage);
+        }
 
         if (completion.FinishReason == ChatFinishReason.Length)
         {
@@ -353,7 +353,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var text = ExtractText(completion);
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw new QuizGenerationException("Модель вернула пустой ответ.");
+            throw QuizGenerationException.EmptyResponse();
         }
 
         return text;
@@ -400,21 +400,23 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         return new LlmRequestLogMessage(role, body);
     }
 
-    private static string ToResponseBody(ChatCompletion completion)
+    private static string ToResponseBody(ChatCompletion completion, string? reasoningContent)
     {
         var body = ExtractText(completion);
-        if (completion.ToolCalls is not { Count: > 0 })
+        if (completion.ToolCalls is { Count: > 0 })
         {
-            return body;
+            var calls = string.Join(
+                Environment.NewLine,
+                completion.ToolCalls.Select(call =>
+                    $"tool_call {call.FunctionName} {call.FunctionArguments}"));
+            return string.IsNullOrWhiteSpace(body)
+                ? calls
+                : body + Environment.NewLine + calls;
         }
 
-        var calls = string.Join(
-            Environment.NewLine,
-            completion.ToolCalls.Select(call =>
-                $"tool_call {call.FunctionName} {call.FunctionArguments}"));
         return string.IsNullOrWhiteSpace(body)
-            ? calls
-            : body + Environment.NewLine + calls;
+            ? LlmUsageExtractor.FormatEmptyResponseBody(body, reasoningContent)
+            : body;
     }
 
     private static bool HasToolCalls(ChatCompletion completion)
