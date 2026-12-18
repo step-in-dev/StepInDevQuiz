@@ -229,4 +229,54 @@ public sealed class GeneratedQuizAuditorPromptTests
             Assert.That(example[matchingStart..], Does.Not.Contain("\"work\":"));
         }
     }
+
+    [Test]
+    public void OrderStyle_ForbidsSwappableImportOrTopLevelCommandAlongsideDef()
+    {
+        var orderStyle = GeneratedQuizWritingRules.OrderStyle;
+        var generatorPrompt = QuizGenerationService.BuildSystemPrompt();
+        var variantPrompt = QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null);
+
+        foreach (var prompt in new[] { orderStyle, generatorPrompt, variantPrompt })
+        {
+            Assert.That(
+                prompt,
+                Does.Contain(
+                    "no `import` (`from robot import *`) or independent top-level command alongside `def`"));
+            Assert.That(prompt, Does.Contain("a `def` body runs only when called"));
+            Assert.That(prompt, Does.Contain("state imports/setup as given in the prompt instead"));
+        }
+    }
+
+    [Test]
+    public void BuildSystemPrompt_ForbidsSwappableImportOrTopLevelCommandWithDefInOrder()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(
+            prompt,
+            Does.Contain("no `import` or top-level command swappable with a `def`"));
+        Assert.That(prompt, Does.Contain("its body runs only when called"));
+        Assert.That(prompt, Does.Contain("Order rewrites may move an input/import into the prompt"));
+    }
+
+    [Test]
+    public void GeneratorAndVariantSystemPrompts_PreferTwoOrMoreCorrectOnMultipleChoice()
+    {
+        var generatorPrompt = QuizGenerationService.BuildSystemPrompt();
+        var variantPrompt = QuizVariantService.BuildSystemPrompt(hasMaterials: false, teacherInstructions: null);
+        var auditorPrompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        foreach (var prompt in new[] { generatorPrompt, variantPrompt })
+        {
+            Assert.That(
+                prompt,
+                Does.Contain("at least one with isCorrect true (prefer two or more when the topic allows)"));
+        }
+
+        Assert.That(
+            generatorPrompt,
+            Does.Contain("for multiple-choice, include two or more working options when the topic allows"));
+        Assert.That(auditorPrompt, Does.Contain("`multiple-choice` at least one true"));
+    }
 }
