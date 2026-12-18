@@ -37,7 +37,7 @@ public sealed class GeneratedQuizAuditRepairTests
             toolProgress: new CollectingProgress(reported));
 
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(
             reported.Select(activity => activity.DisplayText),

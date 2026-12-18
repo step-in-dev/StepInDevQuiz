@@ -52,7 +52,7 @@ public sealed class GeneratedQuizAuditorTests
             generated.Questions[0].Choices.Select(choice => choice.Text),
             Is.EqualTo((string[])["Select the sky", "Choose the sky layer", "Choose Invert"]));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
@@ -334,8 +334,8 @@ public sealed class GeneratedQuizAuditorTests
 
         Assert.That(generated.Questions[0].Type, Is.EqualTo(QuestionType.Order));
         Assert.That(client.CallCount, Is.EqualTo(3));
-        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);

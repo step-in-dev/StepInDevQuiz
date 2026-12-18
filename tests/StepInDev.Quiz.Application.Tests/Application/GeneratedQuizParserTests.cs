@@ -337,7 +337,7 @@ public sealed class GeneratedQuizParserTests
         Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
         Assert.That(client.UserPrompts[1], Does.Contain("неподдерживаемый тип"));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
