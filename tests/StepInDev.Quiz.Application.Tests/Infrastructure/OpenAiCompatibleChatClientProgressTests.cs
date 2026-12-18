@@ -1,6 +1,4 @@
 using System.ClientModel.Primitives;
-using System.Net;
-using System.Text;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Infrastructure.Llm;
@@ -196,30 +194,6 @@ public sealed class OpenAiCompatibleChatClientProgressTests
           ]
         }
         """;
-
-    private sealed class QueueHttpHandler(params string[] bodies) : HttpMessageHandler
-    {
-        private readonly Queue<string> _bodies = new(bodies);
-
-        public int RequestCount { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            if (_bodies.Count == 0)
-            {
-                Assert.Fail("Unexpected extra HTTP request.");
-            }
-
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(_bodies.Dequeue(), Encoding.UTF8, "application/json")
-            };
-            return Task.FromResult(response);
-        }
-    }
 
     private sealed class FakeToolSession : ILlmToolSession
     {

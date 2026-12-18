@@ -258,7 +258,7 @@ public sealed class QuizGenerationPointsCalibrationTests
         var client = new FakeLlmChatClient(MixedTypesJson())
         {
             ExceptionOnCall = new InvalidOperationException("audit failed"),
-            ExceptionAtCallNumber = 2
+            ExceptionAtCallNumbers = [2]
         };
 
         var generated = await new QuizGenerationService(client).Generate(Request("Year 7 fractions", 3), Settings);

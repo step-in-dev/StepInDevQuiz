@@ -44,7 +44,7 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
 
     public Exception? ExceptionOnCall { get; init; }
 
-    public int ExceptionAtCallNumber { get; init; } = -1;
+    public int[] ExceptionAtCallNumbers { get; init; } = [];
 
     public async Task<string> CompleteJsonAsync(
         string systemPrompt,
@@ -70,7 +70,7 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
         ReasoningEffortsPerCall.Add(reasoningEffort);
         Assert.That(systemPrompt, Does.Contain("json"));
         BeforeCall?.Invoke(CallCount);
-        if (ExceptionOnCall is not null && CallCount == ExceptionAtCallNumber)
+        if (ExceptionOnCall is not null && ExceptionAtCallNumbers.Contains(CallCount))
         {
             throw ExceptionOnCall;
         }

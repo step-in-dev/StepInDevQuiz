@@ -1,9 +1,9 @@
 using System.ClientModel.Primitives;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using StepInDev.Quiz.Application.Llm;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Infrastructure.Llm;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -237,32 +237,6 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             ["model"] = "test-model",
             ["choices"] = choices
         };
-
-    private sealed class QueueHttpHandler(params (HttpStatusCode Status, string Body)[] responses) : HttpMessageHandler
-    {
-        private readonly Queue<(HttpStatusCode Status, string Body)> _responses = new(responses);
-
-        public List<string> Bodies { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Bodies.Add(request.Content is null
-                ? string.Empty
-                : await request.Content.ReadAsStringAsync(cancellationToken));
-            if (_responses.Count == 0)
-            {
-                Assert.Fail("Unexpected extra HTTP request.");
-            }
-
-            var (status, body) = _responses.Dequeue();
-            return new HttpResponseMessage(status)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
-        }
-    }
 
     private sealed class FakeToolSession : ILlmToolSession
     {

@@ -9,9 +9,6 @@ internal readonly record struct LlmResponseDiagnostics(LlmTurnUsage? Usage, stri
 
 internal static class LlmUsageExtractor
 {
-    public static LlmTurnUsage? Extract(ClientResult<ChatCompletion> result, TimeSpan duration) =>
-        ExtractDiagnostics(result, duration).Usage;
-
     public static LlmResponseDiagnostics ExtractDiagnostics(ClientResult<ChatCompletion> result, TimeSpan duration)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -221,7 +218,7 @@ internal static class LlmUsageExtractor
         }
 
         var text = reasoning.GetString();
-        return string.IsNullOrEmpty(text) ? null : text;
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     private static string? FormatFinishReason(ChatFinishReason finishReason) =>

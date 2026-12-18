@@ -119,7 +119,7 @@ public sealed class GeneratedQuizAuditRepairTests
         var client = new FakeLlmChatClient(ValidPlusDuplicateQuizJson())
         {
             ExceptionOnCall = new InvalidOperationException("provider down"),
-            ExceptionAtCallNumber = 2
+            ExceptionAtCallNumbers = [2]
         };
 
         var generated = await new QuizGenerationService(client).Generate(Request("Capitals", 2), Settings);

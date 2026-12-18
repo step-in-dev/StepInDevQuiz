@@ -88,7 +88,7 @@ internal static class GeneratedQuizAuditor
             options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
             var systemPrompt = BuildSystemPrompt(options?.TeacherInstructions, calibratePoints);
             var userPrompt = BuildUserPrompt(payload, calibratePoints, options?.Difficulty, options?.Context);
-            var content = await CompleteAuditWithRetryAsync(
+            var content = await GeneratedQuizAuditCompletion.CompleteWithRetryAsync(
                 chatClient,
                 systemPrompt,
                 userPrompt,
@@ -106,32 +106,6 @@ internal static class GeneratedQuizAuditor
         {
             return FinishCalibration(output, options, calibratePoints);
         }
-    }
-
-    private static async Task<string?> CompleteAuditWithRetryAsync(
-        ILlmChatClient chatClient,
-        string systemPrompt,
-        string userPrompt,
-        LlmSettings configured,
-        CancellationToken cancellationToken)
-    {
-        var callOptions = new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low);
-        try
-        {
-            var first = await chatClient.CompleteJsonAsync(
-                systemPrompt, userPrompt, configured, callOptions, cancellationToken);
-            if (!string.IsNullOrWhiteSpace(first))
-            {
-                return first;
-            }
-        }
-        catch (QuizGenerationException ex) when (ex.IsEmptyResponse)
-        {
-            // Retry once with the same parameters when the model returns empty content.
-        }
-
-        return await chatClient.CompleteJsonAsync(
-            systemPrompt, userPrompt, configured, callOptions, cancellationToken);
     }
 
     internal static string BuildSystemPrompt(string? teacherInstructions, bool calibratePoints = false)

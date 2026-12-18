@@ -1,9 +1,8 @@
 using System.ClientModel.Primitives;
-using System.Net;
-using System.Text;
 using System.Text.Json.Nodes;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Infrastructure.Llm;
 
 namespace StepInDev.Quiz.Application.Tests.Infrastructure;
@@ -291,6 +290,35 @@ public sealed class OpenAiCompatibleChatClientUsageTests
     }
 
     [Test]
+    public void CompleteJsonAsync_WhitespaceReasoningContent_FallsBackToReasoningField()
+    {
+        const string reasoning = "Fallback reasoning channel text.";
+        const string usageJson = """
+            {
+              "prompt_tokens": 10,
+              "completion_tokens": 20,
+              "total_tokens": 30
+            }
+            """;
+        var handler = new QueueHttpHandler(
+            ChatCompletionJson("", "stop", usageJson, reasoningContent: "  ", reasoning: reasoning));
+        var log = new RecordingRequestLog();
+        var client = CreateClient(handler, log);
+
+        var ex = Assert.ThrowsAsync<QuizGenerationException>(async () => await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings));
+
+        Assert.That(ex!.IsEmptyResponse, Is.True);
+        var response = SingleLoggedResponse(log);
+        Assert.That(response, Does.Contain("(empty content)"));
+        Assert.That(response, Does.Contain("--- reasoning_content ---"));
+        Assert.That(response, Does.Contain(reasoning));
+        Assert.That(SingleLoggedUsage(log)!.ReasoningChars, Is.EqualTo(reasoning.Length));
+    }
+
+    [Test]
     public async Task CompleteJsonAsync_NonEmptyContentWithReasoningContent_DoesNotDumpReasoningInResponseBody()
     {
         const string reasoning = "This thinking must not appear in a normal turn.";
@@ -446,30 +474,6 @@ public sealed class OpenAiCompatibleChatClientUsageTests
             LlmTurnUsage? usage = null)
         {
             Turns.Add(new RecordedTurn(turn, response, usage));
-        }
-    }
-
-    private sealed class QueueHttpHandler(params string[] bodies) : HttpMessageHandler
-    {
-        private readonly Queue<string> _bodies = new(bodies);
-
-        public int RequestCount { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            if (_bodies.Count == 0)
-            {
-                Assert.Fail("Unexpected extra HTTP request.");
-            }
-
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(_bodies.Dequeue(), Encoding.UTF8, "application/json")
-            };
-            return Task.FromResult(response);
         }
     }
 

@@ -1,6 +1,4 @@
 using System.ClientModel.Primitives;
-using System.Net;
-using System.Text;
 using System.Text.Json.Nodes;
 using StepInDev.Quiz.Application.Llm;
 using StepInDev.Quiz.Application.Quizzes;
@@ -42,7 +40,7 @@ public sealed class GeneratedQuizAuditorRetryTests
         var client = new FakeLlmChatClient(QuizJson, AuditRewriteJson)
         {
             ExceptionOnCall = QuizGenerationException.EmptyResponse(),
-            ExceptionAtCallNumber = 2
+            ExceptionAtCallNumbers = [2]
         };
         var reported = new List<LlmToolActivity>();
 
@@ -87,11 +85,23 @@ public sealed class GeneratedQuizAuditorRetryTests
             Request("Year 7 fractions", 3),
             Settings);
 
-        Assert.That(client.CallCount, Is.EqualTo(3));
-        Assert.That(
-            generated.Questions.Select(question => question.Points).ToList(),
-            Is.EqualTo(DraftAscendingPoints));
-        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Write one half as a decimal."));
+        AssertFallbackDraft(generated, client);
+    }
+
+    [Test]
+    public async Task Generate_AuditThrowsEmptyResponseTwice_FallsBackToDraftWithoutThirdAttempt()
+    {
+        var client = new FakeLlmChatClient(MixedTypesJson())
+        {
+            ExceptionOnCall = QuizGenerationException.EmptyResponse(),
+            ExceptionAtCallNumbers = [2, 3]
+        };
+
+        var generated = await new QuizGenerationService(client).Generate(
+            Request("Year 7 fractions", 3),
+            Settings);
+
+        AssertFallbackDraft(generated, client);
     }
 
     [Test]
@@ -100,7 +110,7 @@ public sealed class GeneratedQuizAuditorRetryTests
         var client = new FakeLlmChatClient(SingleChoiceJson())
         {
             ExceptionOnCall = new QuizGenerationException("Ответ модели оборвался до полного JSON."),
-            ExceptionAtCallNumber = 2
+            ExceptionAtCallNumbers = [2]
         };
 
         var generated = await new QuizGenerationService(client).Generate(
@@ -123,9 +133,16 @@ public sealed class GeneratedQuizAuditorRetryTests
             "stepindev-quiz-tests",
             Guid.NewGuid().ToString("N"),
             "llm-requests.log");
+        const string emptyAttemptUsage = """
+            {
+              "prompt_tokens": 777,
+              "completion_tokens": 888,
+              "total_tokens": 1665
+            }
+            """;
         var handler = new QueueHttpHandler(
             ChatCompletionJson(QuizJson),
-            ChatCompletionJson("", reasoningContent: reasoning),
+            ChatCompletionJson("", reasoningContent: reasoning, usageJson: emptyAttemptUsage),
             ChatCompletionJson(AuditRewriteJson));
         var log = new FileLlmRequestLog(path);
         var client = new OpenAiCompatibleChatClient(log, new HttpClientPipelineTransport(new HttpClient(handler)));
@@ -146,8 +163,12 @@ public sealed class GeneratedQuizAuditorRetryTests
             Assert.That(beforeRetry, Does.Contain("(empty content)"));
             Assert.That(beforeRetry, Does.Contain("--- reasoning_content ---"));
             Assert.That(beforeRetry, Does.Contain(reasoning));
+            Assert.That(beforeRetry, Does.Contain("Usage:"));
+            Assert.That(beforeRetry, Does.Contain("in=777"));
+            Assert.That(beforeRetry, Does.Contain("out=888"));
             Assert.That(afterRetry, Does.Contain(AuditRewriteJson));
             Assert.That(afterRetry, Does.Not.Contain("(empty content)"));
+            Assert.That(afterRetry, Does.Not.Contain("in=777"));
         }
         finally
         {
@@ -157,6 +178,15 @@ public sealed class GeneratedQuizAuditorRetryTests
                 Directory.Delete(directory, recursive: true);
             }
         }
+    }
+
+    private static void AssertFallbackDraft(GeneratedQuiz generated, FakeLlmChatClient client)
+    {
+        Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(
+            generated.Questions.Select(question => question.Points).ToList(),
+            Is.EqualTo(DraftAscendingPoints));
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Write one half as a decimal."));
     }
 
     private static void AssertRewriteApplied(GeneratedQuiz generated)
@@ -175,7 +205,10 @@ public sealed class GeneratedQuizAuditorRetryTests
         Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
     }
 
-    private static string ChatCompletionJson(string content, string? reasoningContent = null)
+    private static string ChatCompletionJson(
+        string content,
+        string? reasoningContent = null,
+        string? usageJson = null)
     {
         var message = new JsonObject
         {
@@ -200,27 +233,11 @@ public sealed class GeneratedQuizAuditorRetryTests
                 ["finish_reason"] = "stop"
             })
         };
-        return root.ToJsonString();
-    }
-
-    private sealed class QueueHttpHandler(params string[] bodies) : HttpMessageHandler
-    {
-        private readonly Queue<string> _bodies = new(bodies);
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
+        if (usageJson is not null)
         {
-            if (_bodies.Count == 0)
-            {
-                Assert.Fail("Unexpected extra HTTP request.");
-            }
-
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(_bodies.Dequeue(), Encoding.UTF8, "application/json")
-            };
-            return Task.FromResult(response);
+            root["usage"] = JsonNode.Parse(usageJson);
         }
+
+        return root.ToJsonString();
     }
 }

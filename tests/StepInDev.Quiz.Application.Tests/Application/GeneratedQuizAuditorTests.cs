@@ -283,7 +283,7 @@ public sealed class GeneratedQuizAuditorTests
         var client = new FakeLlmChatClient(OrderQuestionJson())
         {
             ExceptionOnCall = new InvalidOperationException("provider down"),
-            ExceptionAtCallNumber = 2
+            ExceptionAtCallNumbers = [2]
         };
         var service = new QuizGenerationService(client);
 
