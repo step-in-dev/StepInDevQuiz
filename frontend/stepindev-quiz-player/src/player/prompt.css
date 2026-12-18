@@ -188,7 +188,8 @@
   font-weight: inherit;
 }
 
-/* Code-only Order questions read as stacked Parsons code lines. */
+/* Code-only Order questions read as stacked Parsons code lines.
+   :where keeps this at (0,2,0) so later .step:hover / .is-dragging / .is-review-* still win. */
 .steps.is-code-steps {
   gap: 0.35rem;
 }

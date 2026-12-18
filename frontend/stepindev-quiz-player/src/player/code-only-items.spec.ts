@@ -117,6 +117,31 @@ describe('code-only choice items', () => {
       [...(multi?.querySelectorAll('code.inline') ?? [])].map((node) => node.textContent),
     ).toEqual(['a', 'b']);
   });
+
+  it('marks a standalone code option in the review overlay', () => {
+    const question: Question = {
+      id: 'q-choice',
+      prompt: 'What is the name?',
+      type: 'single-choice',
+      choices: [
+        { id: 'a', text: '`def move_up2_right():`' },
+        { id: 'b', text: 'plain option' },
+      ],
+      terms: [],
+    };
+
+    const fieldset = document.createElement('fieldset');
+    paintReviewOverlay(document, fieldset, question, {
+      kind: 'correct',
+      variant: 'choice',
+      choiceIds: ['a'],
+    });
+
+    const codeOnly = choiceText(fieldset, 'a');
+    expect(codeOnly?.classList.contains('is-code-only')).toBe(true);
+    expect(codeOnly?.textContent).toBe('def move_up2_right():');
+    expect(fieldset.textContent).not.toContain('`def move_up2_right():`');
+  });
 });
 
 describe('code-only order steps', () => {
@@ -188,6 +213,38 @@ describe('code-only order steps', () => {
       );
       expect(list?.classList.contains('is-code-steps')).toBe(true);
     }
+  });
+
+  it('keeps mixed Order review overlays on uniform cards', () => {
+    const mixed = [
+      { id: 'a', text: 'Select the sky' },
+      { id: 'b', text: '`print(i)`' },
+      { id: 'c', text: 'Choose Invert' },
+    ];
+    const question: Question = {
+      id: 'q-order',
+      prompt: 'Put the steps in order.',
+      type: 'order',
+      choices: mixed,
+      terms: [],
+    };
+
+    const fieldset = document.createElement('fieldset');
+    paintReviewOverlay(document, fieldset, question, {
+      kind: 'correct',
+      variant: 'order',
+      sequence: mixed.map((choice) => choice.text),
+    });
+
+    const list = fieldset.querySelector('.steps');
+    const steps = [...(list?.querySelectorAll('.step') ?? [])];
+    expect(steps.map((step) => step.querySelector('.choice-text.is-code-only') !== null)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(list?.classList.contains('is-code-steps')).toBe(false);
+    expect(fieldset.textContent).not.toContain('`print(i)`');
   });
 });
 
@@ -268,7 +325,24 @@ describe('code-only matching terms and meanings', () => {
       expect(terms[0]?.textContent).not.toContain('`');
       expect(terms[1]?.textContent).toBe('отступ');
       expect(terms[2]?.querySelector('code.inline')?.textContent).toBe('mod');
+
+      const meanings = [...fieldset.querySelectorAll('.match-meaning .choice-text')];
+      expect(meanings[0]?.classList.contains('is-code-only')).toBe(true);
+      expect(meanings[0]?.textContent).toBe('step2()');
+      if (overlay.kind === 'correct') {
+        expect(meanings).toHaveLength(3);
+        expect(meanings[1]?.classList.contains('is-code-only')).toBe(false);
+        expect(meanings[1]?.textContent).toBe('пробел слева');
+        expect(meanings[2]?.classList.contains('is-code-only')).toBe(false);
+        expect(meanings[2]?.querySelector('code.inline')?.textContent).toBe('step2()');
+      } else {
+        expect(meanings).toHaveLength(2);
+        expect(meanings[1]?.classList.contains('is-code-only')).toBe(false);
+        expect(meanings[1]?.querySelector('code.inline')?.textContent).toBe('step2()');
+      }
+
       expect(fieldset.textContent).not.toContain('`def`');
+      expect(fieldset.textContent).not.toContain('`step2()`');
     }
   });
 });
@@ -292,6 +366,10 @@ describe('code-only stylesheet contract', () => {
     );
     expect(styles).toContain('.steps.is-code-steps');
     expect(styles).toContain('.steps.is-code-steps > :where(.step)');
+    expect(styles).not.toMatch(/\.steps\.is-code-steps\s*>\s*\.step\s*\{/);
+    const parsons = styles.indexOf('.steps.is-code-steps > :where(.step)');
+    expect(styles.indexOf('.step:hover', parsons)).toBeGreaterThan(parsons);
+    expect(styles.indexOf('.step.is-review-wrong', parsons)).toBeGreaterThan(parsons);
   });
 });
 

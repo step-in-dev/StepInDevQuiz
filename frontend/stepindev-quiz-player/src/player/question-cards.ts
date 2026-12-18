@@ -31,7 +31,7 @@ export function createStepCard(
 }
 
 export function createMatchTerm(ownerDocument: globalThis.Document, text: string): HTMLSpanElement {
-  return createFormattedSpan(ownerDocument, 'match-term', text);
+  return createFormattedSpan(ownerDocument, 'match-term', text, true);
 }
 
 export function markCodeStepList(list: HTMLElement): void {

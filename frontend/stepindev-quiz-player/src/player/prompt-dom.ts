@@ -59,7 +59,7 @@ export function appendChoiceText(
   parent: HTMLElement,
   text: string,
 ): HTMLSpanElement {
-  const wrapper = createFormattedSpan(ownerDocument, 'choice-text', text);
+  const wrapper = createFormattedSpan(ownerDocument, 'choice-text', text, true);
   parent.append(wrapper);
   return wrapper;
 }
@@ -68,13 +68,14 @@ export function createFormattedSpan(
   ownerDocument: globalThis.Document,
   className: string,
   text: string,
+  stripStandalonePill = false,
 ): HTMLSpanElement {
   const span = ownerDocument.createElement('span');
   if (className.length > 0) {
     span.className = className;
   }
 
-  populateFormattedSpan(ownerDocument, span, text);
+  populateFormattedSpan(ownerDocument, span, text, stripStandalonePill);
   return span;
 }
 
@@ -82,11 +83,12 @@ function populateFormattedSpan(
   ownerDocument: globalThis.Document,
   target: HTMLSpanElement,
   text: string,
+  stripStandalonePill: boolean,
 ): void {
   const segments = splitCodeFences(text);
   const standalone = singleInlineCode(segments);
   if (standalone !== null) {
-    if (target.className.length > 0) {
+    if (stripStandalonePill) {
       target.classList.add('is-code-only');
     }
 
