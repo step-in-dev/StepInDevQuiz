@@ -180,7 +180,10 @@ internal static class GeneratedQuizAuditor
         }
 
         AppendContextSection(builder, "Topic and focus:", context?.Topic);
-        AppendContextSection(builder, "Question plan (keep each slot's form and type):", context?.QuestionPlan);
+        AppendContextSection(
+            builder,
+            "Question plan (intended form and focus; keep each item's current type from Questions to audit):",
+            context?.QuestionPlan);
         AppendContextSection(
             builder,
             "Materials excerpts read from teacher folder (verify terminology, notation, and facts against these):",

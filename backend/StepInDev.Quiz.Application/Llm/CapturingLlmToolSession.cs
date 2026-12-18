@@ -104,7 +104,7 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         }
 
         var headerEnd = result.IndexOf('\n');
-        return headerEnd >= 0 && result[(headerEnd + 1)..] != "(empty range)";
+        return headerEnd >= 0 && !result.AsSpan(headerEnd + 1).SequenceEqual("(empty range)");
     }
 
     private static int[] ComputeFairAllocations(List<string> excerpts, int contentBudget)

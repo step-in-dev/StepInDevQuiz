@@ -90,16 +90,35 @@ public sealed partial class QuizGenerationService
                     QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
                         questionCount,
                         questionTypes,
-                        alreadyPresentOnceTypes,
-                        request.Difficulty),
+                        alreadyPresentOnceTypes),
                     MaterialExcerpts: materialSession.CapturedMaterialExcerpts,
-                    ExistingQuestions: string.IsNullOrWhiteSpace(existingContext) ? null : existingContext)),
+                    ExistingQuestions: AuditorExistingQuestions(
+                        request.ExistingQuiz,
+                        usableExisting,
+                        existingContext,
+                        request.AssignPoints))),
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,
             draft.Slots,
             GeneratedQuizDraftParser.EmptyAdditionalQuestionsMessage);
         return new GeneratedQuestionsResult(questions, questionCount);
+    }
+
+    private static string? AuditorExistingQuestions(
+        QuizContent existingQuiz,
+        IReadOnlyList<QuestionContent> usableExisting,
+        string existingContext,
+        bool assignPoints)
+    {
+        if (string.IsNullOrWhiteSpace(existingContext))
+        {
+            return null;
+        }
+
+        return assignPoints
+            ? QuizQuestionAdditionPrompt.FormatExistingQuizContext(existingQuiz, usableExisting)
+            : existingContext;
     }
 
     public static int ClampAdditionalQuestionCount(int questionCount, int maxAllowed)

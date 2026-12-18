@@ -32,7 +32,7 @@ public sealed class GeneratedQuizAuditorContextTests
 
         Assert.That(session.FormatCapturedExcerpts(), Does.Contain("(empty range) in the body"));
 
-        // 7 distinct reads: oldest exploratory read should be evicted by MaxRecentReads = 6.
+        // 8 distinct reads: notes.md then oldest.md are evicted by MaxRecentReads = 6.
         inner.NextResult = "# oldest.md lines 1-1\nold exploratory text";
         await session.ExecuteAsync("read_file", """{"path":"oldest.md"}""", CancellationToken.None);
         // Duplicate of oldest must not consume an extra slot.
@@ -58,6 +58,7 @@ public sealed class GeneratedQuizAuditorContextTests
         var formatted = session.FormatCapturedExcerpts();
         Assert.That(formatted, Is.Not.Null);
         Assert.That(formatted!.Length, Is.LessThanOrEqualTo(CapturingLlmToolSession.MaxCapturedChars));
+        Assert.That(formatted, Does.Not.Contain("notes.md"));
         Assert.That(formatted, Does.Not.Contain("oldest.md"));
         Assert.That(formatted, Does.Contain(shortExcerpt));
         Assert.That(formatted, Does.Contain("# mid1.md lines 1-1\nMid excerpt 1"));
@@ -117,7 +118,9 @@ public sealed class GeneratedQuizAuditorContextTests
             Assert.That(client.UserPrompts, Has.Count.EqualTo(2));
             var auditPrompt = client.UserPrompts[1];
             Assert.That(auditPrompt, Does.Contain("Topic and focus:\nЦикл for в Python"));
-            Assert.That(auditPrompt, Does.Contain("Question plan (keep each slot's form and type):"));
+            Assert.That(
+                auditPrompt,
+                Does.Contain("Question plan (intended form and focus; keep each item's current type from Questions to audit):"));
             Assert.That(auditPrompt, Does.Contain("1. "));
             Assert.That(auditPrompt, Does.Not.Contain("target:"));
             Assert.That(auditPrompt, Does.Contain("Materials excerpts read from teacher folder"));
@@ -161,11 +164,15 @@ public sealed class GeneratedQuizAuditorContextTests
 
         var auditPrompt = client.UserPrompts[1];
         Assert.That(auditPrompt, Does.Contain("Topic and focus:\nМногоугольники"));
-        Assert.That(auditPrompt, Does.Contain("Question plan (keep each slot's form and type):"));
+        Assert.That(
+            auditPrompt,
+            Does.Contain("Question plan (intended form and focus; keep each item's current type from Questions to audit):"));
         Assert.That(auditPrompt, Does.Not.Contain("target:"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz context"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz title: Геометрия"));
         Assert.That(auditPrompt, Does.Contain(existingPrompt));
+        Assert.That(auditPrompt, Does.Not.Contain("[2 pts]"));
+        Assert.That(auditPrompt, Does.Not.Contain("[2 pt]"));
 
         const string marker = "Questions to audit:\n";
         var auditedJson = auditPrompt[(auditPrompt.LastIndexOf(marker, StringComparison.Ordinal) + marker.Length)..];

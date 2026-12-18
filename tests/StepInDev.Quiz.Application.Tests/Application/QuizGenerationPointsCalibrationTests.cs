@@ -326,6 +326,9 @@ public sealed class QuizGenerationPointsCalibrationTests
         Assert.That(client.UserPrompts[0], Does.Contain("[3 pts] single-choice: Which equals one half?"));
         Assert.That(client.UserPrompts[0], Does.Contain("target:"));
         Assert.That(client.UserPrompts[1], Does.Not.Contain("target:"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("[1 pt]"));
+        Assert.That(client.UserPrompts[1], Does.Not.Contain("[3 pts]"));
+        Assert.That(client.UserPrompts[1], Does.Contain("open-text: Write one half as a decimal."));
         Assert.That(client.SystemPrompts[1], Does.Contain("Points tier calibration"));
         Assert.That(generated.Questions[0].Points, Is.EqualTo(2));
     }
