@@ -61,24 +61,14 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             materialSession.TeacherInstructions,
             request.AssignPoints,
             matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
-        var questionPlan = QuizQuestionPlan.BuildQuestionPlan(
-            questionCount,
+        var userPrompt = BuildUserPrompt(
+            prompt,
+            request.Difficulty,
             questionTypes,
-            difficulty: request.Difficulty,
-            assignPoints: request.AssignPoints);
-        var userPrompt = ComposeUserPrompt(
-            new QuizGenerationUserPromptSpec(
-                request.Difficulty,
-                questionTypes,
-                questionCount,
-                materialSession.HasMaterials,
-                request.AssignPoints,
-                materialSession.InlineFileList),
-            questionPlan,
-            $"""
-            Topic and focus:
-            {prompt}
-            """);
+            questionCount,
+            materialSession.HasMaterials,
+            request.AssignPoints,
+            materialSession.InlineFileList);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
         var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
@@ -99,7 +89,10 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 Difficulty: request.Difficulty,
                 Context: new QuizAuditContext(
                     Topic: prompt,
-                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(questionCount, questionTypes),
+                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
+                        questionCount,
+                        questionTypes,
+                        includeType: false),
                     MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
             cancellationToken);
         var questions = CollectSurvivingQuestions(

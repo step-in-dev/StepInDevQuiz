@@ -35,14 +35,17 @@ internal static class QuizQuestionPlan
         QuizGenerationQuestionTypes questionTypes,
         QuizGenerationQuestionTypes alreadyPresentOnceTypes = QuizGenerationQuestionTypes.None,
         QuizGenerationDifficulty difficulty = QuizGenerationDifficulty.OnLevel,
-        bool assignPoints = false)
+        bool assignPoints = false,
+        bool includeType = true)
     {
         var slots = AssignQuestionPlan(questionCount, questionTypes, alreadyPresentOnceTypes);
         var lines = new string[slots.Count];
         for (var index = 0; index < slots.Count; index++)
         {
             var slot = slots[index];
-            var line = $"{index + 1}. {slot.Form}, {slot.Type}";
+            var line = includeType
+                ? $"{index + 1}. {slot.Form}, {slot.Type}"
+                : $"{index + 1}. {slot.Form}";
             if (assignPoints)
             {
                 line += $", {GeneratedQuestionPointsRubric.FormatPlanTarget(TargetTier(slot.Form, difficulty))}";

@@ -121,7 +121,8 @@ public sealed class GeneratedQuizAuditorContextTests
             Assert.That(
                 auditPrompt,
                 Does.Contain("Question plan (intended form and focus; keep each item's current type from Questions to audit):"));
-            Assert.That(auditPrompt, Does.Contain("1. "));
+            Assert.That(PlanSection(auditPrompt), Does.Contain("1. Predict"));
+            Assert.That(PlanSection(auditPrompt), Does.Not.Contain("single-choice"));
             Assert.That(auditPrompt, Does.Not.Contain("target:"));
             Assert.That(auditPrompt, Does.Contain("Materials excerpts read from teacher folder"));
             Assert.That(auditPrompt, Does.Contain("# notes.md lines 1-2"));
@@ -167,6 +168,8 @@ public sealed class GeneratedQuizAuditorContextTests
         Assert.That(
             auditPrompt,
             Does.Contain("Question plan (intended form and focus; keep each item's current type from Questions to audit):"));
+        Assert.That(PlanSection(auditPrompt), Does.Contain("1. Predict"));
+        Assert.That(PlanSection(auditPrompt), Does.Not.Contain("open-text"));
         Assert.That(auditPrompt, Does.Not.Contain("target:"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz context"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz title: Геометрия"));
@@ -212,6 +215,19 @@ public sealed class GeneratedQuizAuditorContextTests
         {
             Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    private static string PlanSection(string auditPrompt)
+    {
+        const string heading =
+            "Question plan (intended form and focus; keep each item's current type from Questions to audit):\n";
+        var start = auditPrompt.IndexOf(heading, StringComparison.Ordinal);
+        Assert.That(start, Is.GreaterThanOrEqualTo(0));
+        start += heading.Length;
+        var rest = auditPrompt[start..];
+        var blank = rest.IndexOf("\n\n", StringComparison.Ordinal);
+        Assert.That(blank, Is.GreaterThan(0));
+        return rest[..blank];
     }
 
     private static string CreateTempFolder(params (string Name, string Content)[] files)

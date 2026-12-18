@@ -47,12 +47,6 @@ public sealed partial class QuizGenerationService
             materialSession.TeacherInstructions,
             request.AssignPoints,
             matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
-        var questionPlan = QuizQuestionPlan.BuildQuestionPlan(
-            questionCount,
-            questionTypes,
-            alreadyPresentOnceTypes,
-            request.Difficulty,
-            request.AssignPoints);
         var existingContext = QuizQuestionAdditionPrompt.FormatExistingQuizContext(
             request.ExistingQuiz,
             usableExisting,
@@ -62,7 +56,6 @@ public sealed partial class QuizGenerationService
             questionCount,
             materialSession,
             alreadyPresentOnceTypes,
-            questionPlan,
             existingContext);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
@@ -90,7 +83,8 @@ public sealed partial class QuizGenerationService
                     QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
                         questionCount,
                         questionTypes,
-                        alreadyPresentOnceTypes),
+                        alreadyPresentOnceTypes,
+                        includeType: false),
                     MaterialExcerpts: materialSession.CapturedMaterialExcerpts,
                     ExistingQuestions: AuditorExistingQuestions(
                         request.ExistingQuiz,

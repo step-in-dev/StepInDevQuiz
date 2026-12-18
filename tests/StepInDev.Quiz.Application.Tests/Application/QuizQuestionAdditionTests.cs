@@ -177,6 +177,20 @@ public sealed class QuizQuestionAdditionTests
     }
 
     [Test]
+    public void BuildQuestionPlan_IncludeTypeFalse_OmitsJsonTypeNames()
+    {
+        var plan = QuizQuestionPlan.BuildQuestionPlan(
+            3,
+            QuizGenerationQuestionTypes.All,
+            includeType: false);
+
+        Assert.That(plan, Does.Contain("1. Predict\n"));
+        Assert.That(plan, Does.Contain("2. Order\n"));
+        Assert.That(plan, Does.Not.Contain("open-text"));
+        Assert.That(plan, Does.Not.Contain("single-choice"));
+    }
+
+    [Test]
     public void TypesAnnouncedInUserPrompt_OmitsMatchingWhenAlreadyPresentUnlessMatchingOnly()
     {
         Assert.That(

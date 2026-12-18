@@ -39,7 +39,6 @@ internal static class QuizQuestionAdditionPrompt
         int questionCount,
         MaterialSession materialSession,
         QuizGenerationQuestionTypes alreadyPresentOnceTypes,
-        string questionPlan,
         string existingContext)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -61,7 +60,12 @@ internal static class QuizQuestionAdditionPrompt
                 materialSession.HasMaterials,
                 request.AssignPoints,
                 materialSession.InlineFileList),
-            questionPlan,
+            QuizQuestionPlan.BuildQuestionPlan(
+                questionCount,
+                selectedTypes,
+                alreadyPresentOnceTypes,
+                request.Difficulty,
+                request.AssignPoints),
             trailing);
     }
 
