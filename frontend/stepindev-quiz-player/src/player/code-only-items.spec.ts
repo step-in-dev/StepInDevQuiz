@@ -320,6 +320,43 @@ describe('crossword clue banner', () => {
     const listCode = element.shadowRoot?.querySelector('.clue-item code.inline');
     expect(bannerCode?.textContent).toBe('elif');
     expect(bannerCode?.closest('.choice-text')).toBeNull();
+    expect(bannerCode?.closest('.is-code-only')).toBeNull();
     expect(listCode?.textContent).toBe('elif');
+  });
+
+  it('keeps newlines in a multi-line clue via pre-wrap on the banner', async () => {
+    stubFetch(async () =>
+      jsonResponse({
+        id: 'play-lines',
+        title: 'Python',
+        rows: 1,
+        columns: 3,
+        across: [
+          {
+            number: 1,
+            row: 0,
+            column: 0,
+            answer: 'FOR',
+            clue: 'цикл\nпо списку',
+          },
+        ],
+        down: [],
+      }),
+    );
+
+    const element = document.createElement(CROSSWORD_TAG);
+    element.setAttribute('src', '/api/crosswords/ABCDEF');
+    document.body.append(element);
+    await waitFor(
+      () =>
+        element.shadowRoot?.querySelector('.clue-banner-text')?.textContent?.includes('цикл') ===
+        true,
+    );
+
+    const styles = element.shadowRoot?.querySelector('style')?.textContent ?? '';
+    expect(styles).toMatch(/\.clue-banner-text\s*\{[^}]*white-space:\s*pre-wrap/);
+    expect(element.shadowRoot?.querySelector('.clue-banner-text')?.textContent).toContain(
+      'цикл\nпо списку',
+    );
   });
 });

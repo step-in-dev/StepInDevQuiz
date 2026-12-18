@@ -86,7 +86,10 @@ function populateFormattedSpan(
   const segments = splitCodeFences(text);
   const standalone = singleInlineCode(segments);
   if (standalone !== null) {
-    target.classList.add('is-code-only');
+    if (target.className.length > 0) {
+      target.classList.add('is-code-only');
+    }
+
     appendInlineCode(ownerDocument, target, standalone.text);
     return;
   }

@@ -51,6 +51,7 @@ h1 {
   margin: 0;
   padding: 0.35rem 0.55rem;
   font-size: 1.02rem;
+  white-space: pre-wrap;
 }
 
 .clue-banner-meta {
