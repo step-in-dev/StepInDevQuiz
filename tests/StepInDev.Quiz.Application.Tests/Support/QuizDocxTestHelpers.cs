@@ -58,6 +58,7 @@ internal static class QuizDocxTestHelpers
     {
         var properties = run.RunProperties!;
         Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
+        Assert.That(properties.GetFirstChild<FontSize>()?.Val?.Value, Is.EqualTo("24"));
         Assert.That(properties.GetFirstChild<NoProof>(), Is.Not.Null);
         Assert.That(properties.GetFirstChild<Shading>(), Is.Null);
         Assert.That(properties.GetFirstChild<Border>(), Is.Null);
@@ -67,6 +68,7 @@ internal static class QuizDocxTestHelpers
     {
         var properties = run.RunProperties!;
         Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
+        Assert.That(properties.GetFirstChild<FontSize>()?.Val?.Value, Is.EqualTo("22"));
         Assert.That(properties.GetFirstChild<Shading>()?.Fill?.Value, Is.EqualTo("F4F5F7"));
         Assert.That(properties.GetFirstChild<Border>()?.Color?.Value, Is.EqualTo("E1E4E8"));
     }

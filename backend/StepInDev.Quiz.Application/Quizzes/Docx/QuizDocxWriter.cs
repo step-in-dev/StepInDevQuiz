@@ -353,7 +353,9 @@ public static partial class QuizDocxWriter
             case QuizDocxSegmentKind.InlineCode:
             case QuizDocxSegmentKind.CodeIndent:
                 ApplyCodeFont(runProperties);
-                ApplyFontSize(runProperties, InlineCodeFontSize);
+                ApplyFontSize(
+                    runProperties,
+                    plainInlineCode ? BodyFontSize : InlineCodeFontSize);
                 runProperties.AppendChild(new NoProof());
                 break;
 
