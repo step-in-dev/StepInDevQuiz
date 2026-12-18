@@ -96,10 +96,16 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         }
     }
 
-    private static bool IsSuccessfulRead(string result) =>
-        !string.IsNullOrWhiteSpace(result)
-        && result.StartsWith("# ", StringComparison.Ordinal)
-        && !result.Contains("\n(empty range)", StringComparison.Ordinal);
+    private static bool IsSuccessfulRead(string result)
+    {
+        if (string.IsNullOrWhiteSpace(result) || !result.StartsWith("# ", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var headerEnd = result.IndexOf('\n');
+        return headerEnd >= 0 && result[(headerEnd + 1)..] != "(empty range)";
+    }
 
     private static int[] ComputeFairAllocations(List<string> excerpts, int contentBudget)
     {
@@ -142,7 +148,7 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
     {
         if (maxLength <= TruncatedSuffix.Length)
         {
-            return excerpt[..Math.Max(0, maxLength)];
+            return excerpt[..SafeCut(excerpt, Math.Max(0, maxLength))];
         }
 
         var keep = maxLength - TruncatedSuffix.Length;
@@ -153,6 +159,16 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
             keep = cut;
         }
 
-        return excerpt[..keep] + TruncatedSuffix;
+        return excerpt[..SafeCut(excerpt, keep)] + TruncatedSuffix;
+    }
+
+    private static int SafeCut(string excerpt, int keep)
+    {
+        if (keep > 0 && keep < excerpt.Length && char.IsHighSurrogate(excerpt[keep - 1]))
+        {
+            return keep - 1;
+        }
+
+        return keep;
     }
 }

@@ -88,7 +88,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.SystemPrompts[0], Does.Contain("two tokens are allowed"));
         Assert.That(client.SystemPrompts[0], Does.Contain("never multiple printed values"));
         Assert.That(client.SystemPrompts[0], Does.Contain("the prompt states how to write it"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("joined text-mode lines"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not join printed lines into text-mode"));
         Assert.That(client.SystemPrompts[0], Does.Contain("if a program prints more, ask for one specific value"));
         Assert.That(client.SystemPrompts[0], Does.Contain("\"acceptedAnswer\": \"4\""));
         Assert.That(client.SystemPrompts[0], Does.Contain("for Predict and Fill the gap, prefer an outcome"));

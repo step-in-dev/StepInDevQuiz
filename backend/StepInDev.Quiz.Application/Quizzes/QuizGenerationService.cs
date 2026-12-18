@@ -99,7 +99,10 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
                 Difficulty: request.Difficulty,
                 Context: new QuizAuditContext(
                     Topic: prompt,
-                    QuestionPlan: questionPlan,
+                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
+                        questionCount,
+                        questionTypes,
+                        difficulty: request.Difficulty),
                     MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
             cancellationToken);
         var questions = CollectSurvivingQuestions(

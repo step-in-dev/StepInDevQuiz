@@ -204,7 +204,10 @@ public sealed class GeneratedQuizAuditorPromptTests
         foreach (var includePoints in new[] { true, false })
         {
             var example = GeneratedQuizWritingRules.JsonShapeExample(includePoints);
+            var scStart = example.IndexOf("\"type\": \"single-choice\"", StringComparison.Ordinal);
             var mcStart = example.IndexOf("\"type\": \"multiple-choice\"", StringComparison.Ordinal);
+            Assert.That(example[scStart..mcStart], Does.Not.Contain("\"work\":"));
+
             var mcWork = example.IndexOf("\"work\":", mcStart, StringComparison.Ordinal);
             var mcChoices = example.IndexOf("\"choices\":", mcStart, StringComparison.Ordinal);
             Assert.That(mcWork, Is.GreaterThan(mcStart));
@@ -215,6 +218,12 @@ public sealed class GeneratedQuizAuditorPromptTests
             var otRule = example.IndexOf("\"openTextRule\":", otStart, StringComparison.Ordinal);
             Assert.That(otWork, Is.GreaterThan(otStart));
             Assert.That(otWork, Is.LessThan(otRule));
+
+            var orderStart = example.IndexOf("\"type\": \"order\"", StringComparison.Ordinal);
+            var orderWork = example.IndexOf("\"work\":", orderStart, StringComparison.Ordinal);
+            var orderChoices = example.IndexOf("\"choices\":", orderStart, StringComparison.Ordinal);
+            Assert.That(orderWork, Is.GreaterThan(orderStart));
+            Assert.That(orderWork, Is.LessThan(orderChoices));
 
             var matchingStart = example.IndexOf("\"type\": \"matching\"", StringComparison.Ordinal);
             Assert.That(example[matchingStart..], Does.Not.Contain("\"work\":"));

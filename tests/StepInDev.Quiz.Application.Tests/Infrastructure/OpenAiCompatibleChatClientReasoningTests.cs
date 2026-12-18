@@ -125,7 +125,7 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
     }
 
     [Test]
-    public async Task CompleteJsonAsync_MultiTurnToolCallAfterReasoningEffortFallback_SkipsExtrasOnSubsequentTurns()
+    public async Task CompleteJsonAsync_MultiTurnToolCallAfterReasoningEffortFallback_OmitsReasoningEffortOnToolTurns()
     {
         var handler = new QueueHttpHandler(
             (HttpStatusCode.BadRequest, ReasoningRejectedJson),

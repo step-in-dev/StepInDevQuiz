@@ -24,8 +24,10 @@ public sealed class GeneratedQuizAuditorContextTests
         await session.ExecuteAsync("read_file", """{"path":"missing.md"}""", CancellationToken.None);
         inner.NextResult = "# empty.md lines 1\n(empty range)";
         await session.ExecuteAsync("read_file", """{"path":"empty.md"}""", CancellationToken.None);
+        inner.NextResult = "# notes.md lines 1-2\nA line with (empty range) in the body\nMore";
+        await session.ExecuteAsync("read_file", """{"path":"notes.md"}""", CancellationToken.None);
 
-        Assert.That(session.FormatCapturedExcerpts(), Is.Null);
+        Assert.That(session.FormatCapturedExcerpts(), Does.Contain("(empty range) in the body"));
 
         // 7 distinct reads: oldest exploratory read should be evicted by MaxRecentReads = 6.
         inner.NextResult = "# oldest.md lines 1-1\nold exploratory text";
@@ -68,6 +70,28 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
+    {
+        const string emoji = "\uD83D\uDE00";
+        const string prefix = "# h\n";
+        var keep = CapturingLlmToolSession.MaxCapturedChars - "\n… (truncated)".Length;
+        var inner = new StubToolSession
+        {
+            NextResult = prefix + new string('x', keep - prefix.Length - 1) + emoji + new string('y', 200)
+        };
+        Assert.That(inner.NextResult[keep - 1], Is.EqualTo('\uD83D'));
+        var session = new CapturingLlmToolSession(inner);
+
+        await session.ExecuteAsync("read_file", """{"path":"huge.md"}""", CancellationToken.None);
+
+        var formatted = session.FormatCapturedExcerpts();
+        Assert.That(formatted, Is.Not.Null);
+        Assert.That(formatted!.Length, Is.LessThanOrEqualTo(CapturingLlmToolSession.MaxCapturedChars));
+        Assert.That(formatted, Does.Not.Contain('\uD83D'));
+        Assert.That(formatted, Does.Contain("… (truncated)"));
+    }
+
+    [Test]
     public async Task Generate_PassesTopicPlanAndCapturedMaterialExcerptsToAuditor()
     {
         var tempDir = CreateTempFolder(("notes.md", "Цикл for повторяет тело.\nСчётчик i изменяется на каждом шаге.\n"));
@@ -92,6 +116,7 @@ public sealed class GeneratedQuizAuditorContextTests
             Assert.That(auditPrompt, Does.Contain("Topic and focus:\nЦикл for в Python"));
             Assert.That(auditPrompt, Does.Contain("Question plan (keep each slot's form and type):"));
             Assert.That(auditPrompt, Does.Contain("1. "));
+            Assert.That(auditPrompt, Does.Not.Contain("target:"));
             Assert.That(auditPrompt, Does.Contain("Materials excerpts read from teacher folder"));
             Assert.That(auditPrompt, Does.Contain("# notes.md lines 1-2"));
             Assert.That(auditPrompt, Does.Contain("Цикл for повторяет тело."));
@@ -134,6 +159,7 @@ public sealed class GeneratedQuizAuditorContextTests
         var auditPrompt = client.UserPrompts[1];
         Assert.That(auditPrompt, Does.Contain("Topic and focus:\nМногоугольники"));
         Assert.That(auditPrompt, Does.Contain("Question plan (keep each slot's form and type):"));
+        Assert.That(auditPrompt, Does.Not.Contain("target:"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz context"));
         Assert.That(auditPrompt, Does.Contain("Existing quiz title: Геометрия"));
         Assert.That(auditPrompt, Does.Contain(existingPrompt));

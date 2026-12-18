@@ -87,7 +87,11 @@ public sealed partial class QuizGenerationService
                 Difficulty: request.Difficulty,
                 Context: new QuizAuditContext(
                     Topic: prompt.Length > 0 ? prompt : request.ExistingQuiz.Title?.Trim(),
-                    QuestionPlan: questionPlan,
+                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
+                        questionCount,
+                        questionTypes,
+                        alreadyPresentOnceTypes,
+                        request.Difficulty),
                     MaterialExcerpts: materialSession.CapturedMaterialExcerpts,
                     ExistingQuestions: string.IsNullOrWhiteSpace(existingContext) ? null : existingContext)),
             cancellationToken);
