@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const attemptLimitsCs = join(
   root,
-  '../../backend/StepInDev.Quiz.Application/Quizzes/QuizAttemptLimits.cs',
+  '../../backend/StepInDev.Quiz.Application/Quizzes/Attempts/QuizAttemptLimits.cs',
 );
 const quizLimitsCs = join(root, '../../backend/StepInDev.Quiz.Domain/Quizzes/QuizLimits.cs');
 const crosswordLimitsCs = join(
