@@ -15,18 +15,28 @@ public sealed class LlmGenerationEmptyRetryTests
     [Test]
     public async Task Generate_WhenInitialCallThrowsEmptyResponse_RetriesOnceWithSameParameters()
     {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(folder.File("notes.md"), "Equivalent fractions\n");
         var client = new FakeLlmChatClient(SingleChoiceJson(), OkAuditJson(1))
         {
             ExceptionOnCall = QuizGenerationException.EmptyResponse(),
             ExceptionAtCallNumbers = [1]
         };
+        var reported = new List<LlmToolActivity>();
 
         var generated = await new QuizGenerationService(client).Generate(
-            Request("Fractions", 1, QuizGenerationQuestionTypes.SingleChoice),
-            Settings);
+            Request(
+                "Fractions",
+                1,
+                QuizGenerationQuestionTypes.SingleChoice,
+                [MaterialSelection.Folder(folder.Path)]),
+            Settings,
+            toolProgress: new CollectingProgress(reported));
 
         Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Which equals one half?"));
         Assert.That(client.CallCount, Is.EqualTo(3));
+        Assert.That(client.ToolsPerCall[0], Is.Not.Null);
+        Assert.That(client.ProgressPerCall[0], Is.Not.Null);
         AssertSameCall(client, 0, 1);
     }
 
