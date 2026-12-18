@@ -152,15 +152,17 @@ public static class LlmGenerationHelper
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(parse);
 
-        var content = await chatClient.CompleteJsonAsync(
+        var initialOptions = new LlmChatCallOptions(
+            request.Tools,
+            request.ToolProgress,
+            request.WritingStatus,
+            LlmReasoningEffort.Low);
+        var content = await CompleteJsonWithEmptyRetryAsync(
+            chatClient,
             request.SystemPrompt,
             request.UserPrompt,
             request.Configured,
-            new LlmChatCallOptions(
-                request.Tools,
-                request.ToolProgress,
-                request.WritingStatus,
-                LlmReasoningEffort.Low),
+            initialOptions,
             cancellationToken);
 
         try
@@ -170,15 +172,46 @@ public static class LlmGenerationHelper
         catch (QuizGenerationException ex)
         {
             request.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
-            var repaired = await chatClient.CompleteJsonAsync(
+            var repairOptions = new LlmChatCallOptions(
+                WritingStatus: request.WritingStatus,
+                ReasoningEffort: LlmReasoningEffort.Low);
+            var repaired = await CompleteJsonWithEmptyRetryAsync(
+                chatClient,
                 request.SystemPrompt,
                 BuildRepairUserPrompt(request.UserPrompt, content, ex.Message, repairKind),
                 request.Configured,
-                new LlmChatCallOptions(
-                    WritingStatus: request.WritingStatus,
-                    ReasoningEffort: LlmReasoningEffort.Low),
+                repairOptions,
                 cancellationToken);
             return parse(repaired);
+        }
+    }
+
+    private static async Task<string> CompleteJsonWithEmptyRetryAsync(
+        ILlmChatClient chatClient,
+        string systemPrompt,
+        string userPrompt,
+        LlmSettings configured,
+        LlmChatCallOptions options,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await chatClient.CompleteJsonAsync(
+                systemPrompt,
+                userPrompt,
+                configured,
+                options,
+                cancellationToken);
+        }
+        catch (QuizGenerationException ex) when (ex.IsEmptyResponse)
+        {
+            // Retry once with the same parameters when the model returns empty content.
+            return await chatClient.CompleteJsonAsync(
+                systemPrompt,
+                userPrompt,
+                configured,
+                options,
+                cancellationToken);
         }
     }
 }

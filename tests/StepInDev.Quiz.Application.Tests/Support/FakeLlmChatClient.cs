@@ -40,6 +40,8 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
 
     public List<LlmReasoningEffort> ReasoningEffortsPerCall { get; } = [];
 
+    public List<string?> WritingStatusesPerCall { get; } = [];
+
     public Action<int>? BeforeCall { get; init; }
 
     public Exception? ExceptionOnCall { get; init; }
@@ -68,6 +70,7 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
         ToolsPerCall.Add(tools);
         ProgressPerCall.Add(progress);
         ReasoningEffortsPerCall.Add(reasoningEffort);
+        WritingStatusesPerCall.Add(writingStatus);
         Assert.That(systemPrompt, Does.Contain("json"));
         BeforeCall?.Invoke(CallCount);
         if (ExceptionOnCall is not null && ExceptionAtCallNumbers.Contains(CallCount))
