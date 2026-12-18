@@ -229,7 +229,9 @@ public static partial class QuizDocxWriter
                 continue;
             }
 
-            body.AppendChild(CreateParagraph(lines[index].Segments));
+            body.AppendChild(CreateParagraph(
+                lines[index].Segments,
+                plainInlineCode: lines[index].PlainInlineCode));
             index += 1;
         }
     }
@@ -329,26 +331,29 @@ public static partial class QuizDocxWriter
 
         switch (kind)
         {
-            case QuizDocxSegmentKind.InlineCode:
+            case QuizDocxSegmentKind.InlineCode when !plainInlineCode:
                 ApplyCodeFont(runProperties);
                 ApplyFontSize(runProperties, InlineCodeFontSize);
-                if (!plainInlineCode)
+                runProperties.AppendChild(new Shading
                 {
-                    runProperties.AppendChild(new Shading
-                    {
-                        Val = ShadingPatternValues.Clear,
-                        Fill = InlineCodeFill,
-                        Color = "auto"
-                    });
-                    runProperties.AppendChild(new Border
-                    {
-                        Val = BorderValues.Single,
-                        Size = 4U,
-                        Space = 1U,
-                        Color = InlineCodeBorderColor
-                    });
-                }
+                    Val = ShadingPatternValues.Clear,
+                    Fill = InlineCodeFill,
+                    Color = "auto"
+                });
+                runProperties.AppendChild(new Border
+                {
+                    Val = BorderValues.Single,
+                    Size = 4U,
+                    Space = 1U,
+                    Color = InlineCodeBorderColor
+                });
+                runProperties.AppendChild(new NoProof());
+                break;
 
+            case QuizDocxSegmentKind.InlineCode:
+            case QuizDocxSegmentKind.CodeIndent:
+                ApplyCodeFont(runProperties);
+                ApplyFontSize(runProperties, InlineCodeFontSize);
                 runProperties.AppendChild(new NoProof());
                 break;
 
@@ -362,12 +367,6 @@ public static partial class QuizDocxWriter
                 ApplyCodeFont(runProperties);
                 ApplyFontSize(runProperties, fontSize ?? BodyFontSize);
                 runProperties.AppendChild(new Color { Val = CodeLineNumberColor });
-                runProperties.AppendChild(new NoProof());
-                break;
-
-            case QuizDocxSegmentKind.CodeIndent:
-                ApplyCodeFont(runProperties);
-                ApplyFontSize(runProperties, InlineCodeFontSize);
                 runProperties.AppendChild(new NoProof());
                 break;
 

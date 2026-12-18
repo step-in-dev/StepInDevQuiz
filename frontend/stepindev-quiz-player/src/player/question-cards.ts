@@ -1,7 +1,7 @@
 import { answerTextMaxLength } from '../attempt-limits';
 import type { Choice, Question } from '../document';
 import { fieldName } from './answers';
-import { appendChoiceText, createMatchTermSpan } from './prompt-dom';
+import { appendChoiceText, createFormattedSpan } from './prompt-dom';
 import { splitStepIndent } from './step-indent';
 
 export function createStepCard(
@@ -23,9 +23,6 @@ export function createStepCard(
   row.append(rail);
   const { indent, body } = splitStepIndent(text);
   const choiceText = appendChoiceText(ownerDocument, row, body);
-  if (choiceText.classList.contains('is-code-only')) {
-    row.classList.add('is-code-step');
-  }
   if (indent > 0) {
     choiceText.dataset.indent = String(indent);
     choiceText.style.setProperty('--step-indent', String(indent));
@@ -34,12 +31,15 @@ export function createStepCard(
 }
 
 export function createMatchTerm(ownerDocument: globalThis.Document, text: string): HTMLSpanElement {
-  return createMatchTermSpan(ownerDocument, text);
+  return createFormattedSpan(ownerDocument, 'match-term', text);
 }
 
 export function markCodeStepList(list: HTMLElement): void {
   const steps = [...list.children].filter((child) => child.classList.contains('step'));
-  if (steps.length > 0 && steps.every((step) => step.classList.contains('is-code-step'))) {
+  if (
+    steps.length > 0 &&
+    steps.every((step) => step.querySelector('.choice-text.is-code-only') !== null)
+  ) {
     list.classList.add('is-code-steps');
   }
 }

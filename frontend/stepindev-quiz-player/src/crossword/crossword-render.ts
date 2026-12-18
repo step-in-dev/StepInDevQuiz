@@ -1,5 +1,5 @@
 import promptStyles from '../player/prompt.css';
-import { appendChoiceText, createPrompt } from '../player/prompt-dom';
+import { createFormattedSpan, createPrompt } from '../player/prompt-dom';
 import themeStyles from '../theme.css';
 import crosswordStyles from './crossword.css';
 import {
@@ -239,8 +239,7 @@ export function renderCrossword(
     const meta = ownerDocument.createElement('span');
     meta.className = 'clue-banner-meta';
     meta.textContent = `${word.number} ${directionLabel(word.direction)} · `;
-    bannerText.append(meta);
-    appendChoiceText(ownerDocument, bannerText, word.clue);
+    bannerText.append(meta, createFormattedSpan(ownerDocument, '', word.clue));
   }
 
   function patchBoard(): void {

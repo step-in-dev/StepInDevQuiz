@@ -1,5 +1,3 @@
-using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Domain.Quizzes;
 using static StepInDev.Quiz.Application.Tests.Support.QuizDocxTestHelpers;
@@ -90,34 +88,49 @@ public sealed class QuizDocxStandaloneCodeTests
         AssertShadedInlineCode(RunWithText(word, "def"));
     }
 
-    private static WordprocessingDocument OpenWritten(QuizDocxDocument document)
+    [Test]
+    public void Build_MultiSpanChoice_IsNotStandalone()
     {
-        var bytes = QuizDocxWriter.Write(document);
-        return WordprocessingDocument.Open(new MemoryStream(bytes), false);
+        var quiz = CreateQuiz(
+            "Код",
+            Question.Create(
+                Guid.NewGuid(),
+                "Что верно?",
+                QuestionType.SingleChoice,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "`a` и `b`", true),
+                    Choice.Create(Guid.NewGuid(), "ничего", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(document.Questions[0].OptionLines.Any(line => line.PlainInlineCode), Is.False);
+
+        using var word = OpenWritten(document);
+        AssertShadedInlineCode(RunWithText(word, "a"));
+        AssertShadedInlineCode(RunWithText(word, "b"));
     }
 
-    private static QuizDocxLine LineWithCode(IReadOnlyList<QuizDocxLine> lines, string code) =>
-        lines.Single(line => line.Segments.Any(
-            segment => segment.Kind == QuizDocxSegmentKind.InlineCode && segment.Text == code));
-
-    private static Run RunWithText(WordprocessingDocument word, string text) =>
-        word.MainDocumentPart!.Document!.Body!.Descendants<Run>()
-            .Single(run => run.InnerText == text);
-
-    private static void AssertPlainInlineCode(Run run)
+    [Test]
+    public void Build_MultilineMatchingCell_KeepsInlineCodeBox()
     {
-        var properties = run.RunProperties!;
-        Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
-        Assert.That(properties.GetFirstChild<NoProof>(), Is.Not.Null);
-        Assert.That(properties.GetFirstChild<Shading>(), Is.Null);
-        Assert.That(properties.GetFirstChild<Border>(), Is.Null);
-    }
+        var quiz = CreateQuiz(
+            "Сопоставление",
+            Question.Create(
+                Guid.NewGuid(),
+                "Сопоставь термины",
+                QuestionType.Matching,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "`def`\nключевое слово", false, "начало функции"),
+                    Choice.Create(Guid.NewGuid(), "отступ", false, "пробел слева"),
+                    Choice.Create(Guid.NewGuid(), "имя", false, "идентификатор")
+                ]));
 
-    private static void AssertShadedInlineCode(Run run)
-    {
-        var properties = run.RunProperties!;
-        Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
-        Assert.That(properties.GetFirstChild<Shading>()?.Fill?.Value, Is.EqualTo("F4F5F7"));
-        Assert.That(properties.GetFirstChild<Border>()?.Color?.Value, Is.EqualTo("E1E4E8"));
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        Assert.That(LineWithCode(document.Questions[0].MatchingTerms, "def").PlainInlineCode, Is.False);
+
+        using var word = OpenWritten(document);
+        AssertShadedInlineCode(RunWithText(word, "def"));
     }
 }

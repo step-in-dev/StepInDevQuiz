@@ -59,19 +59,21 @@ export function appendChoiceText(
   parent: HTMLElement,
   text: string,
 ): HTMLSpanElement {
-  const wrapper = ownerDocument.createElement('span');
-  wrapper.className = 'choice-text';
-  populateFormattedSpan(ownerDocument, wrapper, text);
+  const wrapper = createFormattedSpan(ownerDocument, 'choice-text', text);
   parent.append(wrapper);
   return wrapper;
 }
 
-export function createMatchTermSpan(
+export function createFormattedSpan(
   ownerDocument: globalThis.Document,
+  className: string,
   text: string,
 ): HTMLSpanElement {
   const span = ownerDocument.createElement('span');
-  span.className = 'match-term';
+  if (className.length > 0) {
+    span.className = className;
+  }
+
   populateFormattedSpan(ownerDocument, span, text);
   return span;
 }
@@ -89,12 +91,12 @@ function populateFormattedSpan(
     return;
   }
 
-  if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
-    target.textContent = text;
-  } else if (!hasBlockSegment(segments)) {
+  if (hasBlockSegment(segments)) {
+    appendSegments(ownerDocument, target, segments, 'span');
+  } else if (hasInlineCode(segments)) {
     appendInlineInto(ownerDocument, target, segments);
   } else {
-    appendSegments(ownerDocument, target, segments, 'span');
+    target.textContent = text;
   }
 }
 
@@ -111,7 +113,7 @@ function singleInlineCode(
       continue;
     }
 
-    if (segment.kind !== 'text' || segment.text.trim().length > 0) {
+    if (segment.kind !== 'text' || segment.text.includes('\n') || segment.text.trim().length > 0) {
       return null;
     }
   }

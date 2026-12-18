@@ -1,10 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { CROSSWORD_TAG } from '../constants';
+import { defineCrosswordElement } from '../crossword/crossword-element';
 import { parseTestDocument, type Question } from '../document';
-import { clearPlayerDom, mountEmbedded, seedOrder, waitFor } from '../test/player-harness';
+import {
+  clearPlayerDom,
+  jsonResponse,
+  mountEmbedded,
+  seedOrder,
+  stubFetch,
+  waitFor,
+} from '../test/player-harness';
 import { definePlayerElement } from './player-element';
 import { paintReviewOverlay } from './review-overlay';
 
 definePlayerElement();
+defineCrosswordElement();
 
 afterEach(clearPlayerDom);
 
@@ -71,6 +81,22 @@ describe('code-only choice items', () => {
     expect(codeOnly?.querySelector('code.inline')?.textContent).toBe('x = 1');
   });
 
+  it('does not treat a trailing newline around a single code span as code-only', async () => {
+    const root = await mountQuestion({
+      id: 'q-choice',
+      prompt: 'What is x?',
+      type: 'single-choice',
+      choices: [
+        { id: 'a', text: '`x`\n' },
+        { id: 'b', text: 'plain option' },
+      ],
+    });
+
+    const wrapped = choiceText(root, 'a');
+    expect(wrapped?.classList.contains('is-code-only')).toBe(false);
+    expect(wrapped?.querySelector('code.inline')?.textContent).toBe('x');
+  });
+
   it('does not mark prose or multi-span options as code-only', async () => {
     const root = await mountQuestion({
       id: 'q-choice',
@@ -111,7 +137,9 @@ describe('code-only order steps', () => {
     const list = root.querySelector('.steps');
     const steps = [...(list?.querySelectorAll('.step') ?? [])];
     expect(steps).toHaveLength(3);
-    expect(steps.every((step) => step.classList.contains('is-code-step'))).toBe(true);
+    expect(steps.every((step) => step.querySelector('.choice-text.is-code-only') !== null)).toBe(
+      true,
+    );
     expect(list?.classList.contains('is-code-steps')).toBe(true);
   });
 
@@ -129,7 +157,7 @@ describe('code-only order steps', () => {
 
     const list = root.querySelector('.steps');
     const steps = [...(list?.querySelectorAll('.step') ?? [])];
-    expect(steps.map((step) => step.classList.contains('is-code-step'))).toEqual([
+    expect(steps.map((step) => step.querySelector('.choice-text.is-code-only') !== null)).toEqual([
       false,
       true,
       false,
@@ -155,7 +183,9 @@ describe('code-only order steps', () => {
       paintReviewOverlay(document, fieldset, question, overlay);
       const list = fieldset.querySelector('.steps');
       const steps = [...(list?.querySelectorAll('.step') ?? [])];
-      expect(steps.every((step) => step.classList.contains('is-code-step'))).toBe(true);
+      expect(steps.every((step) => step.querySelector('.choice-text.is-code-only') !== null)).toBe(
+        true,
+      );
       expect(list?.classList.contains('is-code-steps')).toBe(true);
     }
   });
@@ -261,6 +291,35 @@ describe('code-only stylesheet contract', () => {
       /\.choice-text\.is-code-only > \.inline[\s\S]*?background:\s*transparent/,
     );
     expect(styles).toContain('.steps.is-code-steps');
-    expect(styles).toContain('.step.is-code-step');
+    expect(styles).toContain('.steps.is-code-steps > :where(.step)');
+  });
+});
+
+describe('crossword clue banner', () => {
+  it('keeps the inline-code pill next to banner meta for a code-only clue', async () => {
+    stubFetch(async () =>
+      jsonResponse({
+        id: 'play-elif',
+        title: 'Python',
+        rows: 1,
+        columns: 4,
+        across: [{ number: 1, row: 0, column: 0, answer: 'ELIF', clue: '`elif`' }],
+        down: [],
+      }),
+    );
+
+    const element = document.createElement(CROSSWORD_TAG);
+    element.setAttribute('src', '/api/crosswords/ABCDEF');
+    document.body.append(element);
+    await waitFor(
+      () =>
+        element.shadowRoot?.querySelector('.clue-banner-text code.inline') instanceof HTMLElement,
+    );
+
+    const bannerCode = element.shadowRoot?.querySelector('.clue-banner-text code.inline');
+    const listCode = element.shadowRoot?.querySelector('.clue-item code.inline');
+    expect(bannerCode?.textContent).toBe('elif');
+    expect(bannerCode?.closest('.choice-text')).toBeNull();
+    expect(listCode?.textContent).toBe('elif');
   });
 });

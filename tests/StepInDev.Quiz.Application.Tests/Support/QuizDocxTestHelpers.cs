@@ -1,4 +1,5 @@
 using System.Globalization;
+using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Tests.Domain;
@@ -38,4 +39,35 @@ internal static class QuizDocxTestHelpers
             row.Elements<TableCell>().ElementAt(cellIndex).TableCellProperties?.TableCellWidth?.Width?.Value
             ?? "0",
             CultureInfo.InvariantCulture);
+
+    public static WordprocessingDocument OpenWritten(QuizDocxDocument document)
+    {
+        var bytes = QuizDocxWriter.Write(document);
+        return WordprocessingDocument.Open(new MemoryStream(bytes), false);
+    }
+
+    public static QuizDocxLine LineWithCode(IReadOnlyList<QuizDocxLine> lines, string code) =>
+        lines.Single(line => line.Segments.Any(
+            segment => segment.Kind == QuizDocxSegmentKind.InlineCode && segment.Text == code));
+
+    public static Run RunWithText(WordprocessingDocument word, string text) =>
+        word.MainDocumentPart!.Document!.Body!.Descendants<Run>()
+            .Single(run => run.InnerText == text);
+
+    public static void AssertPlainInlineCode(Run run)
+    {
+        var properties = run.RunProperties!;
+        Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
+        Assert.That(properties.GetFirstChild<NoProof>(), Is.Not.Null);
+        Assert.That(properties.GetFirstChild<Shading>(), Is.Null);
+        Assert.That(properties.GetFirstChild<Border>(), Is.Null);
+    }
+
+    public static void AssertShadedInlineCode(Run run)
+    {
+        var properties = run.RunProperties!;
+        Assert.That(properties.GetFirstChild<RunFonts>()?.Ascii?.Value, Is.EqualTo("Courier New"));
+        Assert.That(properties.GetFirstChild<Shading>()?.Fill?.Value, Is.EqualTo("F4F5F7"));
+        Assert.That(properties.GetFirstChild<Border>()?.Color?.Value, Is.EqualTo("E1E4E8"));
+    }
 }

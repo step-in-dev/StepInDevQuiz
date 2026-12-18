@@ -1,7 +1,5 @@
-using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using StepInDev.Quiz.Application.Quizzes;
-using StepInDev.Quiz.Application.Tests.Support;
 using StepInDev.Quiz.Domain.Quizzes;
 using static StepInDev.Quiz.Application.Tests.Support.QuizDocxTestHelpers;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -146,33 +144,13 @@ public sealed class QuizDocxOrderIndentationTests
     public void Write_CodeIndentRun_IsMonospaceWithoutShadingOrBorder()
     {
         var document = new QuizDocxDocumentBuilder(new Random(42)).Build(PythonAndPascalQuiz());
-        var bytes = QuizDocxWriter.Write(document);
-
-        using var stream = new MemoryStream(bytes);
-        using var word = WordprocessingDocument.Open(stream, false);
+        using var word = OpenWritten(document);
         var paragraph = word.MainDocumentPart!.Document!.Body!.Elements<Paragraph>()
             .Single(p => p.Elements<Run>().Any(run => run.InnerText == "print(i)"));
-        var runs = paragraph.Elements<Run>().ToList();
-
-        var indentRun = runs.Single(run => run.InnerText == "    ");
-        var indentProperties = indentRun.RunProperties!;
-        Assert.That(
-            indentProperties.GetFirstChild<RunFonts>()?.Ascii?.Value,
-            Is.EqualTo("Courier New"));
-        Assert.That(indentProperties.GetFirstChild<NoProof>(), Is.Not.Null);
-        Assert.That(indentProperties.GetFirstChild<Shading>(), Is.Null);
-        Assert.That(indentProperties.GetFirstChild<Border>(), Is.Null);
+        var indentRun = paragraph.Elements<Run>().Single(run => run.InnerText == "    ");
+        AssertPlainInlineCode(indentRun);
         Assert.That(indentRun.OuterXml, Does.Contain("xml:space=\"preserve\""));
-
-        var codeRun = runs.Single(run => run.InnerText == "print(i)");
-        var codeProperties = codeRun.RunProperties!;
-        Assert.That(
-            codeProperties.GetFirstChild<RunFonts>()?.Ascii?.Value,
-            Is.EqualTo("Courier New"));
-        Assert.That(codeProperties.GetFirstChild<NoProof>(), Is.Not.Null);
-        Assert.That(codeProperties.GetFirstChild<Shading>(), Is.Null);
-        Assert.That(codeProperties.GetFirstChild<Border>(), Is.Null);
-        Assert.That(codeRun.InnerText, Is.EqualTo("print(i)"));
+        AssertPlainInlineCode(RunWithText(word, "print(i)"));
     }
 
     [Test]
@@ -192,15 +170,8 @@ public sealed class QuizDocxOrderIndentationTests
                 ]));
 
         var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
-        var bytes = QuizDocxWriter.Write(document);
-
-        using var stream = new MemoryStream(bytes);
-        using var word = WordprocessingDocument.Open(stream, false);
-        var codeRun = word.MainDocumentPart!.Document!.Body!.Descendants<Run>()
-            .Single(run => run.InnerText == "print(i)");
-        var properties = codeRun.RunProperties!;
-        Assert.That(properties.GetFirstChild<Shading>(), Is.Not.Null);
-        Assert.That(properties.GetFirstChild<Border>(), Is.Not.Null);
+        using var word = OpenWritten(document);
+        AssertShadedInlineCode(RunWithText(word, "print(i)"));
     }
 
     private static QuizAggregate PythonAndPascalQuiz() =>
@@ -227,10 +198,6 @@ public sealed class QuizDocxOrderIndentationTests
                     Choice.Create(Guid.NewGuid(), "`for var i := 1 to n do`", false),
                     Choice.Create(Guid.NewGuid(), "  `s := s + i;`", false)
                 ]));
-
-    private static QuizDocxLine LineWithCode(IReadOnlyList<QuizDocxLine> lines, string code) =>
-        lines.Single(line => line.Segments.Any(
-            segment => segment.Kind == QuizDocxSegmentKind.InlineCode && segment.Text == code));
 
     private static string AnswerForCanonical(QuizDocxQuestionBlock question, string[] canonicalCode)
     {

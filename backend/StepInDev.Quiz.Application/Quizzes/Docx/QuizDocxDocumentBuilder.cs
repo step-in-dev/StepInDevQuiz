@@ -87,8 +87,9 @@ public sealed class QuizDocxDocumentBuilder
         for (var index = 0; index < display.Count; index++)
         {
             var choice = byId[display[index]];
-            lines.AddRange(MarkStandaloneCode(QuizDocxPlainText.PrefixedLines(
-                QuizDocxLetters.Label(index),
+            var prefix = QuizDocxLetters.Label(index);
+            lines.AddRange(MarkStandaloneCode(prefix, QuizDocxPlainText.PrefixedLines(
+                prefix,
                 choice.Text)));
             if (choice.IsCorrect)
             {
@@ -217,8 +218,9 @@ public sealed class QuizDocxDocumentBuilder
         {
             var id = display[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            lines.AddRange(MarkStandaloneCode(BuildOrderStepLines(
-                QuizDocxLetters.Label(index),
+            var prefix = QuizDocxLetters.Label(index);
+            lines.AddRange(MarkStandaloneCode(prefix, BuildOrderStepLines(
+                prefix,
                 byId[id].Text)));
         }
 
@@ -274,8 +276,9 @@ public sealed class QuizDocxDocumentBuilder
         var terms = new List<QuizDocxLine>(pairs.Count);
         for (var index = 0; index < pairs.Count; index++)
         {
-            terms.Add(MarkStandaloneCode(QuizDocxPlainText.PrefixedLine(
-                $"{index + 1}.",
+            var prefix = $"{index + 1}.";
+            terms.Add(MarkStandaloneCode(prefix, QuizDocxPlainText.PrefixedLine(
+                prefix,
                 pairs[index].Text)));
         }
 
@@ -289,8 +292,9 @@ public sealed class QuizDocxDocumentBuilder
         {
             var id = meaningIds[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            meanings.Add(MarkStandaloneCode(QuizDocxPlainText.PrefixedLine(
-                QuizDocxLetters.Label(index),
+            var prefix = QuizDocxLetters.Label(index);
+            meanings.Add(MarkStandaloneCode(prefix, QuizDocxPlainText.PrefixedLine(
+                prefix,
                 byId[id].Match)));
         }
 
@@ -312,19 +316,25 @@ public sealed class QuizDocxDocumentBuilder
     private static IReadOnlyList<QuizDocxLine> PromptLines(string prompt) =>
         QuizDocxPlainText.Parse(prompt, lineNumbers: true, tables: true);
 
-    private static IReadOnlyList<QuizDocxLine> MarkStandaloneCode(IReadOnlyList<QuizDocxLine> lines) =>
-        lines.Count == 1 && IsStandalonePrefixedInlineCode(lines[0].Segments)
+    private static IReadOnlyList<QuizDocxLine> MarkStandaloneCode(
+        string prefix,
+        IReadOnlyList<QuizDocxLine> lines) =>
+        lines.Count == 1 && IsStandalonePrefixedInlineCode(prefix, lines[0].Segments)
             ? [lines[0] with { PlainInlineCode = true }]
             : lines;
 
-    private static QuizDocxLine MarkStandaloneCode(QuizDocxLine line) =>
-        IsStandalonePrefixedInlineCode(line.Segments)
+    private static QuizDocxLine MarkStandaloneCode(string prefix, QuizDocxLine line) =>
+        IsStandalonePrefixedInlineCode(prefix, line.Segments)
             ? line with { PlainInlineCode = true }
             : line;
 
-    private static bool IsStandalonePrefixedInlineCode(IReadOnlyList<QuizDocxSegment> segments)
+    private static bool IsStandalonePrefixedInlineCode(
+        string prefix,
+        IReadOnlyList<QuizDocxSegment> segments)
     {
-        if (segments.Count < 2 || segments[0].Kind != QuizDocxSegmentKind.Text)
+        if (segments.Count < 2
+            || segments[0].Kind != QuizDocxSegmentKind.Text
+            || segments[0].Text != $"{prefix} ")
         {
             return false;
         }
