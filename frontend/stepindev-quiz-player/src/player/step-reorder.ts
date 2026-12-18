@@ -3,7 +3,7 @@ import type { AnswerMap } from './answers';
 import { type GapHold, resolveGap } from './insertion-index';
 import { isPermutation } from './order';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
-import { createStepCard } from './question-cards';
+import { createStepCard, markCodeStepList } from './question-cards';
 import { isQuestionLocked } from './question-lock';
 
 export function createSteps(
@@ -28,6 +28,7 @@ export function createSteps(
     list.append(createStep(ownerDocument, choice, index, steps.length, readOnly));
   }
 
+  markCodeStepList(list);
   bindStepReorder(list, live);
   host.append(list, live);
   return host;

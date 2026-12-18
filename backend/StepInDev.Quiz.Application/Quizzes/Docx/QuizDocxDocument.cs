@@ -25,7 +25,8 @@ public sealed record QuizDocxAnswer(int Number, IReadOnlyList<QuizDocxSegment> S
 
 public sealed record QuizDocxLine(
     IReadOnlyList<QuizDocxSegment> Segments,
-    QuizDocxTable? Table = null);
+    QuizDocxTable? Table = null,
+    bool PlainInlineCode = false);
 
 public sealed record QuizDocxTable(
     IReadOnlyList<QuizDocxTableAlignment> Alignments,

@@ -261,7 +261,7 @@ public static partial class QuizDocxWriter
 
         foreach (var line in paragraphs)
         {
-            cell.AppendChild(CreateParagraph(line.Segments));
+            cell.AppendChild(CreateParagraph(line.Segments, plainInlineCode: content.PlainInlineCode));
         }
 
         return cell;

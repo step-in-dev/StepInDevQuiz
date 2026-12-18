@@ -1,7 +1,7 @@
 import type { Choice, Question } from '../document';
 import type { AnswerMap } from './answers';
 import { capturePointer, DRAG_THRESHOLD_PX, releasePointer } from './pointer-capture';
-import { createMeaningCard } from './question-cards';
+import { createMatchTerm, createMeaningCard } from './question-cards';
 import { isQuestionLocked } from './question-lock';
 
 export function createMatches(
@@ -28,14 +28,13 @@ export function createMatches(
     const row = ownerDocument.createElement('div');
     row.className = 'match';
 
-    const termText = ownerDocument.createElement('span');
-    termText.className = 'match-term';
-    termText.textContent = term;
+    const termText = createMatchTerm(ownerDocument, term);
 
     const slot = ownerDocument.createElement('div');
     slot.className = 'match-slot';
     slot.dataset.termIndex = String(index);
-    slot.setAttribute('aria-label', `Значение для ${term}`);
+    const termLabel = termText.textContent?.trim() || term;
+    slot.setAttribute('aria-label', `Значение для ${termLabel}`);
 
     const assignedId = selected[index] ?? '';
     const choice = assignedId.length > 0 ? byId.get(assignedId) : undefined;

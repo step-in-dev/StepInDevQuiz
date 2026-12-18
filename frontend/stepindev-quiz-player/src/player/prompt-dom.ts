@@ -61,17 +61,73 @@ export function appendChoiceText(
 ): HTMLSpanElement {
   const wrapper = ownerDocument.createElement('span');
   wrapper.className = 'choice-text';
-  const segments = splitCodeFences(text);
-  if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
-    wrapper.textContent = text;
-  } else if (!hasBlockSegment(segments)) {
-    appendInlineInto(ownerDocument, wrapper, segments);
-  } else {
-    appendSegments(ownerDocument, wrapper, segments, 'span');
-  }
-
+  populateFormattedSpan(ownerDocument, wrapper, text);
   parent.append(wrapper);
   return wrapper;
+}
+
+export function createMatchTermSpan(
+  ownerDocument: globalThis.Document,
+  text: string,
+): HTMLSpanElement {
+  const span = ownerDocument.createElement('span');
+  span.className = 'match-term';
+  populateFormattedSpan(ownerDocument, span, text);
+  return span;
+}
+
+function populateFormattedSpan(
+  ownerDocument: globalThis.Document,
+  target: HTMLSpanElement,
+  text: string,
+): void {
+  const segments = splitCodeFences(text);
+  const standalone = singleInlineCode(segments);
+  if (standalone !== null) {
+    target.classList.add('is-code-only');
+    appendInlineCode(ownerDocument, target, standalone.text);
+    return;
+  }
+
+  if (!hasBlockSegment(segments) && !hasInlineCode(segments)) {
+    target.textContent = text;
+  } else if (!hasBlockSegment(segments)) {
+    appendInlineInto(ownerDocument, target, segments);
+  } else {
+    appendSegments(ownerDocument, target, segments, 'span');
+  }
+}
+
+function singleInlineCode(
+  segments: PromptSegment[],
+): Extract<PromptSegment, { kind: 'inline' }> | null {
+  let found: Extract<PromptSegment, { kind: 'inline' }> | null = null;
+  for (const segment of segments) {
+    if (segment.kind === 'inline') {
+      if (found !== null) {
+        return null;
+      }
+      found = segment;
+      continue;
+    }
+
+    if (segment.kind !== 'text' || segment.text.trim().length > 0) {
+      return null;
+    }
+  }
+
+  return found;
+}
+
+function appendInlineCode(
+  ownerDocument: globalThis.Document,
+  parent: ParentNode,
+  text: string,
+): void {
+  const code = ownerDocument.createElement('code');
+  code.className = 'inline';
+  code.textContent = text;
+  parent.append(code);
 }
 
 function appendSegments(
@@ -269,10 +325,7 @@ function appendInlineInto(
 ): void {
   for (const segment of segments) {
     if (segment.kind === 'inline') {
-      const code = ownerDocument.createElement('code');
-      code.className = 'inline';
-      code.textContent = segment.text;
-      parent.append(code);
+      appendInlineCode(ownerDocument, parent, segment.text);
       continue;
     }
 

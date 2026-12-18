@@ -82,15 +82,16 @@ public static partial class QuizDocxWriter
                 switch (question.BodyKind)
                 {
                     case QuizDocxBodyKind.Options:
-                        foreach (var segments in question.OptionLines.Select(line => line.Segments))
+                        foreach (var line in question.OptionLines)
                         {
-                            var isCode = IsCodeBlockParagraph(segments);
+                            var isCode = IsCodeBlockParagraph(line.Segments);
                             body.AppendChild(CreateParagraph(
-                                segments,
+                                line.Segments,
                                 spaceAfterTwips: isCode ? null : OptionSpacingAfterTwips,
                                 leftIndentTwips: isCode
                                     ? OptionCodeIndentTwips
-                                    : OptionIndentTwips));
+                                    : OptionIndentTwips,
+                                plainInlineCode: line.PlainInlineCode));
                         }
 
                         break;
@@ -239,7 +240,8 @@ public static partial class QuizDocxWriter
         string? fontSize = null,
         string? spaceBeforeTwips = null,
         string? spaceAfterTwips = null,
-        string? leftIndentTwips = null)
+        string? leftIndentTwips = null,
+        bool plainInlineCode = false)
     {
         var paragraph = new Paragraph();
         if (IsCodeBlockParagraph(segments))
@@ -270,7 +272,7 @@ public static partial class QuizDocxWriter
 
         foreach (var segment in segments)
         {
-            paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold, fontSize));
+            paragraph.AppendChild(CreateRun(segment.Text, segment.Kind, bold, fontSize, plainInlineCode));
         }
 
         return paragraph;
@@ -319,7 +321,8 @@ public static partial class QuizDocxWriter
         string text,
         QuizDocxSegmentKind kind,
         bool bold,
-        string? fontSize)
+        string? fontSize,
+        bool plainInlineCode = false)
     {
         var run = new Run();
         var runProperties = new RunProperties();
@@ -329,19 +332,23 @@ public static partial class QuizDocxWriter
             case QuizDocxSegmentKind.InlineCode:
                 ApplyCodeFont(runProperties);
                 ApplyFontSize(runProperties, InlineCodeFontSize);
-                runProperties.AppendChild(new Shading
+                if (!plainInlineCode)
                 {
-                    Val = ShadingPatternValues.Clear,
-                    Fill = InlineCodeFill,
-                    Color = "auto"
-                });
-                runProperties.AppendChild(new Border
-                {
-                    Val = BorderValues.Single,
-                    Size = 4U,
-                    Space = 1U,
-                    Color = InlineCodeBorderColor
-                });
+                    runProperties.AppendChild(new Shading
+                    {
+                        Val = ShadingPatternValues.Clear,
+                        Fill = InlineCodeFill,
+                        Color = "auto"
+                    });
+                    runProperties.AppendChild(new Border
+                    {
+                        Val = BorderValues.Single,
+                        Size = 4U,
+                        Space = 1U,
+                        Color = InlineCodeBorderColor
+                    });
+                }
+
                 runProperties.AppendChild(new NoProof());
                 break;
 

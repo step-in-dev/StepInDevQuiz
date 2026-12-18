@@ -1,9 +1,11 @@
 import type { Question } from '../document';
 import {
   createChoiceLabel,
+  createMatchTerm,
   createMeaningCard,
   createOpenTextInput,
   createStepCard,
+  markCodeStepList,
   openTextControl,
 } from './question-cards';
 
@@ -112,6 +114,7 @@ function paintOrderOverlay(
     list.append(createStepCard(ownerDocument, text, tone));
   }
 
+  markCodeStepList(list);
   fieldset.append(list);
   if (overlay.kind === 'wrong') {
     fieldset.append(reviewCaption(ownerDocument, overlay.caption));
@@ -130,9 +133,7 @@ function paintMatchingOverlay(
   for (const [index, term] of question.terms.entries()) {
     const row = ownerDocument.createElement('div');
     row.className = 'match';
-    const termText = ownerDocument.createElement('span');
-    termText.className = 'match-term';
-    termText.textContent = term;
+    const termText = createMatchTerm(ownerDocument, term);
     const slot = ownerDocument.createElement('div');
     slot.className = 'match-slot';
     if (overlay.kind === 'wrong') {

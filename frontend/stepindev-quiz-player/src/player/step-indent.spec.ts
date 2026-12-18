@@ -72,6 +72,10 @@ describe('order step indentation in the player', () => {
     expect(texts[3]?.dataset.indent).toBe('4');
     expect(texts[3]?.querySelector('code.inline')?.textContent).toBe('i = i + 1');
     expect(steps[2]?.getAttribute('aria-label')).toBe('3, print(i)');
+    expect(steps.every((step) => step.classList.contains('is-code-step'))).toBe(true);
+    expect(player.shadowRoot?.querySelector('.steps')?.classList.contains('is-code-steps')).toBe(
+      true,
+    );
 
     const styles = player.shadowRoot?.querySelector('style')?.textContent ?? '';
     expect(styles).toMatch(/\.step \.choice-text\[data-indent\][\s\S]*?padding-left/);
@@ -105,6 +109,12 @@ describe('order step indentation in the player', () => {
       expect(texts[1]?.style.getPropertyValue('--step-indent')).toBe('2');
       expect(texts[1]?.querySelector('code.inline')?.textContent).toBe('s := s + i;');
       expect(texts[2]?.dataset.indent).toBeUndefined();
+      expect(
+        [...fieldset.querySelectorAll('.step')].every((step) =>
+          step.classList.contains('is-code-step'),
+        ),
+      ).toBe(true);
+      expect(fieldset.querySelector('.steps')?.classList.contains('is-code-steps')).toBe(true);
     }
   });
 });

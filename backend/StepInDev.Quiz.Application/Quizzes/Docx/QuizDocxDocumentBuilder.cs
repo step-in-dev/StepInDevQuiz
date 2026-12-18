@@ -87,9 +87,9 @@ public sealed class QuizDocxDocumentBuilder
         for (var index = 0; index < display.Count; index++)
         {
             var choice = byId[display[index]];
-            lines.AddRange(QuizDocxPlainText.PrefixedLines(
+            lines.AddRange(MarkStandaloneCode(QuizDocxPlainText.PrefixedLines(
                 QuizDocxLetters.Label(index),
-                choice.Text));
+                choice.Text)));
             if (choice.IsCorrect)
             {
                 correctLetters.Add(QuizDocxLetters.Letter(index).ToString());
@@ -217,9 +217,9 @@ public sealed class QuizDocxDocumentBuilder
         {
             var id = display[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            lines.AddRange(BuildOrderStepLines(
+            lines.AddRange(MarkStandaloneCode(BuildOrderStepLines(
                 QuizDocxLetters.Label(index),
-                byId[id].Text));
+                byId[id].Text)));
         }
 
         var answer = string.Join(", ", ordered.Select(choice => letterById[choice.Id].ToString()));
@@ -274,9 +274,9 @@ public sealed class QuizDocxDocumentBuilder
         var terms = new List<QuizDocxLine>(pairs.Count);
         for (var index = 0; index < pairs.Count; index++)
         {
-            terms.Add(QuizDocxPlainText.PrefixedLine(
+            terms.Add(MarkStandaloneCode(QuizDocxPlainText.PrefixedLine(
                 $"{index + 1}.",
-                pairs[index].Text));
+                pairs[index].Text)));
         }
 
         var meaningIds = pairs.Select(choice => choice.Id).ToList();
@@ -289,9 +289,9 @@ public sealed class QuizDocxDocumentBuilder
         {
             var id = meaningIds[index];
             letterById[id] = QuizDocxLetters.Letter(index);
-            meanings.Add(QuizDocxPlainText.PrefixedLine(
+            meanings.Add(MarkStandaloneCode(QuizDocxPlainText.PrefixedLine(
                 QuizDocxLetters.Label(index),
-                byId[id].Match));
+                byId[id].Match)));
         }
 
         var answerParts = pairs.Select((pair, index) => $"{index + 1} — {letterById[pair.Id]}");
@@ -311,6 +311,49 @@ public sealed class QuizDocxDocumentBuilder
 
     private static IReadOnlyList<QuizDocxLine> PromptLines(string prompt) =>
         QuizDocxPlainText.Parse(prompt, lineNumbers: true, tables: true);
+
+    private static IReadOnlyList<QuizDocxLine> MarkStandaloneCode(IReadOnlyList<QuizDocxLine> lines) =>
+        lines.Count == 1 && IsStandalonePrefixedInlineCode(lines[0].Segments)
+            ? [lines[0] with { PlainInlineCode = true }]
+            : lines;
+
+    private static QuizDocxLine MarkStandaloneCode(QuizDocxLine line) =>
+        IsStandalonePrefixedInlineCode(line.Segments)
+            ? line with { PlainInlineCode = true }
+            : line;
+
+    private static bool IsStandalonePrefixedInlineCode(IReadOnlyList<QuizDocxSegment> segments)
+    {
+        if (segments.Count < 2 || segments[0].Kind != QuizDocxSegmentKind.Text)
+        {
+            return false;
+        }
+
+        var inlineCodeCount = 0;
+        for (var index = 1; index < segments.Count; index++)
+        {
+            var segment = segments[index];
+            if (segment.Kind == QuizDocxSegmentKind.InlineCode)
+            {
+                inlineCodeCount++;
+            }
+            else if (!IsIgnorableAroundStandaloneCode(segment))
+            {
+                return false;
+            }
+        }
+
+        return inlineCodeCount == 1;
+    }
+
+    private static bool IsIgnorableAroundStandaloneCode(QuizDocxSegment segment) =>
+        segment.Kind switch
+        {
+            QuizDocxSegmentKind.CodeIndent => true,
+            QuizDocxSegmentKind.Text => !segment.Text.Contains('\n', StringComparison.Ordinal)
+                && string.IsNullOrWhiteSpace(segment.Text),
+            _ => false
+        };
 
     private void ShuffleDistinct(List<Guid> ids)
     {

@@ -173,3 +173,27 @@
 .step .choice-text[data-indent] {
   padding-left: min(calc(var(--step-indent, 0) * 0.6em), 40%);
 }
+
+/* Code-only choices, steps, and matching items: clean monospace without a nested pill. */
+.choice-text.is-code-only > .inline,
+.match-term.is-code-only > .inline {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.96em;
+  font-weight: 500;
+}
+
+.match-term.is-code-only > .inline {
+  font-weight: inherit;
+}
+
+/* Code-only Order questions read as stacked Parsons code lines. */
+.steps.is-code-steps {
+  gap: 0.35rem;
+}
+
+.step.is-code-step {
+  padding: 0.55rem 0.8rem;
+  background: var(--code-bg);
+}

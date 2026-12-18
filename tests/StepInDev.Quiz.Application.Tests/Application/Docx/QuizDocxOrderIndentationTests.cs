@@ -166,9 +166,41 @@ public sealed class QuizDocxOrderIndentationTests
 
         var codeRun = runs.Single(run => run.InnerText == "print(i)");
         var codeProperties = codeRun.RunProperties!;
-        Assert.That(codeProperties.GetFirstChild<Shading>(), Is.Not.Null);
-        Assert.That(codeProperties.GetFirstChild<Border>(), Is.Not.Null);
+        Assert.That(
+            codeProperties.GetFirstChild<RunFonts>()?.Ascii?.Value,
+            Is.EqualTo("Courier New"));
+        Assert.That(codeProperties.GetFirstChild<NoProof>(), Is.Not.Null);
+        Assert.That(codeProperties.GetFirstChild<Shading>(), Is.Null);
+        Assert.That(codeProperties.GetFirstChild<Border>(), Is.Null);
         Assert.That(codeRun.InnerText, Is.EqualTo("print(i)"));
+    }
+
+    [Test]
+    public void Write_OrderProseStepWithInlineCode_KeepsShadingAndBorder()
+    {
+        var quiz = CreateQuiz(
+            "Порядок",
+            Question.Create(
+                Guid.NewGuid(),
+                "Порядок шагов",
+                QuestionType.Order,
+                string.Empty,
+                [
+                    Choice.Create(Guid.NewGuid(), "Начать", false),
+                    Choice.Create(Guid.NewGuid(), "  Вызвать `print(i)`", false),
+                    Choice.Create(Guid.NewGuid(), "Закончить", false)
+                ]));
+
+        var document = new QuizDocxDocumentBuilder(new Random(1)).Build(quiz);
+        var bytes = QuizDocxWriter.Write(document);
+
+        using var stream = new MemoryStream(bytes);
+        using var word = WordprocessingDocument.Open(stream, false);
+        var codeRun = word.MainDocumentPart!.Document!.Body!.Descendants<Run>()
+            .Single(run => run.InnerText == "print(i)");
+        var properties = codeRun.RunProperties!;
+        Assert.That(properties.GetFirstChild<Shading>(), Is.Not.Null);
+        Assert.That(properties.GetFirstChild<Border>(), Is.Not.Null);
     }
 
     private static QuizAggregate PythonAndPascalQuiz() =>

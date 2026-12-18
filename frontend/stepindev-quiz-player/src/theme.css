@@ -16,7 +16,7 @@
   --code-cmt: #5c6f6c;
   --code-ln: #4f6663;
   --code-ln-border: #d7e3e0;
-  --inline-bg: #e6f0ee;
+  --inline-bg: rgba(10, 61, 56, 0.075);
   --code-inline-bg: #e8efed;
   --disabled-fg: #8a9a97;
   --disabled-border: #d0d8d5;
