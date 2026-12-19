@@ -4,6 +4,7 @@ namespace StepInDev.Quiz.Application.Tests.Support;
 
 internal sealed class FakeLlmChatClient : ILlmChatClient
 {
+    private readonly object _gate = new();
     private readonly Queue<string> _responses;
 
     public FakeLlmChatClient(params string[] responses)
@@ -42,6 +43,8 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
 
     public List<string?> WritingStatusesPerCall { get; } = [];
 
+    public List<string?> SessionLabelsPerCall { get; } = [];
+
     public Action<int>? BeforeCall { get; init; }
 
     public Exception? ExceptionOnCall { get; init; }
@@ -59,21 +62,28 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
         var progress = options?.Progress;
         var writingStatus = options?.WritingStatus;
         var reasoningEffort = options?.ReasoningEffort ?? LlmReasoningEffort.None;
-        CallCount++;
-        LastSystemPrompt = systemPrompt;
-        LastUserPrompt = userPrompt;
-        LastWritingStatus = writingStatus;
-        LastTools = tools;
-        LastReasoningEffort = reasoningEffort;
-        SystemPrompts.Add(systemPrompt);
-        UserPrompts.Add(userPrompt);
-        ToolsPerCall.Add(tools);
-        ProgressPerCall.Add(progress);
-        ReasoningEffortsPerCall.Add(reasoningEffort);
-        WritingStatusesPerCall.Add(writingStatus);
+        int callNumber;
+        lock (_gate)
+        {
+            CallCount++;
+            callNumber = CallCount;
+            LastSystemPrompt = systemPrompt;
+            LastUserPrompt = userPrompt;
+            LastWritingStatus = writingStatus;
+            LastTools = tools;
+            LastReasoningEffort = reasoningEffort;
+            SystemPrompts.Add(systemPrompt);
+            UserPrompts.Add(userPrompt);
+            ToolsPerCall.Add(tools);
+            ProgressPerCall.Add(progress);
+            ReasoningEffortsPerCall.Add(reasoningEffort);
+            WritingStatusesPerCall.Add(writingStatus);
+            SessionLabelsPerCall.Add(options?.SessionLabel);
+        }
+
         Assert.That(systemPrompt, Does.Contain("json"));
-        BeforeCall?.Invoke(CallCount);
-        if (ExceptionOnCall is not null && ExceptionAtCallNumbers.Contains(CallCount))
+        BeforeCall?.Invoke(callNumber);
+        if (ExceptionOnCall is not null && ExceptionAtCallNumbers.Contains(callNumber))
         {
             throw ExceptionOnCall;
         }
@@ -81,18 +91,26 @@ internal sealed class FakeLlmChatClient : ILlmChatClient
         cancellationToken.ThrowIfCancellationRequested();
         if (ExecuteListFiles && tools is not null)
         {
-            LastToolResult = await tools.ExecuteAsync("list_files", "{}", cancellationToken);
+            var toolResult = await tools.ExecuteAsync("list_files", "{}", cancellationToken);
+            lock (_gate)
+            {
+                LastToolResult = toolResult;
+            }
         }
 
-        if (_responses.Count == 0)
+        string content;
+        lock (_gate)
         {
-            Assert.Fail("FakeLlmChatClient has no more responses.");
-        }
+            if (_responses.Count == 0)
+            {
+                Assert.Fail("FakeLlmChatClient has no more responses.");
+            }
 
-        var content = _responses.Dequeue();
-        if (RepeatLastResponse && _responses.Count == 0)
-        {
-            _responses.Enqueue(content);
+            content = _responses.Dequeue();
+            if (RepeatLastResponse && _responses.Count == 0)
+            {
+                _responses.Enqueue(content);
+            }
         }
 
         return content;

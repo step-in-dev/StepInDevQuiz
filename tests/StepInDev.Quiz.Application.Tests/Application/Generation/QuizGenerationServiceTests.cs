@@ -289,13 +289,13 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_AllTypesEightQuestions_SendsFullFormPlan()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client = new RoutingGenerationChatClient();
         var service = new QuizGenerationService(client);
 
         await service.Generate(Request("Equivalent fractions", 8), Settings);
 
         Assert.That(client.UserPrompts[0], Does.Contain("""
-            Question plan (write the questions in this order; each item uses a different part of the topic):
+            Question plan (assign a distinct focus to each slot):
             1. Predict, open-text, target: apply (2 pts)
             2. Order, order, target: apply (2 pts)
             3. Diagnose, single-choice, target: apply (2 pts)
@@ -311,15 +311,15 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Fill the gap"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("What changed"));
-        Assert.That(client.SystemPrompts[0], Does.Contain("Follow the question plan"));
-        Assert.That(client.UserPrompts[0], Does.Contain("spread of jobs"));
-        Assert.That(client.UserPrompts[0], Does.Contain("one short recall"));
-        Assert.That(client.UserPrompts[0], Does.Contain("one mistake to find"));
-        Assert.That(client.UserPrompts[0], Does.Contain("one transfer"));
-        Assert.That(client.UserPrompts[0], Does.Contain("Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)"));
-        Assert.That(client.UserPrompts[0], Does.Contain("a few simple lines"));
-        Assert.That(client.UserPrompts[0], Does.Contain("At most one question may use a fair edge"));
-        Assert.That(client.SystemPrompts[0], Does.Not.Contain("a typical lesson check of working out a result"));
+        Assert.That(client.SystemPrompts, Has.Some.Contain("Follow the question plan"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("spread of jobs"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("one short recall"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("one mistake to find"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("one transfer"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("a few simple lines"));
+        Assert.That(client.UserPrompts, Has.Some.Contain("At most one question may use a fair edge"));
+        Assert.That(client.SystemPrompts, Has.None.Contain("a typical lesson check of working out a result"));
     }
 
     [Test]
@@ -498,7 +498,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_WithoutOrderType_OmitsOrderForm()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client = new RoutingGenerationChatClient();
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -515,7 +515,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_WithoutMatchingType_OmitsMatchingForm()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client = new RoutingGenerationChatClient();
         var service = new QuizGenerationService(client);
 
         await service.Generate(
@@ -539,7 +539,7 @@ public sealed class QuizGenerationServiceTests
     [Test]
     public async Task Generate_AllTypesTwelveQuestions_KeepsOnceFormsOnce()
     {
-        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client = new RoutingGenerationChatClient();
         var service = new QuizGenerationService(client);
 
         await service.Generate(Request("Equivalent fractions", 12), Settings);

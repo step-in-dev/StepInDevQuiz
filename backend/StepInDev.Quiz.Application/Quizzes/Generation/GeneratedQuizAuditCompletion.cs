@@ -9,9 +9,12 @@ internal static class GeneratedQuizAuditCompletion
         string systemPrompt,
         string userPrompt,
         LlmSettings configured,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? sessionLabel = null)
     {
-        var callOptions = new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Medium);
+        var callOptions = new LlmChatCallOptions(
+            ReasoningEffort: LlmReasoningEffort.Medium,
+            SessionLabel: sessionLabel);
         try
         {
             var first = await chatClient.CompleteJsonAsync(

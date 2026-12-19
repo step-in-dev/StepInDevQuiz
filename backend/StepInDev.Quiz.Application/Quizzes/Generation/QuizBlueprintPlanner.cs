@@ -1,0 +1,200 @@
+using System.Text;
+using System.Text.Json;
+using StepInDev.Quiz.Application.Llm;
+
+namespace StepInDev.Quiz.Application.Quizzes;
+
+internal sealed record QuizBlueprint(
+    string Title,
+    IReadOnlyList<string> SlotFocuses,
+    IReadOnlyList<string> MaterialFiles);
+
+internal sealed class QuizBlueprintPlannerRequest
+{
+    public required string Topic { get; init; }
+
+    public required int QuestionCount { get; init; }
+
+    public required QuizGenerationDifficulty Difficulty { get; init; }
+
+    public required QuizGenerationQuestionTypes QuestionTypes { get; init; }
+
+    public required bool AssignPoints { get; init; }
+
+    public required bool IncludeTitle { get; init; }
+
+    public string? ExistingContext { get; init; }
+
+    public QuizGenerationQuestionTypes AlreadyPresentOnceTypes { get; init; }
+}
+
+internal static class QuizBlueprintPlanner
+{
+    public static async Task<QuizBlueprint> PlanAsync(
+        ILlmChatClient chatClient,
+        LlmSettings configured,
+        MaterialSession materialSession,
+        QuizBlueprintPlannerRequest request,
+        IProgress<LlmToolActivity>? toolProgress,
+        CancellationToken cancellationToken)
+    {
+        var completionRequest = new LlmCompletionRequest(
+            BuildSystemPrompt(request.IncludeTitle, materialSession),
+            BuildUserPrompt(request, materialSession),
+            configured,
+            materialSession.Tools,
+            toolProgress,
+            LlmGenerationStatuses.PlanningQuiz,
+            LlmReasoningEffort.None)
+        {
+            SessionLabel = "Blueprint"
+        };
+
+        return await LlmGenerationHelper.CompleteWithRepairAsync(
+            chatClient,
+            completionRequest,
+            content => Parse(content, request.QuestionCount, request.IncludeTitle),
+            LlmRepairKind.Blueprint,
+            cancellationToken);
+    }
+
+    internal static QuizBlueprint Parse(string? content, int questionCount, bool includeTitle)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new QuizGenerationException("Модель вернула пустой ответ.");
+        }
+
+        QuizBlueprintDocument document;
+        try
+        {
+            document = JsonSerializer.Deserialize(
+                    LlmGenerationHelper.StripMarkdownFence(content),
+                    QuizBlueprintJsonContext.Default.QuizBlueprintDocument)
+                ?? throw new QuizGenerationException("Модель не вернула план теста.");
+        }
+        catch (JsonException ex)
+        {
+            throw new QuizGenerationException("Модель вернула некорректный JSON.", ex);
+        }
+
+        var title = document.Title?.Trim() ?? string.Empty;
+        if (includeTitle && title.Length == 0)
+        {
+            throw new QuizGenerationException("У сгенерированного теста нет названия.");
+        }
+
+        var focuses = MapFocuses(document.Slots, questionCount);
+        var files = (document.MaterialFiles ?? [])
+            .Select(file => file?.Trim() ?? string.Empty)
+            .Where(file => file.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return new QuizBlueprint(title, focuses, files);
+    }
+
+    private static List<string> MapFocuses(List<QuizBlueprintSlotDocument>? slots, int questionCount)
+    {
+        if (slots is null || slots.Count == 0)
+        {
+            throw new QuizGenerationException("В плане теста должен быть фокус для каждого вопроса.");
+        }
+
+        var mapped = new string?[questionCount];
+        for (var index = 0; index < slots.Count; index++)
+        {
+            var slot = slots[index];
+            var number = slot?.Number is > 0 ? slot.Number.Value : index + 1;
+            if (number < 1 || number > questionCount)
+            {
+                continue;
+            }
+
+            var focus = slot?.Focus?.Trim() ?? string.Empty;
+            if (focus.Length > 0)
+            {
+                mapped[number - 1] = focus;
+            }
+        }
+
+        var focuses = new List<string>(questionCount);
+        for (var index = 0; index < questionCount; index++)
+        {
+            if (string.IsNullOrWhiteSpace(mapped[index]))
+            {
+                throw new QuizGenerationException($"У вопроса {index + 1} в плане нет фокуса.");
+            }
+
+            focuses.Add(mapped[index]!);
+        }
+
+        return focuses;
+    }
+
+    private static string BuildSystemPrompt(bool includeTitle, MaterialSession materialSession)
+    {
+        var searchRules = MaterialPromptGuidance.SearchEfficiencyRules(
+            "stop calling tools and write the blueprint from the topic directly");
+        var intro = materialSession.HasMaterials
+            ? $"""
+            You plan a school quiz from a teacher-supplied materials folder.
+
+            {MaterialPromptGuidance.ToolCatalogBlock}
+
+            {searchRules}
+            When that text is enough, reply with the blueprint json only. Do not wrap it in markdown.
+            """
+            : """
+            You plan a school quiz. Reply with a json object only.
+            """;
+        var titleRule = includeTitle
+            ? "- title must be a short non-empty quiz title."
+            : "- Do not include a title field.";
+        var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions);
+        return $$"""
+            {{intro}}
+
+            Return compact minified JSON:
+            {"title":"...","materialFiles":["file.txt"],"slots":[{"number":1,"focus":"one-line focus"}]}
+
+            Rules:
+            {{titleRule}}
+            - slots must contain exactly one item per requested question, numbered from 1.
+            - each focus is one short line naming the distinct part of the topic that slot should test.
+            - materialFiles lists the materials files you actually used; omit it or use [] when none were read.{{teacherBlock}}
+            """;
+    }
+
+    private static string BuildUserPrompt(QuizBlueprintPlannerRequest request, MaterialSession materialSession)
+    {
+        var builder = new StringBuilder();
+        builder.Append("Difficulty: ").Append(QuizGenerationService.DifficultyLabel(request.Difficulty)).AppendLine();
+        builder.Append("Question types: ").Append(QuizGenerationService.QuestionTypesLabel(request.QuestionTypes)).AppendLine();
+        builder.Append("Number of questions: ").Append(request.QuestionCount).AppendLine();
+        if (materialSession.HasMaterials)
+        {
+            builder.Append(MaterialPromptGuidance.FormatUserMaterialsBlock(
+                "Read the matching files once, then write the blueprint.",
+                materialSession.InlineFileList));
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("Question plan (assign a distinct focus to each slot):");
+        builder.AppendLine(QuizQuestionPlan.BuildQuestionPlan(
+            request.QuestionCount,
+            request.QuestionTypes,
+            request.AlreadyPresentOnceTypes,
+            request.Difficulty,
+            request.AssignPoints));
+        if (!string.IsNullOrWhiteSpace(request.ExistingContext))
+        {
+            builder.AppendLine();
+            builder.AppendLine(request.ExistingContext.Trim());
+        }
+
+        builder.AppendLine();
+        builder.AppendLine("Topic and focus:");
+        builder.Append(request.Topic);
+        return builder.ToString();
+    }
+}

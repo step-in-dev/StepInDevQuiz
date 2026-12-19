@@ -23,11 +23,33 @@ public sealed record LlmTurnUsage
     public long? DurationMs { get; init; }
 }
 
+public interface ILlmRequestLogSession
+{
+    void RecordTurn(
+        int turn,
+        bool jsonObject,
+        bool toolsEnabled,
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null,
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null);
+}
+
 public interface ILlmRequestLog
 {
     string FilePath { get; }
 
     void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames);
+
+    ILlmRequestLogSession StartSession(
+        string model,
+        string baseUrl,
+        IReadOnlyList<string> toolNames,
+        string? label = null)
+    {
+        BeginSession(model, baseUrl, toolNames);
+        return new ForwardingLlmRequestLogSession(this);
+    }
 
     void RecordTurn(
         int turn,
@@ -39,6 +61,19 @@ public interface ILlmRequestLog
         LlmReasoningEffort? reasoningEffort = null);
 }
 
+internal sealed class ForwardingLlmRequestLogSession(ILlmRequestLog log) : ILlmRequestLogSession
+{
+    public void RecordTurn(
+        int turn,
+        bool jsonObject,
+        bool toolsEnabled,
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null,
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null) =>
+        log.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
+}
+
 public sealed class NullLlmRequestLog : ILlmRequestLog
 {
     public static NullLlmRequestLog Instance { get; } = new();
@@ -48,6 +83,29 @@ public sealed class NullLlmRequestLog : ILlmRequestLog
     public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
     {
     }
+
+    public ILlmRequestLogSession StartSession(
+        string model,
+        string baseUrl,
+        IReadOnlyList<string> toolNames,
+        string? label = null) =>
+        NullLlmRequestLogSession.Instance;
+
+    public void RecordTurn(
+        int turn,
+        bool jsonObject,
+        bool toolsEnabled,
+        IReadOnlyList<LlmRequestLogMessage> messages,
+        string? response = null,
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null)
+    {
+    }
+}
+
+internal sealed class NullLlmRequestLogSession : ILlmRequestLogSession
+{
+    public static NullLlmRequestLogSession Instance { get; } = new();
 
     public void RecordTurn(
         int turn,

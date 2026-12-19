@@ -7,7 +7,9 @@ internal enum LlmRepairKind
     Quiz,
     Variant,
     Crossword,
-    AdditionalQuestions
+    AdditionalQuestions,
+    Blueprint,
+    QuizChunk
 }
 
 internal sealed record MaterialSession(
@@ -18,6 +20,9 @@ internal sealed record MaterialSession(
     CapturingLlmToolSession? Capture = null)
 {
     public string? CapturedMaterialExcerpts => Capture?.FormatCapturedExcerpts();
+
+    public string? FormatDraftExcerpts(IReadOnlyCollection<string>? preferredPaths) =>
+        Capture?.FormatCapturedExcerpts(preferredPaths, CapturingLlmToolSession.MaxDraftCapturedChars);
 }
 
 public static class LlmGenerationHelper
@@ -124,6 +129,14 @@ public static class LlmGenerationHelper
                 "additional questions JSON",
                 "Return corrected additional questions as a json object only ({ \"questions\": [...] }). Do not call tools. Keep the same topic, question plan, and language, and do not duplicate existing questions. Fix only what the error requires.",
                 "The previous questions JSON was invalid."),
+            LlmRepairKind.Blueprint => (
+                "blueprint JSON",
+                "Return a corrected blueprint as a json object only. Do not call tools. Keep the same topic, slot count, and language. Fix only what the error requires.",
+                "The previous blueprint JSON was invalid."),
+            LlmRepairKind.QuizChunk => (
+                "questions JSON",
+                "Return corrected questions as a json object only ({ \"questions\": [...] }). Do not call tools. Keep the same assigned slots, types, and language. Fix only what the error requires.",
+                "The previous questions JSON was invalid."),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
         };
         var error = string.IsNullOrWhiteSpace(errorMessage) ? defaultError : errorMessage.Trim();
@@ -156,7 +169,8 @@ public static class LlmGenerationHelper
             request.Tools,
             request.ToolProgress,
             request.WritingStatus,
-            request.ReasoningEffort);
+            request.ReasoningEffort,
+            request.SessionLabel);
         var content = await CompleteJsonWithEmptyRetryAsync(
             chatClient,
             request.SystemPrompt,
@@ -174,7 +188,8 @@ public static class LlmGenerationHelper
             request.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
             var repairOptions = new LlmChatCallOptions(
                 WritingStatus: request.WritingStatus,
-                ReasoningEffort: request.ReasoningEffort);
+                ReasoningEffort: request.ReasoningEffort,
+                SessionLabel: request.SessionLabel);
             var repaired = await CompleteJsonWithEmptyRetryAsync(
                 chatClient,
                 request.SystemPrompt,

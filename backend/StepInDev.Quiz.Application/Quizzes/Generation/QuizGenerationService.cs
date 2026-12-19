@@ -56,6 +56,69 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.Materials,
             toolProgress);
+        var (title, slots, materialExcerpts) = await DraftQuizAsync(
+            request,
+            questionCount,
+            configured,
+            materialSession,
+            toolProgress,
+            cancellationToken);
+
+        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
+            slots,
+            _chatClient,
+            configured,
+            new QuizAuditOptions(
+                toolProgress,
+                materialSession.TeacherInstructions,
+                CalibratePoints: request.AssignPoints,
+                Difficulty: request.Difficulty,
+                Context: new QuizAuditContext(
+                    Topic: prompt,
+                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
+                        questionCount,
+                        questionTypes,
+                        includeType: false),
+                    MaterialExcerpts: materialExcerpts)),
+            cancellationToken);
+        var questions = CollectSurvivingQuestions(
+            audited,
+            slots,
+            GeneratedQuizDraftParser.EmptyQuizDraftMessage);
+        return new GeneratedQuiz(title, questions);
+    }
+
+    private async Task<(string Title, IReadOnlyList<QuizAuditDraftSlot> Slots, string? MaterialExcerpts)> DraftQuizAsync(
+        QuizGenerationRequest request,
+        int questionCount,
+        LlmSettings configured,
+        MaterialSession materialSession,
+        IProgress<LlmToolActivity>? toolProgress,
+        CancellationToken cancellationToken)
+    {
+        var prompt = request.Prompt?.Trim() ?? string.Empty;
+        var questionTypes = request.QuestionTypes & QuizGenerationQuestionTypes.All;
+        if (questionCount >= QuizShardPartitioner.DraftShardThreshold)
+        {
+            var parallel = await QuizParallelDraftOrchestrator.DraftAsync(
+                _chatClient,
+                configured,
+                materialSession,
+                new QuizParallelDraftRequest
+                {
+                    Topic = prompt,
+                    QuestionCount = questionCount,
+                    Difficulty = request.Difficulty,
+                    QuestionTypes = questionTypes,
+                    AssignPoints = request.AssignPoints,
+                    IncludeTitle = true,
+                    MatchingAtMostOnce = questionTypes != QuizGenerationQuestionTypes.Matching
+                },
+                toolProgress,
+                cancellationToken);
+            return (parallel.Title, parallel.Slots, parallel.MaterialExcerpts);
+        }
+
         var systemPrompt = BuildSystemPrompt(
             materialSession.HasMaterials,
             materialSession.TeacherInstructions,
@@ -70,36 +133,17 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             request.AssignPoints,
             materialSession.InlineFileList);
         var completionRequest = new LlmCompletionRequest(
-            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
+            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress)
+        {
+            SessionLabel = "Draft"
+        };
         var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
             _chatClient,
             completionRequest,
             content => GeneratedQuizDraftParser.ParseQuizDraft(content, questionCount, request.AssignPoints),
             LlmRepairKind.Quiz,
             cancellationToken);
-
-        var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
-            draft.Slots,
-            _chatClient,
-            configured,
-            new QuizAuditOptions(
-                toolProgress,
-                materialSession.TeacherInstructions,
-                CalibratePoints: request.AssignPoints,
-                Difficulty: request.Difficulty,
-                Context: new QuizAuditContext(
-                    Topic: prompt,
-                    QuestionPlan: QuizQuestionPlan.BuildQuestionPlan(
-                        questionCount,
-                        questionTypes,
-                        includeType: false),
-                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
-            cancellationToken);
-        var questions = CollectSurvivingQuestions(
-            audited,
-            draft.Slots,
-            GeneratedQuizDraftParser.EmptyQuizDraftMessage);
-        return new GeneratedQuiz(draft.Title, questions);
+        return (draft.Title, draft.Slots, materialSession.CapturedMaterialExcerpts);
     }
 
     private static List<QuestionContent> CollectSurvivingQuestions(

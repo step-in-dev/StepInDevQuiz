@@ -289,7 +289,7 @@ public sealed class MaterialFolderToolsTests
 
         var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
 
-        Assert.That(list, Is.EqualTo("a.md\nsyllabus.md\nunit1/AGENTS.md\nunit1/notes.txt\nz.md"));
+        Assert.That(list, Is.EqualTo("a.md (1 lines)\nsyllabus.md (1 lines)\nunit1/AGENTS.md (1 lines)\nunit1/notes.txt (1 lines)\nz.md (1 lines)"));
     }
 
     [Test]
@@ -358,8 +358,8 @@ public sealed class MaterialFolderToolsTests
 
         Assert.That(list, Is.Not.Null);
         Assert.That(list!.Split('\n'), Has.Length.EqualTo(MaterialFolderTools.MaxInlineFiles));
-        Assert.That(list, Does.StartWith("file000.md\n"));
-        Assert.That(list, Does.EndWith("\nfile099.md"));
+        Assert.That(list, Does.StartWith("file000.md (1 lines)\n"));
+        Assert.That(list, Does.EndWith("\nfile099.md (1 lines)"));
     }
 
     [Test]

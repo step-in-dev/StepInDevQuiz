@@ -19,6 +19,8 @@ internal static class MaterialPromptGuidance
         var fallback = fallbackInstruction.Trim();
         return $$"""
             Search with grep (batching parallel calls when checking multiple terms), then batch independent read_file calls in parallel in one turn using a large limit (up to 400 lines) or omitting limit to read a whole section in one call instead of paging small chunks.
+            When a file name in the list clearly matches the requested topic or environment, inspect only that file — do not grep or read sibling files from other courses or topics unless the topic spans them or the first file has no matches.
+            When the matching file has 400 lines or fewer, call read_file once from line 1 (offset: 1, limit: 400) instead of grepping and slicing mid-file.
             Do not call a tool again with a similar search. If two searches return no relevant matches for the topic, {{fallback}}.
             """.Trim();
     }

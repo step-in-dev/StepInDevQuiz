@@ -42,35 +42,21 @@ public sealed partial class QuizGenerationService
             ? QuizGenerationQuestionTypes.Matching
             : QuizGenerationQuestionTypes.None;
         var additionRequest = request with { Prompt = prompt, QuestionTypes = questionTypes };
-        var systemPrompt = QuizQuestionAdditionPrompt.BuildSystemPrompt(
-            materialSession.HasMaterials,
-            materialSession.TeacherInstructions,
-            request.AssignPoints,
-            matchingAtMostOnce: questionTypes != QuizGenerationQuestionTypes.Matching);
         var existingContext = QuizQuestionAdditionPrompt.FormatExistingQuizContext(
             request.ExistingQuiz,
             usableExisting,
             request.AssignPoints);
-        var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
+        var (slots, materialExcerpts) = await DraftAdditionalQuestionsAsync(
             additionRequest,
-            questionCount,
+            configured,
             materialSession,
-            alreadyPresentOnceTypes,
-            existingContext);
-        var completionRequest = new LlmCompletionRequest(
-            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress);
-        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
-            _chatClient,
-            completionRequest,
-            content => GeneratedQuizDraftParser.ParseAdditionalQuestionsDraft(
-                content,
-                questionCount,
-                request.AssignPoints),
-            LlmRepairKind.AdditionalQuestions,
+            questionCount,
+            existingContext,
+            toolProgress,
             cancellationToken);
 
         var audited = await GeneratedQuizAuditor.AuditDraftsAsync(
-            draft.Slots,
+            slots,
             _chatClient,
             configured,
             new QuizAuditOptions(
@@ -85,7 +71,7 @@ public sealed partial class QuizGenerationService
                         questionTypes,
                         alreadyPresentOnceTypes,
                         includeType: false),
-                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts,
+                    MaterialExcerpts: materialExcerpts,
                     ExistingQuestions: AuditorExistingQuestions(
                         request.ExistingQuiz,
                         usableExisting,
@@ -94,9 +80,77 @@ public sealed partial class QuizGenerationService
             cancellationToken);
         var questions = CollectSurvivingQuestions(
             audited,
-            draft.Slots,
+            slots,
             GeneratedQuizDraftParser.EmptyAdditionalQuestionsMessage);
         return new GeneratedQuestionsResult(questions, questionCount);
+    }
+
+    private async Task<(IReadOnlyList<QuizAuditDraftSlot> Slots, string? MaterialExcerpts)> DraftAdditionalQuestionsAsync(
+        QuizQuestionAdditionRequest request,
+        LlmSettings configured,
+        MaterialSession materialSession,
+        int questionCount,
+        string existingContext,
+        IProgress<LlmToolActivity>? toolProgress,
+        CancellationToken cancellationToken)
+    {
+        var usableExisting = QuizQuestionAdditionPrompt.GetUsableQuestions(request.ExistingQuiz);
+        var alreadyPresentOnceTypes = usableExisting.Any(question => question.Type == QuestionType.Matching)
+            ? QuizGenerationQuestionTypes.Matching
+            : QuizGenerationQuestionTypes.None;
+        if (questionCount >= QuizShardPartitioner.DraftShardThreshold)
+        {
+            var topic = request.Prompt.Length > 0
+                ? request.Prompt
+                : "(none — continue the existing quiz's topic and language with fresh questions covering untested aspects)";
+            var parallel = await QuizParallelDraftOrchestrator.DraftAsync(
+                _chatClient,
+                configured,
+                materialSession,
+                new QuizParallelDraftRequest
+                {
+                    Topic = topic,
+                    QuestionCount = questionCount,
+                    Difficulty = request.Difficulty,
+                    QuestionTypes = request.QuestionTypes,
+                    AssignPoints = request.AssignPoints,
+                    IncludeTitle = false,
+                    ExistingContext = existingContext,
+                    AlreadyPresentOnceTypes = alreadyPresentOnceTypes,
+                    ExtraAudienceRule = QuizQuestionAdditionPrompt.DedupAudienceRule,
+                    MatchingAtMostOnce = request.QuestionTypes != QuizGenerationQuestionTypes.Matching
+                },
+                toolProgress,
+                cancellationToken);
+            return (parallel.Slots, parallel.MaterialExcerpts);
+        }
+
+        var systemPrompt = QuizQuestionAdditionPrompt.BuildSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions,
+            request.AssignPoints,
+            matchingAtMostOnce: request.QuestionTypes != QuizGenerationQuestionTypes.Matching);
+        var userPrompt = QuizQuestionAdditionPrompt.BuildUserPrompt(
+            request,
+            questionCount,
+            materialSession,
+            alreadyPresentOnceTypes,
+            existingContext);
+        var completionRequest = new LlmCompletionRequest(
+            systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress)
+        {
+            SessionLabel = "Draft"
+        };
+        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
+            completionRequest,
+            content => GeneratedQuizDraftParser.ParseAdditionalQuestionsDraft(
+                content,
+                questionCount,
+                request.AssignPoints),
+            LlmRepairKind.AdditionalQuestions,
+            cancellationToken);
+        return (draft.Slots, materialSession.CapturedMaterialExcerpts);
     }
 
     private static string? AuditorExistingQuestions(

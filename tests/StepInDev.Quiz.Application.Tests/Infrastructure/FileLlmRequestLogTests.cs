@@ -422,4 +422,52 @@ public sealed class FileLlmRequestLogTests
             }
         }
     }
+
+    [Test]
+    public void StartSession_ConcurrentTurns_DoNotClobberSiblingSessions()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            var first = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Draft 1–4");
+            var second = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Draft 5–7");
+
+            Parallel.For(0, 20, index =>
+            {
+                var session = index % 2 == 0 ? first : second;
+                var label = index % 2 == 0 ? "first-body" : "second-body";
+                session.RecordTurn(
+                    1,
+                    jsonObject: true,
+                    toolsEnabled: false,
+                    [new LlmRequestLogMessage("user", label + index)],
+                    label + "-response",
+                    usage: new LlmTurnUsage
+                    {
+                        InputTokens = index % 2 == 0 ? 10 : 20,
+                        OutputTokens = 1,
+                        TotalTokens = index % 2 == 0 ? 11 : 21
+                    });
+            });
+
+            var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("Label: Draft 1–4"));
+            Assert.That(text, Does.Contain("Label: Draft 5–7"));
+            Assert.That(text, Does.Contain("\n\n---\n\n"));
+            Assert.That(text, Does.Contain("first-body"));
+            Assert.That(text, Does.Contain("second-body"));
+            Assert.That(text, Does.Contain("Session total (1 turn): in=10 out=1 total=11"));
+            Assert.That(text, Does.Contain("Session total (1 turn): in=20 out=1 total=21"));
+        }
+        finally
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
 }

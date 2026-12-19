@@ -20,20 +20,35 @@ public sealed class QuizGenerationPromptCachingTests
             5,
             QuizGenerationDifficulty.Easy,
             QuizGenerationQuestionTypes.SingleChoice));
-        var challengeAll = await CaptureAsync(new QuizGenerationRequest(
+        var seven = await CaptureAsync(new QuizGenerationRequest(
             "Decimals",
-            20,
+            7,
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.All));
 
-        Assert.That(challengeAll.SystemPrompt, Is.EqualTo(baseline.SystemPrompt));
-        Assert.That(challengeAll.UserPrompt, Is.Not.EqualTo(baseline.UserPrompt));
+        Assert.That(seven.SystemPrompt, Is.EqualTo(baseline.SystemPrompt));
+        Assert.That(seven.UserPrompt, Is.Not.EqualTo(baseline.UserPrompt));
         Assert.That(baseline.UserPrompt, Does.Contain("Difficulty: Easy"));
-        Assert.That(challengeAll.UserPrompt, Does.Contain("Difficulty: Challenge"));
+        Assert.That(seven.UserPrompt, Does.Contain("Difficulty: Challenge"));
         Assert.That(baseline.UserPrompt, Does.Contain("Use only \"single-choice\" questions"));
-        Assert.That(challengeAll.UserPrompt, Does.Contain("do not use only one of them"));
+        Assert.That(seven.UserPrompt, Does.Contain("do not use only one of them"));
         Assert.That(baseline.UserPrompt, Does.Contain("Number of questions: 5 (return exactly 5 questions)"));
-        Assert.That(challengeAll.UserPrompt, Does.Contain("Number of questions: 20 (return exactly 20 questions)"));
+        Assert.That(seven.UserPrompt, Does.Contain("Number of questions: 7 (return exactly 7 questions)"));
+
+        var sharded = new RoutingGenerationChatClient();
+        await new QuizGenerationService(sharded).Generate(
+            new QuizGenerationRequest("Decimals", 20, QuizGenerationDifficulty.Challenge, QuizGenerationQuestionTypes.All),
+            Settings);
+        var draftPrompts = sharded.UserPrompts
+            .Where(prompt => prompt.Contains("Assignment: write ONLY questions", StringComparison.Ordinal))
+            .ToList();
+        Assert.That(draftPrompts, Has.Count.EqualTo(5));
+        var prefixes = draftPrompts
+            .Select(prompt => prompt[..prompt.IndexOf("Assignment: write ONLY questions", StringComparison.Ordinal)])
+            .Distinct()
+            .ToList();
+        Assert.That(prefixes, Has.Count.EqualTo(1));
+        Assert.That(draftPrompts[0], Does.Contain("Number of questions: 20"));
 
         var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -49,7 +64,7 @@ public sealed class QuizGenerationPromptCachingTests
                 [MaterialSelection.Folder(folder)]));
             var materialsChallenge = await CaptureAsync(new QuizGenerationRequest(
                 "Decimals",
-                20,
+                7,
                 QuizGenerationDifficulty.Challenge,
                 QuizGenerationQuestionTypes.All,
                 [MaterialSelection.Folder(folder)]));
@@ -85,7 +100,7 @@ public sealed class QuizGenerationPromptCachingTests
             Does.Contain(CompactJsonRule));
         var otherGeneration = await CaptureAsync(new QuizGenerationRequest(
             "Decimals",
-            7,
+            5,
             QuizGenerationDifficulty.Challenge,
             QuizGenerationQuestionTypes.SingleChoice));
         Assert.That(otherGeneration.AuditorSystemPrompt, Is.EqualTo(generation.AuditorSystemPrompt));
@@ -100,8 +115,9 @@ public sealed class QuizGenerationPromptCachingTests
 
     private static async Task<(string SystemPrompt, string UserPrompt, string AuditorSystemPrompt)> CaptureAsync(QuizGenerationRequest request)
     {
-        var client = new FakeLlmChatClient(MixedTypesJson(), OkAuditJson(1, 2, 3));
+        var client = new RoutingGenerationChatClient();
         await new QuizGenerationService(client).Generate(request, Settings);
-        return (client.SystemPrompts[0], client.UserPrompts[0], client.SystemPrompts[1]);
+        var auditorIndex = client.SessionLabelsPerCall.FindIndex(label => label is not null && label.StartsWith("Audit", StringComparison.Ordinal));
+        return (client.SystemPrompts[0], client.UserPrompts[0], client.SystemPrompts[auditorIndex]);
     }
 }

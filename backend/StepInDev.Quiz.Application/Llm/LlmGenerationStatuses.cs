@@ -2,6 +2,7 @@ namespace StepInDev.Quiz.Application.Llm;
 
 public static class LlmGenerationStatuses
 {
+    public const string PlanningQuiz = "Составляем план теста…";
     public const string WritingQuestions = "Модель составляет вопросы…";
     public const string WritingCrosswordWords = "Модель составляет слова и описания…";
     public const string WritingCrosswordClues = "Модель составляет описания…";

@@ -81,19 +81,13 @@ public sealed class QuizVariantService : IQuizVariantService
         var materialSession = LlmGenerationHelper.CreateMaterialSession(
             request.Materials,
             toolProgress);
-        var systemPrompt = BuildSystemPrompt(
-            materialSession.HasMaterials,
-            materialSession.TeacherInstructions);
-        var userPrompt = BuildUserPrompt(
-            source.Title,
+        var (draft, materialExcerpts) = await DraftVariantAsync(
+            configured,
+            materialSession,
+            source,
             textSlots,
-            materialSession.HasMaterials,
-            materialSession.InlineFileList);
-        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
-            _chatClient,
-            new LlmCompletionRequest(systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress),
-            content => GeneratedQuizDraftParser.ParseVariantDraft(content, source, textSlots, imageSlots),
-            LlmRepairKind.Variant,
+            imageSlots,
+            toolProgress,
             cancellationToken);
 
         var sources = new QuestionContent?[source.Questions.Count];
@@ -113,9 +107,17 @@ public sealed class QuizVariantService : IQuizVariantService
                 (index, candidate) => AcceptAuditRewrite(sources, index, candidate),
                 Context: new QuizAuditContext(
                     Topic: source.Title?.Trim(),
-                    MaterialExcerpts: materialSession.CapturedMaterialExcerpts)),
+                    MaterialExcerpts: materialExcerpts)),
             cancellationToken);
 
+        return CollectVariantResult(draft, audited, imageSlots.Count);
+    }
+
+    private static QuizVariantResult CollectVariantResult(
+        QuizAuditDraft draft,
+        IReadOnlyList<QuestionContent?> audited,
+        int copiedImageQuestions)
+    {
         var surviving = new List<QuestionContent>(draft.Slots.Count);
         var survivingText = 0;
         for (var index = 0; index < draft.Slots.Count; index++)
@@ -140,7 +142,48 @@ public sealed class QuizVariantService : IQuizVariantService
                 firstError ?? "В сгенерированном тесте должен быть хотя бы один вопрос.");
         }
 
-        return new QuizVariantResult(new GeneratedQuiz(draft.Title, surviving), imageSlots.Count);
+        return new QuizVariantResult(new GeneratedQuiz(draft.Title, surviving), copiedImageQuestions);
+    }
+
+    private async Task<(QuizAuditDraft Draft, string? MaterialExcerpts)> DraftVariantAsync(
+        LlmSettings configured,
+        MaterialSession materialSession,
+        QuizContent source,
+        List<(int Index, QuestionContent Question)> textSlots,
+        List<(int Index, QuestionContent Question)> imageSlots,
+        IProgress<LlmToolActivity>? toolProgress,
+        CancellationToken cancellationToken)
+    {
+        if (textSlots.Count >= QuizShardPartitioner.DraftShardThreshold)
+        {
+            return await QuizVariantParallelDraft.DraftAsync(
+                _chatClient,
+                configured,
+                materialSession,
+                source,
+                textSlots,
+                toolProgress,
+                cancellationToken);
+        }
+
+        var systemPrompt = BuildSystemPrompt(
+            materialSession.HasMaterials,
+            materialSession.TeacherInstructions);
+        var userPrompt = BuildUserPrompt(
+            source.Title,
+            textSlots,
+            materialSession.HasMaterials,
+            materialSession.InlineFileList);
+        var draft = await LlmGenerationHelper.CompleteWithRepairAsync(
+            _chatClient,
+            new LlmCompletionRequest(systemPrompt, userPrompt, configured, materialSession.Tools, toolProgress)
+            {
+                SessionLabel = "Variant"
+            },
+            content => GeneratedQuizDraftParser.ParseVariantDraft(content, source, textSlots, imageSlots),
+            LlmRepairKind.Variant,
+            cancellationToken);
+        return (draft, materialSession.CapturedMaterialExcerpts);
     }
 
     internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
@@ -225,7 +268,7 @@ public sealed class QuizVariantService : IQuizVariantService
         return builder.ToString().TrimEnd();
     }
 
-    private static string SerializeSourceQuestions(
+    internal static string SerializeSourceQuestions(
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots)
     {
         var items = new List<VariantSourceQuestionPayload>(textSlots.Count);

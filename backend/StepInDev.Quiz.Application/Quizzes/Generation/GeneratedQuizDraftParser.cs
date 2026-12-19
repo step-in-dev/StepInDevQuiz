@@ -17,7 +17,7 @@ internal sealed record QuizAuditDraftSlot(
 
 internal sealed record QuizAuditDraft(string Title, IReadOnlyList<QuizAuditDraftSlot> Slots);
 
-internal static class GeneratedQuizDraftParser
+internal static partial class GeneratedQuizDraftParser
 {
     internal const string EmptyQuizDraftMessage = "В сгенерированном тесте должен быть хотя бы один вопрос.";
     internal const string EmptyAdditionalQuestionsMessage = "В ответе модели должен быть хотя бы один вопрос.";

@@ -14,6 +14,12 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private const string UserAgent = "StepInDev.Quiz.Desktop/1.0";
     private const int MaxToolRounds = 35;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromMinutes(5);
+    private static readonly HttpClient SharedHttpClient = new(
+        new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(10) })
+    {
+        Timeout = Timeout.InfiniteTimeSpan
+    };
+    private static readonly HttpClientPipelineTransport SharedTransport = new(SharedHttpClient);
 
     private readonly ILlmRequestLog _requestLog;
     private readonly PipelineTransport? _transport;
@@ -63,10 +69,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             NetworkTimeout = RequestTimeout,
             UserAgentApplicationId = "StepInDev.Quiz.Desktop"
         };
-        if (_transport is not null)
-        {
-            clientOptions.Transport = _transport;
-        }
+        clientOptions.Transport = _transport ?? SharedTransport;
 
         clientOptions.AddPolicy(
             new RequestHeaderPolicy(Guid.NewGuid().ToString("N")),
@@ -86,11 +89,12 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
             string.IsNullOrWhiteSpace(writingStatus)
                 ? LlmGenerationStatuses.WritingQuestions
                 : writingStatus,
-            reasoningEffort);
-        _requestLog.BeginSession(
-            configured.Model,
-            configured.BaseUrl,
-            tools?.Tools.Select(tool => tool.Name).ToArray() ?? []);
+            reasoningEffort,
+            _requestLog.StartSession(
+                configured.Model,
+                configured.BaseUrl,
+                tools?.Tools.Select(tool => tool.Name).ToArray() ?? [],
+                options?.SessionLabel));
 
         try
         {
@@ -314,7 +318,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         call.Turn++;
         var logMessages = messages.Select(ToLogMessage).ToArray();
         var loggedEffort = includeReasoningEffort ? call.ReasoningEffort : (LlmReasoningEffort?)null;
-        _requestLog.RecordTurn(
+        call.LogSession.RecordTurn(
             call.Turn,
             jsonObject,
             tools is not null,
@@ -333,7 +337,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         if (_requestLog is not NullLlmRequestLog)
         {
             var diagnostics = LlmUsageExtractor.ExtractDiagnostics(result, elapsed);
-            _requestLog.RecordTurn(
+            call.LogSession.RecordTurn(
                 call.Turn,
                 jsonObject,
                 tools is not null,
@@ -434,7 +438,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     private sealed class CallState(
         IProgress<LlmToolActivity>? progress,
         string writingStatus,
-        LlmReasoningEffort reasoningEffort)
+        LlmReasoningEffort reasoningEffort,
+        ILlmRequestLogSession logSession)
     {
         public int Turn;
         public bool IncludeReasoningEffort { get; set; } = true;
@@ -442,6 +447,7 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         public IProgress<LlmToolActivity>? Progress { get; } = progress;
         public string WritingStatus { get; } = writingStatus;
         public LlmReasoningEffort ReasoningEffort { get; } = reasoningEffort;
+        public ILlmRequestLogSession LogSession { get; } = logSession;
     }
 
     private sealed class RequestHeaderPolicy : PipelinePolicy

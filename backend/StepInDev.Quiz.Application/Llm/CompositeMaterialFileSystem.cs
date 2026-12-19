@@ -86,15 +86,19 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
 
     public string? TryBuildInlineFileList(int maxFiles, int maxChars)
     {
-        var paths = EnumerateFilesUnder(MaterialEntry.Directory(string.Empty))
-            .Select(file => file.VirtualPath)
+        var files = EnumerateFilesUnder(MaterialEntry.Directory(string.Empty))
             .Take(maxFiles + 1)
             .ToList();
-        if (paths.Count == 0 || paths.Count > maxFiles)
+        if (files.Count == 0 || files.Count > maxFiles)
         {
             return null;
         }
 
+        var paths = files
+            .Select(file => MaterialLineCounter.FormatInlineFileLine(
+                file.VirtualPath,
+                MaterialLineCounter.CountLines(file)))
+            .ToList();
         var totalChars = paths.Sum(path => path.Length) + paths.Count - 1;
         if (totalChars > maxChars)
         {

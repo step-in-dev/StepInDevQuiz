@@ -5,13 +5,14 @@ namespace StepInDev.Quiz.Application.Llm;
 internal sealed class CapturingLlmToolSession : ILlmToolSession
 {
     public const int MaxCapturedChars = 10_000;
+    public const int MaxDraftCapturedChars = 24_000;
     public const int MaxRecentReads = 6;
 
     private const string TruncatedSuffix = "\n… (truncated)";
 
     private readonly ILlmToolSession _inner;
     private readonly object _gate = new();
-    private readonly List<string> _excerpts = [];
+    private readonly List<CapturedRead> _excerpts = [];
 
     public CapturingLlmToolSession(ILlmToolSession inner)
     {
@@ -36,9 +37,12 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         return result;
     }
 
-    public string? FormatCapturedExcerpts()
+    public string? FormatCapturedExcerpts() =>
+        FormatCapturedExcerpts(preferredPaths: null, MaxCapturedChars);
+
+    public string? FormatCapturedExcerpts(IReadOnlyCollection<string>? preferredPaths, int maxChars = MaxCapturedChars)
     {
-        List<string> snapshot;
+        List<CapturedRead> snapshot;
         lock (_gate)
         {
             if (_excerpts.Count == 0)
@@ -49,28 +53,30 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
             snapshot = [.. _excerpts];
         }
 
-        var contentBudget = MaxCapturedChars - (snapshot.Count - 1) * 2;
+        var selected = SelectExcerpts(snapshot, preferredPaths);
+        var texts = selected.Select(item => item.Excerpt).ToList();
+        var contentBudget = maxChars - (texts.Count - 1) * 2;
         var totalLength = 0;
-        for (var i = 0; i < snapshot.Count; i++)
+        for (var i = 0; i < texts.Count; i++)
         {
-            totalLength += snapshot[i].Length;
+            totalLength += texts[i].Length;
         }
 
         if (totalLength <= contentBudget)
         {
-            return string.Join("\n\n", snapshot);
+            return string.Join("\n\n", texts);
         }
 
-        var allocated = ComputeFairAllocations(snapshot, contentBudget);
-        var builder = new StringBuilder(MaxCapturedChars);
-        for (var i = 0; i < snapshot.Count; i++)
+        var allocated = ComputeFairAllocations(texts, contentBudget);
+        var builder = new StringBuilder(maxChars);
+        for (var i = 0; i < texts.Count; i++)
         {
             if (i > 0)
             {
                 builder.Append("\n\n");
             }
 
-            var excerpt = snapshot[i];
+            var excerpt = texts[i];
             builder.Append(excerpt.Length <= allocated[i]
                 ? excerpt
                 : TrimExcerpt(excerpt, allocated[i]));
@@ -79,21 +85,71 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         return builder.ToString();
     }
 
+    private static List<CapturedRead> SelectExcerpts(
+        List<CapturedRead> snapshot,
+        IReadOnlyCollection<string>? preferredPaths)
+    {
+        if (preferredPaths is null || preferredPaths.Count == 0)
+        {
+            return snapshot;
+        }
+
+        var preferred = preferredPaths
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path.Trim().Replace('\\', '/'))
+            .ToList();
+        if (preferred.Count == 0)
+        {
+            return snapshot;
+        }
+
+        var filtered = snapshot
+            .Where(item => preferred.Exists(path => PathMatches(item.Path, path)))
+            .ToList();
+        return filtered.Count > 0 ? filtered : snapshot;
+    }
+
+    private static bool PathMatches(string capturedPath, string preferredPath)
+    {
+        if (string.Equals(capturedPath, preferredPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return capturedPath.EndsWith("/" + preferredPath, StringComparison.OrdinalIgnoreCase)
+            || preferredPath.EndsWith("/" + capturedPath, StringComparison.OrdinalIgnoreCase);
+    }
+
     private void RecordExcerpt(string excerpt)
     {
+        var path = ParsePath(excerpt);
         lock (_gate)
         {
-            if (_excerpts.Exists(existing => string.Equals(existing, excerpt, StringComparison.Ordinal)))
+            if (_excerpts.Exists(existing => string.Equals(existing.Excerpt, excerpt, StringComparison.Ordinal)))
             {
                 return;
             }
 
-            _excerpts.Add(excerpt);
+            _excerpts.Add(new CapturedRead(path, excerpt));
             if (_excerpts.Count > MaxRecentReads)
             {
                 _excerpts.RemoveAt(0);
             }
         }
+    }
+
+    private static string ParsePath(string excerpt)
+    {
+        var headerEnd = excerpt.IndexOf('\n');
+        var header = headerEnd < 0 ? excerpt : excerpt[..headerEnd];
+        if (!header.StartsWith("# ", StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        var rest = header[2..];
+        var linesAt = rest.IndexOf(" lines ", StringComparison.Ordinal);
+        return linesAt < 0 ? rest.Trim() : rest[..linesAt].Trim();
     }
 
     private static bool IsSuccessfulRead(string result)
@@ -171,4 +227,6 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
 
         return keep;
     }
+
+    private readonly record struct CapturedRead(string Path, string Excerpt);
 }

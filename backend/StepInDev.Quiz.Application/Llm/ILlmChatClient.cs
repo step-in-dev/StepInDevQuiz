@@ -11,7 +11,8 @@ public sealed record LlmChatCallOptions(
     ILlmToolSession? Tools = null,
     IProgress<LlmToolActivity>? Progress = null,
     string? WritingStatus = null,
-    LlmReasoningEffort ReasoningEffort = LlmReasoningEffort.None);
+    LlmReasoningEffort ReasoningEffort = LlmReasoningEffort.None,
+    string? SessionLabel = null);
 
 public interface ILlmChatClient
 {

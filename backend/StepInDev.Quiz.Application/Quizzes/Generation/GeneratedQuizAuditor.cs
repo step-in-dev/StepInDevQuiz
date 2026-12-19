@@ -70,42 +70,14 @@ internal static class GeneratedQuizAuditor
         ArgumentNullException.ThrowIfNull(chatClient);
         ArgumentNullException.ThrowIfNull(settings);
 
-        var calibratePoints = options?.CalibratePoints == true && options.SourceByIndex is null;
-        try
-        {
-            var configured = settings.Normalized();
-            var payload = new List<QuizAuditRequestItem>(auditSlots.Count);
-            for (var auditIndex = 0; auditIndex < auditSlots.Count; auditIndex++)
-            {
-                var slotIndex = auditSlots[auditIndex];
-                var source = SourceAt(options?.SourceByIndex, slotIndex);
-                // Number by slot position so each item's number matches the
-                // "У вопроса N ..." numbering inside any validationError, even
-                // when earlier slots are skipped (unknown type, preserved image).
-                payload.Add(GeneratedQuizDraftParser.ToRequestItem(slotIndex + 1, slots[slotIndex], source));
-            }
-
-            options?.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.CheckingQuestions));
-            var systemPrompt = BuildSystemPrompt(options?.TeacherInstructions, calibratePoints);
-            var userPrompt = BuildUserPrompt(payload, calibratePoints, options?.Difficulty, options?.Context);
-            var content = await GeneratedQuizAuditCompletion.CompleteWithRetryAsync(
-                chatClient,
-                systemPrompt,
-                userPrompt,
-                configured,
-                cancellationToken);
-
-            ApplyResults(output, slots, auditSlots, content, options, calibratePoints);
-            return FinishCalibration(output, options, calibratePoints);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            return FinishCalibration(output, options, calibratePoints);
-        }
+        return await GeneratedQuizAuditRunner.RunAsync(
+            slots,
+            auditSlots,
+            output,
+            chatClient,
+            settings,
+            options,
+            cancellationToken);
     }
 
     internal static string BuildSystemPrompt(string? teacherInstructions, bool calibratePoints = false)
@@ -165,7 +137,7 @@ internal static class GeneratedQuizAuditor
             """;
     }
 
-    private static string BuildUserPrompt(
+    internal static string BuildUserPrompt(
         List<QuizAuditRequestItem> payload,
         bool calibratePoints = false,
         QuizGenerationDifficulty? difficulty = null,
@@ -215,7 +187,7 @@ internal static class GeneratedQuizAuditor
             .Append('\n');
     }
 
-    private static void ApplyResults(
+    internal static void ApplyResults(
         QuestionContent?[] output,
         IReadOnlyList<QuizAuditDraftSlot> slots,
         List<int> auditSlots,
@@ -244,7 +216,7 @@ internal static class GeneratedQuizAuditor
         }
     }
 
-    private static QuestionContent?[] FinishCalibration(
+    internal static QuestionContent?[] FinishCalibration(
         QuestionContent?[] output,
         QuizAuditOptions? options,
         bool calibratePoints)
@@ -458,7 +430,7 @@ internal static class GeneratedQuizAuditor
         return draftRule ?? new OpenTextRule();
     }
 
-    private static QuestionContent? SourceAt(
+    internal static QuestionContent? SourceAt(
         IReadOnlyList<QuestionContent?>? sourceByIndex,
         int questionIndex)
     {

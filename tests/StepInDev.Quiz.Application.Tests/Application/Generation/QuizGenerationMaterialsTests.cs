@@ -220,7 +220,7 @@ public sealed class QuizGenerationMaterialsTests
         Assert.That(client1.UserPrompts[0], Is.Not.EqualTo(client2.UserPrompts[0]));
         Assert.That(client1.UserPrompts[0], Does.Contain("Files in materials folder"));
         Assert.That(client1.UserPrompts[0], Does.Contain("questions).\n\nMaterials folder:"));
-        Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md\n\nQuestion plan"));
+        Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md (1 lines)\n\nQuestion plan"));
         Assert.That(client1.UserPrompts[0], Does.Contain("syllabus.md"));
         Assert.That(client1.UserPrompts[0], Does.Not.Contain("different.md"));
         Assert.That(client2.UserPrompts[0], Does.Contain("different.md"));
