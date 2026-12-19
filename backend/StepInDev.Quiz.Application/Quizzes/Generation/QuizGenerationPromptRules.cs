@@ -13,7 +13,8 @@ internal static class QuizGenerationPromptRules
             profile,
             pointsTarget,
             materials: string.Empty,
-            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).");
+            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).",
+            shardAssignment: true);
     }
 
     public static string FormatUnshardedHeader(
@@ -25,7 +26,7 @@ internal static class QuizGenerationPromptRules
         var pointsTarget = spec.AssignPoints
             ? $"\n- {profile.PointsTarget}"
             : string.Empty;
-        return FormatRulesHeader(spec, profile, pointsTarget, materials, countLine);
+        return FormatRulesHeader(spec, profile, pointsTarget, materials, countLine, shardAssignment: false);
     }
 
     private static string FormatRulesHeader(
@@ -33,14 +34,15 @@ internal static class QuizGenerationPromptRules
         DifficultyProfile profile,
         string pointsTarget,
         string materials,
-        string countLine) =>
+        string countLine,
+        bool shardAssignment) =>
         $"""
             Difficulty: {QuizGenerationService.DifficultyLabel(spec.Difficulty)}
             - {profile.Instruction}
             - {profile.SizeRule}
             - {profile.EdgeRule}{pointsTarget}
             Question types: {QuizGenerationService.QuestionTypesLabel(spec.QuestionTypes)}
-            - {QuestionTypesInstruction(spec.QuestionTypes)}
+            - {QuestionTypesInstruction(spec.QuestionTypes, shardAssignment)}
             {countLine}
             {materials}
             """;
@@ -80,7 +82,7 @@ internal static class QuizGenerationPromptRules
         };
     }
 
-    private static string QuestionTypesInstruction(QuizGenerationQuestionTypes questionTypes)
+    private static string QuestionTypesInstruction(QuizGenerationQuestionTypes questionTypes, bool shardAssignment)
     {
         var names = TypeJsonNames(questionTypes);
         var quoted = FormatQuotedTypeNames(names);
@@ -89,7 +91,8 @@ internal static class QuizGenerationPromptRules
             return $"Use only {quoted} questions. Do not include other question types.";
         }
 
-        return $"Use only {quoted} questions. Do not include other question types. When the requested question count is greater than 1, do not use only one of them.";
+        var countWord = shardAssignment ? "assigned" : "requested";
+        return $"Use only {quoted} questions. Do not include other question types. When the {countWord} question count is greater than 1, do not use only one of them.";
     }
 
     internal static List<string> TypeJsonNames(QuizGenerationQuestionTypes questionTypes)

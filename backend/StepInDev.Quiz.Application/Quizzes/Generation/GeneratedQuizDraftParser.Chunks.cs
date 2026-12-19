@@ -60,7 +60,7 @@ internal static partial class GeneratedQuizDraftParser
         if (document.Questions is null || document.Questions.Count != chunkTextSlots.Count)
         {
             throw new QuizGenerationException(
-                $"Вариант должен содержать ровно {chunkTextSlots.Count} вопрос(ов) без изображения.");
+                $"Фрагмент варианта должен содержать ровно {chunkTextSlots.Count} вопрос(ов) без изображения.");
         }
 
         var slots = new List<(int Index, QuizAuditDraftSlot Slot)>(chunkTextSlots.Count);

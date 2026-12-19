@@ -29,21 +29,7 @@ internal static class QuizShardPartitioner
 
     public static int DraftChunkSize(int questionCount) => questionCount > 20 ? 5 : 4;
 
-    public static Task<TResult[]> RunBoundedAsync<TItem, TResult>(
-        IReadOnlyList<TItem> items,
-        Func<TItem, int, CancellationToken, Task<TResult>> worker,
-        int maxConcurrency,
-        CancellationToken cancellationToken) =>
-        RunBoundedCoreAsync(items, worker, maxConcurrency, cancellationToken);
-
-    public static Task<TResult[]> RunBoundedFailFastAsync<TItem, TResult>(
-        IReadOnlyList<TItem> items,
-        Func<TItem, int, CancellationToken, Task<TResult>> worker,
-        int maxConcurrency,
-        CancellationToken cancellationToken) =>
-        RunBoundedCoreAsync(items, worker, maxConcurrency, cancellationToken);
-
-    private static async Task<TResult[]> RunBoundedCoreAsync<TItem, TResult>(
+    public static async Task<TResult[]> RunBoundedAsync<TItem, TResult>(
         IReadOnlyList<TItem> items,
         Func<TItem, int, CancellationToken, Task<TResult>> worker,
         int maxConcurrency,

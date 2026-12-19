@@ -10,7 +10,8 @@ internal enum LlmRepairKind
     AdditionalQuestions,
     Blueprint,
     QuizChunk,
-    VariantResearch
+    VariantResearch,
+    VariantChunk
 }
 
 internal sealed record MaterialSession(
@@ -143,6 +144,10 @@ public static class LlmGenerationHelper
                 "variant research JSON",
                 "Return a corrected json object only ({\"title\":\"...\",\"materialFiles\":[\"file.txt\"]}). Do not call tools. Keep the same source quiz and language. Fix only what the error requires.",
                 "The previous variant research JSON was invalid."),
+            LlmRepairKind.VariantChunk => (
+                "variant questions JSON",
+                "Return corrected questions as a json object only ({ \"questions\": [...] }). Do not call tools. Keep the same assigned source questions, types, and language. Fix only what the error requires. Every non-matching prompt must differ from the source; matching may keep the stem when pairs differ. Multiple-choice correct sets, order steps, and matching pairs must differ; an open-text or single-choice fixed term may stay the same. Do not make an answer wrong to make it differ.",
+                "The previous questions JSON was invalid."),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
         };
         var error = string.IsNullOrWhiteSpace(errorMessage) ? defaultError : errorMessage.Trim();

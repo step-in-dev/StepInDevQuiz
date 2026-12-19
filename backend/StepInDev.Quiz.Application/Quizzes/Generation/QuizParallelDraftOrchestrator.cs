@@ -69,7 +69,7 @@ internal static class QuizParallelDraftOrchestrator
         var ranges = QuizShardPartitioner.Partition(
             request.QuestionCount,
             QuizShardPartitioner.DraftChunkSize(request.QuestionCount));
-        var chunkSlots = await QuizShardPartitioner.RunBoundedFailFastAsync(
+        var chunkSlots = await QuizShardPartitioner.RunBoundedAsync(
             ranges,
             (range, _, token) => DraftChunkAsync(
                 chatClient,

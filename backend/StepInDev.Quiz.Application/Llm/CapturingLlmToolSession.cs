@@ -141,7 +141,10 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
             if (indexByPath.TryGetValue(key, out var existing))
             {
                 var previous = collapsed[existing];
-                collapsed[existing] = previous with { Excerpt = previous.Excerpt + "\n\n" + read.Excerpt };
+                collapsed.RemoveAt(existing);
+                ShiftIndexesAfterRemoval(indexByPath, existing);
+                collapsed.Add(previous with { Excerpt = previous.Excerpt + "\n\n" + read.Excerpt });
+                indexByPath[key] = collapsed.Count - 1;
                 continue;
             }
 
@@ -150,6 +153,17 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         }
 
         return collapsed;
+    }
+
+    private static void ShiftIndexesAfterRemoval(Dictionary<string, int> indexByPath, int removed)
+    {
+        foreach (var key in indexByPath.Keys.ToArray())
+        {
+            if (indexByPath[key] > removed)
+            {
+                indexByPath[key]--;
+            }
+        }
     }
 
     private static List<CapturedRead> TakeRecent(List<CapturedRead> snapshot)

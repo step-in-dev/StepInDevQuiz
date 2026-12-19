@@ -196,7 +196,9 @@ public sealed class QuizVariantService : IQuizVariantService
         var intro = VariantSystemIntro(hasMaterials, excerptsProvided, searchRules);
 
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
-        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(includePoints: false);
+        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(
+            includePoints: false,
+            includeTitle: !shardAssignment);
         var countRule = shardAssignment
             ? "- Return exactly the assigned number of questions in the same order and with the same type string as the assigned source list. Do not include a points field (copied from source)."
             : "- Return the exact requested count in the same order and with the same type string as the source list. Do not include a points field (copied from source).";

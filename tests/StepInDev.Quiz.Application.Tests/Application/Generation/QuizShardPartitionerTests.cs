@@ -37,7 +37,7 @@ public sealed class QuizShardPartitionerTests
             async (item, _, token) =>
             {
                 var now = Interlocked.Increment(ref current);
-                Interlocked.Exchange(ref peak, Math.Max(peak, now));
+                RaisePeak(ref peak, now);
                 await Task.Delay(20, token);
                 Interlocked.Decrement(ref current);
                 return item * 10;
@@ -53,14 +53,14 @@ public sealed class QuizShardPartitionerTests
 
     [Test]
     [CancelAfter(5000)]
-    public async Task RunBoundedFailFastAsync_CancelsSiblingsOnFirstFailure()
+    public async Task RunBoundedAsync_CancelsSiblingsOnFirstFailure()
     {
         var started = 0;
         var cancelled = 0;
         var items = new[] { 0, 1, 2 };
 
         var error = Assert.ThrowsAsync<InvalidOperationException>(
-            () => QuizShardPartitioner.RunBoundedFailFastAsync(
+            () => QuizShardPartitioner.RunBoundedAsync(
                 items,
                 async (item, _, token) =>
                 {
@@ -93,13 +93,13 @@ public sealed class QuizShardPartitionerTests
 
     [Test]
     [CancelAfter(5000)]
-    public async Task RunBoundedFailFastAsync_CancelsSiblingsOnTimeoutCancellation()
+    public async Task RunBoundedAsync_CancelsSiblingsOnTimeoutCancellation()
     {
         var cancelled = 0;
         var items = new[] { 0, 1, 2 };
 
         var error = Assert.ThrowsAsync<TaskCanceledException>(
-            () => QuizShardPartitioner.RunBoundedFailFastAsync(
+            () => QuizShardPartitioner.RunBoundedAsync(
                 items,
                 async (item, _, token) =>
                 {
@@ -126,5 +126,19 @@ public sealed class QuizShardPartitionerTests
 
         Assert.That(error!.Message, Is.EqualTo("provider timed out"));
         Assert.That(cancelled, Is.EqualTo(2));
+    }
+
+    private static void RaisePeak(ref int peak, int now)
+    {
+        int observed;
+        do
+        {
+            observed = Volatile.Read(ref peak);
+            if (now <= observed)
+            {
+                return;
+            }
+        }
+        while (Interlocked.CompareExchange(ref peak, now, observed) != observed);
     }
 }

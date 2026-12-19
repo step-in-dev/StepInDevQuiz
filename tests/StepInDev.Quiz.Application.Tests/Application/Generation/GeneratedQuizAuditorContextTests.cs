@@ -166,6 +166,28 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_CollapseKeepsMostRecentlyPagedFile()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        inner.NextResult = "# textbook.md lines 1-20\nFirst textbook page.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        for (var index = 1; index <= CapturingLlmToolSession.MaxRecentReads; index++)
+        {
+            inner.NextResult = $"# other{index}.md lines 1-1\nSibling {index}.";
+            await session.ExecuteAsync("read_file", $$"""{"path":"other{{index}}.md"}""", CancellationToken.None);
+        }
+
+        inner.NextResult = "# textbook.md lines 21-40\nLatest textbook page.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+
+        var excerpts = session.FormatCapturedExcerpts();
+        Assert.That(excerpts, Does.Contain("First textbook page."));
+        Assert.That(excerpts, Does.Contain("Latest textbook page."));
+        Assert.That(excerpts, Does.Not.Contain("Sibling 1."));
+    }
+
+    [Test]
     public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
     {
         const string emoji = "\uD83D\uDE00";

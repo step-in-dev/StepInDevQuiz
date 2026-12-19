@@ -41,7 +41,7 @@ internal static class QuizVariantParallelDraft
             textSlots.Count,
             QuizShardPartitioner.DraftChunkSize(textSlots.Count));
         var chunkCall = new VariantChunkCall(chatClient, configured, source, textSlots, prefix, systemPrompt);
-        var chunks = await QuizShardPartitioner.RunBoundedFailFastAsync(
+        var chunks = await QuizShardPartitioner.RunBoundedAsync(
             ranges,
             (range, index, token) => DraftChunkAsync(
                 chunkCall,
@@ -76,14 +76,11 @@ internal static class QuizVariantParallelDraft
             {{MaterialPromptGuidance.ToolCatalogBlock}}
 
             {{searchRules}}
-            Reply with a json object only: {"title":"...","materialFiles":["file.txt"]}.{{GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions)}}
+            Reply with a json object only: {"title":"...","materialFiles":["file.txt"]}.
+            - Write the title in the same language as the source quiz.
+            - materialFiles lists the materials files you actually used; omit it or use [] when none were read.{{GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions)}}
             """;
-        var userPrompt = QuizVariantService.BuildUserPrompt(
-            source.Title,
-            textSlots,
-            hasMaterials: true,
-            materialSession.InlineFileList)
-            + "\nReturn only the variant title and the materials files you used. Do not rewrite the questions yet.";
+        var userPrompt = BuildResearchUserPrompt(source, textSlots, materialSession.InlineFileList);
         var completionRequest = new LlmCompletionRequest(
             systemPrompt,
             userPrompt,
@@ -101,6 +98,27 @@ internal static class QuizVariantParallelDraft
             ParseResearch,
             LlmRepairKind.VariantResearch,
             cancellationToken);
+    }
+
+    private static string BuildResearchUserPrompt(
+        QuizContent source,
+        IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
+        string? materialFilesSummary)
+    {
+        var builder = new StringBuilder();
+        builder.Append("Source title: ").Append(source.Title.Trim()).AppendLine();
+        builder.Append("Number of source questions: ")
+            .Append(textSlots.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .AppendLine();
+        builder.Append(MaterialPromptGuidance.FormatUserMaterialsBlock(
+            "Keep terms and notation from those files.",
+            materialFilesSummary));
+        builder.AppendLine();
+        builder.AppendLine("Source questions (JSON array; read-only context for terms, notation, and facts):");
+        builder.AppendLine(QuizVariantService.SerializeSourceQuestions(textSlots));
+        builder.AppendLine();
+        builder.Append("Return only the variant title and the materials files you used. Do not rewrite the questions yet.");
+        return builder.ToString();
     }
 
     private static VariantResearchDocument ParseResearch(string? content)
@@ -162,7 +180,7 @@ internal static class QuizVariantParallelDraft
             call.ChatClient,
             completionRequest,
             content => GeneratedQuizDraftParser.ParseVariantChunkDraft(content, call.Source, chunk, expectTitle),
-            LlmRepairKind.Variant,
+            LlmRepairKind.VariantChunk,
             cancellationToken);
     }
 

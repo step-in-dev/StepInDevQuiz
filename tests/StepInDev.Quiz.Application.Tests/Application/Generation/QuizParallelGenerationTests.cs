@@ -40,6 +40,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("focus 1"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Total quiz size: 10 questions"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Follow the Full quiz blueprint."));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("When the assigned question count is greater than 1"));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("When the requested question count is greater than 1"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Follow the question plan."));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Question plan (write the questions in this order"));
         Assert.That(client.SystemPrompts[0], Does.Contain("do not assign the same code pattern or mistake to two slots"));
@@ -291,8 +293,15 @@ public sealed class QuizParallelGenerationTests
             Assert.That(client.SystemPrompts[0], Does.Contain("Keep classroom wording."));
             Assert.That(client.SystemPrompts[0], Does.Contain("inspect only that file"));
             Assert.That(client.SystemPrompts[0], Does.Contain("400 lines or fewer"));
+            Assert.That(client.SystemPrompts[0], Does.Contain("same language as the source quiz"));
+            Assert.That(client.SystemPrompts[0], Does.Contain("materialFiles lists the materials files you actually used"));
+            Assert.That(client.UserPrompts[0], Does.Contain("Do not rewrite the questions yet."));
+            Assert.That(client.UserPrompts[0], Does.Contain("read-only context for terms, notation, and facts"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("Rewrite each question below into a parallel item"));
+            Assert.That(client.UserPrompts[0], Does.Not.Contain("matches this length and order"));
             var chunkSystem = client.SystemPrompts.First(prompt => prompt.Contains("assigned number of questions", StringComparison.Ordinal));
             Assert.That(chunkSystem, Does.Contain("materials excerpts in the user message"));
+            Assert.That(chunkSystem, Does.Not.Contain("\"title\": \"Quiz title\""));
             Assert.That(chunkSystem, Does.Not.Contain("The source questions are the only reference"));
             Assert.That(chunkSystem, Does.Not.Contain("Return the exact requested count"));
             Assert.That(chunkSystem, Does.Not.Contain("title and every prompt must be non-empty"));
