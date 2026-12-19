@@ -69,7 +69,7 @@ internal static class QuizParallelDraftOrchestrator
         var ranges = QuizShardPartitioner.Partition(
             request.QuestionCount,
             QuizShardPartitioner.DraftChunkSize(request.QuestionCount));
-        var chunkSlots = await QuizShardPartitioner.RunBoundedAsync(
+        var chunkSlots = await QuizShardPartitioner.RunBoundedFailFastAsync(
             ranges,
             (range, _, token) => DraftChunkAsync(
                 chatClient,
@@ -156,7 +156,14 @@ internal static class QuizParallelDraftOrchestrator
             includeTitle: false,
             extraAudienceRule: extra,
             matchingAtMostOnce: request.MatchingAtMostOnce,
-            additionalQuestions: !request.IncludeTitle);
+            additionalQuestions: !request.IncludeTitle)
+            + """
+
+            Shard assignment:
+            - The user message's "Full quiz blueprint" is the question plan. Follow those slots in order.
+            - Write only the question numbers in the Assignment line. Other slots are read-only context.
+            - Return exactly the assigned count from the Assignment line, not the total quiz size.
+            """;
     }
 
     private static string BuildSharedUserPrefix(

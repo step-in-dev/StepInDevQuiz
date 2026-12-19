@@ -41,9 +41,16 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Total quiz size: 10 questions"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Question plan (write the questions in this order"));
         Assert.That(client.SystemPrompts[0], Does.Contain("do not assign the same code pattern or mistake to two slots"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("same language as the topic"));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
             Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Contain("The user message's \"Full quiz blueprint\" is the question plan"));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Contain("Return exactly the assigned count from the Assignment line"));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
             Does.Not.Contain("You generate additional school quiz questions"));
@@ -57,6 +64,8 @@ public sealed class QuizParallelGenerationTests
             Assert.That(client.UserPrompts[index], Does.Contain("Question 1?"));
             Assert.That(client.UserPrompts[index], Does.Contain("Question 10?"));
             Assert.That(client.UserPrompts[index], Does.Contain("Audit scope: audit ONLY question numbers"));
+            Assert.That(client.SystemPrompts[index], Does.Contain("Audit the questions the user message assigns"));
+            Assert.That(client.SystemPrompts[index], Does.Not.Contain("Audit every question in the list"));
         }
     }
 
@@ -68,6 +77,42 @@ public sealed class QuizParallelGenerationTests
 
         Assert.That(Indexes(client, label => label is not null && label.StartsWith("Draft ", StringComparison.Ordinal)), Has.Count.EqualTo(5));
         Assert.That(Indexes(client, label => label is not null && label.StartsWith("Audit ", StringComparison.Ordinal)), Has.Count.EqualTo(5));
+    }
+
+    [Test]
+    public async Task Generate_ThirtyQuestions_UsesFiveItemDraftChunks()
+    {
+        var client = new RoutingGenerationChatClient();
+        var generated = await new QuizGenerationService(client).Generate(Request("Fractions", 30), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(30));
+        Assert.That(Indexes(client, label => label is not null && label.StartsWith("Draft ", StringComparison.Ordinal)), Has.Count.EqualTo(6));
+        Assert.That(client.SessionLabelsPerCall, Does.Contain("Draft 1–5"));
+        Assert.That(client.SessionLabelsPerCall, Does.Contain("Draft 26–30"));
+    }
+
+    [Test]
+    public async Task Generate_RepairsInvalidBlueprintOnce()
+    {
+        var failures = 1;
+        var client = new RoutingGenerationChatClient
+        {
+            Override = (_, _, options) =>
+            {
+                if (options?.SessionLabel == "Blueprint" && failures > 0)
+                {
+                    failures--;
+                    return """{"title":"Planned quiz","slots":[]}""";
+                }
+
+                return null;
+            }
+        };
+
+        var generated = await new QuizGenerationService(client).Generate(Request("Fractions", 10), Settings);
+
+        Assert.That(generated.Questions, Has.Count.EqualTo(10));
+        Assert.That(client.SessionLabelsPerCall.Count(label => label == "Blueprint"), Is.EqualTo(2));
     }
 
     [Test]
@@ -111,6 +156,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(generated.Questions, Has.Count.EqualTo(8));
         Assert.That(client.UserPrompts[0], Does.Contain("Existing quiz title: Дроби"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a title field."));
+        Assert.That(client.SystemPrompts[0], Does.Contain("same language as the existing quiz and the additional focus"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Do not assign a focus that repeats or paraphrases an existing question"));
         Assert.That(client.UserPrompts, Has.Some.Contain("Existing quiz title: Дроби"));
         Assert.That(client.SystemPrompts, Has.Some.Contain("Do not repeat or paraphrase existing questions"));
         Assert.That(client.SystemPrompts, Has.Some.Contain("You generate additional school quiz questions"));
@@ -200,6 +247,7 @@ public sealed class QuizParallelGenerationTests
         var folder = Path.Combine(Path.GetTempPath(), "stepindev-variant-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         await File.WriteAllTextAsync(Path.Combine(folder, "notes.md"), "Primary textbook about fractions.\n");
+        await File.WriteAllTextAsync(Path.Combine(folder, "AGENTS.md"), "Keep classroom wording.\n");
         try
         {
             var questions = Enumerable.Range(1, 10)
@@ -229,6 +277,10 @@ public sealed class QuizParallelGenerationTests
             Assert.That(client.SessionLabelsPerCall[0], Is.EqualTo("Variant research"));
             Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
             Assert.That(client.ToolsPerCall[0], Is.Not.Null);
+            Assert.That(client.SystemPrompts[0], Does.Contain("----- AGENTS.md -----"));
+            Assert.That(client.SystemPrompts[0], Does.Contain("Keep classroom wording."));
+            Assert.That(client.SystemPrompts[0], Does.Contain("inspect only that file"));
+            Assert.That(client.SystemPrompts[0], Does.Contain("400 lines or fewer"));
             Assert.That(client.SessionLabelsPerCall, Does.Contain("Variant 1–4"));
             var chunk = client.UserPrompts.First(prompt => prompt.Contains("rewrite ONLY", StringComparison.Ordinal));
             Assert.That(chunk, Does.Contain("Primary textbook about fractions."));
@@ -291,12 +343,34 @@ public sealed class QuizParallelGenerationTests
     [Test]
     public async Task Generate_PartialAuditChunkFailure_KeepsOtherChunkResults()
     {
-        var client = new RoutingGenerationChatClient { FailSessionLabel = "Audit 5–7" };
+        var client = new RoutingGenerationChatClient
+        {
+            FailSessionLabel = "Audit 5–7",
+            Override = (_, _, options) =>
+                options?.SessionLabel == "Audit 1–4"
+                    ? FixedOpenTextAuditJson(1, "Rewritten by the first audit shard?", "1")
+                    : null
+        };
         var generated = await new QuizGenerationService(client).Generate(Request("Fractions", 10), Settings);
 
         Assert.That(generated.Questions, Has.Count.EqualTo(10));
+        Assert.That(generated.Questions[0].Prompt, Is.EqualTo("Rewritten by the first audit shard?"));
+        Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("1"));
         Assert.That(client.SessionLabelsPerCall, Does.Contain("Audit 1–4"));
         Assert.That(client.SessionLabelsPerCall, Does.Contain("Audit 8–10"));
+    }
+
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Generate_FailedDraftShard_CancelsSiblingDrafts()
+    {
+        var client = new SlowSiblingDraftClient();
+        var error = Assert.ThrowsAsync<QuizGenerationException>(
+            () => new QuizGenerationService(client).Generate(Request("Fractions", 10), Settings));
+
+        Assert.That(error!.Message, Is.EqualTo("shard failed"));
+        Assert.That(client.CancelledSiblings, Is.GreaterThan(0));
+        Assert.That(client.SessionLabelsPerCall, Does.Not.Contain("Audit 1–4"));
     }
 
     private static List<int> Indexes(RoutingGenerationChatClient client, Func<string?, bool> predicate)
@@ -337,6 +411,45 @@ public sealed class QuizParallelGenerationTests
             }
 
             return await inner.CompleteJsonAsync(systemPrompt, userPrompt, settings, options, cancellationToken);
+        }
+    }
+
+    private sealed class SlowSiblingDraftClient : ILlmChatClient
+    {
+        private readonly RoutingGenerationChatClient _inner = new();
+
+        public int CancelledSiblings;
+
+        public List<string?> SessionLabelsPerCall => _inner.SessionLabelsPerCall;
+
+        public async Task<string> CompleteJsonAsync(
+            string systemPrompt,
+            string userPrompt,
+            LlmSettings settings,
+            LlmChatCallOptions? options = null,
+            CancellationToken cancellationToken = default)
+        {
+            var label = options?.SessionLabel;
+            if (label == "Draft 5–7")
+            {
+                await Task.Delay(40, cancellationToken);
+                throw new QuizGenerationException("shard failed");
+            }
+
+            if (label is not null && label.StartsWith("Draft ", StringComparison.Ordinal))
+            {
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    Interlocked.Increment(ref CancelledSiblings);
+                    throw;
+                }
+            }
+
+            return await _inner.CompleteJsonAsync(systemPrompt, userPrompt, settings, options, cancellationToken);
         }
     }
 }

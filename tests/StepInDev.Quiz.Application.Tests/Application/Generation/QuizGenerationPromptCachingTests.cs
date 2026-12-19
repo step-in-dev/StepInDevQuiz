@@ -75,6 +75,8 @@ public sealed class QuizGenerationPromptCachingTests
             Assert.That(materialsChallenge.SystemPrompt, Is.EqualTo(materialsBaseline.SystemPrompt));
             Assert.That(materialsBaseline.SystemPrompt, Is.Not.EqualTo(baseline.SystemPrompt));
             Assert.That(materialsBaseline.SystemPrompt, Does.Contain("----- AGENTS.md -----"));
+            Assert.That(materialsBaseline.SystemPrompt, Does.Contain("inspect only that file"));
+            Assert.That(materialsBaseline.SystemPrompt, Does.Contain("400 lines or fewer"));
             Assert.That(materialsBaseline.UserPrompt, Does.Contain("Difficulty: Easy"));
             Assert.That(materialsChallenge.UserPrompt, Does.Contain("Difficulty: Challenge"));
             Assert.That(materialsChallenge.UserPrompt, Is.Not.EqualTo(materialsBaseline.UserPrompt));

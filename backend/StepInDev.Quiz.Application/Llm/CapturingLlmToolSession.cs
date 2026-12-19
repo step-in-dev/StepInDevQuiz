@@ -54,6 +54,11 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         }
 
         var selected = SelectExcerpts(snapshot, preferredPaths);
+        if (selected.Count == 0)
+        {
+            return null;
+        }
+
         var texts = selected.Select(item => item.Excerpt).ToList();
         var contentBudget = maxChars - (texts.Count - 1) * 2;
         var totalLength = 0;
@@ -91,7 +96,7 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
     {
         if (preferredPaths is null || preferredPaths.Count == 0)
         {
-            return snapshot;
+            return TakeRecent(snapshot);
         }
 
         var preferred = preferredPaths
@@ -100,13 +105,23 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
             .ToList();
         if (preferred.Count == 0)
         {
-            return snapshot;
+            return TakeRecent(snapshot);
         }
 
         var filtered = snapshot
             .Where(item => preferred.Exists(path => PathMatches(item.Path, path)))
             .ToList();
-        return filtered.Count > 0 ? filtered : snapshot;
+        return filtered.Count > 0 ? filtered : TakeRecent(snapshot);
+    }
+
+    private static List<CapturedRead> TakeRecent(List<CapturedRead> snapshot)
+    {
+        if (snapshot.Count <= MaxRecentReads)
+        {
+            return snapshot;
+        }
+
+        return snapshot.GetRange(snapshot.Count - MaxRecentReads, MaxRecentReads);
     }
 
     private static bool PathMatches(string capturedPath, string preferredPath)
@@ -131,10 +146,6 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
             }
 
             _excerpts.Add(new CapturedRead(path, excerpt));
-            if (_excerpts.Count > MaxRecentReads)
-            {
-                _excerpts.RemoveAt(0);
-            }
         }
     }
 

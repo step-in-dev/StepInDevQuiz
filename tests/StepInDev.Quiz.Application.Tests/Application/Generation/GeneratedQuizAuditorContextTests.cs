@@ -74,6 +74,44 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_PreferredPathsSurviveLaterReads()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        inner.NextResult = "# textbook.md lines 1-1\nPrimary textbook about fractions.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        for (var i = 1; i <= 6; i++)
+        {
+            inner.NextResult = $"# other{i}.md lines 1-1\nOff-topic sibling {i}";
+            await session.ExecuteAsync("read_file", $$"""{"path":"other{{i}}.md"}""", CancellationToken.None);
+        }
+
+        var filtered = session.FormatCapturedExcerpts(["textbook.md"], CapturingLlmToolSession.MaxDraftCapturedChars);
+        Assert.That(filtered, Does.Contain("Primary textbook about fractions."));
+        Assert.That(filtered, Does.Not.Contain("Off-topic sibling"));
+
+        var recent = session.FormatCapturedExcerpts();
+        Assert.That(recent, Does.Not.Contain("Primary textbook about fractions."));
+        Assert.That(recent, Does.Contain("Off-topic sibling 6"));
+    }
+
+    [Test]
+    public async Task CapturingLlmToolSession_DraftBudgetKeepsAFullTenThousandCharRead()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        var body = new string('я', 10_713);
+        inner.NextResult = "# robot.txt lines 1-1\n" + body;
+        await session.ExecuteAsync("read_file", """{"path":"robot.txt"}""", CancellationToken.None);
+
+        var compact = session.FormatCapturedExcerpts();
+        var draft = session.FormatCapturedExcerpts(preferredPaths: null, CapturingLlmToolSession.MaxDraftCapturedChars);
+        Assert.That(compact, Does.Contain("… (truncated)"));
+        Assert.That(draft, Does.Contain(body));
+        Assert.That(draft!.Length, Is.LessThanOrEqualTo(CapturingLlmToolSession.MaxDraftCapturedChars));
+    }
+
+    [Test]
     public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
     {
         const string emoji = "\uD83D\uDE00";

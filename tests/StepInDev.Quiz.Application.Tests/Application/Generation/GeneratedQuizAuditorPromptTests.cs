@@ -23,6 +23,7 @@ public sealed class GeneratedQuizAuditorPromptTests
         var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
 
         Assert.That(prompt.Length, Is.LessThan(6_000));
+        Assert.That(prompt, Does.Contain("Audit the questions the user message assigns"));
         Assert.That(
             prompt,
             Does.Contain("Output compact minified JSON on a single line without indentation"));

@@ -50,4 +50,44 @@ public sealed class QuizShardPartitionerTests
         Assert.That(QuizShardPartitioner.DraftChunkSize(20), Is.EqualTo(4));
         Assert.That(QuizShardPartitioner.DraftChunkSize(21), Is.EqualTo(5));
     }
+
+    [Test]
+    [CancelAfter(5000)]
+    public async Task RunBoundedFailFastAsync_CancelsSiblingsOnFirstFailure()
+    {
+        var started = 0;
+        var cancelled = 0;
+        var items = new[] { 0, 1, 2 };
+
+        var error = Assert.ThrowsAsync<InvalidOperationException>(
+            () => QuizShardPartitioner.RunBoundedFailFastAsync(
+                items,
+                async (item, _, token) =>
+                {
+                    Interlocked.Increment(ref started);
+                    if (item == 1)
+                    {
+                        await Task.Delay(30, token);
+                        throw new InvalidOperationException("chunk failed");
+                    }
+
+                    try
+                    {
+                        await Task.Delay(Timeout.Infinite, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        Interlocked.Increment(ref cancelled);
+                        throw;
+                    }
+
+                    return item;
+                },
+                QuizShardPartitioner.MaxConcurrency,
+                CancellationToken.None));
+
+        Assert.That(error!.Message, Is.EqualTo("chunk failed"));
+        Assert.That(started, Is.EqualTo(3));
+        Assert.That(cancelled, Is.EqualTo(2));
+    }
 }

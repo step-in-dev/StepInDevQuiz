@@ -19,7 +19,8 @@ internal sealed record MaterialSession(
     string? InlineFileList,
     CapturingLlmToolSession? Capture = null)
 {
-    public string? CapturedMaterialExcerpts => Capture?.FormatCapturedExcerpts();
+    public string? CapturedMaterialExcerpts =>
+        Capture?.FormatCapturedExcerpts(preferredPaths: null, CapturingLlmToolSession.MaxDraftCapturedChars);
 
     public string? FormatDraftExcerpts(IReadOnlyCollection<string>? preferredPaths) =>
         Capture?.FormatCapturedExcerpts(preferredPaths, CapturingLlmToolSession.MaxDraftCapturedChars);

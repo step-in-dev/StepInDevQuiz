@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace StepInDev.Quiz.Application.Quizzes;
 
 internal static class QuizShardPartitioner
@@ -28,45 +30,122 @@ internal static class QuizShardPartitioner
 
     public static int DraftChunkSize(int questionCount) => questionCount > 20 ? 5 : 4;
 
-    public static async Task<TResult[]> RunBoundedAsync<TItem, TResult>(
+    public static Task<TResult[]> RunBoundedAsync<TItem, TResult>(
         IReadOnlyList<TItem> items,
         Func<TItem, int, CancellationToken, Task<TResult>> worker,
         int maxConcurrency,
+        CancellationToken cancellationToken) =>
+        RunBoundedCoreAsync(items, worker, maxConcurrency, cancelOnFailure: false, cancellationToken);
+
+    public static Task<TResult[]> RunBoundedFailFastAsync<TItem, TResult>(
+        IReadOnlyList<TItem> items,
+        Func<TItem, int, CancellationToken, Task<TResult>> worker,
+        int maxConcurrency,
+        CancellationToken cancellationToken) =>
+        RunBoundedCoreAsync(items, worker, maxConcurrency, cancelOnFailure: true, cancellationToken);
+
+    private static async Task<TResult[]> RunBoundedCoreAsync<TItem, TResult>(
+        IReadOnlyList<TItem> items,
+        Func<TItem, int, CancellationToken, Task<TResult>> worker,
+        int maxConcurrency,
+        bool cancelOnFailure,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(worker);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxConcurrency);
 
-        var results = new TResult[items.Count];
-        using var gate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var tasks = new Task[items.Count];
-        for (var index = 0; index < items.Count; index++)
-        {
-            var captured = index;
-            tasks[captured] = RunOneAsync(items, worker, results, gate, captured, cancellationToken);
-        }
-
-        await Task.WhenAll(tasks).ConfigureAwait(false);
-        return results;
+        using var run = new BoundedRun<TItem, TResult>(items, worker, maxConcurrency, cancelOnFailure, cancellationToken);
+        return await run.ExecuteAsync().ConfigureAwait(false);
     }
 
-    private static async Task RunOneAsync<TItem, TResult>(
-        IReadOnlyList<TItem> items,
-        Func<TItem, int, CancellationToken, Task<TResult>> worker,
-        TResult[] results,
-        SemaphoreSlim gate,
-        int index,
-        CancellationToken cancellationToken)
+    private sealed class BoundedRun<TItem, TResult> : IDisposable
     {
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        private readonly IReadOnlyList<TItem> _items;
+        private readonly Func<TItem, int, CancellationToken, Task<TResult>> _worker;
+        private readonly SemaphoreSlim _gate;
+        private readonly CancellationTokenSource? _failureCts;
+        private readonly CancellationToken _userCancellation;
+        private readonly CancellationToken _token;
+        private readonly TResult[] _results;
+        private readonly FailureBox _failure = new();
+
+        public BoundedRun(
+            IReadOnlyList<TItem> items,
+            Func<TItem, int, CancellationToken, Task<TResult>> worker,
+            int maxConcurrency,
+            bool cancelOnFailure,
+            CancellationToken cancellationToken)
         {
-            results[index] = await worker(items[index], index, cancellationToken).ConfigureAwait(false);
+            _items = items;
+            _worker = worker;
+            _gate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
+            _userCancellation = cancellationToken;
+            _failureCts = cancelOnFailure
+                ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                : null;
+            _token = _failureCts?.Token ?? cancellationToken;
+            _results = new TResult[items.Count];
         }
-        finally
+
+        public async Task<TResult[]> ExecuteAsync()
         {
-            gate.Release();
+            var tasks = new Task[_items.Count];
+            for (var index = 0; index < _items.Count; index++)
+            {
+                var captured = index;
+                tasks[captured] = RunOneAsync(captured);
+            }
+
+            try
+            {
+                await Task.WhenAll(tasks).ConfigureAwait(false);
+            }
+            catch (Exception) when (_failure.Exception is not null)
+            {
+                ExceptionDispatchInfo.Capture(_failure.Exception).Throw();
+            }
+
+            return _results;
         }
+
+        public void Dispose()
+        {
+            _gate.Dispose();
+            _failureCts?.Dispose();
+        }
+
+        private async Task RunOneAsync(int index)
+        {
+            await _gate.WaitAsync(_token).ConfigureAwait(false);
+            try
+            {
+                _results[index] = await _worker(_items[index], index, _token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (_failureCts is not null && !_userCancellation.IsCancellationRequested)
+            {
+                if (ex is not OperationCanceledException)
+                {
+                    _failure.Capture(ex);
+                    await _failureCts.CancelAsync().ConfigureAwait(false);
+                }
+
+                throw;
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+    }
+
+    private sealed class FailureBox
+    {
+        private Exception? _exception;
+
+        public Exception? Exception => _exception;
+
+        public void Capture(Exception exception) =>
+            Interlocked.CompareExchange(ref _exception, exception, null);
     }
 }

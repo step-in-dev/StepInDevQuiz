@@ -41,7 +41,7 @@ internal static class QuizVariantParallelDraft
             textSlots.Count,
             QuizShardPartitioner.DraftChunkSize(textSlots.Count));
         var chunkCall = new VariantChunkCall(chatClient, configured, source, textSlots, prefix, systemPrompt);
-        var chunks = await QuizShardPartitioner.RunBoundedAsync(
+        var chunks = await QuizShardPartitioner.RunBoundedFailFastAsync(
             ranges,
             (range, index, token) => DraftChunkAsync(
                 chunkCall,
@@ -76,7 +76,7 @@ internal static class QuizVariantParallelDraft
             {{MaterialPromptGuidance.ToolCatalogBlock}}
 
             {{searchRules}}
-            Reply with a json object only: {"title":"...","materialFiles":["file.txt"]}.
+            Reply with a json object only: {"title":"...","materialFiles":["file.txt"]}.{{GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions)}}
             """;
         var userPrompt = QuizVariantService.BuildUserPrompt(
             source.Title,

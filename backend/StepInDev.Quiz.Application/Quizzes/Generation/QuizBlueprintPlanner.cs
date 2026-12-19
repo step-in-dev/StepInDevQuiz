@@ -39,7 +39,7 @@ internal static class QuizBlueprintPlanner
         CancellationToken cancellationToken)
     {
         var completionRequest = new LlmCompletionRequest(
-            BuildSystemPrompt(request.IncludeTitle, materialSession),
+            BuildSystemPrompt(request, materialSession),
             BuildUserPrompt(request, materialSession),
             configured,
             materialSession.Tools,
@@ -131,7 +131,7 @@ internal static class QuizBlueprintPlanner
         return focuses;
     }
 
-    private static string BuildSystemPrompt(bool includeTitle, MaterialSession materialSession)
+    private static string BuildSystemPrompt(QuizBlueprintPlannerRequest request, MaterialSession materialSession)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules(
             "stop calling tools and write the blueprint from the topic directly");
@@ -147,9 +147,15 @@ internal static class QuizBlueprintPlanner
             : """
             You plan a school quiz. Reply with a json object only.
             """;
-        var titleRule = includeTitle
+        var titleRule = request.IncludeTitle
             ? "- title must be a short non-empty quiz title."
             : "- Do not include a title field.";
+        var languageRule = request.IncludeTitle
+            ? "- Write the title and each focus in the same language as the topic."
+            : "- Write each focus in the same language as the existing quiz and the additional focus.";
+        var dedupRule = string.IsNullOrWhiteSpace(request.ExistingContext)
+            ? string.Empty
+            : "\n- Do not assign a focus that repeats or paraphrases an existing question.";
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions);
         return $$"""
             {{intro}}
@@ -159,9 +165,10 @@ internal static class QuizBlueprintPlanner
 
             Rules:
             {{titleRule}}
+            {{languageRule}}
             - slots must contain exactly one item per requested question, numbered from 1.
             - each focus is one short line naming a concrete scenario, condition/direction, or bug that slot should test.
-            - do not assign the same code pattern or mistake to two slots.
+            - do not assign the same code pattern or mistake to two slots.{{dedupRule}}
             - materialFiles lists the materials files you actually used; omit it or use [] when none were read.{{teacherBlock}}
             """;
     }

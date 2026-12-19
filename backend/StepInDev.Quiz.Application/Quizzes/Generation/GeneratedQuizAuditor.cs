@@ -104,7 +104,7 @@ internal static class GeneratedQuizAuditor
         return $$$"""
             You audit generated school quiz questions for correctness. Do not wrap it in markdown.
 
-            Audit every question in the list. Reply with a compact minified json object only ({ "results": [...] }).
+            Audit the questions the user message assigns. Reply with a compact minified json object only ({ "results": [...] }).
 
             Checklist by defect class:
             - Code, logic, formulas, tables, and conceptual consistency (all types): Trace every program, loop, condition, expression, formula, or table step-by-step before verifying the key. Verify acceptedAnswer or every isCorrect flag matches the real result (every true option marked true, every false option false). Verify Diagnose, Disagree, What changed, Apply, and Next step prompts are self-contained and factually consistent with their shown code or steps: the Diagnose code actually contains the described mistake, the correct choice is not already present in the shown steps, and nothing contradicts other questions or topic rules.
