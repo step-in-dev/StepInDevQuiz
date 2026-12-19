@@ -27,7 +27,6 @@ internal static partial class QuizAuditDraftHints
     private const double CorrectChoiceLengthRatio = 1.6;
     private const int CorrectChoiceLengthDelta = 25;
     private const int MinDistractorLength = 10;
-    private const int MinOrderStepBodyLength = 4;
     private const string TrailingPunctuationChars = ":;,.)]}";
 
     internal static IReadOnlyList<string>? Collect(QuestionContent question, QuestionContent? source = null)
@@ -78,24 +77,41 @@ internal static partial class QuizAuditDraftHints
             return;
         }
 
-        var accepted = question.AcceptedAnswer.Trim();
-        if (accepted.Length == 0)
+        var answers = AcceptedAnswers(question);
+        if (answers.Count == 0)
         {
             return;
         }
 
-        if (HasDuplicatedBlankPunctuation(question.Prompt, accepted))
+        if (HasDuplicatedBlankPunctuation(question.Prompt, answers))
         {
             warnings.Add(BlankPunctuationWarning);
         }
     }
 
-    private static bool HasDuplicatedBlankPunctuation(string prompt, string accepted)
+    private static List<string> AcceptedAnswers(QuestionContent question)
+    {
+        var source = question.OpenTextRule?.AllAcceptedAnswers(question.AcceptedAnswer)
+            ?? [question.AcceptedAnswer];
+        var answers = new List<string>(source.Count);
+        foreach (var answer in source)
+        {
+            var trimmed = answer.Trim();
+            if (trimmed.Length > 0)
+            {
+                answers.Add(trimmed);
+            }
+        }
+
+        return answers;
+    }
+
+    private static bool HasDuplicatedBlankPunctuation(string prompt, List<string> answers)
     {
         foreach (Match match in BlankPattern().Matches(prompt))
         {
             var token = TrailingPunctuationToken(prompt, match.Index + match.Length);
-            if (token is not null && accepted.EndsWith(token, StringComparison.Ordinal))
+            if (token is not null && AllAnswersEndWith(answers, token))
             {
                 return true;
             }
@@ -103,6 +119,10 @@ internal static partial class QuizAuditDraftHints
 
         return false;
     }
+
+    private static bool AllAnswersEndWith(List<string> answers, string token) =>
+        answers.Count > 0
+        && answers.All(answer => answer.EndsWith(token, StringComparison.Ordinal));
 
     private static string? TrailingPunctuationToken(string prompt, int start)
     {
@@ -215,12 +235,7 @@ internal static partial class QuizAuditDraftHints
         foreach (var choice in question.Choices)
         {
             var body = NormalizeOrderBody(OrderStepIndentation.Split(choice.Text).Body);
-            if (body.Length < MinOrderStepBodyLength)
-            {
-                return false;
-            }
-
-            if (!question.Prompt.Contains(body, StringComparison.OrdinalIgnoreCase))
+            if (body.Length == 0 || !PromptContainsBounded(question.Prompt, body))
             {
                 return false;
             }
@@ -228,6 +243,43 @@ internal static partial class QuizAuditDraftHints
 
         return true;
     }
+
+    private static bool PromptContainsBounded(string prompt, string body)
+    {
+        var start = 0;
+        while (start <= prompt.Length - body.Length)
+        {
+            var index = prompt.IndexOf(body, start, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            if (HasTokenBoundary(prompt, body, index))
+            {
+                return true;
+            }
+
+            start = index + 1;
+        }
+
+        return false;
+    }
+
+    private static bool HasTokenBoundary(string prompt, string body, int index)
+    {
+        var startBounded = !IsWordChar(body[0])
+            || index == 0
+            || !IsWordChar(prompt[index - 1]);
+        var end = index + body.Length;
+        var endBounded = !IsWordChar(body[^1])
+            || end == prompt.Length
+            || !IsWordChar(prompt[end]);
+        return startBounded && endBounded;
+    }
+
+    private static bool IsWordChar(char value) =>
+        char.IsLetterOrDigit(value) || value == '_';
 
     private static string NormalizeOrderBody(string body)
     {

@@ -66,6 +66,7 @@ public sealed class QuizAuditDraftHintsTests
     [TestCase("while ___():", "is_free()")]
     [TestCase("while is_free___():", "is_free_right()")]
     [TestCase("Complete: ___:", "foo:")]
+    [TestCase("while __:", "while:")]
     public void Collect_OpenTextBlankPunctuationDuplication_Warns(string prompt, string acceptedAnswer)
     {
         var question = OpenText(prompt, acceptedAnswer);
@@ -92,6 +93,28 @@ public sealed class QuizAuditDraftHintsTests
             "while ___():",
             "foo()",
             new OpenTextRule(OpenTextMode.Numeric));
+
+        Assert.That(QuizAuditDraftHints.Collect(question), Is.Null);
+    }
+
+    [Test]
+    public void Collect_OpenTextProgramOutputMode_IsSilentEvenWhenBlankPunctuationDuplicates()
+    {
+        var question = OpenText(
+            "while ___():",
+            "foo()",
+            new OpenTextRule(OpenTextMode.ProgramOutput));
+
+        Assert.That(QuizAuditDraftHints.Collect(question), Is.Null);
+    }
+
+    [Test]
+    public void Collect_OpenTextBlankPunctuation_IsSilentWhenAdditionalAnswerIsBare()
+    {
+        var question = OpenText(
+            "while ___():",
+            "is_free()",
+            new OpenTextRule(AdditionalAcceptedAnswers: ["is_free"]));
 
         Assert.That(QuizAuditDraftHints.Collect(question), Is.Null);
     }
@@ -203,6 +226,38 @@ public sealed class QuizAuditDraftHintsTests
     }
 
     [Test]
+    public void Collect_OrderGoalWordingThatOnlyContainsStepSubstrings_IsSilent()
+    {
+        var english = Order(
+            "After opening the file and reading it, printing is done. Order the steps.",
+            "open",
+            "read",
+            "print");
+        var russian = Order(
+            "После чтения файла программа печатает результат. Расставьте шаги.",
+            "Прочитать файл",
+            "Напечатать результат",
+            "Закрыть файл");
+
+        Assert.That(QuizAuditDraftHints.Collect(english), Is.Null);
+        Assert.That(QuizAuditDraftHints.Collect(russian), Is.Null);
+    }
+
+    [Test]
+    public void Collect_OrderPromptListsShortSteps_Warns()
+    {
+        var question = Order(
+            "Use n=0, then i=1, then s=2. Order the steps.",
+            "n=0",
+            "i=1",
+            "s=2");
+
+        Assert.That(
+            QuizAuditDraftHints.Collect(question),
+            Is.EqualTo((string[])[QuizAuditDraftHints.OrderPromptLeakWarning]));
+    }
+
+    [Test]
     public void BuildUserPrompt_OmitsWarningsForCleanQuestion()
     {
         var item = ToRequestItem(OpenText("Write one half as a decimal.", "0.5"));
@@ -227,7 +282,55 @@ public sealed class QuizAuditDraftHintsTests
         Assert.That(prompt, Does.Not.Contain("\"Warnings\""));
     }
 
-    private static QuizAuditRequestItem ToRequestItem(QuestionContent question)
+    [Test]
+    public void ToRequestItem_PassesVariantSourceIntoHintCollection()
+    {
+        var source = MultipleChoice(
+            ("2/4", true),
+            ("1/3", false),
+            ("2/3", false));
+        var variant = MultipleChoice(
+            ("4/8", true),
+            ("1/5", false),
+            ("3/5", false));
+
+        var item = ToRequestItem(variant, source);
+
+        Assert.That(item.Warnings, Is.Null);
+        Assert.That(item.Source, Is.Not.Null);
+    }
+
+    [Test]
+    public void ToRequestItem_InvalidSlot_OmitsWarnings()
+    {
+        var slot = new QuizAuditDraftSlot(
+            Question: null,
+            RawDraft: new GeneratedQuestionDocument
+            {
+                Prompt = "Select equivalent fractions.",
+                Type = "multiple-choice",
+                Choices =
+                [
+                    new GeneratedChoiceDocument { Text = "2/4", IsCorrect = true },
+                    new GeneratedChoiceDocument { Text = "1/3", IsCorrect = false },
+                    new GeneratedChoiceDocument { Text = "2/3", IsCorrect = false }
+                ]
+            },
+            TargetType: QuestionType.MultipleChoice,
+            Points: 1,
+            ValidationError: "У вопроса 1 нет формулировки.",
+            IsLongOpenTextFailure: false,
+            IsPreservedImage: false);
+
+        var item = GeneratedQuizDraftParser.ToRequestItem(1, slot, source: null);
+
+        Assert.That(item.Warnings, Is.Null);
+        Assert.That(item.ValidationError, Is.EqualTo("У вопроса 1 нет формулировки."));
+    }
+
+    private static QuizAuditRequestItem ToRequestItem(
+        QuestionContent question,
+        QuestionContent? source = null)
     {
         var slot = new QuizAuditDraftSlot(
             Question: question,
@@ -237,7 +340,7 @@ public sealed class QuizAuditDraftHintsTests
             ValidationError: null,
             IsLongOpenTextFailure: false,
             IsPreservedImage: false);
-        return GeneratedQuizDraftParser.ToRequestItem(1, slot, source: null);
+        return GeneratedQuizDraftParser.ToRequestItem(1, slot, source);
     }
 
     private static QuestionContent MultipleChoice(params (string Text, bool Correct)[] choices) =>

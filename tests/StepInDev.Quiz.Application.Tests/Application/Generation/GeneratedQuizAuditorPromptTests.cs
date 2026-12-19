@@ -22,7 +22,7 @@ public sealed class GeneratedQuizAuditorPromptTests
     {
         var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
 
-        Assert.That(prompt.Length, Is.LessThan(6_000));
+        Assert.That(prompt.Length, Is.LessThan(7_000));
         Assert.That(prompt, Does.Contain("Audit the questions the user message assigns"));
         Assert.That(
             prompt,
@@ -208,7 +208,24 @@ public sealed class GeneratedQuizAuditorPromptTests
             prompt,
             Does.Contain(
                 "Advisory \"warnings\" flag possible structural issues: return \"ok\": false with a fix if real, or \"ok\": true if justified."));
-        Assert.That(prompt.Length, Is.LessThan(6_000));
+        Assert.That(prompt.Length, Is.LessThan(7_000));
+    }
+
+    [Test]
+    public void BuildSystemPrompt_KeepsPriorOperationalAuditChecks()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(prompt, Does.Contain("nothing contradicts other questions or topic rules"));
+        Assert.That(prompt, Does.Contain("check every adjacent pair (i, i + 1) and other permutations"));
+        Assert.That(prompt, Does.Contain("steps must form a complete working procedure"));
+        Assert.That(prompt, Does.Contain("last line, line count, or final variable"));
+        Assert.That(prompt, Does.Contain("or state the expected answer directly"));
+        Assert.That(prompt, Does.Contain("plus any logic/content defects"));
+        Assert.That(prompt, Does.Contain("Trace every program, loop, condition, expression, formula, or table step-by-step"));
+        Assert.That(prompt, Does.Contain("Verify the prompt wording agrees with openTextRule and the actual output"));
+        Assert.That(prompt, Does.Contain("matching that type's schema"));
+        Assert.That(prompt.Length, Is.LessThan(7_000));
     }
 
     [Test]

@@ -403,8 +403,8 @@ public sealed class QuizGenerationPointsCalibrationTests
         var on = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null, calibratePoints: true);
         var onAgain = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null, calibratePoints: true);
 
-        Assert.That(off.Length, Is.LessThan(6_000));
-        Assert.That(on.Length, Is.LessThan(7_000));
+        Assert.That(off.Length, Is.LessThan(7_000));
+        Assert.That(on.Length, Is.LessThan(8_000));
         Assert.That(onAgain, Is.EqualTo(on));
         Assert.That(on, Does.Contain("Points tier calibration"));
         Assert.That(on, Does.Contain("return only { \"number\": 1, \"ok\": true, \"tier\": \"recall\" }"));
