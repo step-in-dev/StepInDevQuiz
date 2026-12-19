@@ -18,15 +18,14 @@ public sealed partial class FileLlmRequestLog
     private sealed class SessionState : ILlmRequestLogSession
     {
         private readonly FileLlmRequestLog _owner;
+        private readonly string _header;
 
         public SessionState(FileLlmRequestLog owner, string header)
         {
             _owner = owner;
-            Header = header;
+            _header = header;
             RenderedBytes = RenderBytes();
         }
-
-        public string Header { get; }
 
         public SortedDictionary<int, LlmTurnUsage> TurnUsages { get; } = [];
 
@@ -62,9 +61,9 @@ public sealed partial class FileLlmRequestLog
             TurnUsages.Clear();
         }
 
-        public void Append(StringBuilder builder)
+        private void Append(StringBuilder builder)
         {
-            builder.Append(Header);
+            builder.Append(_header);
             AppendUsageSection(builder);
             if (LatestTurn is not { } turn)
             {

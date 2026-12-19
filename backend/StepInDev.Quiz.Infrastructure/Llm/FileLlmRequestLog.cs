@@ -49,11 +49,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
     public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
-        ArgumentNullException.ThrowIfNull(toolNames);
-
-        var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label: null));
+        var session = CreateSession(model, baseUrl, toolNames, label: null);
         lock (_gate)
         {
             if (_legacySession is not null)
@@ -61,10 +57,12 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
                 _legacySession.Complete();
                 if (_tailDirty)
                 {
-                    FlushTailUnlocked();
+                    FlushAndFreezeUnlocked();
                 }
-
-                FreezeCompletedPrefixUnlocked();
+                else
+                {
+                    FreezeCompletedPrefixUnlocked();
+                }
             }
 
             _legacySession = session;
@@ -90,11 +88,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         IReadOnlyList<string> toolNames,
         string? label = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(model);
-        ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
-        ArgumentNullException.ThrowIfNull(toolNames);
-
-        var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label));
+        var session = CreateSession(model, baseUrl, toolNames, label);
         lock (_gate)
         {
             AttachAndFlushUnlocked(session);
@@ -137,8 +131,8 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
             session.LatestTurn = snapshot;
             session.RefreshRenderedBytes();
-            FlushTailUnlocked();
-            FreezeCompletedPrefixUnlocked();
+            _tailDirty = true;
+            FlushAndFreezeUnlocked();
         }
     }
 
@@ -146,39 +140,61 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
     {
         lock (_gate)
         {
+            if (session.IsCompleted)
+            {
+                return;
+            }
+
             session.Complete();
             if (_tailDirty)
             {
-                FlushTailUnlocked();
+                try
+                {
+                    FlushAndFreezeUnlocked();
+                }
+                catch (Exception)
+                {
+                    // Keep _tailDirty so the next successful write can retry.
+                }
             }
-
-            FreezeCompletedPrefixUnlocked();
+            else
+            {
+                FreezeCompletedPrefixUnlocked();
+            }
         }
     }
 
     private void AttachAndFlushUnlocked(SessionState session)
     {
+        var wasDirty = _tailDirty;
         _activeSessions.Add(session);
         try
         {
-            FlushTailUnlocked();
-            FreezeCompletedPrefixUnlocked();
+            FlushAndFreezeUnlocked();
         }
         catch (Exception)
         {
             _activeSessions.Remove(session);
-            try
+            if ((wasDirty || _tailDirty) && (_initialized || _activeSessions.Count > 0))
             {
-                FlushTailUnlocked();
-                FreezeCompletedPrefixUnlocked();
-            }
-            catch (Exception)
-            {
-                // Keep _tailDirty so the next successful write can retry.
+                try
+                {
+                    FlushAndFreezeUnlocked();
+                }
+                catch (Exception)
+                {
+                    // Keep _tailDirty so the next successful write can retry.
+                }
             }
 
             throw;
         }
+    }
+
+    private void FlushAndFreezeUnlocked()
+    {
+        FlushTailUnlocked();
+        FreezeCompletedPrefixUnlocked();
     }
 
     private void FreezeCompletedPrefixUnlocked()
@@ -215,7 +231,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
     private void FlushTailUnlocked()
     {
-        _tailDirty = true;
         var directory = Path.GetDirectoryName(_path);
         if (!string.IsNullOrEmpty(directory))
         {
@@ -224,6 +239,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
         var mode = _initialized ? FileMode.OpenOrCreate : FileMode.Create;
         using var stream = new FileStream(_path, mode, FileAccess.Write, FileShare.Read);
+        _tailDirty = true;
         if (_initialized && stream.Length < _frozenLength)
         {
             _frozenLength = 0;
@@ -244,6 +260,18 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         stream.SetLength(stream.Position);
         _initialized = true;
         _tailDirty = false;
+    }
+
+    private SessionState CreateSession(
+        string model,
+        string baseUrl,
+        IReadOnlyList<string> toolNames,
+        string? label)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
+        ArgumentNullException.ThrowIfNull(toolNames);
+        return new SessionState(this, BuildHeader(model, baseUrl, toolNames, label));
     }
 
     private static string BuildHeader(
