@@ -30,6 +30,21 @@ internal sealed class QuizBlueprintPlannerRequest
 
 internal static class QuizBlueprintPlanner
 {
+    private const string QuestionFormPlanningRules = """
+        Question form planning:
+        - Predict: concrete value, count, or final state the student must trace; multiple Predict slots must test different outcomes/mechanics (e.g., painted count, remaining unpainted count, final position, or a 0-iteration edge — never two plain step-count corridors differing only by direction).
+        - Order: short code/procedure with one strictly unique linear order (name pre-existing setup/imports and exact goal; never prose execution-trace steps like "check → true → execute → check again"; multiple Order slots must use distinct structures, not the same loop mirrored in another direction).
+        - Diagnose: one concrete bug in short code/steps; each Diagnose slot must test a different mistake class (e.g., missing indentation, missing colon, wrong condition/direction, missing parentheses, or off-by-one/missing post-loop action).
+        - Next step: concrete goal plus correct steps already written, asking for the single next command/statement (do not repeat the same next command across slots).
+        - Apply: a fresh scenario where the answer is the fitting rule, condition, or construct — not choosing among four near-identical full programs (reserve full-program comparison for Choose the one that works).
+        - Choose the one that works: unambiguous initial state and bounds; for multiple-choice, plan two or more genuinely valid approaches without unrequested side effects (e.g., extra paint() on a movement-only goal).
+        - Fill the gap: one missing token (keyword, symbol, operator, or command name), keeping surrounding punctuation consistent with the blank (never show ___() when the expected token already includes ()).
+        - What changed: two concrete short versions differing by one detail, asking how the second result differs from the first (use a different change per slot).
+        - Disagree: two concrete claims about a specific short program/trace with a decidable numerical or state outcome matching its target tier — not an abstract definition question ("checked once vs every time").
+        - Matching: real terms/commands/symbols spanning diverse roles from the topic (respecting difficulty pair counts: 3–4 Easy, 4–5 On-level, 5–6 Challenge — do not restrict to one narrow subset when multiple kinds exist).
+        - Define: one key term and its meaning.
+        """;
+
     public static async Task<QuizBlueprint> PlanAsync(
         ILlmChatClient chatClient,
         LlmSettings configured,
@@ -45,7 +60,7 @@ internal static class QuizBlueprintPlanner
             materialSession.Tools,
             toolProgress,
             LlmGenerationStatuses.PlanningQuiz,
-            LlmReasoningEffort.None)
+            LlmReasoningEffort.Low)
         {
             SessionLabel = "Blueprint"
         };
@@ -173,6 +188,9 @@ internal static class QuizBlueprintPlanner
             Return compact minified JSON:
             {{jsonExample}}
 
+            {{QuestionFormPlanningRules}}
+            {{GeneratedQuizWritingRules.DomainPedagogyRules}}
+
             Rules:
             {{titleRule}}
             {{languageRule}}
@@ -185,7 +203,10 @@ internal static class QuizBlueprintPlanner
     private static string BuildUserPrompt(QuizBlueprintPlannerRequest request, MaterialSession materialSession)
     {
         var builder = new StringBuilder();
-        builder.Append("Difficulty: ").Append(QuizGenerationService.DifficultyLabel(request.Difficulty)).AppendLine();
+        builder.AppendLine(QuizGenerationPromptRules.FormatDifficultyBlock(
+            request.Difficulty,
+            request.AssignPoints,
+            followInstruction: "Assign a distinct focus to each planned slot."));
         var announcedTypes = request.IncludeTitle
             ? request.QuestionTypes
             : QuizQuestionPlan.TypesAnnouncedInUserPrompt(

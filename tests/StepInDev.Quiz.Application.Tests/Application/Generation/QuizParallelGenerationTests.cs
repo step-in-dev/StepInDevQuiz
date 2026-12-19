@@ -20,8 +20,20 @@ public sealed class QuizParallelGenerationTests
         Assert.That(generated.Title, Is.EqualTo("Planned quiz"));
         Assert.That(generated.Questions, Has.Count.EqualTo(10));
         Assert.That(client.SessionLabelsPerCall[0], Is.EqualTo("Blueprint"));
-        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ToolsPerCall[0], Is.Null);
+        Assert.That(client.SystemPrompts[0], Does.Contain("Question form planning:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("- Predict:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("- Disagree:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("- Apply:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("- Choose the one that works:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("- Matching:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("never ask students to guess or name a colour"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("Была выполнена программа"));
+        Assert.That(client.UserPrompts[0], Does.Contain("a few simple lines"));
+        Assert.That(client.UserPrompts[0], Does.Contain("At most one question may use a fair edge"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)"));
+        Assert.That(client.UserPrompts[0], Does.Contain("Assign a distinct focus to each planned slot."));
 
         var draftIndexes = Indexes(client, label => label is not null && label.StartsWith("Draft ", StringComparison.Ordinal));
         Assert.That(draftIndexes, Has.Count.EqualTo(3));
@@ -99,6 +111,26 @@ public sealed class QuizParallelGenerationTests
 
         Assert.That(Indexes(client, label => label is not null && label.StartsWith("Draft ", StringComparison.Ordinal)), Has.Count.EqualTo(5));
         Assert.That(Indexes(client, label => label is not null && label.StartsWith("Audit ", StringComparison.Ordinal)), Has.Count.EqualTo(5));
+    }
+
+    [Test]
+    public async Task Generate_BlueprintSystemPrompt_IsIdenticalAcrossDifficultyAndCount()
+    {
+        var easy = new RoutingGenerationChatClient();
+        await new QuizGenerationService(easy).Generate(
+            new QuizGenerationRequest("Fractions", 10, QuizGenerationDifficulty.Easy, QuizGenerationQuestionTypes.All),
+            Settings);
+        var challenge = new RoutingGenerationChatClient();
+        await new QuizGenerationService(challenge).Generate(
+            new QuizGenerationRequest("Decimals", 20, QuizGenerationDifficulty.Challenge, QuizGenerationQuestionTypes.All),
+            Settings);
+
+        Assert.That(easy.SessionLabelsPerCall[0], Is.EqualTo("Blueprint"));
+        Assert.That(challenge.SessionLabelsPerCall[0], Is.EqualTo("Blueprint"));
+        Assert.That(challenge.SystemPrompts[0], Is.EqualTo(easy.SystemPrompts[0]));
+        Assert.That(challenge.UserPrompts[0], Is.Not.EqualTo(easy.UserPrompts[0]));
+        Assert.That(easy.UserPrompts[0], Does.Contain("Do not use edge cases"));
+        Assert.That(challenge.UserPrompts[0], Does.Contain("One nested loop or condition is allowed"));
     }
 
     [Test]
@@ -301,7 +333,7 @@ public sealed class QuizParallelGenerationTests
             Assert.That(result.Quiz.Title, Is.EqualTo("Variant title"));
             Assert.That(result.Quiz.Questions, Has.Count.EqualTo(10));
             Assert.That(client.SessionLabelsPerCall[0], Is.EqualTo("Variant research"));
-            Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.None));
+            Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
             Assert.That(client.ToolsPerCall[0], Is.Not.Null);
             Assert.That(client.SystemPrompts[0], Does.Contain("----- AGENTS.md -----"));
             Assert.That(client.SystemPrompts[0], Does.Contain("Keep classroom wording."));

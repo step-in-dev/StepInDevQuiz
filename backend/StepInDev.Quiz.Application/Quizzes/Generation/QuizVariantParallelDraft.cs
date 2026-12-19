@@ -88,7 +88,7 @@ internal static class QuizVariantParallelDraft
             materialSession.Tools,
             toolProgress,
             LlmGenerationStatuses.PlanningQuiz,
-            LlmReasoningEffort.None)
+            LlmReasoningEffort.Low)
         {
             SessionLabel = "Variant research"
         };

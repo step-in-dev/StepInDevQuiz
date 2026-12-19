@@ -2,54 +2,57 @@ namespace StepInDev.Quiz.Application.Quizzes;
 
 internal static class QuizGenerationPromptRules
 {
-    public static string FormatShardDraftHeader(QuizGenerationUserPromptSpec spec)
-    {
-        var profile = Profile(spec.Difficulty, shardAssignment: true);
-        var pointsTarget = spec.AssignPoints
-            ? $"\n- {profile.PointsTarget}"
-            : string.Empty;
-        return FormatRulesHeader(
+    public static string FormatShardDraftHeader(QuizGenerationUserPromptSpec spec) =>
+        FormatRulesHeader(
             spec,
-            profile,
-            pointsTarget,
             materials: string.Empty,
             $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).",
             shardAssignment: true);
-    }
 
     public static string FormatUnshardedHeader(
         QuizGenerationUserPromptSpec spec,
         string materials,
-        string countLine)
+        string countLine) =>
+        FormatRulesHeader(spec, materials, countLine, shardAssignment: false);
+
+    internal static string FormatDifficultyBlock(
+        QuizGenerationDifficulty difficulty,
+        bool assignPoints,
+        bool shardAssignment = false,
+        string? followInstruction = null)
     {
-        var profile = Profile(spec.Difficulty, shardAssignment: false);
-        var pointsTarget = spec.AssignPoints
+        var profile = Profile(difficulty, shardAssignment, followInstruction);
+        var pointsTarget = assignPoints
             ? $"\n- {profile.PointsTarget}"
             : string.Empty;
-        return FormatRulesHeader(spec, profile, pointsTarget, materials, countLine, shardAssignment: false);
+        return $"""
+            Difficulty: {QuizGenerationService.DifficultyLabel(difficulty)}
+            - {profile.Instruction}
+            - {profile.SizeRule}
+            - {profile.EdgeRule}{pointsTarget}
+            """;
     }
 
     private static string FormatRulesHeader(
         QuizGenerationUserPromptSpec spec,
-        DifficultyProfile profile,
-        string pointsTarget,
         string materials,
         string countLine,
         bool shardAssignment) =>
         $"""
-            Difficulty: {QuizGenerationService.DifficultyLabel(spec.Difficulty)}
-            - {profile.Instruction}
-            - {profile.SizeRule}
-            - {profile.EdgeRule}{pointsTarget}
+            {FormatDifficultyBlock(spec.Difficulty, spec.AssignPoints, shardAssignment)}
             Question types: {QuizGenerationService.QuestionTypesLabel(spec.QuestionTypes)}
             - {QuestionTypesInstruction(spec.QuestionTypes, shardAssignment)}
             {countLine}
             {materials}
             """;
 
-    private static DifficultyProfile Profile(QuizGenerationDifficulty difficulty, bool shardAssignment)
+    private static DifficultyProfile Profile(
+        QuizGenerationDifficulty difficulty,
+        bool shardAssignment,
+        string? followInstruction = null)
     {
-        var follow = shardAssignment ? "Follow the Full quiz blueprint." : "Follow the question plan.";
+        var follow = followInstruction
+            ?? (shardAssignment ? "Follow the Full quiz blueprint." : "Follow the question plan.");
         return difficulty switch
         {
             QuizGenerationDifficulty.Easy => new DifficultyProfile(
