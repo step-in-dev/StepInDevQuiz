@@ -111,7 +111,30 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         var filtered = snapshot
             .Where(item => preferred.Exists(path => PathMatches(item.Path, path)))
             .ToList();
-        return filtered.Count > 0 ? filtered : TakeRecent(snapshot);
+        return filtered.Count > 0 ? CollapseByPath(filtered) : TakeRecent(snapshot);
+    }
+
+    private static List<CapturedRead> CollapseByPath(List<CapturedRead> reads)
+    {
+        var collapsed = new List<CapturedRead>();
+        var indexByPath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var read in reads)
+        {
+            var key = string.IsNullOrEmpty(read.Path)
+                ? read.Excerpt
+                : read.Path.Replace('\\', '/');
+            if (indexByPath.TryGetValue(key, out var existing))
+            {
+                var previous = collapsed[existing];
+                collapsed[existing] = previous with { Excerpt = previous.Excerpt + "\n\n" + read.Excerpt };
+                continue;
+            }
+
+            indexByPath[key] = collapsed.Count;
+            collapsed.Add(read);
+        }
+
+        return collapsed;
     }
 
     private static List<CapturedRead> TakeRecent(List<CapturedRead> snapshot)

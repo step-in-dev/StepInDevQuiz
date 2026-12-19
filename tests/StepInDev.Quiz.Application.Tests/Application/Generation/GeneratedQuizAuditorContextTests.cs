@@ -112,6 +112,25 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_PreferredPathsCollapsePagedReadsOfTheSameFile()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        inner.NextResult = "# textbook.md lines 1-2\nSlice one about fractions.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        inner.NextResult = "# textbook.md lines 3-4\nSlice two about fractions.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        inner.NextResult = "# other.md lines 1-1\nOff-topic sibling course.";
+        await session.ExecuteAsync("read_file", """{"path":"other.md"}""", CancellationToken.None);
+
+        var filtered = session.FormatCapturedExcerpts(["textbook.md"], CapturingLlmToolSession.MaxDraftCapturedChars);
+        Assert.That(filtered, Does.Contain("Slice one about fractions."));
+        Assert.That(filtered, Does.Contain("Slice two about fractions."));
+        Assert.That(filtered, Does.Not.Contain("Off-topic sibling course."));
+        Assert.That(filtered!.Split("# textbook.md", StringSplitOptions.None), Has.Length.EqualTo(3));
+    }
+
+    [Test]
     public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
     {
         const string emoji = "\uD83D\uDE00";

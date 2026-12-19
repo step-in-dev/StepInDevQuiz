@@ -47,10 +47,16 @@ public sealed class QuizParallelGenerationTests
             Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
-            Does.Contain("The user message's \"Full quiz blueprint\" is the question plan"));
+            Does.Contain("Follow the Full quiz blueprint in the user message in order"));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
-            Does.Contain("Return exactly the assigned count from the Assignment line"));
+            Does.Contain("Return exactly the assigned number of questions."));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Not.Contain("Follow the question plan in the user message"));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Not.Contain("Return exactly the requested number of questions."));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
             Does.Not.Contain("You generate additional school quiz questions"));

@@ -157,13 +157,14 @@ internal static class QuizParallelDraftOrchestrator
             extraAudienceRule: extra,
             matchingAtMostOnce: request.MatchingAtMostOnce,
             additionalQuestions: !request.IncludeTitle)
-            + """
-
-            Shard assignment:
-            - The user message's "Full quiz blueprint" is the question plan. Follow those slots in order.
-            - Write only the question numbers in the Assignment line. Other slots are read-only context.
-            - Return exactly the assigned count from the Assignment line, not the total quiz size.
-            """;
+            .Replace(
+                QuizGenerationService.FollowQuestionPlanRule,
+                QuizGenerationService.FollowBlueprintPlanRule,
+                StringComparison.Ordinal)
+            .Replace(
+                QuizGenerationService.ReturnRequestedCountRule,
+                QuizGenerationService.ReturnAssignedCountRule,
+                StringComparison.Ordinal);
     }
 
     private static string BuildSharedUserPrefix(

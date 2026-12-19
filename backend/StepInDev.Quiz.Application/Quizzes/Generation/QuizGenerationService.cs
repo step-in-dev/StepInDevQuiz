@@ -18,6 +18,19 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
     public const int MinQuestionCount = 1;
     public const int MaxQuestionCount = 30;
     public const int MinGeneratedChoiceCount = GeneratedQuizParser.MinGeneratedChoiceCount;
+
+    internal const string FollowQuestionPlanRule =
+        "- Follow the question plan in the user message in order; use each slot's form and type without reordering, dropping, or swapping. Use a definition only on Define or Matching; for Predict and Fill the gap, prefer an outcome the student must work out. The JSON samples show the schema and five forms, not every form.";
+
+    internal const string FollowBlueprintPlanRule =
+        "- Follow the Full quiz blueprint in the user message in order; use each assigned slot's form and type without reordering, dropping, or swapping. Use a definition only on Define or Matching; for Predict and Fill the gap, prefer an outcome the student must work out. The JSON samples show the schema and five forms, not every form.";
+
+    internal const string ReturnRequestedCountRule =
+        "- Return exactly the requested number of questions.";
+
+    internal const string ReturnAssignedCountRule =
+        "- Return exactly the assigned number of questions.";
+
     public const int MaxGeneratedOrderStepCount = GeneratedQuizParser.MaxGeneratedOrderStepCount;
     public const int MaxGeneratedMatchingPairCount = GeneratedQuizParser.MaxGeneratedMatchingPairCount;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
@@ -321,7 +334,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
             Question form:
             - Each question stands alone: include any needed program, table, figure text, dialogue, or claims inside the prompt. Never refer to a textbook, figure number, lesson, chapter, topic, materials, or class — state the setup or question directly. Bad: «В теме «Цикл `for`» рассматривалась общая форма этого цикла. Сопоставь элементы этой формы с их значением.» Good: «Сопоставь каждую часть заголовка цикла `for` с её назначением.»
-            - Follow the question plan in the user message in order; use each slot's form and type without reordering, dropping, or swapping. Use a definition only on Define or Matching; for Predict and Fill the gap, prefer an outcome the student must work out. The JSON samples show the schema and five forms, not every form.
+            {{FollowQuestionPlanRule}}
             - Never put the expected answer in the prompt prose, neither as a digit nor as a word (Five = 5, пять = 5). Code/calculation may contain that value once as an input, never as a prose wish or goal (Bad: "done five times" above `range(5)` with answer 5; Good: "done on each pass"). A target result may appear once when choosing which snippet produces it (the target, not the answer).
             - Predict: value the student must work out (printed output, variable value, calculation, or passage consequence). Use `numeric` for one number or `program-output` for <= 5 short lines; if a program prints more, ask for one specific value (last line, final variable, line count) or use choices.
             {{GeneratedQuizWritingRules.OrderStyle}}
@@ -338,7 +351,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
             Rules:
             {{titleRule}}
-            - Return exactly the requested number of questions.
+            {{ReturnRequestedCountRule}}
             {{pointsRule}}
             {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
             """;

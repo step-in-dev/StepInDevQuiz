@@ -311,7 +311,7 @@ public sealed class QuizGenerationServiceTests
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Define,"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("Fill the gap"));
         Assert.That(client.UserPrompts[0], Does.Not.Contain("What changed"));
-        Assert.That(client.SystemPrompts, Has.Some.Contain("Follow the question plan"));
+        Assert.That(client.SystemPrompts, Has.Some.Contain("Follow the Full quiz blueprint in the user message"));
         Assert.That(client.UserPrompts, Has.Some.Contain("spread of jobs"));
         Assert.That(client.UserPrompts, Has.Some.Contain("one short recall"));
         Assert.That(client.UserPrompts, Has.Some.Contain("one mistake to find"));
