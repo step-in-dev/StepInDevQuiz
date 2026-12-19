@@ -27,12 +27,14 @@ public sealed class FileLlmRequestLogTests
                     new LlmRequestLogMessage("user", "Grade: Year 7")
                 ],
                 """{"title":"Fractions"}""",
+                usage: new LlmTurnUsage { InputTokens = 10, OutputTokens = 2, TotalTokens = 12 },
                 reasoningEffort: LlmReasoningEffort.Medium);
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: deepseek-flash"));
             Assert.That(text, Does.Contain("URL: https://api.deepseek.com"));
-            Assert.That(text, Does.Contain("Tools: list_files, grep, read_file"));
+            Assert.That(text, Does.Contain("Tools: list_files, grep, read_file\nUsage:"));
+            Assert.That(text, Does.Not.Contain("read_fileUsage:"));
             Assert.That(text, Does.Contain("reasoning_effort: medium"));
             Assert.That(text, Does.Contain("Turn 1"));
             Assert.That(text, Does.Contain("--- system ---"));
@@ -453,8 +455,10 @@ public sealed class FileLlmRequestLogTests
             });
 
             var text = File.ReadAllText(path);
-            Assert.That(text, Does.Contain("Label: Draft 1–4"));
-            Assert.That(text, Does.Contain("Label: Draft 5–7"));
+            Assert.That(text, Does.Contain("Label: Draft 1–4\n"));
+            Assert.That(text, Does.Contain("Label: Draft 5–7\n"));
+            Assert.That(text, Does.Not.Contain("Draft 1–4Usage:"));
+            Assert.That(text, Does.Not.Contain("Draft 5–7Usage:"));
             Assert.That(text, Does.Contain("\n\n---\n\n"));
             Assert.That(text, Does.Contain("first-body"));
             Assert.That(text, Does.Contain("second-body"));

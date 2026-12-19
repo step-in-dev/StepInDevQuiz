@@ -372,7 +372,7 @@ public sealed class MaterialFolderToolsTests
 
         var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
 
-        Assert.That(list, Is.EqualTo("huge.txt (401 lines)"));
+        Assert.That(list, Is.EqualTo($"huge.txt ({MaterialFolderTools.DefaultReadLineLimit + 1} lines)"));
     }
 
     [Test]

@@ -110,6 +110,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             Model: {model}
             URL: {baseUrl}
             Tools: {tools}{labelBlock}
+
             """;
     }
 

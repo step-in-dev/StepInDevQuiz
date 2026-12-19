@@ -40,7 +40,7 @@ internal static class MaterialLineCounter
         }
 
         var lines = last == (byte)'\n' ? newlines : newlines + 1;
-        return truncated ? Math.Max(lines, 401) : lines;
+        return truncated ? Math.Max(lines, MaterialFolderTools.DefaultReadLineLimit + 1) : lines;
     }
 
     public static int CountLines(string filePath)
