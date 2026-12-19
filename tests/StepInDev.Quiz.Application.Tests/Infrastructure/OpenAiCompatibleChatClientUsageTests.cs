@@ -461,20 +461,28 @@ public sealed class OpenAiCompatibleChatClientUsageTests
 
         public List<RecordedTurn> Turns { get; } = [];
 
-        public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
-        {
-        }
+        public ILlmRequestLogSession StartSession(
+            string model,
+            string baseUrl,
+            IReadOnlyList<string> toolNames,
+            string? label = null) =>
+            new RecordingSession(Turns);
 
-        public void RecordTurn(
-            int turn,
-            bool jsonObject,
-            bool toolsEnabled,
-            IReadOnlyList<LlmRequestLogMessage> messages,
-            string? response = null,
-            LlmTurnUsage? usage = null,
-            LlmReasoningEffort? reasoningEffort = null)
+        private sealed class RecordingSession(List<RecordedTurn> turns) : ILlmRequestLogSession
         {
-            Turns.Add(new RecordedTurn(turn, response, usage));
+            public void RecordTurn(
+                int turn,
+                bool jsonObject,
+                bool toolsEnabled,
+                IReadOnlyList<LlmRequestLogMessage> messages,
+                string? response = null,
+                LlmTurnUsage? usage = null,
+                LlmReasoningEffort? reasoningEffort = null) =>
+                turns.Add(new RecordedTurn(turn, response, usage));
+
+            public void Dispose()
+            {
+            }
         }
     }
 

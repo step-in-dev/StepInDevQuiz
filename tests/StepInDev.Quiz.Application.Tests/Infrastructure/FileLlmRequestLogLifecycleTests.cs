@@ -137,40 +137,6 @@ public sealed class FileLlmRequestLogLifecycleTests
     }
 
     [Test]
-    public void BeginSession_FollowUp_FreezesPriorLegacySession()
-    {
-        using var temp = new TempLog();
-        var log = temp.Log;
-
-        log.BeginSession("old-model", "https://example.com", []);
-        log.RecordTurn(
-            1,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-first")],
-            "legacy-first-response");
-        log.BeginSession("new-model", "https://api.deepseek.com", []);
-
-        Assert.That(log.ActiveSessionCount, Is.EqualTo(1));
-        Assert.That(log.FrozenByteCount, Is.GreaterThan(0));
-
-        log.RecordTurn(
-            1,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-second")],
-            "legacy-second-response");
-
-        var text = File.ReadAllText(temp.Path);
-        Assert.That(text, Does.Contain("legacy-first"));
-        Assert.That(text, Does.Contain("legacy-second"));
-        Assert.That(text, Does.Contain("\n\n---\n\n"));
-        Assert.That(
-            text.IndexOf("legacy-first-response", StringComparison.Ordinal),
-            Is.LessThan(text.IndexOf("\n\n---\n\n", StringComparison.Ordinal)));
-    }
-
-    [Test]
     public void FlushTail_WhenLogFileExternallyDeleted_RecoversCleanlyWithoutNullPadding()
     {
         using var temp = new TempLog();
@@ -321,74 +287,6 @@ public sealed class FileLlmRequestLogLifecycleTests
         Assert.That(text, Does.Contain("dirty-turn"));
         Assert.That(text, Does.Contain("dirty-response"));
         Assert.That(text, Does.Contain("second-body"));
-    }
-
-    [Test]
-    public void RecordTurn_AfterMixedStartSessionDispose_WritesToOpenLegacySession()
-    {
-        using var temp = new TempLog();
-        var log = temp.Log;
-
-        log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
-        log.RecordTurn(
-            1,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-open")],
-            "legacy-open-response");
-        var started = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Started");
-        RecordSimpleTurn(started, "started-body");
-        started.Dispose();
-
-        log.RecordTurn(
-            2,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-after-mix")],
-            "legacy-after-mix-response");
-
-        var text = File.ReadAllText(temp.Path);
-        Assert.That(text, Does.Contain("legacy-after-mix"));
-        Assert.That(text, Does.Contain("legacy-after-mix-response"));
-        Assert.That(text, Does.Contain("started-body"));
-        Assert.That(log.ActiveSessionCount, Is.EqualTo(2));
-    }
-
-    [Test]
-    public void BeginSession_WhenFlushFails_DoesNotPinLegacySession()
-    {
-        using var temp = new TempLog();
-        var log = temp.Log;
-
-        log.BeginSession("old-model", "https://example.com", []);
-        log.RecordTurn(
-            1,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-first")],
-            "legacy-first-response");
-
-        using (LockLog(temp.Path))
-        {
-            Assert.That(
-                () => log.BeginSession("new-model", "https://api.deepseek.com", []),
-                Throws.InstanceOf<IOException>());
-            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
-            Assert.That(log.FrozenByteCount, Is.GreaterThan(0));
-        }
-
-        log.BeginSession("new-model", "https://api.deepseek.com", []);
-        log.RecordTurn(
-            1,
-            jsonObject: true,
-            toolsEnabled: false,
-            [new LlmRequestLogMessage("user", "legacy-second")],
-            "legacy-second-response");
-
-        var text = File.ReadAllText(temp.Path);
-        Assert.That(text, Does.Contain("legacy-first"));
-        Assert.That(text, Does.Contain("legacy-second"));
-        Assert.That(text, Does.Contain("Model: new-model"));
     }
 
     [Test]

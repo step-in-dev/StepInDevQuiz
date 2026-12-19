@@ -11,7 +11,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
     private readonly object _gate = new();
     private readonly string _path;
     private readonly List<SessionState> _activeSessions = [];
-    private SessionState? _legacySession;
     private bool _initialized;
     private bool _hasFrozenSessions;
     private bool _tailDirty;
@@ -48,23 +47,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         }
     }
 
-    public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
-    {
-        var session = CreateSession(model, baseUrl, toolNames, label: null);
-        lock (_gate)
-        {
-            if (_legacySession is not null)
-            {
-                _legacySession.Complete();
-                _legacySession = null;
-                FreezeCompletedPrefixUnlocked();
-            }
-
-            AttachAndFlushUnlocked(session);
-            _legacySession = session;
-        }
-    }
-
     public ILlmRequestLogSession StartSession(
         string model,
         string baseUrl,
@@ -80,46 +62,19 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         return session;
     }
 
-    public void RecordTurn(
-        int turn,
-        bool jsonObject,
-        bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages,
-        string? response = null,
-        LlmTurnUsage? usage = null,
-        LlmReasoningEffort? reasoningEffort = null)
-    {
-        ArgumentNullException.ThrowIfNull(messages);
-        lock (_gate)
-        {
-            var latest = FindLegacyOrLastActiveUnlocked();
-            if (latest is not null)
-            {
-                RecordTurnUnlocked(
-                    latest,
-                    new TurnSnapshot(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort));
-            }
-        }
-    }
-
     private void RecordTurn(SessionState session, TurnSnapshot snapshot)
     {
         lock (_gate)
         {
-            RecordTurnUnlocked(session, snapshot);
-        }
-    }
+            if (session.IsCompleted)
+            {
+                return;
+            }
 
-    private void RecordTurnUnlocked(SessionState session, TurnSnapshot snapshot)
-    {
-        if (session.IsCompleted)
-        {
-            return;
+            session.ApplyTurn(snapshot);
+            _tailDirty = true;
+            FlushAndFreezeUnlocked();
         }
-
-        session.ApplyTurn(snapshot);
-        _tailDirty = true;
-        FlushAndFreezeUnlocked();
     }
 
     private void CompleteSession(SessionState session)
@@ -245,24 +200,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         _initialized = true;
         _tailDirty = false;
         _tailWriteStarted = false;
-    }
-
-    private SessionState? FindLegacyOrLastActiveUnlocked()
-    {
-        if (_legacySession is not null)
-        {
-            return _legacySession;
-        }
-
-        for (var index = _activeSessions.Count - 1; index >= 0; index--)
-        {
-            if (!_activeSessions[index].IsCompleted)
-            {
-                return _activeSessions[index];
-            }
-        }
-
-        return null;
     }
 
     private SessionState CreateSession(

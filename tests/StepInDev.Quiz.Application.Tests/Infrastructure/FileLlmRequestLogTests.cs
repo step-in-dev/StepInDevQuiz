@@ -7,18 +7,18 @@ namespace StepInDev.Quiz.Application.Tests.Infrastructure;
 public sealed class FileLlmRequestLogTests
 {
     [Test]
-    public void BeginSessionAndRecordTurn_WritesPromptsWithoutApiKey()
+    public void StartSessionAndRecordTurn_WritesPromptsWithoutApiKey()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         var log = new FileLlmRequestLog(path);
 
         try
         {
-            log.BeginSession(
+            using var session = log.StartSession(
                 "deepseek-flash",
                 "https://api.deepseek.com",
                 ["list_files", "grep", "read_file"]);
-            log.RecordTurn(
+            session.RecordTurn(
                 1,
                 jsonObject: false,
                 toolsEnabled: true,
@@ -64,11 +64,11 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession(
+            using var session = log.StartSession(
                 "deepseek-flash",
                 "https://api.deepseek.com",
                 ["list_files", "grep", "read_file"]);
-            log.RecordTurn(
+            session.RecordTurn(
                 1,
                 jsonObject: false,
                 toolsEnabled: true,
@@ -77,7 +77,7 @@ public sealed class FileLlmRequestLogTests
                     new LlmRequestLogMessage("user", "Grade: Year 7")
                 ],
                 "tool_call grep {\"pattern\":\"fraction\"}");
-            log.RecordTurn(
+            session.RecordTurn(
                 2,
                 jsonObject: true,
                 toolsEnabled: false,
@@ -107,7 +107,7 @@ public sealed class FileLlmRequestLogTests
     }
 
     [Test]
-    public void BeginSession_OnNewLog_OverwritesExistingFile()
+    public void StartSession_OnNewLog_OverwritesExistingFile()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -116,7 +116,7 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession("new-model", "https://api.deepseek.com", []);
+            using var session = log.StartSession("new-model", "https://api.deepseek.com", []);
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: new-model"));
@@ -133,17 +133,20 @@ public sealed class FileLlmRequestLogTests
     }
 
     [Test]
-    public void BeginSession_FollowUp_AppendsWithSeparator()
+    public void StartSession_FollowUp_AppendsWithSeparator()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         var log = new FileLlmRequestLog(path);
 
         try
         {
-            log.BeginSession("old-model", "https://example.com", []);
-            log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "stale")], "stale-response");
-            log.BeginSession("new-model", "https://api.deepseek.com", []);
-            log.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "audit")], "audit-response");
+            using (var first = log.StartSession("old-model", "https://example.com", []))
+            {
+                first.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "stale")], "stale-response");
+            }
+
+            using var second = log.StartSession("new-model", "https://api.deepseek.com", []);
+            second.RecordTurn(1, jsonObject: true, toolsEnabled: false, [new LlmRequestLogMessage("user", "audit")], "audit-response");
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: old-model"));
@@ -173,8 +176,8 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
-            log.RecordTurn(
+            using var session = log.StartSession("deepseek-flash", "https://api.deepseek.com", []);
+            session.RecordTurn(
                 1,
                 jsonObject: true,
                 toolsEnabled: false,
@@ -216,8 +219,8 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession("deepseek-flash", "https://api.deepseek.com", ["list_files"]);
-            log.RecordTurn(
+            using var session = log.StartSession("deepseek-flash", "https://api.deepseek.com", ["list_files"]);
+            session.RecordTurn(
                 1,
                 jsonObject: false,
                 toolsEnabled: true,
@@ -237,12 +240,12 @@ public sealed class FileLlmRequestLogTests
                     FinishReason = "tool_calls",
                     DurationMs = 1420
                 });
-            log.RecordTurn(
+            session.RecordTurn(
                 2,
                 jsonObject: true,
                 toolsEnabled: false,
                 [new LlmRequestLogMessage("user", "Return the quiz as a json object only.")]);
-            log.RecordTurn(
+            session.RecordTurn(
                 2,
                 jsonObject: true,
                 toolsEnabled: false,
@@ -280,33 +283,36 @@ public sealed class FileLlmRequestLogTests
     }
 
     [Test]
-    public void BeginSession_FollowUp_ResetsUsageForNewSessionAndPreservesPriorSessionUsage()
+    public void StartSession_FollowUp_ResetsUsageForNewSessionAndPreservesPriorSessionUsage()
     {
         var path = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"), "llm-requests.log");
         var log = new FileLlmRequestLog(path);
 
         try
         {
-            log.BeginSession("old-model", "https://example.com", []);
-            log.RecordTurn(
-                1,
-                jsonObject: true,
-                toolsEnabled: false,
-                [new LlmRequestLogMessage("user", "first")],
-                "first-response",
-                usage: new LlmTurnUsage
-                {
-                    InputTokens = 100,
-                    OutputTokens = 10,
-                    TotalTokens = 110,
-                    CachedInputTokens = 50,
-                    UncachedInputTokens = 50,
-                    ReasoningTokens = 5,
-                    FinishReason = "stop",
-                    DurationMs = 100
-                });
-            log.BeginSession("new-model", "https://api.deepseek.com", []);
-            log.RecordTurn(
+            using (var first = log.StartSession("old-model", "https://example.com", []))
+            {
+                first.RecordTurn(
+                    1,
+                    jsonObject: true,
+                    toolsEnabled: false,
+                    [new LlmRequestLogMessage("user", "first")],
+                    "first-response",
+                    usage: new LlmTurnUsage
+                    {
+                        InputTokens = 100,
+                        OutputTokens = 10,
+                        TotalTokens = 110,
+                        CachedInputTokens = 50,
+                        UncachedInputTokens = 50,
+                        ReasoningTokens = 5,
+                        FinishReason = "stop",
+                        DurationMs = 100
+                    });
+            }
+
+            using var second = log.StartSession("new-model", "https://api.deepseek.com", []);
+            second.RecordTurn(
                 1,
                 jsonObject: true,
                 toolsEnabled: false,
@@ -350,8 +356,8 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
-            log.RecordTurn(
+            using var session = log.StartSession("deepseek-flash", "https://api.deepseek.com", []);
+            session.RecordTurn(
                 1,
                 jsonObject: true,
                 toolsEnabled: false,
@@ -391,8 +397,8 @@ public sealed class FileLlmRequestLogTests
 
         try
         {
-            log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
-            log.RecordTurn(
+            using var session = log.StartSession("deepseek-flash", "https://api.deepseek.com", []);
+            session.RecordTurn(
                 1,
                 jsonObject: true,
                 toolsEnabled: false,

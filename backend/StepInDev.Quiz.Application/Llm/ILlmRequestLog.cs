@@ -39,43 +39,11 @@ public interface ILlmRequestLog
 {
     string FilePath { get; }
 
-    void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames);
-
     ILlmRequestLogSession StartSession(
         string model,
         string baseUrl,
         IReadOnlyList<string> toolNames,
-        string? label = null)
-    {
-        BeginSession(model, baseUrl, toolNames);
-        return new ForwardingLlmRequestLogSession(this);
-    }
-
-    void RecordTurn(
-        int turn,
-        bool jsonObject,
-        bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages,
-        string? response = null,
-        LlmTurnUsage? usage = null,
-        LlmReasoningEffort? reasoningEffort = null);
-}
-
-internal sealed class ForwardingLlmRequestLogSession(ILlmRequestLog log) : ILlmRequestLogSession
-{
-    public void RecordTurn(
-        int turn,
-        bool jsonObject,
-        bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages,
-        string? response = null,
-        LlmTurnUsage? usage = null,
-        LlmReasoningEffort? reasoningEffort = null) =>
-        log.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
-
-    public void Dispose()
-    {
-    }
+        string? label = null);
 }
 
 public sealed class NullLlmRequestLog : ILlmRequestLog
@@ -84,27 +52,12 @@ public sealed class NullLlmRequestLog : ILlmRequestLog
 
     public string FilePath => string.Empty;
 
-    public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
-    {
-    }
-
     public ILlmRequestLogSession StartSession(
         string model,
         string baseUrl,
         IReadOnlyList<string> toolNames,
         string? label = null) =>
         NullLlmRequestLogSession.Instance;
-
-    public void RecordTurn(
-        int turn,
-        bool jsonObject,
-        bool toolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> messages,
-        string? response = null,
-        LlmTurnUsage? usage = null,
-        LlmReasoningEffort? reasoningEffort = null)
-    {
-    }
 }
 
 internal sealed class NullLlmRequestLogSession : ILlmRequestLogSession
