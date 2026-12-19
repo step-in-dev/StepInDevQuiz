@@ -217,7 +217,7 @@ public sealed class FileLlmRequestLogLifecycleTests
             log,
             new QueueHttpHandler(
                 (HttpStatusCode.InternalServerError, """{"error":{"message":"provider failed"}}""")));
-        Assert.ThrowsAsync<QuizGenerationException>(async () => await failureClient.CompleteJsonAsync(
+        Assert.ThrowsAsync<QuizGenerationException>(() => failureClient.CompleteJsonAsync(
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings));
@@ -226,7 +226,7 @@ public sealed class FileLlmRequestLogLifecycleTests
         var lengthClient = CreateClient(
             log,
             new QueueHttpHandler(ChatCompletionJson("""{"title":"T","questions":[""", "length")));
-        Assert.ThrowsAsync<QuizGenerationException>(async () => await lengthClient.CompleteJsonAsync(
+        Assert.ThrowsAsync<QuizGenerationException>(() => lengthClient.CompleteJsonAsync(
             "You generate school quizzes. Reply with a json object only.",
             "Topic: fractions",
             Settings));
@@ -408,7 +408,7 @@ public sealed class FileLlmRequestLogLifecycleTests
         await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
         await cts.CancelAsync();
 
-        Assert.CatchAsync<OperationCanceledException>(async () => await pending);
+        Assert.CatchAsync<OperationCanceledException>(() => pending);
         Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
     }
 

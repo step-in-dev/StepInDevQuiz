@@ -6,7 +6,7 @@ namespace StepInDev.Quiz.Infrastructure.Llm;
 public sealed partial class FileLlmRequestLog : ILlmRequestLog
 {
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly byte[] SessionSeparatorBytes = Utf8NoBom.GetBytes("\n\n---\n\n");
+    private static ReadOnlySpan<byte> SessionSeparatorBytes => "\n\n---\n\n"u8;
 
     private readonly object _gate = new();
     private readonly string _path;
@@ -15,6 +15,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
     private bool _initialized;
     private bool _hasFrozenSessions;
     private bool _tailDirty;
+    private bool _tailWriteStarted;
     private long _frozenLength;
 
     public FileLlmRequestLog(string path)
@@ -88,28 +89,37 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         LlmTurnUsage? usage = null,
         LlmReasoningEffort? reasoningEffort = null)
     {
-        SessionState? latest;
+        ArgumentNullException.ThrowIfNull(messages);
         lock (_gate)
         {
-            latest = FindLegacyOrLastActiveUnlocked();
+            var latest = FindLegacyOrLastActiveUnlocked();
+            if (latest is not null)
+            {
+                RecordTurnUnlocked(
+                    latest,
+                    new TurnSnapshot(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort));
+            }
         }
-
-        latest?.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
     }
 
     private void RecordTurn(SessionState session, TurnSnapshot snapshot)
     {
         lock (_gate)
         {
-            if (session.IsCompleted)
-            {
-                return;
-            }
-
-            session.ApplyTurn(snapshot);
-            _tailDirty = true;
-            FlushAndFreezeUnlocked();
+            RecordTurnUnlocked(session, snapshot);
         }
+    }
+
+    private void RecordTurnUnlocked(SessionState session, TurnSnapshot snapshot)
+    {
+        if (session.IsCompleted)
+        {
+            return;
+        }
+
+        session.ApplyTurn(snapshot);
+        _tailDirty = true;
+        FlushAndFreezeUnlocked();
     }
 
     private void CompleteSession(SessionState session)
@@ -143,7 +153,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         catch (Exception)
         {
             _activeSessions.Remove(session);
-            if (_tailDirty && (_initialized || _activeSessions.Count > 0))
+            if (_tailWriteStarted)
             {
                 TryFlushAndFreezeUnlocked();
             }
@@ -207,8 +217,10 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         }
 
         var mode = _initialized ? FileMode.OpenOrCreate : FileMode.Create;
+        _tailWriteStarted = false;
         using (var stream = new FileStream(_path, mode, FileAccess.Write, FileShare.Read))
         {
+            _tailWriteStarted = true;
             _tailDirty = true;
             if (_initialized && stream.Length < _frozenLength)
             {
@@ -232,11 +244,12 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
         _initialized = true;
         _tailDirty = false;
+        _tailWriteStarted = false;
     }
 
     private SessionState? FindLegacyOrLastActiveUnlocked()
     {
-        if (_legacySession is { IsCompleted: false })
+        if (_legacySession is not null)
         {
             return _legacySession;
         }
