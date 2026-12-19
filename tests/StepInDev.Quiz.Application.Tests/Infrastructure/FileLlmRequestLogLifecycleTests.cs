@@ -315,8 +315,43 @@ public sealed class FileLlmRequestLogLifecycleTests
         RecordSimpleTurn(second, "second-body");
         second.Dispose();
 
+        var text = File.ReadAllText(temp.Path);
         Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
-        Assert.That(File.ReadAllText(temp.Path), Does.Contain("second-body"));
+        Assert.That(log.FrozenByteCount, Is.EqualTo(new FileInfo(temp.Path).Length));
+        Assert.That(text, Does.Contain("dirty-turn"));
+        Assert.That(text, Does.Contain("dirty-response"));
+        Assert.That(text, Does.Contain("second-body"));
+    }
+
+    [Test]
+    public void RecordTurn_AfterMixedStartSessionDispose_WritesToOpenLegacySession()
+    {
+        using var temp = new TempLog();
+        var log = temp.Log;
+
+        log.BeginSession("deepseek-flash", "https://api.deepseek.com", []);
+        log.RecordTurn(
+            1,
+            jsonObject: true,
+            toolsEnabled: false,
+            [new LlmRequestLogMessage("user", "legacy-open")],
+            "legacy-open-response");
+        var started = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Started");
+        RecordSimpleTurn(started, "started-body");
+        started.Dispose();
+
+        log.RecordTurn(
+            2,
+            jsonObject: true,
+            toolsEnabled: false,
+            [new LlmRequestLogMessage("user", "legacy-after-mix")],
+            "legacy-after-mix-response");
+
+        var text = File.ReadAllText(temp.Path);
+        Assert.That(text, Does.Contain("legacy-after-mix"));
+        Assert.That(text, Does.Contain("legacy-after-mix-response"));
+        Assert.That(text, Does.Contain("started-body"));
+        Assert.That(log.ActiveSessionCount, Is.EqualTo(2));
     }
 
     [Test]

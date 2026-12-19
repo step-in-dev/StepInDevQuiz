@@ -27,9 +27,9 @@ public sealed partial class FileLlmRequestLog
             RenderedBytes = RenderBytes();
         }
 
-        public SortedDictionary<int, LlmTurnUsage> TurnUsages { get; } = [];
+        private SortedDictionary<int, LlmTurnUsage> TurnUsages { get; } = [];
 
-        public TurnSnapshot? LatestTurn { get; set; }
+        private TurnSnapshot? LatestTurn { get; set; }
 
         public bool IsCompleted { get; private set; }
 
@@ -52,7 +52,16 @@ public sealed partial class FileLlmRequestLog
 
         public void Dispose() => _owner.CompleteSession(this);
 
-        public void RefreshRenderedBytes() => RenderedBytes = RenderBytes();
+        public void ApplyTurn(TurnSnapshot snapshot)
+        {
+            if (snapshot.Usage is not null)
+            {
+                TurnUsages[snapshot.Turn] = snapshot.Usage;
+            }
+
+            LatestTurn = snapshot;
+            RenderedBytes = RenderBytes();
+        }
 
         public void Complete()
         {
@@ -60,6 +69,8 @@ public sealed partial class FileLlmRequestLog
             LatestTurn = null;
             TurnUsages.Clear();
         }
+
+        public void ReleaseRenderedBytes() => RenderedBytes = [];
 
         private void Append(StringBuilder builder)
         {

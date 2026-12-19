@@ -55,30 +55,12 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             if (_legacySession is not null)
             {
                 _legacySession.Complete();
-                if (_tailDirty)
-                {
-                    FlushAndFreezeUnlocked();
-                }
-                else
-                {
-                    FreezeCompletedPrefixUnlocked();
-                }
+                _legacySession = null;
+                FreezeCompletedPrefixUnlocked();
             }
 
+            AttachAndFlushUnlocked(session);
             _legacySession = session;
-            try
-            {
-                AttachAndFlushUnlocked(session);
-            }
-            catch
-            {
-                if (ReferenceEquals(_legacySession, session))
-                {
-                    _legacySession = null;
-                }
-
-                throw;
-            }
         }
     }
 
@@ -109,7 +91,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         SessionState? latest;
         lock (_gate)
         {
-            latest = _activeSessions.Count == 0 ? null : _activeSessions[^1];
+            latest = FindLegacyOrLastActiveUnlocked();
         }
 
         latest?.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
@@ -124,13 +106,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
                 return;
             }
 
-            if (snapshot.Usage is not null)
-            {
-                session.TurnUsages[snapshot.Turn] = snapshot.Usage;
-            }
-
-            session.LatestTurn = snapshot;
-            session.RefreshRenderedBytes();
+            session.ApplyTurn(snapshot);
             _tailDirty = true;
             FlushAndFreezeUnlocked();
         }
@@ -148,14 +124,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             session.Complete();
             if (_tailDirty)
             {
-                try
-                {
-                    FlushAndFreezeUnlocked();
-                }
-                catch (Exception)
-                {
-                    // Keep _tailDirty so the next successful write can retry.
-                }
+                TryFlushAndFreezeUnlocked();
             }
             else
             {
@@ -166,7 +135,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
 
     private void AttachAndFlushUnlocked(SessionState session)
     {
-        var wasDirty = _tailDirty;
         _activeSessions.Add(session);
         try
         {
@@ -175,16 +143,9 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         catch (Exception)
         {
             _activeSessions.Remove(session);
-            if ((wasDirty || _tailDirty) && (_initialized || _activeSessions.Count > 0))
+            if (_tailDirty && (_initialized || _activeSessions.Count > 0))
             {
-                try
-                {
-                    FlushAndFreezeUnlocked();
-                }
-                catch (Exception)
-                {
-                    // Keep _tailDirty so the next successful write can retry.
-                }
+                TryFlushAndFreezeUnlocked();
             }
 
             throw;
@@ -195,6 +156,18 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
     {
         FlushTailUnlocked();
         FreezeCompletedPrefixUnlocked();
+    }
+
+    private void TryFlushAndFreezeUnlocked()
+    {
+        try
+        {
+            FlushAndFreezeUnlocked();
+        }
+        catch (Exception)
+        {
+            // Keep _tailDirty so the next successful write can retry.
+        }
     }
 
     private void FreezeCompletedPrefixUnlocked()
@@ -214,12 +187,8 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             }
 
             _frozenLength += completed.RenderedBytes.Length;
+            completed.ReleaseRenderedBytes();
             _hasFrozenSessions = true;
-            if (ReferenceEquals(_legacySession, completed))
-            {
-                _legacySession = null;
-            }
-
             evicted++;
         }
 
@@ -238,28 +207,49 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         }
 
         var mode = _initialized ? FileMode.OpenOrCreate : FileMode.Create;
-        using var stream = new FileStream(_path, mode, FileAccess.Write, FileShare.Read);
-        _tailDirty = true;
-        if (_initialized && stream.Length < _frozenLength)
+        using (var stream = new FileStream(_path, mode, FileAccess.Write, FileShare.Read))
         {
-            _frozenLength = 0;
-            _hasFrozenSessions = false;
-        }
-
-        stream.Seek(_frozenLength, SeekOrigin.Begin);
-        for (var index = 0; index < _activeSessions.Count; index++)
-        {
-            if (_hasFrozenSessions || index > 0)
+            _tailDirty = true;
+            if (_initialized && stream.Length < _frozenLength)
             {
-                stream.Write(SessionSeparatorBytes);
+                _frozenLength = 0;
+                _hasFrozenSessions = false;
             }
 
-            stream.Write(_activeSessions[index].RenderedBytes);
+            stream.Seek(_frozenLength, SeekOrigin.Begin);
+            for (var index = 0; index < _activeSessions.Count; index++)
+            {
+                if (_hasFrozenSessions || index > 0)
+                {
+                    stream.Write(SessionSeparatorBytes);
+                }
+
+                stream.Write(_activeSessions[index].RenderedBytes);
+            }
+
+            stream.SetLength(stream.Position);
         }
 
-        stream.SetLength(stream.Position);
         _initialized = true;
         _tailDirty = false;
+    }
+
+    private SessionState? FindLegacyOrLastActiveUnlocked()
+    {
+        if (_legacySession is { IsCompleted: false })
+        {
+            return _legacySession;
+        }
+
+        for (var index = _activeSessions.Count - 1; index >= 0; index--)
+        {
+            if (!_activeSessions[index].IsCompleted)
+            {
+                return _activeSessions[index];
+            }
+        }
+
+        return null;
     }
 
     private SessionState CreateSession(
