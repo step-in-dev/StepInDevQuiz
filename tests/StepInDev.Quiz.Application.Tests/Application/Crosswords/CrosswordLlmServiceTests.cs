@@ -44,6 +44,10 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastSystemPrompt, Does.Contain("Each clue uniquely identifies that exact single word"));
         Assert.That(client.LastSystemPrompt, Does.Contain("singular nominative noun"));
         Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordWords));
+        Assert.That(client.LastReasoningEffort, Is.EqualTo(LlmReasoningEffort.Medium));
+        Assert.That(client.LastSystemPrompt, Does.Contain("any other answer from the crossword"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("factually accurate and grounded"));
         Assert.That(client.LastTools, Is.Null);
     }
 
@@ -59,6 +63,8 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(prompt, Does.Contain("HTML-ТЕГ"));
         Assert.That(prompt, Does.Contain("skip it as a crossword word"));
         Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Contain("any other answer from the crossword"));
+        Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(prompt, Does.Not.Contain("language of the materials"));
     }
 
@@ -79,6 +85,8 @@ public sealed class CrosswordLlmServiceTests
             Does.Contain("If the teacher's topic text under \"Topic and focus\" explicitly asks for another language"));
         Assert.That(prompt, Does.Contain("single alphabet/script"));
         Assert.That(prompt, Does.Contain("Do not transliterate it into a non-standard spelling (such as ХТМЛ)"));
+        Assert.That(prompt, Does.Contain("any other answer from the crossword"));
+        Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(prompt, Does.Not.Contain("same language as the teacher's topic text under \"Topic and focus\""));
     }
 
@@ -93,6 +101,8 @@ public sealed class CrosswordLlmServiceTests
             prompt,
             Does.Contain("same language as the words, existing clues, and any teacher topic text"));
         Assert.That(prompt, Does.Contain("If the topic explicitly asks for another language"));
+        Assert.That(prompt, Does.Contain("any other answer in the crossword"));
+        Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(prompt, Does.Not.Contain("language of the materials"));
     }
 
@@ -105,6 +115,8 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(
             prompt,
             Does.Contain("If the teacher's topic text under \"Topic and focus\" explicitly asks for another language"));
+        Assert.That(prompt, Does.Contain("any other answer in the crossword"));
+        Assert.That(prompt, Does.Contain("do not mirror wording or cross-reference another entry's clue"));
         Assert.That(
             prompt,
             Does.Not.Contain("same language as the words, existing clues, and any teacher topic text"));
@@ -152,6 +164,9 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(
             reported.Select(activity => activity.DisplayText),
             Is.EqualTo(RepairStatusOnly));
+        Assert.That(
+            client.ReasoningEffortsPerCall,
+            Is.EqualTo(new[] { LlmReasoningEffort.Medium, LlmReasoningEffort.Medium }));
     }
 
     [Test]
@@ -325,8 +340,11 @@ public sealed class CrosswordLlmServiceTests
         Assert.That(client.LastUserPrompt, Does.Contain("КОТ — домашнее животное"));
         Assert.That(client.LastUserPrompt, Does.Contain("5 класс"));
         Assert.That(client.LastWritingStatus, Is.EqualTo(LlmGenerationStatuses.WritingCrosswordClues));
+        Assert.That(client.LastReasoningEffort, Is.EqualTo(LlmReasoningEffort.Medium));
+        Assert.That(client.LastUserPrompt, Does.Contain("style and forbidden answers"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Do not add, drop, or rename words"));
         Assert.That(client.LastSystemPrompt, Does.Contain("Each clue defines that exact given word"));
+        Assert.That(client.LastSystemPrompt, Does.Contain("any other answer in the crossword"));
     }
 
     [Test]
@@ -414,6 +432,9 @@ public sealed class CrosswordLlmServiceTests
 
         Assert.That(clues[0].Clue, Is.EqualTo("домашнее животное"));
         Assert.That(client.UserPrompts[1], Does.Contain("одну строку"));
+        Assert.That(
+            client.ReasoningEffortsPerCall,
+            Is.EqualTo(new[] { LlmReasoningEffort.Medium, LlmReasoningEffort.Medium }));
     }
 
     [Test]

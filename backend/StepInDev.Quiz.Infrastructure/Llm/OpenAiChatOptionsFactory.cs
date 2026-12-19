@@ -48,6 +48,7 @@ internal static class OpenAiChatOptionsFactory
         reasoningEffort switch
         {
             LlmReasoningEffort.Low => ChatReasoningEffortLevel.Low,
+            LlmReasoningEffort.Medium => ChatReasoningEffortLevel.Medium,
             _ => ChatReasoningEffortLevel.None
         };
 #pragma warning restore OPENAI001

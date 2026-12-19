@@ -3,7 +3,8 @@ namespace StepInDev.Quiz.Application.Llm;
 public enum LlmReasoningEffort
 {
     None = 0,
-    Low = 1
+    Low = 1,
+    Medium = 2
 }
 
 public sealed record LlmChatCallOptions(

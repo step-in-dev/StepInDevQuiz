@@ -164,7 +164,7 @@ public sealed class LlmGenerationEmptyRetryTests
         Assert.That(client.CallCount, Is.EqualTo(2));
         AssertSameCall(client, 0, 1);
         Assert.That(client.WritingStatusesPerCall[0], Is.EqualTo(LlmGenerationStatuses.WritingCrosswordWords));
-        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Medium));
     }
 
     [Test]

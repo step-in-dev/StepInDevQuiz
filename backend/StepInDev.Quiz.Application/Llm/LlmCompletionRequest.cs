@@ -6,4 +6,5 @@ internal sealed record LlmCompletionRequest(
     LlmSettings Configured,
     ILlmToolSession? Tools = null,
     IProgress<LlmToolActivity>? ToolProgress = null,
-    string? WritingStatus = null);
+    string? WritingStatus = null,
+    LlmReasoningEffort ReasoningEffort = LlmReasoningEffort.Low);

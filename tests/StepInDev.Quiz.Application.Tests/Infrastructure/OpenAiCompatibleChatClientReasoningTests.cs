@@ -57,6 +57,26 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
     }
 
     [Test]
+    public async Task CompleteJsonAsync_WhenMediumReasoningEffortRequested_SendsMediumInRequestBody()
+    {
+        var handler = new QueueHttpHandler(
+            (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
+        var client = CreateClient(handler);
+
+        var content = await client.CompleteJsonAsync(
+            "You generate school quizzes. Reply with a json object only.",
+            "Topic: fractions",
+            Settings,
+            new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Medium));
+
+        Assert.That(content, Does.Contain("\"title\""));
+        Assert.That(handler.Bodies, Has.Count.EqualTo(1));
+        Assert.That(
+            Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
+            Is.EqualTo("medium"));
+    }
+
+    [Test]
     public async Task CompleteJsonAsync_WhenProviderRejectsReasoningEffort_RetriesKeepingJsonObject()
     {
         var handler = new QueueHttpHandler(

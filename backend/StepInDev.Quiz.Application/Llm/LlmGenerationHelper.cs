@@ -156,7 +156,7 @@ public static class LlmGenerationHelper
             request.Tools,
             request.ToolProgress,
             request.WritingStatus,
-            LlmReasoningEffort.Low);
+            request.ReasoningEffort);
         var content = await CompleteJsonWithEmptyRetryAsync(
             chatClient,
             request.SystemPrompt,
@@ -174,7 +174,7 @@ public static class LlmGenerationHelper
             request.ToolProgress?.Report(LlmToolActivity.Status(LlmGenerationStatuses.Repairing));
             var repairOptions = new LlmChatCallOptions(
                 WritingStatus: request.WritingStatus,
-                ReasoningEffort: LlmReasoningEffort.Low);
+                ReasoningEffort: request.ReasoningEffort);
             var repaired = await CompleteJsonWithEmptyRetryAsync(
                 chatClient,
                 request.SystemPrompt,
