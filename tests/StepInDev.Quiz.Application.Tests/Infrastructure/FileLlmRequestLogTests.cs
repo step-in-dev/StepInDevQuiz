@@ -26,12 +26,14 @@ public sealed class FileLlmRequestLogTests
                     new LlmRequestLogMessage("system", "You generate school quizzes."),
                     new LlmRequestLogMessage("user", "Grade: Year 7")
                 ],
-                """{"title":"Fractions"}""");
+                """{"title":"Fractions"}""",
+                reasoningEffort: LlmReasoningEffort.Medium);
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Model: deepseek-flash"));
             Assert.That(text, Does.Contain("URL: https://api.deepseek.com"));
             Assert.That(text, Does.Contain("Tools: list_files, grep, read_file"));
+            Assert.That(text, Does.Contain("reasoning_effort: medium"));
             Assert.That(text, Does.Contain("Turn 1"));
             Assert.That(text, Does.Contain("--- system ---"));
             Assert.That(text, Does.Contain("You generate school quizzes."));
@@ -84,6 +86,7 @@ public sealed class FileLlmRequestLogTests
 
             var text = File.ReadAllText(path);
             Assert.That(text, Does.Contain("Turn 2"));
+            Assert.That(text, Does.Contain("reasoning_effort: omitted"));
             Assert.That(text, Does.Contain("Return the quiz as a json object only."));
             Assert.That(text, Does.Contain("--- assistant ---"));
             Assert.That(text, Does.Contain("""{"title":"Fractions"}"""));

@@ -313,11 +313,13 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
     {
         call.Turn++;
         var logMessages = messages.Select(ToLogMessage).ToArray();
+        var loggedEffort = includeReasoningEffort ? call.ReasoningEffort : (LlmReasoningEffort?)null;
         _requestLog.RecordTurn(
             call.Turn,
             jsonObject,
             tools is not null,
-            logMessages);
+            logMessages,
+            reasoningEffort: loggedEffort);
 
         var options = OpenAiChatOptionsFactory.Create(
             includeReasoningEffort,
@@ -337,7 +339,8 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
                 tools is not null,
                 logMessages,
                 ToResponseBody(completion, diagnostics.ReasoningContent),
-                diagnostics.Usage);
+                diagnostics.Usage,
+                loggedEffort);
         }
 
         if (completion.FinishReason == ChatFinishReason.Length)

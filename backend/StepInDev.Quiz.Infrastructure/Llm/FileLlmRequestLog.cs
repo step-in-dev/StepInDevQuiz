@@ -67,7 +67,8 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         bool toolsEnabled,
         IReadOnlyList<LlmRequestLogMessage> messages,
         string? response = null,
-        LlmTurnUsage? usage = null)
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null)
     {
         ArgumentNullException.ThrowIfNull(messages);
 
@@ -86,6 +87,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             builder.Append("======== Turn ").Append(turn).AppendLine(" ========");
             builder.AppendLine(jsonObject ? "json_object: yes" : "json_object: no");
             builder.AppendLine(toolsEnabled ? "tools: yes" : "tools: no");
+            builder.Append("reasoning_effort: ").AppendLine(FormatReasoningEffort(reasoningEffort));
 
             foreach (var message in messages)
             {
@@ -146,6 +148,11 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         var uncached = usage.UncachedInputTokens ?? Math.Max(0, usage.InputTokens - cached);
         return string.Create(CultureInfo.InvariantCulture, $" (cached={cached}, uncached={uncached})");
     }
+
+    private static string FormatReasoningEffort(LlmReasoningEffort? reasoningEffort) =>
+        reasoningEffort is { } value
+            ? value.ToString().ToLowerInvariant()
+            : "omitted";
 
     private static string FormatReasoningSegment(LlmTurnUsage usage)
     {

@@ -35,7 +35,8 @@ public interface ILlmRequestLog
         bool toolsEnabled,
         IReadOnlyList<LlmRequestLogMessage> messages,
         string? response = null,
-        LlmTurnUsage? usage = null);
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null);
 }
 
 public sealed class NullLlmRequestLog : ILlmRequestLog
@@ -54,7 +55,8 @@ public sealed class NullLlmRequestLog : ILlmRequestLog
         bool toolsEnabled,
         IReadOnlyList<LlmRequestLogMessage> messages,
         string? response = null,
-        LlmTurnUsage? usage = null)
+        LlmTurnUsage? usage = null,
+        LlmReasoningEffort? reasoningEffort = null)
     {
     }
 }

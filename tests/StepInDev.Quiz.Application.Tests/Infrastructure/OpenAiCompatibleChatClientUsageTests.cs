@@ -471,7 +471,8 @@ public sealed class OpenAiCompatibleChatClientUsageTests
             bool toolsEnabled,
             IReadOnlyList<LlmRequestLogMessage> messages,
             string? response = null,
-            LlmTurnUsage? usage = null)
+            LlmTurnUsage? usage = null,
+            LlmReasoningEffort? reasoningEffort = null)
         {
             Turns.Add(new RecordedTurn(turn, response, usage));
         }

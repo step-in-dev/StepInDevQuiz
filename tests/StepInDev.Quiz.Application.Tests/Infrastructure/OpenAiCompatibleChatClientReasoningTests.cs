@@ -59,21 +59,39 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
     [Test]
     public async Task CompleteJsonAsync_WhenMediumReasoningEffortRequested_SendsMediumInRequestBody()
     {
+        var path = Path.Combine(
+            Path.GetTempPath(),
+            "stepindev-quiz-tests",
+            Guid.NewGuid().ToString("N"),
+            "llm-requests.log");
         var handler = new QueueHttpHandler(
             (HttpStatusCode.OK, ChatCompletionJson("""{"title":"T"}""")));
-        var client = CreateClient(handler);
+        var log = new FileLlmRequestLog(path);
+        var client = CreateClient(handler, log);
 
-        var content = await client.CompleteJsonAsync(
-            "You generate school quizzes. Reply with a json object only.",
-            "Topic: fractions",
-            Settings,
-            new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Medium));
+        try
+        {
+            var content = await client.CompleteJsonAsync(
+                "You generate school quizzes. Reply with a json object only.",
+                "Topic: fractions",
+                Settings,
+                new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Medium));
 
-        Assert.That(content, Does.Contain("\"title\""));
-        Assert.That(handler.Bodies, Has.Count.EqualTo(1));
-        Assert.That(
-            Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
-            Is.EqualTo("medium"));
+            Assert.That(content, Does.Contain("\"title\""));
+            Assert.That(handler.Bodies, Has.Count.EqualTo(1));
+            Assert.That(
+                Root(handler.Bodies[0]).GetProperty("reasoning_effort").GetString(),
+                Is.EqualTo("medium"));
+            Assert.That(await File.ReadAllTextAsync(path), Does.Contain("reasoning_effort: medium"));
+        }
+        finally
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (directory is not null && Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
     }
 
     [Test]
@@ -192,11 +210,13 @@ public sealed class OpenAiCompatibleChatClientReasoningTests
             Is.EqualTo("json_object"));
     }
 
-    private static OpenAiCompatibleChatClient CreateClient(QueueHttpHandler handler)
+    private static OpenAiCompatibleChatClient CreateClient(
+        QueueHttpHandler handler,
+        ILlmRequestLog? requestLog = null)
     {
         var httpClient = new HttpClient(handler);
         var transport = new HttpClientPipelineTransport(httpClient);
-        return new OpenAiCompatibleChatClient(NullLlmRequestLog.Instance, transport);
+        return new OpenAiCompatibleChatClient(requestLog ?? NullLlmRequestLog.Instance, transport);
     }
 
     private static JsonElement Root(string body)

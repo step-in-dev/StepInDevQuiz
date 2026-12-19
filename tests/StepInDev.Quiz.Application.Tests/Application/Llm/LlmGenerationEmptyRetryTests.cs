@@ -207,6 +207,7 @@ public sealed class LlmGenerationEmptyRetryTests
             Assert.That(sessions[0], Does.Contain("in=555"));
             Assert.That(sessions[0], Does.Contain("out=666"));
             Assert.That(sessions[1], Does.Contain(quizJson));
+            Assert.That(sessions[1], Does.Contain("reasoning_effort: low"));
             Assert.That(sessions[1], Does.Not.Contain("(empty content)"));
             Assert.That(sessions[2], Does.Contain(auditJson));
         }
