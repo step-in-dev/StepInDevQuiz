@@ -363,6 +363,19 @@ public sealed class MaterialFolderToolsTests
     }
 
     [Test]
+    public async Task TryBuildInlineFileList_CapsLineCountForFilesLargerThanReadBudget()
+    {
+        using var folder = new TempDirectory();
+        await File.WriteAllTextAsync(
+            Path.Combine(folder.Path, "huge.txt"),
+            new string('a', MaterialFolderTools.MaxReadBytes + 8));
+
+        var list = new MaterialFolderTools(folder.Path).TryBuildInlineFileList();
+
+        Assert.That(list, Is.EqualTo("huge.txt (401 lines)"));
+    }
+
+    [Test]
     public async Task TryBuildInlineFileList_ReturnsNullWhenOnlyRootAgentsFileExists()
     {
         using var folder = new TempDirectory();

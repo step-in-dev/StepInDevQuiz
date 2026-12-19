@@ -40,7 +40,7 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("focus 1"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Total quiz size: 10 questions"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Follow the Full quiz blueprint."));
-        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("When the assigned question count is greater than 1"));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("do not use only one of them"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("When the requested question count is greater than 1"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Follow the question plan."));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Question plan (write the questions in this order"));
@@ -49,6 +49,18 @@ public sealed class QuizParallelGenerationTests
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
             Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Contain("Write prompts, choice text, and matching meanings"));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Not.Contain("Write title, prompts, choice text, and matching meanings"));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Contain("The Full quiz blueprint names the job."));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Not.Contain("The question plan names the job."));
         Assert.That(
             client.SystemPrompts[draftIndexes[0]],
             Does.Contain("Follow the Full quiz blueprint in the user message in order"));
@@ -206,6 +218,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.UserPrompts, Has.Some.Contain("Source 1?"));
         Assert.That(client.UserPrompts, Has.Some.Contain("Source 10?"));
         Assert.That(client.SessionLabelsPerCall, Does.Not.Contain("Variant research"));
+        var titledChunk = client.UserPrompts.First(prompt => prompt.Contains("Include a non-empty", StringComparison.Ordinal));
+        Assert.That(titledChunk, Does.Contain("Return { \"title\": \"...\", \"questions\": [...] }"));
     }
 
     [Test]

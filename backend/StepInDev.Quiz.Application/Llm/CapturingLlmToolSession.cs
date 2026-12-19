@@ -178,6 +178,11 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
 
     private static bool PathMatches(string capturedPath, string preferredPath)
     {
+        if (capturedPath.Length == 0 || preferredPath.Length == 0)
+        {
+            return false;
+        }
+
         if (string.Equals(capturedPath, preferredPath, StringComparison.OrdinalIgnoreCase))
         {
             return true;
@@ -211,7 +216,7 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
         }
 
         var rest = header[2..];
-        var linesAt = rest.IndexOf(" lines ", StringComparison.Ordinal);
+        var linesAt = rest.LastIndexOf(" lines ", StringComparison.Ordinal);
         var parsed = linesAt < 0 ? rest.Trim() : rest[..linesAt].Trim();
         return parsed.Replace('\\', '/');
     }

@@ -9,12 +9,29 @@ internal static class MaterialLineCounter
         var newlines = 0;
         var total = 0;
         var last = (byte)0;
+        var truncated = false;
         int read;
         while ((read = stream.Read(buffer)) > 0)
         {
+            if (total + read > MaterialFolderTools.MaxReadBytes)
+            {
+                read = MaterialFolderTools.MaxReadBytes - total;
+                truncated = true;
+            }
+
+            if (read <= 0)
+            {
+                truncated = true;
+                break;
+            }
+
             total += read;
             last = buffer[read - 1];
             newlines += buffer[..read].Count((byte)'\n');
+            if (truncated)
+            {
+                break;
+            }
         }
 
         if (total == 0)
@@ -22,7 +39,8 @@ internal static class MaterialLineCounter
             return 0;
         }
 
-        return last == (byte)'\n' ? newlines : newlines + 1;
+        var lines = last == (byte)'\n' ? newlines : newlines + 1;
+        return truncated ? Math.Max(lines, 401) : lines;
     }
 
     public static int CountLines(string filePath)

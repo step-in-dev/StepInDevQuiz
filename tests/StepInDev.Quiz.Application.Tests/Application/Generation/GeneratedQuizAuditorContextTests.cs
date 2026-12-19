@@ -188,6 +188,21 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_PreferredPathsKeepFilenameContainingLinesWord()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        inner.NextResult = "# python lines guide.md lines 1-1\nGuide about lines.";
+        await session.ExecuteAsync("read_file", """{"path":"python lines guide.md"}""", CancellationToken.None);
+        inner.NextResult = "# other.md lines 1-1\nOff-topic sibling course.";
+        await session.ExecuteAsync("read_file", """{"path":"other.md"}""", CancellationToken.None);
+
+        var filtered = session.FormatCapturedExcerpts(["python lines guide.md"]);
+        Assert.That(filtered, Does.Contain("Guide about lines."));
+        Assert.That(filtered, Does.Not.Contain("Off-topic sibling course."));
+    }
+
+    [Test]
     public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
     {
         const string emoji = "\uD83D\uDE00";

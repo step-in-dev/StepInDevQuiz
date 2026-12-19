@@ -300,14 +300,15 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         var extraAudience = string.IsNullOrWhiteSpace(options.ExtraAudienceRule)
             ? string.Empty
             : options.ExtraAudienceRule.Trim() + "\n";
-        var languageRule = options.AdditionalQuestions
-            ? "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead."
-            : "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead.";
+        var languageRule = LanguageRule(options);
         var titleRule = options.IncludeTitle
             ? "- title and every prompt must be non-empty."
             : "- Every prompt must be non-empty.";
         var followPlanRule = options.ShardAssignment ? FollowBlueprintPlanRule : FollowQuestionPlanRule;
         var returnCountRule = options.ShardAssignment ? ReturnAssignedCountRule : ReturnRequestedCountRule;
+        var jobSource = options.ShardAssignment
+            ? "The Full quiz blueprint names the job."
+            : "The question plan names the job.";
 
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(options.TeacherInstructions);
         var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(options.AssignPoints, options.IncludeTitle);
@@ -330,7 +331,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             {{jsonShape}}
 
             Audience:
-            - Difficulty is how hard each item is. The question plan names the job. Do not change a slot's form to match difficulty.
+            - Difficulty is how hard each item is. {{jobSource}} Do not change a slot's form to match difficulty.
             {{pointsAudience}}
             - Cover distinct parts of the topic. Do not write near-duplicate questions. One question, choice, or matching pair must not state the answer to another question.
             {{extraAudience}}- Choice questions: prefer four options (at least three), all distinct.
@@ -361,6 +362,21 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             {{pointsRule}}
             {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
             """;
+    }
+
+    private static string LanguageRule(QuizGenerationSystemPromptOptions options)
+    {
+        if (options.AdditionalQuestions)
+        {
+            return "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead.";
+        }
+
+        if (!options.IncludeTitle)
+        {
+            return "- Write prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead.";
+        }
+
+        return "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead.";
     }
 
     private static string SystemIntro(bool hasMaterials, bool additionalQuestions, string searchRules)

@@ -98,9 +98,9 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         var tools = toolNames.Count == 0
             ? "(none)"
             : string.Join(", ", toolNames);
-        var labelLine = string.IsNullOrWhiteSpace(label)
+        var labelBlock = string.IsNullOrWhiteSpace(label)
             ? string.Empty
-            : $"Label: {label.Trim()}\n";
+            : $"\nLabel: {label.Trim()}";
 
         return $"""
             LLM request log
@@ -109,8 +109,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             Started: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}
             Model: {model}
             URL: {baseUrl}
-            Tools: {tools}
-            {labelLine}
+            Tools: {tools}{labelBlock}
             """;
     }
 

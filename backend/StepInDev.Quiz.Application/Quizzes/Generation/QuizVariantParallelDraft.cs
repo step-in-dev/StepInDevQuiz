@@ -162,7 +162,9 @@ internal static class QuizVariantParallelDraft
             + range.Count
             + " questions) in order."
             + titleRule
-            + " Return { \"questions\": [...] } with exactly "
+            + (expectTitle
+                ? " Return { \"title\": \"...\", \"questions\": [...] } with exactly "
+                : " Return { \"questions\": [...] } with exactly ")
             + range.Count
             + " questions.";
         var completionRequest = new LlmCompletionRequest(

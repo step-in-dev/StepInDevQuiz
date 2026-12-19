@@ -182,7 +182,6 @@ internal static class QuizParallelDraftOrchestrator
                 HasMaterials: false,
                 request.AssignPoints,
                 MaterialFilesSummary: null)));
-        builder.AppendLine();
         if (!string.IsNullOrWhiteSpace(excerpts))
         {
             builder.AppendLine();

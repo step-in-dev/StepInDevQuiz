@@ -86,13 +86,12 @@ internal static class QuizGenerationPromptRules
     {
         var names = TypeJsonNames(questionTypes);
         var quoted = FormatQuotedTypeNames(names);
-        if (names.Count == 1)
+        if (names.Count == 1 || shardAssignment)
         {
             return $"Use only {quoted} questions. Do not include other question types.";
         }
 
-        var countWord = shardAssignment ? "assigned" : "requested";
-        return $"Use only {quoted} questions. Do not include other question types. When the {countWord} question count is greater than 1, do not use only one of them.";
+        return $"Use only {quoted} questions. Do not include other question types. When the requested question count is greater than 1, do not use only one of them.";
     }
 
     internal static List<string> TypeJsonNames(QuizGenerationQuestionTypes questionTypes)
