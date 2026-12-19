@@ -186,25 +186,23 @@ public sealed class QuizVariantService : IQuizVariantService
         return (draft, materialSession.CapturedMaterialExcerpts);
     }
 
-    internal static string BuildSystemPrompt(bool hasMaterials, string? teacherInstructions)
+    internal static string BuildSystemPrompt(
+        bool hasMaterials,
+        string? teacherInstructions,
+        bool shardAssignment = false,
+        bool excerptsProvided = false)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop searching and work from the source questions alone");
-        var intro = hasMaterials
-            ? $"""
-            You rewrite a ready school quiz into a parallel variant. The teacher may supply a materials folder.
-
-            {MaterialPromptGuidance.ToolCatalogBlock}
-
-            {searchRules}
-            Use the materials only to keep the same terms, notation, and commands. Do not invent synonyms from another book. When the materials are enough, reply with the quiz json only. Do not wrap it in markdown.
-            """
-            : """
-            You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
-            The source questions are the only reference for terms, notation, and facts. Do not bring in terms from other books, tools, or languages.
-            """;
+        var intro = VariantSystemIntro(hasMaterials, excerptsProvided, searchRules);
 
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
         var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(includePoints: false);
+        var countRule = shardAssignment
+            ? "- Return exactly the assigned number of questions in the same order and with the same type string as the assigned source list. Do not include a points field (copied from source)."
+            : "- Return the exact requested count in the same order and with the same type string as the source list. Do not include a points field (copied from source).";
+        var titleRule = shardAssignment
+            ? "- Every prompt must be non-empty. Include a title only when the Assignment line asks for one."
+            : "- title and every prompt must be non-empty.";
 
         return $$"""
             {{intro}}
@@ -231,7 +229,7 @@ public sealed class QuizVariantService : IQuizVariantService
             {{GeneratedQuizWritingRules.OrderAndMatchingStyle}}
 
             Rules:
-            - Return the exact requested count in the same order and with the same type string as the source list. Do not include a points field (copied from source).
+            {{countRule}}
             - Every non-matching prompt must differ from the source prompt; matching may keep the stem when pairs differ.
             - open-text: computed values must differ; a fixed term may stay the same (or switch to a sibling term from the source/materials) when the stem is rewritten. Keep the same answer kind as any source openTextRule (copied onto the variant automatically): `numeric` = bare number on a similar scale, `program-output` = exact printed lines/spacing, `caseSensitive` = exact letter case.
             - single-choice: prefer a different correct option; a fixed lesson term may stay the same (or switch to a sibling term) when the stem and distractors are rewritten.
@@ -239,7 +237,35 @@ public sealed class QuizVariantService : IQuizVariantService
             - order: steps must differ from the source (prefer a parallel procedure; rewording the same procedure's steps is acceptable when no other exists).
             - matching: pairs must differ from the source (replace at least one term when the topic/materials allow, otherwise reword meanings accurately).
             {{GeneratedQuizWritingRules.TypeConstraints}}
-            - title and every prompt must be non-empty.{{teacherBlock}}
+            {{titleRule}}{{teacherBlock}}
+            """;
+    }
+
+    private static string VariantSystemIntro(bool hasMaterials, bool excerptsProvided, string searchRules)
+    {
+        if (hasMaterials)
+        {
+            return $"""
+                You rewrite a ready school quiz into a parallel variant. The teacher may supply a materials folder.
+
+                {MaterialPromptGuidance.ToolCatalogBlock}
+
+                {searchRules}
+                Use the materials only to keep the same terms, notation, and commands. Do not invent synonyms from another book. When the materials are enough, reply with the quiz json only. Do not wrap it in markdown.
+                """;
+        }
+
+        if (excerptsProvided)
+        {
+            return """
+                You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
+                Names, terms, notation, and commands come from the source questions and the materials excerpts in the user message. Do not bring in terms from other books, tools, or languages.
+                """;
+        }
+
+        return """
+            You rewrite a ready school quiz into a parallel variant. Reply with a json object only.
+            The source questions are the only reference for terms, notation, and facts. Do not bring in terms from other books, tools, or languages.
             """;
     }
 
@@ -247,7 +273,8 @@ public sealed class QuizVariantService : IQuizVariantService
         string sourceTitle,
         IReadOnlyList<(int Index, QuestionContent Question)> textSlots,
         bool hasMaterials,
-        string? materialFilesSummary = null)
+        string? materialFilesSummary = null,
+        bool shardAssignment = false)
     {
         var materials = hasMaterials
             ? MaterialPromptGuidance.FormatUserMaterialsBlock(
@@ -257,13 +284,25 @@ public sealed class QuizVariantService : IQuizVariantService
 
         var builder = new StringBuilder();
         builder.Append("Source title: ").Append(sourceTitle.Trim()).AppendLine();
-        builder.Append("Number of questions to rewrite: ")
-            .Append(textSlots.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .AppendLine();
+        if (shardAssignment)
+        {
+            builder.Append("Total questions to rewrite: ")
+                .Append(textSlots.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .AppendLine(" (rewrite only your assigned subset below).");
+        }
+        else
+        {
+            builder.Append("Number of questions to rewrite: ")
+                .Append(textSlots.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .AppendLine();
+        }
+
         builder.Append(materials);
         builder.AppendLine();
         builder.AppendLine("Rewrite each question below into a parallel item. Keep type and skill. Change numbers, names, and situation so the answer differs.");
-        builder.AppendLine("Source questions (JSON array; reply with a quiz object whose questions array matches this length and order):");
+        builder.AppendLine(shardAssignment
+            ? "Source questions (JSON array; rewrite only the assigned items; other questions are read-only context):"
+            : "Source questions (JSON array; reply with a quiz object whose questions array matches this length and order):");
         builder.AppendLine(SerializeSourceQuestions(textSlots));
         return builder.ToString().TrimEnd();
     }

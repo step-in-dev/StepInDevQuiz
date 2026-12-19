@@ -99,7 +99,7 @@ internal static class QuizVariantParallelDraft
             chatClient,
             completionRequest,
             ParseResearch,
-            LlmRepairKind.Blueprint,
+            LlmRepairKind.VariantResearch,
             cancellationToken);
     }
 
@@ -176,14 +176,11 @@ internal static class QuizVariantParallelDraft
 
     private static string BuildChunkSystemPrompt(MaterialSession materialSession, string? excerpts)
     {
-        var prompt = QuizVariantService.BuildSystemPrompt(hasMaterials: false, materialSession.TeacherInstructions);
-        if (string.IsNullOrWhiteSpace(excerpts))
-        {
-            return prompt;
-        }
-
-        return prompt
-            + "\nNames, terms, notation, and commands come from the materials excerpts in the user message.";
+        return QuizVariantService.BuildSystemPrompt(
+            hasMaterials: false,
+            materialSession.TeacherInstructions,
+            shardAssignment: true,
+            excerptsProvided: !string.IsNullOrWhiteSpace(excerpts));
     }
 
     private static string BuildSharedPrefix(
@@ -192,7 +189,11 @@ internal static class QuizVariantParallelDraft
         string? excerpts)
     {
         var builder = new StringBuilder();
-        builder.Append(QuizVariantService.BuildUserPrompt(source.Title, textSlots, hasMaterials: false));
+        builder.Append(QuizVariantService.BuildUserPrompt(
+            source.Title,
+            textSlots,
+            hasMaterials: false,
+            shardAssignment: true));
         if (!string.IsNullOrWhiteSpace(excerpts))
         {
             builder.AppendLine();

@@ -133,6 +133,39 @@ public sealed class GeneratedQuizAuditorContextTests
     }
 
     [Test]
+    public async Task CapturingLlmToolSession_PreferredPathsIgnoreLineCountSuffix()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        inner.NextResult = "# textbook.md lines 1-1\nPrimary textbook about fractions.";
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        inner.NextResult = "# other.md lines 1-1\nOff-topic sibling course.";
+        await session.ExecuteAsync("read_file", """{"path":"other.md"}""", CancellationToken.None);
+
+        var filtered = session.FormatCapturedExcerpts(["textbook.md (387 lines)"]);
+        Assert.That(filtered, Does.Contain("Primary textbook about fractions."));
+        Assert.That(filtered, Does.Not.Contain("Off-topic sibling course."));
+    }
+
+    [Test]
+    public async Task CapturingLlmToolSession_UnfilteredCollapsePagedReadsOfTheSameFile()
+    {
+        var inner = new StubToolSession();
+        var session = new CapturingLlmToolSession(inner);
+        var firstSlice = "# textbook.md lines 1-20\n" + new string('A', 800);
+        var secondSlice = "# textbook.md lines 21-40\n" + new string('B', 800);
+        inner.NextResult = firstSlice;
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+        inner.NextResult = secondSlice;
+        await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
+
+        var collapsed = session.FormatCapturedExcerpts(preferredPaths: null, maxChars: 1_000);
+        Assert.That(collapsed, Does.Contain(firstSlice));
+        Assert.That(collapsed, Does.Not.Contain(secondSlice));
+        Assert.That(collapsed, Does.Contain("… (truncated)"));
+    }
+
+    [Test]
     public async Task CapturingLlmToolSession_TrimDoesNotSplitSurrogatePairs()
     {
         const string emoji = "\uD83D\uDE00";

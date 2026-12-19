@@ -102,6 +102,9 @@ internal static class QuizParallelDraftOrchestrator
     {
         var start = range.StartIndex + 1;
         var end = range.StartIndex + range.Count;
+        var slotFields = request.AssignPoints
+            ? "form, type, target tier, and focus"
+            : "form, type, and focus";
         var userPrompt = prefix
             + "\n\nAssignment: write ONLY questions "
             + start
@@ -109,7 +112,9 @@ internal static class QuizParallelDraftOrchestrator
             + end
             + " ("
             + range.Count
-            + " questions) in order, matching their form, type, target tier, and focus from the blueprint above. Return { \"questions\": [...] } with exactly "
+            + " questions) in order, matching their "
+            + slotFields
+            + " from the blueprint above. Return { \"questions\": [...] } with exactly "
             + range.Count
             + " questions. Do not duplicate or reveal answers to any other slot.";
         var completionRequest = new LlmCompletionRequest(
@@ -149,22 +154,12 @@ internal static class QuizParallelDraftOrchestrator
             extra = string.IsNullOrWhiteSpace(extra) ? grounding : extra.Trim() + "\n" + grounding;
         }
 
-        return QuizGenerationService.BuildSystemPrompt(
-            hasMaterials: false,
+        return QuizGenerationService.BuildShardSystemPrompt(
             materialSession.TeacherInstructions,
             request.AssignPoints,
-            includeTitle: false,
-            extraAudienceRule: extra,
-            matchingAtMostOnce: request.MatchingAtMostOnce,
-            additionalQuestions: !request.IncludeTitle)
-            .Replace(
-                QuizGenerationService.FollowQuestionPlanRule,
-                QuizGenerationService.FollowBlueprintPlanRule,
-                StringComparison.Ordinal)
-            .Replace(
-                QuizGenerationService.ReturnRequestedCountRule,
-                QuizGenerationService.ReturnAssignedCountRule,
-                StringComparison.Ordinal);
+            extra,
+            request.MatchingAtMostOnce,
+            additionalQuestions: !request.IncludeTitle);
     }
 
     private static string BuildSharedUserPrefix(

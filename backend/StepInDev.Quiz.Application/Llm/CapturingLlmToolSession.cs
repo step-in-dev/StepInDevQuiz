@@ -96,22 +96,37 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
     {
         if (preferredPaths is null || preferredPaths.Count == 0)
         {
-            return TakeRecent(snapshot);
+            return TakeRecent(CollapseByPath(snapshot));
         }
 
         var preferred = preferredPaths
             .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => path.Trim().Replace('\\', '/'))
+            .Select(NormalizePreferredPath)
+            .Where(path => path.Length > 0)
             .ToList();
         if (preferred.Count == 0)
         {
-            return TakeRecent(snapshot);
+            return TakeRecent(CollapseByPath(snapshot));
         }
 
         var filtered = snapshot
             .Where(item => preferred.Exists(path => PathMatches(item.Path, path)))
             .ToList();
-        return filtered.Count > 0 ? CollapseByPath(filtered) : TakeRecent(snapshot);
+        return filtered.Count > 0 ? CollapseByPath(filtered) : TakeRecent(CollapseByPath(snapshot));
+    }
+
+    private static string NormalizePreferredPath(string path)
+    {
+        var trimmed = path.Trim().Replace('\\', '/');
+        var suffix = trimmed.LastIndexOf(" (", StringComparison.Ordinal);
+        if (suffix > 0
+            && trimmed.EndsWith(" lines)", StringComparison.Ordinal)
+            && int.TryParse(trimmed.AsSpan(suffix + 2, trimmed.Length - suffix - 9), out _))
+        {
+            return trimmed[..suffix];
+        }
+
+        return trimmed;
     }
 
     private static List<CapturedRead> CollapseByPath(List<CapturedRead> reads)
@@ -183,7 +198,8 @@ internal sealed class CapturingLlmToolSession : ILlmToolSession
 
         var rest = header[2..];
         var linesAt = rest.IndexOf(" lines ", StringComparison.Ordinal);
-        return linesAt < 0 ? rest.Trim() : rest[..linesAt].Trim();
+        var parsed = linesAt < 0 ? rest.Trim() : rest[..linesAt].Trim();
+        return parsed.Replace('\\', '/');
     }
 
     private static bool IsSuccessfulRead(string result)

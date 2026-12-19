@@ -94,15 +94,21 @@ internal sealed class CompositeMaterialFileSystem : IMaterialFileSystem
             return null;
         }
 
-        var paths = files
-            .Select(file => MaterialLineCounter.FormatInlineFileLine(
-                file.VirtualPath,
-                MaterialLineCounter.CountLines(file)))
-            .ToList();
-        var totalChars = paths.Sum(path => path.Length) + paths.Count - 1;
-        if (totalChars > maxChars)
+        var paths = new List<string>();
+        var totalChars = 0;
+        foreach (var file in files)
         {
-            return null;
+            var line = MaterialLineCounter.FormatInlineFileLine(
+                file.VirtualPath,
+                MaterialLineCounter.CountLines(file));
+            var addedChars = paths.Count == 0 ? line.Length : line.Length + 1;
+            if (totalChars + addedChars > maxChars)
+            {
+                return null;
+            }
+
+            paths.Add(line);
+            totalChars += addedChars;
         }
 
         paths.Sort(StringComparer.Ordinal);

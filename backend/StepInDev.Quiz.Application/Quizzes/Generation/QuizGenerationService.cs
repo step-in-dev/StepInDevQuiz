@@ -3,6 +3,16 @@ using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Application.Quizzes;
 
+internal readonly record struct QuizGenerationSystemPromptOptions(
+    bool HasMaterials,
+    string? TeacherInstructions,
+    bool AssignPoints,
+    bool IncludeTitle,
+    string? ExtraAudienceRule,
+    bool MatchingAtMostOnce,
+    bool AdditionalQuestions,
+    bool ShardAssignment);
+
 internal readonly record struct QuizGenerationUserPromptSpec(
     QuizGenerationDifficulty Difficulty,
     QuizGenerationQuestionTypes QuestionTypes,
@@ -234,53 +244,20 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         string questionPlan,
         string trailingSections)
     {
-        var profile = Profile(spec.Difficulty);
-        var pointsTarget = spec.AssignPoints
-            ? $"\n- {profile.PointsTarget}"
-            : string.Empty;
         var materials = spec.HasMaterials
             ? MaterialPromptGuidance.FormatUserMaterialsBlock("Read the matching lines once, then write the questions. Names, terms, and notation in the questions come from those lines.", spec.MaterialFilesSummary)
             : string.Empty;
 
         return $"""
-            {FormatRulesHeader(spec, profile, pointsTarget, materials, $"Number of questions: {spec.QuestionCount} (return exactly {spec.QuestionCount} questions).")}
+            {QuizGenerationPromptRules.FormatUnshardedHeader(spec, materials, $"Number of questions: {spec.QuestionCount} (return exactly {spec.QuestionCount} questions).")}
             Question plan (write the questions in this order; each item uses a different part of the topic):
             {questionPlan}
             {trailingSections}
             """;
     }
 
-    internal static string FormatShardDraftHeader(QuizGenerationUserPromptSpec spec)
-    {
-        var profile = Profile(spec.Difficulty);
-        var pointsTarget = spec.AssignPoints
-            ? $"\n- {profile.PointsTarget}"
-            : string.Empty;
-        return FormatRulesHeader(
-            spec,
-            profile,
-            pointsTarget,
-            materials: string.Empty,
-            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).")
-            .Replace("Follow the question plan.", "Follow the Full quiz blueprint.", StringComparison.Ordinal);
-    }
-
-    private static string FormatRulesHeader(
-        QuizGenerationUserPromptSpec spec,
-        DifficultyProfile profile,
-        string pointsTarget,
-        string materials,
-        string countLine) =>
-        $"""
-            Difficulty: {DifficultyLabel(spec.Difficulty)}
-            - {profile.Instruction}
-            - {profile.SizeRule}
-            - {profile.EdgeRule}{pointsTarget}
-            Question types: {QuestionTypesLabel(spec.QuestionTypes)}
-            - {QuestionTypesInstruction(spec.QuestionTypes)}
-            {countLine}
-            {materials}
-            """;
+    internal static string FormatShardDraftHeader(QuizGenerationUserPromptSpec spec) =>
+        QuizGenerationPromptRules.FormatShardDraftHeader(spec);
 
     internal static string BuildSystemPrompt(
         bool hasMaterials = false,
@@ -289,29 +266,58 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         bool includeTitle = true,
         string? extraAudienceRule = null,
         bool matchingAtMostOnce = true,
-        bool additionalQuestions = false)
+        bool additionalQuestions = false) =>
+        BuildSystemPromptCore(new QuizGenerationSystemPromptOptions(
+            hasMaterials,
+            teacherInstructions,
+            assignPoints,
+            includeTitle,
+            extraAudienceRule,
+            matchingAtMostOnce,
+            additionalQuestions,
+            ShardAssignment: false));
+
+    internal static string BuildShardSystemPrompt(
+        string? teacherInstructions,
+        bool assignPoints,
+        string? extraAudienceRule,
+        bool matchingAtMostOnce,
+        bool additionalQuestions) =>
+        BuildSystemPromptCore(new QuizGenerationSystemPromptOptions(
+            HasMaterials: false,
+            teacherInstructions,
+            assignPoints,
+            IncludeTitle: false,
+            extraAudienceRule,
+            matchingAtMostOnce,
+            additionalQuestions,
+            ShardAssignment: true));
+
+    private static string BuildSystemPromptCore(QuizGenerationSystemPromptOptions options)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the quiz from the topic directly");
-        var intro = SystemIntro(hasMaterials, additionalQuestions, searchRules);
-        var extraAudience = string.IsNullOrWhiteSpace(extraAudienceRule)
+        var intro = SystemIntro(options.HasMaterials, options.AdditionalQuestions, searchRules);
+        var extraAudience = string.IsNullOrWhiteSpace(options.ExtraAudienceRule)
             ? string.Empty
-            : extraAudienceRule.Trim() + "\n";
-        var languageRule = additionalQuestions
+            : options.ExtraAudienceRule.Trim() + "\n";
+        var languageRule = options.AdditionalQuestions
             ? "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead."
             : "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead.";
-        var titleRule = includeTitle
+        var titleRule = options.IncludeTitle
             ? "- title and every prompt must be non-empty."
             : "- Every prompt must be non-empty.";
+        var followPlanRule = options.ShardAssignment ? FollowBlueprintPlanRule : FollowQuestionPlanRule;
+        var returnCountRule = options.ShardAssignment ? ReturnAssignedCountRule : ReturnRequestedCountRule;
 
-        var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(teacherInstructions);
-        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(assignPoints, includeTitle);
-        var matchingWithCap = matchingAtMostOnce
+        var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(options.TeacherInstructions);
+        var jsonShape = GeneratedQuizWritingRules.JsonShapeExample(options.AssignPoints, options.IncludeTitle);
+        var matchingWithCap = options.MatchingAtMostOnce
             ? GeneratedQuizWritingRules.MatchingStyleWithAtMostOnce
             : GeneratedQuizWritingRules.MatchingStyle;
-        var pointsAudience = assignPoints
+        var pointsAudience = options.AssignPoints
             ? GeneratedQuestionPointsRubric.GeneratorPointsAudience
             : "- Do not include a points field on questions. Every question uses the same default weight.";
-        var pointsRule = assignPoints
+        var pointsRule = options.AssignPoints
             ? GeneratedQuestionPointsRubric.GeneratorPointsRule
             : "- Do not include a points field on questions.";
 
@@ -334,7 +340,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
             Question form:
             - Each question stands alone: include any needed program, table, figure text, dialogue, or claims inside the prompt. Never refer to a textbook, figure number, lesson, chapter, topic, materials, or class — state the setup or question directly. Bad: «В теме «Цикл `for`» рассматривалась общая форма этого цикла. Сопоставь элементы этой формы с их значением.» Good: «Сопоставь каждую часть заголовка цикла `for` с её назначением.»
-            {{FollowQuestionPlanRule}}
+            {{followPlanRule}}
             - Never put the expected answer in the prompt prose, neither as a digit nor as a word (Five = 5, пять = 5). Code/calculation may contain that value once as an input, never as a prose wish or goal (Bad: "done five times" above `range(5)` with answer 5; Good: "done on each pass"). A target result may appear once when choosing which snippet produces it (the target, not the answer).
             - Predict: value the student must work out (printed output, variable value, calculation, or passage consequence). Use `numeric` for one number or `program-output` for <= 5 short lines; if a program prints more, ask for one specific value (last line, final variable, line count) or use choices.
             {{GeneratedQuizWritingRules.OrderStyle}}
@@ -351,7 +357,7 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
             Rules:
             {{titleRule}}
-            {{ReturnRequestedCountRule}}
+            {{returnCountRule}}
             {{pointsRule}}
             {{GeneratedQuizWritingRules.TypeConstraints}}{{teacherBlock}}
             """;
@@ -401,100 +407,6 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
     internal static string QuestionTypesLabel(QuizGenerationQuestionTypes questionTypes)
     {
-        return string.Join(", ", TypeJsonNames(questionTypes));
-    }
-
-    private static DifficultyProfile Profile(QuizGenerationDifficulty difficulty)
-    {
-        return difficulty switch
-        {
-            QuizGenerationDifficulty.Easy => new DifficultyProfile(
-                Instruction:
-                "Easy — one rule or one fact per item, at most a 1–2 step trace. Wrong choices are common beginner slips. Order questions use 3 steps and matching questions 3–4 pairs. Follow the question plan. Easy is the demand, not the job.",
-                SizeRule:
-                "Keep a program, a calculation, or a quoted passage to at most 3 lines, with no nesting.",
-                EdgeRule:
-                "Do not use edge cases (empty input, zero, an empty selection, undo after two steps).",
-                PointsTarget:
-                "Target tiers: 1 (recall) and 2 (apply) only; keep every question within 1–2 points."),
-            QuizGenerationDifficulty.Challenge => new DifficultyProfile(
-                Instruction:
-                "Challenge — stretch items that are still solvable in class, not university-level: trace 3 or more steps, or a loop or condition that changes state. Wrong choices are subtle misconceptions, such as off-by-one errors or `<` vs `<=`. What changed hinges on a one-character change. Order questions use 4–5 steps (never repeat or pad steps just to reach 5) and matching questions 5–6 pairs (never pad with extra terms or tautologies just to reach 5–6). Follow the question plan. Challenge is the demand, not the job.",
-                SizeRule:
-                "Keep a program, a calculation, or a quoted passage to at most 8 lines. One nested loop or condition is allowed.",
-                EdgeRule:
-                "Up to about a third of the questions may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
-                PointsTarget:
-                "Target tiers: 2 (apply), 3 (multi-step), and 4 (complex) for multi-branch or nested work; keep recall slots (Matching or Define) at 1."),
-            _ => new DifficultyProfile(
-                Instruction:
-                "On-level — classroom-typical demand, not easier and not a stretch. Follow the question plan. A lesson check is a spread of jobs, not copies of working out a result: one short recall (Matching or Define), several applications of the taught skill, one mistake to find (Diagnose), and one transfer to a new situation (Apply). Difficulty does not change those jobs.",
-                SizeRule:
-                "Keep a program, a calculation, or a quoted passage to a few simple lines.",
-                EdgeRule:
-                "At most one question may use a fair edge the lesson covers (empty input, zero, an empty selection, undo after two steps).",
-                PointsTarget:
-                "Target tiers: 1 (recall), 2 (apply), and 3 (multi-step); do not use 4 on On-level.")
-        };
-    }
-
-    private readonly record struct DifficultyProfile(
-        string Instruction,
-        string SizeRule,
-        string EdgeRule,
-        string PointsTarget);
-
-    private static string QuestionTypesInstruction(QuizGenerationQuestionTypes questionTypes)
-    {
-        var names = TypeJsonNames(questionTypes);
-        var quoted = FormatQuotedTypeNames(names);
-        if (names.Count == 1)
-        {
-            return $"Use only {quoted} questions. Do not include other question types.";
-        }
-
-        return $"Use only {quoted} questions. Do not include other question types. When the requested question count is greater than 1, do not use only one of them.";
-    }
-
-    private static List<string> TypeJsonNames(QuizGenerationQuestionTypes questionTypes)
-    {
-        var names = new List<string>(5);
-        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.SingleChoice))
-        {
-            names.Add("single-choice");
-        }
-
-        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.MultipleChoice))
-        {
-            names.Add("multiple-choice");
-        }
-
-        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.OpenText))
-        {
-            names.Add("open-text");
-        }
-
-        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.Order))
-        {
-            names.Add("order");
-        }
-
-        if (questionTypes.HasFlag(QuizGenerationQuestionTypes.Matching))
-        {
-            names.Add("matching");
-        }
-
-        return names;
-    }
-
-    private static string FormatQuotedTypeNames(List<string> names)
-    {
-        return names.Count switch
-        {
-            0 => string.Empty,
-            1 => $"\"{names[0]}\"",
-            2 => $"\"{names[0]}\" and \"{names[1]}\"",
-            _ => $"{string.Join(", ", names.Take(names.Count - 1).Select(name => $"\"{name}\""))}, and \"{names[^1]}\""
-        };
+        return string.Join(", ", QuizGenerationPromptRules.TypeJsonNames(questionTypes));
     }
 }

@@ -157,19 +157,28 @@ internal static class QuizBlueprintPlanner
             ? string.Empty
             : "\n- Do not assign a focus that repeats or paraphrases an existing question.";
         var teacherBlock = GeneratedQuizWritingRules.TeacherInstructionsBlock(materialSession.TeacherInstructions);
+        var jsonExample = (request.IncludeTitle, materialSession.HasMaterials) switch
+        {
+            (true, true) => """{"title":"...","materialFiles":["file.txt"],"slots":[{"number":1,"focus":"one-line focus"}]}""",
+            (true, false) => """{"title":"...","slots":[{"number":1,"focus":"one-line focus"}]}""",
+            (false, true) => """{"materialFiles":["file.txt"],"slots":[{"number":1,"focus":"one-line focus"}]}""",
+            _ => """{"slots":[{"number":1,"focus":"one-line focus"}]}"""
+        };
+        var materialFilesRule = materialSession.HasMaterials
+            ? "\n- materialFiles lists the materials files you actually used; omit it or use [] when none were read."
+            : string.Empty;
         return $$"""
             {{intro}}
 
             Return compact minified JSON:
-            {"title":"...","materialFiles":["file.txt"],"slots":[{"number":1,"focus":"one-line focus"}]}
+            {{jsonExample}}
 
             Rules:
             {{titleRule}}
             {{languageRule}}
             - slots must contain exactly one item per requested question, numbered from 1.
             - each focus is one short line naming a concrete scenario, condition/direction, or bug that slot should test.
-            - do not assign the same code pattern or mistake to two slots.{{dedupRule}}
-            - materialFiles lists the materials files you actually used; omit it or use [] when none were read.{{teacherBlock}}
+            - do not assign the same code pattern or mistake to two slots.{{dedupRule}}{{materialFilesRule}}{{teacherBlock}}
             """;
     }
 
@@ -177,7 +186,12 @@ internal static class QuizBlueprintPlanner
     {
         var builder = new StringBuilder();
         builder.Append("Difficulty: ").Append(QuizGenerationService.DifficultyLabel(request.Difficulty)).AppendLine();
-        builder.Append("Question types: ").Append(QuizGenerationService.QuestionTypesLabel(request.QuestionTypes)).AppendLine();
+        var announcedTypes = request.IncludeTitle
+            ? request.QuestionTypes
+            : QuizQuestionPlan.TypesAnnouncedInUserPrompt(
+                request.QuestionTypes,
+                request.AlreadyPresentOnceTypes);
+        builder.Append("Question types: ").Append(QuizGenerationService.QuestionTypesLabel(announcedTypes)).AppendLine();
         builder.Append("Number of questions: ").Append(request.QuestionCount).AppendLine();
         if (materialSession.HasMaterials)
         {

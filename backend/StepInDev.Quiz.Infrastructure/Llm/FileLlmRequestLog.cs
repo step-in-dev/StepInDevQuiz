@@ -34,11 +34,6 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label));
         lock (_gate)
         {
-            if (_sessions.Count == 0)
-            {
-                _sessions.Clear();
-            }
-
             _sessions.Add(session);
             WriteUnlocked(RenderUnlocked());
         }

@@ -83,7 +83,7 @@ internal static class GeneratedQuizAuditRunner
 
     private static async Task RunShardedAsync(AuditRun run, CancellationToken cancellationToken)
     {
-        var ranges = QuizShardPartitioner.Partition(run.AuditSlots.Count, 4);
+        var ranges = QuizShardPartitioner.Partition(run.AuditSlots.Count, QuizShardPartitioner.AuditChunkSize);
         await QuizShardPartitioner.RunBoundedAsync(
             ranges,
             async (range, _, token) =>

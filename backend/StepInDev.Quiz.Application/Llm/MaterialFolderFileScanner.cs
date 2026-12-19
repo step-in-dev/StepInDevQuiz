@@ -131,7 +131,7 @@ internal sealed class MaterialFolderFileScanner
         foreach (var file in EnumerateMaterialFiles(_rootPath))
         {
             var relative = ToRelativePath(file);
-            var line = MaterialLineCounter.FormatInlineFileLine(relative, CountFileLines(file));
+            var line = MaterialLineCounter.FormatInlineFileLine(relative, MaterialLineCounter.CountLines(file));
             var addedChars = paths.Count == 0 ? line.Length : line.Length + 1;
             if (paths.Count + 1 > maxFiles || totalChars + addedChars > maxChars)
             {
@@ -254,23 +254,6 @@ internal sealed class MaterialFolderFileScanner
     {
         var relative = ToRelativePath(fullPath).TrimEnd('/');
         return relative.Equals(MaterialFolderTools.AgentsFileName, _pathComparison);
-    }
-
-    private static int CountFileLines(string fullPath)
-    {
-        try
-        {
-            using var stream = File.OpenRead(fullPath);
-            return MaterialLineCounter.CountLines(stream);
-        }
-        catch (IOException)
-        {
-            return 0;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return 0;
-        }
     }
 
     public static bool IsAllowedTextFile(string fullPath)

@@ -90,4 +90,41 @@ public sealed class QuizShardPartitionerTests
         Assert.That(started, Is.EqualTo(3));
         Assert.That(cancelled, Is.EqualTo(2));
     }
+
+    [Test]
+    [CancelAfter(5000)]
+    public async Task RunBoundedFailFastAsync_CancelsSiblingsOnTimeoutCancellation()
+    {
+        var cancelled = 0;
+        var items = new[] { 0, 1, 2 };
+
+        var error = Assert.ThrowsAsync<TaskCanceledException>(
+            () => QuizShardPartitioner.RunBoundedFailFastAsync(
+                items,
+                async (item, _, token) =>
+                {
+                    if (item == 1)
+                    {
+                        await Task.Delay(30, token);
+                        throw new TaskCanceledException("provider timed out");
+                    }
+
+                    try
+                    {
+                        await Task.Delay(Timeout.Infinite, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        Interlocked.Increment(ref cancelled);
+                        throw;
+                    }
+
+                    return item;
+                },
+                QuizShardPartitioner.MaxConcurrency,
+                CancellationToken.None));
+
+        Assert.That(error!.Message, Is.EqualTo("provider timed out"));
+        Assert.That(cancelled, Is.EqualTo(2));
+    }
 }

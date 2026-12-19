@@ -166,6 +166,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a title field."));
         Assert.That(client.SystemPrompts[0], Does.Contain("same language as the existing quiz and the additional focus"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not assign a focus that repeats or paraphrases an existing question"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("""{"slots":[{"number":1,"focus":"one-line focus"}]}"""));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("\"title\":\"...\""));
         Assert.That(client.UserPrompts, Has.Some.Contain("Existing quiz title: Дроби"));
         Assert.That(client.SystemPrompts, Has.Some.Contain("Do not repeat or paraphrase existing questions"));
         Assert.That(client.SystemPrompts, Has.Some.Contain("You generate additional school quiz questions"));
@@ -289,9 +291,21 @@ public sealed class QuizParallelGenerationTests
             Assert.That(client.SystemPrompts[0], Does.Contain("Keep classroom wording."));
             Assert.That(client.SystemPrompts[0], Does.Contain("inspect only that file"));
             Assert.That(client.SystemPrompts[0], Does.Contain("400 lines or fewer"));
-            Assert.That(client.SessionLabelsPerCall, Does.Contain("Variant 1–4"));
+            var chunkSystem = client.SystemPrompts.First(prompt => prompt.Contains("assigned number of questions", StringComparison.Ordinal));
+            Assert.That(chunkSystem, Does.Contain("materials excerpts in the user message"));
+            Assert.That(chunkSystem, Does.Not.Contain("The source questions are the only reference"));
+            Assert.That(chunkSystem, Does.Not.Contain("Return the exact requested count"));
+            Assert.That(chunkSystem, Does.Not.Contain("title and every prompt must be non-empty"));
+            var agentsAt = chunkSystem.IndexOf("----- AGENTS.md -----", StringComparison.Ordinal);
+            var excerptsAt = chunkSystem.IndexOf("materials excerpts in the user message", StringComparison.Ordinal);
+            Assert.That(excerptsAt, Is.GreaterThanOrEqualTo(0));
+            Assert.That(agentsAt, Is.GreaterThan(excerptsAt));
             var chunk = client.UserPrompts.First(prompt => prompt.Contains("rewrite ONLY", StringComparison.Ordinal));
+            Assert.That(chunk, Does.Contain("Total questions to rewrite: 10 (rewrite only your assigned subset below)."));
+            Assert.That(chunk, Does.Not.Contain("Number of questions to rewrite: 10"));
+            Assert.That(chunk, Does.Not.Contain("matches this length and order"));
             Assert.That(chunk, Does.Contain("Primary textbook about fractions."));
+            Assert.That(client.SessionLabelsPerCall, Does.Contain("Variant 1–4"));
             Assert.That(
                 client.UserPrompts.Where(prompt => prompt.Contains("rewrite ONLY", StringComparison.Ordinal)),
                 Has.All.Not.Contain("Include a non-empty"));
