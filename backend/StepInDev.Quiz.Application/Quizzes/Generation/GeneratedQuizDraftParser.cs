@@ -309,7 +309,10 @@ internal static partial class GeneratedQuizDraftParser
             ToOpenTextRulePayload(question),
             ToChoicePayloads(question),
             source is null ? null : ToSourcePayload(source),
-            slot.ValidationError);
+            slot.ValidationError)
+        {
+            Warnings = QuizAuditDraftHints.Collect(question, source)
+        };
     }
 
     private static QuizAuditRequestItem ToInvalidRequestItem(

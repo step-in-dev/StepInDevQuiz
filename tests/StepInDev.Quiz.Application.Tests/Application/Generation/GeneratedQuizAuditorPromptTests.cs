@@ -189,6 +189,29 @@ public sealed class GeneratedQuizAuditorPromptTests
     }
 
     [Test]
+    public void BuildSystemPrompt_IncludesStructuralWarningAndHardeningClauses()
+    {
+        var prompt = GeneratedQuizAuditor.BuildSystemPrompt(teacherInstructions: null);
+
+        Assert.That(
+            prompt,
+            Does.Contain(
+                "Goal and correct answer must be feasible together (e.g. moving into a required wall); no correct option adds unrequested side effects."));
+        Assert.That(
+            prompt,
+            Does.Contain(
+                "Substituting acceptedAnswer into a blank must not double punctuation; if the answer needs `()`, say so in the prompt or add the bare form to additionalAcceptedAnswers."));
+        Assert.That(
+            prompt,
+            Does.Contain("No meta/typing-order steps (writing a line, running the program)."));
+        Assert.That(
+            prompt,
+            Does.Contain(
+                "Advisory \"warnings\" flag possible structural issues: return \"ok\": false with a fix if real, or \"ok\": true if justified."));
+        Assert.That(prompt.Length, Is.LessThan(6_000));
+    }
+
+    [Test]
     public void GeneratorAndVariantSystemPrompts_StayCompactAndDocumentWorkField()
     {
         var generatorPrompt = QuizGenerationService.BuildSystemPrompt();
