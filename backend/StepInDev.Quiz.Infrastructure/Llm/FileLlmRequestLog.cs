@@ -1,14 +1,21 @@
-using System.Globalization;
 using System.Text;
 using StepInDev.Quiz.Application.Llm;
 
 namespace StepInDev.Quiz.Infrastructure.Llm;
 
-public sealed class FileLlmRequestLog : ILlmRequestLog
+public sealed partial class FileLlmRequestLog : ILlmRequestLog
 {
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly byte[] SessionSeparatorBytes = Utf8NoBom.GetBytes("\n\n---\n\n");
+
     private readonly object _gate = new();
     private readonly string _path;
-    private readonly List<SessionState> _sessions = [];
+    private readonly List<SessionState> _activeSessions = [];
+    private SessionState? _legacySession;
+    private bool _initialized;
+    private bool _hasFrozenSessions;
+    private bool _tailDirty;
+    private long _frozenLength;
 
     public FileLlmRequestLog(string path)
     {
@@ -18,8 +25,53 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
 
     public string FilePath => _path;
 
-    public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames) =>
-        StartSession(model, baseUrl, toolNames);
+    internal int ActiveSessionCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _activeSessions.Count;
+            }
+        }
+    }
+
+    internal long FrozenByteCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _frozenLength;
+            }
+        }
+    }
+
+    public void BeginSession(string model, string baseUrl, IReadOnlyList<string> toolNames)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
+        ArgumentNullException.ThrowIfNull(toolNames);
+
+        var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label: null));
+        lock (_gate)
+        {
+            if (_legacySession is not null)
+            {
+                _legacySession.Complete();
+                if (_tailDirty)
+                {
+                    FlushTailUnlocked();
+                }
+
+                FreezeCompletedPrefixUnlocked();
+            }
+
+            _legacySession = session;
+            _activeSessions.Add(session);
+            FlushTailUnlocked();
+        }
+    }
 
     public ILlmRequestLogSession StartSession(
         string model,
@@ -34,8 +86,8 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label));
         lock (_gate)
         {
-            _sessions.Add(session);
-            WriteUnlocked(RenderUnlocked());
+            _activeSessions.Add(session);
+            FlushTailUnlocked();
         }
 
         return session;
@@ -53,7 +105,7 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
         SessionState? latest;
         lock (_gate)
         {
-            latest = _sessions.Count == 0 ? null : _sessions[^1];
+            latest = _activeSessions.Count == 0 ? null : _activeSessions[^1];
         }
 
         latest?.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
@@ -63,30 +115,104 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
     {
         lock (_gate)
         {
+            if (session.IsCompleted)
+            {
+                return;
+            }
+
             if (snapshot.Usage is not null)
             {
                 session.TurnUsages[snapshot.Turn] = snapshot.Usage;
             }
 
             session.LatestTurn = snapshot;
-            WriteUnlocked(RenderUnlocked());
+            session.RefreshRenderedBytes();
+            FlushTailUnlocked();
         }
     }
 
-    private string RenderUnlocked()
+    private void CompleteSession(SessionState session)
     {
-        var builder = new StringBuilder();
-        for (var index = 0; index < _sessions.Count; index++)
+        lock (_gate)
         {
-            if (index > 0)
+            if (session.IsCompleted)
             {
-                builder.Append("\n\n---\n\n");
+                return;
             }
 
-            _sessions[index].Append(builder);
+            session.Complete();
+            if (_tailDirty)
+            {
+                FlushTailUnlocked();
+            }
+
+            FreezeCompletedPrefixUnlocked();
+        }
+    }
+
+    private void FreezeCompletedPrefixUnlocked()
+    {
+        if (_tailDirty)
+        {
+            return;
         }
 
-        return builder.ToString();
+        var evicted = 0;
+        while (evicted < _activeSessions.Count && _activeSessions[evicted].IsCompleted)
+        {
+            var completed = _activeSessions[evicted];
+            if (_hasFrozenSessions)
+            {
+                _frozenLength += SessionSeparatorBytes.Length;
+            }
+
+            _frozenLength += completed.RenderedBytes.Length;
+            _hasFrozenSessions = true;
+            if (ReferenceEquals(_legacySession, completed))
+            {
+                _legacySession = null;
+            }
+
+            evicted++;
+        }
+
+        if (evicted > 0)
+        {
+            _activeSessions.RemoveRange(0, evicted);
+        }
+    }
+
+    private void FlushTailUnlocked()
+    {
+        _tailDirty = true;
+        var directory = Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var mode = _initialized ? FileMode.OpenOrCreate : FileMode.Create;
+        using var stream = new FileStream(_path, mode, FileAccess.Write, FileShare.Read);
+        if (_initialized && stream.Length < _frozenLength)
+        {
+            _frozenLength = 0;
+            _hasFrozenSessions = false;
+        }
+
+        stream.Seek(_frozenLength, SeekOrigin.Begin);
+        for (var index = 0; index < _activeSessions.Count; index++)
+        {
+            if (_hasFrozenSessions || index > 0)
+            {
+                stream.Write(SessionSeparatorBytes);
+            }
+
+            stream.Write(_activeSessions[index].RenderedBytes);
+        }
+
+        stream.SetLength(stream.Position);
+        _initialized = true;
+        _tailDirty = false;
     }
 
     private static string BuildHeader(
@@ -112,255 +238,5 @@ public sealed class FileLlmRequestLog : ILlmRequestLog
             Tools: {tools}{labelBlock}
 
             """;
-    }
-
-    private void WriteUnlocked(string text)
-    {
-        var directory = Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        File.WriteAllText(_path, text);
-    }
-
-    private sealed record TurnSnapshot(
-        int Turn,
-        bool JsonObject,
-        bool ToolsEnabled,
-        IReadOnlyList<LlmRequestLogMessage> Messages,
-        string? Response,
-        LlmTurnUsage? Usage,
-        LlmReasoningEffort? ReasoningEffort);
-
-    private sealed class SessionState(FileLlmRequestLog owner, string header) : ILlmRequestLogSession
-    {
-        public string Header { get; } = header;
-
-        public SortedDictionary<int, LlmTurnUsage> TurnUsages { get; } = [];
-
-        public TurnSnapshot? LatestTurn { get; set; }
-
-        public void RecordTurn(
-            int turn,
-            bool jsonObject,
-            bool toolsEnabled,
-            IReadOnlyList<LlmRequestLogMessage> messages,
-            string? response = null,
-            LlmTurnUsage? usage = null,
-            LlmReasoningEffort? reasoningEffort = null)
-        {
-            ArgumentNullException.ThrowIfNull(messages);
-            owner.RecordTurn(
-                this,
-                new TurnSnapshot(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort));
-        }
-
-        public void Append(StringBuilder builder)
-        {
-            builder.Append(Header);
-            AppendUsageSection(builder);
-            if (LatestTurn is not { } turn)
-            {
-                return;
-            }
-
-            builder.AppendLine();
-            builder.Append("======== Turn ").Append(turn.Turn).AppendLine(" ========");
-            builder.AppendLine(turn.JsonObject ? "json_object: yes" : "json_object: no");
-            builder.AppendLine(turn.ToolsEnabled ? "tools: yes" : "tools: no");
-            builder.Append("reasoning_effort: ").AppendLine(FormatReasoningEffort(turn.ReasoningEffort));
-
-            foreach (var message in turn.Messages)
-            {
-                builder.AppendLine();
-                builder.Append("--- ").Append(message.Role).AppendLine(" ---");
-                builder.AppendLine(message.Body);
-            }
-
-            if (turn.Response is not null)
-            {
-                builder.AppendLine();
-                builder.AppendLine("--- assistant ---");
-                builder.AppendLine(turn.Response);
-            }
-        }
-
-        private void AppendUsageSection(StringBuilder builder)
-        {
-            if (TurnUsages.Count == 0)
-            {
-                return;
-            }
-
-            builder.AppendLine("Usage:");
-            foreach (var (turn, usage) in TurnUsages)
-            {
-                builder.AppendLine(FormatTurnUsage(turn, usage));
-            }
-
-            builder.AppendLine(FormatSessionTotal());
-        }
-
-        private string FormatSessionTotal()
-        {
-            long sumInput = 0;
-            long sumOutput = 0;
-            long sumTotal = 0;
-            long sumCached = 0;
-            long sumUncached = 0;
-            long sumReasoning = 0;
-            long sumReasoningChars = 0;
-            long sumDuration = 0;
-            var hasCache = false;
-            var hasReasoning = false;
-            var hasReasoningChars = false;
-            var hasDuration = false;
-
-            foreach (var usage in TurnUsages.Values)
-            {
-                sumInput += usage.InputTokens;
-                sumOutput += usage.OutputTokens;
-                sumTotal += usage.TotalTokens;
-                AccumulateCache(usage, ref sumCached, ref sumUncached, ref hasCache);
-                AccumulateReasoning(usage, ref sumReasoning, ref sumReasoningChars, ref hasReasoning, ref hasReasoningChars);
-                AccumulateDuration(usage, ref sumDuration, ref hasDuration);
-            }
-
-            var count = TurnUsages.Count;
-            var label = count == 1 ? "turn" : "turns";
-            var cache = FormatSessionCacheSegment(hasCache, sumCached, sumUncached, sumInput);
-            var reasoning = FormatSessionReasoningSegment(hasReasoning, sumReasoning, hasReasoningChars, sumReasoningChars);
-            var duration = hasDuration
-                ? string.Create(CultureInfo.InvariantCulture, $" | {sumDuration}ms")
-                : string.Empty;
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"  Session total ({count} {label}): in={sumInput}{cache} out={sumOutput}{reasoning} total={sumTotal}{duration}");
-        }
-
-        private static string FormatTurnUsage(int turn, LlmTurnUsage usage)
-        {
-            var cache = FormatCacheSegment(usage);
-            var reasoning = FormatReasoningSegment(usage);
-            var duration = usage.DurationMs is { } durationMs
-                ? string.Create(CultureInfo.InvariantCulture, $" | {durationMs}ms")
-                : string.Empty;
-            var finish = string.IsNullOrWhiteSpace(usage.FinishReason)
-                ? string.Empty
-                : string.Create(CultureInfo.InvariantCulture, $" | {usage.FinishReason}");
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"  #{turn}: in={usage.InputTokens}{cache} out={usage.OutputTokens}{reasoning} total={usage.TotalTokens}{duration}{finish}");
-        }
-
-        private static string FormatCacheSegment(LlmTurnUsage usage)
-        {
-            if (usage.CachedInputTokens is not { } cached)
-            {
-                return string.Empty;
-            }
-
-            var uncached = usage.UncachedInputTokens ?? Math.Max(0, usage.InputTokens - cached);
-            return string.Create(CultureInfo.InvariantCulture, $" (cached={cached}, uncached={uncached})");
-        }
-
-        private static string FormatReasoningEffort(LlmReasoningEffort? reasoningEffort) =>
-            reasoningEffort is { } value
-                ? value.ToString().ToLowerInvariant()
-                : "omitted";
-
-        private static string FormatReasoningSegment(LlmTurnUsage usage)
-        {
-            if (usage.ReasoningTokens is { } reasoning)
-            {
-                return string.Create(CultureInfo.InvariantCulture, $" (reasoning={reasoning})");
-            }
-
-            if (usage.ReasoningChars is { } chars && chars > 0)
-            {
-                return string.Create(CultureInfo.InvariantCulture, $" (reasoning_chars={chars})");
-            }
-
-            return string.Empty;
-        }
-
-        private static void AccumulateCache(
-            LlmTurnUsage usage,
-            ref long sumCached,
-            ref long sumUncached,
-            ref bool hasCache)
-        {
-            if (usage.CachedInputTokens is not { } cached)
-            {
-                sumUncached += usage.InputTokens;
-                return;
-            }
-
-            hasCache = true;
-            sumCached += cached;
-            sumUncached += usage.UncachedInputTokens ?? Math.Max(0, usage.InputTokens - cached);
-        }
-
-        private static void AccumulateReasoning(
-            LlmTurnUsage usage,
-            ref long sumReasoning,
-            ref long sumReasoningChars,
-            ref bool hasReasoning,
-            ref bool hasReasoningChars)
-        {
-            if (usage.ReasoningTokens is { } reasoning)
-            {
-                hasReasoning = true;
-                sumReasoning += reasoning;
-            }
-
-            if (usage.ReasoningChars is { } chars && chars > 0)
-            {
-                hasReasoningChars = true;
-                sumReasoningChars += chars;
-            }
-        }
-
-        private static void AccumulateDuration(LlmTurnUsage usage, ref long sumDuration, ref bool hasDuration)
-        {
-            if (usage.DurationMs is { } durationMs)
-            {
-                hasDuration = true;
-                sumDuration += durationMs;
-            }
-        }
-
-        private static string FormatSessionCacheSegment(bool hasCache, long sumCached, long sumUncached, long sumInput)
-        {
-            if (!hasCache)
-            {
-                return string.Empty;
-            }
-
-            var percent = sumInput == 0
-                ? 0
-                : (int)Math.Round(100.0 * sumCached / sumInput);
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $" (cached={sumCached}, uncached={sumUncached}, cache_hit={percent}%)");
-        }
-
-        private static string FormatSessionReasoningSegment(
-            bool hasReasoning,
-            long sumReasoning,
-            bool hasReasoningChars,
-            long sumReasoningChars)
-        {
-            if (hasReasoning)
-            {
-                return string.Create(CultureInfo.InvariantCulture, $" (reasoning={sumReasoning})");
-            }
-
-            return hasReasoningChars
-                ? string.Create(CultureInfo.InvariantCulture, $" (reasoning_chars={sumReasoningChars})")
-                : string.Empty;
-        }
     }
 }

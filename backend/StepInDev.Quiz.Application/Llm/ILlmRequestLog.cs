@@ -23,7 +23,7 @@ public sealed record LlmTurnUsage
     public long? DurationMs { get; init; }
 }
 
-public interface ILlmRequestLogSession
+public interface ILlmRequestLogSession : IDisposable
 {
     void RecordTurn(
         int turn,
@@ -72,6 +72,10 @@ internal sealed class ForwardingLlmRequestLogSession(ILlmRequestLog log) : ILlmR
         LlmTurnUsage? usage = null,
         LlmReasoningEffort? reasoningEffort = null) =>
         log.RecordTurn(turn, jsonObject, toolsEnabled, messages, response, usage, reasoningEffort);
+
+    public void Dispose()
+    {
+    }
 }
 
 public sealed class NullLlmRequestLog : ILlmRequestLog
@@ -115,6 +119,10 @@ internal sealed class NullLlmRequestLogSession : ILlmRequestLogSession
         string? response = null,
         LlmTurnUsage? usage = null,
         LlmReasoningEffort? reasoningEffort = null)
+    {
+    }
+
+    public void Dispose()
     {
     }
 }

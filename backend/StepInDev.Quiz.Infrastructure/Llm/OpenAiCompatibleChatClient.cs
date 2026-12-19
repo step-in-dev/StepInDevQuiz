@@ -84,17 +84,18 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var progress = options?.Progress;
         var writingStatus = options?.WritingStatus;
         var reasoningEffort = options?.ReasoningEffort ?? LlmReasoningEffort.None;
+        using var logSession = _requestLog.StartSession(
+            configured.Model,
+            configured.BaseUrl,
+            tools?.Tools.Select(tool => tool.Name).ToArray() ?? [],
+            options?.SessionLabel);
         var call = new CallState(
             progress,
             string.IsNullOrWhiteSpace(writingStatus)
                 ? LlmGenerationStatuses.WritingQuestions
                 : writingStatus,
             reasoningEffort,
-            _requestLog.StartSession(
-                configured.Model,
-                configured.BaseUrl,
-                tools?.Tools.Select(tool => tool.Name).ToArray() ?? [],
-                options?.SessionLabel));
+            logSession);
 
         try
         {
@@ -316,14 +317,19 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         CancellationToken cancellationToken)
     {
         call.Turn++;
-        var logMessages = messages.Select(ToLogMessage).ToArray();
+        var loggingEnabled = _requestLog is not NullLlmRequestLog;
+        LlmRequestLogMessage[]? logMessages = null;
         var loggedEffort = includeReasoningEffort ? call.ReasoningEffort : (LlmReasoningEffort?)null;
-        call.LogSession.RecordTurn(
-            call.Turn,
-            jsonObject,
-            tools is not null,
-            logMessages,
-            reasoningEffort: loggedEffort);
+        if (loggingEnabled)
+        {
+            logMessages = messages.Select(ToLogMessage).ToArray();
+            call.LogSession.RecordTurn(
+                call.Turn,
+                jsonObject,
+                tools is not null,
+                logMessages,
+                reasoningEffort: loggedEffort);
+        }
 
         var options = OpenAiChatOptionsFactory.Create(
             includeReasoningEffort,
@@ -334,14 +340,14 @@ public sealed class OpenAiCompatibleChatClient : ILlmChatClient
         var result = await client.CompleteChatAsync(messages, options, cancellationToken);
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
         var completion = result.Value;
-        if (_requestLog is not NullLlmRequestLog)
+        if (loggingEnabled)
         {
             var diagnostics = LlmUsageExtractor.ExtractDiagnostics(result, elapsed);
             call.LogSession.RecordTurn(
                 call.Turn,
                 jsonObject,
                 tools is not null,
-                logMessages,
+                logMessages!,
                 ToResponseBody(completion, diagnostics.ReasoningContent),
                 diagnostics.Usage,
                 loggedEffort);
