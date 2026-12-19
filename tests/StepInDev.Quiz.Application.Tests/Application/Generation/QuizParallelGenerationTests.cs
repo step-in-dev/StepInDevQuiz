@@ -39,6 +39,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(prefixes, Has.Count.EqualTo(1));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("focus 1"));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Total quiz size: 10 questions"));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Follow the Full quiz blueprint."));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Follow the question plan."));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Question plan (write the questions in this order"));
         Assert.That(client.SystemPrompts[0], Does.Contain("do not assign the same code pattern or mistake to two slots"));
         Assert.That(client.SystemPrompts[0], Does.Contain("same language as the topic"));

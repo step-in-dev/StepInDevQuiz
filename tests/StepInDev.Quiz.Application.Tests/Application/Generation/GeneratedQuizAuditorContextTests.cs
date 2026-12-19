@@ -116,18 +116,20 @@ public sealed class GeneratedQuizAuditorContextTests
     {
         var inner = new StubToolSession();
         var session = new CapturingLlmToolSession(inner);
-        inner.NextResult = "# textbook.md lines 1-2\nSlice one about fractions.";
+        var firstSlice = "# textbook.md lines 1-20\n" + new string('A', 800);
+        var secondSlice = "# textbook.md lines 21-40\n" + new string('B', 800);
+        inner.NextResult = firstSlice;
         await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
-        inner.NextResult = "# textbook.md lines 3-4\nSlice two about fractions.";
+        inner.NextResult = secondSlice;
         await session.ExecuteAsync("read_file", """{"path":"textbook.md"}""", CancellationToken.None);
         inner.NextResult = "# other.md lines 1-1\nOff-topic sibling course.";
         await session.ExecuteAsync("read_file", """{"path":"other.md"}""", CancellationToken.None);
 
-        var filtered = session.FormatCapturedExcerpts(["textbook.md"], CapturingLlmToolSession.MaxDraftCapturedChars);
-        Assert.That(filtered, Does.Contain("Slice one about fractions."));
-        Assert.That(filtered, Does.Contain("Slice two about fractions."));
+        var filtered = session.FormatCapturedExcerpts(["textbook.md"], maxChars: 1_000);
+        Assert.That(filtered, Does.Contain(firstSlice));
+        Assert.That(filtered, Does.Not.Contain(secondSlice));
+        Assert.That(filtered, Does.Contain("… (truncated)"));
         Assert.That(filtered, Does.Not.Contain("Off-topic sibling course."));
-        Assert.That(filtered!.Split("# textbook.md", StringSplitOptions.None), Has.Length.EqualTo(3));
     }
 
     [Test]

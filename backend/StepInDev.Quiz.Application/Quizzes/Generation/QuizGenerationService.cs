@@ -30,7 +30,6 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
 
     internal const string ReturnAssignedCountRule =
         "- Return exactly the assigned number of questions.";
-
     public const int MaxGeneratedOrderStepCount = GeneratedQuizParser.MaxGeneratedOrderStepCount;
     public const int MaxGeneratedMatchingPairCount = GeneratedQuizParser.MaxGeneratedMatchingPairCount;
     public const QuizGenerationDifficulty DefaultDifficulty = QuizGenerationDifficulty.OnLevel;
@@ -262,7 +261,8 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             profile,
             pointsTarget,
             materials: string.Empty,
-            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).");
+            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).")
+            .Replace("Follow the question plan.", "Follow the Full quiz blueprint.", StringComparison.Ordinal);
     }
 
     private static string FormatRulesHeader(
