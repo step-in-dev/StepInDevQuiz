@@ -68,8 +68,19 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             }
 
             _legacySession = session;
-            _activeSessions.Add(session);
-            FlushTailUnlocked();
+            try
+            {
+                AttachAndFlushUnlocked(session);
+            }
+            catch
+            {
+                if (ReferenceEquals(_legacySession, session))
+                {
+                    _legacySession = null;
+                }
+
+                throw;
+            }
         }
     }
 
@@ -86,8 +97,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
         var session = new SessionState(this, BuildHeader(model, baseUrl, toolNames, label));
         lock (_gate)
         {
-            _activeSessions.Add(session);
-            FlushTailUnlocked();
+            AttachAndFlushUnlocked(session);
         }
 
         return session;
@@ -128,6 +138,7 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             session.LatestTurn = snapshot;
             session.RefreshRenderedBytes();
             FlushTailUnlocked();
+            FreezeCompletedPrefixUnlocked();
         }
     }
 
@@ -135,11 +146,6 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
     {
         lock (_gate)
         {
-            if (session.IsCompleted)
-            {
-                return;
-            }
-
             session.Complete();
             if (_tailDirty)
             {
@@ -147,6 +153,31 @@ public sealed partial class FileLlmRequestLog : ILlmRequestLog
             }
 
             FreezeCompletedPrefixUnlocked();
+        }
+    }
+
+    private void AttachAndFlushUnlocked(SessionState session)
+    {
+        _activeSessions.Add(session);
+        try
+        {
+            FlushTailUnlocked();
+            FreezeCompletedPrefixUnlocked();
+        }
+        catch (Exception)
+        {
+            _activeSessions.Remove(session);
+            try
+            {
+                FlushTailUnlocked();
+                FreezeCompletedPrefixUnlocked();
+            }
+            catch (Exception)
+            {
+                // Keep _tailDirty so the next successful write can retry.
+            }
+
+            throw;
         }
     }
 

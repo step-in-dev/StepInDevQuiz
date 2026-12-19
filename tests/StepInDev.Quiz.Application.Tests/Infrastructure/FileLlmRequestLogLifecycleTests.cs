@@ -264,6 +264,168 @@ public sealed class FileLlmRequestLogLifecycleTests
                 Settings));
 
             Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+
+            var lengthHandler = new QueueHttpHandler(
+                ChatCompletionJson("""{"title":"T","questions":[""", "length"));
+            var lengthClient = new OpenAiCompatibleChatClient(
+                log,
+                new HttpClientPipelineTransport(new HttpClient(lengthHandler)));
+            Assert.ThrowsAsync<QuizGenerationException>(async () => await lengthClient.CompleteJsonAsync(
+                "You generate school quizzes. Reply with a json object only.",
+                "Topic: fractions",
+                Settings));
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            DeleteTempLog(path);
+        }
+    }
+
+    [Test]
+    public void StartSession_WhenFlushFails_DoesNotPinSessionOrBlockLaterFreezing()
+    {
+        var path = CreateTempLogPath();
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            var first = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "First");
+            RecordSimpleTurn(first, "first-body");
+            first.Dispose();
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+
+            MakeReadOnly(path);
+            Assert.That(
+                () => log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Failed"),
+                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+
+            MakeWritable(path);
+            var second = log.StartSession("deepseek-flash", "https://api.deepseek.com", [], "Second");
+            RecordSimpleTurn(second, "second-body");
+            second.Dispose();
+
+            var text = File.ReadAllText(path);
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+            Assert.That(log.FrozenByteCount, Is.EqualTo(new FileInfo(path).Length));
+            Assert.That(text, Does.Contain("first-body"));
+            Assert.That(text, Does.Contain("second-body"));
+            Assert.That(text, Does.Not.Contain("Label: Failed"));
+        }
+        finally
+        {
+            MakeWritableIfExists(path);
+            DeleteTempLog(path);
+        }
+    }
+
+    [Test]
+    public void BeginSession_WhenFlushFails_DoesNotPinLegacySession()
+    {
+        var path = CreateTempLogPath();
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            log.BeginSession("old-model", "https://example.com", []);
+            log.RecordTurn(
+                1,
+                jsonObject: true,
+                toolsEnabled: false,
+                [new LlmRequestLogMessage("user", "legacy-first")],
+                "legacy-first-response");
+
+            MakeReadOnly(path);
+            Assert.That(
+                () => log.BeginSession("new-model", "https://api.deepseek.com", []),
+                Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+            Assert.That(log.FrozenByteCount, Is.GreaterThan(0));
+
+            MakeWritable(path);
+            log.BeginSession("new-model", "https://api.deepseek.com", []);
+            log.RecordTurn(
+                1,
+                jsonObject: true,
+                toolsEnabled: false,
+                [new LlmRequestLogMessage("user", "legacy-second")],
+                "legacy-second-response");
+
+            var text = File.ReadAllText(path);
+            Assert.That(text, Does.Contain("legacy-first"));
+            Assert.That(text, Does.Contain("legacy-second"));
+            Assert.That(text, Does.Contain("Model: new-model"));
+        }
+        finally
+        {
+            MakeWritableIfExists(path);
+            DeleteTempLog(path);
+        }
+    }
+
+    [Test]
+    public async Task OpenAiCompatibleChatClient_CompleteJsonAsync_DisposesSessionOnCancellation()
+    {
+        var path = CreateTempLogPath();
+        var log = new FileLlmRequestLog(path);
+        var handler = new CancelingHttpHandler();
+        var client = new OpenAiCompatibleChatClient(
+            log,
+            new HttpClientPipelineTransport(new HttpClient(handler)));
+
+        try
+        {
+            using var cts = new CancellationTokenSource();
+            var pending = client.CompleteJsonAsync(
+                "You generate school quizzes. Reply with a json object only.",
+                "Topic: fractions",
+                Settings,
+                cancellationToken: cts.Token);
+            await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await cts.CancelAsync();
+
+            Assert.CatchAsync<OperationCanceledException>(async () => await pending);
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            DeleteTempLog(path);
+        }
+    }
+
+    [Test]
+    public async Task OpenAiCompatibleChatClient_CompleteJsonAsync_DisposesOverlappingSessions()
+    {
+        var path = CreateTempLogPath();
+        var log = new FileLlmRequestLog(path);
+
+        try
+        {
+            var firstClient = new OpenAiCompatibleChatClient(
+                log,
+                new HttpClientPipelineTransport(new HttpClient(new QueueHttpHandler(ChatCompletionJson("""{"title":"A"}""")))));
+            var secondClient = new OpenAiCompatibleChatClient(
+                log,
+                new HttpClientPipelineTransport(new HttpClient(new QueueHttpHandler(ChatCompletionJson("""{"title":"B"}""")))));
+
+            var first = firstClient.CompleteJsonAsync(
+                "You generate school quizzes. Reply with a json object only.",
+                "Topic: fractions",
+                Settings,
+                new LlmChatCallOptions(SessionLabel: "Draft 1–4"));
+            var second = secondClient.CompleteJsonAsync(
+                "You generate school quizzes. Reply with a json object only.",
+                "Topic: fractions",
+                Settings,
+                new LlmChatCallOptions(SessionLabel: "Draft 5–8"));
+            await Task.WhenAll(first, second);
+
+            var text = await File.ReadAllTextAsync(path);
+            Assert.That(log.ActiveSessionCount, Is.EqualTo(0));
+            Assert.That(log.FrozenByteCount, Is.EqualTo(new FileInfo(path).Length));
+            Assert.That(text, Does.Contain("Label: Draft 1–4"));
+            Assert.That(text, Does.Contain("Label: Draft 5–8"));
         }
         finally
         {
@@ -313,7 +475,7 @@ public sealed class FileLlmRequestLogLifecycleTests
         return -1;
     }
 
-    private static string ChatCompletionJson(string content)
+    private static string ChatCompletionJson(string content, string finishReason = "stop")
     {
         var message = new JsonObject
         {
@@ -324,7 +486,7 @@ public sealed class FileLlmRequestLogLifecycleTests
         {
             ["index"] = 0,
             ["message"] = message,
-            ["finish_reason"] = "stop"
+            ["finish_reason"] = finishReason
         };
         var root = new JsonObject
         {
@@ -346,6 +508,34 @@ public sealed class FileLlmRequestLogLifecycleTests
         if (directory is not null && Directory.Exists(directory))
         {
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void MakeReadOnly(string path) =>
+        File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+
+    private static void MakeWritable(string path) =>
+        File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+
+    private static void MakeWritableIfExists(string path)
+    {
+        if (File.Exists(path))
+        {
+            MakeWritable(path);
+        }
+    }
+
+    private sealed class CancelingHttpHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("The canceled request should not complete.");
         }
     }
 }
