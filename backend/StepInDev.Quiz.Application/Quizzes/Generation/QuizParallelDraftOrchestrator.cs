@@ -155,7 +155,8 @@ internal static class QuizParallelDraftOrchestrator
             request.AssignPoints,
             includeTitle: false,
             extraAudienceRule: extra,
-            matchingAtMostOnce: request.MatchingAtMostOnce);
+            matchingAtMostOnce: request.MatchingAtMostOnce,
+            additionalQuestions: !request.IncludeTitle);
     }
 
     private static string BuildSharedUserPrefix(
@@ -163,37 +164,21 @@ internal static class QuizParallelDraftOrchestrator
         QuizBlueprint blueprint,
         string? excerpts)
     {
-        var composed = request.IncludeTitle
-            ? QuizGenerationService.BuildUserPrompt(
-                request.Topic,
-                request.Difficulty,
+        var questionTypes = request.IncludeTitle
+            ? request.QuestionTypes
+            : QuizQuestionPlan.TypesAnnouncedInUserPrompt(
                 request.QuestionTypes,
-                request.QuestionCount,
-                hasMaterials: false,
-                request.AssignPoints)
-            : QuizGenerationService.ComposeUserPrompt(
-                new QuizGenerationUserPromptSpec(
-                    request.Difficulty,
-                    QuizQuestionPlan.TypesAnnouncedInUserPrompt(
-                        request.QuestionTypes,
-                        request.AlreadyPresentOnceTypes),
-                    request.QuestionCount,
-                    HasMaterials: false,
-                    request.AssignPoints,
-                    MaterialFilesSummary: null),
-                QuizQuestionPlan.BuildQuestionPlan(
-                    request.QuestionCount,
-                    request.QuestionTypes,
-                    request.AlreadyPresentOnceTypes,
-                    request.Difficulty,
-                    request.AssignPoints),
-                $"""
-                Additional focus from the teacher:
-                {request.Topic}
-                """);
+                request.AlreadyPresentOnceTypes);
         var plan = FormatBlueprintPlan(request, blueprint);
         var builder = new StringBuilder();
-        builder.Append(composed.TrimEnd());
+        builder.Append(QuizGenerationService.FormatShardDraftHeader(
+            new QuizGenerationUserPromptSpec(
+                request.Difficulty,
+                questionTypes,
+                request.QuestionCount,
+                HasMaterials: false,
+                request.AssignPoints,
+                MaterialFilesSummary: null)));
         builder.AppendLine();
         if (!string.IsNullOrWhiteSpace(excerpts))
         {
@@ -208,6 +193,17 @@ internal static class QuizParallelDraftOrchestrator
             builder.AppendLine(request.ExistingContext.Trim());
         }
 
+        builder.AppendLine();
+        if (request.IncludeTitle)
+        {
+            builder.AppendLine("Topic and focus:");
+        }
+        else
+        {
+            builder.AppendLine("Additional focus from the teacher:");
+        }
+
+        builder.AppendLine(request.Topic);
         builder.AppendLine();
         builder.AppendLine("Full quiz blueprint (write only the assigned slots; other slots are read-only context):");
         builder.Append(plan);

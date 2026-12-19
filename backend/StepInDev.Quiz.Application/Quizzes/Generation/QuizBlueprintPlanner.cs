@@ -160,7 +160,8 @@ internal static class QuizBlueprintPlanner
             Rules:
             {{titleRule}}
             - slots must contain exactly one item per requested question, numbered from 1.
-            - each focus is one short line naming the distinct part of the topic that slot should test.
+            - each focus is one short line naming a concrete scenario, condition/direction, or bug that slot should test.
+            - do not assign the same code pattern or mistake to two slots.
             - materialFiles lists the materials files you actually used; omit it or use [] when none were read.{{teacherBlock}}
             """;
     }

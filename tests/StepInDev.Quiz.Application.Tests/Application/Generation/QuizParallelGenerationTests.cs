@@ -38,6 +38,15 @@ public sealed class QuizParallelGenerationTests
             .ToList();
         Assert.That(prefixes, Has.Count.EqualTo(1));
         Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("focus 1"));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Contain("Total quiz size: 10 questions"));
+        Assert.That(client.UserPrompts[draftIndexes[0]], Does.Not.Contain("Question plan (write the questions in this order"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("do not assign the same code pattern or mistake to two slots"));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Contain("same language as the teacher's topic text under \"Topic and focus\""));
+        Assert.That(
+            client.SystemPrompts[draftIndexes[0]],
+            Does.Not.Contain("You generate additional school quiz questions"));
 
         var auditIndexes = Indexes(client, label => label is not null && label.StartsWith("Audit ", StringComparison.Ordinal));
         Assert.That(auditIndexes, Has.Count.EqualTo(3));
@@ -104,6 +113,8 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a title field."));
         Assert.That(client.UserPrompts, Has.Some.Contain("Existing quiz title: Дроби"));
         Assert.That(client.SystemPrompts, Has.Some.Contain("Do not repeat or paraphrase existing questions"));
+        Assert.That(client.SystemPrompts, Has.Some.Contain("You generate additional school quiz questions"));
+        Assert.That(client.SystemPrompts, Has.Some.Contain("same language as the existing quiz"));
     }
 
     [Test]

@@ -48,7 +48,10 @@ public sealed class QuizGenerationPromptCachingTests
             .Distinct()
             .ToList();
         Assert.That(prefixes, Has.Count.EqualTo(1));
-        Assert.That(draftPrompts[0], Does.Contain("Number of questions: 20"));
+        Assert.That(draftPrompts[0], Does.Contain("Total quiz size: 20 questions (write only your assigned subset below)."));
+        Assert.That(draftPrompts[0], Does.Not.Contain("return exactly 20 questions"));
+        Assert.That(draftPrompts[0].Split("Full quiz blueprint", StringSplitOptions.None), Has.Length.EqualTo(2));
+        Assert.That(draftPrompts[0], Does.Not.Contain("Question plan (write the questions in this order"));
 
         var folder = Path.Combine(Path.GetTempPath(), "stepindev-quiz-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);

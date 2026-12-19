@@ -32,7 +32,8 @@ internal static class QuizQuestionAdditionPrompt
             assignPoints,
             includeTitle: false,
             extraAudienceRule: DedupAudienceRule,
-            matchingAtMostOnce: matchingAtMostOnce);
+            matchingAtMostOnce: matchingAtMostOnce,
+            additionalQuestions: true);
 
     internal static string BuildUserPrompt(
         QuizQuestionAdditionRequest request,

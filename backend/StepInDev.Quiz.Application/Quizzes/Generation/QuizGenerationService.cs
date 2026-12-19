@@ -231,19 +231,43 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             : string.Empty;
 
         return $"""
+            {FormatRulesHeader(spec, profile, pointsTarget, materials, $"Number of questions: {spec.QuestionCount} (return exactly {spec.QuestionCount} questions).")}
+            Question plan (write the questions in this order; each item uses a different part of the topic):
+            {questionPlan}
+            {trailingSections}
+            """;
+    }
+
+    internal static string FormatShardDraftHeader(QuizGenerationUserPromptSpec spec)
+    {
+        var profile = Profile(spec.Difficulty);
+        var pointsTarget = spec.AssignPoints
+            ? $"\n- {profile.PointsTarget}"
+            : string.Empty;
+        return FormatRulesHeader(
+            spec,
+            profile,
+            pointsTarget,
+            materials: string.Empty,
+            $"Total quiz size: {spec.QuestionCount} questions (write only your assigned subset below).");
+    }
+
+    private static string FormatRulesHeader(
+        QuizGenerationUserPromptSpec spec,
+        DifficultyProfile profile,
+        string pointsTarget,
+        string materials,
+        string countLine) =>
+        $"""
             Difficulty: {DifficultyLabel(spec.Difficulty)}
             - {profile.Instruction}
             - {profile.SizeRule}
             - {profile.EdgeRule}{pointsTarget}
             Question types: {QuestionTypesLabel(spec.QuestionTypes)}
             - {QuestionTypesInstruction(spec.QuestionTypes)}
-            Number of questions: {spec.QuestionCount} (return exactly {spec.QuestionCount} questions).
+            {countLine}
             {materials}
-            Question plan (write the questions in this order; each item uses a different part of the topic):
-            {questionPlan}
-            {trailingSections}
             """;
-    }
 
     internal static string BuildSystemPrompt(
         bool hasMaterials = false,
@@ -251,16 +275,17 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
         bool assignPoints = true,
         bool includeTitle = true,
         string? extraAudienceRule = null,
-        bool matchingAtMostOnce = true)
+        bool matchingAtMostOnce = true,
+        bool additionalQuestions = false)
     {
         var searchRules = MaterialPromptGuidance.SearchEfficiencyRules("stop calling tools and write the quiz from the topic directly");
-        var intro = SystemIntro(hasMaterials, includeTitle, searchRules);
+        var intro = SystemIntro(hasMaterials, additionalQuestions, searchRules);
         var extraAudience = string.IsNullOrWhiteSpace(extraAudienceRule)
             ? string.Empty
             : extraAudienceRule.Trim() + "\n";
-        var languageRule = includeTitle
-            ? "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead."
-            : "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead.";
+        var languageRule = additionalQuestions
+            ? "- Write prompts, choice text, and matching meanings in the same language as the existing quiz. If the teacher's additional focus explicitly asks for another language, use that language instead."
+            : "- Write title, prompts, choice text, and matching meanings in the same language as the teacher's topic text under \"Topic and focus\". If that topic explicitly asks for another language, use that language instead.";
         var titleRule = includeTitle
             ? "- title and every prompt must be non-empty."
             : "- Every prompt must be non-empty.";
@@ -319,9 +344,9 @@ public sealed partial class QuizGenerationService : IQuizGenerationService
             """;
     }
 
-    private static string SystemIntro(bool hasMaterials, bool includeTitle, string searchRules)
+    private static string SystemIntro(bool hasMaterials, bool additionalQuestions, string searchRules)
     {
-        if (includeTitle)
+        if (!additionalQuestions)
         {
             return hasMaterials
                 ? $"""

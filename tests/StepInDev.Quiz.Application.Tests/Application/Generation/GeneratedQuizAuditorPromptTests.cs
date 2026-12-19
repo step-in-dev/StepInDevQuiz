@@ -184,6 +184,7 @@ public sealed class GeneratedQuizAuditorPromptTests
         Assert.That(prompt, Does.Contain("two defensible answers"));
         Assert.That(prompt, Does.Contain("reveals another's answer"));
         Assert.That(prompt, Does.Contain("keep facts/terms grounded in them"));
+        Assert.That(prompt, Does.Contain("Duplicates: rewrite the higher-numbered one."));
     }
 
     [Test]

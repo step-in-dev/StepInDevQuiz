@@ -107,7 +107,7 @@ internal static class GeneratedQuizAuditRunner
         var userPrompt = run.BaseUserPrompt
             + "\n\nAudit scope: audit ONLY question numbers ["
             + numbers
-            + "] from the list above (other questions are read-only context for duplicate, answer-leak, and tier-consistency checks). Return results ONLY for those numbers.";
+            + "] from the list above (other questions are read-only context for duplicate, answer-leak, and tier-consistency checks). If a scoped question duplicates a lower-numbered question, rewrite only the higher-numbered one. Return results ONLY for those numbers.";
         try
         {
             var content = await GeneratedQuizAuditCompletion.CompleteWithRetryAsync(
