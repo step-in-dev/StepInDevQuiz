@@ -11,7 +11,7 @@ internal static class GeneratedQuizAuditCompletion
         LlmSettings configured,
         CancellationToken cancellationToken)
     {
-        var callOptions = new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Low);
+        var callOptions = new LlmChatCallOptions(ReasoningEffort: LlmReasoningEffort.Medium);
         try
         {
             var first = await chatClient.CompleteJsonAsync(

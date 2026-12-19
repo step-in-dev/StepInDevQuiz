@@ -181,7 +181,7 @@ public sealed class QuizVariantServiceTests
             new CollectingProgress(progress));
         Assert.That(result.Quiz.Questions[0].AcceptedAnswer, Is.EqualTo("6"));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("формулировка совпадает"));
         Assert.That(client.UserPrompts[1], Does.Contain("\"source\""));

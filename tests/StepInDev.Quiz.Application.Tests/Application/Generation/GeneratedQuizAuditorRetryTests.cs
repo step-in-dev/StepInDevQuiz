@@ -201,8 +201,8 @@ public sealed class GeneratedQuizAuditorRetryTests
     {
         Assert.That(client.SystemPrompts[1], Is.EqualTo(client.SystemPrompts[2]));
         Assert.That(client.UserPrompts[1], Is.EqualTo(client.UserPrompts[2]));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
-        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
+        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Medium));
     }
 
     private static string ChatCompletionJson(

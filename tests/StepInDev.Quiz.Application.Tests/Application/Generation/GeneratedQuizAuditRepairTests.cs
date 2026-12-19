@@ -38,7 +38,7 @@ public sealed class GeneratedQuizAuditRepairTests
 
         Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
             Is.EqualTo(CheckingQuestionsStatusOnly));

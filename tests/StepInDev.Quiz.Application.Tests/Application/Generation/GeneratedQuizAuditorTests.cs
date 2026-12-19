@@ -53,7 +53,7 @@ public sealed class GeneratedQuizAuditorTests
             Is.EqualTo((string[])["Select the sky", "Choose the sky layer", "Choose Invert"]));
         Assert.That(client.CallCount, Is.EqualTo(2));
         Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(client.SystemPrompts[1], Does.Contain("json"));
@@ -84,7 +84,7 @@ public sealed class GeneratedQuizAuditorTests
 
         Assert.That(generated.Questions[0].AcceptedAnswer, Is.EqualTo("0.5"));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.UserPrompts[1], Does.Contain("\"type\":\"open-text\""));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
@@ -336,7 +336,7 @@ public sealed class GeneratedQuizAuditorTests
         Assert.That(client.CallCount, Is.EqualTo(3));
         Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
-        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(client.ToolsPerCall[2], Is.Null);

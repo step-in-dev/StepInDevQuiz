@@ -702,7 +702,7 @@ public sealed class QuizGenerationServiceTests
             toolProgress: new CollectingProgress(reported));
         Assert.That(generated.Questions, Has.Count.EqualTo(1));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("повторяется текст варианта"));
         Assert.That(client.UserPrompts[1], Does.Contain("Paris"));

@@ -338,7 +338,7 @@ public sealed class GeneratedQuizParserTests
         Assert.That(client.UserPrompts[1], Does.Contain("failed validation"));
         Assert.That(client.UserPrompts[1], Does.Contain("неподдерживаемый тип"));
         Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
-        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[2], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(
             reported.Select(activity => activity.DisplayText),
             Is.EqualTo(RepairThenCheckingQuestions));
@@ -398,7 +398,7 @@ public sealed class GeneratedQuizParserTests
             service.Generate(Request("Fractions", 1, QuizGenerationQuestionTypes.OpenText), Settings));
         Assert.That(ex!.Message, Does.Contain("не больше двух токенов"));
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.UserPrompts[1], Does.Contain("\"validationError\""));
         Assert.That(client.UserPrompts[1], Does.Contain("не больше двух токенов"));
         Assert.That(client.UserPrompts[1], Does.Not.Contain("Original request:"));

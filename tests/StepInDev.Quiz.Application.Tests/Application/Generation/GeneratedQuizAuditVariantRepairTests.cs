@@ -39,7 +39,7 @@ public sealed class GeneratedQuizAuditVariantRepairTests
         var result = await new QuizVariantService(client).CreateVariant(new QuizVariantRequest(source), Settings);
 
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         var items = AuditItems(client.UserPrompts[1]);
         Assert.That(items, Has.Count.EqualTo(2));
         Assert.That(items[0].TryGetProperty("validationError", out _), Is.False);

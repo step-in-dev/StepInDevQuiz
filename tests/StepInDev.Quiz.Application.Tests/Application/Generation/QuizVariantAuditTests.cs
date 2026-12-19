@@ -26,7 +26,7 @@ public sealed class QuizVariantAuditTests
             new CollectingProgress(reported));
 
         Assert.That(client.CallCount, Is.EqualTo(2));
-        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Low));
+        Assert.That(client.ReasoningEffortsPerCall[1], Is.EqualTo(LlmReasoningEffort.Medium));
         Assert.That(client.ToolsPerCall[1], Is.Null);
         Assert.That(client.ProgressPerCall[1], Is.Null);
         Assert.That(
