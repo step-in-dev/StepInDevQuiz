@@ -28,12 +28,17 @@ public sealed class QuizParallelGenerationTests
         Assert.That(client.SystemPrompts[0], Does.Contain("- Apply:"));
         Assert.That(client.SystemPrompts[0], Does.Contain("- Choose the one that works:"));
         Assert.That(client.SystemPrompts[0], Does.Contain("- Matching:"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("number, word, operator, flag, or menu name"));
+        Assert.That(client.SystemPrompts[0], Does.Contain("calculation, or passage consequence"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("painted count"));
+        Assert.That(client.SystemPrompts[0], Does.Not.Contain("paint()"));
         Assert.That(client.SystemPrompts[0], Does.Contain("never ask students to guess or name a colour"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Была выполнена программа"));
         Assert.That(client.UserPrompts[0], Does.Contain("a few simple lines"));
         Assert.That(client.UserPrompts[0], Does.Contain("At most one question may use a fair edge"));
         Assert.That(client.UserPrompts[0], Does.Contain("Target tiers: 1 (recall), 2 (apply), and 3 (multi-step)"));
         Assert.That(client.UserPrompts[0], Does.Contain("Assign a distinct focus to each planned slot."));
+        Assert.That(client.UserPrompts[0], Does.Contain("Use only the forms and types named in the question plan."));
 
         var draftIndexes = Indexes(client, label => label is not null && label.StartsWith("Draft ", StringComparison.Ordinal));
         Assert.That(draftIndexes, Has.Count.EqualTo(3));
@@ -208,6 +213,8 @@ public sealed class QuizParallelGenerationTests
             Settings);
 
         Assert.That(generated.Questions, Has.Count.EqualTo(8));
+        Assert.That(client.SessionLabelsPerCall[0], Is.EqualTo("Blueprint"));
+        Assert.That(client.ReasoningEffortsPerCall[0], Is.EqualTo(LlmReasoningEffort.Low));
         Assert.That(client.UserPrompts[0], Does.Contain("Existing quiz title: Дроби"));
         Assert.That(client.SystemPrompts[0], Does.Contain("Do not include a title field."));
         Assert.That(client.SystemPrompts[0], Does.Contain("same language as the existing quiz and the additional focus"));
