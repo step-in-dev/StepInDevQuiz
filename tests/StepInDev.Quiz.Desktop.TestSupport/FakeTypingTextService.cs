@@ -17,6 +17,8 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public string UpdateFailureMessage { get; set; } = "Ошибка сохранения текста.";
 
+    public Func<CancellationToken, Task>? BeforeUpdateAsync { get; set; }
+
     public int FailNextDeleteCount { get; set; }
 
     public string DeleteFailureMessage { get; set; } = "Ошибка удаления текста.";
@@ -57,7 +59,7 @@ public sealed class FakeTypingTextService : ITypingTextService
         return Task.FromResult(id);
     }
 
-    public Task Update(
+    public async Task Update(
         Guid id,
         string title,
         TypingLanguage language,
@@ -65,6 +67,11 @@ public sealed class FakeTypingTextService : ITypingTextService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (BeforeUpdateAsync is not null)
+        {
+            await BeforeUpdateAsync(cancellationToken);
+        }
+
         UpdateCallCount++;
         if (FailNextUpdateCount > 0)
         {
@@ -88,7 +95,6 @@ public sealed class FakeTypingTextService : ITypingTextService
             Body = text.Body,
             UpdatedAt = text.UpdatedAt
         };
-        return Task.CompletedTask;
     }
 
     public Task<Guid> DuplicateBuiltIn(

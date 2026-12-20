@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -401,7 +402,7 @@ public sealed class QuizWorkspaceViewModelTests
         release.TrySetResult();
         await switching;
 
-        await Task.Delay(500);
+        await WaitUntilAsync(() => host.QuizService.Quizzes[first.Id].Title == "Правка при переключении");
         Assert.That(host.QuizService.Quizzes[first.Id].Title, Is.EqualTo("Правка при переключении"));
     }
 
@@ -422,6 +423,7 @@ public sealed class QuizWorkspaceViewModelTests
         Assert.That(host.QuizService.Quizzes.ContainsKey(quiz.Id), Is.False);
         Assert.That(host.Workspace.SelectedEditor, Is.Null);
         Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
     }
 
     [Test]
@@ -502,6 +504,22 @@ public sealed class QuizWorkspaceViewModelTests
         Assert.That(host.Notifier.Errors, Is.Empty);
         Assert.That(Folder(host, folderId).IsExpanded, Is.False);
         Assert.That((await host.UiPreferences.Load()).QuizCollapsedFolderIds, Is.EqualTo(new[] { folderId }));
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Condition was not met within 2 seconds.");
     }
 
     private static LibraryFolderNodeViewModel Folder(EditorTestHost host, Guid id) =>

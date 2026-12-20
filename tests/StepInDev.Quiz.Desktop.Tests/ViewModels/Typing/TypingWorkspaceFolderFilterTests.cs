@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Typing;
@@ -276,6 +277,8 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
         Assert.That(workspace.SelectedRightPane, Is.Null);
         Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
+        Assert.That(host.Shell.SaveError, Is.Empty);
     }
 
     [Test]

@@ -116,7 +116,11 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override Task OpenItemAsync(Guid itemId) => OpenCrosswordAsync(itemId);
 
-    protected override void ClearOpenedItem() => SelectedDetails = null;
+    protected override void ClearOpenedItem()
+    {
+        SelectedDetails = null;
+        Shell.ResetSaveStatus();
+    }
 
     protected override void CancelOpenedItemPendingSave() => SelectedDetails?.Detach();
 

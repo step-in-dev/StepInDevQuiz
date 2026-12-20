@@ -172,6 +172,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         SelectedEditor?.CancelPendingSave();
         SelectedEditor = null;
+        Shell.ResetSaveStatus();
     }
 
     protected override void CancelOpenedItemPendingSave() => SelectedEditor?.CancelPendingSave();

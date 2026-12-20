@@ -341,6 +341,42 @@ public sealed class TypingScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-body-over-limit"));
     }
 
+    [AvaloniaTest]
+    public async Task TypingWorkspace_DeleteOverLimitDraft_ClearsSaveStatus()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Длинный",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        host.TypingTexts.Seed(details);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+
+        host.Shell.TypingWorkspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+        await host.Shell.TypingWorkspace.DeleteSelectedCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.TypingWorkspace.SelectedRightPane, Is.Null);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
+        Assert.That(host.Shell.SaveStatusText, Is.Empty);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-after-over-limit-delete"));
+    }
+
     private static int TopLevelCount(TreeView tree) =>
         tree.ItemsPanelRoot?.Children.Count
         ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");

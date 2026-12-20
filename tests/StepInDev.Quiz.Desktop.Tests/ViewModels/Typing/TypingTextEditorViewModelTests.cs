@@ -299,6 +299,37 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(host.TypingTexts.Items.ContainsKey(id), Is.False);
         Assert.That(workspace.SelectedRightPane, Is.Null);
         Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
+        Assert.That(host.Shell.SaveError, Is.Empty);
+    }
+
+    [Test]
+    public async Task PersistNow_EditDuringSave_DoesNotMarkOverLimitDraftSaved()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedDetails(host, "Черновик", "Кот сидит на окне.");
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+        editor.Body = "Кот сидит на окне снова.";
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingTexts.BeforeUpdateAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        };
+
+        var saving = editor.SaveQuietAsync();
+        await entered.Task;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        release.TrySetResult();
+        await saving;
+
+        Assert.That(editor.IsBodyOverLimit, Is.True);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Shell.SaveError, Is.EqualTo("Текст не должен превышать 4000 символов."));
+        Assert.That(host.TypingTexts.Items[details.Id].Body, Is.EqualTo("Кот сидит на окне снова."));
     }
 
     [Test]

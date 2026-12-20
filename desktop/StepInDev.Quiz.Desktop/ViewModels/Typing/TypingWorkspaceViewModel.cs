@@ -198,6 +198,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     {
         DetachEditor();
         SelectedRightPane = null;
+        Shell.ResetSaveStatus();
     }
 
     [RelayCommand]

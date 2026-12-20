@@ -12,6 +12,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private readonly DebouncedSaveController _save;
     private bool _suppress;
     private bool _dirty;
+    private int _editVersion;
     private string? _integrityIssue;
 
     public TypingTextEditorViewModel(
@@ -281,6 +282,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         }
 
         _dirty = true;
+        _editVersion++;
         _workspace.SyncEditorRow(this);
         if (_integrityIssue is not null)
         {
@@ -304,8 +306,18 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             throw new InvalidTypingTextException(_integrityIssue);
         }
 
+        var editVersion = _editVersion;
+        var title = Title;
+        var language = Language;
+        var body = Body;
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
-            service.Update(Id, Title, Language, Body, cancellationToken));
+            service.Update(Id, title, language, body, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (editVersion != _editVersion)
+        {
+            return;
+        }
+
         _dirty = false;
         _workspace.MarkTextSaved(Id);
     }
