@@ -146,6 +146,7 @@ export function renderTyping(
     writeKeyboardPref(keyboardOn);
     hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
     sync();
+    input.focus();
   });
   hud.keyboardBtn.classList.toggle('is-on', keyboardOn);
 

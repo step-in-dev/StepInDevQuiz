@@ -38,6 +38,12 @@ public sealed class TypingTextNormalizerTests
         Assert.That(
             TypingTextNormalizer.NormalizeForKeyboard("Кот `сядзіць`", TypingLanguage.Be),
             Is.EqualTo("Кот 'сядзіць'"));
+        Assert.That(
+            TypingTextNormalizer.NormalizeForKeyboard("Кот’ сидит на окне.", TypingLanguage.Ru),
+            Is.EqualTo("Кот сидит на окне."));
+        Assert.That(
+            TypingTextNormalizer.NormalizeForKeyboard("Сям’я сядзела дома.", TypingLanguage.Be),
+            Is.EqualTo("Сям'я сядзела дома."));
     }
 
     [Test]
@@ -46,6 +52,7 @@ public sealed class TypingTextNormalizerTests
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("«Кот сидит»", TypingLanguage.Ru), Is.True);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Task № 14 needs practice.", TypingLanguage.En), Is.True);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот’ Hello!!!!", TypingLanguage.Ru), Is.True);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот’ сидит на окне.", TypingLanguage.Ru), Is.True);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Hello, world!!!!", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот' сидит на окне.", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот `сидит` на окне.", TypingLanguage.Ru), Is.False);
@@ -64,7 +71,9 @@ public sealed class TypingTextNormalizerTests
     {
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Hello, world!", TypingLanguage.En), Is.True);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Привет, мир!", TypingLanguage.Ru), Is.True);
+        Assert.That(TypingTextNormalizer.IsPureLayoutText(@"путь\к файлу", TypingLanguage.Ru), Is.True);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Прывітанне, свет!", TypingLanguage.Be), Is.True);
+        Assert.That(TypingTextNormalizer.IsPureLayoutText(@"шлях\да файла", TypingLanguage.Be), Is.True);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Hello мир", TypingLanguage.En), Is.False);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Hello", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Прывітанне", TypingLanguage.Ru), Is.False);

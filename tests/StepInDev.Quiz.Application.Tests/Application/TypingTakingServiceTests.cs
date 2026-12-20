@@ -67,6 +67,38 @@ public sealed class TypingTakingServiceTests
         Assert.That(text.Language, Is.EqualTo("be"));
     }
 
+    [Test]
+    public async Task GetStudentCatalog_HidesCustomTextsWhenShowCustomIsOff()
+    {
+        var (taking, texts, _, catalog) = Create();
+        var settings = await catalog.GetSettings();
+        var customId = await texts.Create("Готовый", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await catalog.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+            EnableRu: true,
+            EnableEn: true,
+            EnableBe: true,
+            ShowBuiltIn: true,
+            ShowCustom: false));
+
+        var document = await taking.GetStudentCatalog(settings.Code);
+        Assert.That(document.Items.Any(item => item.Id == customId.ToString()), Is.False);
+
+        var ex = Assert.ThrowsAsync<TypingTextNotFoundException>(
+            () => taking.GetStudentCatalogText(settings.Code, customId.ToString()));
+        Assert.That(ex!.Message, Is.EqualTo($"Текст «{customId}» не найден."));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_WrongCode_DoesNotCreateConfig()
+    {
+        var repository = new FakeTypingTextRepository();
+        var taking = new TypingTakingService(repository, new BuiltInTypingTexts());
+
+        var ex = Assert.ThrowsAsync<TypingTextNotFoundException>(() => taking.GetStudentCatalog("ABCDEF"));
+        Assert.That(ex!.Message, Does.Contain("ABCDEF"));
+        Assert.That(await repository.GetCatalogConfig(), Is.Null);
+    }
+
     private static (
         TypingTakingService Taking,
         TypingTextService Texts,
@@ -83,7 +115,7 @@ public sealed class TypingTakingServiceTests
             builtIn);
         var texts = new TypingTextService(repository, builtIn, time, joinCodes);
         var catalog = new TypingCatalogService(repository, joinCodes, time);
-        var taking = new TypingTakingService(repository, builtIn, catalog);
+        var taking = new TypingTakingService(repository, builtIn);
         return (taking, texts, builtIn, catalog);
     }
 }

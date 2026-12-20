@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 using StepInDev.Quiz.Hosting;
@@ -125,6 +126,40 @@ public sealed class TypingTakingApiTests
         var text = await visible.Content.ReadFromJsonAsync<StudentTypingTextDocument>(JsonOptions);
         Assert.That(visible.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(text!.Language, Is.EqualTo("be"));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_HidesCustomGuidWhenShowCustomIsOff()
+    {
+        var custom = await SeedReadyText();
+        var catalog = await GetCatalogSettings();
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<ITypingCatalogService>();
+            await service.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+                EnableRu: true,
+                EnableEn: true,
+                EnableBe: true,
+                ShowBuiltIn: true,
+                ShowCustom: false));
+        }
+
+        var hidden = await _client.GetAsync($"/api/typing/catalog/{catalog.Code}/texts/{custom.Id}");
+        Assert.That(hidden.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_WrongCode_DoesNotCreateConfig()
+    {
+        using var factory = new StudentHostFactory();
+        using var client = factory.CreateClient();
+
+        var missing = await client.GetAsync("/api/typing/catalog/ABCDEF");
+        Assert.That(missing.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ITypingTextRepository>();
+        Assert.That(await repository.GetCatalogConfig(), Is.Null);
     }
 
     private static async Task AssertJoinRedirect(HttpClient client, string code)

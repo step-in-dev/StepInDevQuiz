@@ -18,6 +18,10 @@ export function detectWrongLayout(
     return null;
   }
 
+  if (pressedKey.toLowerCase() === expectedChar.toLowerCase()) {
+    return null;
+  }
+
   for (const language of LANGUAGES) {
     if (language === target) {
       continue;

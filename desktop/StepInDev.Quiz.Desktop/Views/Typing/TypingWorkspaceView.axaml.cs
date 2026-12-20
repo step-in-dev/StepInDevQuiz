@@ -12,6 +12,17 @@ public partial class TypingWorkspaceView : UserControl
         MoveToFolderMenu.SubmenuOpened += OnMoveToFolderOpened;
     }
 
+    private void OnLibrarySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not TypingWorkspaceViewModel workspace
+            || sender is not ListBox { SelectedItem: TypingTreeNodeViewModel node })
+        {
+            return;
+        }
+
+        workspace.SelectedNode = node;
+    }
+
     private void OnMoveToFolderOpened(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not TypingWorkspaceViewModel workspace)

@@ -102,6 +102,25 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
   });
 
+  it('keeps typing usable after the keyboard toggle', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+    const toggle = element.shadowRoot?.querySelector('.keyboard-toggle');
+    expect(toggle).toBeInstanceOf(HTMLButtonElement);
+    (toggle as HTMLButtonElement).click();
+    const input = element.shadowRoot?.querySelector('.typing-input');
+    expect(element.shadowRoot?.activeElement).toBe(input);
+    typeKey(input as HTMLInputElement, 'к', 'KeyR');
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('о');
+    typeKey(input as HTMLInputElement, 'F2', 'F2');
+    const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap');
+    expect(keyboard).toBeInstanceOf(HTMLElement);
+    expect((keyboard as HTMLElement).hidden).toBe(true);
+  });
+
   it('ignores held F2 repeats', async () => {
     stubFetch(async () => jsonResponse(sample));
     const element = document.createElement(TYPING_TAG);

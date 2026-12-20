@@ -314,7 +314,9 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private void RefreshReadiness()
     {
         var stats = TypingTextNormalizer.ComputeStats(Body);
-        var minutes = Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
+        var minutes = stats.CharCount <= 0
+            ? 0
+            : Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
         StatsText = $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
 
         if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)

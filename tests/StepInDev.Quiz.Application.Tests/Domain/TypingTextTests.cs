@@ -90,6 +90,19 @@ public sealed class TypingTextTests
             TypingReadiness.LayoutIssue("Кот’ Hello!!!!", TypingLanguage.Ru),
             Is.EqualTo(
                 "В тексте есть символы, которых нет на клавиатуре: ’, H, e, l, o. Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
+        var typographicApostrophe = TypingText.Create(
+            "Кот",
+            TypingLanguage.Ru,
+            "Кот’ сидит на окне.",
+            null,
+            Time,
+            "FFFFFF");
+        Assert.That(TypingReadiness.Check(typographicApostrophe).IsReady, Is.False);
+        Assert.That(
+            TypingReadiness.Check(typographicApostrophe).Issues[0],
+            Is.EqualTo("В тексте есть символы, которых нет на клавиатуре: ’. Нажмите «Нормализовать для клавиатуры»."));
+        var slash = TypingText.Create("Путь", TypingLanguage.Ru, @"Откройте файл путь\кот.", null, Time, "GGGGGG");
+        Assert.That(TypingReadiness.Check(slash).IsReady, Is.True);
     }
 
     [Test]

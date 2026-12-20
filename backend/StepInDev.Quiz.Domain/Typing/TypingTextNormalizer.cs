@@ -4,8 +4,8 @@ namespace StepInDev.Quiz.Domain.Typing;
 
 public static class TypingTextNormalizer
 {
-    private const string RuPunctuation = "!\"№;%:?*()_+-=.,/";
-    private const string BePunctuation = "!\"№;%:?*()_+-=.,/'";
+    private const string RuPunctuation = "!\"№;%:?*()_+-=.,/\\";
+    private const string BePunctuation = "!\"№;%:?*()_+-=.,/'\\";
 
     public static string NormalizeForKeyboard(string? text, TypingLanguage language)
     {
@@ -23,6 +23,11 @@ public static class TypingTextNormalizer
                 AppendMapped(builder, '.', ref pendingSpace);
                 AppendMapped(builder, '.', ref pendingSpace);
                 AppendMapped(builder, '.', ref pendingSpace);
+                continue;
+            }
+
+            if (language == TypingLanguage.Ru && IsTypographicSingleQuote(ch))
+            {
                 continue;
             }
 

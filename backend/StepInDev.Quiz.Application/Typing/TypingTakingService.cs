@@ -8,16 +8,13 @@ public sealed class TypingTakingService : ITypingTakingService
 {
     private readonly ITypingTextRepository _repository;
     private readonly IBuiltInTypingTexts _builtIn;
-    private readonly ITypingCatalogService _catalog;
 
     public TypingTakingService(
         ITypingTextRepository repository,
-        IBuiltInTypingTexts builtIn,
-        ITypingCatalogService catalog)
+        IBuiltInTypingTexts builtIn)
     {
         _repository = repository;
         _builtIn = builtIn;
-        _catalog = catalog;
     }
 
     public async Task<StudentTypingTextDocument> GetStudentText(
@@ -90,14 +87,12 @@ public sealed class TypingTakingService : ITypingTakingService
     {
         var normalized = JoinCode.TryNormalize(code)
             ?? throw TypingTextNotFoundException.ForCode(code);
-        var settings = await _catalog.GetSettings(cancellationToken);
-        if (!string.Equals(settings.Code, normalized, StringComparison.Ordinal))
+        var config = await _repository.GetCatalogConfig(cancellationToken);
+        if (config is null || !string.Equals(config.Code, normalized, StringComparison.Ordinal))
         {
             throw TypingTextNotFoundException.ForCode(normalized);
         }
 
-        var config = await _repository.GetCatalogConfig(cancellationToken)
-            ?? throw TypingTextNotFoundException.ForCode(normalized);
         return config;
     }
 

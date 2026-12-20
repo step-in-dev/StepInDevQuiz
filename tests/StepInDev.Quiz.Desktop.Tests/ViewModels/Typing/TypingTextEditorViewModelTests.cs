@@ -132,7 +132,46 @@ public sealed class TypingTextEditorViewModelTests
             editor.UnsupportedCharsSummary,
             Does.Contain("Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
         editor.NormalizeForKeyboardCommand.Execute(null);
-        Assert.That(editor.Body, Is.EqualTo("Кот' Hello!!!!"));
+        Assert.That(editor.Body, Is.EqualTo("Кот Hello!!!!"));
         Assert.That(editor.CanNormalizeForKeyboard, Is.False);
+    }
+
+    [Test]
+    public void RussianTypographicApostrophe_NormalizesToReadyText()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Кот",
+            TypingLanguage.Ru,
+            "Кот’ сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.CanNormalizeForKeyboard, Is.True);
+        editor.NormalizeForKeyboardCommand.Execute(null);
+        Assert.That(editor.Body, Is.EqualTo("Кот сидит на окне."));
+        Assert.That(editor.IsReady, Is.True);
+    }
+
+    [Test]
+    public void EmptyDraft_ShowsZeroMinutes()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Черновик",
+            TypingLanguage.Ru,
+            string.Empty,
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.StatsText, Does.Contain("~0 мин"));
     }
 }

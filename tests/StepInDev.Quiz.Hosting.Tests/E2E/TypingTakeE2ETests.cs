@@ -56,6 +56,10 @@ public sealed class TypingTakeE2ETests
         await typing.Locator(".keyboard-toggle").ClickAsync();
         await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
         await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
+        Assert.That(
+            await typing.EvaluateAsync<bool>(
+                "el => el.shadowRoot?.activeElement?.classList.contains('typing-input') === true"),
+            Is.True);
 
         await TypeBody(input, "кот сидит.");
         await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");

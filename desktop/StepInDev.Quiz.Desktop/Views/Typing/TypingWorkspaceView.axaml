@@ -131,8 +131,10 @@
 
                     <ScrollViewer>
                         <StackPanel Spacing="8">
-                            <ListBox ItemsSource="{Binding CustomNodes}"
-                                     SelectedItem="{Binding SelectedNode}"
+                            <ListBox x:Name="CustomList"
+                                     ItemsSource="{Binding CustomNodes}"
+                                     SelectedItem="{Binding SelectedNode, Mode=OneWay}"
+                                     SelectionChanged="OnLibrarySelectionChanged"
                                      ItemTemplate="{StaticResource TypingNodeTemplate}">
                                 <ListBox.ContextMenu>
                                     <ContextMenu>
@@ -160,8 +162,10 @@
                                     </ContextMenu>
                                 </ListBox.ContextMenu>
                             </ListBox>
-                            <ListBox ItemsSource="{Binding BuiltInNodes}"
-                                     SelectedItem="{Binding SelectedNode}"
+                            <ListBox x:Name="BuiltInList"
+                                     ItemsSource="{Binding BuiltInNodes}"
+                                     SelectedItem="{Binding SelectedNode, Mode=OneWay}"
+                                     SelectionChanged="OnLibrarySelectionChanged"
                                      ItemTemplate="{StaticResource TypingNodeTemplate}">
                                 <ListBox.ContextMenu>
                                     <ContextMenu>

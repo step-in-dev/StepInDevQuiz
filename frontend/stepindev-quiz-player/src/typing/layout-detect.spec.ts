@@ -20,4 +20,9 @@ describe('layout-detect', () => {
     expect(detectWrongLayout('KeyB', 'и', 'ф', 'ru')).toBeNull();
     expect(detectWrongLayout('KeyS', 'ы', 'ф', 'ru')).toBeNull();
   });
+
+  it('does not treat Caps Lock as a Belarusian layout', () => {
+    expect(detectWrongLayout('KeyA', 'Ф', 'ф', 'ru')).toBeNull();
+    expect(detectWrongLayout('KeyA', 'ф', 'Ф', 'ru')).toBeNull();
+  });
 });
