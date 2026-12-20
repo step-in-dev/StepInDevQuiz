@@ -63,7 +63,9 @@ public sealed class TypingScreenshots
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
 
-        Assert.That(host.Shell.TypingWorkspace.FindCustomNode(draftId)!.ShowNotReadyIndicator, Is.True);
+        Assert.That(host.Shell.TypingWorkspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.ShowNotReadyDot, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-custom-folders"));
     }
 

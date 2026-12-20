@@ -13,7 +13,6 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
         SearchCode = entry.Code;
         Mode = entry.Mode;
         LastAttemptAt = entry.LastAttemptAt;
-        IsReady = entry.IsReady;
         RefreshToolTip();
     }
 
@@ -24,17 +23,6 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
     public override DateTimeOffset? SortActivityAt => LastAttemptAt;
 
     public override bool IsPracticeMode => Mode == QuizMode.Practice;
-
-    public void UpdateReadiness(bool isReady)
-    {
-        if (IsReady == isReady)
-        {
-            return;
-        }
-
-        IsReady = isReady;
-        RefreshToolTip();
-    }
 
     public void UpdateFromEditor(QuizMode mode, string code)
     {
@@ -70,7 +58,7 @@ public sealed partial class QuizNodeViewModel : LibraryItemNodeViewModel
     protected override void RefreshToolTip()
     {
         ToolTipText = LibraryItemFormatting.FormatQuizToolTip(
-            DisplayTitle, CreatedAt, UpdatedAt, LastAttemptAt, ToolTipFolderName, ToolTipDisplayOffset, IsReady);
+            DisplayTitle, CreatedAt, UpdatedAt, LastAttemptAt, ToolTipFolderName, ToolTipDisplayOffset);
     }
 
     public static string FormatTitle(string title) =>

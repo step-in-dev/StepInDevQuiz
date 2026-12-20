@@ -264,8 +264,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private void OnEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code)
-            or nameof(QuizEditorViewModel.IsReady))
+        if (e.PropertyName is nameof(QuizEditorViewModel.Mode) or nameof(QuizEditorViewModel.Code))
         {
             SyncSelectedNodeMetadata();
         }
@@ -284,7 +283,6 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         if (SelectedEditor is { } editor && FindItemNode(editor.Id) is QuizNodeViewModel node)
         {
             node.UpdateFromEditor(editor.Mode, editor.Code);
-            node.UpdateReadiness(editor.IsReady);
         }
     }
 

@@ -141,9 +141,6 @@
     <Style Selector="PathIcon.library-item-icon.practice">
         <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
     </Style>
-    <Style Selector="PathIcon.library-item-icon.not-ready">
-        <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
-    </Style>
     <Style Selector="TextBlock.library-builtin-group-label">
         <Setter Property="Foreground" Value="#3D4F5F" />
     </Style>

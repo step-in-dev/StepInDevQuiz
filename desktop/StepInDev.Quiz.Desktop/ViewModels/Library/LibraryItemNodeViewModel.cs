@@ -27,12 +27,6 @@ public abstract partial class LibraryItemNodeViewModel : ViewModelBase, IExpanda
 
     public virtual bool IsPracticeMode => false;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowNotReadyIndicator))]
-    public partial bool IsReady { get; set; } = true;
-
-    public bool ShowNotReadyIndicator => !IsReady;
-
     /// <summary>Full title, used by dialogs, exports, search, and sorting.</summary>
     [ObservableProperty]
     public partial string DisplayTitle { get; set; }

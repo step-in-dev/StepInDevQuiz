@@ -421,31 +421,6 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
-    public async Task OpenEditorReadiness_UpdatesTreeNotReadyIndicatorAndTooltip()
-    {
-        var quiz = QuizContentFixtures.EmptyQuiz("Черновик");
-        using var host = new EditorTestHost(quiz);
-        await host.Workspace.LoadAsync();
-        await host.Workspace.SelectQuizAsync(quiz.Id);
-        var node = host.Workspace.TreeRoots.OfType<QuizNodeViewModel>().Single(item => item.Id == quiz.Id);
-
-        Assert.That(host.Workspace.SelectedEditor!.IsReady, Is.False);
-        Assert.That(node.ShowNotReadyIndicator, Is.True);
-        Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
-
-        host.Workspace.SelectedEditor.AddQuestionCommand.Execute(null);
-        var question = host.Workspace.SelectedEditor.Questions[0];
-        question.Prompt = "Столица?";
-        question.Choices[0].Text = "Минск";
-        question.Choices[0].IsCorrect = true;
-        question.Choices[1].Text = "Брест";
-
-        Assert.That(host.Workspace.SelectedEditor.IsReady, Is.True);
-        Assert.That(node.ShowNotReadyIndicator, Is.False);
-        Assert.That(node.ToolTipText, Does.Not.Contain("Не готов к прохождению"));
-    }
-
-    [Test]
     public async Task DeleteSelected_OpenDirtyQuiz_CancelsPendingSave()
     {
         var quiz = QuizContentFixtures.EmptyQuiz("Черновик");

@@ -47,7 +47,6 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         SearchCode = entry.Code;
         CreatedAt = entry.CreatedAt;
         UpdatedAt = entry.UpdatedAt;
-        IsReady = entry.IsReady;
         _languageBadge = TypingUiCopy.LanguageBadge(entry.Language);
         DisplayTitle = FormatDisplayTitle(entry.Title);
         TreeTitle = DisplayTitle;
@@ -75,7 +74,6 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         ToolTipText = LibraryItemFormatting.FormatTypingToolTip(
             DisplayTitle,
             TypingUiCopy.FormatTextStats(CharCount, WordCount),
-            IsReady,
             CreatedAt,
             UpdatedAt,
             ToolTipFolderName,

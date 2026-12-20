@@ -321,8 +321,6 @@ public sealed class TypingWorkspaceViewModelTests
         var node = workspace.FindCustomNode(id);
         Assert.That(workspace.SelectedNode, Is.SameAs(node));
         Assert.That(node!.DisplayTitle, Is.EqualTo("Конспект урока"));
-        Assert.That(node.ShowNotReadyIndicator, Is.True);
-        Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
         Assert.That(node.ToolTipText, Does.Contain("Изменён:"));
         Assert.That(node.ToolTipText, Does.Contain("Создан:"));
         var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
@@ -377,25 +375,6 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(english.IsExpanded, Is.False);
         Assert.That(Category(english, "Тексты").IsExpanded, Is.True);
         Assert.That(Category(english, "Разминка").IsExpanded, Is.False);
-    }
-
-    [Test]
-    public async Task CustomTexts_ShowNotReadyIndicatorOnlyWhenIncomplete()
-    {
-        using var host = new EditorTestHost();
-        var readyId = Guid.NewGuid();
-        var draftId = Guid.NewGuid();
-        host.TypingTexts.Seed(Details(readyId, "Кот", "Кот сидит на окне."));
-        host.TypingTexts.Seed(Details(draftId, "Черновик", "Коротко"));
-        var workspace = host.Shell.TypingWorkspace;
-        await workspace.LoadAsync();
-
-        Assert.That(workspace.FindCustomNode(readyId)!.ShowNotReadyIndicator, Is.False);
-        Assert.That(workspace.FindCustomNode(draftId)!.ShowNotReadyIndicator, Is.True);
-        Assert.That(workspace.FindCustomNode(draftId)!.ToolTipText, Does.Contain("Не готов к прохождению"));
-        Assert.That(workspace.FindCustomNode(readyId)!.ToolTipText, Does.Not.Contain("Не готов к прохождению"));
-        Assert.That(workspace.FindCustomNode(draftId)!.ToolTipText, Does.Contain("Создан:"));
-        Assert.That(workspace.FindCustomNode(readyId)!.ToolTipText, Does.Contain("Создан:"));
     }
 
     [Test]

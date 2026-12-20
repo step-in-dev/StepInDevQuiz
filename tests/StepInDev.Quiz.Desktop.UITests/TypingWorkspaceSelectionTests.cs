@@ -301,27 +301,13 @@ public sealed class TypingWorkspaceSelectionTests
     }
 
     [AvaloniaTest]
-    public async Task NotReadyAndLanguageGroupColors_UsePlannedBrushes()
+    public async Task LanguageGroupColors_UsePlannedBrushes()
     {
         using var host = new EditorTestHost();
-        host.TypingTexts.Seed(new TypingTextDetails(
-            Guid.NewGuid(),
-            "Черновик",
-            TypingLanguage.Ru,
-            "Коротко",
-            "AAAAAA",
-            null,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow));
         await host.Shell.TypingWorkspace.LoadAsync();
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
-
-        var draftIcon = window.GetVisualDescendants()
-            .OfType<PathIcon>()
-            .First(icon => icon.Classes.Contains("not-ready") && icon.IsVisible);
-        Assert.That(BrushColor(draftIcon.Foreground), Is.EqualTo(Color.Parse("#C47A1A")));
 
         var russian = window.GetVisualDescendants()
             .OfType<TextBlock>()

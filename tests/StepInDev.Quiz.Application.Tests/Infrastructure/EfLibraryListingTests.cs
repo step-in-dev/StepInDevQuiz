@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Crosswords;
@@ -54,25 +56,23 @@ public sealed class EfLibraryListingTests
         var practiceEntry = library.Single(entry => entry.Id == practice.Id);
         Assert.That(practiceEntry.Mode, Is.EqualTo(QuizMode.Practice));
         Assert.That(practiceEntry.LastAttemptAt, Is.Null);
-        Assert.That(takenEntry.IsReady, Is.False, "Empty prompts are not ready.");
-        Assert.That(practiceEntry.IsReady, Is.False, "A quiz with no questions is not ready.");
     }
 
     [Test]
-    public async Task QuizListLibrary_MarksReadyQuizzesOnSqlite()
+    public async Task QuizListLibrary_DoesNotQueryQuestionsOrChoices()
     {
+        var interceptor = new CommandTextCaptureInterceptor();
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
-        await using var db = await CreateDbAsync(connection);
+        await using var db = await CreateDbAsync(connection, interceptor);
 
         var time = new StubTimeProvider(Start);
         var quiz = QuizAggregate.Create(time, code: "RDY234");
-        var questionId = Guid.NewGuid();
         quiz.ReplaceContent(
             "Готовый",
             [
                 Question.Create(
-                    questionId,
+                    Guid.NewGuid(),
                     "Столица?",
                     QuestionType.SingleChoice,
                     string.Empty,
@@ -85,8 +85,16 @@ public sealed class EfLibraryListingTests
         db.Quizzes.Add(quiz);
         await db.SaveChangesAsync();
 
+        interceptor.Commands.Clear();
         var entry = (await new EfQuizRepository(db).ListLibrary()).Single();
-        Assert.That(entry.IsReady, Is.True);
+
+        Assert.That(entry.Title, Is.EqualTo("Готовый"));
+        Assert.That(interceptor.Commands, Is.Not.Empty);
+        Assert.That(
+            interceptor.Commands,
+            Has.None.Matches<string>(sql =>
+                sql.Contains("Questions", StringComparison.OrdinalIgnoreCase)
+                || sql.Contains("Choices", StringComparison.OrdinalIgnoreCase)));
     }
 
     [Test]
@@ -106,13 +114,43 @@ public sealed class EfLibraryListingTests
         Assert.That(entry.Code, Is.EqualTo("CRS234"));
     }
 
-    private static async Task<SqliteQuizDbContext> CreateDbAsync(SqliteConnection connection)
+    private static async Task<SqliteQuizDbContext> CreateDbAsync(
+        SqliteConnection connection,
+        DbCommandInterceptor? interceptor = null)
     {
-        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
-            .UseSqlite(connection)
-            .Options;
-        var db = new SqliteQuizDbContext(options);
+        var builder = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection);
+        if (interceptor is not null)
+        {
+            builder.AddInterceptors(interceptor);
+        }
+
+        var db = new SqliteQuizDbContext(builder.Options);
         await db.Database.EnsureCreatedAsync();
         return db;
+    }
+
+    private sealed class CommandTextCaptureInterceptor : DbCommandInterceptor
+    {
+        public List<string> Commands { get; } = [];
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result)
+        {
+            Commands.Add(command.CommandText);
+            return result;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Commands.Add(command.CommandText);
+            return new ValueTask<InterceptionResult<DbDataReader>>(result);
+        }
     }
 }

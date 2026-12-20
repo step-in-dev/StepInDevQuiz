@@ -74,13 +74,8 @@ public sealed class EfQuizRepository : IQuizRepository
 
     public async Task<IReadOnlyList<QuizLibraryEntry>> ListLibrary(CancellationToken cancellationToken = default)
     {
-        var quizzes = await _db.Quizzes
-            .Include(quiz => quiz.Questions)
-            .ThenInclude(question => question.Choices)
-            .AsSplitQuery()
+        var entries = await _db.Quizzes
             .AsNoTracking()
-            .ToListAsync(cancellationToken);
-        var entries = quizzes
             .Select(quiz => new QuizLibraryEntry(
                 quiz.Id,
                 quiz.Title,
@@ -89,9 +84,8 @@ public sealed class EfQuizRepository : IQuizRepository
                 quiz.CreatedAt,
                 quiz.Code,
                 quiz.Mode,
-                null,
-                quiz.IsReady()))
-            .ToList();
+                null))
+            .ToListAsync(cancellationToken);
 
         // SQLite cannot translate MAX/ORDER BY over DateTimeOffset; aggregate attempts in memory.
         var attempts = await _db.QuizAttempts

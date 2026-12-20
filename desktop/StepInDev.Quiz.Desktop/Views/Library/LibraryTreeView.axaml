@@ -233,20 +233,18 @@
                                             </Grid>
                                         </TreeDataTemplate>
                                         <DataTemplate DataType="vm:LibraryItemNodeViewModel">
-                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto"
+                                            <Grid ColumnDefinitions="Auto,*,Auto"
                                                   Background="Transparent"
                                                   ToolTip.Tip="{Binding ToolTipText}">
                                                 <Panel Grid.Column="0"
                                                        Margin="0,0,8,0"
                                                        VerticalAlignment="Center">
                                                     <PathIcon Classes="library-item-icon"
-                                                              Classes.not-ready="{Binding ShowNotReadyIndicator}"
                                                               Data="{Binding ItemIcon, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
                                                               IsVisible="{Binding !IsPracticeMode}"
                                                               Width="16"
                                                               Height="16" />
                                                     <PathIcon Classes="library-item-icon practice"
-                                                              Classes.not-ready="{Binding ShowNotReadyIndicator}"
                                                               Data="{StaticResource BookOpenIcon}"
                                                               IsVisible="{Binding IsPracticeMode}"
                                                               Width="16"
@@ -258,15 +256,8 @@
                                                            TextWrapping="NoWrap"
                                                            TextTrimming="CharacterEllipsis"
                                                            VerticalAlignment="Center" />
-                                                <Ellipse Grid.Column="2"
-                                                         Width="7"
-                                                         Height="7"
-                                                         Margin="6,0,0,0"
-                                                         VerticalAlignment="Center"
-                                                         Fill="{StaticResource AppWarningBrush}"
-                                                         IsVisible="{Binding ShowNotReadyIndicator}" />
                                                 <Border x:Name="VariantBadge"
-                                                        Grid.Column="3"
+                                                        Grid.Column="2"
                                                         Classes="variant-badge"
                                                         IsVisible="{Binding HasBadge}">
                                                     <TextBlock Text="{Binding BadgeText}" />
