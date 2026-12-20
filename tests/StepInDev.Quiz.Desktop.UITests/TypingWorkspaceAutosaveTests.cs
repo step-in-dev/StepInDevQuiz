@@ -67,7 +67,7 @@ public sealed class TypingWorkspaceAutosaveTests
         var rootId = Guid.NewGuid();
         host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
         host.TypingTexts.Seed(Details(nestedId, "Конспект", folderId));
-        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        host.TypingTexts.Seed(Details(rootId, "Дом", folderId: null));
         await host.Shell.TypingWorkspace.LoadAsync();
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -79,11 +79,12 @@ public sealed class TypingWorkspaceAutosaveTests
         workspace.SelectedNode = workspace.FindCustomNode(rootId);
         await WaitForEditor(workspace, rootId);
 
-        workspace.SearchText = "Кот";
+        workspace.SearchText = "Дом";
         Dispatcher.UIThread.RunJobs();
         var builtInTree = Tree(window, "BuiltInTree");
         var customTree = Tree(window, "CustomTree");
         var builtInCount = TopLevelCount(builtInTree);
+        Assert.That(builtInCount, Is.GreaterThan(0));
         Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
 
         var thread = new ThreadFlag();
@@ -106,7 +107,7 @@ public sealed class TypingWorkspaceAutosaveTests
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
-        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
+        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Домaaaaa"));
         Assert.That(customChanged, Is.True);
         Assert.That(builtInChanged, Is.False);
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(builtInCount));
@@ -115,9 +116,59 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(workspace.HasNoSearchResults, Is.False);
     }
 
+    [AvaloniaTest]
+    public async Task RapidTitleEditsWhileSearching_HidesCustomRowWhenTitleStopsMatching()
+    {
+        using var host = new EditorTestHost();
+        var rootId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.FilterRuCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        workspace.SelectedNode = workspace.FindCustomNode(rootId);
+        await WaitForEditor(workspace, rootId);
+
+        workspace.SearchText = "Кот";
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(workspace.FindCustomNode(rootId), Is.Not.Null);
+
+        var thread = new ThreadFlag();
+        var builtInChanged = false;
+        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInNodes.CollectionChanged += (_, _) =>
+        {
+            builtInChanged = true;
+            TrackUiThread(thread);
+        };
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Title = "Пёс";
+        Dispatcher.UIThread.RunJobs();
+        await RapidTitleEdits(editor, suffix: "a");
+        await WaitForSaved(host);
+
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(workspace.FindCustomNode(rootId), Is.Null);
+        Assert.That(builtInChanged, Is.False);
+        Assert.That(thread.OffUiThread, Is.False);
+        Assert.That(workspace.HasNoSearchResults, Is.True);
+        Assert.That(window.GetVisualDescendants().OfType<TreeView>().Any(tree => tree.Name == "CustomTree" && tree.IsVisible), Is.False);
+    }
+
     private sealed class ThreadFlag
     {
-        public bool OffUiThread { get; set; }
+        private volatile bool _offUiThread;
+
+        public bool OffUiThread
+        {
+            get => _offUiThread;
+            set => _offUiThread = value;
+        }
     }
 
     private static TypingTextDetails Details(Guid id, string title, Guid? folderId) =>

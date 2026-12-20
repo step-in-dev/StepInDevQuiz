@@ -16,37 +16,51 @@ internal sealed class DebounceGate
         var cts = new CancellationTokenSource();
         _cts = cts;
 
-        var run = RunCoreAsync(previous, previousCts, action, cts.Token);
-        _running = ObserveAsync(run);
-        await run;
+        var completion = new TaskCompletionSource();
+        _running = ObserveAsync(completion.Task);
+        _ = RunCoreAsync(completion, previous, previousCts, action, cts.Token);
+        await completion.Task;
     }
 
     public void CancelPending() => _cts?.Cancel();
 
     private static async Task RunCoreAsync(
+        TaskCompletionSource completion,
         Task previous,
         CancellationTokenSource? previousCts,
         Func<CancellationToken, Task> action,
         CancellationToken cancellationToken)
     {
-        await CancelPreviousAsync(previousCts);
-
         try
         {
-            await previous;
+            await CancelPreviousAsync(previousCts);
+
+            try
+            {
+                await previous;
+            }
+            catch (Exception ex)
+            {
+                // Already observed by the previous RunAsync caller.
+                Debug.WriteLine(ex);
+            }
+            finally
+            {
+                previousCts?.Dispose();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await action(cancellationToken);
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            completion.TrySetCanceled(cancellationToken);
         }
         catch (Exception ex)
         {
-            // Already observed by the previous RunAsync caller.
-            Debug.WriteLine(ex);
+            completion.TrySetException(ex);
         }
-        finally
-        {
-            previousCts?.Dispose();
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        await action(cancellationToken);
     }
 
     private static async Task CancelPreviousAsync(CancellationTokenSource? previousCts)

@@ -51,12 +51,11 @@ public sealed class DebounceGateTests
         var completed = new ConcurrentBag<int>();
         var canceled = 0;
         const int burst = 8;
-        var tasks = new Task[burst];
+        var tasks = new List<Task>();
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var cancelEntered = new ManualResetEventSlim(false);
-        var releaseCancel = new ManualResetEventSlim(false);
+        Task? reentered = null;
 
-        tasks[0] = gate.RunAsync(async cancellationToken =>
+        tasks.Add(gate.RunAsync(async cancellationToken =>
         {
             var current = Interlocked.Increment(ref inFlight);
             InterlockedMax(ref maxInFlight, current);
@@ -64,8 +63,7 @@ public sealed class DebounceGateTests
             {
                 cancellationToken.Register(() =>
                 {
-                    cancelEntered.Set();
-                    releaseCancel.Wait(TimeSpan.FromSeconds(5));
+                    reentered = gate.RunAsync(cancellationToken => RunNumberedAsync(-1, cancellationToken));
                 });
                 firstStarted.TrySetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -75,32 +73,20 @@ public sealed class DebounceGateTests
             {
                 Interlocked.Decrement(ref inFlight);
             }
-        });
-
-        await firstStarted.Task;
-        tasks[1] = Task.Run(() => gate.RunAsync(async cancellationToken =>
-        {
-            var current = Interlocked.Increment(ref inFlight);
-            InterlockedMax(ref maxInFlight, current);
-            try
-            {
-                await Task.Delay(20, cancellationToken);
-                completed.Add(1);
-            }
-            finally
-            {
-                Interlocked.Decrement(ref inFlight);
-            }
         }));
 
-        Assert.That(cancelEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        await firstStarted.Task;
+        tasks.Add(gate.RunAsync(cancellationToken => RunNumberedAsync(1, cancellationToken)));
+        await IgnoreCancellation(tasks[0]);
+        Assert.That(reentered, Is.Not.Null);
+
         for (var i = 2; i < burst; i++)
         {
             var n = i;
-            tasks[i] = gate.RunAsync(cancellationToken => RunNumberedAsync(n, cancellationToken));
+            tasks.Add(gate.RunAsync(cancellationToken => RunNumberedAsync(n, cancellationToken)));
         }
 
-        releaseCancel.Set();
+        tasks.Add(reentered!);
         foreach (var task in tasks)
         {
             try
@@ -113,8 +99,9 @@ public sealed class DebounceGateTests
             }
         }
 
+        Assert.That(reentered, Is.Not.Null);
         Assert.That(completed.ToArray(), Is.EqualTo(new[] { burst - 1 }));
-        Assert.That(canceled, Is.EqualTo(burst - 1));
+        Assert.That(canceled, Is.EqualTo(tasks.Count - 1));
         Assert.That(maxInFlight, Is.EqualTo(1));
 
         async Task RunNumberedAsync(int n, CancellationToken cancellationToken)
