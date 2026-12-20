@@ -137,7 +137,15 @@ internal sealed class TypingWorkspaceMutations
             return;
         }
 
-        await _workspace.EnsureCurrentSavedAsync();
+        if (await OpenEditorIsInFolderAsync(folder.Id))
+        {
+            _workspace.ClearEditorPane();
+        }
+        else
+        {
+            await _workspace.EnsureCurrentSavedAsync();
+        }
+
         await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service =>
             service.Delete(folder.Id));
         _workspace.ClearEditorPane();
@@ -164,11 +172,36 @@ internal sealed class TypingWorkspaceMutations
             return;
         }
 
-        await _workspace.EnsureCurrentSavedAsync();
+        if (_workspace.Editor is { IsCustom: true } editor && editor.Id == text.Id)
+        {
+            _workspace.ClearEditorPane();
+        }
+        else
+        {
+            await _workspace.EnsureCurrentSavedAsync();
+        }
+
         await _workspace.Shell.Services.For<ITypingTextService>().UseAsync(service =>
             service.Delete(text.Id));
         _workspace.ClearEditorPane();
         await _workspace.LoadAsync();
+    }
+
+    private async Task<bool> OpenEditorIsInFolderAsync(Guid folderId)
+    {
+        if (_workspace.Editor is not { IsCustom: true } editor)
+        {
+            return false;
+        }
+
+        if (_workspace.FindCustomNode(editor.Id) is { } node)
+        {
+            return node.FolderId == folderId;
+        }
+
+        var details = await _workspace.Shell.Services.For<ITypingTextService>().UseAsync(service =>
+            service.GetById(editor.Id));
+        return details.FolderId == folderId;
     }
 
     private async Task MoveTextAsync(TypingCustomTextNodeViewModel text, Guid? folderId)

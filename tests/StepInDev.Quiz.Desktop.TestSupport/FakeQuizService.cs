@@ -20,6 +20,8 @@ public sealed class FakeQuizService : IQuizService
 
     public Func<CancellationToken, Task>? BeforeSaveAsync { get; set; }
 
+    public Func<Guid, CancellationToken, Task>? BeforeGetByIdAsync { get; set; }
+
     public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
 
     public Guid? GetFolderId(Guid quizId) => _folderIds.GetValueOrDefault(quizId);
@@ -62,15 +64,20 @@ public sealed class FakeQuizService : IQuizService
         _quizzes[content.Id] = content;
     }
 
-    public Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)
+    public async Task<QuizContent> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (BeforeGetByIdAsync is not null)
+        {
+            await BeforeGetByIdAsync(id, cancellationToken);
+        }
+
         if (!_quizzes.TryGetValue(id, out var content))
         {
             throw new KeyNotFoundException($"Quiz {id} was not found.");
         }
 
-        return Task.FromResult(content);
+        return content;
     }
 
     public Task<IReadOnlyList<QuizSummary>> List(CancellationToken cancellationToken = default)

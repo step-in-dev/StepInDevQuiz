@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Controls.Primitives;
@@ -75,8 +76,11 @@ public sealed class WindowUserNotifier : IUserNotifier
             Position = NotificationPosition.BottomRight,
             MaxItems = 3
         };
+        _manager.DetachedFromVisualTree += OnManagerDetached;
         return _manager;
     }
+
+    private void OnManagerDetached(object? sender, VisualTreeAttachmentEventArgs e) => _active.Clear();
 
     private static TimeSpan ResolveExpiration(NotificationType type) => type switch
     {

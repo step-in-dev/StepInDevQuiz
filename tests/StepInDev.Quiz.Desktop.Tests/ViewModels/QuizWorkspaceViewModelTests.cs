@@ -371,6 +371,41 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task SelectQuizAsync_EditDuringOpen_SavesThePreviousQuiz()
+    {
+        var first = QuizContentFixtures.SingleChoiceQuiz("Первый");
+        var second = QuizContentFixtures.EmptyQuiz("Второй");
+        using var host = new EditorTestHost(first);
+        host.QuizService.Seed(second);
+        await host.Workspace.LoadAsync();
+        await host.Workspace.SelectQuizAsync(first.Id);
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.QuizService.BeforeGetByIdAsync = async (id, _) =>
+        {
+            if (id != second.Id)
+            {
+                return;
+            }
+
+            entered.TrySetResult();
+            await release.Task;
+        };
+
+        var switching = host.Workspace.SelectQuizAsync(second.Id);
+        await entered.Task;
+        Assert.That(host.Workspace.SelectedEditor, Is.Not.Null);
+        Assert.That(host.Workspace.SelectedEditor!.Id, Is.EqualTo(first.Id));
+        host.Workspace.SelectedEditor.Title = "Правка при переключении";
+        release.TrySetResult();
+        await switching;
+
+        await Task.Delay(500);
+        Assert.That(host.QuizService.Quizzes[first.Id].Title, Is.EqualTo("Правка при переключении"));
+    }
+
+    [Test]
     public async Task ToggleFolder_DuringRebuild_KeepsTheClick()
     {
         var folderId = Guid.NewGuid();

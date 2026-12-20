@@ -182,11 +182,11 @@ public sealed class TypingTextEditorViewModelTests
         var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
 
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
-        editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
-        await Task.Delay(350);
+        editor.Body = new string('б', TypingLimits.MaxBodyLength + 121);
+        await Task.Delay(500);
 
         Assert.That(editor.IsBodyOverLimit, Is.True);
-        Assert.That(editor.StatsText, Does.Contain("4120 / 4000 зн."));
+        Assert.That(editor.StatsText, Does.Contain("4121 / 4000 зн."));
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
         Assert.That(host.TypingTexts.UpdateCallCount, Is.EqualTo(0));
         Assert.That(host.Notifier.Errors, Is.Empty);
@@ -278,6 +278,26 @@ public sealed class TypingTextEditorViewModelTests
         var created = host.TypingTexts.Items.Values.Single();
         Assert.That(created.Title.Length, Is.LessThanOrEqualTo(TypingLimits.MaxTitleLength));
         Assert.That(created.Body, Is.EqualTo("Кот сидит на окне."));
+        Assert.That(host.Notifier.Errors, Is.Empty);
+    }
+
+    [Test]
+    public async Task BodyOverLimit_DeleteCurrentDraft_DoesNotRequireSave()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Черновик", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(id);
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(host.TypingTexts.Items.ContainsKey(id), Is.False);
+        Assert.That(workspace.SelectedRightPane, Is.Null);
         Assert.That(host.Notifier.Errors, Is.Empty);
     }
 

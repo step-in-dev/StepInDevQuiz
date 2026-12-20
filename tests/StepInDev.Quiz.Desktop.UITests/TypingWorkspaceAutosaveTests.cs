@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
@@ -182,6 +183,11 @@ public sealed class TypingWorkspaceAutosaveTests
             .OfType<TextBox>()
             .Single(box => box.PlaceholderText == "Название текста");
         Assert.That(titleBox.MaxLength, Is.EqualTo(TypingLimits.MaxTitleLength));
+        titleBox.Focus();
+        titleBox.SelectAll();
+        window.KeyTextInput(new string('я', TypingLimits.MaxTitleLength + 10));
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(titleBox.Text, Has.Length.EqualTo(TypingLimits.MaxTitleLength));
     }
 
     [AvaloniaTest]
@@ -217,6 +223,18 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(
             Cards(window).Select(card => card.Content?.ToString()),
             Does.Contain("Ошибка"));
+
+        var manager = window.GetVisualDescendants().OfType<WindowNotificationManager>().Single();
+        var adorner = manager.Parent as Panel
+            ?? throw new AssertionException("Менеджер уведомлений должен быть на слое adorner.");
+        adorner.Children.Remove(manager);
+        Dispatcher.UIThread.RunJobs();
+        adorner.Children.Add(manager);
+        Dispatcher.UIThread.RunJobs();
+
+        notifier.Show("Ошибка", NotificationType.Error);
+        await WaitForCards(window, 1);
+        Assert.That(Cards(window), Has.Count.EqualTo(1));
     }
 
     private static List<NotificationCard> Cards(Window window) =>

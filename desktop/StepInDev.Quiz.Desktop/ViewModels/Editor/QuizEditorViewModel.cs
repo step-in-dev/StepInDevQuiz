@@ -331,7 +331,6 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         Questions.CollectionChanged -= OnQuestionsCollectionChanged;
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
-        _save.CancelPending();
     }
 
     [RelayCommand]
