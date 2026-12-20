@@ -43,6 +43,36 @@ public sealed class LibraryTreeDragDropTests
     }
 
     [AvaloniaTest]
+    public async Task QuizTree_DragOverRowGap_KeepsLastFolderTargetAndMovesItem()
+    {
+        var folderId = Guid.NewGuid();
+        var root = QuizContentFixtures.EmptyQuiz("Алгебра");
+        using var host = new EditorTestHost(root);
+        host.Folders.Seed(new QuizFolderSummary(folderId, "Геометрия", DateTimeOffset.UtcNow));
+        await host.Workspace.LoadAsync();
+        var window = ShowQuizWorkspace(host);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var item = FindItem(host.Workspace, root.Id);
+
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        var transfer = Transfer(treeView, root.Id);
+        Hover(window, CenterOnWindow(window, FindRow(window, "Геометрия")), transfer);
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в «Геометрия»"));
+
+        var folderRow = FindRow(window, "Геометрия");
+        var gapPoint = folderRow.TranslatePoint(
+            new Point(folderRow.Bounds.Width / 2, folderRow.Bounds.Height + 1),
+            window) ?? throw new AssertionException("Папка должна быть на окне.");
+        Hover(window, gapPoint, transfer);
+        Assert.That(treeView.DragTooltipOverlay.IsTooltipVisible, Is.True);
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в «Геометрия»"));
+        window.DragDrop(gapPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        await WaitForFolder(host, root.Id, folderId);
+        Assert.That(host.QuizService.GetFolderId(root.Id), Is.EqualTo(folderId));
+    }
+
+    [AvaloniaTest]
     public async Task QuizTree_DragOverSearchAndHeaderChrome_IsRejectedWithHiddenTooltip()
     {
         var folderId = Guid.NewGuid();

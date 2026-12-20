@@ -204,8 +204,25 @@ internal sealed class LibraryTreeDragController
 
     private void OnDropTargetDragLeave(object? sender, DragEventArgs e)
     {
+        // AllowDrop inherits, so row children are the actual drag targets.
+        // Ignore bubbled leave while the pointer is still inside this surface
+        // so 2px TreeViewItem gaps keep the last resolved folder.
+        if (sender is Visual target && IsPointerInside(target, e))
+        {
+            return;
+        }
+
         _lastTreeTarget = null;
         _view.DragTooltipOverlay.Hide();
+    }
+
+    private static bool IsPointerInside(Visual target, DragEventArgs e)
+    {
+        var point = e.GetPosition(target);
+        return point.X >= 0
+               && point.Y >= 0
+               && point.X <= target.Bounds.Width
+               && point.Y <= target.Bounds.Height;
     }
 
     private async void OnCustomTreeDrop(object? sender, DragEventArgs e)

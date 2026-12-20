@@ -176,6 +176,10 @@ public sealed class TypingWorkspaceLibraryTreeTests
             window, treeView, item, nestedId, CenterOnWindow(window, treeView.CustomSectionHeader), folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
+        AssertRejectedNonDropAfterTreeHover(
+            window, treeView, item, nestedId, CenterOnWindow(window, treeView.HeaderChrome), folderId, host);
+        Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
+
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();
         var folderPoint = CenterOnWindow(window, FindRow(window, "Школа"));
