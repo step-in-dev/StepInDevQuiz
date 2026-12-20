@@ -128,6 +128,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     public async Task SelectQuizAsync(Guid quizId)
     {
         await EnsureCurrentSavedAsync();
+        IsCustomSectionExpanded = true;
         await RebuildTreeAsync(selectItemId: quizId, expandSelectedParent: true);
         await OpenQuizAsync(quizId);
     }
@@ -433,6 +434,7 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var result = await Shell.Services.For<IQuizPackageService>().UseAsync(service => service.Import(document, selection));
             var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
+            IsCustomSectionExpanded = true;
             await RebuildTreeAsync(selectItemId: firstQuizId, expandSelectedParent: true);
             if (firstQuizId is Guid quizId)
             {

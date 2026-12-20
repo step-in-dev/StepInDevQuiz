@@ -137,6 +137,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             await MoveItemCoreAsync(itemId, folderId);
+            IsCustomSectionExpanded = true;
             await RebuildTreeAsync(selectItemId: itemId, expandSelectedParent: true);
             if (OpenedItemId != itemId)
             {

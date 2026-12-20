@@ -85,7 +85,6 @@ public abstract partial class LibraryWorkspaceViewModel
 
         try
         {
-            await EnsureCurrentSavedAsync();
             SuppressSelectionHandler = true;
             try
             {
@@ -99,6 +98,7 @@ public abstract partial class LibraryWorkspaceViewModel
 
             SelectedBuiltInNode = item;
             RevealBuiltInNode(item);
+            await EnsureCurrentSavedAsync();
             await OpenBuiltInItemAsync(item);
         }
         catch (Exception ex)
@@ -181,6 +181,7 @@ public abstract partial class LibraryWorkspaceViewModel
             return;
         }
 
+        SelectedBuiltInNode = null;
         RestoreSelectionToOpenedItem();
     }
 }

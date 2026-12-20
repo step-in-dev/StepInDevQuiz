@@ -124,7 +124,7 @@ internal sealed class LibraryTreeDragController
             return;
         }
 
-        if (IsOverBuiltInTree(e))
+        if (IsOverBuiltInSection(e))
         {
             _view.DragTooltipOverlayControl.Show(
                 _activeDragTitle,
@@ -153,7 +153,7 @@ internal sealed class LibraryTreeDragController
         if (_view.DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
             || !_view.TryGetDraggedItemId(e.DataTransfer, out var itemId)
             || _view.DataContext is not LibraryWorkspaceViewModel workspace
-            || IsOverBuiltInTree(e))
+            || IsOverBuiltInSection(e))
         {
             _view.DragTooltipOverlayControl.Hide();
             return;
@@ -163,8 +163,20 @@ internal sealed class LibraryTreeDragController
         await workspace.MoveItemByDragAsync(itemId, target.FolderId);
     }
 
-    private bool IsOverBuiltInTree(DragEventArgs e) =>
-        _view.BuiltInTreeControl.IsVisible && IsDragOver(_view.BuiltInTreeControl, e);
+    private bool IsOverBuiltInSection(DragEventArgs e)
+    {
+        if (_view.DataContext is not LibraryWorkspaceViewModel { ShowBuiltInSection: true })
+        {
+            return false;
+        }
+
+        if (_view.SectionDividerControl.IsVisible && IsDragOver(_view.SectionDividerControl, e, inflate: 4))
+        {
+            return true;
+        }
+
+        return _view.BuiltInSectionControl.IsVisible && IsDragOver(_view.BuiltInSectionControl, e);
+    }
 
     private DropTarget ResolveDropTarget(DragEventArgs e)
     {
@@ -233,13 +245,13 @@ internal sealed class LibraryTreeDragController
         _dragPress = null;
     }
 
-    private static bool IsDragOver(Visual visual, DragEventArgs e)
+    private static bool IsDragOver(Visual visual, DragEventArgs e, double inflate = 0)
     {
         var point = e.GetPosition(visual);
-        return point.X >= 0
-               && point.Y >= 0
-               && point.X <= visual.Bounds.Width
-               && point.Y <= visual.Bounds.Height;
+        return point.X >= -inflate
+               && point.Y >= -inflate
+               && point.X <= visual.Bounds.Width + inflate
+               && point.Y <= visual.Bounds.Height + inflate;
     }
 
     private readonly record struct DropTarget(Guid? FolderId, string DestinationLabel);

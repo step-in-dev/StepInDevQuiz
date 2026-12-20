@@ -277,11 +277,13 @@
                                 </TreeView>
                             </StackPanel>
                         </StackPanel>
-                        <Border Height="1"
+                        <Border x:Name="SectionDivider"
+                                Height="1"
                                 Background="{StaticResource AppBorderSubtleBrush}"
                                 Margin="4,4"
                                 IsVisible="{Binding ShowSectionDivider}" />
-                        <StackPanel IsVisible="{Binding ShowBuiltInSection}">
+                        <StackPanel x:Name="BuiltInSection"
+                                    IsVisible="{Binding ShowBuiltInSection}">
                             <ToggleButton Classes="library-section-toggle"
                                           IsChecked="{Binding IsBuiltInSectionExpanded, Mode=TwoWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">

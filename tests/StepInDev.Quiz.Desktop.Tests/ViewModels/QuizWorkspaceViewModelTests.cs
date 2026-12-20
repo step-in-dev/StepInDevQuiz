@@ -372,6 +372,20 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task SelectQuizAsync_ExpandsCollapsedCustomSection()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("Скрытый");
+        using var host = new EditorTestHost(quiz);
+        await host.Workspace.LoadAsync();
+        host.Workspace.IsCustomSectionExpanded = false;
+
+        await host.Workspace.SelectQuizAsync(quiz.Id);
+
+        Assert.That(host.Workspace.IsCustomSectionExpanded, Is.True);
+        Assert.That(SelectedQuizId(host), Is.EqualTo(quiz.Id));
+    }
+
+    [Test]
     public async Task SelectQuizAsync_EditDuringOpen_SavesThePreviousQuiz()
     {
         var first = QuizContentFixtures.SingleChoiceQuiz("Первый");

@@ -101,6 +101,79 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         Assert.That(workspace.FindFolderNode(folderId)!.ItemCount, Is.EqualTo(0));
     }
 
+    [Test]
+    public async Task SelectBuiltIn_SelectsImmediatelyWhileSaveIsPending()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingTexts.BeforeUpdateAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        };
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        var builtIn = workspace.FindBuiltInNode("ru-warmup-01")!;
+        var selecting = workspace.SelectBuiltInNodeAsync(builtIn);
+        await entered.Task;
+
+        Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(builtIn));
+        Assert.That(workspace.IsBuiltInItemSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.Null);
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
+
+        release.TrySetResult();
+        await selecting;
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        var opened = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        Assert.That(opened.IsBuiltIn, Is.True);
+        Assert.That(opened.BuiltInId, Is.EqualTo("ru-warmup-01"));
+    }
+
+    [Test]
+    public async Task FailedSave_KeepsCustomSelectionWhenOpeningBuiltIn()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
+    }
+
+    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Редактор текста не открылся.");
+    }
+
     private static List<string> TitlesIn(TypingWorkspaceViewModel workspace, LibraryDateBucket bucket) =>
         workspace.TreeRoots
             .OfType<LibraryDateGroupNodeViewModel>()

@@ -68,6 +68,10 @@ public partial class LibraryTreeView : UserControl
 
     internal TreeView BuiltInTreeControl => BuiltInTree;
 
+    internal Border SectionDividerControl => SectionDivider;
+
+    internal StackPanel BuiltInSectionControl => BuiltInSection;
+
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
     internal DataFormat<string> ItemIdFormat
