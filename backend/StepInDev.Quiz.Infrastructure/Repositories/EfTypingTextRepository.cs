@@ -49,16 +49,21 @@ public sealed class EfTypingTextRepository : ITypingTextRepository
         var items = await _db.TypingTexts.AsNoTracking().ToListAsync(cancellationToken);
         return items
             .OrderByDescending(item => item.UpdatedAt)
-            .Select(item => new TypingTextLibraryEntry(
-                item.Id,
-                item.Title,
-                item.Language,
-                item.Code,
-                item.FolderId,
-                item.Body.Length,
-                TypingReadiness.Check(item).IsReady,
-                item.CreatedAt,
-                item.UpdatedAt))
+            .Select(item =>
+            {
+                var stats = TypingTextNormalizer.ComputeStats(item.Body);
+                return new TypingTextLibraryEntry(
+                    item.Id,
+                    item.Title,
+                    item.Language,
+                    item.Code,
+                    item.FolderId,
+                    stats.CharCount,
+                    stats.WordCount,
+                    TypingReadiness.Check(item).IsReady,
+                    item.CreatedAt,
+                    item.UpdatedAt);
+            })
             .ToList();
     }
 

@@ -50,11 +50,13 @@ internal sealed class TypingWorkspaceLibrary
         }
 
         var current = Custom[index];
+        var stats = TypingTextNormalizer.ComputeStats(editor.Body);
         Custom[index] = current with
         {
             Title = editor.Title,
             Language = editor.Language,
-            CharCount = editor.Body?.Length ?? 0,
+            CharCount = stats.CharCount,
+            WordCount = stats.WordCount,
             IsReady = editor.IsReady,
             UpdatedAt = DateTimeOffset.UtcNow
         };
@@ -70,13 +72,15 @@ internal sealed class TypingWorkspaceLibrary
         }
 
         var cached = Custom.Find(item => item.Id == editor.Id);
+        var stats = TypingTextNormalizer.ComputeStats(editor.Body);
         node.Apply(new TypingTextLibraryEntry(
             editor.Id,
             editor.Title,
             editor.Language,
             editor.Code,
             node.FolderId,
-            editor.Body?.Length ?? 0,
+            stats.CharCount,
+            stats.WordCount,
             editor.IsReady,
             cached?.CreatedAt ?? DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow));

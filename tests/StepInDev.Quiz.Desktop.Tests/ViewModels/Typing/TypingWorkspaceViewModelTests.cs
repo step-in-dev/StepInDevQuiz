@@ -275,6 +275,7 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(node.ShowNotReadyIndicator, Is.True);
         Assert.That(node.ToolTipText, Does.Contain("Не готов к прохождению"));
         Assert.That(node.ToolTipText, Does.Contain("Изменён:"));
+        Assert.That(node.ToolTipText, Does.Contain("Создан:"));
         var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
         Assert.That(folder.IsExpanded, Is.True);
     }
@@ -345,6 +346,51 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(workspace.FindCustomNode(draftId)!.ShowNotReadyIndicator, Is.True);
         Assert.That(workspace.FindCustomNode(draftId)!.ToolTipText, Does.Contain("Не готов к прохождению"));
         Assert.That(workspace.FindCustomNode(readyId)!.ToolTipText, Does.Not.Contain("Не готов к прохождению"));
+        Assert.That(workspace.FindCustomNode(draftId)!.ToolTipText, Does.Contain("Создан:"));
+        Assert.That(workspace.FindCustomNode(readyId)!.ToolTipText, Does.Contain("Создан:"));
+    }
+
+    [Test]
+    public async Task TextToolTips_ShowTitleStatsAndDatesWithoutCodeLanguageOrCategory()
+    {
+        using var host = new EditorTestHost();
+        var created = new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
+        var updated = new DateTimeOffset(2026, 12, 20, 14, 30, 0, TimeSpan.Zero);
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            id,
+            "Кот",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            FolderId: null,
+            created,
+            updated));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        var customStats = TypingTextNormalizer.ComputeStats("Кот сидит на окне.");
+        Assert.That(
+            workspace.FindCustomNode(id)!.ToolTipText.Split('\n'),
+            Is.EqualTo(new[]
+            {
+                "Кот",
+                TypingUiCopy.FormatTextStats(customStats.CharCount, customStats.WordCount),
+                "Изменён: " + LibraryItemFormatting.FormatFullDateTime(updated),
+                "Создан: " + LibraryItemFormatting.FormatFullDateTime(created)
+            }));
+
+        var builtIn = BuiltInTexts(workspace).Single(node => node.Title == "Home and yard");
+        var builtInStats = TypingTextNormalizer.ComputeStats(builtIn.Body);
+        Assert.That(
+            builtIn.ToolTipText.Split('\n'),
+            Is.EqualTo(new[]
+            {
+                "Home and yard",
+                TypingUiCopy.FormatTextStats(builtInStats.CharCount, builtInStats.WordCount)
+            }));
+        AssertOmitsLibraryMeta(workspace.FindCustomNode(id)!.ToolTipText);
+        AssertOmitsLibraryMeta(builtIn.ToolTipText);
     }
 
     [Test]
@@ -390,6 +436,17 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(editor.Body, Has.Length.EqualTo(TypingLimits.MaxBodyLength + 1));
         Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне."));
         Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(firstId));
+    }
+
+    private static void AssertOmitsLibraryMeta(string tip)
+    {
+        Assert.That(tip, Does.Not.Contain("Код:"));
+        Assert.That(tip, Does.Not.Contain("Папка:"));
+        Assert.That(tip, Does.Not.Contain("RU"));
+        Assert.That(tip, Does.Not.Contain("EN"));
+        Assert.That(tip, Does.Not.Contain("BE"));
+        Assert.That(tip, Does.Not.Contain("Разминка"));
+        Assert.That(tip, Does.Not.Contain("Тексты"));
     }
 
     private static IEnumerable<TypingCustomTextNodeViewModel> CustomTexts(TypingWorkspaceViewModel workspace) =>

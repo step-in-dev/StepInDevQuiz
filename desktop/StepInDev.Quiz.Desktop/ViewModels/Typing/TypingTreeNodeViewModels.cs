@@ -77,15 +77,14 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
 
     public int CharCount { get; private set; }
 
+    public int WordCount { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
     [ObservableProperty]
     public partial string Title { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string Code { get; set; } = string.Empty;
 
     private string _languageBadge = "RU";
     private bool _isReady;
@@ -105,13 +104,15 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
     {
         get
         {
-            var text = $"{DisplayTitle}\nКод: {Code} · {LanguageBadge} · {CharCount} зн.";
+            var text = $"{DisplayTitle}\n{TypingUiCopy.FormatTextStats(CharCount, WordCount)}";
             if (!_isReady)
             {
                 text += "\nНе готов к прохождению";
             }
 
-            return text + "\nИзменён: " + LibraryItemFormatting.FormatFullDateTime(UpdatedAt);
+            return text
+                + "\nИзменён: " + LibraryItemFormatting.FormatFullDateTime(UpdatedAt)
+                + "\nСоздан: " + LibraryItemFormatting.FormatFullDateTime(CreatedAt);
         }
     }
 
@@ -120,11 +121,11 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
         ArgumentNullException.ThrowIfNull(entry);
         Title = entry.Title;
         _languageBadge = TypingUiCopy.LanguageBadge(entry.Language);
-        Code = entry.Code;
         _isReady = entry.IsReady;
         FolderId = entry.FolderId;
         Language = entry.Language;
         CharCount = entry.CharCount;
+        WordCount = entry.WordCount;
         CreatedAt = entry.CreatedAt;
         UpdatedAt = entry.UpdatedAt;
         OnPropertyChanged(nameof(DisplayTitle));
@@ -176,11 +177,8 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
         Category = text.Category;
         Code = text.Code;
         Body = text.Body;
-        LanguageBadge = TypingUiCopy.LanguageBadge(text.Language);
         var stats = TypingTextNormalizer.ComputeStats(text.Body);
-        ToolTipText =
-            $"{Title}\nКод: {Code} · {LanguageBadge} · {TypingUiCopy.CategoryLabel(Category)}\n"
-            + $"{stats.CharCount} зн. · {stats.WordCount} слов";
+        ToolTipText = $"{Title}\n{TypingUiCopy.FormatTextStats(stats.CharCount, stats.WordCount)}";
     }
 
     public string Id { get; }
@@ -195,8 +193,6 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
 
     public string Body { get; }
 
-    public override string LanguageBadge { get; }
-
     public override string DisplayTitle => Title;
 
     public override string ToolTipText { get; }
@@ -204,6 +200,9 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
 
 internal static class TypingUiCopy
 {
+    public static string FormatTextStats(int charCount, int wordCount) =>
+        $"{charCount} зн. · {wordCount} слов";
+
     public static string LanguageBadge(TypingLanguage language) => language switch
     {
         TypingLanguage.En => "EN",

@@ -9,6 +9,7 @@ public sealed record TypingTextLibraryEntry(
     string Code,
     Guid? FolderId,
     int CharCount,
+    int WordCount,
     bool IsReady,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);

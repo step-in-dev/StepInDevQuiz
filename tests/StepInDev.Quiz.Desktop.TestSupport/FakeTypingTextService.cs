@@ -102,13 +102,15 @@ public sealed class FakeTypingTextService : ITypingTextService
                     item.FolderId,
                     TimeProvider.System,
                     item.Code);
+                var stats = TypingTextNormalizer.ComputeStats(item.Body);
                 return new TypingTextLibraryEntry(
                     item.Id,
                     item.Title,
                     item.Language,
                     item.Code,
                     item.FolderId,
-                    item.Body.Length,
+                    stats.CharCount,
+                    stats.WordCount,
                     TypingReadiness.Check(draft).IsReady,
                     item.CreatedAt,
                     item.UpdatedAt);
