@@ -124,11 +124,11 @@ internal sealed class LibraryTreeDragController
             return;
         }
 
-        if (IsOverBuiltInSection(e))
+        if (IsOverBuiltInSection(e) || IsOverLibraryChrome(e))
         {
             _view.DragTooltipOverlayControl.Show(
                 _activeDragTitle,
-                "Нельзя переместить во встроенные",
+                IsOverBuiltInSection(e) ? "Нельзя переместить во встроенные" : "Нельзя переместить сюда",
                 e.GetPosition(_view.DragOverlayHostControl),
                 _view.DragOverlayHostControl.Bounds.Size);
             e.DragEffects = DragDropEffects.None;
@@ -150,10 +150,7 @@ internal sealed class LibraryTreeDragController
     public async void OnDrop(DragEventArgs e)
     {
         e.Handled = true;
-        if (_view.DataContext is LibraryWorkspaceViewModel { ShowsDateGroups: true }
-            || !_view.TryGetDraggedItemId(e.DataTransfer, out var itemId)
-            || _view.DataContext is not LibraryWorkspaceViewModel workspace
-            || IsOverBuiltInSection(e))
+        if (!TryGetDropWorkspace(e, out var workspace, out var itemId))
         {
             _view.DragTooltipOverlayControl.Hide();
             return;
@@ -161,6 +158,29 @@ internal sealed class LibraryTreeDragController
 
         var target = ResolveDropTarget(e);
         await workspace.MoveItemByDragAsync(itemId, target.FolderId);
+    }
+
+    private bool TryGetDropWorkspace(
+        DragEventArgs e,
+        out LibraryWorkspaceViewModel workspace,
+        out Guid itemId)
+    {
+        workspace = null!;
+        itemId = Guid.Empty;
+        if (_view.DataContext is not LibraryWorkspaceViewModel current
+            || current.ShowsDateGroups
+            || !_view.TryGetDraggedItemId(e.DataTransfer, out itemId))
+        {
+            return false;
+        }
+
+        if (IsOverBuiltInSection(e) || IsOverLibraryChrome(e))
+        {
+            return false;
+        }
+
+        workspace = current;
+        return true;
     }
 
     private bool IsOverBuiltInSection(DragEventArgs e)
@@ -177,6 +197,10 @@ internal sealed class LibraryTreeDragController
 
         return _view.BuiltInSectionControl.IsVisible && IsDragOver(_view.BuiltInSectionControl, e);
     }
+
+    private bool IsOverLibraryChrome(DragEventArgs e) =>
+        (_view.HeaderChromeControl.IsVisible && IsDragOver(_view.HeaderChromeControl, e))
+        || IsDragOver(_view.SearchChromeControl, e);
 
     private DropTarget ResolveDropTarget(DragEventArgs e)
     {

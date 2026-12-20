@@ -270,13 +270,16 @@ public sealed class TypingWorkspaceFolderFilterTests
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
         workspace.SelectedNode = workspace.FindFolderNode(folderId);
         workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+        await WaitUntilAsync(() => host.Notifier.Errors.Any());
+
+        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Текст не должен превышать 4000 символов."]));
 
         await workspace.DeleteSelectedCommand.ExecuteAsync(null);
 
         Assert.That(workspace.FindFolderNode(folderId), Is.Null);
         Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
         Assert.That(workspace.SelectedRightPane, Is.Null);
-        Assert.That(host.Notifier.Errors, Is.Empty);
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Idle));
         Assert.That(host.Shell.SaveError, Is.Empty);
     }
@@ -336,6 +339,21 @@ public sealed class TypingWorkspaceFolderFilterTests
         TypingLanguage language = TypingLanguage.Ru,
         Guid? folderId = null) =>
         new(id, title, language, body, "AAAAAA", folderId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Условие не выполнилось.");
+    }
 
     private static async Task WaitForEditor(TypingWorkspaceViewModel workspace)
     {

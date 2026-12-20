@@ -19,6 +19,10 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public Func<CancellationToken, Task>? BeforeUpdateAsync { get; set; }
 
+    public Func<Guid, CancellationToken, Task>? BeforeGetByIdAsync { get; set; }
+
+    public bool FailNextGetById { get; set; }
+
     public int FailNextDeleteCount { get; set; }
 
     public string DeleteFailureMessage { get; set; } = "Ошибка удаления текста.";
@@ -110,10 +114,21 @@ public sealed class FakeTypingTextService : ITypingTextService
         return Create(text.Title, text.Language, text.Body, folderId, cancellationToken);
     }
 
-    public Task<TypingTextDetails> GetById(Guid id, CancellationToken cancellationToken = default)
+    public async Task<TypingTextDetails> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Require(id));
+        if (BeforeGetByIdAsync is not null)
+        {
+            await BeforeGetByIdAsync(id, cancellationToken);
+        }
+
+        if (FailNextGetById)
+        {
+            FailNextGetById = false;
+            throw new IOException("Текст не найден.");
+        }
+
+        return Require(id);
     }
 
     public Task<IReadOnlyList<TypingTextLibraryEntry>> ListLibrary(

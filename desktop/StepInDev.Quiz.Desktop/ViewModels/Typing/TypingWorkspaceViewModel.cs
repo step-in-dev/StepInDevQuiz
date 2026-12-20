@@ -55,24 +55,8 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override string? OpenedBuiltInId => _editor is { IsBuiltIn: true } editor ? editor.BuiltInId : null;
 
-    public TypingTextNodeViewModel? FindCustomNode(Guid id)
-    {
-        foreach (var root in TreeRoots)
-        {
-            if (root is TypingTextNodeViewModel item && item.Id == id)
-            {
-                return item;
-            }
-
-            if (root is ILibraryGroupNode group
-                && group.Items.OfType<TypingTextNodeViewModel>().FirstOrDefault(node => node.Id == id) is { } nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
+    public TypingTextNodeViewModel? FindCustomNode(Guid id) =>
+        FindVisibleItemNode(id) as TypingTextNodeViewModel;
 
     public new LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => base.FindFolderNode(folderId);
 
@@ -216,8 +200,13 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return;
         }
 
+        var titleChanged = !string.Equals(
+            node.DisplayTitle,
+            TypingText.DisplayTitle(editor.Title),
+            StringComparison.Ordinal);
         ApplyEditorToNode(node, editor);
-        if (HasSearchText || (SelectedLanguageFilter is { } filter && editor.Language != filter))
+        if ((HasSearchText && titleChanged)
+            || (SelectedLanguageFilter is { } filter && editor.Language != filter))
         {
             _ = ReprojectKeepingSelectionAsync();
         }
@@ -312,10 +301,48 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     [RelayCommand]
     private async Task ExportSelectedAsync()
     {
-        if (_editor is not null)
+        if (GetSingleSelectedItem() is not TypingTextNodeViewModel selected)
         {
-            await _editor.ExportTxtCommand.ExecuteAsync(null);
+            if (_editor is not null)
+            {
+                await _editor.ExportTxtCommand.ExecuteAsync(null);
+            }
+
+            return;
         }
+
+        if (_editor is { IsCustom: true } editor && editor.Id == selected.Id)
+        {
+            await editor.ExportTxtCommand.ExecuteAsync(null);
+            return;
+        }
+
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            var details = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.GetById(selected.Id));
+            await ExportTextAsync(details.Title, details.Body);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    private async Task ExportTextAsync(string title, string body)
+    {
+        var suggested = SanitizeFileName(TypingText.DisplayTitle(title), "текст") + ".txt";
+        var path = _editor?.PickSaveTxtPathAsync is { } pick
+            ? await pick(suggested)
+            : await ShellDialogs.PickSaveTxtPathAsync(suggested);
+        if (path is null)
+        {
+            return;
+        }
+
+        await File.WriteAllTextAsync(path, body ?? string.Empty);
+        NotifySuccess("Текст сохранён");
     }
 
     [RelayCommand]
@@ -369,6 +396,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return;
         }
 
+        var selectedAtStart = SelectedNode;
         try
         {
             await EnsureCurrentSavedAsync();
@@ -376,11 +404,21 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
-            RestoreSelectionToOpenedItem();
+            RestoreBuiltInOrCustomSelection();
+            return;
+        }
+
+        if (IsStaleCustomOpen(id, selectedAtStart))
+        {
             return;
         }
 
         var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
+        if (IsStaleCustomOpen(id, selectedAtStart))
+        {
+            return;
+        }
+
         DetachEditor();
         IsCatalogSelected = false;
         ClearBuiltInSelection();
@@ -388,6 +426,10 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         SelectedRightPane = _editor;
         SelectCustomNode(id);
     }
+
+    private bool IsStaleCustomOpen(Guid id, ViewModelBase? selectedAtStart) =>
+        !ReferenceEquals(SelectedNode, selectedAtStart)
+        && (SelectedNode is not TypingTextNodeViewModel node || node.Id != id);
 
     private void SelectCustomNode(Guid id)
     {
@@ -420,7 +462,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             stats.WordCount,
             editor.IsReady,
             node.CreatedAt ?? DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow));
+            node.UpdatedAt));
         node.SetShowLanguageBadge(SelectedLanguageFilter is null);
         if (SortOrder == LibrarySortOrder.Title)
         {

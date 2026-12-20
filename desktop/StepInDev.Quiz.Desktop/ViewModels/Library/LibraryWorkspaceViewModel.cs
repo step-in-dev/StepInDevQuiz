@@ -270,6 +270,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             if (value is LibraryFolderNodeViewModel)
             {
                 ClearBuiltInSelection();
+                await FlushOpenedItemOnFolderSelectAsync();
                 return;
             }
 
@@ -281,7 +282,24 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
-            RestoreSelectionToOpenedItem();
+            RestoreBuiltInOrCustomSelection();
+        }
+    }
+
+    private async Task FlushOpenedItemOnFolderSelectAsync()
+    {
+        if (OpenedItemId is null && OpenedBuiltInId is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await EnsureCurrentSavedAsync();
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
         }
     }
 
@@ -304,8 +322,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             if (IsDateGrouped)
             {
                 _preferences.RunWithoutSortSave(() => SortOrder = LibrarySortOrder.Title);
-
-                await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: id);
+                await RebuildTreeAsync(selectFolderId: id);
                 await _preferences.PersistSortOrderAsync(LibrarySortOrder.Title);
                 return;
             }
@@ -465,6 +482,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     protected LibraryFolderNodeViewModel? FindFolderNode(Guid folderId) => _tree.FindFolder(folderId);
 
     protected LibraryItemNodeViewModel? FindItemNode(Guid itemId) => _tree.FindItem(itemId);
+
+    protected LibraryItemNodeViewModel? FindVisibleItemNode(Guid itemId) => _tree.FindVisibleItem(itemId);
 
     protected static string SanitizeFileName(string name, string fallback) =>
         LibrarySelection.SanitizeFileName(name, fallback);

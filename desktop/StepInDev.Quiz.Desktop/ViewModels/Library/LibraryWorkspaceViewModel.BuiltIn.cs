@@ -6,6 +6,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public abstract partial class LibraryWorkspaceViewModel
 {
     private readonly LibraryBuiltInState _builtIn = new();
+    private string? _openingBuiltInId;
 
     [ObservableProperty]
     public partial bool IsCustomSectionExpanded { get; set; } = true;
@@ -78,7 +79,8 @@ public abstract partial class LibraryWorkspaceViewModel
     public async Task SelectBuiltInNodeAsync(LibraryBuiltInItemNodeViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (OpenedBuiltInId == item.Id && ReferenceEquals(SelectedBuiltInNode, item))
+        if (ReferenceEquals(SelectedBuiltInNode, item)
+            && (OpenedBuiltInId == item.Id || _openingBuiltInId == item.Id))
         {
             return;
         }
@@ -98,13 +100,26 @@ public abstract partial class LibraryWorkspaceViewModel
 
             SelectedBuiltInNode = item;
             RevealBuiltInNode(item);
+            _openingBuiltInId = item.Id;
             await EnsureCurrentSavedAsync();
+            if (!ReferenceEquals(SelectedBuiltInNode, item))
+            {
+                return;
+            }
+
             await OpenBuiltInItemAsync(item);
         }
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
             RestoreBuiltInOrCustomSelection();
+        }
+        finally
+        {
+            if (_openingBuiltInId == item.Id)
+            {
+                _openingBuiltInId = null;
+            }
         }
     }
 
@@ -145,17 +160,10 @@ public abstract partial class LibraryWorkspaceViewModel
             SearchText,
             OpenedBuiltInId ?? SelectedBuiltInNode?.Id);
         BuiltInItemCount = _builtIn.ItemCount;
-        if (selected is not null)
+        SelectedBuiltInNode = selected;
+        if (selected is not null && revealSelected)
         {
-            SelectedBuiltInNode = selected;
-            if (revealSelected)
-            {
-                RevealBuiltInNode(selected);
-            }
-        }
-        else if (OpenedBuiltInId is not null)
-        {
-            SelectedBuiltInNode = null;
+            RevealBuiltInNode(selected);
         }
 
         NotifySectionVisibilityChanged();
@@ -172,10 +180,21 @@ public abstract partial class LibraryWorkspaceViewModel
         OnPropertyChanged(nameof(ShowSectionDivider));
     }
 
-    private void RestoreBuiltInOrCustomSelection()
+    protected void RestoreBuiltInOrCustomSelection()
     {
         if (OpenedBuiltInId is string builtInId && FindBuiltInNode(builtInId) is { } builtIn)
         {
+            SuppressSelectionHandler = true;
+            try
+            {
+                SelectedNode = null;
+                SetSelectedNodes([]);
+            }
+            finally
+            {
+                SuppressSelectionHandler = false;
+            }
+
             SelectedBuiltInNode = builtIn;
             RevealBuiltInNode(builtIn);
             return;

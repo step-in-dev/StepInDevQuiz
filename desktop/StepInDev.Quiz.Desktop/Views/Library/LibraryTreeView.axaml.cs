@@ -72,6 +72,10 @@ public partial class LibraryTreeView : UserControl
 
     internal StackPanel BuiltInSectionControl => BuiltInSection;
 
+    internal Control HeaderChromeControl => HeaderChrome;
+
+    internal Control SearchChromeControl => SearchChrome;
+
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
     internal DataFormat<string> ItemIdFormat
@@ -285,7 +289,12 @@ public partial class LibraryTreeView : UserControl
         if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(BuiltInTree, e.GetPosition(BuiltInTree))
             is LibraryBuiltInItemNodeViewModel item)
         {
-            BuiltInTree.SelectedItem = item;
+            if (!ReferenceEquals(BuiltInTree.SelectedItem, item))
+            {
+                BuiltInTree.SelectedItem = item;
+                return;
+            }
+
             _ = workspace.SelectBuiltInNodeAsync(item);
         }
     }

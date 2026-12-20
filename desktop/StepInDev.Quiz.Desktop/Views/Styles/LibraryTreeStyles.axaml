@@ -52,7 +52,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
     </Style>
-    <Style Selector="TextBlock.date-group-count, TextBlock.tree-group-count">
+    <Style Selector="TextBlock.tree-group-count">
         <Setter Property="FontSize" Value="11" />
         <Setter Property="Opacity" Value="0.6" />
         <Setter Property="Margin" Value="6,0,10,0" />
@@ -80,8 +80,7 @@
     <Style Selector="ToggleButton.library-section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
     </Style>
-    <Style Selector="ToggleButton.library-section-toggle:checked /template/ ContentPresenter#PART_ContentPresenter,
-                     ToggleButton.library-section-toggle:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ToggleButton.library-section-toggle:checked /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ToggleButton.library-section-toggle:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">

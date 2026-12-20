@@ -13,8 +13,6 @@ public sealed class LibraryBuiltInState
 
     public int ItemCount { get; private set; }
 
-    public IReadOnlyDictionary<string, bool> GroupExpanded => _groupExpanded;
-
     public LibraryBuiltInItemNodeViewModel? Rebuild(
         Func<IReadOnlyDictionary<string, bool>, bool, (IReadOnlyList<ViewModelBase> Roots, int ItemCount)> project,
         string? searchText,

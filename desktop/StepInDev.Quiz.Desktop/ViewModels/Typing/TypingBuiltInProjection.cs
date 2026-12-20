@@ -14,11 +14,10 @@ internal static class TypingBuiltInProjection
     {
         var roots = new List<ViewModelBase>();
         var itemCount = 0;
+        var filtered = Filter(builtIn, languageFilter, searchText).ToList();
         foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
         {
-            var texts = Filter(builtIn, languageFilter, searchText)
-                .Where(item => item.Language == language)
-                .ToList();
+            var texts = filtered.Where(item => item.Language == language).ToList();
             if (texts.Count == 0)
             {
                 continue;

@@ -126,6 +126,17 @@ public sealed class TypingWorkspaceLibraryTreeTests
         AssertRejectedBuiltInDrop(window, treeView, item, nestedId, FindLabel(window, "ВСТРОЕННЫЕ"));
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
         Assert.That(workspace.FindCustomNode(nestedId)!.FolderId, Is.EqualTo(folderId));
+
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        var searchPoint = CenterOnWindow(window, treeView.SearchChromeControl);
+        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
+        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить сюда"));
+        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
     }
 
     private static DataTransfer Transfer(LibraryTreeView treeView, Guid id)

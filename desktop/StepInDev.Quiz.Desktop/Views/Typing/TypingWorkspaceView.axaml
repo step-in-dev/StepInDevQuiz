@@ -8,7 +8,6 @@
              x:Class="StepInDev.Quiz.Desktop.Views.TypingWorkspaceView"
              x:DataType="vm:TypingWorkspaceViewModel">
     <UserControl.Styles>
-        <StyleInclude Source="/Views/Styles/LibraryTreeStyles.axaml" />
         <StyleInclude Source="/Views/Styles/TypingStyles.axaml" />
     </UserControl.Styles>
     <DockPanel Margin="8,4,8,8"

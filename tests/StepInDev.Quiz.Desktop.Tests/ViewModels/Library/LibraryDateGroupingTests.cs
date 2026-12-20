@@ -309,6 +309,26 @@ public sealed class LibraryDateGroupingTests
         Assert.That(
             host.Workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Select(folder => folder.Name),
             Does.Contain("Новая"));
+        Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<LibraryFolderNodeViewModel>());
+        Assert.That(((LibraryFolderNodeViewModel)host.Workspace.SelectedNode!).Name, Is.EqualTo("Новая"));
+    }
+
+    [Test]
+    public async Task FolderClick_SavesTheOpenQuizDraft()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        await host.Workspace.SelectQuizAsync(host.Editor.Id);
+        var editor = host.Workspace.SelectedEditor!;
+        editor.Title = "Черновик папки";
+        var savesBefore = host.QuizService.SaveCallCount;
+
+        host.Workspace.SelectedNode = Folder(host.Workspace, "Геометрия");
+        await WaitUntilAsync(() => host.QuizService.Quizzes[host.Editor.Id].Title == "Черновик папки");
+
+        Assert.That(host.QuizService.SaveCallCount, Is.GreaterThan(savesBefore));
+        Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<LibraryFolderNodeViewModel>());
+        Assert.That(editor.Title, Is.EqualTo("Черновик папки"));
     }
 
     [Test]
@@ -369,6 +389,22 @@ public sealed class LibraryDateGroupingTests
 
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.Title);
         Assert.That(workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single().IsExpanded, Is.False);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Condition was not met within 2 seconds.");
     }
 
     private static EditorTestHost CreateHost()

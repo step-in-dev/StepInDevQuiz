@@ -159,6 +159,98 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
     }
 
+    [Test]
+    public async Task FailedOpen_FromBuiltIn_RestoresBuiltInSelection()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+        host.TypingTexts.FailNextGetById = true;
+
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitUntilAsync(() => workspace.SelectedBuiltInNode is not null);
+
+        Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(workspace.FindBuiltInNode("ru-warmup-01")));
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).IsBuiltIn, Is.True);
+        Assert.That(workspace.SelectedNode, Is.Null);
+    }
+
+    [Test]
+    public async Task OpenCustomAsync_IgnoresStaleLoadWhenSelectionMovesAway()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", Now));
+        host.TypingTexts.Seed(Details("Кот", Now, id: firstId));
+        host.TypingTexts.Seed(Details("Дом", Now, id: secondId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(firstId);
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingTexts.BeforeGetByIdAsync = async (id, _) =>
+        {
+            if (id != secondId)
+            {
+                return;
+            }
+
+            entered.TrySetResult();
+            await release.Task;
+        };
+
+        var opening = workspace.OpenCustomAsync(secondId);
+        await entered.Task;
+        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        release.TrySetResult();
+        await opening;
+
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(firstId));
+    }
+
+    [Test]
+    public async Task SyncEditorRow_DoesNotStampUpdatedAtBeforeSave()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        var updatedAt = Now.AddDays(-2);
+        host.TypingTexts.Seed(Details("Кот", updatedAt, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.NowProvider = () => Now;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        workspace.SyncEditorRow(editor);
+
+        Assert.That(workspace.FindCustomNode(id)!.UpdatedAt, Is.EqualTo(updatedAt));
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(2);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Condition was not met within 2 seconds.");
+    }
+
     private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
     {
         for (var attempt = 0; attempt < 50; attempt++)
