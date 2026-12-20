@@ -132,14 +132,17 @@ public sealed class WorkspaceScreenshots
         await host.Shell.QuizWorkspace.LoadAsync();
         host.Shell.TreePaneWidth = 410;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        Assert.That(TreePaneColumnWidth(window), Is.EqualTo(410).Within(1));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-quizzes"));
 
         await host.Shell.SelectSectionAsync(WorkspaceSection.Crosswords);
         Dispatcher.UIThread.RunJobs();
+        Assert.That(TreePaneColumnWidth(window), Is.EqualTo(410).Within(1));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-crosswords"));
 
         await host.Shell.SelectSectionAsync(WorkspaceSection.Typing);
         Dispatcher.UIThread.RunJobs();
+        Assert.That(TreePaneColumnWidth(window), Is.EqualTo(410).Within(1));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-typing"));
     }
 
@@ -159,5 +162,13 @@ public sealed class WorkspaceScreenshots
         Dispatcher.UIThread.RunJobs();
 
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-tree-long-names-ellipsis"));
+    }
+
+    private static double TreePaneColumnWidth(Window window)
+    {
+        var splitter = window.GetVisualDescendants()
+            .OfType<GridSplitter>()
+            .First(control => control.IsEffectivelyVisible);
+        return ((Grid)splitter.Parent!).ColumnDefinitions[0].ActualWidth;
     }
 }

@@ -1,7 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -47,17 +51,54 @@ public sealed class TreePaneWidthSyncUiTests
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "tree-pane-sync-quizzes-330"));
     }
 
+    [AvaloniaTest]
+    public async Task ShowingWindowBeforeLoad_AppliesSavedTreePaneWidth()
+    {
+        using var host = new EditorTestHost();
+        await host.UiPreferences.Save(UiPreferences.Empty with { TreePaneWidth = 360 });
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        await host.Shell.QuizWorkspace.LoadAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.TreePaneWidth, Is.EqualTo(360));
+        Assert.That(FindSplitGrid(window).ColumnDefinitions[0].ActualWidth, Is.EqualTo(360).Within(1));
+    }
+
+    [AvaloniaTest]
+    public async Task DraggingTreePaneSplitter_UpdatesSharedWidth()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.QuizWorkspace.LoadAsync();
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var splitter = FindSplitter(window);
+        var start = splitter.TranslatePoint(
+            new Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2),
+            window) ?? throw new AssertionException("Splitter should be on the window.");
+        var end = start + new Vector(80, 0);
+
+        window.MouseMove(start);
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseMove(end);
+        window.MouseUp(end, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(host.Shell.TreePaneWidth, Is.GreaterThan(UiPreferences.DefaultTreePaneWidth + 40));
+        Assert.That(
+            FindSplitGrid(window).ColumnDefinitions[0].ActualWidth,
+            Is.EqualTo(host.Shell.TreePaneWidth).Within(1));
+    }
+
     private static void ResizeTreePane(Window window, double width)
     {
         FindSplitGrid(window).ColumnDefinitions[0].Width = new GridLength(width);
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static Grid FindSplitGrid(Window window)
-    {
-        var splitter = window.GetVisualDescendants()
+    private static Grid FindSplitGrid(Window window) => (Grid)FindSplitter(window).Parent!;
+
+    private static GridSplitter FindSplitter(Window window) =>
+        window.GetVisualDescendants()
             .OfType<GridSplitter>()
             .First(control => control.IsEffectivelyVisible);
-        return (Grid)splitter.Parent!;
-    }
 }

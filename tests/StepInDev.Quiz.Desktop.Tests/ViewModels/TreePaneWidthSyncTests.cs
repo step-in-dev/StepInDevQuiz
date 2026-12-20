@@ -1,6 +1,8 @@
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.Tests.ViewModels;
 
@@ -64,6 +66,44 @@ public sealed class TreePaneWidthSyncTests
 
         Assert.DoesNotThrow(() => shell.TreePaneWidth = 10);
         Assert.That(shell.TreePaneWidth, Is.EqualTo(UiPreferences.MinTreePaneWidth));
+    }
+
+    [Test]
+    public async Task FlushOpenWorkspaces_PersistsDebouncedTreePaneWidthImmediately()
+    {
+        using var host = new EditorTestHost();
+        await host.Workspace.LoadAsync();
+        host.Shell.TreePaneWidth = 410;
+
+        await host.Shell.FlushOpenWorkspacesAsync();
+
+        Assert.That((await host.UiPreferences.Load()).TreePaneWidth, Is.EqualTo(410));
+    }
+
+    [Test]
+    public async Task TypingWorkspaceLoad_WhenPreferencesReadFails_StillLoadsLibrary()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            id,
+            "Кот",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        host.UiPreferences.FailNextLoadCount = 1;
+        host.UiPreferences.LoadFailureMessage = "Диск недоступен";
+
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+        Assert.That(
+            host.Shell.TypingWorkspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Any(node => node.Id == id),
+            Is.True);
+        Assert.That(host.Shell.TypingWorkspace.CatalogCode, Is.EqualTo(host.TypingCatalog.Settings.Code));
     }
 
     [Test]

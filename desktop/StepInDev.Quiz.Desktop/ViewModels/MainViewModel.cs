@@ -290,6 +290,8 @@ public partial class MainViewModel : ViewModelBase
         {
             TypingWorkspace.NotifyCaughtError(ex);
         }
+
+        await _treePaneWidth.FlushAsync();
     }
 
     private void NotifyLeavingSectionError(Exception ex)

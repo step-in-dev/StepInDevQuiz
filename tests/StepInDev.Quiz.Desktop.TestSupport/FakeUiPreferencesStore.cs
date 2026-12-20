@@ -6,13 +6,23 @@ public sealed class FakeUiPreferencesStore : IUiPreferencesStore
 {
     private UiPreferences _preferences = UiPreferences.Empty;
 
+    public int FailNextLoadCount { get; set; }
+
     public int FailNextUpdateCount { get; set; }
+
+    public string LoadFailureMessage { get; set; } = "Ошибка чтения";
 
     public string UpdateFailureMessage { get; set; } = "Ошибка сохранения";
 
     public Task<UiPreferences> Load(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextLoadCount > 0)
+        {
+            FailNextLoadCount--;
+            throw new InvalidOperationException(LoadFailureMessage);
+        }
+
         return Task.FromResult(_preferences);
     }
 

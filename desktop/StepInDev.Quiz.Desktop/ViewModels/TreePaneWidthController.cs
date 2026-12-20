@@ -9,6 +9,8 @@ internal sealed class TreePaneWidthController
     private readonly DebounceGate _saveGate = new();
     private bool _suppressSave;
     private bool _hasLoadedOrEdited;
+    private int _editGeneration;
+    private int _savedGeneration;
 
     public TreePaneWidthController(MainViewModel shell)
     {
@@ -22,9 +24,16 @@ internal sealed class TreePaneWidthController
             return;
         }
 
-        var preferences = (await _shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load()))
-            .Normalized();
-        ApplyLoadedIfUnset(preferences);
+        try
+        {
+            var preferences = (await _shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load()))
+                .Normalized();
+            ApplyLoadedIfUnset(preferences);
+        }
+        catch (Exception ex)
+        {
+            _shell.NotifyCaughtError(ex);
+        }
     }
 
     public void ApplyLoadedIfUnset(UiPreferences preferences)
@@ -68,18 +77,41 @@ internal sealed class TreePaneWidthController
             return;
         }
 
-        _ = PersistAsync(normalized);
+        var generation = ++_editGeneration;
+        _ = PersistAsync(normalized, generation);
     }
 
-    private async Task PersistAsync(double width)
+    public async Task FlushAsync()
+    {
+        if (_editGeneration == _savedGeneration || !_shell.Services.IsReady)
+        {
+            return;
+        }
+
+        var generation = _editGeneration;
+        var width = new UiPreferences(_shell.TreePaneWidth).Normalized().TreePaneWidth;
+        try
+        {
+            await _saveGate.RunAsync(cancellationToken => PersistCoreAsync(width, generation, cancellationToken));
+        }
+        catch (OperationCanceledException ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        catch (Exception ex)
+        {
+            _shell.NotifyCaughtError(ex);
+        }
+    }
+
+    private async Task PersistAsync(double width, int generation)
     {
         try
         {
             await _saveGate.RunAsync(async cancellationToken =>
             {
                 await Task.Delay(300, cancellationToken);
-                await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                    store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
+                await PersistCoreAsync(width, generation, cancellationToken);
             });
         }
         catch (OperationCanceledException ex)
@@ -89,6 +121,16 @@ internal sealed class TreePaneWidthController
         catch (Exception ex)
         {
             _shell.NotifyCaughtError(ex);
+        }
+    }
+
+    private async Task PersistCoreAsync(double width, int generation, CancellationToken cancellationToken)
+    {
+        await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
+            store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
+        if (generation == _editGeneration)
+        {
+            _savedGeneration = generation;
         }
     }
 }
