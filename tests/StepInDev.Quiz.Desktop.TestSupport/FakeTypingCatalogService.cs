@@ -15,11 +15,19 @@ public sealed class FakeTypingCatalogService : ITypingCatalogService
 
     public int UpdateCallCount { get; private set; }
 
+    public bool FailNextGetSettings { get; set; }
+
     public TypingCatalogSettings Settings => _settings;
 
     public Task<TypingCatalogSettings> GetSettings(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextGetSettings)
+        {
+            FailNextGetSettings = false;
+            throw new IOException("Не удалось загрузить каталог.");
+        }
+
         return Task.FromResult(_settings);
     }
 

@@ -13,6 +13,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     private bool _suppressSearchProjection;
     private readonly LibraryTreeState _tree = new();
     private readonly LibraryPreferencesController _preferences;
+    private readonly LibraryNavigationState _navigation = new();
 
     protected LibraryWorkspaceViewModel(MainViewModel shell)
     {
@@ -26,20 +27,24 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     public MainViewModel Shell { get; }
 
-    protected bool SuppressSelectionHandler { get; set; }
-
     public ObservableCollection<ViewModelBase> TreeRoots => _tree.Roots;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RenameFolderCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedCommand))]
-    public partial ViewModelBase? SelectedNode { get; set; }
+    public partial ViewModelBase? SelectedNode { get; private set; }
 
     public IReadOnlyList<ViewModelBase> SelectedNodes { get; private set; } = [];
 
     public bool IsSingleFolderSelected => GetSingleSelectedFolder() is not null;
 
     public bool IsSingleItemSelected => GetSingleSelectedItem() is not null;
+
+    public LibraryTarget ActiveTarget => _navigation.ActiveTarget;
+
+    public bool IsMutatingTree { get; private set; }
+
+    public event Action<bool>? TreeSelectionSyncRequested;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSearchText))]
@@ -94,6 +99,9 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected abstract Guid? OpenedItemId { get; }
 
+    protected virtual LibraryTarget OpenedTarget =>
+        OpenedItemId is Guid id ? LibraryTarget.CustomItem(id) : LibraryTarget.None;
+
     public void SetSelectedNodes(IReadOnlyList<ViewModelBase> nodes)
     {
         SelectedNodes = nodes ?? [];
@@ -137,10 +145,10 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             await MoveItemCoreAsync(itemId, folderId);
-            await RebuildTreeAsync(selectItemId: itemId, expandSelectedParent: true);
-            if (OpenedItemId != itemId)
+            await RebuildTreeAsync(selectTarget: LibraryTarget.CustomItem(itemId), expandSelectedParent: true);
+            if (OpenedTarget != LibraryTarget.CustomItem(itemId))
             {
-                await OpenItemAsync(itemId);
+                await NavigateToAsync(LibraryTarget.CustomItem(itemId));
             }
         }
         catch (Exception ex)
@@ -163,7 +171,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected abstract Task DeleteItemCoreAsync(Guid itemId);
 
-    protected abstract Task OpenItemAsync(Guid itemId);
+    protected abstract Task OpenItemAsync(Guid itemId, int navigationVersion);
 
     protected abstract void ClearOpenedItem();
 
@@ -214,7 +222,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             if (HasBuiltInCatalog)
             {
-                RebuildBuiltInTree(revealSelected: !HasSearchText);
+                RebuildBuiltInTree(revealSelected: ActiveTarget.Kind == LibraryTargetKind.BuiltInItem);
             }
 
             _ = ReprojectKeepingSelectionAsync();
@@ -236,67 +244,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         NotifySelectionDependentCommandsChanged();
         DeleteSelectedCommand.NotifyCanExecuteChanged();
-
-        if (SuppressSelectionHandler)
-        {
-            return;
-        }
-
-        _ = HandleSelectionChangedAsync(value);
     }
-
-    private async Task HandleSelectionChangedAsync(ViewModelBase? value)
-    {
-        try
-        {
-            if (value is LibraryItemNodeViewModel itemNode)
-            {
-                ClearBuiltInSelection();
-                if (OpenedItemId == itemNode.Id)
-                {
-                    return;
-                }
-
-                await EnsureCurrentSavedAsync();
-                if (!IsSelectedItem(itemNode.Id))
-                {
-                    return;
-                }
-
-                await OpenItemAsync(itemNode.Id);
-                return;
-            }
-
-            if (value is LibraryFolderNodeViewModel)
-            {
-                ClearBuiltInSelection();
-                await FlushOpenedItemOnFolderSelectAsync();
-                return;
-            }
-
-            await EnsureCurrentSavedAsync();
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-            RestoreBuiltInOrCustomSelection();
-        }
-    }
-
-    private async Task FlushOpenedItemOnFolderSelectAsync()
-    {
-        try
-        {
-            await EnsureCurrentSavedAsync();
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
-
-    protected bool IsSelectedItem(Guid itemId) =>
-        SelectedNode is LibraryItemNodeViewModel item && item.Id == itemId;
 
     [RelayCommand]
     private async Task NewFolderAsync()
@@ -313,12 +261,12 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             if (IsDateGrouped)
             {
                 _preferences.RunWithoutSortSave(() => SortOrder = LibrarySortOrder.Title);
-                await RebuildTreeAsync(selectFolderId: id);
+                await RebuildTreeAsync(selectTarget: LibraryTarget.Folder(id));
                 await _preferences.PersistSortOrderAsync(LibrarySortOrder.Title);
                 return;
             }
 
-            await RebuildTreeAsync(selectFolderId: id);
+            await RebuildTreeAsync(selectTarget: LibraryTarget.Folder(id));
         }
         catch (Exception ex)
         {
@@ -343,7 +291,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             }
 
             await RenameFolderCoreAsync(folder.Id, name);
-            await RebuildTreeAsync(selectFolderId: folder.Id);
+            await RebuildTreeAsync(selectTarget: LibraryTarget.Folder(folder.Id));
         }
         catch (Exception ex)
         {
@@ -401,9 +349,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                     ClearOpenedItem();
                 }
 
-                ClearCustomSelectionSuppressed();
-
-                await RebuildTreeAsync(selectItemId: deletingOpenItem ? null : OpenedItemId);
+                await RebuildTreeAsync(
+                    selectTarget: deletingOpenItem ? LibraryTarget.None : OpenedTarget);
             }
             catch
             {
@@ -476,4 +423,3 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     protected string SuggestExportFileName(string itemFallback, string extension, string multiDefaultName) =>
         LibrarySelection.SuggestExportFileName(EffectiveSelectedNodes, itemFallback, extension, multiDefaultName);
 }
-

@@ -8,6 +8,8 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 {
+    private static readonly LibraryTarget CatalogTarget = LibraryTarget.WorkspacePanel("catalog");
+
     private TypingTextEditorViewModel? _editor;
     private TypingCatalogSettingsViewModel? _catalog;
     private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
@@ -25,8 +27,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     [ObservableProperty]
     public partial string CatalogCode { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial bool IsCatalogSelected { get; set; }
+    public bool IsCatalogSelected => ActiveTarget == CatalogTarget;
 
     [ObservableProperty]
     public partial ViewModelBase? SelectedRightPane { get; set; }
@@ -51,7 +52,24 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override Guid? OpenedItemId => _editor is { IsCustom: true } editor ? editor.Id : null;
 
-    protected override string? OpenedBuiltInId => _editor is { IsBuiltIn: true } editor ? editor.BuiltInId : null;
+    protected override LibraryTarget OpenedTarget => ResolveOpenedTarget();
+
+    private LibraryTarget ResolveOpenedTarget()
+    {
+        if (_editor is { IsCustom: true } custom)
+        {
+            return LibraryTarget.CustomItem(custom.Id);
+        }
+
+        if (_editor is { IsBuiltIn: true, BuiltInId: { } builtInId })
+        {
+            return LibraryTarget.BuiltInItem(builtInId);
+        }
+
+        return _catalog is not null && ReferenceEquals(SelectedRightPane, _catalog)
+            ? CatalogTarget
+            : LibraryTarget.None;
+    }
 
     public TypingTextNodeViewModel? FindCustomNode(Guid id) =>
         FindVisibleItemNode(id) as TypingTextNodeViewModel;
@@ -63,7 +81,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             await _editor.SaveQuietAsync();
         }
 
-        if (_catalog is not null && IsCatalogSelected)
+        if (_catalog is not null && ReferenceEquals(SelectedRightPane, _catalog))
         {
             await _catalog.SaveQuietAsync();
         }
@@ -106,14 +124,24 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task DeleteItemCoreAsync(Guid itemId) =>
         Shell.Services.For<ITypingTextService>().UseAsync(service => service.Delete(itemId));
 
-    protected override Task OpenItemAsync(Guid itemId) => OpenCustomAsync(itemId);
+    protected override async Task OpenItemAsync(Guid itemId, int navigationVersion)
+    {
+        var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(itemId));
+        if (!IsNavigationCurrent(navigationVersion))
+        {
+            return;
+        }
+
+        DetachEditor();
+        _editor = new TypingTextEditorViewModel(Shell, this, details);
+        SelectedRightPane = _editor;
+    }
 
     protected override Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item)
     {
         if (item is TypingBuiltInItemNodeViewModel builtIn)
         {
             DetachEditor();
-            IsCatalogSelected = false;
             _editor = new TypingTextEditorViewModel(Shell, this, builtIn.Text);
             SelectedRightPane = _editor;
         }
@@ -121,11 +149,30 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         return Task.CompletedTask;
     }
 
+    protected override async Task OpenWorkspacePanelAsync(string key, int navigationVersion)
+    {
+        if (!string.Equals(key, CatalogTarget.Key, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _catalog ??= new TypingCatalogSettingsViewModel(Shell, this);
+        await _catalog.LoadAsync();
+        if (!IsNavigationCurrent(navigationVersion))
+        {
+            return;
+        }
+
+        DetachEditor();
+        SelectedRightPane = _catalog;
+    }
+
+    protected override void OnActiveTargetChanged() => OnPropertyChanged(nameof(IsCatalogSelected));
+
     protected override void ClearOpenedItem()
     {
         DetachEditor();
         SelectedRightPane = null;
-        IsCatalogSelected = false;
         Shell.ResetSaveStatus();
     }
 
@@ -235,23 +282,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     }
 
     [RelayCommand]
-    private async Task SelectCatalogAsync()
-    {
-        try
-        {
-            await EnsureCurrentSavedAsync();
-            DetachEditor();
-            IsCatalogSelected = true;
-            ClearAllTreeSelection();
-            _catalog ??= new TypingCatalogSettingsViewModel(Shell, this);
-            await _catalog.LoadAsync();
-            SelectedRightPane = _catalog;
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-        }
-    }
+    private Task SelectCatalogAsync() => NavigateToAsync(CatalogTarget);
 
     [RelayCommand]
     private void FilterAll() => SetFilter(null);
@@ -372,10 +403,19 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return (selected.Id, selected.Language);
         }
 
+        if (ActiveTarget is { Kind: LibraryTargetKind.BuiltInItem, Key: { } key }
+            && BuiltInText(key) is { } fromTarget)
+        {
+            return (fromTarget.Id, fromTarget.Language);
+        }
+
         return _editor is { IsBuiltIn: true, BuiltInId: { } editorId }
             ? (editorId, _editor.Language)
             : null;
     }
+
+    private BuiltInTypingText? BuiltInText(string id) =>
+        _builtInTexts.FirstOrDefault(text => text.Id == id);
 
     private void RevealDuplicatedLanguage(TypingLanguage language)
     {
@@ -409,73 +449,15 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return;
         }
 
-        RebuildBuiltInTree(revealSelected: OpenedBuiltInId is not null);
+        RebuildBuiltInTree(revealSelected: ActiveTarget.Kind == LibraryTargetKind.BuiltInItem);
         _ = ReprojectKeepingSelectionAsync();
     }
 
-    internal async Task OpenCustomAsync(Guid id)
-    {
-        if (_editor is { IsCustom: true } current && current.Id == id)
-        {
-            SelectCustomNode(id);
-            return;
-        }
-
-        var selectedAtStart = SelectedNode;
-        try
-        {
-            await EnsureCurrentSavedAsync();
-            if (IsStaleCustomOpen(id, selectedAtStart))
-            {
-                return;
-            }
-
-            var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
-            if (IsStaleCustomOpen(id, selectedAtStart))
-            {
-                return;
-            }
-
-            DetachEditor();
-            IsCatalogSelected = false;
-            ClearBuiltInSelection();
-            _editor = new TypingTextEditorViewModel(Shell, this, details);
-            SelectedRightPane = _editor;
-            SelectCustomNode(id);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-            RestoreBuiltInOrCustomSelection();
-        }
-    }
-
-    private bool IsStaleCustomOpen(Guid id, ViewModelBase? selectedAtStart) =>
-        !ReferenceEquals(SelectedNode, selectedAtStart)
-        && (SelectedNode is not TypingTextNodeViewModel node || node.Id != id);
-
-    private void SelectCustomNode(Guid id)
-    {
-        if (FindCustomNode(id) is not { } node)
-        {
-            return;
-        }
-
-        SuppressSelectionHandler = true;
-        try
-        {
-            SelectedNode = node;
-            SetSelectedNodes([node]);
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
-    }
+    internal Task OpenCustomAsync(Guid id) => NavigateToAsync(LibraryTarget.CustomItem(id));
 
     private async Task OpenCreatedCustomAsync(Guid id)
     {
-        await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
+        await RebuildTreeAsync(selectTarget: LibraryTarget.CustomItem(id), expandSelectedParent: true);
         await OpenCustomAsync(id);
     }
 

@@ -35,8 +35,8 @@ public sealed class TypingWorkspaceAutosaveTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.FilterRuCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        workspace.SelectedNode = workspace.FindCustomNode(rootId);
-        await WaitForEditor(workspace, rootId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
+        Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
 
         var builtInTree = Tree(window, "BuiltInTree");
@@ -80,8 +80,8 @@ public sealed class TypingWorkspaceAutosaveTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.FilterRuCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        workspace.SelectedNode = workspace.FindCustomNode(rootId);
-        await WaitForEditor(workspace, rootId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
+        Dispatcher.UIThread.RunJobs();
 
         workspace.SearchText = "Дом";
         Dispatcher.UIThread.RunJobs();
@@ -130,8 +130,8 @@ public sealed class TypingWorkspaceAutosaveTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.FilterRuCommand.Execute(null);
         Dispatcher.UIThread.RunJobs();
-        workspace.SelectedNode = workspace.FindCustomNode(rootId);
-        await WaitForEditor(workspace, rootId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(rootId));
+        Dispatcher.UIThread.RunJobs();
 
         workspace.SearchText = "Кот";
         Dispatcher.UIThread.RunJobs();
@@ -171,8 +171,8 @@ public sealed class TypingWorkspaceAutosaveTests
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
         var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(rootId);
-        await WaitForEditor(host.Shell.TypingWorkspace, rootId);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(rootId));
+        Dispatcher.UIThread.RunJobs();
         Dispatcher.UIThread.RunJobs();
 
         var titleBox = window.GetVisualDescendants()
@@ -335,21 +335,5 @@ public sealed class TypingWorkspaceAutosaveTests
         }
 
         Assert.Fail("Автосохранение не завершилось.");
-    }
-
-    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
-    {
-        for (var i = 0; i < 40; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
-            {
-                return;
-            }
-
-            await Task.Delay(25);
-        }
-
-        Assert.Fail("Редактор текста не открылся.");
     }
 }

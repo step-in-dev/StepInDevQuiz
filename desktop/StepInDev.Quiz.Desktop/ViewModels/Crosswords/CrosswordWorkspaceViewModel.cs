@@ -118,7 +118,8 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task DeleteItemCoreAsync(Guid itemId) =>
         Shell.Services.For<ICrosswordService>().UseAsync(service => service.Delete(itemId));
 
-    protected override Task OpenItemAsync(Guid itemId) => OpenCrosswordAsync(itemId);
+    protected override Task OpenItemAsync(Guid itemId, int navigationVersion) =>
+        OpenCrosswordAsync(itemId, navigationVersion);
 
     protected override void ClearOpenedItem()
     {
@@ -150,10 +151,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
         EditCrosswordCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task OpenCrosswordAsync(Guid crosswordId)
+    private async Task OpenCrosswordAsync(Guid crosswordId, int navigationVersion)
     {
         var details = await Shell.Services.For<ICrosswordService>().UseAsync(service => service.GetById(crosswordId));
-        if (!IsSelectedItem(crosswordId))
+        if (!IsNavigationCurrent(navigationVersion))
         {
             return;
         }
@@ -174,8 +175,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            await RebuildTreeAsync(selectItemId: crosswordId, expandSelectedParent: true);
-            await OpenCrosswordAsync(crosswordId);
+            var version = await RebuildTreeAsync(
+                selectTarget: LibraryTarget.CustomItem(crosswordId),
+                expandSelectedParent: true);
+            await OpenCrosswordAsync(crosswordId, version);
         }
         catch (Exception ex)
         {
@@ -207,10 +210,14 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
             var result = await Shell.Services.For<ICrosswordPackageService>().UseAsync(service =>
                 service.Import(document, selection));
             var firstId = result.CrosswordIds.Count > 0 ? result.CrosswordIds[0] : (Guid?)null;
-            await RebuildTreeAsync(selectItemId: firstId, expandSelectedParent: true);
+            var version = await RebuildTreeAsync(
+                selectTarget: firstId is Guid selectedId
+                    ? LibraryTarget.CustomItem(selectedId)
+                    : LibraryTarget.None,
+                expandSelectedParent: true);
             if (firstId is Guid crosswordId)
             {
-                await OpenCrosswordAsync(crosswordId);
+                await OpenCrosswordAsync(crosswordId, version);
             }
 
             NotifySuccess($"Импортировано: {result.CrosswordIds.Count}");
@@ -299,8 +306,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            await RebuildTreeAsync(selectItemId: crosswordId, expandSelectedParent: true);
-            await OpenCrosswordAsync(crosswordId);
+            var version = await RebuildTreeAsync(
+                selectTarget: LibraryTarget.CustomItem(crosswordId),
+                expandSelectedParent: true);
+            await OpenCrosswordAsync(crosswordId, version);
         }
         catch (Exception ex)
         {

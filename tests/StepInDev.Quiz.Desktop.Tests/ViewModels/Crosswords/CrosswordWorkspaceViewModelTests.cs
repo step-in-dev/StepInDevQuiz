@@ -26,8 +26,7 @@ public sealed class CrosswordWorkspaceViewModelTests
         var details = new CrosswordDetailsViewModel(host.Shell, workspace, alpha);
         workspace.AttachDetailsForTests(details);
         var alphaNode = workspace.TreeRoots.OfType<CrosswordNodeViewModel>().Single(node => node.Id == alpha.Id);
-        workspace.SelectedNode = alphaNode;
-        workspace.SetSelectedNodes([alphaNode]);
+        await workspace.SelectNodeAsync(alphaNode);
         details.Title = "Zebra";
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saving));
@@ -245,15 +244,15 @@ public sealed class CrosswordWorkspaceViewModelTests
         host.CrosswordService.GetByIdEntered = entered;
         host.CrosswordService.GetByIdGates[first.Id] = gate;
 
-        workspace.SelectedNode = nodeFirst;
+        var openingFirst = workspace.SelectNodeAsync(nodeFirst);
         await entered.Task;
         host.CrosswordService.GetByIdEntered = null;
 
-        workspace.SelectedNode = nodeSecond;
-        await WaitUntil(() => workspace.SelectedDetails?.Id == second.Id);
+        var openingSecond = workspace.SelectNodeAsync(nodeSecond);
+        await openingSecond;
 
         gate.SetResult(true);
-        await Task.Delay(50);
+        await openingFirst;
 
         Assert.That(workspace.SelectedDetails, Is.Not.Null);
         Assert.That(workspace.SelectedDetails!.Id, Is.EqualTo(second.Id));
@@ -285,19 +284,5 @@ public sealed class CrosswordWorkspaceViewModelTests
         Assert.That(preferences.CrosswordCollapsedFolderIds, Is.EquivalentTo(new[] { collapsedId, expandedId }));
         Assert.That(preferences.QuizCollapsedFolderIds, Is.EqualTo(new[] { quizId }));
         Assert.That(preferences.Port, Is.EqualTo(12345));
-    }
-
-    private static async Task WaitUntil(Func<bool> condition)
-    {
-        var start = Environment.TickCount64;
-        while (!condition())
-        {
-            if (Environment.TickCount64 - start > 2000)
-            {
-                throw new TimeoutException("Condition was not met.");
-            }
-
-            await Task.Delay(10);
-        }
     }
 }

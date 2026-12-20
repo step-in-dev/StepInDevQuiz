@@ -6,7 +6,6 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 public abstract partial class LibraryWorkspaceViewModel
 {
     private readonly LibraryBuiltInState _builtIn = new();
-    private string? _openingBuiltInId;
 
     [ObservableProperty]
     public partial bool IsCustomSectionExpanded { get; set; } = true;
@@ -22,7 +21,7 @@ public abstract partial class LibraryWorkspaceViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBuiltInItemSelected))]
-    public partial LibraryBuiltInItemNodeViewModel? SelectedBuiltInNode { get; set; }
+    public partial LibraryBuiltInItemNodeViewModel? SelectedBuiltInNode { get; private set; }
 
     public ObservableCollection<ViewModelBase> BuiltInRoots => _builtIn.Roots;
 
@@ -50,8 +49,6 @@ public abstract partial class LibraryWorkspaceViewModel
 
     public bool IsBuiltInItemSelected => SelectedBuiltInNode is not null;
 
-    protected virtual string? OpenedBuiltInId => null;
-
     protected virtual bool MatchesAdditionalFilter(LibraryItemNodeViewModel item) => true;
 
     protected virtual (IReadOnlyList<ViewModelBase> Roots, int ItemCount) BuildBuiltInProjection(
@@ -74,67 +71,10 @@ public abstract partial class LibraryWorkspaceViewModel
         IsBuiltInSectionExpanded = true;
     }
 
-    public async Task SelectBuiltInNodeAsync(LibraryBuiltInItemNodeViewModel item)
+    public Task SelectBuiltInNodeAsync(LibraryBuiltInItemNodeViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (ReferenceEquals(SelectedBuiltInNode, item)
-            && (OpenedBuiltInId == item.Id || _openingBuiltInId == item.Id))
-        {
-            return;
-        }
-
-        try
-        {
-            ClearCustomSelectionSuppressed();
-
-            SelectedBuiltInNode = item;
-            RevealBuiltInNode(item);
-            _openingBuiltInId = item.Id;
-            await EnsureCurrentSavedAsync();
-            if (!ReferenceEquals(SelectedBuiltInNode, item))
-            {
-                return;
-            }
-
-            await OpenBuiltInItemAsync(item);
-        }
-        catch (Exception ex)
-        {
-            NotifyCaughtError(ex);
-            RestoreBuiltInOrCustomSelection();
-        }
-        finally
-        {
-            if (_openingBuiltInId == item.Id)
-            {
-                _openingBuiltInId = null;
-            }
-        }
-    }
-
-    public void ClearBuiltInSelection()
-    {
-        if (SelectedBuiltInNode is null)
-        {
-            return;
-        }
-
-        SelectedBuiltInNode = null;
-    }
-
-    public void ClearAllTreeSelection()
-    {
-        SuppressSelectionHandler = true;
-        try
-        {
-            SelectedNode = null;
-            SetSelectedNodes([]);
-            SelectedBuiltInNode = null;
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
+        return NavigateToAsync(LibraryTarget.BuiltInItem(item.Id));
     }
 
     protected void RebuildBuiltInTree(bool revealSelected)
@@ -144,18 +84,28 @@ public abstract partial class LibraryWorkspaceViewModel
             return;
         }
 
-        var selected = _builtIn.Rebuild(
-            (expanded, isSearching) => BuildBuiltInProjection(expanded, isSearching, SearchText),
-            SearchText,
-            BuiltInSelectionIdToRestore());
-        BuiltInItemCount = _builtIn.ItemCount;
-        SelectedBuiltInNode = selected;
-        if (selected is not null && revealSelected)
+        IsMutatingTree = true;
+        try
         {
-            RevealBuiltInNode(selected);
-        }
+            var selectedId = ActiveTarget.Kind == LibraryTargetKind.BuiltInItem ? ActiveTarget.Key : null;
+            var selected = _builtIn.Rebuild(
+                (expanded, isSearching) => BuildBuiltInProjection(expanded, isSearching, SearchText),
+                SearchText,
+                selectedId);
+            BuiltInItemCount = _builtIn.ItemCount;
+            SelectedBuiltInNode = selected;
+            if (selected is not null && revealSelected)
+            {
+                RevealBuiltInNode(selected);
+            }
 
-        NotifySectionVisibilityChanged();
+            NotifySectionVisibilityChanged();
+        }
+        finally
+        {
+            IsMutatingTree = false;
+            RequestTreeSelectionSync(revealBuiltIn: revealSelected && SelectedBuiltInNode is not null);
+        }
     }
 
     protected void NotifySectionVisibilityChanged()
@@ -167,41 +117,5 @@ public abstract partial class LibraryWorkspaceViewModel
         OnPropertyChanged(nameof(ShowCustomSection));
         OnPropertyChanged(nameof(ShowBuiltInSection));
         OnPropertyChanged(nameof(ShowSectionDivider));
-    }
-
-    protected void RestoreBuiltInOrCustomSelection()
-    {
-        if (OpenedBuiltInId is string builtInId && FindBuiltInNode(builtInId) is { } builtIn)
-        {
-            ClearCustomSelectionSuppressed();
-            SelectedBuiltInNode = builtIn;
-            RevealBuiltInNode(builtIn);
-            return;
-        }
-
-        SelectedBuiltInNode = null;
-        RestoreSelectionToOpenedItem();
-    }
-
-    private string? BuiltInSelectionIdToRestore() =>
-        SelectedNode is null ? OpenedBuiltInId ?? SelectedBuiltInNode?.Id : null;
-
-    private void ClearCustomSelectionCore()
-    {
-        SelectedNode = null;
-        SetSelectedNodes([]);
-    }
-
-    private void ClearCustomSelectionSuppressed()
-    {
-        SuppressSelectionHandler = true;
-        try
-        {
-            ClearCustomSelectionCore();
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
     }
 }

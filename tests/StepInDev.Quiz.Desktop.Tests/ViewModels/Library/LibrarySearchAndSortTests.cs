@@ -208,8 +208,7 @@ public sealed class LibrarySearchAndSortTests
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.LastAttemptNewest);
         var group = host.Workspace.TreeRoots.OfType<LibraryDateGroupNodeViewModel>()
             .Single(node => node.Items.Any(item => item.Id == host.Editor.Id));
-        host.Workspace.SelectedNode = group;
-        host.Workspace.SetSelectedNodes([group]);
+        await host.Workspace.SelectNodeAsync(group);
 
         host.Workspace.SyncQuizLastAttemptAt(host.Editor.Id, now);
 

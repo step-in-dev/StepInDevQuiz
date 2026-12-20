@@ -10,7 +10,7 @@ public abstract partial class LibraryWorkspaceViewModel
         try
         {
             await LoadWorkspacePreferencesAsync();
-            await RebuildTreeAsync(selectItemId: OpenedItemId);
+            await RebuildTreeAsync(selectTarget: OpenedTarget);
         }
         catch (Exception ex)
         {
@@ -33,44 +33,8 @@ public abstract partial class LibraryWorkspaceViewModel
         }
     }
 
-    protected Task ReprojectKeepingSelectionAsync()
-    {
-        var (itemId, folderId, dateBucket) = SelectionToKeep();
-        if (IsDateGrouped)
-        {
-            return ApplyTreeProjectionAsync(itemId, null, false, revealTarget: false, dateBucket);
-        }
-
-        return ApplyTreeProjectionAsync(itemId, folderId, false, revealTarget: false);
-    }
-
-    // Keep the row the user just clicked (or a built-in / folder / date bucket), not the item
-    // that is still open while its save reorders the tree.
-    private (Guid? ItemId, Guid? FolderId, LibraryDateBucket? DateBucket) SelectionToKeep()
-    {
-        if (SelectedBuiltInNode is not null)
-        {
-            return (null, null, null);
-        }
-
-        if (SelectedNode is LibraryDateGroupNodeViewModel group)
-        {
-            // OpenedItemId is the fallback when the selected date bucket disappears after reproject.
-            return (OpenedItemId, null, group.Bucket);
-        }
-
-        if (SelectedNode is LibraryFolderNodeViewModel folder)
-        {
-            return (null, folder.Id, null);
-        }
-
-        if (SelectedNode is LibraryItemNodeViewModel item)
-        {
-            return (item.Id, null, null);
-        }
-
-        return (OpenedItemId, null, null);
-    }
+    protected Task ReprojectKeepingSelectionAsync() =>
+        ApplyTreeProjectionAsync(expandSelectedParent: false, revealTarget: false);
 
     public void UpdateItemTitleAndReorder(Guid itemId, string title)
     {
@@ -93,9 +57,7 @@ public abstract partial class LibraryWorkspaceViewModel
     {
         if (IsDateGrouped)
         {
-            var (itemId, _, dateBucket) = SelectionToKeep();
-            ApplyTreeProjection(
-                itemId, null, expandSelectedParent: false, revealTarget: false, dateBucket);
+            ApplyTreeProjection(expandSelectedParent: false, revealTarget: false);
             return;
         }
 
@@ -122,60 +84,33 @@ public abstract partial class LibraryWorkspaceViewModel
     }
 
     // Avalonia TreeView can clear SelectedItem when the selected node is moved
-    // (avaloniaui/avalonia#16279); suppress save-on-deselect and restore the previous selection.
+    // (avaloniaui/avalonia#16279); restore the workspace selection after the move.
     private void MoveKeepingSelection(Action move)
     {
-        var selectedNode = SelectedNode;
-        var selectedNodes = SelectedNodes;
-        SuppressSelectionHandler = true;
+        IsMutatingTree = true;
         try
         {
             move();
-            SelectedNode = selectedNode;
-            SetSelectedNodes(selectedNodes);
         }
         finally
         {
-            SuppressSelectionHandler = false;
+            IsMutatingTree = false;
+            RequestTreeSelectionSync(revealBuiltIn: false);
         }
     }
 
-    private void RestoreSelectionToOpenedItem()
-    {
-        if (OpenedItemId is not Guid openId)
-        {
-            if (SelectedNode is not null)
-            {
-                ClearCustomSelectionSuppressed();
-            }
-
-            return;
-        }
-
-        var node = _tree.FindVisibleItem(openId);
-        if (node is null || ReferenceEquals(SelectedNode, node))
-        {
-            return;
-        }
-
-        SuppressSelectionHandler = true;
-        try
-        {
-            SelectedNode = node;
-            SetSelectedNodes([node]);
-        }
-        finally
-        {
-            SuppressSelectionHandler = false;
-        }
-    }
-
-    protected async Task RebuildTreeAsync(
-        Guid? selectItemId = null,
-        Guid? selectFolderId = null,
+    protected async Task<int> RebuildTreeAsync(
+        LibraryTarget? selectTarget = null,
         bool expandSelectedParent = false)
     {
-        if (expandSelectedParent || selectFolderId is not null)
+        var version = _navigation.Version;
+        if (selectTarget is { } target)
+        {
+            SetActiveTarget(target);
+            version = _navigation.Version;
+        }
+
+        if (expandSelectedParent || selectTarget?.Kind == LibraryTargetKind.Folder)
         {
             IsCustomSectionExpanded = true;
         }
@@ -184,22 +119,18 @@ public abstract partial class LibraryWorkspaceViewModel
         var items = await ListItemNodesAsync();
         _tree.SetSnapshot(folders, items);
         OnItemsSnapshotReady(_tree.Items);
-        await ApplyTreeProjectionAsync(selectItemId, selectFolderId, expandSelectedParent, revealTarget: true);
+        await ApplyTreeProjectionAsync(expandSelectedParent, revealTarget: true);
         if (HasBuiltInCatalog)
         {
             RebuildBuiltInTree(revealSelected: true);
         }
+
+        return version;
     }
 
-    private async Task ApplyTreeProjectionAsync(
-        Guid? selectItemId,
-        Guid? selectFolderId,
-        bool expandSelectedParent,
-        bool revealTarget,
-        LibraryDateBucket? selectDateBucket = null)
+    private async Task ApplyTreeProjectionAsync(bool expandSelectedParent, bool revealTarget)
     {
-        var expandedParentId = ApplyTreeProjection(
-            selectItemId, selectFolderId, expandSelectedParent, revealTarget, selectDateBucket);
+        var expandedParentId = ApplyTreeProjection(expandSelectedParent, revealTarget);
         if (expandedParentId is Guid parentId)
         {
             // Excluded explicitly: CollapsedFolderIdsAfterRebuild unions saved ids back in, and the
@@ -213,19 +144,15 @@ public abstract partial class LibraryWorkspaceViewModel
         }
     }
 
-    private Guid? ApplyTreeProjection(
-        Guid? selectItemId,
-        Guid? selectFolderId,
-        bool expandSelectedParent,
-        bool revealTarget,
-        LibraryDateBucket? selectDateBucket = null)
+    private Guid? ApplyTreeProjection(bool expandSelectedParent, bool revealTarget)
     {
         var now = NowProvider();
         var projection = _tree.Project(SortOrder, SearchText, now, MatchesAdditionalFilter);
+        var revealItemId = RevealItemId(expandSelectedParent);
+        var revealFolderId = ActiveTarget.Kind == LibraryTargetKind.Folder ? ActiveTarget.Id : null;
         // Only created/imported/moved items (expandSelectedParent) and created/renamed folders are reveal
         // targets; re-selecting the already opened item on reload or delete must keep the search.
-        var revealItemId = expandSelectedParent ? selectItemId : null;
-        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, revealItemId, selectFolderId))
+        if (revealTarget && projection.IsFiltered && _tree.IsHiddenTarget(projection, revealItemId, revealFolderId))
         {
             _suppressSearchProjection = true;
             try
@@ -243,7 +170,7 @@ public abstract partial class LibraryWorkspaceViewModel
 
         Guid? expandedParentId = null;
         _suppressCollapsedFolderSave = true;
-        SuppressSelectionHandler = true;
+        IsMutatingTree = true;
         try
         {
             var reparented = _tree.ShowProjection(projection, OnFolderNodePropertyChanged, now.Offset);
@@ -251,7 +178,7 @@ public abstract partial class LibraryWorkspaceViewModel
             CustomItemCount = projection.VisibleItemCount;
             NotifySectionVisibilityChanged();
 
-            var target = _tree.FindSelectionTarget(selectItemId, selectFolderId, selectDateBucket);
+            var target = ResolveCustomSelectionNode();
             if (expandSelectedParent && target is LibraryItemNodeViewModel item)
             {
                 expandedParentId = ExpandSelectedParent(item);
@@ -261,15 +188,25 @@ public abstract partial class LibraryWorkspaceViewModel
             var selection = _tree.SelectionAfterProjection(SelectedNode, SelectedNodes, target, reparented);
             SelectedNode = target;
             SetSelectedNodes(selection);
+            if (ActiveTarget.Kind != LibraryTargetKind.BuiltInItem)
+            {
+                SelectedBuiltInNode = null;
+            }
         }
         finally
         {
-            SuppressSelectionHandler = false;
+            IsMutatingTree = false;
             _suppressCollapsedFolderSave = false;
+            RequestTreeSelectionSync(revealBuiltIn: false);
         }
 
         return expandedParentId;
     }
+
+    private Guid? RevealItemId(bool expandSelectedParent) =>
+        expandSelectedParent && ActiveTarget is { Kind: LibraryTargetKind.CustomItem, Id: Guid id }
+            ? id
+            : null;
 
     private Guid? ExpandSelectedParent(LibraryItemNodeViewModel item)
     {

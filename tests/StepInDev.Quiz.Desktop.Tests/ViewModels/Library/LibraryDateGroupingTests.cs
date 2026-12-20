@@ -133,8 +133,7 @@ public sealed class LibraryDateGroupingTests
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         var older = DateGroup(host.Workspace, LibraryDateBucket.Older);
-        host.Workspace.SelectedNode = older;
-        host.Workspace.SetSelectedNodes([older]);
+        await host.Workspace.SelectNodeAsync(older);
 
         // Empty «Ранее» by moving its last distinct items into «Сегодня».
         foreach (var title in TitlesIn(host.Workspace, LibraryDateBucket.Older).ToList())
@@ -249,10 +248,7 @@ public sealed class LibraryDateGroupingTests
 
         host.Workspace.SelectedEditor!.Title = "Правка при переключении";
         var second = Item(host.Workspace, "Свежий");
-        host.Workspace.SelectedNode = second;
-        host.Workspace.SetSelectedNodes([second]);
-
-        await WaitUntilAsync(() => host.Workspace.SelectedEditor?.Id == secondId);
+        await host.Workspace.SelectNodeAsync(second);
 
         Assert.That(host.Workspace.SelectedEditor.Id, Is.EqualTo(secondId));
         Assert.That(
@@ -270,8 +266,7 @@ public sealed class LibraryDateGroupingTests
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         var node = (QuizNodeViewModel)Item(host.Workspace, "Старый A");
-        host.Workspace.SelectedNode = node;
-        host.Workspace.SetSelectedNodes([node]);
+        await host.Workspace.SelectNodeAsync(node);
 
         var olderBefore = DateGroup(host.Workspace, LibraryDateBucket.Older).ItemCount;
         var todayBefore = DateGroup(host.Workspace, LibraryDateBucket.Today).ItemCount;
@@ -310,8 +305,7 @@ public sealed class LibraryDateGroupingTests
         host.Workspace.NowProvider = () => Now;
         host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
         var group = DateGroup(host.Workspace, LibraryDateBucket.Today);
-        host.Workspace.SelectedNode = group;
-        host.Workspace.SetSelectedNodes([group]);
+        await host.Workspace.SelectNodeAsync(group);
 
         Assert.That(host.Workspace.RenameFolderCommand.CanExecute(null), Is.False);
         Assert.That(host.Workspace.DeleteSelectedCommand.CanExecute(null), Is.False);
@@ -349,8 +343,7 @@ public sealed class LibraryDateGroupingTests
         editor.Title = "Черновик папки";
         var savesBefore = host.QuizService.SaveCallCount;
 
-        host.Workspace.SelectedNode = Folder(host.Workspace, "Геометрия");
-        await WaitUntilAsync(() => host.QuizService.Quizzes[host.Editor.Id].Title == "Черновик папки");
+        await host.Workspace.SelectNodeAsync(Folder(host.Workspace, "Геометрия"));
 
         Assert.That(host.QuizService.SaveCallCount, Is.GreaterThan(savesBefore));
         Assert.That(host.Workspace.SelectedNode, Is.InstanceOf<LibraryFolderNodeViewModel>());
@@ -415,22 +408,6 @@ public sealed class LibraryDateGroupingTests
 
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.Title);
         Assert.That(workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single().IsExpanded, Is.False);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(2);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-            {
-                return;
-            }
-
-            await Task.Delay(25);
-        }
-
-        Assert.Fail("Condition was not met within 2 seconds.");
     }
 
     private static EditorTestHost CreateHost()

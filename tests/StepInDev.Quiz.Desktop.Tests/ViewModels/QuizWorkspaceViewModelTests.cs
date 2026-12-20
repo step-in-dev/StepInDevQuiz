@@ -90,7 +90,7 @@ public sealed class QuizWorkspaceViewModelTests
         using var host = new EditorTestHost(QuizContentFixtures.EmptyQuiz());
         var staleFolder = new LibraryFolderNodeViewModel(Guid.NewGuid(), "Удалённая");
         host.Workspace.SetSelectedNodes([staleFolder]);
-        host.Workspace.SelectedNode = null;
+        await host.Workspace.SelectNodeAsync(null);
 
         await host.Workspace.LoadAsync();
         host.Notifier.Clear();

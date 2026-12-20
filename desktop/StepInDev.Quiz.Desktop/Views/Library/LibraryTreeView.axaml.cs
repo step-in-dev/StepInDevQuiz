@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -35,6 +34,7 @@ public partial class LibraryTreeView : UserControl
 
     private readonly LibraryTreeDragController _drag;
     private LibraryWorkspaceViewModel? _workspace;
+    private bool _syncingSelection;
 
     public LibraryTreeView()
     {
@@ -140,7 +140,8 @@ public partial class LibraryTreeView : UserControl
         _workspace = DataContext as LibraryWorkspaceViewModel;
         if (_workspace is not null)
         {
-            _workspace.PropertyChanged += OnWorkspacePropertyChanged;
+            _workspace.TreeSelectionSyncRequested += OnTreeSelectionSyncRequested;
+            SyncTreeSelectionFromWorkspace(revealBuiltIn: false);
         }
     }
 
@@ -151,27 +152,95 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        _workspace.TreeSelectionSyncRequested -= OnTreeSelectionSyncRequested;
         _workspace = null;
     }
 
-    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnTreeSelectionSyncRequested(bool revealBuiltIn) =>
+        SyncTreeSelectionFromWorkspace(revealBuiltIn);
+
+    private void SyncTreeSelectionFromWorkspace(bool revealBuiltIn)
     {
-        if (e.PropertyName == nameof(LibraryWorkspaceViewModel.SelectedBuiltInNode)
-            && _workspace?.SelectedBuiltInNode is { } builtIn)
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            SyncCustomTreeSelection(_workspace);
+            SyncBuiltInTreeSelection(_workspace, revealBuiltIn);
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
+    private void SyncCustomTreeSelection(LibraryWorkspaceViewModel workspace)
+    {
+        var desiredPrimary = workspace.SelectedNode;
+        var desired = workspace.SelectedNodes;
+        if (ReferenceEquals(LibraryTree.SelectedItem, desiredPrimary)
+            && SelectedItemsMatch(LibraryTree.SelectedItems, desired, desiredPrimary))
+        {
+            return;
+        }
+
+        LibraryTree.SelectedItems.Clear();
+        if (desiredPrimary is not null)
+        {
+            LibraryTree.SelectedItems.Add(desiredPrimary);
+        }
+
+        foreach (var node in desired.Where(node =>
+                     !ReferenceEquals(node, desiredPrimary) && !LibraryTree.SelectedItems.Contains(node)))
+        {
+            LibraryTree.SelectedItems.Add(node);
+        }
+
+        if (desiredPrimary is null)
+        {
+            LibraryTree.SelectedItem = null;
+        }
+    }
+
+    private static bool SelectedItemsMatch(
+        System.Collections.IList selectedItems,
+        IReadOnlyList<ViewModelBase> desired,
+        ViewModelBase? desiredPrimary)
+    {
+        var current = selectedItems.OfType<ViewModelBase>().ToList();
+        if (desired.Count == 0)
+        {
+            return current.Count == 0;
+        }
+
+        if (current.Count != desired.Count)
+        {
+            return false;
+        }
+
+        if (desiredPrimary is not null
+            && (current.Count == 0 || !ReferenceEquals(current[0], desiredPrimary)))
+        {
+            return false;
+        }
+
+        return desired.All(node => current.Contains(node));
+    }
+
+    private void SyncBuiltInTreeSelection(LibraryWorkspaceViewModel workspace, bool revealBuiltIn)
+    {
+        if (!ReferenceEquals(BuiltInTree.SelectedItem, workspace.SelectedBuiltInNode))
+        {
+            BuiltInTree.SelectedItem = workspace.SelectedBuiltInNode;
+        }
+
+        if (revealBuiltIn && workspace.SelectedBuiltInNode is { } builtIn)
         {
             Dispatcher.UIThread.Post(() => RevealBuiltInRow(builtIn), DispatcherPriority.Loaded);
-            return;
-        }
-
-        if (e.PropertyName != nameof(LibraryWorkspaceViewModel.SelectedNode) || _workspace?.SelectedNode is not null)
-        {
-            return;
-        }
-
-        if (LibraryTree.SelectedItems.Count > 0)
-        {
-            LibraryTree.SelectedItems.Clear();
         }
     }
 
@@ -190,12 +259,14 @@ public partial class LibraryTreeView : UserControl
 
     private void OnTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not LibraryWorkspaceViewModel workspace)
+        if (_syncingSelection || _workspace is null || _workspace.IsMutatingTree)
         {
             return;
         }
 
-        workspace.SetSelectedNodes(LibraryTree.SelectedItems.OfType<ViewModelBase>().ToList());
+        var selected = LibraryTree.SelectedItems.OfType<ViewModelBase>().ToList();
+        var primary = LibraryTree.SelectedItem as ViewModelBase;
+        _ = _workspace.HandleCustomTreeSelectionChangedAsync(selected, primary);
     }
 
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
@@ -222,7 +293,16 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        LibraryTree.SelectedItems.Clear();
+        _syncingSelection = true;
+        try
+        {
+            LibraryTree.SelectedItems.Clear();
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+
         LibraryTree.SelectedItem = node;
     }
 
@@ -243,21 +323,21 @@ public partial class LibraryTreeView : UserControl
 
     private void OnBuiltInTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (DataContext is not LibraryWorkspaceViewModel workspace || !BuiltInTree.IsVisible)
+        if (_syncingSelection
+            || _workspace is null
+            || _workspace.IsMutatingTree
+            || !BuiltInTree.IsVisible)
         {
             return;
         }
 
         if (BuiltInTree.SelectedItem is LibraryBuiltInItemNodeViewModel item)
         {
-            _ = workspace.SelectBuiltInNodeAsync(item);
+            _ = _workspace.SelectBuiltInNodeAsync(item);
             return;
         }
 
-        if (BuiltInTree.SelectedItem is LibraryBuiltInGroupNodeViewModel)
-        {
-            BuiltInTree.SelectedItem = workspace.SelectedBuiltInNode;
-        }
+        SyncBuiltInTreeSelection(_workspace, revealBuiltIn: false);
     }
 
     private static void OnBuiltInTreeDoubleTapped(object? sender, TappedEventArgs e) =>

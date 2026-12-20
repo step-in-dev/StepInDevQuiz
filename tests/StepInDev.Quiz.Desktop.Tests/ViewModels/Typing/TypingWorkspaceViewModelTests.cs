@@ -238,8 +238,7 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Title = "Кот на окне";
@@ -259,8 +258,7 @@ public sealed class TypingWorkspaceViewModelTests
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
         workspace.FilterRuCommand.Execute(null);
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var customChanged = false;
         var builtInChanged = false;
@@ -287,8 +285,7 @@ public sealed class TypingWorkspaceViewModelTests
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
         workspace.FilterRuCommand.Execute(null);
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var builtInChanged = false;
         workspace.BuiltInRoots.CollectionChanged += (_, _) => builtInChanged = true;
@@ -313,8 +310,7 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(id, "Конспект", "Кот сидит на окне.", folderId: folderId));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Title = "Конспект урока";
@@ -343,8 +339,7 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(id, "Конспект", "Кот сидит на окне.", folderId: folderId));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var folder = workspace.TreeRoots.OfType<LibraryFolderNodeViewModel>().Single();
         folder.IsExpanded = false;
@@ -456,8 +451,7 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         await workspace.MoveItemByDragAsync(id, folderId);
 
@@ -477,13 +471,11 @@ public sealed class TypingWorkspaceViewModelTests
         host.TypingTexts.Seed(Details(secondId, "Дом", "Дом стоит у реки."));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(firstId);
-        await WaitForEditor(workspace, firstId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(firstId));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
-        workspace.SelectedNode = workspace.FindCustomNode(secondId);
-        await WaitForSelection(workspace, firstId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(secondId));
 
         Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
         Assert.That(editor.Body, Has.Length.EqualTo(TypingLimits.MaxBodyLength + 1));
@@ -548,21 +540,6 @@ public sealed class TypingWorkspaceViewModelTests
         Guid? folderId = null) =>
         new(id, title, language, body, "AAAAAA", folderId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
-    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
-    {
-        for (var attempt = 0; attempt < 50; attempt++)
-        {
-            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
-            {
-                return;
-            }
-
-            await Task.Delay(20);
-        }
-
-        Assert.Fail("Редактор текста не открылся.");
-    }
-
     private static async Task WaitForBuiltInEditor(TypingWorkspaceViewModel workspace, string id)
     {
         for (var attempt = 0; attempt < 50; attempt++)
@@ -578,20 +555,5 @@ public sealed class TypingWorkspaceViewModelTests
         }
 
         Assert.Fail("Редактор встроенного текста не открылся.");
-    }
-
-    private static async Task WaitForSelection(TypingWorkspaceViewModel workspace, Guid id)
-    {
-        for (var attempt = 0; attempt < 50; attempt++)
-        {
-            if (workspace.SelectedNode is TypingTextNodeViewModel node && node.Id == id)
-            {
-                return;
-            }
-
-            await Task.Delay(20);
-        }
-
-        Assert.Fail("Выделение не вернулось к открытому тексту.");
     }
 }

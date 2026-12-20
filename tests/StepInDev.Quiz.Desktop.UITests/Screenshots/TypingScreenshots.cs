@@ -57,8 +57,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow,
             DateTimeOffset.UtcNow));
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(draftId);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(draftId));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -83,8 +82,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -112,8 +110,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -211,7 +208,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow));
         await host.Shell.TypingWorkspace.LoadAsync();
         host.Shell.TypingWorkspace.FilterEnCommand.Execute(null);
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindFolderNode(classId);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindFolderNode(classId));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -273,8 +270,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
         await host.Shell.TypingWorkspace.LoadAsync();
         host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(rootId);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(rootId));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -320,8 +316,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;
@@ -356,8 +351,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
-        await WaitForEditor(host);
+        await host.Shell.TypingWorkspace.SelectNodeAsync(host.Shell.TypingWorkspace.FindCustomNode(details.Id));
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
         host.Shell.CurrentPage = host.Shell.TypingWorkspace;

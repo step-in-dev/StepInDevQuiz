@@ -388,6 +388,23 @@ public sealed class LibraryTreeState
     }
 
     /// <summary>
+    /// Resolves a custom-tree <see cref="LibraryTarget"/> against the currently projected rows.
+    /// A vanished date group falls back to <paramref name="fallback"/> when that is a visible custom item.
+    /// </summary>
+    public ViewModelBase? FindSelectionTarget(LibraryTarget target, LibraryTarget fallback = default) =>
+        target.Kind switch
+        {
+            LibraryTargetKind.CustomItem when target.Id is Guid itemId => FindVisibleItem(itemId),
+            LibraryTargetKind.Folder when target.Id is Guid folderId => FindFolder(folderId),
+            LibraryTargetKind.DateGroup when target.DateBucket is LibraryDateBucket bucket =>
+                FindDateGroup(bucket) as ViewModelBase
+                ?? (fallback.Kind == LibraryTargetKind.CustomItem && fallback.Id is Guid openId
+                    ? FindVisibleItem(openId)
+                    : null),
+            _ => null
+        };
+
+    /// <summary>
     /// Rows are updated in place, so the TreeView keeps its multi-selection while the primary row stays
     /// selected; mirror it (minus removed/reparented rows). A new primary row collapses selection to it.
     /// </summary>

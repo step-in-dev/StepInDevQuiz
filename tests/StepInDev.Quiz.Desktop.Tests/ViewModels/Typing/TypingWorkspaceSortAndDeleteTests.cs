@@ -109,8 +109,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         host.TypingTexts.Seed(Details("Кот", Now, id: id));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,8 +146,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         host.TypingTexts.Seed(Details("Кот", Now, id: id));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
@@ -170,8 +168,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
         host.TypingTexts.FailNextGetById = true;
 
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitUntilAsync(() => workspace.SelectedBuiltInNode is not null);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(workspace.FindBuiltInNode("ru-warmup-01")));
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
@@ -190,8 +187,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         await workspace.SelectCatalogCommand.ExecuteAsync(null);
         host.TypingTexts.FailNextGetById = true;
 
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitUntilAsync(() => host.Notifier.Errors.Any());
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         Assert.That(workspace.SelectedNode, Is.Null);
         Assert.That(workspace.IsCatalogSelected, Is.True);
@@ -209,8 +205,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.NowProvider = () => Now;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         var previousCode = editor.Code;
         editor.ConfirmAsync = (_, _) => Task.FromResult(true);
@@ -270,7 +265,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
 
         var opening = workspace.OpenCustomAsync(secondId);
         await entered.Task;
-        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        await workspace.SelectNodeAsync(workspace.FindFolderNode(folderId));
         release.TrySetResult();
         await opening;
 
@@ -287,8 +282,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.NowProvider = () => Now;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = "Кот сидит на окне снова.";
@@ -308,14 +302,12 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.NowProvider = () => Now;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(firstId);
-        await WaitForEditor(workspace, firstId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(firstId));
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = "Кот сидит на окне снова.";
-        workspace.SelectedNode = workspace.FindCustomNode(secondId);
-        await WaitForEditor(workspace, secondId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(secondId));
 
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(secondId));
         Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
@@ -332,8 +324,7 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.NowProvider = () => Now;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(id);
-        await WaitForEditor(workspace, id);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
         workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
@@ -360,49 +351,78 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         var workspace = host.Shell.TypingWorkspace;
         workspace.NowProvider = () => Now;
         await workspace.LoadAsync();
-        workspace.SelectedNode = workspace.FindCustomNode(firstId);
-        await WaitForEditor(workspace, firstId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(firstId));
         workspace.SearchText = "Кот";
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = "Кот сидит на окне снова.";
-        workspace.SelectedNode = workspace.FindCustomNode(secondId);
-        await WaitForEditor(workspace, secondId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(secondId));
 
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(secondId));
         Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
         Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне снова."));
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
+    [Test]
+    public async Task FailedSave_DoesNotRollBackANewerClick()
     {
-        var deadline = DateTime.UtcNow.AddSeconds(2);
-        while (DateTime.UtcNow < deadline)
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var thirdId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: firstId));
+        host.TypingTexts.Seed(Details("Дом", Now, id: secondId));
+        host.TypingTexts.Seed(Details("Сад", Now, id: thirdId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(firstId));
+
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updates = 0;
+        host.TypingTexts.BeforeUpdateAsync = async _ =>
         {
-            if (condition())
+            if (Interlocked.Increment(ref updates) != 1)
             {
                 return;
             }
 
-            await Task.Delay(25);
-        }
+            entered.TrySetResult();
+            await release.Task;
+        };
+        host.TypingTexts.FailNextUpdateCount = 1;
 
-        Assert.Fail("Condition was not met within 2 seconds.");
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        var openingSecond = workspace.SelectNodeAsync(workspace.FindCustomNode(secondId));
+        await entered.Task;
+        var openingThird = workspace.SelectNodeAsync(workspace.FindCustomNode(thirdId));
+        release.TrySetResult();
+        await openingSecond;
+        await openingThird;
+
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(thirdId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(thirdId));
     }
 
-    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
+    [Test]
+    public async Task FailedCatalogLoad_RestoresOpenedItemSelection()
     {
-        for (var attempt = 0; attempt < 50; attempt++)
-        {
-            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
-            {
-                return;
-            }
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
+        host.TypingCatalog.FailNextGetSettings = true;
 
-            await Task.Delay(20);
-        }
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
 
-        Assert.Fail("Редактор текста не открылся.");
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
+        Assert.That(workspace.IsCatalogSelected, Is.False);
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(id));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Не удалось загрузить каталог."]));
     }
 
     private static List<string> TitlesIn(TypingWorkspaceViewModel workspace, LibraryDateBucket bucket) =>

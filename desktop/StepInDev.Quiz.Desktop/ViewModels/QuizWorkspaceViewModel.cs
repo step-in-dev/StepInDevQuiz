@@ -128,8 +128,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     public async Task SelectQuizAsync(Guid quizId)
     {
         await EnsureCurrentSavedAsync();
-        await RebuildTreeAsync(selectItemId: quizId, expandSelectedParent: true);
-        await OpenQuizAsync(quizId);
+        var version = await RebuildTreeAsync(
+            selectTarget: LibraryTarget.CustomItem(quizId),
+            expandSelectedParent: true);
+        await OpenQuizAsync(quizId, version);
     }
 
     public override async Task EnsureCurrentSavedAsync()
@@ -170,7 +172,8 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
     protected override Task DeleteItemCoreAsync(Guid itemId) =>
         Shell.Services.For<IQuizService>().UseAsync(service => service.Delete(itemId));
 
-    protected override Task OpenItemAsync(Guid itemId) => OpenQuizAsync(itemId);
+    protected override Task OpenItemAsync(Guid itemId, int navigationVersion) =>
+        OpenQuizAsync(itemId, navigationVersion);
 
     protected override void ClearOpenedItem()
     {
@@ -246,10 +249,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         CreateVariantCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task OpenQuizAsync(Guid quizId)
+    private async Task OpenQuizAsync(Guid quizId, int navigationVersion)
     {
         var content = await Shell.Services.For<IQuizService>().UseAsync(service => service.GetById(quizId));
-        if (!IsSelectedItem(quizId))
+        if (!IsNavigationCurrent(navigationVersion))
         {
             return;
         }
@@ -309,8 +312,10 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<IQuizService>().UseAsync(service => service.Create(folderId));
             ShowQuestionsTab();
-            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
-            await OpenQuizAsync(id);
+            var version = await RebuildTreeAsync(
+                selectTarget: LibraryTarget.CustomItem(id),
+                expandSelectedParent: true);
+            await OpenQuizAsync(id, version);
         }
         catch (Exception ex)
         {
@@ -432,10 +437,14 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var result = await Shell.Services.For<IQuizPackageService>().UseAsync(service => service.Import(document, selection));
             var firstQuizId = result.QuizIds.Count > 0 ? result.QuizIds[0] : (Guid?)null;
-            await RebuildTreeAsync(selectItemId: firstQuizId, expandSelectedParent: true);
+            var version = await RebuildTreeAsync(
+                selectTarget: firstQuizId is Guid selectedId
+                    ? LibraryTarget.CustomItem(selectedId)
+                    : LibraryTarget.None,
+                expandSelectedParent: true);
             if (firstQuizId is Guid quizId)
             {
-                await OpenQuizAsync(quizId);
+                await OpenQuizAsync(quizId, version);
             }
 
             NotifySuccess($"Импортировано: {result.QuizIds.Count}");

@@ -178,7 +178,6 @@
                                           Classes="library-tree"
                                           IsVisible="{Binding HasCustomNodes}"
                                           ItemsSource="{Binding TreeRoots}"
-                                          SelectedItem="{Binding SelectedNode}"
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                           ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                           ContextMenu="{Binding TreeContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
@@ -314,7 +313,6 @@
                                       Classes="library-tree"
                                       IsVisible="{Binding IsBuiltInSectionExpanded}"
                                       ItemsSource="{Binding BuiltInRoots}"
-                                      SelectedItem="{Binding SelectedBuiltInNode, Mode=OneWay}"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                       ContextMenu="{Binding BuiltInContextMenu, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}">
