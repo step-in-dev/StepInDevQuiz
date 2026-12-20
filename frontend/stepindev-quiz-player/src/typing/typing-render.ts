@@ -102,6 +102,12 @@ export function renderTyping(
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.repeat) {
+      if (event.key === 'F2' || event.key.length === 1) {
+        event.preventDefault();
+      }
+      return;
+    }
     if (event.key === 'F2') {
       event.preventDefault();
       keyboardOn = !keyboardOn;
@@ -111,10 +117,6 @@ export function renderTyping(
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    if (event.repeat) {
-      event.preventDefault();
       return;
     }
     if (event.key.length !== 1) {

@@ -32,6 +32,22 @@ public sealed class TypingTextNormalizerTests
         Assert.That(
             TypingTextNormalizer.NormalizeForKeyboard("№ 5", TypingLanguage.Be),
             Is.EqualTo("№ 5"));
+        Assert.That(
+            TypingTextNormalizer.NormalizeForKeyboard("Кот `сидит`", TypingLanguage.Ru),
+            Is.EqualTo("Кот `сидит`"));
+        Assert.That(
+            TypingTextNormalizer.NormalizeForKeyboard("Кот `сядзіць`", TypingLanguage.Be),
+            Is.EqualTo("Кот 'сядзіць'"));
+    }
+
+    [Test]
+    public void CanImproveByNormalize_OnlyWhenLayoutCharsWouldDecrease()
+    {
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("«Кот сидит»", TypingLanguage.Ru), Is.True);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("Task № 14 needs practice.", TypingLanguage.En), Is.True);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("Hello, world!!!!", TypingLanguage.Ru), Is.False);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот' сидит на окне.", TypingLanguage.Ru), Is.False);
+        Assert.That(TypingTextNormalizer.CanImproveByNormalize("Кот `сидит` на окне.", TypingLanguage.Ru), Is.False);
     }
 
     [Test]

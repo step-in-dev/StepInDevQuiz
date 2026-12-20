@@ -105,6 +105,9 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public partial bool HasUnsupportedChars { get; set; }
 
     [ObservableProperty]
+    public partial bool CanNormalizeForKeyboard { get; set; }
+
+    [ObservableProperty]
     public partial string UnsupportedCharsSummary { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -338,29 +341,20 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         ReadinessTooltip = readiness.IsReady
             ? "Готов к прохождению"
             : string.Join(" ", readiness.Issues);
-        var untypable = TypingTextNormalizer.FindOffLayoutChars(Body, Language);
-        HasUnsupportedChars = untypable.Count > 0;
-        UnsupportedCharsSummary = HasUnsupportedChars
-            ? "В тексте есть символы, которых нет на клавиатуре: "
-              + string.Join(", ", untypable.Take(6).Select(FormatChar))
-              + "."
-            : string.Empty;
+        var layoutIssue = TypingReadiness.LayoutIssue(Body, Language);
+        HasUnsupportedChars = layoutIssue is not null;
+        CanNormalizeForKeyboard = IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language);
+        UnsupportedCharsSummary = layoutIssue ?? string.Empty;
     }
 
     private void ShowIntegrityIssue(string message)
     {
         IsReady = false;
         ReadinessTooltip = message;
-        HasUnsupportedChars = false;
-        UnsupportedCharsSummary = string.Empty;
+        HasUnsupportedChars = true;
+        CanNormalizeForKeyboard = false;
+        UnsupportedCharsSummary = message;
     }
-
-    private static string FormatChar(char ch) => ch switch
-    {
-        '\n' or '\r' => "перенос строки",
-        '\t' => "табуляция",
-        _ => ch.ToString()
-    };
 
     private static string SanitizeFileName(string title)
     {

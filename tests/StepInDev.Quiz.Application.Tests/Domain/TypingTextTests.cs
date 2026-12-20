@@ -79,7 +79,13 @@ public sealed class TypingTextTests
         Assert.That(TypingReadiness.Check(english).IsReady, Is.True);
         Assert.That(
             TypingReadiness.Check(latinInRu).Issues[0],
+            Is.EqualTo("В тексте есть символы, которых нет на клавиатуре: H, e, l, o, w, r. Уберите их или смените язык текста."));
+        Assert.That(
+            TypingReadiness.Check(numeroInEn).Issues[0],
             Does.Contain("Нажмите «Нормализовать для клавиатуры»."));
+        Assert.That(
+            TypingReadiness.Check(apostropheInRu).Issues[0],
+            Does.Contain("Уберите их или смените язык текста."));
     }
 
     [Test]

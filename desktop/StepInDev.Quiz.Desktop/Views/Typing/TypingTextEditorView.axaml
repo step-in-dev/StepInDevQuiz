@@ -116,7 +116,7 @@
                 <Button DockPanel.Dock="Right"
                         Content="Нормализовать для клавиатуры"
                         Command="{Binding NormalizeForKeyboardCommand}"
-                        IsVisible="{Binding IsCustom}" />
+                        IsVisible="{Binding CanNormalizeForKeyboard}" />
                 <TextBlock Text="{Binding UnsupportedCharsSummary}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center" />

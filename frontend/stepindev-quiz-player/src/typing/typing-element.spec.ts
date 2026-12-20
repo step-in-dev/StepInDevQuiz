@@ -101,6 +101,22 @@ describe('stepindev-typing', () => {
     expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('к');
     expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
   });
+
+  it('ignores held F2 repeats', async () => {
+    stubFetch(async () => jsonResponse(sample));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    typeKey(input, 'F2', 'F2');
+    const keyboard = element.shadowRoot?.querySelector('.keyboard-wrap') as HTMLElement;
+    expect(keyboard.hidden).toBe(false);
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'F2', code: 'F2', bubbles: true, repeat: true }),
+    );
+    expect(keyboard.hidden).toBe(false);
+  });
 });
 
 describe('stepindev-typing-catalog', () => {
@@ -183,6 +199,30 @@ describe('stepindev-typing-catalog', () => {
     );
     expect(titles).toContain('Мой текст');
     expect(titles).toContain('Дом и двор');
+  });
+
+  it('returns to the catalog when a card fails to load', async () => {
+    stubFetch(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/texts/ru-warmup-01')) {
+        return jsonResponse({ error: 'нет' }, 500);
+      }
+      return jsonResponse(catalog);
+    });
+    const element = document.createElement(TYPING_CATALOG_TAG);
+    element.setAttribute('src', '/api/typing/catalog/ABCDEF');
+    document.body.append(element);
+    await waitFor(
+      () => element.shadowRoot?.querySelector('h1')?.textContent === 'Свободный тренажёр',
+    );
+    const card = element.shadowRoot?.querySelector('.catalog-card');
+    expect(card).toBeInstanceOf(HTMLButtonElement);
+    (card as HTMLButtonElement).click();
+    await waitFor(() =>
+      Boolean(element.shadowRoot?.querySelector('.typing-error')?.textContent?.includes('500')),
+    );
+    expect(element.shadowRoot?.querySelector('h1')?.textContent).toBe('Свободный тренажёр');
+    expect(element.shadowRoot?.querySelectorAll('.catalog-card')).toHaveLength(2);
   });
 });
 

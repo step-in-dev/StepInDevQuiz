@@ -55,6 +55,18 @@ public static class TypingTextNormalizer
     public static IReadOnlyList<char> FindOffLayoutChars(string? text, TypingLanguage language) =>
         FindRejectedChars(text, ch => IsAllowedOnLayout(ch, language));
 
+    public static bool CanImproveByNormalize(string? text, TypingLanguage language)
+    {
+        var body = text ?? string.Empty;
+        var normalized = NormalizeForKeyboard(body, language);
+        if (normalized == body)
+        {
+            return false;
+        }
+
+        return FindOffLayoutChars(normalized, language).Count < FindOffLayoutChars(body, language).Count;
+    }
+
     private static List<char> FindRejectedChars(string? text, Func<char, bool> isAllowed)
     {
         if (string.IsNullOrEmpty(text))
@@ -111,7 +123,7 @@ public static class TypingTextNormalizer
             return '\'';
         }
 
-        if (ch == '`' && language is TypingLanguage.Ru or TypingLanguage.Be)
+        if (ch == '`' && language == TypingLanguage.Be)
         {
             return '\'';
         }

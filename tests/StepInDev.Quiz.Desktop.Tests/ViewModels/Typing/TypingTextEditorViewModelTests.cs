@@ -82,6 +82,9 @@ public sealed class TypingTextEditorViewModelTests
 
         Assert.That(editor.IsReady, Is.False);
         Assert.That(editor.ReadinessTooltip, Is.EqualTo("Текст не должен превышать 4000 символов."));
+        Assert.That(editor.HasUnsupportedChars, Is.True);
+        Assert.That(editor.UnsupportedCharsSummary, Is.EqualTo("Текст не должен превышать 4000 символов."));
+        Assert.That(editor.CanNormalizeForKeyboard, Is.False);
     }
 
     [Test]
@@ -101,6 +104,10 @@ public sealed class TypingTextEditorViewModelTests
 
         Assert.That(editor.IsReady, Is.False);
         Assert.That(editor.HasUnsupportedChars, Is.True);
+        Assert.That(editor.CanNormalizeForKeyboard, Is.False);
         Assert.That(editor.UnsupportedCharsSummary, Does.Contain("H"));
+        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("Уберите их или смените язык текста."));
+        editor.NormalizeForKeyboardCommand.Execute(null);
+        Assert.That(editor.Body, Is.EqualTo("Hello, world!!!!"));
     }
 }
