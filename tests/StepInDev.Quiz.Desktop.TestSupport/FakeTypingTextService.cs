@@ -23,6 +23,8 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public bool FailNextGetById { get; set; }
 
+    public bool FailNextDuplicateBuiltIn { get; set; }
+
     public int FailNextDeleteCount { get; set; }
 
     public string DeleteFailureMessage { get; set; } = "Ошибка удаления текста.";
@@ -106,6 +108,12 @@ public sealed class FakeTypingTextService : ITypingTextService
         Guid? folderId,
         CancellationToken cancellationToken = default)
     {
+        if (FailNextDuplicateBuiltIn)
+        {
+            FailNextDuplicateBuiltIn = false;
+            throw new IOException("Не удалось дублировать текст.");
+        }
+
         if (!_builtIn.TryGetById(builtInId, out var text))
         {
             throw new TypingTextNotFoundException($"Встроенный текст «{builtInId}» не найден.");

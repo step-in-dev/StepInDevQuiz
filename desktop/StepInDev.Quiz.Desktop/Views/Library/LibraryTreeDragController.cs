@@ -78,12 +78,7 @@ internal sealed class LibraryTreeDragController
         var item = _dragItem;
         var press = _dragPress;
         ClearDragState();
-
-        _activeDragTitle = item.DisplayTitle;
-        _activeDragFolderId = item.FolderId;
-        _view.RootDropZone.IsVisible = item.FolderId is not null;
-        _view.DragTooltipOverlay.Show(
-            item.DisplayTitle, string.Empty, e.GetPosition(_view.DragOverlayHost), _view.DragOverlayHost.Bounds.Size, forceMeasure: true);
+        BeginActiveDrag(item, e.GetPosition(_view.DragOverlayHost));
 
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(_view.ItemIdFormat, item.Id.ToString("N")));
@@ -91,13 +86,23 @@ internal sealed class LibraryTreeDragController
         {
             await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Move);
         }
+        catch (Exception ex)
+        {
+            if (_view.DataContext is LibraryWorkspaceViewModel workspace)
+            {
+                workspace.NotifyCaughtError(ex);
+            }
+        }
         finally
         {
             EndActiveDrag();
         }
     }
 
-    internal void BeginActiveDrag(LibraryItemNodeViewModel item)
+    internal void BeginActiveDrag(LibraryItemNodeViewModel item) =>
+        BeginActiveDrag(item, new Point(16, 16));
+
+    private void BeginActiveDrag(LibraryItemNodeViewModel item, Point position)
     {
         _activeDragTitle = item.DisplayTitle;
         _activeDragFolderId = item.FolderId;
@@ -105,7 +110,7 @@ internal sealed class LibraryTreeDragController
         _view.DragTooltipOverlay.Show(
             item.DisplayTitle,
             string.Empty,
-            new Point(16, 16),
+            position,
             _view.DragOverlayHost.Bounds.Size,
             forceMeasure: true);
     }
@@ -124,17 +129,20 @@ internal sealed class LibraryTreeDragController
             return;
         }
 
-        var overBuiltIn = IsOverBuiltInSection(e);
-        if (overBuiltIn || IsOverLibraryChrome(e))
+        if (!IsOverRootDropZone(e))
         {
-            _view.DragTooltipOverlay.Show(
-                _activeDragTitle,
-                overBuiltIn ? "Нельзя переместить во встроенные" : "Нельзя переместить сюда",
-                e.GetPosition(_view.DragOverlayHost),
-                _view.DragOverlayHost.Bounds.Size);
-            e.DragEffects = DragDropEffects.None;
-            e.Handled = true;
-            return;
+            var overBuiltIn = IsOverBuiltInSection(e);
+            if (overBuiltIn || IsOverLibraryChrome(e))
+            {
+                _view.DragTooltipOverlay.Show(
+                    _activeDragTitle,
+                    overBuiltIn ? "Нельзя переместить во встроенные" : "Нельзя переместить сюда",
+                    e.GetPosition(_view.DragOverlayHost),
+                    _view.DragOverlayHost.Bounds.Size);
+                e.DragEffects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
         }
 
         var target = ResolveDropTarget(e);
@@ -157,8 +165,15 @@ internal sealed class LibraryTreeDragController
             return;
         }
 
-        var target = ResolveDropTarget(e);
-        await workspace.MoveItemByDragAsync(itemId, target.FolderId);
+        try
+        {
+            var target = ResolveDropTarget(e);
+            await workspace.MoveItemByDragAsync(itemId, target.FolderId);
+        }
+        catch (Exception ex)
+        {
+            workspace.NotifyCaughtError(ex);
+        }
     }
 
     private bool TryGetDropWorkspace(
@@ -175,7 +190,7 @@ internal sealed class LibraryTreeDragController
             return false;
         }
 
-        if (IsOverBuiltInSection(e) || IsOverLibraryChrome(e))
+        if (!IsOverRootDropZone(e) && (IsOverBuiltInSection(e) || IsOverLibraryChrome(e)))
         {
             return false;
         }
@@ -184,9 +199,22 @@ internal sealed class LibraryTreeDragController
         return true;
     }
 
+    public void OnDragLeave(DragEventArgs e)
+    {
+        if (!IsDragOver(_view.DropHost, e))
+        {
+            _view.DragTooltipOverlay.Hide();
+        }
+    }
+
+    private bool IsOverRootDropZone(DragEventArgs e) =>
+        _view.RootDropZone.IsVisible && IsDragOver(_view.RootDropZone, e);
+
     private bool IsOverBuiltInSection(DragEventArgs e)
     {
-        if (_view.DataContext is not LibraryWorkspaceViewModel { ShowBuiltInSection: true })
+        if (_view.DataContext is not LibraryWorkspaceViewModel { ShowBuiltInSection: true }
+            || !_view.TreeScroll.IsVisible
+            || !IsDragOver(_view.TreeScroll, e))
         {
             return false;
         }
@@ -217,7 +245,7 @@ internal sealed class LibraryTreeDragController
 
     private DropTarget ResolveDropTarget(DragEventArgs e)
     {
-        if (_view.RootDropZone.IsVisible && IsDragOver(_view.RootDropZone, e))
+        if (IsOverRootDropZone(e))
         {
             var root = new DropTarget(null, "Переместить в корень");
             _lastDropTarget = root;

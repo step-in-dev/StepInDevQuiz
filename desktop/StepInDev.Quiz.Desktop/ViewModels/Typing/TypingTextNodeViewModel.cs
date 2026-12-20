@@ -74,7 +74,7 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
 public sealed class TypingBuiltInItemNodeViewModel : LibraryBuiltInItemNodeViewModel
 {
     public TypingBuiltInItemNodeViewModel(BuiltInTypingText text)
-        : base(text.Id, text.Title, text.Code, FormatToolTip(text))
+        : base(text.Id, text.Title, FormatToolTip(text))
     {
         ArgumentNullException.ThrowIfNull(text);
         Text = text;

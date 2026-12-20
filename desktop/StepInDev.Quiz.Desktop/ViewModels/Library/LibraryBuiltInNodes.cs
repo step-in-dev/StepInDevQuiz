@@ -36,19 +36,16 @@ public partial class LibraryBuiltInGroupNodeViewModel : ViewModelBase, IExpandab
 
 public class LibraryBuiltInItemNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
-    public LibraryBuiltInItemNodeViewModel(string id, string displayTitle, string searchCode, string toolTipText)
+    public LibraryBuiltInItemNodeViewModel(string id, string displayTitle, string toolTipText)
     {
         Id = id;
         DisplayTitle = displayTitle;
-        SearchCode = searchCode;
         ToolTipText = toolTipText;
     }
 
     public string Id { get; }
 
     public string DisplayTitle { get; }
-
-    public string SearchCode { get; }
 
     public string ToolTipText { get; }
 

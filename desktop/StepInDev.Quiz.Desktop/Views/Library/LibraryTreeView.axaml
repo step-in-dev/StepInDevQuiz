@@ -122,45 +122,46 @@
                             Content="Сбросить поиск"
                             Command="{Binding ClearSearchCommand}" />
                 </StackPanel>
-                <ScrollViewer IsVisible="{Binding !HasNoSearchResults}"
+                <ScrollViewer x:Name="TreeScroll"
+                              IsVisible="{Binding !HasNoSearchResults}"
                               HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="4">
                         <StackPanel x:Name="CustomSection"
                                     IsVisible="{Binding ShowCustomSection}">
-                        <Grid x:Name="CustomSectionHeader"
-                              ColumnDefinitions="*,Auto">
-                            <ToggleButton Classes="library-section-toggle"
-                                          IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
-                                <Grid ColumnDefinitions="Auto,*,Auto"
-                                      ColumnSpacing="6">
-                                    <Panel Width="10"
-                                           Height="10"
-                                           VerticalAlignment="Center">
-                                        <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  IsVisible="{Binding IsCustomSectionExpanded}" />
-                                        <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  IsVisible="{Binding !IsCustomSectionExpanded}" />
-                                    </Panel>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding CustomSectionTitle}"
-                                               Classes="library-section-label"
-                                               LetterSpacing="0.4"
-                                               TextTrimming="CharacterEllipsis"
-                                               VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="2"
-                                               Text="{Binding CustomItemCount}"
-                                               Classes="tree-group-count"
-                                               VerticalAlignment="Center" />
-                                </Grid>
-                            </ToggleButton>
-                            <ContentControl Grid.Column="1"
-                                            Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
-                                            VerticalAlignment="Center" />
-                        </Grid>
+                            <Grid x:Name="CustomSectionHeader"
+                                  ColumnDefinitions="*,Auto">
+                                <ToggleButton Classes="library-section-toggle"
+                                              IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
+                                    <Grid ColumnDefinitions="Auto,*,Auto"
+                                          ColumnSpacing="6">
+                                        <Panel Width="10"
+                                               Height="10"
+                                               VerticalAlignment="Center">
+                                            <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                                      Width="10"
+                                                      Height="10"
+                                                      IsVisible="{Binding IsCustomSectionExpanded}" />
+                                            <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                                      Width="10"
+                                                      Height="10"
+                                                      IsVisible="{Binding !IsCustomSectionExpanded}" />
+                                        </Panel>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding CustomSectionTitle}"
+                                                   Classes="library-section-label"
+                                                   LetterSpacing="0.4"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding CustomItemCount}"
+                                                   Classes="tree-group-count"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </ToggleButton>
+                                <ContentControl Grid.Column="1"
+                                                Content="{Binding Toolbar, RelativeSource={RelativeSource AncestorType=local:LibraryTreeView}}"
+                                                VerticalAlignment="Center" />
+                            </Grid>
                             <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
                                 <StackPanel Orientation="Horizontal"
                                             Spacing="6"

@@ -86,6 +86,37 @@ public sealed class TypingWorkspaceLibraryTreeTests
     }
 
     [AvaloniaTest]
+    public async Task Drag_RootDropZone_WorksWhenBuiltInSectionOverflows()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var textId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details("Кот", textId, folderId));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 480);
+        var treeView = window.GetVisualDescendants().OfType<LibraryTreeView>().Single();
+        var workspace = host.Shell.TypingWorkspace;
+        ExpandBuiltInGroups(workspace);
+        Dispatcher.UIThread.RunJobs();
+        var item = workspace.FindCustomNode(textId)!;
+
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        var transfer = Transfer(treeView, textId);
+        var rootPoint = CenterOnWindow(window, treeView.RootDropZone);
+        window.DragDrop(rootPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
+        window.DragDrop(rootPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в корень"));
+        window.DragDrop(rootPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        await WaitForFolder(host, textId, folderId: null);
+        Assert.That(host.TypingTexts.Items[textId].FolderId, Is.Null);
+    }
+
+    [AvaloniaTest]
     public async Task Drag_RejectsDropOnBuiltInHeaderDividerAndCollapsedSection()
     {
         using var host = new EditorTestHost();
@@ -208,6 +239,18 @@ public sealed class TypingWorkspaceLibraryTreeTests
         Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить во встроенные"));
         window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void ExpandBuiltInGroups(TypingWorkspaceViewModel workspace)
+    {
+        foreach (var language in workspace.BuiltInRoots.OfType<LibraryBuiltInGroupNodeViewModel>())
+        {
+            language.IsExpanded = true;
+            foreach (var category in language.Items.OfType<LibraryBuiltInGroupNodeViewModel>())
+            {
+                category.IsExpanded = true;
+            }
+        }
     }
 
     private static TextBlock FindLabel(Window window, string text) =>

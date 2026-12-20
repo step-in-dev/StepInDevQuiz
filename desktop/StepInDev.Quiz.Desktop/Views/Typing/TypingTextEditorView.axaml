@@ -64,7 +64,7 @@
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" />
-                        <Border Classes="typing-lang-badge header-pill">
+                        <Border Classes="typing-lang-badge">
                             <TextBlock Text="{Binding LanguageBadge}" />
                         </Border>
                     </StackPanel>

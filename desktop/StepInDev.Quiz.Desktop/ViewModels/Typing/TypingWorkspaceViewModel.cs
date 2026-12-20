@@ -11,6 +11,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     private TypingTextEditorViewModel? _editor;
     private TypingCatalogSettingsViewModel? _catalog;
     private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
+    private bool _suppressLanguageFilterProjection;
 
     public TypingWorkspaceViewModel(MainViewModel shell)
         : base(shell)
@@ -79,11 +80,14 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override async Task<IReadOnlyList<LibraryItemNodeViewModel>> ListItemNodesAsync()
     {
-        var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
-        CatalogCode = settings.Code;
+        if (string.IsNullOrEmpty(CatalogCode))
+        {
+            CatalogCode = (await Shell.Services.For<ITypingCatalogService>().UseAsync(s => s.GetSettings())).Code;
+        }
+
         if (_builtInTexts.Count == 0)
         {
-            _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All));
+            _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(t => Task.FromResult(t.All));
         }
 
         var items = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
@@ -344,9 +348,9 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            RevealDuplicatedLanguage();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.DuplicateBuiltIn(builtInId, folderId: null));
+            RevealDuplicatedLanguage();
             await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
@@ -368,7 +372,9 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             : (SelectedBuiltInNode as TypingBuiltInItemNodeViewModel)?.Language;
         if (language is { } copy && SelectedLanguageFilter is { } filter && filter != copy)
         {
+            _suppressLanguageFilterProjection = true;
             SelectedLanguageFilter = copy;
+            _suppressLanguageFilterProjection = false;
         }
     }
 
@@ -389,6 +395,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         OnPropertyChanged(nameof(IsFilterEn));
         OnPropertyChanged(nameof(IsFilterBe));
         OnItemsSnapshotReady(AllItems);
+        if (_suppressLanguageFilterProjection)
+        {
+            return;
+        }
+
         _ = ReprojectKeepingSelectionAsync();
         RebuildBuiltInTree(revealSelected: OpenedBuiltInId is not null);
     }
@@ -464,16 +475,9 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         var stats = TypingTextNormalizer.ComputeStats(editor.Body);
         node.Apply(new TypingTextLibraryEntry(
-            editor.Id,
-            editor.Title,
-            editor.Language,
-            editor.Code,
-            node.FolderId,
-            stats.CharCount,
-            stats.WordCount,
-            editor.IsReady,
-            node.CreatedAt ?? DateTimeOffset.UtcNow,
-            node.UpdatedAt));
+            editor.Id, editor.Title, editor.Language, editor.Code, node.FolderId,
+            stats.CharCount, stats.WordCount, editor.IsReady,
+            node.CreatedAt ?? DateTimeOffset.UtcNow, node.UpdatedAt));
         node.SetShowLanguageBadge(SelectedLanguageFilter is null);
     }
 

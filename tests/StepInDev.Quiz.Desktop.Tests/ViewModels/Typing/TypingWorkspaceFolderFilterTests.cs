@@ -130,6 +130,23 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
+    public async Task DuplicateBuiltIn_WhenCopyFails_KeepsLanguageFilter()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("be-warmup-01")!);
+        workspace.FilterRuCommand.Execute(null);
+        host.TypingTexts.FailNextDuplicateBuiltIn = true;
+
+        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
+
+        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Ru));
+        Assert.That(host.TypingTexts.Items, Is.Empty);
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Не удалось дублировать текст."]));
+    }
+
+    [Test]
     public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();
