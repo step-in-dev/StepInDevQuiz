@@ -101,7 +101,7 @@ public sealed class TreePaneWidthSyncTests
 
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
         Assert.That(
-            host.Shell.TypingWorkspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Any(node => node.Id == id),
+            host.Shell.TypingWorkspace.FindCustomNode(id) is not null,
             Is.True);
         Assert.That(host.Shell.TypingWorkspace.CatalogCode, Is.EqualTo(host.TypingCatalog.Settings.Code));
     }

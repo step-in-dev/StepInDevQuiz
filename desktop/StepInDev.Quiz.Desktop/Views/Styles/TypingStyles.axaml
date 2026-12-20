@@ -144,63 +144,79 @@
     <Style Selector="Border.typing-lang-badge.header-pill > TextBlock">
         <Setter Property="FontSize" Value="12" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem:selected Border.typing-lang-badge">
+    <Style Selector="TreeView.library-tree TreeViewItem:selected Border.typing-lang-badge">
         <Setter Property="Background" Value="{StaticResource AppCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource AppTextSelectionBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="4,0" />
     </Style>
-
-    <Style Selector="ListBox.typing-library">
+    <Style Selector="ToggleButton.typing-section-toggle">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="0" />
-    </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem">
-        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="4,4" />
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Padding" Value="8,5" />
-        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="MinHeight" Value="0" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ToggleButton.typing-section-toggle /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="4" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ToggleButton.typing-section-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
-                     ListBox.typing-library ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     ListBox.typing-library ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource AppSelectionBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
-    </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem.typing-header">
-        <Setter Property="IsHitTestVisible" Value="False" />
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="Padding" Value="6,6,6,2" />
-        <Setter Property="Margin" Value="0,2,0,0" />
-    </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem.typing-header:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     ListBox.typing-library ListBoxItem.typing-header:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ToggleButton.typing-section-toggle:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     ToggleButton.typing-section-toggle:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem.typing-section-header">
-        <Setter Property="Padding" Value="6,8,6,2" />
+    <Style Selector="ToggleButton.typing-section-toggle:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
     </Style>
-    <Style Selector="ListBox.typing-library ListBoxItem.typing-group-header">
-        <Setter Property="Padding" Value="6,6,6,2" />
-    </Style>
-    <Style Selector="TextBlock.section-header">
+    <Style Selector="TextBlock.typing-section-label">
         <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="#5B6B7A" />
     </Style>
-    <Style Selector="TextBlock.group-header">
+    <Style Selector="Button.typing-section-action">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="#5B6B7A" />
+    </Style>
+    <Style Selector="Button.typing-section-action /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.typing-section-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AppHoverBrush}" />
+    </Style>
+    <Style Selector="Button.typing-empty-action">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4,0" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#3D4F5F" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.typing-empty-action /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource AppAccentBrush}" />
+    </Style>
+    <Style Selector="PathIcon.typing-text-icon.not-ready">
+        <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+    </Style>
+    <Style Selector="TreeView.library-tree TextBlock.language-group">
+        <Setter Property="Foreground" Value="{StaticResource AppPrimaryBrush}" />
     </Style>
 
     <Style Selector="Border.typing-editor-card">

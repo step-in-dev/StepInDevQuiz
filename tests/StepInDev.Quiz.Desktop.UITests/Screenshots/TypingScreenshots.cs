@@ -13,6 +13,58 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 public sealed class TypingScreenshots
 {
     [AvaloniaTest]
+    public async Task TypingWorkspace_DefaultLibrary()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        Assert.That(host.Shell.TypingWorkspace.ShowCustomEmptyState, Is.True);
+        Assert.That(host.Shell.TypingWorkspace.BuiltInItemCount, Is.EqualTo(60));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-default-library"));
+    }
+
+    [AvaloniaTest]
+    public async Task TypingWorkspace_CustomFoldersAndDrafts()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Конспект",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            folderId,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        var draftId = Guid.NewGuid();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            draftId,
+            "Черновик",
+            TypingLanguage.Ru,
+            "Коротко",
+            "BBBBBB",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(draftId);
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        Assert.That(host.Shell.TypingWorkspace.FindCustomNode(draftId)!.ShowNotReadyIndicator, Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-custom-folders"));
+    }
+
+    [AvaloniaTest]
     public async Task TypingWorkspace_CustomEditorNormalizeBanner()
     {
         using var host = new EditorTestHost();
@@ -27,9 +79,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.CustomNodes
-            .OfType<TypingCustomTextNodeViewModel>()
-            .Single();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -58,9 +108,7 @@ public sealed class TypingScreenshots
             DateTimeOffset.UtcNow);
         host.TypingTexts.Seed(details);
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.CustomNodes
-            .OfType<TypingCustomTextNodeViewModel>()
-            .Single();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -80,9 +128,7 @@ public sealed class TypingScreenshots
     {
         using var host = new EditorTestHost();
         await host.Shell.TypingWorkspace.LoadAsync();
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.BuiltInNodes
-            .OfType<TypingBuiltInTextNodeViewModel>()
-            .First(node => node.Id == "be-warmup-01");
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01");
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -91,6 +137,15 @@ public sealed class TypingScreenshots
 
         var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
         Assert.That(editor.IsBuiltIn, Is.True);
+        var belarusian = host.Shell.TypingWorkspace.BuiltInNodes
+            .OfType<TypingBuiltInGroupNodeViewModel>()
+            .Single(node => node.Title == "Беларуская");
+        Assert.That(belarusian.IsExpanded, Is.True);
+        Assert.That(
+            belarusian.Items.OfType<TypingBuiltInGroupNodeViewModel>()
+                .Single(node => node.Title == "Разминка")
+                .IsExpanded,
+            Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-built-in-preview"));
     }
 
@@ -117,9 +172,7 @@ public sealed class TypingScreenshots
         using var host = new EditorTestHost();
         await host.Shell.TypingWorkspace.LoadAsync();
         host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
-        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.BuiltInNodes
-            .OfType<TypingBuiltInTextNodeViewModel>()
-            .First(node => node.Title == "Дом и двор");
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("ru-warmup-01");
         await WaitForEditor(host);
 
         host.Shell.SelectedSection = WorkspaceSection.Typing;
@@ -130,12 +183,13 @@ public sealed class TypingScreenshots
         Assert.That(editor.IsBuiltIn, Is.True);
         Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
         Assert.That(
-            host.Shell.TypingWorkspace.BuiltInNodes.OfType<TypingBuiltInTextNodeViewModel>()
+            TypingWorkspaceLibrary.EnumerateAll(host.Shell.TypingWorkspace.BuiltInNodes)
+                .OfType<TypingBuiltInTextNodeViewModel>()
                 .All(node => !node.ShowLanguageBadge),
             Is.True);
         Assert.That(
             host.Shell.TypingWorkspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>()
-                .Any(node => node.Title == "RU"),
+                .Any(node => node.IsLanguageGroup),
             Is.False);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
     }

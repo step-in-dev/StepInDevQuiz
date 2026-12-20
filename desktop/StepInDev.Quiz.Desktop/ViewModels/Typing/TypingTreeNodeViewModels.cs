@@ -1,10 +1,12 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
-public abstract partial class TypingTreeNodeViewModel : ViewModelBase
+public abstract partial class TypingTreeNodeViewModel : ViewModelBase, IExpandableTreeNode
 {
     public abstract string DisplayTitle { get; }
 
@@ -12,37 +14,18 @@ public abstract partial class TypingTreeNodeViewModel : ViewModelBase
 
     public virtual bool ShowLanguageBadge => false;
 
-    public virtual bool ShowReadyDot => false;
-
-    public virtual bool ShowNotReadyDot => false;
+    public virtual bool ShowNotReadyIndicator => false;
 
     public virtual bool IsReady => true;
 
-    public virtual bool IsHeader => false;
-
-    public virtual bool IsSectionHeader => false;
-
-    public virtual bool IsGroupHeader => false;
-
-    public virtual bool IsItem => !IsHeader;
-
     public virtual bool IsFolder => false;
-}
 
-public sealed partial class TypingSectionNodeViewModel : TypingTreeNodeViewModel
-{
-    public TypingSectionNodeViewModel(string title)
-    {
-        Title = title;
-    }
+    public virtual bool HasChildren => false;
 
-    public string Title { get; }
+    public virtual string ToolTipText => DisplayTitle;
 
-    public override string DisplayTitle => Title;
-
-    public override bool IsHeader => true;
-
-    public override bool IsSectionHeader => true;
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
 }
 
 public sealed partial class TypingFolderNodeViewModel : TypingTreeNodeViewModel
@@ -51,6 +34,8 @@ public sealed partial class TypingFolderNodeViewModel : TypingTreeNodeViewModel
     {
         Id = id;
         Name = name;
+        IsExpanded = true;
+        Items.CollectionChanged += OnItemsChanged;
     }
 
     public Guid Id { get; }
@@ -58,9 +43,19 @@ public sealed partial class TypingFolderNodeViewModel : TypingTreeNodeViewModel
     [ObservableProperty]
     public partial string Name { get; set; }
 
+    [ObservableProperty]
+    public partial int ItemCount { get; set; }
+
+    public ObservableCollection<TypingTreeNodeViewModel> Items { get; } = [];
+
     public override string DisplayTitle => Name;
 
     public override bool IsFolder => true;
+
+    public override bool HasChildren => Items.Count > 0;
+
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        ItemCount = Items.Count;
 }
 
 public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewModel
@@ -77,6 +72,14 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
     public Guid Id { get; }
 
     public Guid? FolderId { get; private set; }
+
+    public TypingLanguage Language { get; private set; }
+
+    public int CharCount { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset UpdatedAt { get; private set; }
 
     [ObservableProperty]
     public partial string Title { get; set; } = string.Empty;
@@ -96,9 +99,21 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
 
     public override bool ShowLanguageBadge => _showLanguageBadge;
 
-    public override bool ShowReadyDot => _isReady;
+    public override bool ShowNotReadyIndicator => !_isReady;
 
-    public override bool ShowNotReadyDot => !_isReady;
+    public override string ToolTipText
+    {
+        get
+        {
+            var text = $"{DisplayTitle}\nКод: {Code} · {LanguageBadge} · {CharCount} зн.";
+            if (!_isReady)
+            {
+                text += "\nНе готов к прохождению";
+            }
+
+            return text + "\nИзменён: " + LibraryItemFormatting.FormatFullDateTime(UpdatedAt);
+        }
+    }
 
     public void Apply(TypingTextLibraryEntry entry)
     {
@@ -108,33 +123,51 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
         Code = entry.Code;
         _isReady = entry.IsReady;
         FolderId = entry.FolderId;
+        Language = entry.Language;
+        CharCount = entry.CharCount;
+        CreatedAt = entry.CreatedAt;
+        UpdatedAt = entry.UpdatedAt;
         OnPropertyChanged(nameof(DisplayTitle));
         OnPropertyChanged(nameof(LanguageBadge));
         OnPropertyChanged(nameof(IsReady));
-        OnPropertyChanged(nameof(ShowReadyDot));
-        OnPropertyChanged(nameof(ShowNotReadyDot));
+        OnPropertyChanged(nameof(ShowNotReadyIndicator));
+        OnPropertyChanged(nameof(ToolTipText));
     }
 }
 
 public sealed partial class TypingBuiltInGroupNodeViewModel : TypingTreeNodeViewModel
 {
-    public TypingBuiltInGroupNodeViewModel(string title)
+    public TypingBuiltInGroupNodeViewModel(
+        string key,
+        string title,
+        bool isLanguageGroup,
+        bool isExpanded = false)
     {
+        Key = key;
         Title = title;
+        IsLanguageGroup = isLanguageGroup;
+        IsExpanded = isExpanded;
     }
+
+    public string Key { get; }
 
     public string Title { get; }
 
+    public bool IsLanguageGroup { get; }
+
+    [ObservableProperty]
+    public partial int LeafCount { get; set; }
+
+    public ObservableCollection<TypingTreeNodeViewModel> Items { get; } = [];
+
     public override string DisplayTitle => Title;
 
-    public override bool IsHeader => true;
-
-    public override bool IsGroupHeader => true;
+    public override bool HasChildren => Items.Count > 0;
 }
 
 public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewModel
 {
-    public TypingBuiltInTextNodeViewModel(BuiltInTypingText text, bool showLanguageBadge = true)
+    public TypingBuiltInTextNodeViewModel(BuiltInTypingText text)
     {
         ArgumentNullException.ThrowIfNull(text);
         Id = text.Id;
@@ -144,7 +177,10 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
         Code = text.Code;
         Body = text.Body;
         LanguageBadge = TypingUiCopy.LanguageBadge(text.Language);
-        ShowLanguageBadge = showLanguageBadge;
+        var stats = TypingTextNormalizer.ComputeStats(text.Body);
+        ToolTipText =
+            $"{Title}\nКод: {Code} · {LanguageBadge} · {TypingUiCopy.CategoryLabel(Category)}\n"
+            + $"{stats.CharCount} зн. · {stats.WordCount} слов";
     }
 
     public string Id { get; }
@@ -163,7 +199,7 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
 
     public override string DisplayTitle => Title;
 
-    public override bool ShowLanguageBadge { get; }
+    public override string ToolTipText { get; }
 }
 
 internal static class TypingUiCopy
@@ -173,6 +209,13 @@ internal static class TypingUiCopy
         TypingLanguage.En => "EN",
         TypingLanguage.Be => "BE",
         _ => "RU"
+    };
+
+    public static string LanguageDisplayName(TypingLanguage language) => language switch
+    {
+        TypingLanguage.En => "English",
+        TypingLanguage.Be => "Беларуская",
+        _ => "Русский"
     };
 
     public static string LanguageLabel(TypingLanguage language) => language switch

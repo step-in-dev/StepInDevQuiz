@@ -52,9 +52,7 @@ public sealed class TypingTextEditorViewModelTests
         await editor.SaveQuietAsync();
         Assert.That(host.TypingTexts.UpdateCallCount, Is.EqualTo(0));
 
-        workspace.SelectedNode = workspace.BuiltInNodes
-            .OfType<TypingBuiltInTextNodeViewModel>()
-            .Single(node => node.Id == "ru-warmup-01");
+        workspace.SelectedNode = workspace.FindBuiltInNode("ru-warmup-01");
         await workspace.DuplicateSelectedAsync();
 
         Assert.That(host.TypingTexts.Items, Has.Count.EqualTo(1));

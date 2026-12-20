@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using StepInDev.Quiz.Desktop.ViewModels;
 
@@ -10,46 +11,86 @@ public partial class TypingWorkspaceView : UserControl
     {
         InitializeComponent();
         MoveToFolderMenu.SubmenuOpened += OnMoveToFolderOpened;
-        CustomList.ContainerPrepared += OnLibraryContainerPrepared;
-        BuiltInList.ContainerPrepared += OnLibraryContainerPrepared;
+        SearchBox.KeyDown += OnSearchBoxKeyDown;
+        WireTree(CustomTree, OnCustomTreeSelectionChanged);
+        WireTree(BuiltInTree, OnBuiltInTreeSelectionChanged);
     }
 
-    private void OnLibrarySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void WireTree(TreeView tree, EventHandler<SelectionChangedEventArgs> selectionChanged)
+    {
+        tree.SelectionChanged += selectionChanged;
+        tree.AddHandler(InputElement.DoubleTappedEvent, OnTreeDoubleTapped);
+        tree.AddHandler(InputElement.PointerPressedEvent, OnTreePointerPressed, handledEventsToo: true);
+    }
+
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e) =>
+        TreeViewInteractionHelper.HandleSearchEscape(
+            e,
+            () => DataContext is TypingWorkspaceViewModel { HasSearchText: true },
+            () =>
+            {
+                if (DataContext is TypingWorkspaceViewModel workspace)
+                {
+                    workspace.SearchText = string.Empty;
+                }
+            });
+
+    private void OnCustomTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is not TypingWorkspaceViewModel workspace
-            || sender is not ListBox list
-            || list.SelectedItem is not TypingTreeNodeViewModel node)
+            || !CustomTree.IsVisible
+            || CustomTree.SelectedItem is not TypingTreeNodeViewModel node)
         {
             return;
         }
 
-        if (node.IsHeader)
+        if (node is TypingCustomTextNodeViewModel or TypingFolderNodeViewModel)
         {
-            RestoreOpenSelection(list, workspace.SelectedNode);
-            return;
+            workspace.SelectedNode = node;
         }
-
-        workspace.SelectedNode = node;
     }
 
-    private static void RestoreOpenSelection(ListBox list, TypingTreeNodeViewModel? selected)
+    private void OnBuiltInTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        list.SelectedItem = selected is not null && list.Items.Contains(selected)
-            ? selected
-            : null;
-    }
-
-    private static void OnLibraryContainerPrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        if (e.Container is not ListBoxItem item)
+        if (DataContext is not TypingWorkspaceViewModel workspace || !BuiltInTree.IsVisible)
         {
             return;
         }
 
-        var node = item.DataContext as TypingTreeNodeViewModel;
-        item.Classes.Set("typing-header", node?.IsHeader == true);
-        item.Classes.Set("typing-section-header", node?.IsSectionHeader == true);
-        item.Classes.Set("typing-group-header", node?.IsGroupHeader == true);
+        if (BuiltInTree.SelectedItem is TypingBuiltInTextNodeViewModel text)
+        {
+            workspace.SelectedNode = text;
+            return;
+        }
+
+        if (BuiltInTree.SelectedItem is TypingBuiltInGroupNodeViewModel)
+        {
+            BuiltInTree.SelectedItem = workspace.SelectedBuiltInNode;
+        }
+    }
+
+    private static void OnTreeDoubleTapped(object? sender, TappedEventArgs e) =>
+        TreeViewInteractionHelper.TryToggleOnDoubleTap(
+            e,
+            node => node is TypingTreeNodeViewModel { HasChildren: true });
+
+    private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not TreeView tree
+            || DataContext is not TypingWorkspaceViewModel workspace
+            || !e.GetCurrentPoint(tree).Properties.IsRightButtonPressed)
+        {
+            return;
+        }
+
+        var node = TreeViewInteractionHelper.FindNodeAt<TypingTreeNodeViewModel>(
+            tree, e.GetPosition(tree));
+        if (node is TypingCustomTextNodeViewModel or TypingFolderNodeViewModel
+            or TypingBuiltInTextNodeViewModel)
+        {
+            workspace.SelectedNode = node;
+            tree.SelectedItem = node;
+        }
     }
 
     private void OnMoveToFolderOpened(object? sender, RoutedEventArgs e)

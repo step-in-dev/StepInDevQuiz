@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -47,14 +46,17 @@ public partial class LibraryTreeView : UserControl
         SearchBox.KeyDown += OnSearchBoxKeyDown;
     }
 
-    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && DataContext is LibraryWorkspaceViewModel { HasSearchText: true } workspace)
-        {
-            workspace.SearchText = string.Empty;
-            e.Handled = true;
-        }
-    }
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e) =>
+        TreeViewInteractionHelper.HandleSearchEscape(
+            e,
+            () => DataContext is LibraryWorkspaceViewModel { HasSearchText: true },
+            () =>
+            {
+                if (DataContext is LibraryWorkspaceViewModel workspace)
+                {
+                    workspace.SearchText = string.Empty;
+                }
+            });
 
     public object? Toolbar
     {
@@ -136,7 +138,8 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        if (FindNodeAt(e.GetPosition(LibraryTree)) is not LibraryItemNodeViewModel item)
+        if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(LibraryTree, e.GetPosition(LibraryTree))
+            is not LibraryItemNodeViewModel item)
         {
             return;
         }
@@ -148,7 +151,7 @@ public partial class LibraryTreeView : UserControl
 
     private void EnsureContextMenuSelection(Point position)
     {
-        if (FindNodeAt(position) is not ViewModelBase node)
+        if (TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(LibraryTree, position) is not { } node)
         {
             return;
         }
@@ -211,49 +214,12 @@ public partial class LibraryTreeView : UserControl
 
     private void OnTreePointerReleased(object? sender, PointerReleasedEventArgs e) => ClearDragState();
 
-    private static void OnTreeDoubleTapped(object? sender, TappedEventArgs e)
-    {
+    private static void OnTreeDoubleTapped(object? sender, TappedEventArgs e) =>
         // Avalonia only toggles on PART_HeaderPresenter. Double-tap on the rest of the
         // selected row (padding, chevron column) still selects, but would not expand.
-        if (FindOwningTreeViewItem(e.Source) is not TreeViewItem item
-            || item.DataContext is not ILibraryGroupNode group
-            || group.Items.Count == 0
-            || IsExpandCollapseChevron(e.Source))
-        {
-            return;
-        }
-
-        group.IsExpanded = !group.IsExpanded;
-        e.Handled = true;
-    }
-
-    private static TreeViewItem? FindOwningTreeViewItem(object? source)
-    {
-        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
-        {
-            if (visual is TreeViewItem item)
-            {
-                return item;
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsExpandCollapseChevron(object? source)
-    {
-        for (var visual = source as Visual;
-             visual is not null && visual is not TreeViewItem;
-             visual = visual.GetVisualParent())
-        {
-            if (visual is ToggleButton { Name: "PART_ExpandCollapseChevron" })
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+        TreeViewInteractionHelper.TryToggleOnDoubleTap(
+            e,
+            node => node is ILibraryGroupNode { Items.Count: > 0 });
 
     private void ClearDragState()
     {
@@ -312,7 +278,8 @@ public partial class LibraryTreeView : UserControl
             return root;
         }
 
-        DropTarget? resolved = FindNodeAt(e.GetPosition(LibraryTree)) switch
+        DropTarget? resolved = TreeViewInteractionHelper.FindNodeAt<ViewModelBase>(
+            LibraryTree, e.GetPosition(LibraryTree)) switch
         {
             LibraryFolderNodeViewModel folder => new DropTarget(
                 folder.Id,
@@ -360,20 +327,6 @@ public partial class LibraryTreeView : UserControl
         }
 
         return "Переместить в папку";
-    }
-
-    private ViewModelBase? FindNodeAt(Point position)
-    {
-        var hit = LibraryTree.InputHitTest(position);
-        for (var visual = hit as Visual; visual is not null; visual = visual.GetVisualParent())
-        {
-            if (visual is TreeViewItem { DataContext: ViewModelBase node })
-            {
-                return node;
-            }
-        }
-
-        return null;
     }
 
     private void EndActiveDrag()

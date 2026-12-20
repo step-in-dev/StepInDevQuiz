@@ -3,46 +3,79 @@ using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
 
+internal readonly record struct TypingLibraryProjectionCounts(int CustomTextCount, int BuiltInTextCount);
+
+internal sealed record TypingLibraryProjectionRequest(
+    IReadOnlyList<TypingFolderSummary> Folders,
+    IReadOnlyList<TypingTextLibraryEntry> Custom,
+    IReadOnlyList<BuiltInTypingText> BuiltIn,
+    TypingLanguage? LanguageFilter,
+    string SearchText,
+    IReadOnlyDictionary<Guid, bool> CustomFolderExpanded,
+    IReadOnlyDictionary<string, bool> BuiltInGroupExpanded)
+{
+    public bool IsSearching => !string.IsNullOrWhiteSpace(SearchText);
+
+    public bool ShowLanguageBadge => LanguageFilter is null;
+}
+
 internal static class TypingLibraryProjection
 {
-    public static void Rebuild(
+    public static TypingLibraryProjectionCounts Rebuild(
         ICollection<TypingTreeNodeViewModel> customNodes,
         ICollection<TypingTreeNodeViewModel> builtInNodes,
-        IReadOnlyList<TypingFolderSummary> folders,
-        IReadOnlyList<TypingTextLibraryEntry> custom,
-        IReadOnlyList<BuiltInTypingText> builtIn,
-        TypingLanguage? languageFilter,
-        string searchText)
+        TypingLibraryProjectionRequest request)
     {
         customNodes.Clear();
         builtInNodes.Clear();
-        var showLanguageBadge = languageFilter is null;
-        customNodes.Add(new TypingSectionNodeViewModel("Мои тексты"));
+        return new TypingLibraryProjectionCounts(
+            BuildCustomTree(customNodes, request),
+            BuildBuiltInTree(builtInNodes, request));
+    }
 
-        var filteredCustom = FilterCustom(custom, languageFilter, searchText).ToList();
-        foreach (var folder in folders.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+    private static int BuildCustomTree(
+        ICollection<TypingTreeNodeViewModel> customNodes,
+        TypingLibraryProjectionRequest request)
+    {
+        var filteredCustom = FilterCustom(request).ToList();
+        var customCount = 0;
+        foreach (var folder in request.Folders.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            if (!MatchesFolder(folder, filteredCustom, languageFilter, searchText))
+            if (!MatchesFolder(folder, filteredCustom, request))
             {
                 continue;
             }
 
-            customNodes.Add(new TypingFolderNodeViewModel(folder.Id, folder.Name));
-            foreach (var text in FolderTexts(custom, folder, languageFilter, searchText, filteredCustom))
+            var folderNode = new TypingFolderNodeViewModel(folder.Id, folder.Name)
             {
-                customNodes.Add(new TypingCustomTextNodeViewModel(text, showLanguageBadge));
+                IsExpanded = FolderExpanded(request, folder.Id)
+            };
+            foreach (var text in FolderTexts(folder, filteredCustom, request))
+            {
+                folderNode.Items.Add(new TypingCustomTextNodeViewModel(text, request.ShowLanguageBadge));
+                customCount++;
             }
+
+            customNodes.Add(folderNode);
         }
 
         foreach (var text in filteredCustom.Where(item => item.FolderId is null))
         {
-            customNodes.Add(new TypingCustomTextNodeViewModel(text, showLanguageBadge));
+            customNodes.Add(new TypingCustomTextNodeViewModel(text, request.ShowLanguageBadge));
+            customCount++;
         }
 
-        builtInNodes.Add(new TypingSectionNodeViewModel("Встроенные"));
+        return customCount;
+    }
+
+    private static int BuildBuiltInTree(
+        ICollection<TypingTreeNodeViewModel> builtInNodes,
+        TypingLibraryProjectionRequest request)
+    {
+        var builtInCount = 0;
         foreach (var language in new[] { TypingLanguage.Ru, TypingLanguage.En, TypingLanguage.Be })
         {
-            var texts = FilterBuiltIn(builtIn, languageFilter, searchText)
+            var texts = FilterBuiltIn(request)
                 .Where(item => item.Language == language)
                 .ToList();
             if (texts.Count == 0)
@@ -50,59 +83,112 @@ internal static class TypingLibraryProjection
                 continue;
             }
 
-            if (languageFilter is null)
+            builtInCount += texts.Count;
+            if (request.LanguageFilter is null)
             {
-                builtInNodes.Add(new TypingBuiltInGroupNodeViewModel(TypingUiCopy.LanguageBadge(language)));
+                builtInNodes.Add(BuildLanguageGroup(language, texts, request));
+                continue;
             }
 
-            foreach (var category in new[]
-                     {
-                         TypingCategory.Warmup,
-                         TypingCategory.General,
-                         TypingCategory.Informatics,
-                         TypingCategory.Hard
-                     })
+            foreach (var categoryNode in BuildCategoryGroups(language, texts, request))
             {
-                var group = texts.Where(item => item.Category == category).ToList();
-                if (group.Count == 0)
-                {
-                    continue;
-                }
-
-                builtInNodes.Add(new TypingBuiltInGroupNodeViewModel(TypingUiCopy.CategoryLabel(category)));
-                foreach (var text in group)
-                {
-                    builtInNodes.Add(new TypingBuiltInTextNodeViewModel(text, showLanguageBadge));
-                }
+                builtInNodes.Add(categoryNode);
             }
+        }
+
+        return builtInCount;
+    }
+
+    private static TypingBuiltInGroupNodeViewModel BuildLanguageGroup(
+        TypingLanguage language,
+        List<BuiltInTypingText> texts,
+        TypingLibraryProjectionRequest request)
+    {
+        var key = "lang:" + language;
+        var languageNode = new TypingBuiltInGroupNodeViewModel(
+            key,
+            TypingUiCopy.LanguageDisplayName(language),
+            isLanguageGroup: true,
+            GroupExpanded(request, key, language == TypingLanguage.Ru))
+        {
+            LeafCount = texts.Count
+        };
+        foreach (var categoryNode in BuildCategoryGroups(language, texts, request))
+        {
+            languageNode.Items.Add(categoryNode);
+        }
+
+        return languageNode;
+    }
+
+    private static IEnumerable<TypingBuiltInGroupNodeViewModel> BuildCategoryGroups(
+        TypingLanguage language,
+        List<BuiltInTypingText> texts,
+        TypingLibraryProjectionRequest request)
+    {
+        foreach (var category in new[]
+                 {
+                     TypingCategory.Warmup,
+                     TypingCategory.General,
+                     TypingCategory.Informatics,
+                     TypingCategory.Hard
+                 })
+        {
+            var group = texts.Where(item => item.Category == category).ToList();
+            if (group.Count == 0)
+            {
+                continue;
+            }
+
+            var key = $"cat:{language}:{category}";
+            var defaultExpanded = category == TypingCategory.Warmup
+                && (request.LanguageFilter is not null || language == TypingLanguage.Ru);
+            var categoryNode = new TypingBuiltInGroupNodeViewModel(
+                key,
+                TypingUiCopy.CategoryLabel(category),
+                isLanguageGroup: false,
+                GroupExpanded(request, key, defaultExpanded))
+            {
+                LeafCount = group.Count
+            };
+            foreach (var text in group)
+            {
+                categoryNode.Items.Add(new TypingBuiltInTextNodeViewModel(text));
+            }
+
+            yield return categoryNode;
         }
     }
 
-    private static IEnumerable<TypingTextLibraryEntry> FilterCustom(
-        IReadOnlyList<TypingTextLibraryEntry> custom,
-        TypingLanguage? languageFilter,
-        string searchText) =>
-        custom.Where(item => MatchesLanguage(item.Language, languageFilter)
-            && MatchesSearch(item.Title, item.Code, searchText));
+    private static bool FolderExpanded(TypingLibraryProjectionRequest request, Guid id) =>
+        request.IsSearching
+        || !request.CustomFolderExpanded.TryGetValue(id, out var expanded)
+        || expanded;
 
-    private static IEnumerable<BuiltInTypingText> FilterBuiltIn(
-        IReadOnlyList<BuiltInTypingText> builtIn,
-        TypingLanguage? languageFilter,
-        string searchText) =>
-        builtIn.Where(item => MatchesLanguage(item.Language, languageFilter)
-            && MatchesSearch(item.Title, item.Code, searchText));
+    private static bool GroupExpanded(
+        TypingLibraryProjectionRequest request,
+        string key,
+        bool defaultExpanded) =>
+        request.IsSearching
+        || (request.BuiltInGroupExpanded.TryGetValue(key, out var expanded) ? expanded : defaultExpanded);
+
+    private static IEnumerable<TypingTextLibraryEntry> FilterCustom(TypingLibraryProjectionRequest request) =>
+        request.Custom.Where(item => MatchesLanguage(item.Language, request.LanguageFilter)
+            && MatchesSearch(item.Title, item.Code, request.SearchText));
+
+    private static IEnumerable<BuiltInTypingText> FilterBuiltIn(TypingLibraryProjectionRequest request) =>
+        request.BuiltIn.Where(item => MatchesLanguage(item.Language, request.LanguageFilter)
+            && MatchesSearch(item.Title, item.Code, request.SearchText));
 
     private static IEnumerable<TypingTextLibraryEntry> FolderTexts(
-        IReadOnlyList<TypingTextLibraryEntry> custom,
         TypingFolderSummary folder,
-        TypingLanguage? languageFilter,
-        string searchText,
-        IReadOnlyList<TypingTextLibraryEntry> filteredCustom)
+        IReadOnlyList<TypingTextLibraryEntry> filteredCustom,
+        TypingLibraryProjectionRequest request)
     {
-        if (FolderNameMatches(folder, searchText))
+        if (FolderNameMatches(folder, request.SearchText))
         {
-            return custom.Where(item =>
-                item.FolderId == folder.Id && MatchesLanguage(item.Language, languageFilter));
+            return request.Custom.Where(item =>
+                item.FolderId == folder.Id && MatchesLanguage(item.Language, request.LanguageFilter));
         }
 
         return filteredCustom.Where(item => item.FolderId == folder.Id);
@@ -115,15 +201,14 @@ internal static class TypingLibraryProjection
     private static bool MatchesFolder(
         TypingFolderSummary folder,
         IReadOnlyList<TypingTextLibraryEntry> filteredCustom,
-        TypingLanguage? languageFilter,
-        string searchText)
+        TypingLibraryProjectionRequest request)
     {
-        if (string.IsNullOrWhiteSpace(searchText))
+        if (string.IsNullOrWhiteSpace(request.SearchText))
         {
-            return filteredCustom.Any(item => item.FolderId == folder.Id) || languageFilter is null;
+            return filteredCustom.Any(item => item.FolderId == folder.Id) || request.LanguageFilter is null;
         }
 
-        return FolderNameMatches(folder, searchText)
+        return FolderNameMatches(folder, request.SearchText)
             || filteredCustom.Any(item => item.FolderId == folder.Id);
     }
 
