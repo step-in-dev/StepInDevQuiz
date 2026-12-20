@@ -80,7 +80,18 @@ public static class LibraryTreeProjection
     public static bool MatchesSearch(LibraryItemNodeViewModel item, string query)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return ContainsQuery(item.DisplayTitle, query) || ContainsQuery(item.SearchCode, query);
+        return MatchesTitleOrCode(item.DisplayTitle, item.SearchCode, query);
+    }
+
+    public static bool MatchesTitleOrCode(string title, string code, string searchText)
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            return true;
+        }
+
+        var query = searchText.Trim();
+        return ContainsQuery(title, query) || ContainsQuery(code, query);
     }
 
     public static LibraryTreeProjectionResult BuildRoots(LibraryTreeProjectionRequest request)

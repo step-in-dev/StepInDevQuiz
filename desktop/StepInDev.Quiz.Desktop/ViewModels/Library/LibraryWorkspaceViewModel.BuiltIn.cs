@@ -34,8 +34,6 @@ public abstract partial class LibraryWorkspaceViewModel
 
     public virtual bool HasBuiltInCatalog => false;
 
-    public virtual bool SupportsSort => true;
-
     public bool HasCustomNodes => TreeRoots.Count > 0;
 
     public bool HasBuiltInNodes => BuiltInRoots.Count > 0;
@@ -87,15 +85,7 @@ public abstract partial class LibraryWorkspaceViewModel
 
         try
         {
-            SuppressSelectionHandler = true;
-            try
-            {
-                ClearCustomSelectionCore();
-            }
-            finally
-            {
-                SuppressSelectionHandler = false;
-            }
+            ClearCustomSelectionSuppressed();
 
             SelectedBuiltInNode = item;
             RevealBuiltInNode(item);
@@ -183,16 +173,7 @@ public abstract partial class LibraryWorkspaceViewModel
     {
         if (OpenedBuiltInId is string builtInId && FindBuiltInNode(builtInId) is { } builtIn)
         {
-            SuppressSelectionHandler = true;
-            try
-            {
-                ClearCustomSelectionCore();
-            }
-            finally
-            {
-                SuppressSelectionHandler = false;
-            }
-
+            ClearCustomSelectionSuppressed();
             SelectedBuiltInNode = builtIn;
             RevealBuiltInNode(builtIn);
             return;
@@ -209,5 +190,18 @@ public abstract partial class LibraryWorkspaceViewModel
     {
         SelectedNode = null;
         SetSelectedNodes([]);
+    }
+
+    private void ClearCustomSelectionSuppressed()
+    {
+        SuppressSelectionHandler = true;
+        try
+        {
+            ClearCustomSelectionCore();
+        }
+        finally
+        {
+            SuppressSelectionHandler = false;
+        }
     }
 }

@@ -124,17 +124,5 @@ internal static class TypingBuiltInProjection
         string searchText) =>
         builtIn.Where(item =>
             (languageFilter is null || item.Language == languageFilter)
-            && MatchesSearch(item.Title, item.Code, searchText));
-
-    private static bool MatchesSearch(string title, string code, string searchText)
-    {
-        if (string.IsNullOrWhiteSpace(searchText))
-        {
-            return true;
-        }
-
-        var query = searchText.Trim();
-        return title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-            || code.Contains(query, StringComparison.OrdinalIgnoreCase);
-    }
+            && LibraryTreeProjection.MatchesTitleOrCode(item.Title, item.Code, searchText));
 }

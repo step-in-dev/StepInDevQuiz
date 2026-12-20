@@ -239,6 +239,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         {
             await SaveQuietAsync();
             Code = await _shell.Services.For<ITypingTextService>().UseAsync(service => service.RegenerateCode(Id));
+            _workspace.MarkTextCodeChanged(Id);
             _workspace.NotifySuccess("Код обновлён");
         }
         catch (QuizSaveException)
@@ -256,7 +257,8 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     {
         try
         {
-            await TypingTxtExport.SaveAsync(Title, Body, PickSaveTxtPathAsync, _workspace.NotifySuccess);
+            await TypingTxtExport.SaveAsync(
+                Title, Body, PickSaveTxtPathAsync ?? _workspace.PickSaveTxtPathAsync, _workspace.NotifySuccess);
         }
         catch (Exception ex)
         {

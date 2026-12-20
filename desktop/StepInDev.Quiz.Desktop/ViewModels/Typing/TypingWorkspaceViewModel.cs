@@ -13,14 +13,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     private IReadOnlyList<BuiltInTypingText> _builtInTexts = [];
     private bool _suppressLanguageFilterProjection;
 
-    public TypingWorkspaceViewModel(MainViewModel shell)
-        : base(shell)
-    {
-    }
-
+    public TypingWorkspaceViewModel(MainViewModel shell) : base(shell) { }
     internal TypingTextEditorViewModel? Editor => _editor;
 
     internal Func<Task<string?>>? PickOpenTxtPathAsync { get; set; }
+    internal Func<string, Task<string?>>? PickSaveTxtPathAsync { get; set; }
 
     [ObservableProperty]
     public partial TypingLanguage? SelectedLanguageFilter { get; set; }
@@ -198,6 +195,22 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
+    internal void MarkTextCodeChanged(Guid textId)
+    {
+        if (_editor is not { } editor || editor.Id != textId
+            || FindItemNode(textId) is not TypingTextNodeViewModel node)
+        {
+            return;
+        }
+
+        node.UpdateCode(editor.Code);
+        MarkItemUpdated(node);
+        if (HasSearchText)
+        {
+            _ = ReprojectKeepingSelectionAsync();
+        }
+    }
+
     internal void SyncEditorRow(TypingTextEditorViewModel editor)
     {
         if (FindItemNode(editor.Id) is not TypingTextNodeViewModel node)
@@ -285,7 +298,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
                 return;
             }
 
-            var body = await ReadImportTextAsync(path);
+            var body = await TypingTxtExport.ReadAsync(path);
             var title = Path.GetFileNameWithoutExtension(path).Trim();
             if (title.Length > TypingLimits.MaxTitleLength)
             {
@@ -328,7 +341,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             await EnsureCurrentSavedAsync();
             var details = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.GetById(selected.Id));
-            await TypingTxtExport.SaveAsync(details.Title, details.Body, _editor?.PickSaveTxtPathAsync, NotifySuccess);
+            await TypingTxtExport.SaveAsync(details.Title, details.Body, PickSaveTxtPathAsync, NotifySuccess);
         }
         catch (Exception ex)
         {
@@ -342,15 +355,14 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
-            var builtInId = SelectedBuiltInId() ?? EditorBuiltInId();
-            if (builtInId is null)
+            if (ResolveDuplicateBuiltIn() is not { } source)
             {
                 return;
             }
 
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
-                service.DuplicateBuiltIn(builtInId, folderId: null));
-            RevealDuplicatedLanguage();
+                service.DuplicateBuiltIn(source.Id, folderId: null));
+            RevealDuplicatedLanguage(source.Language);
             await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
@@ -359,21 +371,24 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         }
     }
 
-    private string? SelectedBuiltInId() =>
-        SelectedBuiltInNode is TypingBuiltInItemNodeViewModel selected ? selected.Id : null;
-
-    private string? EditorBuiltInId() =>
-        _editor is { IsBuiltIn: true, BuiltInId: { } editorId } ? editorId : null;
-
-    private void RevealDuplicatedLanguage()
+    private (string Id, TypingLanguage Language)? ResolveDuplicateBuiltIn()
     {
-        TypingLanguage? language = _editor is { IsBuiltIn: true } editor
-            ? editor.Language
-            : (SelectedBuiltInNode as TypingBuiltInItemNodeViewModel)?.Language;
-        if (language is { } copy && SelectedLanguageFilter is { } filter && filter != copy)
+        if (SelectedBuiltInNode is TypingBuiltInItemNodeViewModel selected)
+        {
+            return (selected.Id, selected.Language);
+        }
+
+        return _editor is { IsBuiltIn: true, BuiltInId: { } editorId }
+            ? (editorId, _editor.Language)
+            : null;
+    }
+
+    private void RevealDuplicatedLanguage(TypingLanguage language)
+    {
+        if (SelectedLanguageFilter is { } filter && filter != language)
         {
             _suppressLanguageFilterProjection = true;
-            SelectedLanguageFilter = copy;
+            SelectedLanguageFilter = language;
             _suppressLanguageFilterProjection = false;
         }
     }
@@ -400,8 +415,8 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             return;
         }
 
-        _ = ReprojectKeepingSelectionAsync();
         RebuildBuiltInTree(revealSelected: OpenedBuiltInId is not null);
+        _ = ReprojectKeepingSelectionAsync();
     }
 
     internal async Task OpenCustomAsync(Guid id)
@@ -473,11 +488,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private void ApplyEditorToNode(TypingTextNodeViewModel node, TypingTextEditorViewModel editor)
     {
-        var stats = TypingTextNormalizer.ComputeStats(editor.Body);
-        node.Apply(new TypingTextLibraryEntry(
-            editor.Id, editor.Title, editor.Language, editor.Code, node.FolderId,
-            stats.CharCount, stats.WordCount, editor.IsReady,
-            node.CreatedAt ?? DateTimeOffset.UtcNow, node.UpdatedAt));
+        node.UpdateFromEditor(editor);
         node.SetShowLanguageBadge(SelectedLanguageFilter is null);
     }
 
@@ -485,16 +496,5 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         _editor?.Detach();
         _editor = null;
-    }
-
-    private static async Task<string> ReadImportTextAsync(string path)
-    {
-        var info = new FileInfo(path);
-        if (info.Length > TypingLimits.MaxTextFileBytes)
-        {
-            throw new InvalidTypingTextException("Файл не должен превышать 256 КБ.");
-        }
-
-        return await File.ReadAllTextAsync(path);
     }
 }

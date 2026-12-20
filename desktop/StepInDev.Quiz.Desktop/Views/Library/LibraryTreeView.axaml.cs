@@ -34,8 +34,6 @@ public partial class LibraryTreeView : UserControl
         AvaloniaProperty.Register<LibraryTreeView, string>(nameof(DragFormat), "x-stepindev-library-id");
 
     private readonly LibraryTreeDragController _drag;
-    private DataFormat<string>? _itemIdFormat;
-    private string? _itemIdFormatKey;
     private LibraryWorkspaceViewModel? _workspace;
 
     public LibraryTreeView()
@@ -73,21 +71,7 @@ public partial class LibraryTreeView : UserControl
 
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
-    internal DataFormat<string> ItemIdFormat
-    {
-        get
-        {
-            var key = DragFormat;
-            if (_itemIdFormat is not null && _itemIdFormatKey == key)
-            {
-                return _itemIdFormat;
-            }
-
-            _itemIdFormatKey = key;
-            _itemIdFormat = DataFormat.CreateStringApplicationFormat(key);
-            return _itemIdFormat;
-        }
-    }
+    internal DataFormat<string> ItemIdFormat => _drag.ItemIdFormat;
 
     public object? Toolbar
     {
@@ -129,19 +113,6 @@ public partial class LibraryTreeView : UserControl
     {
         get => GetValue(DragFormatProperty);
         set => SetValue(DragFormatProperty, value);
-    }
-
-    internal bool TryGetDraggedItemId(IDataTransfer? data, out Guid itemId)
-    {
-        itemId = Guid.Empty;
-        var format = ItemIdFormat;
-        if (data is null || !data.Contains(format))
-        {
-            return false;
-        }
-
-        var raw = data.TryGetValue(format);
-        return Guid.TryParseExact(raw, "N", out itemId) || Guid.TryParse(raw, out itemId);
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e) =>

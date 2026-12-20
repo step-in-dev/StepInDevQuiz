@@ -147,6 +147,25 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
+    public async Task DuplicateBuiltIn_UsesSelectedNodeWhenOpenEditorHasAnotherLanguage()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        var belarusian = workspace.FindBuiltInNode("be-warmup-01")!;
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+        workspace.FilterRuCommand.Execute(null);
+        workspace.SelectedBuiltInNode = belarusian;
+
+        await workspace.DuplicateBuiltInCommand.ExecuteAsync(null);
+
+        var copy = host.TypingTexts.Items.Values.Single();
+        Assert.That(copy.Language, Is.EqualTo(TypingLanguage.Be));
+        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.Be));
+        Assert.That(workspace.FindCustomNode(copy.Id), Is.Not.Null);
+    }
+
+    [Test]
     public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();
@@ -267,6 +286,29 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(folder.ItemCount, Is.EqualTo(0));
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
         Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
+    }
+
+    [Test]
+    public async Task RenameFolder_WhileItemOpen_KeepsFolderSelected()
+    {
+        using var host = new EditorTestHost();
+        var schoolId = Guid.NewGuid();
+        var textId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(textId, "Кот", "Кот сидит на окне.", folderId: schoolId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(textId);
+        await WaitForEditor(workspace);
+        workspace.SelectedNode = workspace.FindFolderNode(schoolId);
+        workspace.SetSelectedNodes([workspace.FindFolderNode(schoolId)!]);
+        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("Лицей");
+
+        await workspace.RenameFolderCommand.ExecuteAsync(null);
+
+        var folder = Folder(workspace, "Лицей");
+        Assert.That(workspace.SelectedNode, Is.SameAs(folder));
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(textId));
     }
 
     [Test]

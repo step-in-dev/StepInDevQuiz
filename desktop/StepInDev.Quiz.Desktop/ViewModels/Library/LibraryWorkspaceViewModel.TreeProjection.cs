@@ -118,6 +118,11 @@ public abstract partial class LibraryWorkspaceViewModel
     {
         if (OpenedItemId is not Guid openId)
         {
+            if (SelectedNode is not null)
+            {
+                ClearCustomSelectionSuppressed();
+            }
+
             return;
         }
 

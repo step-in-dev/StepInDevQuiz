@@ -213,11 +213,12 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     {
         if (!_suppressSearchProjection)
         {
-            _ = ReprojectKeepingSelectionAsync();
             if (HasBuiltInCatalog)
             {
                 RebuildBuiltInTree(revealSelected: !HasSearchText);
             }
+
+            _ = ReprojectKeepingSelectionAsync();
         }
     }
 
@@ -344,7 +345,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             }
 
             await RenameFolderCoreAsync(folder.Id, name);
-            await RebuildTreeAsync(selectItemId: OpenedItemId, selectFolderId: folder.Id);
+            await RebuildTreeAsync(selectFolderId: folder.Id);
         }
         catch (Exception ex)
         {
@@ -402,16 +403,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
                     ClearOpenedItem();
                 }
 
-                SuppressSelectionHandler = true;
-                try
-                {
-                    SelectedNode = null;
-                    SetSelectedNodes([]);
-                }
-                finally
-                {
-                    SuppressSelectionHandler = false;
-                }
+                ClearCustomSelectionSuppressed();
 
                 await RebuildTreeAsync(selectItemId: deletingOpenItem ? null : OpenedItemId);
             }

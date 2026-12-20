@@ -180,6 +180,52 @@ public sealed class TypingWorkspaceSortAndDeleteTests
     }
 
     [Test]
+    public async Task FailedOpen_FromCatalog_ClearsCustomSelection()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
+        host.TypingTexts.FailNextGetById = true;
+
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitUntilAsync(() => host.Notifier.Errors.Any());
+
+        Assert.That(workspace.SelectedNode, Is.Null);
+        Assert.That(workspace.IsCatalogSelected, Is.True);
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingCatalogSettingsViewModel>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Текст не найден."]));
+    }
+
+    [Test]
+    public async Task RegenerateCode_UpdatesTreeSearchCodeAndUpdatedAt()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        var updatedAt = Now.AddDays(-2);
+        host.TypingTexts.Seed(Details("Кот", updatedAt, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.NowProvider = () => Now;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        var previousCode = editor.Code;
+        editor.ConfirmAsync = (_, _) => Task.FromResult(true);
+        workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        await editor.RegenerateCodeCommand.ExecuteAsync(null);
+
+        var node = workspace.FindCustomNode(id)!;
+        Assert.That(editor.Code, Is.Not.EqualTo(previousCode));
+        Assert.That(node.SearchCode, Is.EqualTo(editor.Code));
+        Assert.That(node.UpdatedAt, Is.EqualTo(Now));
+        Assert.That(TitlesIn(workspace, LibraryDateBucket.Today), Does.Contain("Кот"));
+    }
+
+    [Test]
     public async Task OpenCustomAsync_ReportsGetByIdFailure()
     {
         using var host = new EditorTestHost();

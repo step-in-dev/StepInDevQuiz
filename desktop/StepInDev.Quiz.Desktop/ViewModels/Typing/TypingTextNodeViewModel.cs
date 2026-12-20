@@ -56,6 +56,18 @@ public sealed partial class TypingTextNodeViewModel : LibraryItemNodeViewModel
         RefreshToolTip();
     }
 
+    public void UpdateFromEditor(TypingTextEditorViewModel editor)
+    {
+        ArgumentNullException.ThrowIfNull(editor);
+        var stats = TypingTextNormalizer.ComputeStats(editor.Body);
+        Apply(new TypingTextLibraryEntry(
+            editor.Id, editor.Title, editor.Language, editor.Code, FolderId,
+            stats.CharCount, stats.WordCount, editor.IsReady,
+            CreatedAt ?? DateTimeOffset.UtcNow, UpdatedAt));
+    }
+
+    public void UpdateCode(string code) => SearchCode = code;
+
     protected override string FormatDisplayTitle(string title) => TypingText.DisplayTitle(title);
 
     protected override void RefreshToolTip()
