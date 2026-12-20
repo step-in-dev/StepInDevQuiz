@@ -58,9 +58,13 @@ public sealed class TypingWorkspaceFolderFilterTests
     public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();
+        var existingId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(existingId, "Cat", "The cat sits here.", TypingLanguage.En));
         var workspace = host.Shell.TypingWorkspace;
         await workspace.LoadAsync();
         workspace.FilterEnCommand.Execute(null);
+        workspace.SelectedNode = workspace.FindCustomNode(existingId);
+        await WaitForEditor(workspace);
         workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
 
         await workspace.NewFolderCommand.ExecuteAsync(null);
@@ -73,11 +77,43 @@ public sealed class TypingWorkspaceFolderFilterTests
         await workspace.NewTextCommand.ExecuteAsync(null);
         await WaitForEditor(workspace);
 
-        var created = host.TypingTexts.Items.Values.Single();
+        var created = host.TypingTexts.Items.Values.Single(item => item.Id != existingId);
         Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
         Assert.That(created.FolderId, Is.EqualTo(folder.Id));
         Assert.That(Folder(workspace, "6А").ItemCount, Is.EqualTo(1));
         Assert.That(workspace.FindCustomNode(created.Id), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task ImportTxt_WhileLanguageFiltered_PutsImportedTextInTheSelectedFolder()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.FilterEnCommand.Execute(null);
+        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
+        await workspace.NewFolderCommand.ExecuteAsync(null);
+        var folder = Folder(workspace, "6А");
+        var path = Path.Combine(Path.GetTempPath(), $"typing-import-{Guid.NewGuid():N}-cat.txt");
+        await File.WriteAllTextAsync(path, "The cat sits here.");
+        workspace.PickOpenTxtPathAsync = () => Task.FromResult<string?>(path);
+
+        try
+        {
+            await workspace.ImportTxtCommand.ExecuteAsync(null);
+            await WaitForEditor(workspace);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var created = host.TypingTexts.Items.Values.Single();
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
+        Assert.That(created.FolderId, Is.EqualTo(folder.Id));
+        Assert.That(created.Title, Is.EqualTo(Path.GetFileNameWithoutExtension(path)));
+        Assert.That(created.Body, Is.EqualTo("The cat sits here."));
+        Assert.That(Folder(workspace, "6А").ItemCount, Is.EqualTo(1));
     }
 
     [Test]
@@ -118,6 +154,70 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
         var folder = Folder(workspace, "6А");
         Assert.That(workspace.SelectedNode, Is.SameAs(folder));
+    }
+
+    [Test]
+    public async Task RenameFolder_WhileLanguageFilteredAndCountIsZero_KeepsFolderVisibleAndSelected()
+    {
+        using var host = new EditorTestHost();
+        var schoolId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", folderId: schoolId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.FilterEnCommand.Execute(null);
+        workspace.SelectedNode = workspace.FindFolderNode(schoolId);
+        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("Лицей");
+
+        await workspace.RenameFolderCommand.ExecuteAsync(null);
+
+        var folder = Folder(workspace, "Лицей");
+        Assert.That(folder.ItemCount, Is.EqualTo(0));
+        Assert.That(workspace.SelectedNode, Is.SameAs(folder));
+        Assert.That(workspace.SelectedLanguageFilter, Is.EqualTo(TypingLanguage.En));
+    }
+
+    [Test]
+    public async Task DeleteFolder_WhileLanguageFilterHidesTexts_WarnsAndDeletesOnlyAfterConfirm()
+    {
+        using var host = new EditorTestHost();
+        var schoolId = Guid.NewGuid();
+        var textId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(textId, "Кот", "Кот сидит на окне.", folderId: schoolId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.FilterEnCommand.Execute(null);
+        workspace.SelectedNode = workspace.FindFolderNode(schoolId);
+        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(0));
+
+        string? confirmMessage = null;
+        workspace.ConfirmAsync = (_, message) =>
+        {
+            confirmMessage = message;
+            return Task.FromResult(false);
+        };
+
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(
+            confirmMessage,
+            Is.EqualTo("В папке «Школа» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?"));
+        Assert.That(workspace.FindFolderNode(schoolId), Is.Not.Null);
+        Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.True);
+
+        workspace.ConfirmAsync = (_, message) =>
+        {
+            confirmMessage = message;
+            return Task.FromResult(true);
+        };
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(
+            confirmMessage,
+            Is.EqualTo("В папке «Школа» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?"));
+        Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
+        Assert.That(workspace.CustomNodes.OfType<TypingFolderNodeViewModel>(), Is.Empty);
     }
 
     [Test]

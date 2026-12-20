@@ -224,12 +224,8 @@ public sealed class TypingScreenshots
         Assert.That(school.ItemCount, Is.EqualTo(0));
         Assert.That(classroom.ItemCount, Is.EqualTo(0));
         Assert.That(host.Shell.TypingWorkspace.SelectedNode, Is.SameAs(classroom));
-        Assert.That(
-            window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Школа"),
-            Is.True);
-        Assert.That(
-            window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "6А"),
-            Is.True);
+        AssertFolderRowOnScreen(window, "Школа", "0");
+        AssertFolderRowOnScreen(window, "6А", "0");
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-en-folders"));
     }
 
@@ -259,6 +255,25 @@ public sealed class TypingScreenshots
                 .Any(node => node.IsLanguageGroup),
             Is.False);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
+    }
+
+    private static void AssertFolderRowOnScreen(Window window, string name, string count)
+    {
+        var row = window.GetVisualDescendants()
+            .OfType<TreeViewItem>()
+            .Single(item => item.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name)
+                && item.GetVisualDescendants().OfType<TreeViewItem>()
+                    .All(child => !child.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name)));
+        Assert.That(row.IsVisible, Is.True);
+        var origin = row.TranslatePoint(new Point(0, 0), window);
+        Assert.That(origin, Is.Not.Null);
+        Assert.That(origin!.Value.Y, Is.GreaterThan(0).And.LessThan(window.Bounds.Height));
+        Assert.That(
+            row.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == name && block.IsVisible),
+            Is.True);
+        Assert.That(
+            row.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == count && block.IsVisible),
+            Is.True);
     }
 
     private static async Task WaitForEditor(EditorTestHost host)

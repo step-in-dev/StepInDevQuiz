@@ -119,6 +119,9 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     public TypingFolderNodeViewModel? FindFolderNode(Guid id) =>
         TypingWorkspaceLibrary.FindFolder(CustomNodes, id);
 
+    internal int CountTextsInFolder(Guid folderId) =>
+        _library.Custom.Count(item => item.FolderId == folderId);
+
     public async Task LoadAsync()
     {
         try

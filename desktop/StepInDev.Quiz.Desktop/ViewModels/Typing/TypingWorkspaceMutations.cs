@@ -127,7 +127,7 @@ internal sealed class TypingWorkspaceMutations
     {
         var confirmed = await _workspace.ConfirmAsync(
             "Удалить папку",
-            $"Папка «{folder.Name}» и тексты в ней будут удалены. Продолжить?");
+            DeleteFolderConfirmMessage(folder));
         if (!confirmed)
         {
             return;
@@ -138,6 +138,16 @@ internal sealed class TypingWorkspaceMutations
             service.Delete(folder.Id));
         _workspace.ClearEditorPane();
         await _workspace.LoadAsync();
+    }
+
+    private string DeleteFolderConfirmMessage(TypingFolderNodeViewModel folder)
+    {
+        if (_workspace.CountTextsInFolder(folder.Id) > folder.ItemCount)
+        {
+            return $"В папке «{folder.Name}» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?";
+        }
+
+        return $"Папка «{folder.Name}» и тексты в ней будут удалены. Продолжить?";
     }
 
     private async Task DeleteTextAsync(TypingCustomTextNodeViewModel text)
