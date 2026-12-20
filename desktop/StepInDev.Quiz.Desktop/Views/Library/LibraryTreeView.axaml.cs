@@ -58,6 +58,18 @@ public partial class LibraryTreeView : UserControl
         DataContextChanged += OnDataContextChanged;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SyncWorkspaceSubscription();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        UnsubscribeWorkspace();
+        base.OnDetachedFromVisualTree(e);
+    }
+
     internal TreeView LibraryTreeControl => LibraryTree;
 
     internal Border RootDropZoneControl => RootDropZone;
@@ -75,6 +87,8 @@ public partial class LibraryTreeView : UserControl
     internal Control HeaderChromeControl => HeaderChrome;
 
     internal Control SearchChromeControl => SearchChrome;
+
+    internal Control CustomSectionHeaderControl => CustomSectionHeader;
 
     internal void BeginActiveDrag(LibraryItemNodeViewModel item) => _drag.BeginActiveDrag(item);
 
@@ -161,11 +175,14 @@ public partial class LibraryTreeView : UserControl
                 }
             });
 
-    private void OnDataContextChanged(object? sender, EventArgs e)
+    private void OnDataContextChanged(object? sender, EventArgs e) => SyncWorkspaceSubscription();
+
+    private void SyncWorkspaceSubscription()
     {
-        if (_workspace is not null)
+        UnsubscribeWorkspace();
+        if (VisualRoot is null)
         {
-            _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+            return;
         }
 
         _workspace = DataContext as LibraryWorkspaceViewModel;
@@ -173,6 +190,17 @@ public partial class LibraryTreeView : UserControl
         {
             _workspace.PropertyChanged += OnWorkspacePropertyChanged;
         }
+    }
+
+    private void UnsubscribeWorkspace()
+    {
+        if (_workspace is null)
+        {
+            return;
+        }
+
+        _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        _workspace = null;
     }
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -197,6 +225,11 @@ public partial class LibraryTreeView : UserControl
 
     private void RevealBuiltInRow(LibraryBuiltInItemNodeViewModel node)
     {
+        if (VisualRoot is null)
+        {
+            return;
+        }
+
         var row = BuiltInTree.GetVisualDescendants()
             .OfType<TreeViewItem>()
             .FirstOrDefault(item => ReferenceEquals(item.DataContext, node));

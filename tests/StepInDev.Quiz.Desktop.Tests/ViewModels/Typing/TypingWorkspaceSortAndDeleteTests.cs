@@ -180,6 +180,22 @@ public sealed class TypingWorkspaceSortAndDeleteTests
     }
 
     [Test]
+    public async Task OpenCustomAsync_ReportsGetByIdFailure()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        host.TypingTexts.FailNextGetById = true;
+
+        await workspace.OpenCustomAsync(id);
+
+        Assert.That(workspace.SelectedRightPane, Is.Null);
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Текст не найден."]));
+    }
+
+    [Test]
     public async Task OpenCustomAsync_IgnoresStaleLoadWhenSelectionMovesAway()
     {
         using var host = new EditorTestHost();

@@ -83,7 +83,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
         CatalogCode = settings.Code;
-        _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All));
+        if (_builtInTexts.Count == 0)
+        {
+            _builtInTexts = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All));
+        }
+
         var items = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary());
         return items.Select(item => (LibraryItemNodeViewModel)new TypingTextNodeViewModel(item)).ToList();
     }
@@ -105,19 +109,18 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override Task OpenItemAsync(Guid itemId) => OpenCustomAsync(itemId);
 
-    protected override async Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item)
+    protected override Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item)
     {
-        if (item is not TypingBuiltInItemNodeViewModel builtIn)
+        if (item is TypingBuiltInItemNodeViewModel builtIn)
         {
-            return;
+            DetachEditor();
+            IsCatalogSelected = false;
+            var text = new BuiltInTypingText(builtIn.Id, builtIn.Code, builtIn.Title, builtIn.Language, builtIn.Category, builtIn.Body);
+            _editor = new TypingTextEditorViewModel(Shell, this, text);
+            SelectedRightPane = _editor;
         }
 
-        DetachEditor();
-        IsCatalogSelected = false;
-        var text = new BuiltInTypingText(builtIn.Id, builtIn.Code, builtIn.Title, builtIn.Language, builtIn.Category, builtIn.Body);
-        _editor = new TypingTextEditorViewModel(Shell, this, text);
-        SelectedRightPane = _editor;
-        await Task.CompletedTask;
+        return Task.CompletedTask;
     }
 
     protected override void ClearOpenedItem()
@@ -205,6 +208,11 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             TypingText.DisplayTitle(editor.Title),
             StringComparison.Ordinal);
         ApplyEditorToNode(node, editor);
+        if (titleChanged && SortOrder == LibrarySortOrder.Title)
+        {
+            UpdateItemTitleAndReorder(node.Id, editor.Title);
+        }
+
         if ((HasSearchText && titleChanged)
             || (SelectedLanguageFilter is { } filter && editor.Language != filter))
         {
@@ -253,9 +261,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.Create(string.Empty, language, string.Empty, folderId));
-            IsCustomSectionExpanded = true;
-            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
-            await OpenCustomAsync(id);
+            await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
         {
@@ -288,9 +294,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             var folderId = ResolveTargetFolderId();
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.Create(title, language, body, folderId));
-            IsCustomSectionExpanded = true;
-            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
-            await OpenCustomAsync(id);
+            await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
         {
@@ -359,9 +363,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
             var id = await Shell.Services.For<ITypingTextService>().UseAsync(service =>
                 service.DuplicateBuiltIn(builtInId, folderId: null));
-            IsCustomSectionExpanded = true;
-            await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
-            await OpenCustomAsync(id);
+            await OpenCreatedCustomAsync(id);
         }
         catch (Exception ex)
         {
@@ -400,31 +402,29 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             await EnsureCurrentSavedAsync();
+            if (IsStaleCustomOpen(id, selectedAtStart))
+            {
+                return;
+            }
+
+            var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
+            if (IsStaleCustomOpen(id, selectedAtStart))
+            {
+                return;
+            }
+
+            DetachEditor();
+            IsCatalogSelected = false;
+            ClearBuiltInSelection();
+            _editor = new TypingTextEditorViewModel(Shell, this, details);
+            SelectedRightPane = _editor;
+            SelectCustomNode(id);
         }
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
             RestoreBuiltInOrCustomSelection();
-            return;
         }
-
-        if (IsStaleCustomOpen(id, selectedAtStart))
-        {
-            return;
-        }
-
-        var details = await Shell.Services.For<ITypingTextService>().UseAsync(service => service.GetById(id));
-        if (IsStaleCustomOpen(id, selectedAtStart))
-        {
-            return;
-        }
-
-        DetachEditor();
-        IsCatalogSelected = false;
-        ClearBuiltInSelection();
-        _editor = new TypingTextEditorViewModel(Shell, this, details);
-        SelectedRightPane = _editor;
-        SelectCustomNode(id);
     }
 
     private bool IsStaleCustomOpen(Guid id, ViewModelBase? selectedAtStart) =>
@@ -442,11 +442,19 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         try
         {
             SelectedNode = node;
+            SetSelectedNodes([node]);
         }
         finally
         {
             SuppressSelectionHandler = false;
         }
+    }
+
+    private async Task OpenCreatedCustomAsync(Guid id)
+    {
+        IsCustomSectionExpanded = true;
+        await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
+        await OpenCustomAsync(id);
     }
 
     private void ApplyEditorToNode(TypingTextNodeViewModel node, TypingTextEditorViewModel editor)
@@ -464,10 +472,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             node.CreatedAt ?? DateTimeOffset.UtcNow,
             node.UpdatedAt));
         node.SetShowLanguageBadge(SelectedLanguageFilter is null);
-        if (SortOrder == LibrarySortOrder.Title)
-        {
-            UpdateItemTitleAndReorder(node.Id, editor.Title);
-        }
     }
 
     private void DetachEditor()

@@ -256,7 +256,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     {
         try
         {
-            var suggested = SanitizeFileName(TypingText.DisplayTitle(Title)) + ".txt";
+            var suggested = LibrarySelection.SanitizeFileName(TypingText.DisplayTitle(Title), "текст") + ".txt";
             var path = PickSaveTxtPathAsync is not null
                 ? await PickSaveTxtPathAsync(suggested)
                 : await ShellDialogs.PickSaveTxtPathAsync(suggested);
@@ -373,13 +373,6 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         HasUnsupportedChars = true;
         CanNormalizeForKeyboard = false;
         UnsupportedCharsSummary = message;
-    }
-
-    private static string SanitizeFileName(string title)
-    {
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(title.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
-        return cleaned.Length == 0 ? "text" : cleaned;
     }
 }
 

@@ -198,9 +198,21 @@ internal sealed class LibraryTreeDragController
         return _view.BuiltInSectionControl.IsVisible && IsDragOver(_view.BuiltInSectionControl, e);
     }
 
-    private bool IsOverLibraryChrome(DragEventArgs e) =>
-        (_view.HeaderChromeControl.IsVisible && IsDragOver(_view.HeaderChromeControl, e))
-        || IsDragOver(_view.SearchChromeControl, e);
+    private bool IsOverLibraryChrome(DragEventArgs e)
+    {
+        if (_view.HeaderChromeControl.IsVisible && IsDragOver(_view.HeaderChromeControl, e))
+        {
+            return true;
+        }
+
+        if (IsDragOver(_view.SearchChromeControl, e))
+        {
+            return true;
+        }
+
+        return _view.CustomSectionHeaderControl.IsVisible
+            && IsDragOver(_view.CustomSectionHeaderControl, e);
+    }
 
     private DropTarget ResolveDropTarget(DragEventArgs e)
     {

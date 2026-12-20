@@ -56,6 +56,41 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
+    public async Task NewFolder_WhileBuiltInOpen_SelectsFolderWithoutReselectingBuiltIn()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
+
+        await workspace.NewFolderCommand.ExecuteAsync(null);
+
+        var folder = Folder(workspace, "6А");
+        Assert.That(workspace.SelectedNode, Is.SameAs(folder));
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).IsBuiltIn, Is.True);
+    }
+
+    [Test]
+    public async Task LanguageFilter_WhileFolderSelectedAndBuiltInOpen_DoesNotReselectBuiltIn()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectBuiltInNodeAsync(workspace.FindBuiltInNode("ru-warmup-01")!);
+        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        await WaitUntilAsync(() => workspace.SelectedBuiltInNode is null);
+
+        workspace.FilterEnCommand.Execute(null);
+
+        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+    }
+
+    [Test]
     public async Task NewFolder_WhileLanguageFiltered_StaysVisibleIsSelectedAndAcceptsNewText()
     {
         using var host = new EditorTestHost();
@@ -268,7 +303,9 @@ public sealed class TypingWorkspaceFolderFilterTests
         await workspace.OpenCustomAsync(textId);
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
         editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
-        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        var folder = workspace.FindFolderNode(folderId)!;
+        workspace.SelectedNode = folder;
+        workspace.SetSelectedNodes([folder]);
         workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
         await WaitUntilAsync(() => host.Notifier.Errors.Any());
 

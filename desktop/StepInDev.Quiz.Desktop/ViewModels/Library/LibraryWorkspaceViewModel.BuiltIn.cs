@@ -90,8 +90,7 @@ public abstract partial class LibraryWorkspaceViewModel
             SuppressSelectionHandler = true;
             try
             {
-                SelectedNode = null;
-                SetSelectedNodes([]);
+                ClearCustomSelectionCore();
             }
             finally
             {
@@ -158,7 +157,7 @@ public abstract partial class LibraryWorkspaceViewModel
         var selected = _builtIn.Rebuild(
             (expanded, isSearching) => BuildBuiltInProjection(expanded, isSearching, SearchText),
             SearchText,
-            OpenedBuiltInId ?? SelectedBuiltInNode?.Id);
+            BuiltInSelectionIdToRestore());
         BuiltInItemCount = _builtIn.ItemCount;
         SelectedBuiltInNode = selected;
         if (selected is not null && revealSelected)
@@ -187,8 +186,7 @@ public abstract partial class LibraryWorkspaceViewModel
             SuppressSelectionHandler = true;
             try
             {
-                SelectedNode = null;
-                SetSelectedNodes([]);
+                ClearCustomSelectionCore();
             }
             finally
             {
@@ -202,5 +200,14 @@ public abstract partial class LibraryWorkspaceViewModel
 
         SelectedBuiltInNode = null;
         RestoreSelectionToOpenedItem();
+    }
+
+    private string? BuiltInSelectionIdToRestore() =>
+        SelectedNode is null ? OpenedBuiltInId ?? SelectedBuiltInNode?.Id : null;
+
+    private void ClearCustomSelectionCore()
+    {
+        SelectedNode = null;
+        SetSelectedNodes([]);
     }
 }
