@@ -118,6 +118,10 @@ public partial class CrosswordWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override void ClearOpenedItem() => SelectedDetails = null;
 
+    protected override void CancelOpenedItemPendingSave() => SelectedDetails?.Detach();
+
+    protected override void ResumeOpenedItemPendingSave() => SelectedDetails?.ResumeAutosave();
+
     protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
         preferences.CrosswordCollapsedFolderIds ?? [];
 

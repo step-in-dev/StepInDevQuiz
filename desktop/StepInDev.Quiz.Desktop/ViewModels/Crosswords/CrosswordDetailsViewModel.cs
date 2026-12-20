@@ -85,6 +85,16 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _save.CancelPending();
     }
 
+    internal void ResumeAutosave()
+    {
+        if (!_dirty)
+        {
+            return;
+        }
+
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
+    }
+
     [RelayCommand]
     private Task CopyCodeAsync() =>
         TakeCodeShareActions.CopyTextAsync(

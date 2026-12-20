@@ -170,6 +170,16 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     public void Detach() => _save.CancelPending();
 
+    internal void ResumeAutosave()
+    {
+        if (!_dirty)
+        {
+            return;
+        }
+
+        QueueSave();
+    }
+
     [RelayCommand]
     private void NormalizeForKeyboard()
     {

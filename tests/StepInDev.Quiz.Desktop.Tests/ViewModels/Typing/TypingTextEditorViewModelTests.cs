@@ -321,6 +321,10 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
         Assert.That(editor.Body, Is.EqualTo("Кот сидит на окне снова."));
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Ошибка удаления текста."]));
+
+        await Task.Delay(400);
+        Assert.That(host.TypingTexts.Items[id].Body, Is.EqualTo("Кот сидит на окне снова."));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
     }
 
     private static TypingTextDetails SeedDetails(EditorTestHost host, string title, string body)

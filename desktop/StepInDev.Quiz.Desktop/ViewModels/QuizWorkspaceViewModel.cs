@@ -174,6 +174,16 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
         SelectedEditor = null;
     }
 
+    protected override void CancelOpenedItemPendingSave() => SelectedEditor?.CancelPendingSave();
+
+    protected override void ResumeOpenedItemPendingSave()
+    {
+        if (SelectedEditor is { IsDirty: true } editor)
+        {
+            editor.NotifyEdited();
+        }
+    }
+
     protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
         preferences.QuizCollapsedFolderIds ?? [];
 

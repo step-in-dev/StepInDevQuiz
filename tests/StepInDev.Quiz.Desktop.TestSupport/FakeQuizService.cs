@@ -22,6 +22,8 @@ public sealed class FakeQuizService : IQuizService
 
     public Func<Guid, CancellationToken, Task>? BeforeGetByIdAsync { get; set; }
 
+    public Func<Task>? AfterDeleteAsync { get; set; }
+
     public string SaveFailureMessage { get; set; } = "Ошибка сохранения";
 
     public Guid? GetFolderId(Guid quizId) => _folderIds.GetValueOrDefault(quizId);
@@ -124,13 +126,16 @@ public sealed class FakeQuizService : IQuizService
         return Task.CompletedTask;
     }
 
-    public Task Delete(Guid id, CancellationToken cancellationToken = default)
+    public async Task Delete(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         _quizzes.Remove(id);
         _folderIds.Remove(id);
         _lastAttemptAt.Remove(id);
-        return Task.CompletedTask;
+        if (AfterDeleteAsync is not null)
+        {
+            await AfterDeleteAsync();
+        }
     }
 
     public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)

@@ -183,6 +183,14 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
     protected abstract void ClearOpenedItem();
 
+    protected virtual void CancelOpenedItemPendingSave()
+    {
+    }
+
+    protected virtual void ResumeOpenedItemPendingSave()
+    {
+    }
+
     protected abstract IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences);
 
     protected abstract UiPreferences WithCollapsedFolderIds(UiPreferences current, IReadOnlyList<Guid> ids);
@@ -369,41 +377,57 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             var deletingOpenItem = openItemId is Guid openId &&
                 (itemIds.Contains(openId) || LibrarySelection.IsItemInDeletedFolder(openId, folderIds, _tree));
 
-            if (!deletingOpenItem)
+            if (deletingOpenItem)
+            {
+                CancelOpenedItemPendingSave();
+            }
+            else
             {
                 await EnsureCurrentSavedAsync();
             }
 
-            var historyItemIds = LibrarySelection.CollectDeletedItemIds(folderIds, itemIds, _tree);
-            foreach (var itemId in itemIds)
-            {
-                await DeleteItemCoreAsync(itemId);
-            }
-
-            foreach (var folderId in folderIds)
-            {
-                await DeleteFolderCoreAsync(folderId);
-            }
-
-            OnItemsDeleted(historyItemIds, folderIds);
-
-            if (deletingOpenItem)
-            {
-                ClearOpenedItem();
-            }
-
-            SuppressSelectionHandler = true;
             try
             {
-                SelectedNode = null;
-                SetSelectedNodes([]);
-            }
-            finally
-            {
-                SuppressSelectionHandler = false;
-            }
+                var historyItemIds = LibrarySelection.CollectDeletedItemIds(folderIds, itemIds, _tree);
+                foreach (var itemId in itemIds)
+                {
+                    await DeleteItemCoreAsync(itemId);
+                }
 
-            await RebuildTreeAsync(selectItemId: deletingOpenItem ? null : OpenedItemId);
+                foreach (var folderId in folderIds)
+                {
+                    await DeleteFolderCoreAsync(folderId);
+                }
+
+                OnItemsDeleted(historyItemIds, folderIds);
+
+                if (deletingOpenItem)
+                {
+                    ClearOpenedItem();
+                }
+
+                SuppressSelectionHandler = true;
+                try
+                {
+                    SelectedNode = null;
+                    SetSelectedNodes([]);
+                }
+                finally
+                {
+                    SuppressSelectionHandler = false;
+                }
+
+                await RebuildTreeAsync(selectItemId: deletingOpenItem ? null : OpenedItemId);
+            }
+            catch
+            {
+                if (deletingOpenItem)
+                {
+                    ResumeOpenedItemPendingSave();
+                }
+
+                throw;
+            }
         }
         catch (Exception ex)
         {

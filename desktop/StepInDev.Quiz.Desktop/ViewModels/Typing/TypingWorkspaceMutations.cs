@@ -137,17 +137,27 @@ internal sealed class TypingWorkspaceMutations
             return;
         }
 
-        if (await OpenEditorIsInFolderAsync(folder.Id))
+        var detachedEditor = await OpenEditorIsInFolderAsync(folder.Id) ? _workspace.Editor : null;
+        if (detachedEditor is not null)
         {
-            _workspace.Editor?.Detach();
+            detachedEditor.Detach();
         }
         else
         {
             await _workspace.EnsureCurrentSavedAsync();
         }
 
-        await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service =>
-            service.Delete(folder.Id));
+        try
+        {
+            await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service =>
+                service.Delete(folder.Id));
+        }
+        catch
+        {
+            detachedEditor?.ResumeAutosave();
+            throw;
+        }
+
         _workspace.ClearEditorPane();
         await _workspace.LoadAsync();
     }
@@ -172,17 +182,28 @@ internal sealed class TypingWorkspaceMutations
             return;
         }
 
+        TypingTextEditorViewModel? detachedEditor = null;
         if (_workspace.Editor is { IsCustom: true } editor && editor.Id == text.Id)
         {
             editor.Detach();
+            detachedEditor = editor;
         }
         else
         {
             await _workspace.EnsureCurrentSavedAsync();
         }
 
-        await _workspace.Shell.Services.For<ITypingTextService>().UseAsync(service =>
-            service.Delete(text.Id));
+        try
+        {
+            await _workspace.Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.Delete(text.Id));
+        }
+        catch
+        {
+            detachedEditor?.ResumeAutosave();
+            throw;
+        }
+
         _workspace.ClearEditorPane();
         await _workspace.LoadAsync();
     }
