@@ -9,16 +9,27 @@ public sealed class FakeTypingFolderService : ITypingFolderService
 
     public FakeTypingFolderService(FakeTypingTextService? texts = null) => _texts = texts;
 
+    public TaskCompletionSource<bool>? ListEntered { get; set; }
+
+    public TaskCompletionSource<bool>? HoldList { get; set; }
+
     public void Seed(TypingFolderSummary folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
         _folders.Add(folder);
     }
 
-    public Task<IReadOnlyList<TypingFolderSummary>> List(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TypingFolderSummary>> List(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult<IReadOnlyList<TypingFolderSummary>>(_folders.ToList());
+        ListEntered?.TrySetResult(true);
+        if (HoldList is not null)
+        {
+            await HoldList.Task.WaitAsync(cancellationToken);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return _folders.ToList();
     }
 
     public Task<Guid> Create(string name, CancellationToken cancellationToken = default)

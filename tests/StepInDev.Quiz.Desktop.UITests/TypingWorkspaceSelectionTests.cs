@@ -64,6 +64,48 @@ public sealed class TypingWorkspaceSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task CatalogTileAndTreeSelection_StayMutuallyExclusive()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Кот",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+
+        ClickRow(window, "Кот");
+        await WaitForEditor(workspace, builtIn: false);
+        ClickCatalogTile(window);
+        await WaitForCatalog(workspace);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.IsCatalogSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.Null);
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+        Assert.That(CustomTree(window).SelectedItem, Is.Null);
+        Assert.That(BuiltInTree(window).SelectedItem, Is.Null);
+        Assert.That(CatalogTile(window).Classes.Contains("active"), Is.True);
+
+        ClickRow(window, "Кот");
+        await WaitForEditor(workspace, builtIn: false);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.IsCatalogSelected, Is.False);
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingTextNodeViewModel>());
+        Assert.That(CatalogTile(window).Classes.Contains("active"), Is.False);
+        Assert.That(CustomTree(window).SelectedItem, Is.SameAs(workspace.SelectedNode));
+    }
+
+    [AvaloniaTest]
     public async Task ClickingALibraryHeader_KeepsTheOpenTextSelected()
     {
         using var host = new EditorTestHost();
@@ -421,6 +463,17 @@ public sealed class TypingWorkspaceSelectionTests
 
     private static void ClickRow(Window window, string title) => ClickVisual(window, FindRow(window, title));
 
+    private static void ClickCatalogTile(Window window) => ClickVisual(window, CatalogTile(window));
+
+    private static Button CatalogTile(Window window) =>
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("typing-catalog-tile"));
+
+    private static TreeView CustomTree(Window window) =>
+        window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "LibraryTree");
+
+    private static TreeView BuiltInTree(Window window) =>
+        window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
+
     private static void DoubleClickRow(Window window, string title)
     {
         var row = FindRow(window, title);
@@ -482,5 +535,21 @@ public sealed class TypingWorkspaceSelectionTests
         }
 
         Assert.Fail("Редактор текста не открылся.");
+    }
+
+    private static async Task WaitForCatalog(TypingWorkspaceViewModel workspace)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (workspace.SelectedRightPane is TypingCatalogSettingsViewModel)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Панель свободного тренажёра не открылась.");
     }
 }

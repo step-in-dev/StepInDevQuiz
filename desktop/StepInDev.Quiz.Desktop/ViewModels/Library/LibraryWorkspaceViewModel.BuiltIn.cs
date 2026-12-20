@@ -56,7 +56,8 @@ public abstract partial class LibraryWorkspaceViewModel
         bool isSearching,
         string searchText) => ([], 0);
 
-    protected virtual Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item) => Task.CompletedTask;
+    protected virtual Task OpenBuiltInItemAsync(string builtInId, int navigationVersion) =>
+        Task.CompletedTask;
 
     public LibraryBuiltInItemNodeViewModel? FindBuiltInNode(string id) => _builtIn.FindItem(id);
 

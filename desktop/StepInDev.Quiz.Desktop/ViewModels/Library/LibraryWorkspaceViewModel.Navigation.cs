@@ -82,11 +82,7 @@ public abstract partial class LibraryWorkspaceViewModel
                 await OpenItemAsync(itemId, version);
                 break;
             case LibraryTargetKind.BuiltInItem when target.Key is { } builtInId:
-                if (FindBuiltInNode(builtInId) is { } item)
-                {
-                    await OpenBuiltInItemAsync(item);
-                }
-
+                await OpenBuiltInItemAsync(builtInId, version);
                 break;
             case LibraryTargetKind.WorkspacePanel when target.Key is { } key:
                 await OpenWorkspacePanelAsync(key, version);

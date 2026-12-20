@@ -17,6 +17,10 @@ public sealed class FakeTypingCatalogService : ITypingCatalogService
 
     public bool FailNextGetSettings { get; set; }
 
+    public bool FailUpdates { get; set; }
+
+    public string UpdateFailureMessage { get; set; } = "Не удалось сохранить каталог.";
+
     public TypingCatalogSettings Settings => _settings;
 
     public Task<TypingCatalogSettings> GetSettings(CancellationToken cancellationToken = default)
@@ -38,6 +42,10 @@ public sealed class FakeTypingCatalogService : ITypingCatalogService
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
         UpdateCallCount++;
+        if (FailUpdates)
+        {
+            throw new IOException(UpdateFailureMessage);
+        }
         _settings = _settings with
         {
             EnableRu = request.EnableRu,

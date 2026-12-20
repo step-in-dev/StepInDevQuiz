@@ -145,10 +145,12 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         {
             await EnsureCurrentSavedAsync();
             await MoveItemCoreAsync(itemId, folderId);
-            await RebuildTreeAsync(selectTarget: LibraryTarget.CustomItem(itemId), expandSelectedParent: true);
+            var version = await RebuildTreeAsync(
+                selectTarget: LibraryTarget.CustomItem(itemId),
+                expandSelectedParent: true);
             if (OpenedTarget != LibraryTarget.CustomItem(itemId))
             {
-                await NavigateToAsync(LibraryTarget.CustomItem(itemId));
+                await OpenItemAsync(itemId, version);
             }
         }
         catch (Exception ex)

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -59,7 +60,17 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         await RefreshCountAsync();
     }
 
-    public Task SaveQuietAsync() => PersistAsync();
+    public async Task SaveQuietAsync()
+    {
+        try
+        {
+            await PersistAsync();
+        }
+        catch (Exception ex)
+        {
+            throw new QuizSaveException(ex);
+        }
+    }
 
     partial void OnEnableRuChanged(bool value) => QueueSave();
 
@@ -125,7 +136,19 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
             return;
         }
 
-        _ = PersistAsync();
+        _ = PersistFromAutosaveAsync();
+    }
+
+    private async Task PersistFromAutosaveAsync()
+    {
+        try
+        {
+            await PersistAsync();
+        }
+        catch (Exception)
+        {
+            // PersistAsync already reported the failure.
+        }
     }
 
     private async Task PersistAsync()
@@ -152,6 +175,7 @@ public partial class TypingCatalogSettingsViewModel : ViewModelBase
         {
             _shell.MarkSaveFailed(ex);
             _workspace.NotifyCaughtError(ex);
+            throw;
         }
     }
 

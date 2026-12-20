@@ -337,7 +337,15 @@ public partial class LibraryTreeView : UserControl
             return;
         }
 
-        SyncBuiltInTreeSelection(_workspace, revealBuiltIn: false);
+        _syncingSelection = true;
+        try
+        {
+            SyncBuiltInTreeSelection(_workspace, revealBuiltIn: false);
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
     }
 
     private static void OnBuiltInTreeDoubleTapped(object? sender, TappedEventArgs e) =>

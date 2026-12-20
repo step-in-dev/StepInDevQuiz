@@ -107,6 +107,7 @@ public sealed class TypingWorkspaceFolderFilterTests
         Assert.That(host.TypingCatalog.UpdateCallCount, Is.GreaterThan(saved));
 
         Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindFolderNode(folderId)));
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(catalog));
         Assert.That(host.TypingCatalog.Settings.EnableEn, Is.False);
     }
 

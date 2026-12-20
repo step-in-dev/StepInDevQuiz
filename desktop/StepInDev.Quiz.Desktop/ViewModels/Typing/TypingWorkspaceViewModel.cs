@@ -137,15 +137,23 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
         SelectedRightPane = _editor;
     }
 
-    protected override Task OpenBuiltInItemAsync(LibraryBuiltInItemNodeViewModel item)
+    protected override Task OpenBuiltInItemAsync(string builtInId, int navigationVersion)
     {
-        if (item is TypingBuiltInItemNodeViewModel builtIn)
+        if (!IsNavigationCurrent(navigationVersion))
         {
-            DetachEditor();
-            _editor = new TypingTextEditorViewModel(Shell, this, builtIn.Text);
-            SelectedRightPane = _editor;
+            return Task.CompletedTask;
         }
 
+        var text = BuiltInText(builtInId)
+            ?? (FindBuiltInNode(builtInId) as TypingBuiltInItemNodeViewModel)?.Text;
+        if (text is null)
+        {
+            throw new InvalidOperationException("Встроенный текст не найден.");
+        }
+
+        DetachEditor();
+        _editor = new TypingTextEditorViewModel(Shell, this, text);
+        SelectedRightPane = _editor;
         return Task.CompletedTask;
     }
 
@@ -457,8 +465,10 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private async Task OpenCreatedCustomAsync(Guid id)
     {
-        await RebuildTreeAsync(selectTarget: LibraryTarget.CustomItem(id), expandSelectedParent: true);
-        await OpenCustomAsync(id);
+        var version = await RebuildTreeAsync(
+            selectTarget: LibraryTarget.CustomItem(id),
+            expandSelectedParent: true);
+        await OpenItemAsync(id, version);
     }
 
     private void ApplyEditorToNode(TypingTextNodeViewModel node, TypingTextEditorViewModel editor)

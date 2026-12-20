@@ -425,6 +425,113 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Не удалось загрузить каталог."]));
     }
 
+    [Test]
+    public async Task FailedCatalogSave_KeepsCatalogPaneWhenOpeningCustom()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectCatalogCommand.ExecuteAsync(null);
+        var catalog = (TypingCatalogSettingsViewModel)workspace.SelectedRightPane!;
+        host.TypingCatalog.FailUpdates = true;
+        catalog.EnableEn = false;
+
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
+
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(catalog));
+        Assert.That(workspace.IsCatalogSelected, Is.True);
+        Assert.That(workspace.SelectedNode, Is.Null);
+        Assert.That(catalog.EnableEn, Is.False);
+        Assert.That(host.Notifier.Errors, Is.Not.Empty);
+        Assert.That(host.Notifier.Errors, Has.All.EqualTo("Не удалось сохранить каталог."));
+    }
+
+    [Test]
+    public async Task NewText_DoesNotOverrideANewerClickDuringRebuild()
+    {
+        using var host = new EditorTestHost();
+        var openId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: openId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(openId));
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingFolders.ListEntered = entered;
+        host.TypingFolders.HoldList = release;
+
+        var creating = workspace.NewTextCommand.ExecuteAsync(null);
+        await entered.Task;
+        var createdId = host.TypingTexts.Items.Keys.Single(id => id != openId);
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(openId));
+        release.TrySetResult(true);
+        await creating;
+
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(openId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(openId));
+        Assert.That(workspace.FindCustomNode(createdId), Is.Not.Null);
+    }
+
+    [Test]
+    public async Task MoveItemByDrag_DoesNotOverrideANewerClickDuringRebuild()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var draggedId = Guid.NewGuid();
+        var openId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", Now));
+        host.TypingTexts.Seed(Details("Кот", Now, folderId, draggedId));
+        host.TypingTexts.Seed(Details("Дом", Now, id: openId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(openId));
+
+        var entered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.TypingFolders.ListEntered = entered;
+        host.TypingFolders.HoldList = release;
+
+        var moving = workspace.MoveItemByDragAsync(draggedId, null);
+        await entered.Task;
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(openId));
+        release.TrySetResult(true);
+        await moving;
+
+        Assert.That(host.TypingTexts.Items[draggedId].FolderId, Is.Null);
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(openId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(openId));
+    }
+
+    [Test]
+    public async Task MissingBuiltInNode_RestoresOpenedItemSelection()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.SelectNodeAsync(workspace.FindCustomNode(id));
+        var missing = new TypingBuiltInItemNodeViewModel(
+            new BuiltInTypingText(
+                "missing-built-in",
+                "AAAAAA",
+                "Нет такого",
+                TypingLanguage.Ru,
+                TypingCategory.Warmup,
+                "Нет такого текста."));
+
+        await workspace.SelectBuiltInNodeAsync(missing);
+
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(id));
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(id));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Встроенный текст не найден."]));
+    }
+
     private static List<string> TitlesIn(TypingWorkspaceViewModel workspace, LibraryDateBucket bucket) =>
         workspace.TreeRoots
             .OfType<LibraryDateGroupNodeViewModel>()
