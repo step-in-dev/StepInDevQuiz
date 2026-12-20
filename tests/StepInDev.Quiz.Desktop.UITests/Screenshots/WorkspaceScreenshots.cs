@@ -126,6 +126,24 @@ public sealed class WorkspaceScreenshots
     }
 
     [AvaloniaTest]
+    public async Task Workspace_SharedTreePaneWidthAcrossSections()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.QuizWorkspace.LoadAsync();
+        host.Shell.TreePaneWidth = 410;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-quizzes"));
+
+        await host.Shell.SelectSectionAsync(WorkspaceSection.Crosswords);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-crosswords"));
+
+        await host.Shell.SelectSectionAsync(WorkspaceSection.Typing);
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "workspace-shared-tree-pane-typing"));
+    }
+
+    [AvaloniaTest]
     public void Workspace_TreeLongNamesEllipsis()
     {
         using var host = new EditorTestHost();

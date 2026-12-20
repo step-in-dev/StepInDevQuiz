@@ -22,6 +22,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly DesktopReviewServer? _reviewServer;
     private readonly DebounceGate _savedFadeGate = new();
     private readonly WorkspaceDialogController _dialogs;
+    private readonly TreePaneWidthController _treePaneWidth;
 
     public MainViewModel()
         : this(null)
@@ -38,6 +39,7 @@ public partial class MainViewModel : ViewModelBase
         _web = new WebServerController(this, webServer);
         _reviewServer = reviewServer;
         _dialogs = new WorkspaceDialogController(this);
+        _treePaneWidth = new TreePaneWidthController(this);
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
@@ -112,6 +114,9 @@ public partial class MainViewModel : ViewModelBase
     public partial ViewModelBase? CurrentPage { get; set; }
 
     [ObservableProperty]
+    public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSaveFailed))]
     [NotifyPropertyChangedFor(nameof(IsSaveStatusHidden))]
     [NotifyPropertyChangedFor(nameof(SaveStatusText))]
@@ -179,7 +184,8 @@ public partial class MainViewModel : ViewModelBase
             var services = await Task.Run(DesktopComposition.BuildServiceProviderAsync).ConfigureAwait(true);
             onServicesBuilt(services);
             Services.Attach(services);
-            await _web.LoadUiPreferencesAsync().ConfigureAwait(true);
+            var preferences = await _web.LoadUiPreferencesAsync().ConfigureAwait(true);
+            _treePaneWidth.ApplyLoadedIfUnset(preferences);
             await ReloadMarkScalesAsync().ConfigureAwait(true);
             await ShowWorkspaceAsync().ConfigureAwait(true);
             if (StartWebServerOnLaunch)
@@ -415,6 +421,15 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand(CanExecute = nameof(CanUseSelectedUrl))]
     private Task OpenUrlAsync() => _web.OpenUrlAsync();
+
+    partial void OnTreePaneWidthChanged(double value) =>
+        _treePaneWidth.HandleChanged(value, normalized => TreePaneWidth = normalized);
+
+    internal void ApplyLoadedTreePaneWidthIfUnset(UiPreferences preferences) =>
+        _treePaneWidth.ApplyLoadedIfUnset(preferences);
+
+    internal Task EnsureTreePaneWidthLoadedAsync() =>
+        _treePaneWidth.EnsureLoadedAsync();
 
     partial void OnPortChanged(decimal? value) => _web.OnPortChanged(value);
 

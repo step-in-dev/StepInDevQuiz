@@ -72,7 +72,7 @@ public sealed class QuizTreeTrimmedToolTipTests
 
     internal static void SeedTree(QuizWorkspaceViewModel workspace)
     {
-        workspace.TreePaneWidth = UiPreferences.DefaultTreePaneWidth;
+        workspace.Shell.TreePaneWidth = UiPreferences.DefaultTreePaneWidth;
         workspace.TreeRoots.Clear();
 
         var now = DateTimeOffset.UtcNow;

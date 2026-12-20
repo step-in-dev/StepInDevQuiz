@@ -24,7 +24,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
             (current, ids) => WithCollapsedFolderIds(current, ids));
     }
 
-    protected MainViewModel Shell { get; }
+    public MainViewModel Shell { get; }
 
     protected bool SuppressSelectionHandler { get; set; }
 
@@ -40,9 +40,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     public bool IsSingleFolderSelected => GetSingleSelectedFolder() is not null;
 
     public bool IsSingleItemSelected => GetSingleSelectedItem() is not null;
-
-    [ObservableProperty]
-    public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSearchText))]
@@ -223,7 +220,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     private async Task LoadWorkspacePreferencesAsync()
     {
         var preferences = await _preferences.LoadAsync();
-        _preferences.RunWithoutTreePaneWidthSave(() => TreePaneWidth = preferences.TreePaneWidth);
+        Shell.ApplyLoadedTreePaneWidthIfUnset(preferences);
         _tree.CollapsedFolderIds = [.. ReadCollapsedFolderIds(preferences)];
         _preferences.RunWithoutSortSave(() => SortOrder = ReadSortOrder(preferences));
     }
@@ -252,9 +249,6 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
         _ = ReprojectKeepingSelectionAsync();
         _ = _preferences.PersistSortOrderAsync(value);
     }
-
-    partial void OnTreePaneWidthChanged(double value) =>
-        _preferences.HandleTreePaneWidthChanged(value, normalized => TreePaneWidth = normalized);
 
     partial void OnSelectedNodeChanged(ViewModelBase? value)
     {

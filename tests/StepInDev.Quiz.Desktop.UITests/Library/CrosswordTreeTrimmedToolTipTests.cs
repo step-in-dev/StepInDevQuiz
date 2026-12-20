@@ -51,7 +51,7 @@ public sealed class CrosswordTreeTrimmedToolTipTests
 
     internal static void SeedTree(CrosswordWorkspaceViewModel workspace)
     {
-        workspace.TreePaneWidth = UiPreferences.DefaultTreePaneWidth;
+        workspace.Shell.TreePaneWidth = UiPreferences.DefaultTreePaneWidth;
         workspace.TreeRoots.Clear();
 
         var now = DateTimeOffset.UtcNow;

@@ -181,7 +181,7 @@ internal sealed class WebServerController
         _ = PersistStartWebServerOnLaunchAsync(value);
     }
 
-    public async Task LoadUiPreferencesAsync()
+    public async Task<UiPreferences> LoadUiPreferencesAsync()
     {
         var preferences = await _owner.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load());
         var normalized = preferences.Normalized();
@@ -199,6 +199,7 @@ internal sealed class WebServerController
         }
 
         RebuildUrls();
+        return normalized;
     }
 
     public void RebuildUrls()

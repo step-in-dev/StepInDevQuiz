@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using StepInDev.Quiz.Application.Quizzes;
 
 namespace StepInDev.Quiz.Desktop.ViewModels;
@@ -9,8 +8,6 @@ internal sealed class LibraryPreferencesController
     private readonly Action<Exception> _notifyError;
     private readonly Func<UiPreferences, LibrarySortOrder, UiPreferences> _withSortOrder;
     private readonly Func<UiPreferences, IReadOnlyList<Guid>, UiPreferences> _withCollapsedFolderIds;
-    private readonly DebounceGate _treePaneWidthSave = new();
-    private bool _suppressTreePaneWidthSave;
     private bool _suppressSortSave;
 
     public LibraryPreferencesController(
@@ -31,19 +28,6 @@ internal sealed class LibraryPreferencesController
         (await _shell.Services.For<IUiPreferencesStore>().UseAsync(store => store.Load()))
             .Normalized();
 
-    public void RunWithoutTreePaneWidthSave(Action apply)
-    {
-        _suppressTreePaneWidthSave = true;
-        try
-        {
-            apply();
-        }
-        finally
-        {
-            _suppressTreePaneWidthSave = false;
-        }
-    }
-
     public void RunWithoutSortSave(Action apply)
     {
         _suppressSortSave = true;
@@ -55,23 +39,6 @@ internal sealed class LibraryPreferencesController
         {
             _suppressSortSave = false;
         }
-    }
-
-    public void HandleTreePaneWidthChanged(double value, Action<double> applyNormalized)
-    {
-        if (_suppressTreePaneWidthSave)
-        {
-            return;
-        }
-
-        var normalized = new UiPreferences(value).Normalized().TreePaneWidth;
-        if (Math.Abs(normalized - value) > 0.01)
-        {
-            applyNormalized(normalized);
-            return;
-        }
-
-        _ = PersistTreePaneWidthAsync(normalized);
     }
 
     public async Task PersistSortOrderAsync(LibrarySortOrder order)
@@ -97,27 +64,6 @@ internal sealed class LibraryPreferencesController
         catch (Exception ex)
         {
             rollback();
-            _notifyError(ex);
-        }
-    }
-
-    private async Task PersistTreePaneWidthAsync(double width)
-    {
-        try
-        {
-            await _treePaneWidthSave.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await _shell.Services.For<IUiPreferencesStore>().UseAsync(store =>
-                    store.Update(current => current with { TreePaneWidth = width }, cancellationToken));
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
             _notifyError(ex);
         }
     }

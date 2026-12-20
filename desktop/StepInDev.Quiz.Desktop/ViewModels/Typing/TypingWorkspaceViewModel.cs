@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using StepInDev.Quiz.Application.Quizzes;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Typing;
 
@@ -20,7 +19,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         Shell = shell;
     }
 
-    private MainViewModel Shell { get; }
+    public MainViewModel Shell { get; }
 
     internal Func<string, string, string, string, Task<string?>> PromptTextAsync { get; set; } =
         ShellDialogs.PromptTextAsync;
@@ -28,9 +27,6 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
 
     internal Func<Task<string?>>? PickOpenTxtPathAsync { get; set; }
-
-    [ObservableProperty]
-    public partial double TreePaneWidth { get; set; } = UiPreferences.DefaultTreePaneWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSearchText))]
@@ -77,6 +73,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     {
         try
         {
+            await Shell.EnsureTreePaneWidthLoadedAsync();
             var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
             CatalogCode = settings.Code;
             _library.Replace(

@@ -10,7 +10,7 @@
                Background="Transparent">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                <ColumnDefinition Width="{Binding Shell.TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
                                   MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
                                   MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
                 <ColumnDefinition Width="12" />

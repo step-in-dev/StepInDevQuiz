@@ -75,7 +75,7 @@ public sealed class LibraryTreeScreenshots
         using var host = CreateQuizHost();
         await host.Workspace.LoadAsync();
         host.Workspace.NowProvider = () => Now;
-        host.Workspace.TreePaneWidth = UiPreferences.MinTreePaneWidth;
+        host.Shell.TreePaneWidth = UiPreferences.MinTreePaneWidth;
         var window = ShowQuizWorkspace(host);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "library-tree-min-width"));
 
