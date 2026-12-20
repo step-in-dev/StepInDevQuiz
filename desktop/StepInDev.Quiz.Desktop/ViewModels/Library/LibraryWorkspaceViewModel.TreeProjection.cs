@@ -35,15 +35,41 @@ public abstract partial class LibraryWorkspaceViewModel
 
     protected Task ReprojectKeepingSelectionAsync()
     {
+        var (itemId, folderId, dateBucket) = SelectionToKeep();
         if (IsDateGrouped)
         {
-            var dateBucket = SelectedNode is LibraryDateGroupNodeViewModel group ? group.Bucket : (LibraryDateBucket?)null;
-            // OpenedItemId is the fallback when the selected date bucket disappears after reproject.
-            return ApplyTreeProjectionAsync(OpenedItemId, null, false, revealTarget: false, dateBucket);
+            return ApplyTreeProjectionAsync(itemId, null, false, revealTarget: false, dateBucket);
         }
 
-        var folder = SelectedNode as LibraryFolderNodeViewModel;
-        return ApplyTreeProjectionAsync(folder is null ? OpenedItemId : null, folder?.Id, false, revealTarget: false);
+        return ApplyTreeProjectionAsync(itemId, folderId, false, revealTarget: false);
+    }
+
+    // Keep the row the user just clicked (or a built-in / folder / date bucket), not the item
+    // that is still open while its save reorders the tree.
+    private (Guid? ItemId, Guid? FolderId, LibraryDateBucket? DateBucket) SelectionToKeep()
+    {
+        if (SelectedBuiltInNode is not null)
+        {
+            return (null, null, null);
+        }
+
+        if (SelectedNode is LibraryDateGroupNodeViewModel group)
+        {
+            // OpenedItemId is the fallback when the selected date bucket disappears after reproject.
+            return (OpenedItemId, null, group.Bucket);
+        }
+
+        if (SelectedNode is LibraryFolderNodeViewModel folder)
+        {
+            return (null, folder.Id, null);
+        }
+
+        if (SelectedNode is LibraryItemNodeViewModel item)
+        {
+            return (item.Id, null, null);
+        }
+
+        return (OpenedItemId, null, null);
     }
 
     public void UpdateItemTitleAndReorder(Guid itemId, string title)
@@ -67,9 +93,9 @@ public abstract partial class LibraryWorkspaceViewModel
     {
         if (IsDateGrouped)
         {
-            var dateBucket = SelectedNode is LibraryDateGroupNodeViewModel group ? group.Bucket : (LibraryDateBucket?)null;
+            var (itemId, _, dateBucket) = SelectionToKeep();
             ApplyTreeProjection(
-                OpenedItemId, null, expandSelectedParent: false, revealTarget: false, dateBucket);
+                itemId, null, expandSelectedParent: false, revealTarget: false, dateBucket);
             return;
         }
 
@@ -114,7 +140,7 @@ public abstract partial class LibraryWorkspaceViewModel
         }
     }
 
-    protected void RestoreSelectionToOpenedItem()
+    private void RestoreSelectionToOpenedItem()
     {
         if (OpenedItemId is not Guid openId)
         {
@@ -149,6 +175,11 @@ public abstract partial class LibraryWorkspaceViewModel
         Guid? selectFolderId = null,
         bool expandSelectedParent = false)
     {
+        if (expandSelectedParent || selectFolderId is not null)
+        {
+            IsCustomSectionExpanded = true;
+        }
+
         var folders = await ListFoldersAsync();
         var items = await ListItemNodesAsync();
         _tree.SetSnapshot(folders, items);

@@ -237,6 +237,32 @@ public sealed class LibraryDateGroupingTests
     }
 
     [Test]
+    public async Task DirtyQuizSwitch_InDateGroupedSort_OpensClickedQuiz()
+    {
+        using var host = CreateHost();
+        await host.Workspace.LoadAsync();
+        host.Workspace.NowProvider = () => Now;
+        var firstId = Id(host, "Открытый тест");
+        var secondId = Id(host, "Свежий");
+        await host.Workspace.SelectQuizAsync(firstId);
+        host.Workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        host.Workspace.SelectedEditor!.Title = "Правка при переключении";
+        var second = Item(host.Workspace, "Свежий");
+        host.Workspace.SelectedNode = second;
+        host.Workspace.SetSelectedNodes([second]);
+
+        await WaitUntilAsync(() => host.Workspace.SelectedEditor?.Id == secondId);
+
+        Assert.That(host.Workspace.SelectedEditor.Id, Is.EqualTo(secondId));
+        Assert.That(
+            host.Workspace.SelectedNode,
+            Is.InstanceOf<LibraryItemNodeViewModel>()
+                .And.Property(nameof(LibraryItemNodeViewModel.Id)).EqualTo(secondId));
+        Assert.That(host.QuizService.Quizzes[firstId].Title, Is.EqualTo("Правка при переключении"));
+    }
+
+    [Test]
     public async Task Save_MovesItemFromOlderIntoToday()
     {
         using var host = CreateHost();

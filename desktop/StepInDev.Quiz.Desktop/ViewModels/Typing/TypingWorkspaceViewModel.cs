@@ -228,8 +228,7 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
             ReorderItemNode(node);
         }
 
-        if ((HasSearchText && titleChanged)
-            || (SelectedLanguageFilter is { } filter && editor.Language != filter))
+        if (SelectedLanguageFilter is { } filter && editor.Language != filter)
         {
             _ = ReprojectKeepingSelectionAsync();
         }
@@ -322,11 +321,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
     {
         if (GetSingleSelectedItem() is not TypingTextNodeViewModel selected)
         {
-            if (_editor is not null)
-            {
-                await _editor.ExportTxtCommand.ExecuteAsync(null);
-            }
-
             return;
         }
 
@@ -481,7 +475,6 @@ public partial class TypingWorkspaceViewModel : LibraryWorkspaceViewModel
 
     private async Task OpenCreatedCustomAsync(Guid id)
     {
-        IsCustomSectionExpanded = true;
         await RebuildTreeAsync(selectItemId: id, expandSelectedParent: true);
         await OpenCustomAsync(id);
     }

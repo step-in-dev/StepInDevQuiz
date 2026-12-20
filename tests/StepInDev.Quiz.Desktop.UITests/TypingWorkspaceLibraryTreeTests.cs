@@ -137,6 +137,23 @@ public sealed class TypingWorkspaceLibraryTreeTests
         AssertRejectedBuiltInDrop(window, treeView, item, nestedId, FindLabel(window, "ВСТРОЕННЫЕ"));
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        var builtInMid = treeView.BuiltInSection.TranslatePoint(
+            new Point(0, treeView.BuiltInSection.Bounds.Height / 2),
+            treeView.TreeScroll)
+            ?? throw new AssertionException("Секция встроенных должна быть на окне.");
+        var paddingPoint = treeView.TreeScroll.TranslatePoint(new Point(-2, builtInMid.Y), window)
+            ?? throw new AssertionException("Список библиотеки должен быть на окне.");
+        var paddingTransfer = Transfer(treeView, nestedId);
+        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, paddingTransfer, DragDropEffects.Move);
+        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, paddingTransfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить во встроенные"));
+        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.Drop, paddingTransfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
+
         var transfer = Transfer(treeView, nestedId);
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();

@@ -8,7 +8,6 @@
              x:DataType="vm:LibraryWorkspaceViewModel">
     <UserControl.Styles>
         <StyleInclude Source="/Views/Styles/LibraryTreeStyles.axaml" />
-        <StyleInclude Source="/Views/Styles/LibraryTreeItemStyles.axaml" />
     </UserControl.Styles>
     <Panel x:Name="DragOverlayHost">
         <Border x:Name="DropHost"
@@ -139,12 +138,10 @@
                                             <PathIcon Data="{StaticResource ChevronDownIcon}"
                                                       Width="10"
                                                       Height="10"
-                                                      Foreground="#5B6B7A"
                                                       IsVisible="{Binding IsCustomSectionExpanded}" />
                                             <PathIcon Data="{StaticResource ChevronRightIcon}"
                                                       Width="10"
                                                       Height="10"
-                                                      Foreground="#5B6B7A"
                                                       IsVisible="{Binding !IsCustomSectionExpanded}" />
                                         </Panel>
                                         <TextBlock Grid.Column="1"
@@ -295,12 +292,10 @@
                                         <PathIcon Data="{StaticResource ChevronDownIcon}"
                                                   Width="10"
                                                   Height="10"
-                                                  Foreground="#5B6B7A"
                                                   IsVisible="{Binding IsBuiltInSectionExpanded}" />
                                         <PathIcon Data="{StaticResource ChevronRightIcon}"
                                                   Width="10"
                                                   Height="10"
-                                                  Foreground="#5B6B7A"
                                                   IsVisible="{Binding !IsBuiltInSectionExpanded}" />
                                     </Panel>
                                     <TextBlock Grid.Column="1"

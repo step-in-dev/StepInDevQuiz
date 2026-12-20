@@ -186,7 +186,8 @@ internal sealed class LibraryTreeDragController
     public async void OnDrop(DragEventArgs e)
     {
         e.Handled = true;
-        if (!TryGetDropWorkspace(e, out var workspace, out var itemId))
+        if (_activeDragTitle is null
+            || !TryGetDropWorkspace(e, out var workspace, out var itemId))
         {
             _view.DragTooltipOverlay.Hide();
             return;
@@ -195,6 +196,12 @@ internal sealed class LibraryTreeDragController
         try
         {
             var target = ResolveDropTarget(e);
+            if (target.FolderId == _activeDragFolderId)
+            {
+                _view.DragTooltipOverlay.Hide();
+                return;
+            }
+
             await workspace.MoveItemByDragAsync(itemId, target.FolderId);
         }
         catch (Exception ex)
@@ -255,8 +262,8 @@ internal sealed class LibraryTreeDragController
     private bool IsOverBuiltInSection(DragEventArgs e)
     {
         if (_view.DataContext is not LibraryWorkspaceViewModel { ShowBuiltInSection: true }
-            || !_view.TreeScroll.IsVisible
-            || !IsDragOver(_view.TreeScroll, e))
+            || !_view.DropHost.IsVisible
+            || !IsDragOver(_view.DropHost, e))
         {
             return false;
         }
@@ -266,7 +273,8 @@ internal sealed class LibraryTreeDragController
             return true;
         }
 
-        return _view.BuiltInSection.IsVisible && IsDragOver(_view.BuiltInSection, e);
+        // Inflate covers DropHost padding beside the built-in section.
+        return _view.BuiltInSection.IsVisible && IsDragOver(_view.BuiltInSection, e, inflate: 4);
     }
 
     private bool IsOverLibraryChrome(DragEventArgs e)

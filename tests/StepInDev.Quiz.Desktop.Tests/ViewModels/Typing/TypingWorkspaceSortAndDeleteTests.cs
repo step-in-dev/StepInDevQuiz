@@ -297,6 +297,83 @@ public sealed class TypingWorkspaceSortAndDeleteTests
         Assert.That(workspace.FindCustomNode(id)!.UpdatedAt, Is.EqualTo(updatedAt));
     }
 
+    [Test]
+    public async Task DirtyCustomSwitch_InDateGroupedSort_OpensClickedText()
+    {
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: firstId));
+        host.TypingTexts.Seed(Details("Дом", Now, id: secondId));
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.NowProvider = () => Now;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(firstId);
+        await WaitForEditor(workspace, firstId);
+        workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        workspace.SelectedNode = workspace.FindCustomNode(secondId);
+        await WaitForEditor(workspace, secondId);
+
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(secondId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
+        Assert.That(workspace.SelectedBuiltInNode, Is.Null);
+        Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне снова."));
+    }
+
+    [Test]
+    public async Task DirtyCustomSwitch_ToBuiltIn_InDateGroupedSort_SelectsOnlyBuiltIn()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот", Now, id: id));
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.NowProvider = () => Now;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+        workspace.SetSortOrderCommand.Execute(LibrarySortOrder.UpdatedNewest);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        var builtIn = workspace.FindBuiltInNode("ru-warmup-01")!;
+        await workspace.SelectBuiltInNodeAsync(builtIn);
+
+        Assert.That(workspace.SelectedNode, Is.Null);
+        Assert.That(workspace.SelectedBuiltInNode, Is.SameAs(builtIn));
+        var opened = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        Assert.That(opened.IsBuiltIn, Is.True);
+        Assert.That(opened.BuiltInId, Is.EqualTo("ru-warmup-01"));
+        Assert.That(host.TypingTexts.Items[id].Body, Is.EqualTo("Кот сидит на окне снова."));
+    }
+
+    [Test]
+    public async Task DirtyCustomSwitch_WhileSearching_OpensClickedText()
+    {
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details("Кот у окна", Now, id: firstId));
+        host.TypingTexts.Seed(Details("Кот на крыше", Now, id: secondId));
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.NowProvider = () => Now;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(firstId);
+        await WaitForEditor(workspace, firstId);
+        workspace.SearchText = "Кот";
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        workspace.SelectedNode = workspace.FindCustomNode(secondId);
+        await WaitForEditor(workspace, secondId);
+
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Id, Is.EqualTo(secondId));
+        Assert.That(((TypingTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
+        Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне снова."));
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(2);
