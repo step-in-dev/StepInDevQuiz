@@ -41,6 +41,8 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
 
         var thread = new ThreadFlag();
+        var node = workspace.FindCustomNode(rootId)!;
+        node.PropertyChanged += (_, _) => TrackUiThread(thread);
         workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
         workspace.BuiltInNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
 
@@ -85,8 +87,13 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
 
         var thread = new ThreadFlag();
+        var customChanged = false;
         var builtInChanged = false;
-        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.CustomNodes.CollectionChanged += (_, _) =>
+        {
+            customChanged = true;
+            TrackUiThread(thread);
+        };
         workspace.BuiltInNodes.CollectionChanged += (_, _) =>
         {
             builtInChanged = true;
@@ -94,17 +101,18 @@ public sealed class TypingWorkspaceAutosaveTests
         };
 
         var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
-        editor.Title = "Дом";
-        Dispatcher.UIThread.RunJobs();
         await RapidTitleEdits(editor, suffix: "a");
         await WaitForSaved(host);
 
         Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
-        Assert.That(workspace.FindCustomNode(rootId), Is.Null);
+        Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
+        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
+        Assert.That(customChanged, Is.True);
         Assert.That(builtInChanged, Is.False);
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(builtInCount));
-        Assert.That(TopLevelCount(customTree), Is.LessThanOrEqualTo(1));
+        Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
         Assert.That(thread.OffUiThread, Is.False);
+        Assert.That(workspace.HasNoSearchResults, Is.False);
     }
 
     private sealed class ThreadFlag
@@ -156,6 +164,8 @@ public sealed class TypingWorkspaceAutosaveTests
             await Task.Delay(25);
             Dispatcher.UIThread.RunJobs();
         }
+
+        Assert.Fail("Автосохранение не завершилось.");
     }
 
     private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)

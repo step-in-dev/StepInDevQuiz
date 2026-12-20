@@ -288,9 +288,14 @@ public sealed class TypingScreenshots
 
         await Task.Delay(500);
         Dispatcher.UIThread.RunJobs();
-        await editor.SaveQuietAsync();
-        Dispatcher.UIThread.RunJobs();
+        for (var i = 0; i < 40 && (host.Shell.SaveState != SaveState.Saved || host.TypingTexts.UpdateCallCount == 0); i++)
+        {
+            await Task.Delay(25);
+            Dispatcher.UIThread.RunJobs();
+        }
 
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
         var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
         var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "CustomTree");
         Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
