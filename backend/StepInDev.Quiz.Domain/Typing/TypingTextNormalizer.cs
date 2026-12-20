@@ -64,7 +64,7 @@ public static class TypingTextNormalizer
             return false;
         }
 
-        return FindOffLayoutChars(normalized, language).Count < FindOffLayoutChars(body, language).Count;
+        return FindOffLayoutChars(body, language).Any(ch => !normalized.Contains(ch));
     }
 
     private static List<char> FindRejectedChars(string? text, Func<char, bool> isAllowed)

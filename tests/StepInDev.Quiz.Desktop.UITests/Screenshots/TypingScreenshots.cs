@@ -44,6 +44,38 @@ public sealed class TypingScreenshots
     }
 
     [AvaloniaTest]
+    public async Task TypingWorkspace_MixedDraftNormalizeBanner()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Смешанный",
+            TypingLanguage.Ru,
+            "Кот’ Hello!!!!",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        host.TypingTexts.Seed(details);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.CustomNodes
+            .OfType<TypingCustomTextNodeViewModel>()
+            .Single();
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.CanNormalizeForKeyboard, Is.True);
+        Assert.That(
+            editor.UnsupportedCharsSummary,
+            Does.Contain("затем уберите оставшиеся символы или смените язык текста."));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-mixed-normalize-banner"));
+    }
+
+    [AvaloniaTest]
     public async Task TypingWorkspace_BuiltInPreview()
     {
         using var host = new EditorTestHost();

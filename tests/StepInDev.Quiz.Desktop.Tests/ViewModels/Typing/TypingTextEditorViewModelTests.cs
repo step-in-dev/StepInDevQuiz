@@ -110,4 +110,29 @@ public sealed class TypingTextEditorViewModelTests
         editor.NormalizeForKeyboardCommand.Execute(null);
         Assert.That(editor.Body, Is.EqualTo("Hello, world!!!!"));
     }
+
+    [Test]
+    public void MixedTypographicApostrophe_OffersNormalize()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Смешанный",
+            TypingLanguage.Ru,
+            "Кот’ Hello!!!!",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.IsReady, Is.False);
+        Assert.That(editor.CanNormalizeForKeyboard, Is.True);
+        Assert.That(
+            editor.UnsupportedCharsSummary,
+            Does.Contain("Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
+        editor.NormalizeForKeyboardCommand.Execute(null);
+        Assert.That(editor.Body, Is.EqualTo("Кот' Hello!!!!"));
+        Assert.That(editor.CanNormalizeForKeyboard, Is.False);
+    }
 }

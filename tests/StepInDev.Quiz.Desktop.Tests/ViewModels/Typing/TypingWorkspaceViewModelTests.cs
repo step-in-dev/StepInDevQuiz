@@ -116,6 +116,30 @@ public sealed class TypingWorkspaceViewModelTests
             Is.EqualTo(folderId));
     }
 
+    [Test]
+    public async Task FailedSave_KeepsSelectionOnTheOpenDraft()
+    {
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(firstId, "Кот", "Кот сидит на окне."));
+        host.TypingTexts.Seed(Details(secondId, "Дом", "Дом стоит у реки."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Single(node => node.Id == firstId);
+        await WaitForEditor(workspace, firstId);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        workspace.SelectedNode = workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Single(node => node.Id == secondId);
+        await WaitForSelection(workspace, firstId);
+
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
+        Assert.That(editor.Body, Has.Length.EqualTo(TypingLimits.MaxBodyLength + 1));
+        Assert.That(host.TypingTexts.Items[firstId].Body, Is.EqualTo("Кот сидит на окне."));
+        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode).Id, Is.EqualTo(firstId));
+    }
+
     private static TypingTextDetails Details(
         Guid id,
         string title,
@@ -137,5 +161,20 @@ public sealed class TypingWorkspaceViewModelTests
         }
 
         Assert.Fail("Редактор текста не открылся.");
+    }
+
+    private static async Task WaitForSelection(TypingWorkspaceViewModel workspace, Guid id)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (workspace.SelectedNode is TypingCustomTextNodeViewModel node && node.Id == id)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Выделение не вернулось к открытому тексту.");
     }
 }

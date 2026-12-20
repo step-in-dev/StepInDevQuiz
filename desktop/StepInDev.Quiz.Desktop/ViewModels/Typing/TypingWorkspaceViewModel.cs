@@ -418,6 +418,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
+            RestoreSelectionToOpenEditor();
         }
     }
 
@@ -435,7 +436,23 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         catch (Exception ex)
         {
             NotifyCaughtError(ex);
+            RestoreSelectionToOpenEditor();
         }
+    }
+
+    private void RestoreSelectionToOpenEditor()
+    {
+        if (_editor is null)
+        {
+            return;
+        }
+
+        _suppressSelection = true;
+        SelectedNode = _editor.IsCustom
+            ? TypingWorkspaceLibrary.FindCustom(CustomNodes, _editor.Id)
+            : BuiltInNodes.OfType<TypingBuiltInTextNodeViewModel>()
+                .FirstOrDefault(node => node.Id == _editor.BuiltInId);
+        _suppressSelection = false;
     }
 
     private void DetachEditor()

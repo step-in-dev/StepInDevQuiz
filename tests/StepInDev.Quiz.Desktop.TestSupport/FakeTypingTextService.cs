@@ -51,12 +51,20 @@ public sealed class FakeTypingTextService : ITypingTextService
         cancellationToken.ThrowIfCancellationRequested();
         UpdateCallCount++;
         var existing = Require(id);
+        var text = TypingText.Create(
+            existing.Title,
+            existing.Language,
+            existing.Body,
+            existing.FolderId,
+            TimeProvider.System,
+            existing.Code);
+        text.Update(title, language, body, DateTimeOffset.UtcNow);
         _items[id] = existing with
         {
-            Title = title?.Trim() ?? string.Empty,
-            Language = language,
-            Body = body ?? string.Empty,
-            UpdatedAt = DateTimeOffset.UtcNow
+            Title = text.Title,
+            Language = text.Language,
+            Body = text.Body,
+            UpdatedAt = text.UpdatedAt
         };
         return Task.CompletedTask;
     }

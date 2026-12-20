@@ -86,6 +86,10 @@ public sealed class TypingTextTests
         Assert.That(
             TypingReadiness.Check(apostropheInRu).Issues[0],
             Does.Contain("Уберите их или смените язык текста."));
+        Assert.That(
+            TypingReadiness.LayoutIssue("Кот’ Hello!!!!", TypingLanguage.Ru),
+            Is.EqualTo(
+                "В тексте есть символы, которых нет на клавиатуре: ’, H, e, l, o. Нажмите «Нормализовать для клавиатуры», затем уберите оставшиеся символы или смените язык текста."));
     }
 
     [Test]
