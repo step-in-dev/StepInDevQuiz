@@ -139,34 +139,27 @@ public sealed class TypingWorkspaceLibraryTreeTests
 
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();
+        Hover(window, CenterOnWindow(window, FindRow(window, "Школа")), Transfer(treeView, nestedId));
         var builtInMid = treeView.BuiltInSection.TranslatePoint(
             new Point(0, treeView.BuiltInSection.Bounds.Height / 2),
             treeView.TreeScroll)
             ?? throw new AssertionException("Секция встроенных должна быть на окне.");
         var paddingPoint = treeView.TreeScroll.TranslatePoint(new Point(-2, builtInMid.Y), window)
             ?? throw new AssertionException("Список библиотеки должен быть на окне.");
-        var paddingTransfer = Transfer(treeView, nestedId);
-        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, paddingTransfer, DragDropEffects.Move);
-        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, paddingTransfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить во встроенные"));
-        window.DragDrop(paddingPoint, Avalonia.Input.Raw.RawDragEventType.Drop, paddingTransfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        AssertRejectedNonDrop(window, treeView, nestedId, paddingPoint, folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
         var transfer = Transfer(treeView, nestedId);
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();
         var rootPoint = CenterOnWindow(window, FindRow(window, "Дом"));
-        window.DragDrop(rootPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(rootPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        Hover(window, rootPoint, transfer);
         Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в корень"));
         AssertRejectedBuiltInDrop(window, treeView, item, nestedId, FindLabel(window, "ВСТРОЕННЫЕ"), beginDrag: false);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
-        AssertRejectedBuiltInDrop(
-            window, treeView, item, nestedId, treeView.SectionDivider, centerExactly: true);
+        AssertRejectedNonDropAfterTreeHover(
+            window, treeView, item, nestedId, ExactCenterOnWindow(window, treeView.SectionDivider), folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
         workspace.IsBuiltInSectionExpanded = false;
@@ -175,43 +168,36 @@ public sealed class TypingWorkspaceLibraryTreeTests
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
         Assert.That(workspace.FindCustomNode(nestedId)!.FolderId, Is.EqualTo(folderId));
 
-        treeView.BeginActiveDrag(item);
-        Dispatcher.UIThread.RunJobs();
-        var searchPoint = CenterOnWindow(window, treeView.SearchChrome);
-        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить сюда"));
-        window.DragDrop(searchPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        AssertRejectedNonDropAfterTreeHover(
+            window, treeView, item, nestedId, CenterOnWindow(window, treeView.SearchChrome), folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
-        treeView.BeginActiveDrag(item);
-        Dispatcher.UIThread.RunJobs();
-        var customHeaderPoint = CenterOnWindow(window, treeView.CustomSectionHeader);
-        window.DragDrop(customHeaderPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(customHeaderPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить сюда"));
-        window.DragDrop(customHeaderPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        AssertRejectedNonDropAfterTreeHover(
+            window, treeView, item, nestedId, CenterOnWindow(window, treeView.CustomSectionHeader), folderId, host);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
 
         treeView.BeginActiveDrag(item);
         Dispatcher.UIThread.RunJobs();
         var folderPoint = CenterOnWindow(window, FindRow(window, "Школа"));
-        window.DragDrop(folderPoint, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(folderPoint, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        Hover(window, folderPoint, transfer);
         Assert.That(DragSubtitle(treeView), Is.EqualTo("Уже в этой папке"));
         var belowBuiltIn = treeView.BuiltInSection.TranslatePoint(
             new Point(treeView.BuiltInSection.Bounds.Width / 2, treeView.BuiltInSection.Bounds.Height + 24),
             window) ?? throw new AssertionException("Секция встроенных должна быть на окне.");
-        window.DragDrop(belowBuiltIn, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(belowBuiltIn, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
-        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в корень"));
+        Hover(window, belowBuiltIn, transfer);
+        Assert.That(treeView.DragTooltipOverlay.IsTooltipVisible, Is.False);
         window.DragDrop(belowBuiltIn, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.EqualTo(folderId));
+
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        Hover(window, folderPoint, transfer);
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Уже в этой папке"));
+        var rootDropPoint = CenterOnWindow(window, treeView.RootDropZone);
+        Hover(window, rootDropPoint, transfer);
+        Assert.That(DragSubtitle(treeView), Is.EqualTo("Переместить в корень"));
+        window.DragDrop(rootDropPoint, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
         await WaitForFolder(host, nestedId, folderId: null);
         Assert.That(host.TypingTexts.Items[nestedId].FolderId, Is.Null);
     }
@@ -228,6 +214,44 @@ public sealed class TypingWorkspaceLibraryTreeTests
             .OfType<TextBlock>()
             .FirstOrDefault(block => block.Name == "SubtitleBlock")
             ?.Text;
+
+    private static void Hover(Window window, Point point, DataTransfer transfer)
+    {
+        window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void AssertRejectedNonDrop(
+        Window window,
+        LibraryTreeView treeView,
+        Guid textId,
+        Point point,
+        Guid folderId,
+        EditorTestHost host)
+    {
+        var transfer = Transfer(treeView, textId);
+        Hover(window, point, transfer);
+        Assert.That(treeView.DragTooltipOverlay.IsTooltipVisible, Is.False);
+        window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(host.TypingTexts.Items[textId].FolderId, Is.EqualTo(folderId));
+    }
+
+    private static void AssertRejectedNonDropAfterTreeHover(
+        Window window,
+        LibraryTreeView treeView,
+        LibraryItemNodeViewModel item,
+        Guid textId,
+        Point point,
+        Guid folderId,
+        EditorTestHost host)
+    {
+        treeView.BeginActiveDrag(item);
+        Dispatcher.UIThread.RunJobs();
+        Hover(window, CenterOnWindow(window, FindRow(window, "Школа")), Transfer(treeView, textId));
+        Assert.That(treeView.DragTooltipOverlay.IsTooltipVisible, Is.True);
+        AssertRejectedNonDrop(window, treeView, textId, point, folderId, host);
+    }
 
     private static List<string> MenuHeaders(ContextMenu? menu) =>
         menu?.Items.OfType<MenuItem>().Select(item => item.Header?.ToString() ?? string.Empty).ToList()
@@ -250,9 +274,8 @@ public sealed class TypingWorkspaceLibraryTreeTests
         }
 
         var point = centerExactly ? ExactCenterOnWindow(window, target) : CenterOnWindow(window, target);
-        window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragEnter, transfer, DragDropEffects.Move);
-        window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.DragOver, transfer, DragDropEffects.Move);
-        Dispatcher.UIThread.RunJobs();
+        Hover(window, point, transfer);
+        Assert.That(treeView.DragTooltipOverlay.IsTooltipVisible, Is.True);
         Assert.That(DragSubtitle(treeView), Is.EqualTo("Нельзя переместить во встроенные"));
         window.DragDrop(point, Avalonia.Input.Raw.RawDragEventType.Drop, transfer, DragDropEffects.Move);
         Dispatcher.UIThread.RunJobs();

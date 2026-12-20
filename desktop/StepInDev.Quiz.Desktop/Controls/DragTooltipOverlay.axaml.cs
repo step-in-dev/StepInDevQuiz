@@ -50,6 +50,8 @@ public partial class DragTooltipOverlay : UserControl
         _measuredSize = default;
     }
 
+    internal bool IsTooltipVisible => DragTooltip.IsVisible;
+
     private void Position(Point pointerInHost, Size hostSize)
     {
         var transform = (TranslateTransform)DragTooltip.RenderTransform!;

@@ -49,10 +49,6 @@ public partial class LibraryTreeView : UserControl
         BuiltInTree.SelectionChanged += OnBuiltInTreeSelectionChanged;
         BuiltInTree.AddHandler(InputElement.PointerPressedEvent, OnBuiltInTreePointerPressed, handledEventsToo: true);
         BuiltInTree.AddHandler(InputElement.DoubleTappedEvent, OnBuiltInTreeDoubleTapped);
-        DropHost.AddHandler(DragDrop.DragEnterEvent, OnTreeDragOver);
-        DropHost.AddHandler(DragDrop.DragOverEvent, OnTreeDragOver);
-        DropHost.AddHandler(DragDrop.DragLeaveEvent, OnTreeDragLeave);
-        DropHost.AddHandler(DragDrop.DropEvent, OnTreeDrop);
         SearchBox.KeyDown += OnSearchBoxKeyDown;
         DataContextChanged += OnDataContextChanged;
     }
@@ -314,12 +310,6 @@ public partial class LibraryTreeView : UserControl
         TreeViewInteractionHelper.TryToggleOnDoubleTap(
             e,
             node => node is ILibraryGroupNode { Items.Count: > 0 });
-
-    private void OnTreeDragOver(object? sender, DragEventArgs e) => _drag.OnDragOver(e);
-
-    private void OnTreeDragLeave(object? sender, DragEventArgs e) => _drag.OnDragLeave(e);
-
-    private void OnTreeDrop(object? sender, DragEventArgs e) => _drag.OnDrop(e);
 
     private void OnBuiltInTreeSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
