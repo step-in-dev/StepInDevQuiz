@@ -170,22 +170,25 @@
                         </StackPanel>
                     </Grid>
 
-                    <ScrollViewer IsVisible="{Binding !HasNoSearchResults}">
-                        <StackPanel Spacing="4">
-                            <StackPanel IsVisible="{Binding ShowCustomSection}">
-                                <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
-                                    <StackPanel Orientation="Horizontal"
-                                                Spacing="6"
-                                                Margin="10,4,6,4"
-                                                IsVisible="{Binding ShowCustomEmptyState}">
-                                        <TextBlock Text="Пока нет своих текстов"
-                                                   FontSize="12"
-                                                   Opacity="0.65"
-                                                   VerticalAlignment="Center" />
-                                        <Button Classes="typing-empty-action"
-                                                Content="Создать"
-                                                Command="{Binding NewTextCommand}" />
-                                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top"
+                                Spacing="4"
+                                IsVisible="{Binding ShowCustomSection}">
+                        <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="6"
+                                        Margin="10,4,6,4"
+                                        IsVisible="{Binding ShowCustomEmptyState}">
+                                <TextBlock Text="Пока нет своих текстов"
+                                           FontSize="12"
+                                           Opacity="0.65"
+                                           VerticalAlignment="Center" />
+                                <Button Classes="typing-empty-action"
+                                        Content="Создать"
+                                        Command="{Binding NewTextCommand}" />
+                            </StackPanel>
+                            <ScrollViewer MaxHeight="240"
+                                          IsVisible="{Binding HasCustomNodes}"
+                                          HorizontalScrollBarVisibility="Disabled">
                                     <TreeView x:Name="CustomTree"
                                               Classes="library-tree"
                                               IsVisible="{Binding HasCustomNodes}"
@@ -278,9 +281,12 @@
                                             </ContextMenu>
                                         </TreeView.ContextMenu>
                                     </TreeView>
-                                </StackPanel>
-                            </StackPanel>
+                            </ScrollViewer>
+                        </StackPanel>
+                    </StackPanel>
 
+                    <ScrollViewer IsVisible="{Binding !HasNoSearchResults}">
+                        <StackPanel Spacing="4">
                             <Border Height="1"
                                     Background="{StaticResource AppBorderSubtleBrush}"
                                     Margin="4,4"

@@ -156,6 +156,21 @@ public sealed class TypingScreenshots
         var headerOnWindow = customHeader.TranslatePoint(new Point(0, 0), window);
         Assert.That(headerOnWindow, Is.Not.Null);
         Assert.That(headerOnWindow!.Value.Y, Is.GreaterThan(0).And.LessThan(window.Bounds.Height));
+        var emptyState = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Text == "Пока нет своих текстов");
+        Assert.That(emptyState.IsVisible, Is.True);
+        var emptyOnWindow = emptyState.TranslatePoint(new Point(0, 0), window);
+        Assert.That(emptyOnWindow, Is.Not.Null);
+        Assert.That(emptyOnWindow!.Value.Y, Is.GreaterThan(headerOnWindow.Value.Y));
+        Assert.That(
+            emptyState.GetVisualAncestors().OfType<ScrollViewer>().All(scroller =>
+            {
+                var local = emptyState.TranslatePoint(new Point(0, 0), scroller);
+                return local is { } inScroller
+                    && new Rect(inScroller, emptyState.Bounds.Size).Intersects(new Rect(scroller.Viewport));
+            }),
+            Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-built-in-preview"));
     }
 

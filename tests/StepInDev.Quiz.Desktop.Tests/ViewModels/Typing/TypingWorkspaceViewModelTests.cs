@@ -128,6 +128,27 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task ClearSearch_KeepsTheOpenNestedBuiltInRowVisible()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        workspace.SearchText = "Дом і двор";
+        workspace.SelectedNode = workspace.FindBuiltInNode("be-warmup-01");
+        await WaitForBuiltInEditor(workspace, "be-warmup-01");
+
+        workspace.ClearSearchCommand.Execute(null);
+
+        var belarusian = LanguageGroups(workspace).Single(node => node.Title == "Беларуская");
+        Assert.That(belarusian.IsExpanded, Is.True);
+        Assert.That(Category(belarusian, "Разминка").IsExpanded, Is.True);
+        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindBuiltInNode("be-warmup-01")));
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).Title, Is.EqualTo("Дом і двор"));
+    }
+
+    [Test]
     public async Task EmptyStates_ReflectCustomLibraryAndSearch()
     {
         using var host = new EditorTestHost();
@@ -407,6 +428,23 @@ public sealed class TypingWorkspaceViewModelTests
         }
 
         Assert.Fail("Редактор текста не открылся.");
+    }
+
+    private static async Task WaitForBuiltInEditor(TypingWorkspaceViewModel workspace, string id)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor
+                && editor.IsBuiltIn
+                && editor.BuiltInId == id)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Редактор встроенного текста не открылся.");
     }
 
     private static async Task WaitForSelection(TypingWorkspaceViewModel workspace, Guid id)

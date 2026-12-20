@@ -379,10 +379,15 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
 
     private void RebuildLists()
     {
+        var leavingSearch = _library.WasSearching && string.IsNullOrWhiteSpace(SearchText);
         _suppressSelection = true;
         SelectedNode = _library.Rebuild(
             CustomNodes, BuiltInNodes, SelectedLanguageFilter, SearchText, SelectedNode);
         _suppressSelection = false;
+        if (leavingSearch)
+        {
+            RevealSelection(SelectedNode);
+        }
         CustomItemCount = _library.LastCounts.CustomTextCount;
         BuiltInItemCount = _library.LastCounts.BuiltInTextCount;
         OnPropertyChanged(nameof(HasCustomNodes));

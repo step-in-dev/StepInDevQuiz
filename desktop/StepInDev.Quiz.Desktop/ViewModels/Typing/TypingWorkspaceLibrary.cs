@@ -18,6 +18,8 @@ internal sealed class TypingWorkspaceLibrary
 
     public TypingLibraryProjectionCounts LastCounts { get; private set; }
 
+    public bool WasSearching => _wasSearching;
+
     public void Replace(
         IReadOnlyList<TypingFolderSummary> folders,
         IReadOnlyList<TypingTextLibraryEntry> custom,

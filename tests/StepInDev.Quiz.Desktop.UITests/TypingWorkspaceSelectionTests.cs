@@ -212,8 +212,44 @@ public sealed class TypingWorkspaceSelectionTests
             Is.True);
         Assert.That(
             window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "Пока нет своих текстов" && IsOnScreen(window, block)),
+            Is.True);
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
                 block.Text == "Дом і двор" && IsOnScreen(window, block)),
             Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task ClearSearch_KeepsTheOpenNestedBuiltInRowOnScreen()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+
+        workspace.SearchText = "Дом і двор";
+        Dispatcher.UIThread.RunJobs();
+        workspace.SelectedNode = workspace.FindBuiltInNode("be-warmup-01");
+        await WaitForEditor(workspace, builtIn: true);
+        Dispatcher.UIThread.RunJobs();
+
+        workspace.ClearSearchCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingBuiltInTextNodeViewModel>());
+        Assert.That(((TypingBuiltInTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo("be-warmup-01"));
+        var belarusian = workspace.BuiltInNodes
+            .OfType<TypingBuiltInGroupNodeViewModel>()
+            .Single(node => node.Title == "Беларуская");
+        Assert.That(belarusian.IsExpanded, Is.True);
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "Дом і двор" && IsOnScreen(window, block)),
+            Is.True);
+        AssertHeaderOnScreen(window, "МОИ ТЕКСТЫ");
     }
 
     [AvaloniaTest]
@@ -298,9 +334,30 @@ public sealed class TypingWorkspaceSelectionTests
         }
 
         var origin = visual.TranslatePoint(new Point(0, 0), window);
-        return origin is { } point
-            && point.Y + visual.Bounds.Height > 0
-            && point.Y < window.Bounds.Height;
+        if (origin is not { } point
+            || point.Y + visual.Bounds.Height <= 0
+            || point.Y >= window.Bounds.Height)
+        {
+            return false;
+        }
+
+        foreach (var scroller in visual.GetVisualAncestors().OfType<ScrollViewer>())
+        {
+            var local = visual.TranslatePoint(new Point(0, 0), scroller);
+            if (local is not { } inScroller)
+            {
+                return false;
+            }
+
+            var item = new Rect(inScroller, visual.Bounds.Size);
+            var viewport = new Rect(scroller.Viewport);
+            if (!item.Intersects(viewport))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static Color BrushColor(IBrush? brush) =>
