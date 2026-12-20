@@ -164,6 +164,9 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     private void FilterBe() => SetFilter(TypingLanguage.Be);
 
     [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
+    [RelayCommand]
     private async Task NewTextAsync()
     {
         try
@@ -216,13 +219,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
                 return;
             }
 
-            var info = new FileInfo(path);
-            if (info.Length > TypingLimits.MaxTextFileBytes)
-            {
-                throw new InvalidTypingTextException("Файл не должен превышать 256 КБ.");
-            }
-
-            var body = await File.ReadAllTextAsync(path);
+            var body = await TypingWorkspaceLibrary.ReadImportTextAsync(path);
             var title = Path.GetFileNameWithoutExtension(path);
             var language = SelectedLanguageFilter ?? TypingLanguage.Ru;
             var folderId = SelectedNode is TypingFolderNodeViewModel folder ? folder.Id : (Guid?)null;

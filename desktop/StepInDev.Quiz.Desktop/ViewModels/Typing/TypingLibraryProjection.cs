@@ -16,6 +16,7 @@ internal static class TypingLibraryProjection
     {
         customNodes.Clear();
         builtInNodes.Clear();
+        var showLanguageBadge = languageFilter is null;
         customNodes.Add(new TypingSectionNodeViewModel("Мои тексты"));
 
         var filteredCustom = FilterCustom(custom, languageFilter, searchText).ToList();
@@ -29,13 +30,13 @@ internal static class TypingLibraryProjection
             customNodes.Add(new TypingFolderNodeViewModel(folder.Id, folder.Name));
             foreach (var text in FolderTexts(custom, folder, languageFilter, searchText, filteredCustom))
             {
-                customNodes.Add(new TypingCustomTextNodeViewModel(text));
+                customNodes.Add(new TypingCustomTextNodeViewModel(text, showLanguageBadge));
             }
         }
 
         foreach (var text in filteredCustom.Where(item => item.FolderId is null))
         {
-            customNodes.Add(new TypingCustomTextNodeViewModel(text));
+            customNodes.Add(new TypingCustomTextNodeViewModel(text, showLanguageBadge));
         }
 
         builtInNodes.Add(new TypingSectionNodeViewModel("Встроенные"));
@@ -49,7 +50,11 @@ internal static class TypingLibraryProjection
                 continue;
             }
 
-            builtInNodes.Add(new TypingBuiltInGroupNodeViewModel(TypingUiCopy.LanguageBadge(language)));
+            if (languageFilter is null)
+            {
+                builtInNodes.Add(new TypingBuiltInGroupNodeViewModel(TypingUiCopy.LanguageBadge(language)));
+            }
+
             foreach (var category in new[]
                      {
                          TypingCategory.Warmup,
@@ -67,7 +72,7 @@ internal static class TypingLibraryProjection
                 builtInNodes.Add(new TypingBuiltInGroupNodeViewModel(TypingUiCopy.CategoryLabel(category)));
                 foreach (var text in group)
                 {
-                    builtInNodes.Add(new TypingBuiltInTextNodeViewModel(text));
+                    builtInNodes.Add(new TypingBuiltInTextNodeViewModel(text, showLanguageBadge));
                 }
             }
         }

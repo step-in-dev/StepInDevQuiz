@@ -10,6 +10,8 @@ public partial class TypingWorkspaceView : UserControl
     {
         InitializeComponent();
         MoveToFolderMenu.SubmenuOpened += OnMoveToFolderOpened;
+        CustomList.ContainerPrepared += OnLibraryContainerPrepared;
+        BuiltInList.ContainerPrepared += OnLibraryContainerPrepared;
     }
 
     private void OnLibrarySelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -35,6 +37,19 @@ public partial class TypingWorkspaceView : UserControl
         list.SelectedItem = selected is not null && list.Items.Contains(selected)
             ? selected
             : null;
+    }
+
+    private static void OnLibraryContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (e.Container is not ListBoxItem item)
+        {
+            return;
+        }
+
+        var node = item.DataContext as TypingTreeNodeViewModel;
+        item.Classes.Set("typing-header", node?.IsHeader == true);
+        item.Classes.Set("typing-section-header", node?.IsSectionHeader == true);
+        item.Classes.Set("typing-group-header", node?.IsGroupHeader == true);
     }
 
     private void OnMoveToFolderOpened(object? sender, RoutedEventArgs e)

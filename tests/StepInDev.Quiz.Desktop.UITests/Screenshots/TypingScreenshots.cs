@@ -111,6 +111,35 @@ public sealed class TypingScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-catalog-settings"));
     }
 
+    [AvaloniaTest]
+    public async Task TypingWorkspace_FilteredRuBuiltIn()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.BuiltInNodes
+            .OfType<TypingBuiltInTextNodeViewModel>()
+            .First(node => node.Title == "Дом и двор");
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        Assert.That(editor.IsBuiltIn, Is.True);
+        Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
+        Assert.That(
+            host.Shell.TypingWorkspace.BuiltInNodes.OfType<TypingBuiltInTextNodeViewModel>()
+                .All(node => !node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            host.Shell.TypingWorkspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>()
+                .Any(node => node.Title == "RU"),
+            Is.False);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
+    }
+
     private static async Task WaitForEditor(EditorTestHost host)
     {
         for (var i = 0; i < 20; i++)

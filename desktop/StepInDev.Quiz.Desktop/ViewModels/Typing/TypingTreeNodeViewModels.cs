@@ -20,6 +20,12 @@ public abstract partial class TypingTreeNodeViewModel : ViewModelBase
 
     public virtual bool IsHeader => false;
 
+    public virtual bool IsSectionHeader => false;
+
+    public virtual bool IsGroupHeader => false;
+
+    public virtual bool IsItem => !IsHeader;
+
     public virtual bool IsFolder => false;
 }
 
@@ -35,6 +41,8 @@ public sealed partial class TypingSectionNodeViewModel : TypingTreeNodeViewModel
     public override string DisplayTitle => Title;
 
     public override bool IsHeader => true;
+
+    public override bool IsSectionHeader => true;
 }
 
 public sealed partial class TypingFolderNodeViewModel : TypingTreeNodeViewModel
@@ -57,11 +65,12 @@ public sealed partial class TypingFolderNodeViewModel : TypingTreeNodeViewModel
 
 public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewModel
 {
-    public TypingCustomTextNodeViewModel(TypingTextLibraryEntry entry)
+    public TypingCustomTextNodeViewModel(TypingTextLibraryEntry entry, bool showLanguageBadge = true)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Id = entry.Id;
         FolderId = entry.FolderId;
+        _showLanguageBadge = showLanguageBadge;
         Apply(entry);
     }
 
@@ -77,6 +86,7 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
 
     private string _languageBadge = "RU";
     private bool _isReady;
+    private readonly bool _showLanguageBadge;
 
     public override string LanguageBadge => _languageBadge;
 
@@ -84,7 +94,7 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
 
     public override string DisplayTitle => TypingText.DisplayTitle(Title);
 
-    public override bool ShowLanguageBadge => true;
+    public override bool ShowLanguageBadge => _showLanguageBadge;
 
     public override bool ShowReadyDot => _isReady;
 
@@ -118,11 +128,13 @@ public sealed partial class TypingBuiltInGroupNodeViewModel : TypingTreeNodeView
     public override string DisplayTitle => Title;
 
     public override bool IsHeader => true;
+
+    public override bool IsGroupHeader => true;
 }
 
 public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewModel
 {
-    public TypingBuiltInTextNodeViewModel(BuiltInTypingText text)
+    public TypingBuiltInTextNodeViewModel(BuiltInTypingText text, bool showLanguageBadge = true)
     {
         ArgumentNullException.ThrowIfNull(text);
         Id = text.Id;
@@ -132,6 +144,7 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
         Code = text.Code;
         Body = text.Body;
         LanguageBadge = TypingUiCopy.LanguageBadge(text.Language);
+        ShowLanguageBadge = showLanguageBadge;
     }
 
     public string Id { get; }
@@ -150,7 +163,7 @@ public sealed partial class TypingBuiltInTextNodeViewModel : TypingTreeNodeViewM
 
     public override string DisplayTitle => Title;
 
-    public override bool ShowLanguageBadge => true;
+    public override bool ShowLanguageBadge { get; }
 }
 
 internal static class TypingUiCopy

@@ -96,6 +96,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public partial string Code { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowReadyDot), nameof(ShowNotReadyDot))]
     public partial bool IsReady { get; set; }
 
     [ObservableProperty]
@@ -112,6 +113,12 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string StatsText { get; set; } = string.Empty;
+
+    public string LanguageBadge => TypingUiCopy.LanguageBadge(Language);
+
+    public bool ShowReadyDot => IsCustom && IsReady;
+
+    public bool ShowNotReadyDot => IsCustom && !IsReady;
 
     public TypingLanguageOption? SelectedLanguageOption
     {
@@ -133,6 +140,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     partial void OnLanguageChanged(TypingLanguage value)
     {
         OnPropertyChanged(nameof(SelectedLanguageOption));
+        OnPropertyChanged(nameof(LanguageBadge));
         RefreshReadiness();
         QueueSave();
     }

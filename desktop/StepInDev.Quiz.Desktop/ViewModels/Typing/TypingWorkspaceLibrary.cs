@@ -96,6 +96,17 @@ internal sealed class TypingWorkspaceLibrary
         Guid id) =>
         customNodes.OfType<TypingCustomTextNodeViewModel>().FirstOrDefault(node => node.Id == id);
 
+    public static async Task<string> ReadImportTextAsync(string path)
+    {
+        var info = new FileInfo(path);
+        if (info.Length > TypingLimits.MaxTextFileBytes)
+        {
+            throw new InvalidTypingTextException("Файл не должен превышать 256 КБ.");
+        }
+
+        return await File.ReadAllTextAsync(path);
+    }
+
     private static TypingTreeNodeViewModel? RestoreSelection(
         ObservableCollection<TypingTreeNodeViewModel> customNodes,
         ObservableCollection<TypingTreeNodeViewModel> builtInNodes,

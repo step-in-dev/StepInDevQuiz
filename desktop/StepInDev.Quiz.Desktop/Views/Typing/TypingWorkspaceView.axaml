@@ -2,9 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
              xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.TypingWorkspaceView"
              x:DataType="vm:TypingWorkspaceViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="/Views/Styles/LibraryTreeStyles.axaml" />
+        <StyleInclude Source="/Views/Styles/TypingStyles.axaml" />
+    </UserControl.Styles>
     <UserControl.Resources>
         <DataTemplate x:Key="TypingNodeTemplate" x:DataType="vm:TypingTreeNodeViewModel">
             <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,1">
@@ -13,30 +18,31 @@
                          Margin="0,0,6,0"
                          VerticalAlignment="Center"
                          IsVisible="{Binding ShowReadyDot}"
-                         Fill="{StaticResource AppAccentBrush}" />
+                         Fill="{StaticResource AppSuccessBrush}" />
                 <Ellipse Width="8"
                          Height="8"
                          Margin="0,0,6,0"
                          VerticalAlignment="Center"
                          IsVisible="{Binding ShowNotReadyDot}"
-                         Fill="#C9A227" />
+                         Fill="{StaticResource AppWarningBrush}" />
                 <PathIcon Grid.Column="0"
                           Data="{StaticResource FolderIcon}"
                           Width="14"
                           Height="14"
                           Margin="0,0,6,0"
+                          Foreground="#3D4F5F"
                           IsVisible="{Binding IsFolder}" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding DisplayTitle}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
-                           FontWeight="{Binding IsHeader, Converter={x:Static conv:BoolToFontWeightConverter.Instance}}" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding LanguageBadge}"
-                           Opacity="0.7"
-                           Margin="8,0,0,0"
-                           IsVisible="{Binding ShowLanguageBadge}"
-                           VerticalAlignment="Center" />
+                           Classes.section-header="{Binding IsSectionHeader}"
+                           Classes.group-header="{Binding IsGroupHeader}" />
+                <Border Grid.Column="2"
+                        Classes="typing-lang-badge"
+                        IsVisible="{Binding ShowLanguageBadge}">
+                    <TextBlock Text="{Binding LanguageBadge}" />
+                </Border>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
@@ -55,58 +61,65 @@
                     BorderBrush="{StaticResource AppBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="8">
+                    Padding="6">
                 <DockPanel>
                     <Button DockPanel.Dock="Top"
-                            Classes="quiet"
+                            Classes="typing-catalog-tile"
+                            Classes.active="{Binding IsCatalogSelected}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
                             Margin="0,0,0,8"
-                            Command="{Binding SelectCatalogCommand}"
-                            Classes.active="{Binding IsCatalogSelected}">
+                            Command="{Binding SelectCatalogCommand}">
                         <Grid ColumnDefinitions="Auto,*,Auto">
                             <PathIcon Data="{StaticResource BookOpenIcon}"
                                       Width="16"
                                       Height="16"
-                                      Margin="0,0,8,0" />
+                                      Margin="0,0,8,0"
+                                      Foreground="{StaticResource AppAccentBrush}" />
                             <TextBlock Grid.Column="1"
                                        Text="Свободный тренажёр"
+                                       FontWeight="Medium"
                                        VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2"
-                                       Text="{Binding CatalogCode}"
-                                       FontFamily="Consolas, Menlo, monospace"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center"
-                                       Margin="8,0,0,0" />
+                            <Border Grid.Column="2"
+                                    Classes="typing-code-pill"
+                                    Margin="8,0,0,0">
+                                <TextBlock Text="{Binding CatalogCode}"
+                                           FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                            </Border>
                         </Grid>
                     </Button>
 
-                    <StackPanel DockPanel.Dock="Top"
-                                Orientation="Horizontal"
-                                Spacing="4"
-                                Margin="0,0,0,8">
-                        <Button Content="Все"
-                                Classes="quiet"
-                                Classes.active="{Binding IsFilterAll}"
-                                Command="{Binding FilterAllCommand}" />
-                        <Button Content="RU"
-                                Classes="quiet"
-                                Classes.active="{Binding IsFilterRu}"
-                                Command="{Binding FilterRuCommand}" />
-                        <Button Content="EN"
-                                Classes="quiet"
-                                Classes.active="{Binding IsFilterEn}"
-                                Command="{Binding FilterEnCommand}" />
-                        <Button Content="BE"
-                                Classes="quiet"
-                                Classes.active="{Binding IsFilterBe}"
-                                Command="{Binding FilterBeCommand}" />
-                    </StackPanel>
+                    <Border DockPanel.Dock="Top"
+                            Classes="typing-segment-track"
+                            Margin="0,0,0,6">
+                        <UniformGrid Columns="4">
+                            <Button Content="Все"
+                                    Classes="typing-segment"
+                                    Classes.active="{Binding IsFilterAll}"
+                                    Command="{Binding FilterAllCommand}" />
+                            <Button Content="RU"
+                                    Classes="typing-segment"
+                                    Classes.active="{Binding IsFilterRu}"
+                                    Command="{Binding FilterRuCommand}" />
+                            <Button Content="EN"
+                                    Classes="typing-segment"
+                                    Classes.active="{Binding IsFilterEn}"
+                                    Command="{Binding FilterEnCommand}" />
+                            <Button Content="BE"
+                                    Classes="typing-segment"
+                                    Classes.active="{Binding IsFilterBe}"
+                                    Command="{Binding FilterBeCommand}" />
+                        </UniformGrid>
+                    </Border>
 
                     <StackPanel DockPanel.Dock="Top"
                                 Orientation="Horizontal"
+                                HorizontalAlignment="Center"
                                 Spacing="4"
-                                Margin="0,0,0,8">
+                                Margin="0,0,0,4">
                         <Button Classes="icon quiet"
                                 ToolTip.Tip="Текст"
                                 Command="{Binding NewTextCommand}">
@@ -125,13 +138,39 @@
                     </StackPanel>
 
                     <TextBox DockPanel.Dock="Top"
+                             Classes="library-search"
                              Text="{Binding SearchText}"
                              PlaceholderText="Поиск…"
-                             Margin="0,0,0,8" />
+                             Margin="0,0,0,8"
+                             VerticalContentAlignment="Center">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource SearchIcon}"
+                                      Width="13"
+                                      Height="13"
+                                      Margin="8,0,0,0"
+                                      Opacity="0.6"
+                                      IsHitTestVisible="False" />
+                        </TextBox.InnerLeftContent>
+                        <TextBox.InnerRightContent>
+                            <Button Classes="icon quiet"
+                                    Width="24"
+                                    Height="24"
+                                    MinWidth="24"
+                                    Padding="0"
+                                    IsVisible="{Binding HasSearchText}"
+                                    ToolTip.Tip="Очистить поиск"
+                                    Command="{Binding ClearSearchCommand}">
+                                <PathIcon Data="{StaticResource DismissIcon}"
+                                          Width="12"
+                                          Height="12" />
+                            </Button>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
 
                     <ScrollViewer>
                         <StackPanel Spacing="8">
                             <ListBox x:Name="CustomList"
+                                     Classes="typing-library"
                                      ItemsSource="{Binding CustomNodes}"
                                      SelectedItem="{Binding SelectedNode, Mode=OneWay}"
                                      SelectionChanged="OnLibrarySelectionChanged"
@@ -162,7 +201,11 @@
                                     </ContextMenu>
                                 </ListBox.ContextMenu>
                             </ListBox>
+                            <Border Height="1"
+                                    Background="{StaticResource AppBorderSubtleBrush}"
+                                    Margin="4,4" />
                             <ListBox x:Name="BuiltInList"
+                                     Classes="typing-library"
                                      ItemsSource="{Binding BuiltInNodes}"
                                      SelectedItem="{Binding SelectedNode, Mode=OneWay}"
                                      SelectionChanged="OnLibrarySelectionChanged"

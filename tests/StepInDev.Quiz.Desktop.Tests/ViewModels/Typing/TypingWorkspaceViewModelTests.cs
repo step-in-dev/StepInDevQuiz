@@ -41,6 +41,67 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task LanguageFilter_HidesRedundantLanguageBadgesAndGroupHeaders()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Кот", "Кот сидит на окне.", TypingLanguage.Ru));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        Assert.That(
+            workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().All(node => node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().Any(node => node.Title == "RU"),
+            Is.True);
+
+        workspace.FilterRuCommand.Execute(null);
+
+        Assert.That(
+            workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().All(node => !node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            workspace.BuiltInNodes.OfType<TypingBuiltInTextNodeViewModel>().All(node => !node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().Any(node => node.Title == "RU"),
+            Is.False);
+
+        workspace.FilterAllCommand.Execute(null);
+
+        Assert.That(
+            workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().All(node => node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            workspace.BuiltInNodes.OfType<TypingBuiltInTextNodeViewModel>().All(node => node.ShowLanguageBadge),
+            Is.True);
+        Assert.That(
+            workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().Any(node => node.Title == "RU"),
+            Is.True);
+    }
+
+    [Test]
+    public async Task ClearSearch_RestoresFilteredNodes()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
+        host.TypingTexts.Seed(Details(Guid.NewGuid(), "Дом", "Дом стоит у реки."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        workspace.SearchText = "Кот";
+        Assert.That(workspace.HasSearchText, Is.True);
+        Assert.That(workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Select(node => node.Id), Is.EqualTo(new[] { id }));
+
+        workspace.ClearSearchCommand.Execute(null);
+
+        Assert.That(workspace.SearchText, Is.Empty);
+        Assert.That(workspace.HasSearchText, Is.False);
+        Assert.That(workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Count(), Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task SelectCatalog_OpensSettingsPane()
     {
         using var host = new EditorTestHost();
