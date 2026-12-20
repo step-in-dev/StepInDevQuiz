@@ -108,20 +108,19 @@ public partial class QuizEditorViewModel : ViewModelBase
     public partial Guid? MarkScaleId { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(QuestionShuffleText))]
-    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleNone))]
-    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleByPoints))]
-    [NotifyPropertyChangedFor(nameof(IsQuestionShuffleAll))]
+    [NotifyPropertyChangedFor(nameof(QuestionShuffleText), nameof(IsQuestionShuffleNone), nameof(IsQuestionShuffleByPoints), nameof(IsQuestionShuffleAll))]
     public partial QuestionShuffleMode QuestionShuffle { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsReady))]
-    [NotifyPropertyChangedFor(nameof(HasReadinessIssues))]
+    [NotifyPropertyChangedFor(nameof(IsReady), nameof(HasReadinessIssues), nameof(ReadinessIssueMessages))]
+    [NotifyCanExecuteChangedFor(nameof(TakeInBrowserCommand))]
     public partial IReadOnlyList<QuizIssue> ReadinessIssues { get; set; } = [];
 
     public bool IsReady => ReadinessIssues.Count == 0;
 
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
+
+    public IReadOnlyList<string> ReadinessIssueMessages { get; private set; } = [];
 
     public bool IsPracticeMode => Mode == QuizMode.Practice;
 
@@ -131,8 +130,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public string TimeLimitText => $"{NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 
-    public string TimeLimitTooltip =>
-        $"Время на тест: {NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
+    public string TimeLimitTooltip => $"Время на тест: {NormalizeTimeLimitMinutes(TimeLimitMinutes)} мин";
 
     public string MarkScaleText
     {
@@ -364,7 +362,9 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void RefreshReadiness()
     {
-        ReadinessIssues = QuizContentReadiness.Evaluate(ToContent());
+        var issues = QuizContentReadiness.Evaluate(ToContent());
+        ReadinessIssueMessages = issues.Select(issue => issue.Message).ToArray();
+        ReadinessIssues = issues;
         var byId = ReadinessIssues
             .Where(issue => issue.QuestionId is not null)
             .GroupBy(issue => issue.QuestionId!.Value)
@@ -715,7 +715,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             _workspace.NotifyWarning,
             _workspace.NotifySuccess);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsReady))]
     private Task TakeInBrowserAsync() =>
         TakeCodeShareActions.OpenTakeUrlAsync(
             _shell.SelectedUrl,

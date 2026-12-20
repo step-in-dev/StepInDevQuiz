@@ -99,11 +99,13 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public partial string Code { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowReadyDot), nameof(ShowNotReadyDot))]
-    public partial bool IsReady { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsReady), nameof(HasReadinessIssues))]
+    [NotifyCanExecuteChangedFor(nameof(OpenInBrowserCommand))]
+    public partial IReadOnlyList<string> ReadinessIssues { get; set; } = [];
 
-    [ObservableProperty]
-    public partial string ReadinessTooltip { get; set; } = string.Empty;
+    public bool IsReady => ReadinessIssues.Count == 0;
+
+    public bool HasReadinessIssues => ReadinessIssues.Count > 0;
 
     [ObservableProperty]
     public partial bool HasUnsupportedChars { get; set; }
@@ -121,10 +123,6 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     public partial bool IsBodyOverLimit { get; set; }
 
     public string LanguageBadge => TypingUiCopy.LanguageBadge(Language);
-
-    public bool ShowReadyDot => IsCustom && IsReady;
-
-    public bool ShowNotReadyDot => IsCustom && !IsReady;
 
     public TypingLanguageOption? SelectedLanguageOption
     {
@@ -209,7 +207,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             _workspace.NotifySuccess,
             CopyTextAsync);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsReady))]
     private Task OpenInBrowserAsync() =>
         TakeCodeShareActions.OpenTakeUrlAsync(
             _shell.SelectedUrl,
@@ -347,10 +345,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             TimeProvider.System,
             string.IsNullOrWhiteSpace(Code) ? "AAAAAA" : Code);
         var readiness = TypingReadiness.Check(draft);
-        IsReady = readiness.IsReady;
-        ReadinessTooltip = readiness.IsReady
-            ? "Готов к прохождению"
-            : string.Join(" ", readiness.Issues);
+        ReadinessIssues = readiness.Issues;
         var layoutIssue = TypingReadiness.LayoutIssue(Body, Language);
         HasUnsupportedChars = layoutIssue is not null;
         CanNormalizeForKeyboard = IsCustom && TypingTextNormalizer.CanImproveByNormalize(Body, Language);
@@ -360,8 +355,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     private void ShowIntegrityIssue(string message)
     {
         _integrityIssue = message;
-        IsReady = false;
-        ReadinessTooltip = message;
+        ReadinessIssues = [message];
         HasUnsupportedChars = true;
         CanNormalizeForKeyboard = false;
         UnsupportedCharsSummary = message;

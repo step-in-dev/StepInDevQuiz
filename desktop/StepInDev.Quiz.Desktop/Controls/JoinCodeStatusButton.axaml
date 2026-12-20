@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Controls.JoinCodeStatusButton">
+    <UserControl.Styles>
+        <Style Selector="Button.readiness-pill">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{StaticResource AppWarningWashBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.readiness-pill /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource AppWarningWashBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+        </Style>
+        <Style Selector="Button.readiness-pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#FDECC8" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+        </Style>
+        <Style Selector="Button.readiness-pill:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#FCE1A6" />
+            <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <Panel VerticalAlignment="Center">
+        <Button x:Name="CodeButton"
+                Classes="icon quiet"
+                ToolTip.Tip="Готов к прохождению · Копировать код">
+            <TextBlock x:Name="CodeText"
+                       FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                       FontWeight="SemiBold"
+                       FontSize="14"
+                       VerticalAlignment="Center" />
+        </Button>
+        <Button x:Name="NotReadyButton"
+                Classes="readiness-pill"
+                IsVisible="False">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="5"
+                        VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource WarningIcon}"
+                          Width="14"
+                          Height="14"
+                          Foreground="{StaticResource AppWarningBrush}"
+                          VerticalAlignment="Center" />
+                <TextBlock x:Name="NotReadyLabel"
+                           Text="Не готов"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel Spacing="6"
+                                MaxWidth="420">
+                        <TextBlock Text="Не готов к прохождению"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource AppPrimaryBrush}" />
+                        <ScrollViewer MaxHeight="240">
+                            <ItemsControl x:Name="IssuesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,6" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Flyout>
+            </Button.Flyout>
+        </Button>
+    </Panel>
+</UserControl>

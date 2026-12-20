@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
-             xmlns:domain="using:StepInDev.Quiz.Domain.Quizzes"
              x:Class="StepInDev.Quiz.Desktop.Views.QuizEditorHeaderBar"
              x:DataType="vm:QuizEditorViewModel">
     <UserControl.Styles>
@@ -16,52 +15,11 @@
         <StackPanel Spacing="8">
             <controls:PairWrapPanel Spacing="12"
                                     StretchFirstChild="True">
-                <Grid ColumnDefinitions="Auto,*"
-                      ColumnSpacing="12"
-                      MinWidth="220"
-                      VerticalAlignment="Center">
-                    <Panel VerticalAlignment="Center"
-                           Width="22"
-                           Height="22">
-                        <Ellipse Width="22"
-                                 Height="22"
-                                 Fill="#2E7D32"
-                                 IsVisible="{Binding IsReady}"
-                                 ToolTip.Tip="Готов к прохождению" />
-                        <Button IsVisible="{Binding HasReadinessIssues}"
-                                Cursor="Help"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Padding="0"
-                                Width="22"
-                                Height="22">
-                            <Ellipse Width="22"
-                                     Height="22"
-                                     Fill="{StaticResource AppErrorBrush}" />
-                            <Button.Flyout>
-                                <Flyout Placement="BottomEdgeAlignedLeft">
-                                    <ScrollViewer MaxHeight="240"
-                                                  MaxWidth="420">
-                                        <ItemsControl ItemsSource="{Binding ReadinessIssues}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="domain:QuizIssue">
-                                                    <TextBlock Text="{Binding Message}"
-                                                               TextWrapping="Wrap"
-                                                               Margin="0,0,0,6" />
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                    </Panel>
-                    <TextBox Grid.Column="1"
-                             Text="{Binding Title}"
-                             PlaceholderText="Название теста"
-                             HorizontalAlignment="Stretch"
-                             VerticalAlignment="Center" />
-                </Grid>
+                <TextBox Text="{Binding Title}"
+                         PlaceholderText="Название теста"
+                         MinWidth="220"
+                         HorizontalAlignment="Stretch"
+                         VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal"
                             Spacing="4"
                             VerticalAlignment="Center">
@@ -114,16 +72,13 @@
                                   Width="16"
                                   Height="16" />
                     </Button>
-                    <Button ToolTip.Tip="Копировать код"
-                            Classes="icon quiet"
-                            Command="{Binding CopyCodeCommand}">
-                        <TextBlock Text="{Binding Code}"
-                                   FontFamily="{x:Static controls:CodeFonts.Monospace}"
-                                   FontWeight="SemiBold"
-                                   FontSize="14"
-                                   VerticalAlignment="Center" />
-                    </Button>
+                    <controls:JoinCodeStatusButton x:Name="JoinCodeStatus"
+                                                   Code="{Binding Code}"
+                                                   CopyCodeCommand="{Binding CopyCodeCommand}"
+                                                   IsReady="{Binding IsReady}"
+                                                   Issues="{Binding ReadinessIssueMessages}" />
                     <Button ToolTip.Tip="Открыть в браузере"
+                            ToolTip.ShowOnDisabled="True"
                             Classes="icon quiet"
                             Command="{Binding TakeInBrowserCommand}">
                         <PathIcon Data="{StaticResource OpenInBrowserIcon}"

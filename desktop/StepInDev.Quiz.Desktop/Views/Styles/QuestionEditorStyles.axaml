@@ -7,7 +7,7 @@
         <Setter Property="Padding" Value="16" />
     </Style>
     <Style Selector="Border.question-card.hasIssues">
-        <Setter Property="BorderBrush" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="Padding" Value="15" />
     </Style>

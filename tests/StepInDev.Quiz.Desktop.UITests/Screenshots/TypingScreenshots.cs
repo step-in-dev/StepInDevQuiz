@@ -5,6 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop.Controls;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -65,7 +66,11 @@ public sealed class TypingScreenshots
 
         Assert.That(host.Shell.TypingWorkspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
-        Assert.That(editor.ShowNotReadyDot, Is.True);
+        Assert.That(editor.IsReady, Is.False);
+        var status = window.GetVisualDescendants().OfType<JoinCodeStatusButton>().Single();
+        var notReady = status.FindControl<Button>("NotReadyButton")
+            ?? throw new AssertionException("NotReadyButton should be in JoinCodeStatusButton.");
+        Assert.That(notReady.IsVisible, Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-custom-folders"));
     }
 

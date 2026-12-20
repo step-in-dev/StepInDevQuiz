@@ -80,7 +80,8 @@ public sealed class TypingTextEditorViewModelTests
         editor.Body = new string('а', 4001);
 
         Assert.That(editor.IsReady, Is.False);
-        Assert.That(editor.ReadinessTooltip, Is.EqualTo("Текст не должен превышать 4000 символов."));
+        Assert.That(editor.ReadinessIssues, Has.Count.EqualTo(1));
+        Assert.That(editor.ReadinessIssues[0], Is.EqualTo("Текст не должен превышать 4000 символов."));
         Assert.That(editor.HasUnsupportedChars, Is.True);
         Assert.That(editor.UnsupportedCharsSummary, Is.EqualTo("Текст не должен превышать 4000 символов."));
         Assert.That(editor.CanNormalizeForKeyboard, Is.False);
@@ -172,6 +173,34 @@ public sealed class TypingTextEditorViewModelTests
         var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
 
         Assert.That(editor.StatsText, Does.Contain("~0 мин"));
+    }
+
+    [Test]
+    public void MultipleReadinessIssues_AreListed_AndOpenInBrowserFollowsReady()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Черновик",
+            TypingLanguage.Ru,
+            "Hi",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.IsReady, Is.False);
+        Assert.That(editor.ReadinessIssues, Has.Count.EqualTo(2));
+        Assert.That(editor.ReadinessIssues[0], Is.EqualTo("Текст должен содержать минимум 10 символов."));
+        Assert.That(editor.ReadinessIssues[1], Does.Contain("В тексте есть символы, которых нет на клавиатуре:"));
+        Assert.That(editor.OpenInBrowserCommand.CanExecute(null), Is.False);
+
+        editor.Body = "Кот сидит на окне.";
+
+        Assert.That(editor.IsReady, Is.True);
+        Assert.That(editor.ReadinessIssues, Is.Empty);
+        Assert.That(editor.OpenInBrowserCommand.CanExecute(null), Is.True);
     }
 
     [Test]
