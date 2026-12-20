@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Quizzes;
@@ -69,6 +70,27 @@ public sealed class LibraryTreeFolderDoubleClickTests
         Assert.That(collapsed.X, Is.EqualTo(expanded.X).Within(1));
         Assert.That(collapsed.Y, Is.EqualTo(expanded.Y).Within(1));
         Screenshot.Capture(window, "library-tree-chevron-collapsed");
+    }
+
+    [AvaloniaTest]
+    public void ExpandedSectionHeader_KeepsChevronVisible()
+    {
+        using var host = new EditorTestHost();
+        var (window, _, _, _) = ShowTree(host);
+        var toggle = window.GetVisualDescendants()
+            .OfType<ToggleButton>()
+            .First(button => button.Classes.Contains("library-section-toggle"));
+        Assert.That(toggle.IsChecked, Is.True);
+
+        var icons = toggle.GetVisualDescendants().OfType<PathIcon>().Where(icon => icon.IsVisible).ToList();
+        Assert.That(icons, Is.Not.Empty);
+        foreach (var icon in icons)
+        {
+            Assert.That(icon.Foreground, Is.InstanceOf<ISolidColorBrush>());
+            Assert.That(((ISolidColorBrush)icon.Foreground!).Color, Is.Not.EqualTo(Colors.White));
+        }
+
+        Screenshot.Capture(window, "library-tree-section-chevron-expanded");
     }
 
     [AvaloniaTest]
