@@ -12,14 +12,10 @@ internal sealed class DebounceGate
         ArgumentNullException.ThrowIfNull(action);
 
         var previousCts = _cts;
-        if (previousCts is not null)
-        {
-            await previousCts.CancelAsync();
-        }
-
         var previous = _running;
         var cts = new CancellationTokenSource();
         _cts = cts;
+
         var run = RunCoreAsync(previous, previousCts, action, cts.Token);
         _running = ObserveAsync(run);
         await run;
@@ -33,9 +29,11 @@ internal sealed class DebounceGate
         Func<CancellationToken, Task> action,
         CancellationToken cancellationToken)
     {
+        await CancelPreviousAsync(previousCts);
+
         try
         {
-            await previous.ConfigureAwait(false);
+            await previous;
         }
         catch (Exception ex)
         {
@@ -48,7 +46,24 @@ internal sealed class DebounceGate
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        await action(cancellationToken).ConfigureAwait(false);
+        await action(cancellationToken);
+    }
+
+    private static async Task CancelPreviousAsync(CancellationTokenSource? previousCts)
+    {
+        if (previousCts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await previousCts.CancelAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
     }
 
     private static async Task ObserveAsync(Task task)

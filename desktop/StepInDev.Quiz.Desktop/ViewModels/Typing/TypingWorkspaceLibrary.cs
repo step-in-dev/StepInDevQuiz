@@ -41,17 +41,17 @@ internal sealed class TypingWorkspaceLibrary
         }
     }
 
-    public void MarkSaved(Guid textId, TypingTextEditorViewModel editor)
+    public TypingTextLibraryEntry? MarkSaved(Guid textId, TypingTextEditorViewModel editor)
     {
         var index = Custom.FindIndex(item => item.Id == textId);
         if (index < 0 || editor.Id != textId)
         {
-            return;
+            return null;
         }
 
         var current = Custom[index];
         var stats = TypingTextNormalizer.ComputeStats(editor.Body);
-        Custom[index] = current with
+        var updated = current with
         {
             Title = editor.Title,
             Language = editor.Language,
@@ -60,6 +60,8 @@ internal sealed class TypingWorkspaceLibrary
             IsReady = editor.IsReady,
             UpdatedAt = DateTimeOffset.UtcNow
         };
+        Custom[index] = updated;
+        return updated;
     }
 
     public void SyncEditorRow(
@@ -111,6 +113,32 @@ internal sealed class TypingWorkspaceLibrary
                 _customFolderExpanded,
                 _builtInGroupExpanded));
         _wasSearching = isSearching;
+        return RestoreSelection(customNodes, builtInNodes, selected);
+    }
+
+    public TypingTreeNodeViewModel? RebuildCustom(
+        ObservableCollection<TypingTreeNodeViewModel> customNodes,
+        ObservableCollection<TypingTreeNodeViewModel> builtInNodes,
+        TypingLanguage? languageFilter,
+        string searchText,
+        TypingTreeNodeViewModel? selected)
+    {
+        if (!_wasSearching)
+        {
+            SnapshotAll(customNodes);
+        }
+
+        var customCount = TypingLibraryProjection.RebuildCustom(
+            customNodes,
+            new TypingLibraryProjectionRequest(
+                Folders,
+                Custom,
+                BuiltIn,
+                languageFilter,
+                searchText,
+                _customFolderExpanded,
+                _builtInGroupExpanded));
+        LastCounts = LastCounts with { CustomTextCount = customCount };
         return RestoreSelection(customNodes, builtInNodes, selected);
     }
 

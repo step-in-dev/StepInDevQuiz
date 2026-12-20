@@ -1,0 +1,176 @@
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop.TestSupport;
+using StepInDev.Quiz.Desktop.UITests.Support;
+using StepInDev.Quiz.Desktop.ViewModels;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Desktop.UITests;
+
+[TestFixture]
+public sealed class TypingWorkspaceAutosaveTests
+{
+    [AvaloniaTest]
+    public async Task RapidTitleEdits_DoNotDuplicateTreeViewItems()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var nestedId = Guid.NewGuid();
+        var rootId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(nestedId, "Конспект", folderId));
+        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.FilterRuCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        workspace.SelectedNode = workspace.FindCustomNode(rootId);
+        await WaitForEditor(workspace, rootId);
+        Dispatcher.UIThread.RunJobs();
+
+        var builtInTree = Tree(window, "BuiltInTree");
+        var customTree = Tree(window, "CustomTree");
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
+
+        var thread = new ThreadFlag();
+        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        await RapidTitleEdits(editor, suffix: "a");
+        await WaitForSaved(host);
+
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.TypingTexts.UpdateCallCount, Is.GreaterThan(0));
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
+        Assert.That(thread.OffUiThread, Is.False);
+        Assert.That(workspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
+    }
+
+    [AvaloniaTest]
+    public async Task RapidTitleEditsWhileSearching_RebuildOnlyCustomTreeOnUiThread()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var nestedId = Guid.NewGuid();
+        var rootId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(nestedId, "Конспект", folderId));
+        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.FilterRuCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        workspace.SelectedNode = workspace.FindCustomNode(rootId);
+        await WaitForEditor(workspace, rootId);
+
+        workspace.SearchText = "Кот";
+        Dispatcher.UIThread.RunJobs();
+        var builtInTree = Tree(window, "BuiltInTree");
+        var customTree = Tree(window, "CustomTree");
+        var builtInCount = TopLevelCount(builtInTree);
+        Assert.That(TopLevelCount(customTree), Is.EqualTo(1));
+
+        var thread = new ThreadFlag();
+        var builtInChanged = false;
+        workspace.CustomNodes.CollectionChanged += (_, _) => TrackUiThread(thread);
+        workspace.BuiltInNodes.CollectionChanged += (_, _) =>
+        {
+            builtInChanged = true;
+            TrackUiThread(thread);
+        };
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Title = "Дом";
+        Dispatcher.UIThread.RunJobs();
+        await RapidTitleEdits(editor, suffix: "a");
+        await WaitForSaved(host);
+
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(workspace.FindCustomNode(rootId), Is.Null);
+        Assert.That(builtInChanged, Is.False);
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(builtInCount));
+        Assert.That(TopLevelCount(customTree), Is.LessThanOrEqualTo(1));
+        Assert.That(thread.OffUiThread, Is.False);
+    }
+
+    private sealed class ThreadFlag
+    {
+        public bool OffUiThread { get; set; }
+    }
+
+    private static TypingTextDetails Details(Guid id, string title, Guid? folderId) =>
+        new(id, title, TypingLanguage.Ru, "Кот сидит на окне.", "AAAAAA", folderId,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+    private static TreeView Tree(Window window, string name) =>
+        window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == name);
+
+    private static int TopLevelCount(TreeView tree) =>
+        tree.ItemsPanelRoot?.Children.Count
+        ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");
+
+    private static void TrackUiThread(ThreadFlag thread)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            thread.OffUiThread = true;
+        }
+    }
+
+    private static async Task RapidTitleEdits(TypingTextEditorViewModel editor, string suffix)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            editor.Title += suffix;
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(30);
+        }
+    }
+
+    private static async Task WaitForSaved(EditorTestHost host)
+    {
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+        for (var i = 0; i < 40; i++)
+        {
+            if (host.Shell.SaveState == SaveState.Saved && host.TypingTexts.UpdateCallCount > 0)
+            {
+                Dispatcher.UIThread.RunJobs();
+                return;
+            }
+
+            await Task.Delay(25);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Редактор текста не открылся.");
+    }
+}

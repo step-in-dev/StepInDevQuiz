@@ -26,11 +26,18 @@ internal static class TypingLibraryProjection
         ICollection<TypingTreeNodeViewModel> builtInNodes,
         TypingLibraryProjectionRequest request)
     {
-        customNodes.Clear();
         builtInNodes.Clear();
         return new TypingLibraryProjectionCounts(
-            BuildCustomTree(customNodes, request),
+            RebuildCustom(customNodes, request),
             BuildBuiltInTree(builtInNodes, request));
+    }
+
+    public static int RebuildCustom(
+        ICollection<TypingTreeNodeViewModel> customNodes,
+        TypingLibraryProjectionRequest request)
+    {
+        customNodes.Clear();
+        return BuildCustomTree(customNodes, request);
     }
 
     private static int BuildCustomTree(

@@ -170,11 +170,26 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     internal void MarkTextSaved(Guid textId)
     {
         Shell.MarkSaved();
-        if (_editor is not null)
+        if (_editor is null)
         {
-            _library.MarkSaved(textId, _editor);
-            RebuildLists();
+            return;
         }
+
+        var updated = _library.MarkSaved(textId, _editor);
+        if (updated is null)
+        {
+            return;
+        }
+
+        if (!HasSearchText
+            && (SelectedLanguageFilter is null || SelectedLanguageFilter == updated.Language)
+            && FindCustomNode(textId) is { } existingNode)
+        {
+            existingNode.Apply(updated);
+            return;
+        }
+
+        RebuildCustomList();
     }
 
     internal void SyncEditorRow(TypingTextEditorViewModel editor) =>
@@ -409,6 +424,21 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         }
         CustomItemCount = _library.LastCounts.CustomTextCount;
         BuiltInItemCount = _library.LastCounts.BuiltInTextCount;
+        NotifyListStateChanged();
+    }
+
+    private void RebuildCustomList()
+    {
+        _suppressSelection = true;
+        SelectedNode = _library.RebuildCustom(
+            CustomNodes, BuiltInNodes, SelectedLanguageFilter, SearchText, SelectedNode);
+        _suppressSelection = false;
+        CustomItemCount = _library.LastCounts.CustomTextCount;
+        NotifyListStateChanged();
+    }
+
+    private void NotifyListStateChanged()
+    {
         OnPropertyChanged(nameof(HasCustomNodes));
         OnPropertyChanged(nameof(HasBuiltInNodes));
         OnPropertyChanged(nameof(HasNoSearchResults));

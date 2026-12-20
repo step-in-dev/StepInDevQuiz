@@ -257,6 +257,52 @@ public sealed class TypingScreenshots
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-ru"));
     }
 
+    [AvaloniaTest]
+    public async Task TypingWorkspace_AfterRapidTitleAutosave()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var rootId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(), "Конспект", TypingLanguage.Ru, "Кот сидит на окне.", "AAAAAA", folderId,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            rootId, "Кот", TypingLanguage.Ru, "Кот сидит на окне.", "BBBBBB", null,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.FilterRuCommand.Execute(null);
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(rootId);
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        for (var i = 0; i < 5; i++)
+        {
+            editor.Title += "a";
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(30);
+        }
+
+        await Task.Delay(500);
+        Dispatcher.UIThread.RunJobs();
+        await editor.SaveQuietAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        var builtInTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "BuiltInTree");
+        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "CustomTree");
+        Assert.That(TopLevelCount(builtInTree), Is.EqualTo(4));
+        Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
+        Assert.That(host.Shell.TypingWorkspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-after-rapid-title-autosave"));
+    }
+
+    private static int TopLevelCount(TreeView tree) =>
+        tree.ItemsPanelRoot?.Children.Count
+        ?? throw new AssertionException("Дерево должно отрисовать панель элементов.");
+
     private static void AssertFolderRowOnScreen(Window window, string name, string count)
     {
         var row = window.GetVisualDescendants()

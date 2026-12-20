@@ -251,6 +251,59 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task AutosaveTitle_UpdatesCustomNodeInPlaceWithoutResettingBuiltInOrCustomCollections()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.FilterRuCommand.Execute(null);
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var customChanged = false;
+        var builtInChanged = false;
+        workspace.CustomNodes.CollectionChanged += (_, _) => customChanged = true;
+        workspace.BuiltInNodes.CollectionChanged += (_, _) => builtInChanged = true;
+        var node = workspace.FindCustomNode(id)!;
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Title = "Кот на окне";
+        await editor.SaveQuietAsync();
+
+        Assert.That(customChanged, Is.False);
+        Assert.That(builtInChanged, Is.False);
+        Assert.That(workspace.FindCustomNode(id), Is.SameAs(node));
+        Assert.That(node.DisplayTitle, Is.EqualTo("Кот на окне"));
+    }
+
+    [Test]
+    public async Task AutosaveLanguageChange_RebuildsCustomTreeWithoutTouchingBuiltInTree()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.FilterRuCommand.Execute(null);
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var builtInChanged = false;
+        workspace.BuiltInNodes.CollectionChanged += (_, _) => builtInChanged = true;
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Language = TypingLanguage.En;
+        await editor.SaveQuietAsync();
+
+        Assert.That(workspace.FindCustomNode(id), Is.Null);
+        Assert.That(workspace.CustomItemCount, Is.EqualTo(0));
+        Assert.That(builtInChanged, Is.False);
+        Assert.That(workspace.BuiltInItemCount, Is.EqualTo(20));
+    }
+
+    [Test]
     public async Task NestedFolderAutosave_UpdatesTheSelectedRow()
     {
         using var host = new EditorTestHost();
