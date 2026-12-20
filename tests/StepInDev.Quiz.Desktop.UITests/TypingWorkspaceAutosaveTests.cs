@@ -1,8 +1,11 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop.Notifications;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -158,6 +161,107 @@ public sealed class TypingWorkspaceAutosaveTests
         Assert.That(thread.OffUiThread, Is.False);
         Assert.That(workspace.HasNoSearchResults, Is.True);
         Assert.That(window.GetVisualDescendants().OfType<TreeView>().Any(tree => tree.Name == "CustomTree" && tree.IsVisible), Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task TitleTextBox_EnforcesMaxTitleLength()
+    {
+        using var host = new EditorTestHost();
+        var rootId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(rootId, "Кот", folderId: null));
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(rootId);
+        await WaitForEditor(host.Shell.TypingWorkspace, rootId);
+        Dispatcher.UIThread.RunJobs();
+
+        var titleBox = window.GetVisualDescendants()
+            .OfType<TextBox>()
+            .Single(box => box.PlaceholderText == "Название текста");
+        Assert.That(titleBox.MaxLength, Is.EqualTo(TypingLimits.MaxTitleLength));
+    }
+
+    [AvaloniaTest]
+    public async Task WindowUserNotifier_DeduplicatesActiveErrorsAndAllowsReShowAfterClose()
+    {
+        using var host = new EditorTestHost();
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 640, 480);
+        var notifier = new WindowUserNotifier(window);
+
+        notifier.Show("Ошибка", NotificationType.Error);
+        notifier.Show("Ошибка", NotificationType.Error);
+        notifier.Show("Ошибка", NotificationType.Error);
+        await WaitForCards(window, 1);
+        Assert.That(Cards(window), Has.Count.EqualTo(1));
+
+        Cards(window)[0].Close();
+        await WaitForCards(window, 0);
+        await WaitUntilClosedCardsLeave(window);
+
+        notifier.Show("Ошибка", NotificationType.Error);
+        await WaitForCards(window, 1);
+        Assert.That(Cards(window), Has.Count.EqualTo(1));
+
+        notifier.Show("Ошибка 2", NotificationType.Error);
+        notifier.Show("Ошибка 3", NotificationType.Error);
+        notifier.Show("Ошибка 4", NotificationType.Error);
+        await WaitForCards(window, 3);
+        await WaitUntilClosedCardsLeave(window);
+        Assert.That(Cards(window), Has.Count.EqualTo(3));
+
+        notifier.Show("Ошибка", NotificationType.Error);
+        await WaitForCards(window, 3);
+        Assert.That(
+            Cards(window).Select(card => card.Content?.ToString()),
+            Does.Contain("Ошибка"));
+    }
+
+    private static List<NotificationCard> Cards(Window window) =>
+        window.GetVisualDescendants()
+            .OfType<NotificationCard>()
+            .Where(card => !card.IsClosed && !card.IsClosing)
+            .ToList();
+
+    private static async Task WaitForCards(Window window, int count)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            PumpHeadlessFrames();
+            if (Cards(window).Count == count)
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail($"Ожидалось {count} карточек уведомлений, сейчас {Cards(window).Count}.");
+    }
+
+    private static async Task WaitUntilClosedCardsLeave(Window window)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            PumpHeadlessFrames();
+            if (!window.GetVisualDescendants().OfType<NotificationCard>().Any(card => card.IsClosing || card.IsClosed))
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
+
+        Assert.Fail("Закрывающаяся карточка уведомления не исчезла.");
+    }
+
+    private static void PumpHeadlessFrames()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
     }
 
     private sealed class ThreadFlag

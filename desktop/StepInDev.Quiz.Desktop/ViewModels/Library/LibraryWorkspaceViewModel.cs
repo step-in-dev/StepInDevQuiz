@@ -129,16 +129,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     public void NotifyError(string message) =>
         Shell.Notifier.Show(message, NotificationType.Error);
 
-    public void NotifyCaughtError(Exception ex)
-    {
-        ArgumentNullException.ThrowIfNull(ex);
-        if (ex is QuizSaveException)
-        {
-            return;
-        }
-
-        NotifyError(ExceptionText.Format(ex));
-    }
+    public void NotifyCaughtError(Exception ex) => Shell.NotifyCaughtError(ex);
 
     public abstract Task EnsureCurrentSavedAsync();
 

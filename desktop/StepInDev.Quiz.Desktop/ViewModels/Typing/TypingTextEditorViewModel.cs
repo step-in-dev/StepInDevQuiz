@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Typing;
@@ -10,9 +9,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly TypingWorkspaceViewModel _workspace;
-    private readonly DebounceGate _saveGate = new();
+    private readonly DebouncedSaveController _save;
     private bool _suppress;
     private bool _dirty;
+    private string? _integrityIssue;
 
     public TypingTextEditorViewModel(
         MainViewModel shell,
@@ -25,6 +25,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _shell = shell;
         _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         Id = details.Id;
         BuiltInId = null;
         IsBuiltIn = false;
@@ -48,6 +49,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _shell = shell;
         _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         Id = Guid.Empty;
         BuiltInId = text.Id;
         IsBuiltIn = true;
@@ -114,6 +116,9 @@ public partial class TypingTextEditorViewModel : ViewModelBase
     [ObservableProperty]
     public partial string StatsText { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    public partial bool IsBodyOverLimit { get; set; }
+
     public string LanguageBadge => TypingUiCopy.LanguageBadge(Language);
 
     public bool ShowReadyDot => IsCustom && IsReady;
@@ -160,24 +165,10 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(PersistNowAsync);
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            _shell.MarkSaveFailed(ex);
-            _workspace.NotifyCaughtError(ex);
-            throw new QuizSaveException(ex);
-        }
+        await _save.SaveNowAsync(PersistNowAsync);
     }
 
-    public void Detach() => _saveGate.CancelPending();
+    public void Detach() => _save.CancelPending();
 
     [RelayCommand]
     private void NormalizeForKeyboard()
@@ -281,29 +272,14 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
         _dirty = true;
         _workspace.SyncEditorRow(this);
-        _ = SaveDebouncedAsync();
-    }
+        if (_integrityIssue is not null)
+        {
+            _save.CancelPending();
+            _shell.MarkSaveFailed(_integrityIssue);
+            return;
+        }
 
-    private async Task SaveDebouncedAsync()
-    {
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await PersistNowAsync(cancellationToken);
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            _shell.MarkSaveFailed(ex);
-            _workspace.NotifyCaughtError(ex);
-        }
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
     private async Task PersistNowAsync(CancellationToken cancellationToken)
@@ -311,6 +287,11 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         if (IsBuiltIn || !_dirty)
         {
             return;
+        }
+
+        if (_integrityIssue is not null)
+        {
+            throw new InvalidTypingTextException(_integrityIssue);
         }
 
         await _shell.Services.For<ITypingTextService>().UseAsync(service =>
@@ -325,7 +306,11 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         var minutes = stats.CharCount <= 0
             ? 0
             : Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
-        StatsText = $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
+        var isBodyOverLimit = (Body?.Length ?? 0) > TypingLimits.MaxBodyLength;
+        IsBodyOverLimit = isBodyOverLimit;
+        StatsText = isBodyOverLimit
+            ? $"{stats.CharCount} / {TypingLimits.MaxBodyLength} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин"
+            : $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
 
         if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)
         {
@@ -333,12 +318,13 @@ public partial class TypingTextEditorViewModel : ViewModelBase
             return;
         }
 
-        if ((Body?.Length ?? 0) > TypingLimits.MaxBodyLength)
+        if (isBodyOverLimit)
         {
             ShowIntegrityIssue("Текст не должен превышать 4000 символов.");
             return;
         }
 
+        _integrityIssue = null;
         var draft = TypingText.Create(
             Title ?? string.Empty,
             Language,
@@ -359,6 +345,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     private void ShowIntegrityIssue(string message)
     {
+        _integrityIssue = message;
         IsReady = false;
         ReadinessTooltip = message;
         HasUnsupportedChars = true;

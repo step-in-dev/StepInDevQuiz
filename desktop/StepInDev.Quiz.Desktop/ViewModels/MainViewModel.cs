@@ -162,8 +162,13 @@ public partial class MainViewModel : ViewModelBase
     public void MarkSaveFailed(Exception ex)
     {
         ArgumentNullException.ThrowIfNull(ex);
+        MarkSaveFailed(ex.Message);
+    }
+
+    public void MarkSaveFailed(string message)
+    {
         SaveState = SaveState.Failed;
-        SaveError = ex.Message;
+        SaveError = message ?? string.Empty;
     }
 
     public bool IsWindowsFirewallAvailable { get; } = OperatingSystem.IsWindows();
@@ -453,8 +458,14 @@ public partial class MainViewModel : ViewModelBase
 
     internal void NotifyPortEnabledChanged() => OnPropertyChanged(nameof(IsPortEnabled));
 
-    internal void NotifyCaughtError(Exception ex) =>
-        Notifier.Show(ExceptionText.Format(ex), NotificationType.Error);
+    internal void NotifyCaughtError(Exception ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        if (ex is not QuizSaveException)
+        {
+            Notifier.Show(ExceptionText.Format(ex), NotificationType.Error);
+        }
+    }
 
     private async Task FadeSavedStatusAsync()
     {

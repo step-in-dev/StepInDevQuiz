@@ -47,7 +47,11 @@ internal sealed class TypingWorkspaceMutations
         }
 
         var body = await TypingWorkspaceLibrary.ReadImportTextAsync(path);
-        var title = Path.GetFileNameWithoutExtension(path);
+        var title = Path.GetFileNameWithoutExtension(path).Trim();
+        if (title.Length > TypingLimits.MaxTitleLength)
+        {
+            title = title[..TypingLimits.MaxTitleLength].TrimEnd();
+        }
         var language = _workspace.SelectedLanguageFilter ?? TypingLanguage.Ru;
         var folderId = _workspace.SelectedNode is TypingFolderNodeViewModel folder ? folder.Id : (Guid?)null;
         var id = await _workspace.Shell.Services.For<ITypingTextService>().UseAsync(service =>

@@ -1,4 +1,5 @@
 using Avalonia.Controls.Notifications;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.Tests.Support;
 using StepInDev.Quiz.Desktop.ViewModels;
@@ -136,5 +137,40 @@ public sealed class CrosswordDetailsViewModelTests
 
         Assert.That(viewModel.Code, Is.EqualTo(details.Code));
         Assert.That(host.Notifier.Successes, Is.Empty);
+    }
+
+    [Test]
+    public async Task FailedRename_ToastsOncePerFailureStreak()
+    {
+        using var host = new EditorTestHost();
+        var details = CrosswordFixtures.Details("Кот");
+        host.CrosswordService.Seed(details);
+        host.CrosswordService.FailNextRenameCount = 2;
+        host.CrosswordService.RenameFailureMessage = "Диск недоступен";
+        var viewModel = new CrosswordDetailsViewModel(host.Shell, host.Shell.CrosswordWorkspace, details);
+
+        viewModel.Title = "Пёс";
+        await Assert.ThatAsync(
+            async () => await viewModel.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        viewModel.Title = "Ёж";
+        await Assert.ThatAsync(
+            async () => await viewModel.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        viewModel.Title = "Кот";
+        await viewModel.SaveQuietAsync();
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+
+        host.CrosswordService.FailNextRenameCount = 1;
+        viewModel.Title = "Лиса";
+        await Assert.ThatAsync(
+            async () => await viewModel.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен", "Диск недоступен"]));
     }
 }

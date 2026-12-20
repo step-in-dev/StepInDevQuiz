@@ -21,12 +21,11 @@ public partial class QuizEditorViewModel : ViewModelBase
     private readonly QuizEditHistory _history;
     private readonly Guid _id;
     private readonly DateTimeOffset _createdAt;
-    private readonly DebounceGate _saveGate = new();
+    private readonly DebouncedSaveController _save;
     private readonly DebounceGate _historyGate = new();
     private readonly DebounceGate _movedFlashGate = new();
     private DateTimeOffset _updatedAt;
     private bool _suppressEditNotifications;
-    private bool _saveFailureNotified;
     private int _editVersion;
     private decimal _committedTimeLimitMinutes = QuizLimits.DefaultTimeLimitMinutes;
 
@@ -34,6 +33,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         _shell = shell;
         _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(400));
         _id = content.Id;
         _createdAt = content.CreatedAt;
         _updatedAt = content.UpdatedAt;
@@ -331,6 +331,7 @@ public partial class QuizEditorViewModel : ViewModelBase
     {
         Questions.CollectionChanged -= OnQuestionsCollectionChanged;
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
+        _save.CancelPending();
     }
 
     [RelayCommand]
@@ -352,7 +353,7 @@ public partial class QuizEditorViewModel : ViewModelBase
         IsDirty = true;
         RefreshReadiness();
         RefreshHistoryCommands();
-        _ = PersistDebouncedAsync();
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
         _ = CheckpointHistoryDebouncedAsync();
     }
 
@@ -373,27 +374,6 @@ public partial class QuizEditorViewModel : ViewModelBase
         {
             question.SetReadinessIssues(
                 byId.TryGetValue(question.Id, out var list) ? list : []);
-        }
-    }
-
-    private async Task PersistDebouncedAsync()
-    {
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(400, cancellationToken);
-                await PersistNowAsync(cancellationToken);
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            OnSaveFailed(ex);
         }
     }
 
@@ -510,7 +490,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
         _editVersion++;
         IsDirty = true;
-        _ = PersistDebouncedAsync();
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
     private void ReconcileQuestions(IReadOnlyList<QuestionContent> targets)
@@ -812,20 +792,7 @@ public partial class QuizEditorViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(PersistNowAsync);
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            OnSaveFailed(ex);
-            throw new QuizSaveException(ex);
-        }
+        await _save.SaveNowAsync(PersistNowAsync);
     }
 
     private async Task PersistNowAsync(CancellationToken cancellationToken)
@@ -839,21 +806,8 @@ public partial class QuizEditorViewModel : ViewModelBase
             IsDirty = false;
         }
 
-        _saveFailureNotified = false;
         _workspace.MarkQuizSaved(_id);
         _workspace.AttemptsPanel.NotifyQuizContentChanged();
         _workspace.AttemptsPanel.RefreshNow();
-    }
-
-    private void OnSaveFailed(Exception ex)
-    {
-        _shell.MarkSaveFailed(ex);
-        if (_saveFailureNotified)
-        {
-            return;
-        }
-
-        _saveFailureNotified = true;
-        _workspace.NotifyError(ExceptionText.Format(ex));
     }
 }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -302,6 +303,42 @@ public sealed class TypingScreenshots
         Assert.That(TopLevelCount(customTree), Is.EqualTo(2));
         Assert.That(host.Shell.TypingWorkspace.FindCustomNode(rootId)!.DisplayTitle, Is.EqualTo("Котaaaaa"));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-after-rapid-title-autosave"));
+    }
+
+    [AvaloniaTest]
+    public async Task TypingWorkspace_BodyOverLimit()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Длинный",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        host.TypingTexts.Seed(details);
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindCustomNode(details.Id);
+        await WaitForEditor(host);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var editor = (TypingTextEditorViewModel)host.Shell.TypingWorkspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
+        Dispatcher.UIThread.RunJobs();
+        await Task.Delay(350);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(editor.IsBodyOverLimit, Is.True);
+        Assert.That(editor.StatsText, Does.Contain("4120 / 4000 зн."));
+        Assert.That(editor.HasUnsupportedChars, Is.True);
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Notifier.Errors, Is.Empty);
+        Assert.That(window.GetVisualDescendants().OfType<NotificationCard>(), Is.Empty);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-body-over-limit"));
     }
 
     private static int TopLevelCount(TreeView tree) =>

@@ -249,4 +249,12 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="TextBlock.typing-stats">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource AppIconDisabledForegroundBrush}" />
+    </Style>
+    <Style Selector="TextBlock.typing-stats.over-limit">
+        <Setter Property="Foreground" Value="{StaticResource AppErrorBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
 </Styles>

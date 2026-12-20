@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Desktop;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.ViewModels;
 using StepInDev.Quiz.Domain.Typing;
@@ -172,4 +173,121 @@ public sealed class TypingTextEditorViewModelTests
 
         Assert.That(editor.StatsText, Does.Contain("~0 мин"));
     }
+
+    [Test]
+    public async Task BodyOverLimit_PausesAutosaveWithoutToastsAndHighlightsCounter()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedDetails(host, "Длинный", "Кот сидит на окне.");
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 120);
+        await Task.Delay(350);
+
+        Assert.That(editor.IsBodyOverLimit, Is.True);
+        Assert.That(editor.StatsText, Does.Contain("4120 / 4000 зн."));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.TypingTexts.UpdateCallCount, Is.EqualTo(0));
+        Assert.That(host.Notifier.Errors, Is.Empty);
+
+        editor.Body = "Кот сидит на окне.";
+        await editor.SaveQuietAsync();
+
+        Assert.That(editor.IsBodyOverLimit, Is.False);
+        Assert.That(editor.StatsText, Does.Not.Contain("/ 4000"));
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+        Assert.That(host.TypingTexts.UpdateCallCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task BodyOverLimit_SwitchingAwayBlocksNavigationWithSingleToast()
+    {
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(firstId, "Первый", "Кот сидит на окне."));
+        host.TypingTexts.Seed(Details(secondId, "Второй", "Пёс бежит по двору."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(firstId);
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+
+        await workspace.OpenCustomAsync(secondId);
+
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
+        Assert.That(editor.Id, Is.EqualTo(firstId));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Текст не должен превышать 4000 символов."]));
+    }
+
+    [Test]
+    public async Task PersistenceFailure_ToastsOnceAcrossRepeatedFailuresAndRecovers()
+    {
+        using var host = new EditorTestHost();
+        var details = SeedDetails(host, "Черновик", "Кот сидит на окне.");
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+        host.TypingTexts.FailNextUpdateCount = 2;
+        host.TypingTexts.UpdateFailureMessage = "Диск недоступен";
+        editor.Body = "Кот сидит на окне!";
+
+        await Assert.ThatAsync(
+            async () => await editor.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Failed));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        editor.Body = "Кот сидит на окне?";
+        await Assert.ThatAsync(
+            async () => await editor.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен"]));
+
+        editor.Body = "Кот сидит на окне.";
+        await editor.SaveQuietAsync();
+        Assert.That(host.Shell.SaveState, Is.EqualTo(SaveState.Saved));
+
+        host.TypingTexts.FailNextUpdateCount = 1;
+        editor.Body = "Кот сидит на окне снова.";
+        await Assert.ThatAsync(
+            async () => await editor.SaveQuietAsync(),
+            Throws.TypeOf<QuizSaveException>());
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Диск недоступен", "Диск недоступен"]));
+    }
+
+    [Test]
+    public async Task ImportTxt_LongFilename_ClampsTitleToMaxLength()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        var longName = new string('a', TypingLimits.MaxTitleLength + 15);
+        var path = Path.Combine(Path.GetTempPath(), longName + ".txt");
+        await File.WriteAllTextAsync(path, "Кот сидит на окне.");
+        workspace.PickOpenTxtPathAsync = () => Task.FromResult<string?>(path);
+
+        try
+        {
+            await workspace.ImportTxtCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var created = host.TypingTexts.Items.Values.Single();
+        Assert.That(created.Title.Length, Is.LessThanOrEqualTo(TypingLimits.MaxTitleLength));
+        Assert.That(created.Body, Is.EqualTo("Кот сидит на окне."));
+        Assert.That(host.Notifier.Errors, Is.Empty);
+    }
+
+    private static TypingTextDetails SeedDetails(EditorTestHost host, string title, string body)
+    {
+        var details = Details(Guid.NewGuid(), title, body);
+        host.TypingTexts.Seed(details);
+        return details;
+    }
+
+    private static TypingTextDetails Details(Guid id, string title, string body) =>
+        new(id, title, TypingLanguage.Ru, body, "AAAAAA", null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 }

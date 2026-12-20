@@ -164,8 +164,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     public void NotifyError(string message) =>
         Shell.Notifier.Show(message, NotificationType.Error);
 
-    public void NotifyCaughtError(Exception ex) =>
-        NotifyError(ExceptionText.Format(ex));
+    public void NotifyCaughtError(Exception ex) => Shell.NotifyCaughtError(ex);
 
     internal void MarkTextSaved(Guid textId)
     {

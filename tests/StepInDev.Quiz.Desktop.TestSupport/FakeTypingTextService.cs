@@ -13,6 +13,10 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public int UpdateCallCount { get; private set; }
 
+    public int FailNextUpdateCount { get; set; }
+
+    public string UpdateFailureMessage { get; set; } = "Ошибка сохранения текста.";
+
     public void Seed(TypingTextDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
@@ -58,6 +62,12 @@ public sealed class FakeTypingTextService : ITypingTextService
     {
         cancellationToken.ThrowIfCancellationRequested();
         UpdateCallCount++;
+        if (FailNextUpdateCount > 0)
+        {
+            FailNextUpdateCount--;
+            throw new IOException(UpdateFailureMessage);
+        }
+
         var existing = Require(id);
         var text = TypingText.Create(
             existing.Title,

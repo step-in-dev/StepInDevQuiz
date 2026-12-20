@@ -62,7 +62,7 @@ public partial class QuizEditorViewModel
         _editVersion++;
         IsDirty = true;
         RefreshHistoryCommands();
-        _ = PersistDebouncedAsync();
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
         FlashQuestions(addedViewModels);
         QuestionsGenerated?.Invoke(this, addedViewModels[0]);
         _workspace.NotifySuccess(FormatQuestionsAddedMessage(addedViewModels.Count, requestedCount));

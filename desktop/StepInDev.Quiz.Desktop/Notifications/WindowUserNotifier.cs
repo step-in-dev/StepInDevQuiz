@@ -12,6 +12,7 @@ public sealed class WindowUserNotifier : IUserNotifier
     private static readonly TimeSpan WarningExpiration = TimeSpan.FromSeconds(8);
 
     private readonly TopLevel _topLevel;
+    private readonly HashSet<(string Message, NotificationType Type)> _active = [];
     private WindowNotificationManager? _manager;
 
     public WindowUserNotifier(TopLevel topLevel)
@@ -32,22 +33,31 @@ public sealed class WindowUserNotifier : IUserNotifier
 
     private void ShowCore(string message, NotificationType type)
     {
+        var key = (message, type);
+        if (!_active.Add(key))
+        {
+            return;
+        }
+
         var manager = EnsureManager();
         var expiration = ResolveExpiration(type);
+        void ShowNotification() =>
+            manager.Show(message, type, expiration, onClick: null, onClose: () => _active.Remove(key));
+
         // WindowNotificationManager keeps a temporary list until its template is applied.
         // The first Show before that lands in the temp list and is discarded when
         // PART_Items.Children takes over — apply the template first, or wait for it.
         manager.ApplyTemplate();
         if (manager.GetVisualChildren().Any())
         {
-            manager.Show(message, type, expiration);
+            ShowNotification();
             return;
         }
 
         void OnTemplateApplied(object? sender, TemplateAppliedEventArgs e)
         {
             manager.TemplateApplied -= OnTemplateApplied;
-            manager.Show(message, type, expiration);
+            ShowNotification();
         }
 
         manager.TemplateApplied += OnTemplateApplied;

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using StepInDev.Quiz.Application.Crosswords;
@@ -11,7 +10,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly CrosswordWorkspaceViewModel _workspace;
-    private readonly DebounceGate _saveGate = new();
+    private readonly DebouncedSaveController _save;
     private bool _suppressTitle;
     private bool _dirty;
     private int _editVersion;
@@ -28,6 +27,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
 
         _shell = shell;
         _workspace = workspace;
+        _save = new DebouncedSaveController(shell, workspace.NotifyError, TimeSpan.FromMilliseconds(300));
         Id = details.Id;
         Layout = details.Layout;
         _savedTitle = details.Title;
@@ -67,7 +67,7 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
         _editVersion++;
         _dirty = true;
         _workspace.UpdateItemTitleAndReorder(Id, value);
-        _ = SaveDebouncedAsync();
+        _ = _save.SaveDebouncedAsync(PersistNowAsync);
     }
 
     public async Task SaveQuietAsync()
@@ -77,48 +77,12 @@ public partial class CrosswordDetailsViewModel : ViewModelBase
             return;
         }
 
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(PersistNowAsync);
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            _shell.MarkSaveFailed(ex);
-            _workspace.NotifyCaughtError(ex);
-            throw new QuizSaveException(ex);
-        }
+        await _save.SaveNowAsync(PersistNowAsync);
     }
 
     public void Detach()
     {
-        _saveGate.CancelPending();
-    }
-
-    private async Task SaveDebouncedAsync()
-    {
-        try
-        {
-            _shell.BeginSaving();
-            await _saveGate.RunAsync(async cancellationToken =>
-            {
-                await Task.Delay(300, cancellationToken);
-                await PersistNowAsync(cancellationToken);
-            });
-        }
-        catch (OperationCanceledException ex)
-        {
-            Debug.WriteLine(ex);
-        }
-        catch (Exception ex)
-        {
-            _shell.MarkSaveFailed(ex);
-            _workspace.NotifyCaughtError(ex);
-        }
+        _save.CancelPending();
     }
 
     [RelayCommand]

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
              xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             xmlns:typing="using:StepInDev.Quiz.Domain.Typing"
              x:Class="StepInDev.Quiz.Desktop.Views.TypingTextEditorView"
              x:DataType="vm:TypingTextEditorViewModel">
     <UserControl.Styles>
@@ -38,6 +39,7 @@
                                 ToolTip.Tip="{Binding ReadinessTooltip}" />
                         <TextBox Grid.Column="1"
                                  Text="{Binding Title}"
+                                 MaxLength="{x:Static typing:TypingLimits.MaxTitleLength}"
                                  PlaceholderText="Название текста"
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Center" />
@@ -162,8 +164,8 @@
         <Border DockPanel.Dock="Bottom"
                 Padding="4,6,0,0">
             <TextBlock Text="{Binding StatsText}"
-                       FontSize="12"
-                       Foreground="{StaticResource AppIconDisabledForegroundBrush}" />
+                       Classes="typing-stats"
+                       Classes.over-limit="{Binding IsBodyOverLimit}" />
         </Border>
 
         <Border Classes="typing-editor-card"
