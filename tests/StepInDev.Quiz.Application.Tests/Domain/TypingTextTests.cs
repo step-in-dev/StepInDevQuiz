@@ -64,6 +64,25 @@ public sealed class TypingTextTests
     }
 
     [Test]
+    public void Readiness_RejectsCharactersMissingFromTheTextLayout()
+    {
+        var latinInRu = TypingText.Create("Hello", TypingLanguage.Ru, "Hello, world!!!!", null, Time, "AAAAAA");
+        var numeroInEn = TypingText.Create("Task", TypingLanguage.En, "Task № 14 needs 25% of 80.", null, Time, "BBBBBB");
+        var apostropheInRu = TypingText.Create("Quote", TypingLanguage.Ru, "Кот' сидит на окне.", null, Time, "CCCCCC");
+        var atInRu = TypingText.Create("Mail", TypingLanguage.Ru, "Пишите на адрес a@b.", null, Time, "DDDDDD");
+        var english = TypingText.Create("Hello", TypingLanguage.En, "Hello, world!!!!", null, Time, "EEEEEE");
+
+        Assert.That(TypingReadiness.Check(latinInRu).IsReady, Is.False);
+        Assert.That(TypingReadiness.Check(numeroInEn).IsReady, Is.False);
+        Assert.That(TypingReadiness.Check(apostropheInRu).IsReady, Is.False);
+        Assert.That(TypingReadiness.Check(atInRu).IsReady, Is.False);
+        Assert.That(TypingReadiness.Check(english).IsReady, Is.True);
+        Assert.That(
+            TypingReadiness.Check(latinInRu).Issues[0],
+            Does.Contain("Нажмите «Нормализовать для клавиатуры»."));
+    }
+
+    [Test]
     public void Folder_RequiresName()
     {
         var ex = Assert.Throws<InvalidTypingTextException>(() => TypingFolder.Create("  ", Time));

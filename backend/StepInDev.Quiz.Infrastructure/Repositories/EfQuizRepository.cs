@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Quizzes;
 using StepInDev.Quiz.Infrastructure.Persistence;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -223,7 +224,8 @@ public sealed class EfQuizRepository : IQuizRepository
                 .AnyAsync(text => text.Code == quiz.Code, cancellationToken);
             var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
                 .AnyAsync(config => config.Code == quiz.Code, cancellationToken);
-            if (quizTaken || crosswordTaken || typingTaken || catalogTaken)
+            var taken = quizTaken || crosswordTaken || typingTaken;
+            if (taken || catalogTaken || BuiltInTypingCodes.IsTaken(quiz.Code))
             {
                 throw new InvalidQuizException($"Код «{quiz.Code}» уже занят.");
             }

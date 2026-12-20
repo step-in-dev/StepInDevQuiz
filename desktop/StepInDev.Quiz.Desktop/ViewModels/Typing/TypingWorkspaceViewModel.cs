@@ -10,9 +10,7 @@ namespace StepInDev.Quiz.Desktop.ViewModels;
 
 public partial class TypingWorkspaceViewModel : ViewModelBase
 {
-    private readonly List<TypingFolderSummary> _folders = [];
-    private readonly List<TypingTextLibraryEntry> _custom = [];
-    private IReadOnlyList<BuiltInTypingText> _builtIn = [];
+    private readonly TypingWorkspaceLibrary _library = new();
     private TypingTextEditorViewModel? _editor;
     private TypingCatalogSettingsViewModel? _catalog;
     private bool _suppressSelection;
@@ -73,17 +71,19 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
 
     public ObservableCollection<TypingTreeNodeViewModel> BuiltInNodes { get; } = [];
 
+    public ObservableCollection<TypingFolderSummary> Folders { get; } = [];
+
     public async Task LoadAsync()
     {
         try
         {
             var settings = await Shell.Services.For<ITypingCatalogService>().UseAsync(service => service.GetSettings());
             CatalogCode = settings.Code;
-            _folders.Clear();
-            _folders.AddRange(await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.List()));
-            _custom.Clear();
-            _custom.AddRange(await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary()));
-            _builtIn = await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All));
+            _library.Replace(
+                await Shell.Services.For<ITypingFolderService>().UseAsync(service => service.List()),
+                await Shell.Services.For<ITypingTextService>().UseAsync(service => service.ListLibrary()),
+                await Shell.Services.For<IBuiltInTypingTexts>().UseAsync(texts => Task.FromResult(texts.All)));
+            _library.RefreshMoveTargets(Folders);
             RebuildLists();
         }
         catch (Exception ex)
@@ -120,38 +120,15 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     internal void MarkTextSaved(Guid textId)
     {
         Shell.MarkSaved();
-        var index = _custom.FindIndex(item => item.Id == textId);
-        if (index >= 0 && _editor is not null && _editor.Id == textId)
+        if (_editor is not null)
         {
-            var current = _custom[index];
-            _custom[index] = current with
-            {
-                Title = _editor.Title,
-                Language = _editor.Language,
-                CharCount = _editor.Body?.Length ?? 0,
-                IsReady = _editor.IsReady,
-                UpdatedAt = DateTimeOffset.UtcNow
-            };
+            _library.MarkSaved(textId, _editor);
             RebuildLists();
         }
     }
 
-    internal void SyncEditorRow(TypingTextEditorViewModel editor)
-    {
-        if (FindCustom(editor.Id) is { } node)
-        {
-            node.Apply(new TypingTextLibraryEntry(
-                editor.Id,
-                editor.Title,
-                editor.Language,
-                editor.Code,
-                node.FolderId,
-                editor.Body?.Length ?? 0,
-                editor.IsReady,
-                DateTimeOffset.UtcNow,
-                DateTimeOffset.UtcNow));
-        }
-    }
+    internal void SyncEditorRow(TypingTextEditorViewModel editor) =>
+        TypingWorkspaceLibrary.SyncEditorRow(CustomNodes, editor);
 
     [RelayCommand]
     private async Task SelectCatalogAsync()
@@ -368,6 +345,12 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private Task MoveSelectedToRootAsync() => MoveSelectedAsync(null);
+
+    [RelayCommand]
+    private Task MoveSelectedToFolderAsync(Guid folderId) => MoveSelectedAsync(folderId);
+
+    [RelayCommand]
     private async Task ExportSelectedAsync()
     {
         if (_editor is not null)
@@ -429,7 +412,7 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
             _editor = new TypingTextEditorViewModel(Shell, this, details);
             SelectedRightPane = _editor;
             _suppressSelection = true;
-            SelectedNode = FindCustom(id);
+            SelectedNode = TypingWorkspaceLibrary.FindCustom(CustomNodes, id);
             _suppressSelection = false;
         }
         catch (Exception ex)
@@ -461,16 +444,39 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         _editor = null;
     }
 
-    private TypingCustomTextNodeViewModel? FindCustom(Guid id) =>
-        CustomNodes.OfType<TypingCustomTextNodeViewModel>().FirstOrDefault(node => node.Id == id);
+    private async Task MoveSelectedAsync(Guid? folderId)
+    {
+        if (SelectedNode is not TypingCustomTextNodeViewModel text)
+        {
+            return;
+        }
 
-    private void RebuildLists() =>
-        TypingLibraryProjection.Rebuild(
+        try
+        {
+            await EnsureCurrentSavedAsync();
+            await Shell.Services.For<ITypingTextService>().UseAsync(service =>
+                service.MoveToFolder(text.Id, folderId));
+            await LoadAsync();
+            await OpenCustomAsync(text.Id);
+        }
+        catch (Exception ex)
+        {
+            NotifyCaughtError(ex);
+        }
+    }
+
+    private void RebuildLists()
+    {
+        _suppressSelection = true;
+        SelectedNode = _library.Rebuild(
             CustomNodes,
             BuiltInNodes,
-            _folders,
-            _custom,
-            _builtIn,
             SelectedLanguageFilter,
-            SearchText);
+            SearchText,
+            SelectedNode);
+        _suppressSelection = false;
+        OnPropertyChanged(nameof(IsCustomTextSelected));
+        OnPropertyChanged(nameof(IsBuiltInTextSelected));
+        OnPropertyChanged(nameof(IsFolderSelected));
+    }
 }

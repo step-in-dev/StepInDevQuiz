@@ -52,6 +52,17 @@ public sealed class EfTypingTextRepositoryTests
         Assert.That(ex!.Message, Is.EqualTo("Код «CCCCCC» уже занят."));
     }
 
+    [Test]
+    public async Task Add_BuiltInJoinCode_MapsToInvalidTypingTextException()
+    {
+        await using var db = await OpenMigratedAsync();
+        var repository = new EfTypingTextRepository(db, new BuiltInTypingTexts());
+
+        var ex = Assert.ThrowsAsync<InvalidTypingTextException>(
+            () => repository.Add(TypingText.Create("Текст", TypingLanguage.Ru, "текст для печати", null, TimeProvider.System, "28TR54")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «28TR54» уже занят."));
+    }
+
     private static async Task<SqliteQuizDbContext> OpenMigratedAsync()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

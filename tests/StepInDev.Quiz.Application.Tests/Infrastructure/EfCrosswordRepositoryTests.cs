@@ -314,4 +314,23 @@ public sealed class EfCrosswordRepositoryTests
             repository.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "AAAAAA")));
         Assert.That(ex!.Message, Is.EqualTo("Код «AAAAAA» уже занят."));
     }
+
+    [Test]
+    public async Task CodeTakenByBuiltInTypingText_MapsToInvalidCrosswordException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var repository = new EfCrosswordRepository(db);
+
+        var ex = Assert.ThrowsAsync<InvalidCrosswordException>(() =>
+            repository.Add(Crossword.Create("Кот", folderId: null, SampleLayouts.Cat(), time, "28TR54")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «28TR54» уже занят."));
+    }
 }

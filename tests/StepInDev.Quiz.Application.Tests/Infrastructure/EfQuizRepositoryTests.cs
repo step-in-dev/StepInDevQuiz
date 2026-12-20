@@ -423,6 +423,25 @@ public sealed class EfQuizRepositoryTests
     }
 
     [Test]
+    public async Task CodeTakenByBuiltInTypingText_MapsToInvalidQuizException()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqliteQuizDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
+
+        await using var db = new SqliteQuizDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var repository = new EfQuizRepository(db);
+
+        var ex = Assert.ThrowsAsync<InvalidQuizException>(() =>
+            repository.Add(QuizAggregate.Create(time, code: "28TR54")));
+        Assert.That(ex!.Message, Is.EqualTo("Код «28TR54» уже занят."));
+    }
+
+    [Test]
     public async Task DuplicateFolderName_MapsToInvalidQuizException()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

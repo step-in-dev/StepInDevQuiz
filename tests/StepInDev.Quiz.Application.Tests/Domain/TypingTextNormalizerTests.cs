@@ -6,6 +6,9 @@ namespace StepInDev.Quiz.Application.Tests.Domain;
 public sealed class TypingTextNormalizerTests
 {
     private static readonly char[] ExpectedUntypable = ['\n', '★', '\t', '—'];
+    private static readonly char[] ExpectedLatinOffRu = ['H', 'e', 'l', 'o'];
+    private static readonly char[] ExpectedNumeroOffEn = ['№'];
+    private static readonly char[] ExpectedApostropheOffRu = ['\''];
 
     [Test]
     public void NormalizeForKeyboard_MapsTypographyAndWhitespace()
@@ -49,5 +52,20 @@ public sealed class TypingTextNormalizerTests
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Hello", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("Прывітанне", TypingLanguage.Ru), Is.False);
         Assert.That(TypingTextNormalizer.IsPureLayoutText("привет", TypingLanguage.Be), Is.False);
+    }
+
+    [Test]
+    public void FindOffLayoutChars_UsesTheTextLanguage()
+    {
+        Assert.That(
+            TypingTextNormalizer.FindOffLayoutChars("Hello", TypingLanguage.Ru),
+            Is.EqualTo(ExpectedLatinOffRu));
+        Assert.That(
+            TypingTextNormalizer.FindOffLayoutChars("Task № 14", TypingLanguage.En),
+            Is.EqualTo(ExpectedNumeroOffEn));
+        Assert.That(
+            TypingTextNormalizer.FindOffLayoutChars("Кот' сидит", TypingLanguage.Ru),
+            Is.EqualTo(ExpectedApostropheOffRu));
+        Assert.That(TypingTextNormalizer.FindOffLayoutChars("Кот' сядзіць", TypingLanguage.Be), Is.Empty);
     }
 }

@@ -67,8 +67,13 @@ public sealed class TypingCatalogService : ITypingCatalogService
         }
         catch (InvalidTypingTextException)
         {
-            return await _repository.GetCatalogConfig(cancellationToken)
-                ?? throw new InvalidTypingTextException("Не удалось создать свободный тренажёр.");
+            var existingAfterRace = await _repository.GetCatalogConfig(cancellationToken);
+            if (existingAfterRace is not null)
+            {
+                return existingAfterRace;
+            }
+
+            throw;
         }
     }
 

@@ -113,6 +113,10 @@ export function renderTyping(
     if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if (event.key.length !== 1) {
       return;
     }

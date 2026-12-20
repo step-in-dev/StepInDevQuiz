@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -220,7 +221,8 @@ public sealed class QuizPackageService : IQuizPackageService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, exceptQuizId: null, cancellationToken)
+                && !BuiltInTypingCodes.IsTaken(code))
             {
                 return code;
             }

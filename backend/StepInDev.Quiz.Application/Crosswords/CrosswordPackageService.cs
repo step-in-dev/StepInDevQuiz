@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
@@ -197,7 +198,8 @@ public sealed class CrosswordPackageService : ICrosswordPackageService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptCrosswordId: null, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, exceptCrosswordId: null, cancellationToken)
+                && !BuiltInTypingCodes.IsTaken(code))
             {
                 return code;
             }

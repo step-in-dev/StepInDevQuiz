@@ -15,7 +15,7 @@ public static class TypingReadiness
             issues.Add("Текст должен содержать минимум 10 символов.");
         }
 
-        var untypable = TypingTextNormalizer.FindUntypableChars(text.Body);
+        var untypable = TypingTextNormalizer.FindOffLayoutChars(text.Body, text.Language);
         if (untypable.Count > 0)
         {
             issues.Add(

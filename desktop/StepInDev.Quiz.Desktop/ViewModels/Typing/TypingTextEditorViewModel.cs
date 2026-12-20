@@ -125,7 +125,7 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         }
     }
 
-    partial void OnTitleChanged(string value) => QueueSave();
+    partial void OnTitleChanged(string value) => RefreshAndQueueSave();
 
     partial void OnLanguageChanged(TypingLanguage value)
     {
@@ -134,7 +134,9 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         QueueSave();
     }
 
-    partial void OnBodyChanged(string value)
+    partial void OnBodyChanged(string value) => RefreshAndQueueSave();
+
+    private void RefreshAndQueueSave()
     {
         RefreshReadiness();
         QueueSave();
@@ -308,6 +310,22 @@ public partial class TypingTextEditorViewModel : ViewModelBase
 
     private void RefreshReadiness()
     {
+        var stats = TypingTextNormalizer.ComputeStats(Body);
+        var minutes = Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
+        StatsText = $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
+
+        if ((Title?.Trim().Length ?? 0) > TypingLimits.MaxTitleLength)
+        {
+            ShowIntegrityIssue("Название текста не должно превышать 120 символов.");
+            return;
+        }
+
+        if ((Body?.Length ?? 0) > TypingLimits.MaxBodyLength)
+        {
+            ShowIntegrityIssue("Текст не должен превышать 4000 символов.");
+            return;
+        }
+
         var draft = TypingText.Create(
             Title ?? string.Empty,
             Language,
@@ -320,16 +338,21 @@ public partial class TypingTextEditorViewModel : ViewModelBase
         ReadinessTooltip = readiness.IsReady
             ? "Готов к прохождению"
             : string.Join(" ", readiness.Issues);
-        var untypable = TypingTextNormalizer.FindUntypableChars(Body);
+        var untypable = TypingTextNormalizer.FindOffLayoutChars(Body, Language);
         HasUnsupportedChars = untypable.Count > 0;
         UnsupportedCharsSummary = HasUnsupportedChars
             ? "В тексте есть символы, которых нет на клавиатуре: "
               + string.Join(", ", untypable.Take(6).Select(FormatChar))
               + "."
             : string.Empty;
-        var stats = TypingTextNormalizer.ComputeStats(Body);
-        var minutes = Math.Max(1, (int)Math.Ceiling(stats.EstimatedSeconds / 60.0));
-        StatsText = $"{stats.CharCount} зн. · {stats.WordCount} слов · ~{minutes} мин при 250 зн/мин";
+    }
+
+    private void ShowIntegrityIssue(string message)
+    {
+        IsReady = false;
+        ReadinessTooltip = message;
+        HasUnsupportedChars = false;
+        UnsupportedCharsSummary = string.Empty;
     }
 
     private static string FormatChar(char ch) => ch switch

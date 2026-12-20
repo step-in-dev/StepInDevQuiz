@@ -19,7 +19,14 @@
                             Height="10"
                             CornerRadius="5"
                             Background="{StaticResource AppAccentBrush}"
-                            Opacity="{Binding IsReady}"
+                            IsVisible="{Binding IsReady}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding ReadinessTooltip}" />
+                    <Border Width="10"
+                            Height="10"
+                            CornerRadius="5"
+                            Background="#C9A227"
+                            IsVisible="{Binding !IsReady}"
                             VerticalAlignment="Center"
                             ToolTip.Tip="{Binding ReadinessTooltip}" />
                     <TextBox Text="{Binding Title}"

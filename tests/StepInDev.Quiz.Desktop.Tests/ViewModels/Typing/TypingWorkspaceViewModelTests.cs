@@ -58,10 +58,84 @@ public sealed class TypingWorkspaceViewModelTests
         Assert.That(host.TypingCatalog.Settings.EnableEn, Is.False);
     }
 
+    [Test]
+    public async Task SearchByFolderName_ShowsTextsInThatFolder()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        var textId = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(textId, "Кот", "Кот сидит на окне.", folderId: folderId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        workspace.SearchText = "Школа";
+
+        Assert.That(workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Any(node => node.Name == "Школа"), Is.True);
+        Assert.That(workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Any(node => node.Id == textId), Is.True);
+    }
+
+    [Test]
+    public async Task Autosave_KeepsTheSelectedCustomRow()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Single(node => node.Id == id);
+        await WaitForEditor(workspace, id);
+
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Title = "Кот на окне";
+        await editor.SaveQuietAsync();
+
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
+        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode).Id, Is.EqualTo(id));
+        Assert.That(workspace.IsCustomTextSelected, Is.True);
+    }
+
+    [Test]
+    public async Task MoveSelectedToFolder_UpdatesFolderId()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Кот", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Single(node => node.Id == id);
+        await WaitForEditor(workspace, id);
+
+        await workspace.MoveSelectedToFolderCommand.ExecuteAsync(folderId);
+
+        Assert.That(host.TypingTexts.Items[id].FolderId, Is.EqualTo(folderId));
+        Assert.That(
+            workspace.CustomNodes.OfType<TypingCustomTextNodeViewModel>().Single(node => node.Id == id).FolderId,
+            Is.EqualTo(folderId));
+    }
+
     private static TypingTextDetails Details(
         Guid id,
         string title,
         string body,
-        TypingLanguage language = TypingLanguage.Ru) =>
-        new(id, title, language, body, "AAAAAA", null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        TypingLanguage language = TypingLanguage.Ru,
+        Guid? folderId = null) =>
+        new(id, title, language, body, "AAAAAA", folderId, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+
+    private static async Task WaitForEditor(TypingWorkspaceViewModel workspace, Guid id)
+    {
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            if (workspace.SelectedRightPane is TypingTextEditorViewModel editor && editor.Id == id)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        Assert.Fail("Редактор текста не открылся.");
+    }
 }

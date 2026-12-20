@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Application.Abstractions;
 using StepInDev.Quiz.Application.Crosswords;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -155,7 +156,8 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
                 .AnyAsync(text => text.Code == crossword.Code, cancellationToken);
             var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
                 .AnyAsync(config => config.Code == crossword.Code, cancellationToken);
-            if (crosswordTaken || quizTaken || typingTaken || catalogTaken)
+            var taken = crosswordTaken || quizTaken || typingTaken;
+            if (taken || catalogTaken || BuiltInTypingCodes.IsTaken(crossword.Code))
             {
                 throw new InvalidCrosswordException($"Код «{crossword.Code}» уже занят.");
             }

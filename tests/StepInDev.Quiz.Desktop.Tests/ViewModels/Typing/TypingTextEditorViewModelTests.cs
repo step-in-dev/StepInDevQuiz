@@ -62,4 +62,45 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
         Assert.That(((TypingTextEditorViewModel)workspace.SelectedRightPane!).IsBuiltIn, Is.False);
     }
+
+    [Test]
+    public void BodyOverLimit_ShowsRussianLengthMessage()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Длинный",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        editor.Body = new string('а', 4001);
+
+        Assert.That(editor.IsReady, Is.False);
+        Assert.That(editor.ReadinessTooltip, Is.EqualTo("Текст не должен превышать 4000 символов."));
+    }
+
+    [Test]
+    public void LatinLettersInRussianText_ShowNormalizeBanner()
+    {
+        using var host = new EditorTestHost();
+        var details = new TypingTextDetails(
+            Guid.NewGuid(),
+            "Hello",
+            TypingLanguage.Ru,
+            "Hello, world!!!!",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        var editor = new TypingTextEditorViewModel(host.Shell, host.Shell.TypingWorkspace, details);
+
+        Assert.That(editor.IsReady, Is.False);
+        Assert.That(editor.HasUnsupportedChars, Is.True);
+        Assert.That(editor.UnsupportedCharsSummary, Does.Contain("H"));
+    }
 }

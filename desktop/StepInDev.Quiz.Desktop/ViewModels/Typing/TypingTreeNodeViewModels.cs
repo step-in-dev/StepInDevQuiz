@@ -14,6 +14,8 @@ public abstract partial class TypingTreeNodeViewModel : ViewModelBase
 
     public virtual bool ShowReadyDot => false;
 
+    public virtual bool ShowNotReadyDot => false;
+
     public virtual bool IsReady => true;
 
     public virtual bool IsHeader => false;
@@ -84,7 +86,9 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
 
     public override bool ShowLanguageBadge => true;
 
-    public override bool ShowReadyDot => true;
+    public override bool ShowReadyDot => _isReady;
+
+    public override bool ShowNotReadyDot => !_isReady;
 
     public void Apply(TypingTextLibraryEntry entry)
     {
@@ -97,6 +101,8 @@ public sealed partial class TypingCustomTextNodeViewModel : TypingTreeNodeViewMo
         OnPropertyChanged(nameof(DisplayTitle));
         OnPropertyChanged(nameof(LanguageBadge));
         OnPropertyChanged(nameof(IsReady));
+        OnPropertyChanged(nameof(ShowReadyDot));
+        OnPropertyChanged(nameof(ShowNotReadyDot));
     }
 }
 

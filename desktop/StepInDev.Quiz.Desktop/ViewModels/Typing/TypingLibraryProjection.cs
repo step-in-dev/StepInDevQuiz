@@ -27,7 +27,7 @@ internal static class TypingLibraryProjection
             }
 
             customNodes.Add(new TypingFolderNodeViewModel(folder.Id, folder.Name));
-            foreach (var text in filteredCustom.Where(item => item.FolderId == folder.Id))
+            foreach (var text in FolderTexts(custom, folder, languageFilter, searchText, filteredCustom))
             {
                 customNodes.Add(new TypingCustomTextNodeViewModel(text));
             }
@@ -87,6 +87,26 @@ internal static class TypingLibraryProjection
         builtIn.Where(item => MatchesLanguage(item.Language, languageFilter)
             && MatchesSearch(item.Title, item.Code, searchText));
 
+    private static IEnumerable<TypingTextLibraryEntry> FolderTexts(
+        IReadOnlyList<TypingTextLibraryEntry> custom,
+        TypingFolderSummary folder,
+        TypingLanguage? languageFilter,
+        string searchText,
+        IReadOnlyList<TypingTextLibraryEntry> filteredCustom)
+    {
+        if (FolderNameMatches(folder, searchText))
+        {
+            return custom.Where(item =>
+                item.FolderId == folder.Id && MatchesLanguage(item.Language, languageFilter));
+        }
+
+        return filteredCustom.Where(item => item.FolderId == folder.Id);
+    }
+
+    private static bool FolderNameMatches(TypingFolderSummary folder, string searchText) =>
+        !string.IsNullOrWhiteSpace(searchText)
+        && folder.Name.Contains(searchText.Trim(), StringComparison.CurrentCultureIgnoreCase);
+
     private static bool MatchesFolder(
         TypingFolderSummary folder,
         IReadOnlyList<TypingTextLibraryEntry> filteredCustom,
@@ -98,7 +118,7 @@ internal static class TypingLibraryProjection
             return filteredCustom.Any(item => item.FolderId == folder.Id) || languageFilter is null;
         }
 
-        return folder.Name.Contains(searchText.Trim(), StringComparison.CurrentCultureIgnoreCase)
+        return FolderNameMatches(folder, searchText)
             || filteredCustom.Any(item => item.FolderId == folder.Id);
     }
 

@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Quizzes;
 
@@ -168,7 +169,8 @@ public sealed class QuizService : IQuizService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptQuizId, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, exceptQuizId, cancellationToken)
+                && !BuiltInTypingCodes.IsTaken(code))
             {
                 return code;
             }

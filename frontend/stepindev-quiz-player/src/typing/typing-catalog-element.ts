@@ -90,7 +90,8 @@ export class StepindevTypingCatalogElement extends HTMLElement {
     }
     return catalog.items.filter((item) => {
       const languageOk = this.#language === 'all' || item.language === this.#language;
-      const categoryOk = this.#category === 'all' || item.category === this.#category;
+      const categoryOk =
+        this.#category === 'all' || item.category === this.#category || item.category === null;
       return languageOk && categoryOk;
     });
   }
@@ -121,6 +122,14 @@ export class StepindevTypingCatalogElement extends HTMLElement {
 
     wrap.append(this.#languageTabs(catalog), this.#categoryChips(), this.#grid());
     this.#shadow.append(style, wrap);
+  }
+
+  #showCatalogError(message: string): void {
+    this.#renderCatalog();
+    const error = this.#shadow.ownerDocument.createElement('p');
+    error.className = 'typing-error';
+    error.textContent = message;
+    this.#shadow.append(error);
   }
 
   #languageTabs(catalog: StudentTypingCatalogDocument): HTMLElement {
@@ -163,7 +172,15 @@ export class StepindevTypingCatalogElement extends HTMLElement {
   #grid(): HTMLElement {
     const grid = this.#shadow.ownerDocument.createElement('div');
     grid.className = 'catalog-grid';
-    for (const item of this.#visibleItems()) {
+    const items = this.#visibleItems();
+    if (items.length === 0) {
+      const empty = this.#shadow.ownerDocument.createElement('p');
+      empty.className = 'catalog-empty';
+      empty.textContent = 'Нет текстов по выбранным фильтрам.';
+      grid.append(empty);
+      return grid;
+    }
+    for (const item of items) {
       const card = this.#shadow.ownerDocument.createElement('button');
       card.type = 'button';
       card.className = 'catalog-card';
@@ -224,7 +241,7 @@ export class StepindevTypingCatalogElement extends HTMLElement {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось загрузить текст.';
-      renderTypingError(this.#shadow, message);
+      this.#showCatalogError(message);
     }
   }
 

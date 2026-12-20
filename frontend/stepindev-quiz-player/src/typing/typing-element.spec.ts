@@ -86,6 +86,21 @@ describe('stepindev-typing', () => {
     typeKey(input, 'к', 'KeyR');
     expect(banner.hidden).toBe(true);
   });
+
+  it('ignores held-key repeats', async () => {
+    stubFetch(async () => jsonResponse({ ...sample, body: 'ккот' }));
+    const element = document.createElement(TYPING_TAG);
+    element.setAttribute('src', '/api/typing/texts/ABCDEF');
+    document.body.append(element);
+    await waitFor(() => element.shadowRoot?.querySelector('h1')?.textContent === 'Кот');
+    const input = element.shadowRoot?.querySelector('.typing-input') as HTMLInputElement;
+    typeKey(input, 'к', 'KeyR');
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'к', code: 'KeyR', bubbles: true, repeat: true }),
+    );
+    expect(element.shadowRoot?.querySelector('.ch.is-current')?.textContent).toBe('к');
+    expect(element.shadowRoot?.querySelector('.hud')?.textContent).toContain('Ошибки: 0');
+  });
 });
 
 describe('stepindev-typing-catalog', () => {
@@ -134,6 +149,40 @@ describe('stepindev-typing-catalog', () => {
     await waitFor(
       () => element.shadowRoot?.querySelector('h1')?.textContent === 'Свободный тренажёр',
     );
+  });
+
+  it('keeps custom texts visible when a category chip is selected', async () => {
+    stubFetch(async () =>
+      jsonResponse({
+        ...catalog,
+        items: [
+          ...catalog.items,
+          {
+            id: 'custom-1',
+            title: 'Мой текст',
+            language: 'ru',
+            category: null,
+            charCount: 24,
+            isBuiltIn: false,
+          },
+        ],
+      } satisfies StudentTypingCatalogDocument),
+    );
+    const element = document.createElement(TYPING_CATALOG_TAG);
+    element.setAttribute('src', '/api/typing/catalog/ABCDEF');
+    document.body.append(element);
+    await waitFor(
+      () => element.shadowRoot?.querySelector('h1')?.textContent === 'Свободный тренажёр',
+    );
+    const warmup = [...(element.shadowRoot?.querySelectorAll('.chip') ?? [])].find(
+      (node) => node.textContent === 'Разминка',
+    ) as HTMLButtonElement;
+    warmup.click();
+    const titles = [...(element.shadowRoot?.querySelectorAll('.catalog-card strong') ?? [])].map(
+      (node) => node.textContent,
+    );
+    expect(titles).toContain('Мой текст');
+    expect(titles).toContain('Дом и двор');
   });
 });
 

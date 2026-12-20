@@ -49,7 +49,13 @@ public static class TypingTextNormalizer
         builder.Append(mapped);
     }
 
-    public static IReadOnlyList<char> FindUntypableChars(string? text)
+    public static IReadOnlyList<char> FindUntypableChars(string? text) =>
+        FindRejectedChars(text, IsKeyboardChar);
+
+    public static IReadOnlyList<char> FindOffLayoutChars(string? text, TypingLanguage language) =>
+        FindRejectedChars(text, ch => IsAllowedOnLayout(ch, language));
+
+    private static List<char> FindRejectedChars(string? text, Func<char, bool> isAllowed)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -60,7 +66,7 @@ public static class TypingTextNormalizer
         var result = new List<char>();
         foreach (var ch in text)
         {
-            if (IsKeyboardChar(ch) || !seen.Add(ch))
+            if (isAllowed(ch) || !seen.Add(ch))
             {
                 continue;
             }

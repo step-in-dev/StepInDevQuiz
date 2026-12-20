@@ -1,4 +1,5 @@
 using StepInDev.Quiz.Application.Abstractions;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 
@@ -111,7 +112,8 @@ public sealed class CrosswordService : ICrosswordService
         for (var attempt = 0; attempt < 16; attempt++)
         {
             var code = JoinCode.Generate();
-            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken))
+            if (!await _repository.IsCodeTaken(code, exceptCrosswordId, cancellationToken)
+                && !BuiltInTypingCodes.IsTaken(code))
             {
                 return code;
             }
