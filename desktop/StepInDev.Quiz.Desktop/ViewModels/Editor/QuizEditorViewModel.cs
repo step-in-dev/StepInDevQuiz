@@ -71,13 +71,12 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     public bool IsResultsTabSelected => _workspace.IsResultsTabSelected;
 
-    public string QuestionsTabHeader =>
-        Questions.Count > 0 ? $"Вопросы ({Questions.Count})" : "Вопросы";
+    public string QuestionsTabHeader => Questions.Count > 0 ? $"Вопросы ({Questions.Count})" : "Вопросы";
 
     public string PasteTooltip =>
-        _workspace.HasCopiedQuestion
-            ? $"Вставить: {_workspace.CopiedQuestionPreview}"
-            : "Вставить вопрос";
+        _workspace.HasCopiedQuestion ? $"Вставить: {_workspace.CopiedQuestionPreview}" : "Вставить вопрос";
+
+    internal Func<string, Task<bool>>? CopyTextAsync { get; set; }
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -121,6 +120,8 @@ public partial class QuizEditorViewModel : ViewModelBase
     public bool HasReadinessIssues => ReadinessIssues.Count > 0;
 
     public IReadOnlyList<string> ReadinessIssueMessages { get; private set; } = [];
+
+    partial void OnReadinessIssuesChanged(IReadOnlyList<QuizIssue> value) => ReadinessIssueMessages = value.Select(issue => issue.Message).ToArray();
 
     public bool IsPracticeMode => Mode == QuizMode.Practice;
 
@@ -362,9 +363,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     private void RefreshReadiness()
     {
-        var issues = QuizContentReadiness.Evaluate(ToContent());
-        ReadinessIssueMessages = issues.Select(issue => issue.Message).ToArray();
-        ReadinessIssues = issues;
+        ReadinessIssues = QuizContentReadiness.Evaluate(ToContent());
         var byId = ReadinessIssues
             .Where(issue => issue.QuestionId is not null)
             .GroupBy(issue => issue.QuestionId!.Value)
@@ -704,7 +703,7 @@ public partial class QuizEditorViewModel : ViewModelBase
 
     [RelayCommand]
     private Task CopyCodeAsync() =>
-        TakeCodeShareActions.CopyTextAsync(Code, notifySuccess: _workspace.NotifySuccess, successMessage: "Код скопирован");
+        TakeCodeShareActions.CopyTextAsync(Code, CopyTextAsync, _workspace.NotifySuccess, "Код скопирован");
 
     [RelayCommand]
     private Task CopyQuizUrlAsync() =>

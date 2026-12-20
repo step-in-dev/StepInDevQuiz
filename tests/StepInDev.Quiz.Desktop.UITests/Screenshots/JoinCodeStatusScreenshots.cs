@@ -24,11 +24,17 @@ namespace StepInDev.Quiz.Desktop.UITests.Screenshots;
 public sealed class JoinCodeStatusScreenshots
 {
     [AvaloniaTest]
-    public void Quiz_Ready_ShowsJoinCodeAndCopiesOnClick()
+    public async Task Quiz_Ready_ShowsJoinCodeAndCopiesOnClick()
     {
         using var host = new EditorTestHost(
             QuizContentFixtures.SingleChoiceQuiz(title: "Готовый тест", prompt: "Pick one"));
         var window = ScreenshotHosts.ShowEditor(host);
+        string? copied = null;
+        host.Editor.CopyTextAsync = text =>
+        {
+            copied = text;
+            return Task.FromResult(true);
+        };
         var status = Status(window);
         var codeButton = Named<Button>(status, "CodeButton");
         var notReady = Named<Button>(status, "NotReadyButton");
@@ -41,12 +47,13 @@ public sealed class JoinCodeStatusScreenshots
         Assert.That(ToolTip.GetTip(codeButton)?.ToString(), Is.EqualTo("Готов к прохождению · Копировать код"));
         Assert.That(take.IsEffectivelyEnabled, Is.True);
         Assert.That(codeButton.Command, Is.SameAs(host.Editor.CopyCodeCommand));
-        Assert.That(codeButton.Command!.CanExecute(null), Is.True);
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "join-code-status-quiz-ready"));
 
         Click(window, codeButton);
-        Assert.That(codeButton.Command, Is.SameAs(host.Editor.CopyCodeCommand));
-        Assert.That(host.Editor.CopyCodeCommand.CanExecute(null), Is.True);
+        await WaitForCopyAsync(host);
+
+        Assert.That(copied, Is.EqualTo(host.Editor.Code));
+        Assert.That(host.Notifier.Successes, Does.Contain("Код скопирован"));
     }
 
     [AvaloniaTest]
@@ -241,6 +248,20 @@ public sealed class JoinCodeStatusScreenshots
         window.MouseDown(clickInWindow, MouseButton.Left);
         window.MouseUp(clickInWindow, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task WaitForCopyAsync(EditorTestHost host)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (host.Notifier.Successes.Contains("Код скопирован"))
+            {
+                return;
+            }
+
+            await Task.Delay(25);
+        }
     }
 
     private static async Task WaitForEditor(EditorTestHost host)

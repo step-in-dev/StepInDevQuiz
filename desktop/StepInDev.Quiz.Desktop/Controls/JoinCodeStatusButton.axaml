@@ -22,7 +22,8 @@
             <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
         </Style>
-        <Style Selector="Button.readiness-pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Button.readiness-pill:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         Button.readiness-pill:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="#FDECC8" />
             <Setter Property="BorderBrush" Value="{StaticResource AppWarningBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AppWarningBrush}" />
@@ -69,11 +70,15 @@
                                    Foreground="{StaticResource AppPrimaryBrush}" />
                         <ScrollViewer MaxHeight="240">
                             <ItemsControl x:Name="IssuesList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
                                         <TextBlock Text="{Binding}"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,0,0,6" />
+                                                   TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
