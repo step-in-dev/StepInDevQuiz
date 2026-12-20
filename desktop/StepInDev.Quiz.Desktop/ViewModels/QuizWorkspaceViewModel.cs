@@ -168,7 +168,11 @@ public partial class QuizWorkspaceViewModel : LibraryWorkspaceViewModel
 
     protected override Task OpenItemAsync(Guid itemId) => OpenQuizAsync(itemId);
 
-    protected override void ClearOpenedItem() => SelectedEditor = null;
+    protected override void ClearOpenedItem()
+    {
+        SelectedEditor?.CancelPendingSave();
+        SelectedEditor = null;
+    }
 
     protected override IReadOnlyList<Guid> ReadCollapsedFolderIds(UiPreferences preferences) =>
         preferences.QuizCollapsedFolderIds ?? [];

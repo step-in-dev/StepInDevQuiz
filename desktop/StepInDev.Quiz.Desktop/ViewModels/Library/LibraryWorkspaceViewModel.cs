@@ -78,6 +78,8 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
     internal Func<string, string, string, string, Task<string?>> PromptTextAsync { get; set; } =
         ShellDialogs.PromptTextAsync;
 
+    internal Func<string, string, Task<bool>> ConfirmAsync { get; set; } = ShellDialogs.ConfirmAsync;
+
     public string SortButtonTooltip => SortOrder switch
     {
         LibrarySortOrder.UpdatedNewest => "Сортировка: недавно изменённые",
@@ -355,7 +357,7 @@ public abstract partial class LibraryWorkspaceViewModel : ViewModelBase
 
         try
         {
-            var confirmed = await ShellDialogs.ConfirmAsync(
+            var confirmed = await ConfirmAsync(
                 "Удалить",
                 LibrarySelection.BuildDeleteConfirmMessage(EffectiveSelectedNodes, ItemKindSingular, ItemKindPlural));
             if (!confirmed)

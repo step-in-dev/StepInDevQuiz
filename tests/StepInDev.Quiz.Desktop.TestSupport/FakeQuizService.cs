@@ -59,6 +59,11 @@ public sealed class FakeQuizService : IQuizService
             throw new InvalidOperationException(SaveFailureMessage);
         }
 
+        if (!_quizzes.ContainsKey(content.Id))
+        {
+            throw new QuizNotFoundException(content.Id);
+        }
+
         SaveCallCount++;
         LastSaved = content;
         _quizzes[content.Id] = content;
@@ -119,8 +124,14 @@ public sealed class FakeQuizService : IQuizService
         return Task.CompletedTask;
     }
 
-    public Task Delete(Guid id, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
+    public Task Delete(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _quizzes.Remove(id);
+        _folderIds.Remove(id);
+        _lastAttemptAt.Remove(id);
+        return Task.CompletedTask;
+    }
 
     public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
     {

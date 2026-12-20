@@ -17,6 +17,10 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public string UpdateFailureMessage { get; set; } = "Ошибка сохранения текста.";
 
+    public int FailNextDeleteCount { get; set; }
+
+    public string DeleteFailureMessage { get; set; } = "Ошибка удаления текста.";
+
     public void Seed(TypingTextDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
@@ -153,6 +157,13 @@ public sealed class FakeTypingTextService : ITypingTextService
 
     public Task Delete(Guid id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (FailNextDeleteCount > 0)
+        {
+            FailNextDeleteCount--;
+            throw new IOException(DeleteFailureMessage);
+        }
+
         _items.Remove(id);
         return Task.CompletedTask;
     }

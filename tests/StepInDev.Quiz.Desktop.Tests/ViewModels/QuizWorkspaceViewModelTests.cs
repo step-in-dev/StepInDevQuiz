@@ -406,6 +406,25 @@ public sealed class QuizWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task DeleteSelected_OpenDirtyQuiz_CancelsPendingSave()
+    {
+        var quiz = QuizContentFixtures.EmptyQuiz("Черновик");
+        using var host = new EditorTestHost(quiz);
+        await host.Workspace.LoadAsync();
+        await host.Workspace.SelectQuizAsync(quiz.Id);
+        Assert.That(host.Workspace.SelectedEditor, Is.Not.Null);
+        host.Workspace.SelectedEditor!.Title = "Правка перед удалением";
+        host.Workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+
+        await host.Workspace.DeleteSelectedCommand.ExecuteAsync(null);
+        await Task.Delay(500);
+
+        Assert.That(host.QuizService.Quizzes.ContainsKey(quiz.Id), Is.False);
+        Assert.That(host.Workspace.SelectedEditor, Is.Null);
+        Assert.That(host.Notifier.Errors, Is.Empty);
+    }
+
+    [Test]
     public async Task ToggleFolder_DuringRebuild_KeepsTheClick()
     {
         var folderId = Guid.NewGuid();

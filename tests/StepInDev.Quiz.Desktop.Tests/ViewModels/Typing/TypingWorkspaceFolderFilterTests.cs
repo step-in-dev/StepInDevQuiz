@@ -255,6 +255,30 @@ public sealed class TypingWorkspaceFolderFilterTests
     }
 
     [Test]
+    public async Task BodyOverLimit_DeleteFolderContainingOpenDraft_DoesNotRequireSave()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        var textId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(textId, "Черновик", "Кот сидит на окне.", folderId: folderId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(textId);
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = new string('а', TypingLimits.MaxBodyLength + 1);
+        workspace.SelectedNode = workspace.FindFolderNode(folderId);
+        workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(workspace.FindFolderNode(folderId), Is.Null);
+        Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
+        Assert.That(workspace.SelectedRightPane, Is.Null);
+        Assert.That(host.Notifier.Errors, Is.Empty);
+    }
+
+    [Test]
     public async Task RenameFolder_WhileSearching_ClearsSearchWhenNewNameNoLongerMatches()
     {
         using var host = new EditorTestHost();

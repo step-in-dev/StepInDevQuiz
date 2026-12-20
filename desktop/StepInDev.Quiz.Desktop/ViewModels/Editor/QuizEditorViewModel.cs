@@ -16,7 +16,6 @@ public partial class QuizEditorViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
     private readonly QuizWorkspaceViewModel _workspace;
-
     internal MainViewModel Shell => _shell;
     private readonly QuizEditHistory _history;
     private readonly Guid _id;
@@ -332,6 +331,8 @@ public partial class QuizEditorViewModel : ViewModelBase
         Questions.CollectionChanged -= OnQuestionsCollectionChanged;
         _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
     }
+
+    public void CancelPendingSave() => _save.CancelPending();
 
     [RelayCommand]
     private void SelectQuestionsTab() => _workspace.IsResultsTabSelected = false;

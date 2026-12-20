@@ -139,7 +139,7 @@ internal sealed class TypingWorkspaceMutations
 
         if (await OpenEditorIsInFolderAsync(folder.Id))
         {
-            _workspace.ClearEditorPane();
+            _workspace.Editor?.Detach();
         }
         else
         {
@@ -174,7 +174,7 @@ internal sealed class TypingWorkspaceMutations
 
         if (_workspace.Editor is { IsCustom: true } editor && editor.Id == text.Id)
         {
-            _workspace.ClearEditorPane();
+            editor.Detach();
         }
         else
         {

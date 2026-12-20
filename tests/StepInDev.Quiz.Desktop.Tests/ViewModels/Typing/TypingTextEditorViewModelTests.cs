@@ -301,6 +301,28 @@ public sealed class TypingTextEditorViewModelTests
         Assert.That(host.Notifier.Errors, Is.Empty);
     }
 
+    [Test]
+    public async Task DeleteCurrentDraft_WhenDeleteFails_KeepsEditorAndLibraryRow()
+    {
+        using var host = new EditorTestHost();
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Черновик", "Кот сидит на окне."));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        await workspace.OpenCustomAsync(id);
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Body = "Кот сидит на окне снова.";
+        workspace.ConfirmAsync = (_, _) => Task.FromResult(true);
+        host.TypingTexts.FailNextDeleteCount = 1;
+
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(host.TypingTexts.Items.ContainsKey(id), Is.True);
+        Assert.That(workspace.SelectedRightPane, Is.SameAs(editor));
+        Assert.That(editor.Body, Is.EqualTo("Кот сидит на окне снова."));
+        Assert.That(host.Notifier.Errors.ToList(), Is.EqualTo(["Ошибка удаления текста."]));
+    }
+
     private static TypingTextDetails SeedDetails(EditorTestHost host, string title, string body)
     {
         var details = Details(Guid.NewGuid(), title, body);
