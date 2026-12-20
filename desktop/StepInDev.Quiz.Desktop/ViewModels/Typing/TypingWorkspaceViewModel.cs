@@ -116,6 +116,9 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
     public TypingBuiltInTextNodeViewModel? FindBuiltInNode(string id) =>
         TypingWorkspaceLibrary.FindBuiltIn(BuiltInNodes, id);
 
+    public TypingFolderNodeViewModel? FindFolderNode(Guid id) =>
+        TypingWorkspaceLibrary.FindFolder(CustomNodes, id);
+
     public async Task LoadAsync()
     {
         try
@@ -285,6 +288,19 @@ public partial class TypingWorkspaceViewModel : ViewModelBase
         else if (value is TypingBuiltInTextNodeViewModel builtIn)
         {
             _ = OpenBuiltInAsync(builtIn);
+        }
+    }
+
+    internal void SelectFolder(Guid id)
+    {
+        if (FindFolderNode(id) is null && HasSearchText)
+        {
+            SearchText = string.Empty;
+        }
+
+        if (FindFolderNode(id) is { } folder)
+        {
+            SelectedNode = folder;
         }
     }
 

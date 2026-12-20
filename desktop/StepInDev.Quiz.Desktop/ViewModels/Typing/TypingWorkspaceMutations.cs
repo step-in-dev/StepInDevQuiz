@@ -29,9 +29,10 @@ internal sealed class TypingWorkspaceMutations
             return;
         }
 
-        await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Create(name));
+        var id = await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service => service.Create(name));
         _workspace.IsCustomSectionExpanded = true;
         await _workspace.LoadAsync();
+        _workspace.SelectFolder(id);
     }
 
     public async Task ImportTxtAsync()
@@ -73,6 +74,7 @@ internal sealed class TypingWorkspaceMutations
         await _workspace.Shell.Services.For<ITypingFolderService>().UseAsync(service =>
             service.Rename(folder.Id, name));
         await _workspace.LoadAsync();
+        _workspace.SelectFolder(folder.Id);
     }
 
     public async Task DeleteSelectedAsync()

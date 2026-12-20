@@ -286,6 +286,41 @@ public sealed class TypingWorkspaceSelectionTests
     }
 
     [AvaloniaTest]
+    public async Task NewFolder_WhileLanguageFiltered_HighlightsFolderAndAllowsAddingText()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+        workspace.FilterEnCommand.Execute(null);
+        workspace.PromptTextAsync = (_, _, _, _) => Task.FromResult<string?>("6А");
+        Dispatcher.UIThread.RunJobs();
+
+        await workspace.NewFolderCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var customTree = window.GetVisualDescendants().OfType<TreeView>().Single(tree => tree.Name == "CustomTree");
+        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single(node => node.Name == "6А");
+        Assert.That(customTree.IsVisible, Is.True);
+        Assert.That(customTree.SelectedItem, Is.SameAs(folder));
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "6А" && IsOnScreen(window, block)),
+            Is.True);
+
+        await workspace.NewTextCommand.ExecuteAsync(null);
+        await WaitForEditor(workspace, builtIn: false);
+        Dispatcher.UIThread.RunJobs();
+
+        var created = host.TypingTexts.Items.Values.Single();
+        Assert.That(created.Language, Is.EqualTo(TypingLanguage.En));
+        Assert.That(created.FolderId, Is.EqualTo(folder.Id));
+        Assert.That(workspace.FindFolderNode(folder.Id)!.ItemCount, Is.EqualTo(1));
+    }
+
+    [AvaloniaTest]
     public async Task RightClick_SelectsTheRowBeforeTheContextMenu()
     {
         using var host = new EditorTestHost();

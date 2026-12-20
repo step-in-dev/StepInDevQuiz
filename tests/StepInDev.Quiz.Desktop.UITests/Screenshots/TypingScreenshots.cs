@@ -192,6 +192,48 @@ public sealed class TypingScreenshots
     }
 
     [AvaloniaTest]
+    public async Task TypingWorkspace_FilteredLanguageKeepsCustomFolders()
+    {
+        using var host = new EditorTestHost();
+        var schoolId = Guid.NewGuid();
+        var classId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingFolders.Seed(new TypingFolderSummary(classId, "6А", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Конспект",
+            TypingLanguage.Ru,
+            "Кот сидит на окне.",
+            "AAAAAA",
+            schoolId,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.TypingWorkspace.FilterEnCommand.Execute(null);
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindFolderNode(classId);
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        Dispatcher.UIThread.RunJobs();
+
+        var school = host.Shell.TypingWorkspace.CustomNodes.OfType<TypingFolderNodeViewModel>()
+            .Single(node => node.Name == "Школа");
+        var classroom = host.Shell.TypingWorkspace.CustomNodes.OfType<TypingFolderNodeViewModel>()
+            .Single(node => node.Name == "6А");
+        Assert.That(school.ItemCount, Is.EqualTo(0));
+        Assert.That(classroom.ItemCount, Is.EqualTo(0));
+        Assert.That(host.Shell.TypingWorkspace.SelectedNode, Is.SameAs(classroom));
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Школа"),
+            Is.True);
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "6А"),
+            Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-filtered-en-folders"));
+    }
+
+    [AvaloniaTest]
     public async Task TypingWorkspace_FilteredRuBuiltIn()
     {
         using var host = new EditorTestHost();

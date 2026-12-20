@@ -211,9 +211,9 @@ internal static class TypingLibraryProjection
         IReadOnlyList<TypingTextLibraryEntry> filteredCustom,
         TypingLibraryProjectionRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.SearchText))
+        if (!request.IsSearching)
         {
-            return filteredCustom.Any(item => item.FolderId == folder.Id) || request.LanguageFilter is null;
+            return true;
         }
 
         return FolderNameMatches(folder, request.SearchText)
