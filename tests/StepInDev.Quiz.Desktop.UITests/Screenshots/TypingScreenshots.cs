@@ -1,5 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop.TestSupport;
 using StepInDev.Quiz.Desktop.UITests.Support;
@@ -146,6 +149,13 @@ public sealed class TypingScreenshots
                 .Single(node => node.Title == "Разминка")
                 .IsExpanded,
             Is.True);
+        var customHeader = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Text == "МОИ ТЕКСТЫ");
+        Assert.That(customHeader.IsVisible, Is.True);
+        var headerOnWindow = customHeader.TranslatePoint(new Point(0, 0), window);
+        Assert.That(headerOnWindow, Is.Not.Null);
+        Assert.That(headerOnWindow!.Value.Y, Is.GreaterThan(0).And.LessThan(window.Bounds.Height));
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-built-in-preview"));
     }
 

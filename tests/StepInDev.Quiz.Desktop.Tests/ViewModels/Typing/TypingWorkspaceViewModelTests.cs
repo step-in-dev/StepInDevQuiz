@@ -259,6 +259,57 @@ public sealed class TypingWorkspaceViewModelTests
     }
 
     [Test]
+    public async Task Autosave_KeepsACollapsedFolderClosed()
+    {
+        using var host = new EditorTestHost();
+        var folderId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(folderId, "Школа", DateTimeOffset.UtcNow));
+        var id = Guid.NewGuid();
+        host.TypingTexts.Seed(Details(id, "Конспект", "Кот сидит на окне.", folderId: folderId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SelectedNode = workspace.FindCustomNode(id);
+        await WaitForEditor(workspace, id);
+
+        var folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        folder.IsExpanded = false;
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        editor.Title = "Конспект урока";
+        await editor.SaveQuietAsync();
+
+        folder = workspace.CustomNodes.OfType<TypingFolderNodeViewModel>().Single();
+        Assert.That(folder.IsExpanded, Is.False);
+        Assert.That(workspace.FindCustomNode(id)!.DisplayTitle, Is.EqualTo("Конспект урока"));
+        Assert.That(workspace.SelectedNode, Is.SameAs(workspace.FindCustomNode(id)));
+    }
+
+    [Test]
+    public async Task FoldState_SurvivesLanguageFilterAndCollapsedParents()
+    {
+        using var host = new EditorTestHost();
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+
+        var english = LanguageGroups(workspace).Single(node => node.Title == "English");
+        english.IsExpanded = true;
+        Category(english, "Тексты").IsExpanded = true;
+        english.IsExpanded = false;
+
+        workspace.FilterEnCommand.Execute(null);
+
+        var filtered = workspace.BuiltInNodes.OfType<TypingBuiltInGroupNodeViewModel>().ToList();
+        Assert.That(filtered.Single(node => node.Title == "Разминка").IsExpanded, Is.True);
+        Assert.That(filtered.Single(node => node.Title == "Тексты").IsExpanded, Is.False);
+
+        workspace.FilterAllCommand.Execute(null);
+
+        english = LanguageGroups(workspace).Single(node => node.Title == "English");
+        Assert.That(english.IsExpanded, Is.False);
+        Assert.That(Category(english, "Тексты").IsExpanded, Is.True);
+        Assert.That(Category(english, "Разминка").IsExpanded, Is.False);
+    }
+
+    [Test]
     public async Task CustomTexts_ShowNotReadyIndicatorOnlyWhenIncomplete()
     {
         using var host = new EditorTestHost();

@@ -125,51 +125,54 @@
                                 Command="{Binding ClearSearchCommand}" />
                     </StackPanel>
 
+                    <Grid DockPanel.Dock="Top"
+                          ColumnDefinitions="*,Auto"
+                          IsVisible="{Binding ShowCustomSection}">
+                        <ToggleButton Classes="typing-section-toggle"
+                                      IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <PathIcon Data="{StaticResource ChevronDownIcon}"
+                                          Width="10"
+                                          Height="10"
+                                          IsVisible="{Binding IsCustomSectionExpanded}" />
+                                <PathIcon Data="{StaticResource ChevronRightIcon}"
+                                          Width="10"
+                                          Height="10"
+                                          IsVisible="{Binding !IsCustomSectionExpanded}" />
+                                <TextBlock Text="МОИ ТЕКСТЫ"
+                                           Classes="typing-section-label"
+                                           LetterSpacing="0.4"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding CustomItemCount}"
+                                           Classes="tree-group-count"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="2"
+                                    VerticalAlignment="Center">
+                            <Button Classes="typing-section-action"
+                                    ToolTip.Tip="Новый текст"
+                                    Command="{Binding NewTextCommand}">
+                                <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
+                            </Button>
+                            <Button Classes="typing-section-action"
+                                    ToolTip.Tip="Новая папка"
+                                    Command="{Binding NewFolderCommand}">
+                                <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
+                            </Button>
+                            <Button Classes="typing-section-action"
+                                    ToolTip.Tip="Импорт .txt"
+                                    Command="{Binding ImportTxtCommand}">
+                                <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
                     <ScrollViewer IsVisible="{Binding !HasNoSearchResults}">
                         <StackPanel Spacing="4">
                             <StackPanel IsVisible="{Binding ShowCustomSection}">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <ToggleButton Classes="typing-section-toggle"
-                                                  IsChecked="{Binding IsCustomSectionExpanded, Mode=TwoWay}">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <PathIcon Data="{StaticResource ChevronDownIcon}"
-                                                      Width="10"
-                                                      Height="10"
-                                                      IsVisible="{Binding IsCustomSectionExpanded}" />
-                                            <PathIcon Data="{StaticResource ChevronRightIcon}"
-                                                      Width="10"
-                                                      Height="10"
-                                                      IsVisible="{Binding !IsCustomSectionExpanded}" />
-                                            <TextBlock Text="МОИ ТЕКСТЫ"
-                                                       Classes="typing-section-label"
-                                                       LetterSpacing="0.4"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding CustomItemCount}"
-                                                       Classes="tree-group-count"
-                                                       VerticalAlignment="Center" />
-                                        </StackPanel>
-                                    </ToggleButton>
-                                    <StackPanel Grid.Column="1"
-                                                Orientation="Horizontal"
-                                                Spacing="2"
-                                                VerticalAlignment="Center">
-                                        <Button Classes="typing-section-action"
-                                                ToolTip.Tip="Новый текст"
-                                                Command="{Binding NewTextCommand}">
-                                            <PathIcon Data="{StaticResource DocumentAddIcon}" Width="14" Height="14" />
-                                        </Button>
-                                        <Button Classes="typing-section-action"
-                                                ToolTip.Tip="Новая папка"
-                                                Command="{Binding NewFolderCommand}">
-                                            <PathIcon Data="{StaticResource FolderAddIcon}" Width="14" Height="14" />
-                                        </Button>
-                                        <Button Classes="typing-section-action"
-                                                ToolTip.Tip="Импорт .txt"
-                                                Command="{Binding ImportTxtCommand}">
-                                            <PathIcon Data="{StaticResource ArrowImportIcon}" Width="14" Height="14" />
-                                        </Button>
-                                    </StackPanel>
-                                </Grid>
                                 <StackPanel IsVisible="{Binding IsCustomSectionExpanded}">
                                     <StackPanel Orientation="Horizontal"
                                                 Spacing="6"
@@ -228,8 +231,7 @@
                                                               Width="15"
                                                               Height="15"
                                                               Margin="0,0,8,0"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="#3D4F5F" />
+                                                              VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding DisplayTitle}"
                                                                TextWrapping="NoWrap"
@@ -322,7 +324,7 @@
                                                 <TextBlock Grid.Column="0"
                                                            Text="{Binding Title}"
                                                            FontWeight="SemiBold"
-                                                           Foreground="#3D4F5F"
+                                                           Classes="typing-group-label"
                                                            Classes.language-group="{Binding IsLanguageGroup}"
                                                            TextWrapping="NoWrap"
                                                            TextTrimming="CharacterEllipsis"

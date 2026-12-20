@@ -105,9 +105,7 @@ internal sealed class TypingWorkspaceLibrary
                 _customFolderExpanded,
                 _builtInGroupExpanded));
         _wasSearching = isSearching;
-        var restored = RestoreSelection(customNodes, builtInNodes, selected);
-        Reveal(customNodes, builtInNodes, restored);
-        return restored;
+        return RestoreSelection(customNodes, builtInNodes, selected);
     }
 
     public static IEnumerable<TypingTreeNodeViewModel> EnumerateAll(
@@ -196,28 +194,23 @@ internal sealed class TypingWorkspaceLibrary
         IEnumerable<TypingTreeNodeViewModel> customNodes,
         IEnumerable<TypingTreeNodeViewModel> builtInNodes)
     {
-        SnapshotVisible(customNodes, parentExpanded: true);
-        SnapshotVisible(builtInNodes, parentExpanded: true);
+        SnapshotAll(customNodes);
+        SnapshotAll(builtInNodes);
     }
 
-    private void SnapshotVisible(IEnumerable<TypingTreeNodeViewModel> nodes, bool parentExpanded)
+    private void SnapshotAll(IEnumerable<TypingTreeNodeViewModel> nodes)
     {
-        if (!parentExpanded)
-        {
-            return;
-        }
-
         foreach (var node in nodes)
         {
             if (node is TypingFolderNodeViewModel folder)
             {
                 _customFolderExpanded[folder.Id] = folder.IsExpanded;
-                SnapshotVisible(folder.Items, folder.IsExpanded);
+                SnapshotAll(folder.Items);
             }
             else if (node is TypingBuiltInGroupNodeViewModel group)
             {
                 _builtInGroupExpanded[group.Key] = group.IsExpanded;
-                SnapshotVisible(group.Items, group.IsExpanded);
+                SnapshotAll(group.Items);
             }
         }
     }

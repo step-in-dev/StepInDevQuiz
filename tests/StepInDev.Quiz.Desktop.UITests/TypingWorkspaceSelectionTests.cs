@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using StepInDev.Quiz.Application.Typing;
@@ -190,6 +191,122 @@ public sealed class TypingWorkspaceSelectionTests
             window.GetVisualDescendants().OfType<TreeView>().Any(tree => tree.Name == "BuiltInTree"),
             Is.True);
     }
+
+    [AvaloniaTest]
+    public async Task SelectingNestedBuiltInText_KeepsCustomHeaderVisible()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        host.Shell.TypingWorkspace.SelectedNode = host.Shell.TypingWorkspace.FindBuiltInNode("be-warmup-01");
+        await WaitForEditor(host.Shell.TypingWorkspace, builtIn: true);
+        Dispatcher.UIThread.RunJobs();
+
+        AssertHeaderOnScreen(window, "МОИ ТЕКСТЫ");
+        Assert.That(
+            window.GetVisualDescendants().OfType<Button>().Any(button =>
+                ToolTip.GetTip(button) as string == "Новый текст" && IsOnScreen(window, button)),
+            Is.True);
+        Assert.That(
+            window.GetVisualDescendants().OfType<TextBlock>().Any(block =>
+                block.Text == "Дом і двор" && IsOnScreen(window, block)),
+            Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task NotReadyAndLanguageGroupColors_UsePlannedBrushes()
+    {
+        using var host = new EditorTestHost();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            Guid.NewGuid(),
+            "Черновик",
+            TypingLanguage.Ru,
+            "Коротко",
+            "AAAAAA",
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+
+        var draftIcon = window.GetVisualDescendants()
+            .OfType<PathIcon>()
+            .Single(icon => icon.Classes.Contains("not-ready"));
+        Assert.That(BrushColor(draftIcon.Foreground), Is.EqualTo(Color.Parse("#C47A1A")));
+
+        var russian = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Text == "Русский");
+        var warmup = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .First(block => block.Text == "Разминка");
+        Assert.That(BrushColor(russian.Foreground), Is.EqualTo(Color.Parse("#1D2A3A")));
+        Assert.That(BrushColor(warmup.Foreground), Is.EqualTo(Color.Parse("#3D4F5F")));
+    }
+
+    [AvaloniaTest]
+    public async Task RightClick_SelectsTheRowBeforeTheContextMenu()
+    {
+        using var host = new EditorTestHost();
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        host.TypingTexts.Seed(new TypingTextDetails(
+            firstId, "Кот", TypingLanguage.Ru, "Кот сидит на окне.", "AAAAAA", null,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(new TypingTextDetails(
+            secondId, "Дом", TypingLanguage.Ru, "Дом стоит у реки.", "BBBBBB", null,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow));
+        await host.Shell.TypingWorkspace.LoadAsync();
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+
+        ClickRow(window, "Кот");
+        await WaitForEditor(workspace, builtIn: false);
+
+        var row = FindRow(window, "Дом");
+        var click = CenterOnWindow(window, row);
+        window.MouseMove(click);
+        window.MouseDown(click, MouseButton.Right);
+        window.MouseUp(click, MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingCustomTextNodeViewModel>());
+        Assert.That(((TypingCustomTextNodeViewModel)workspace.SelectedNode!).Id, Is.EqualTo(secondId));
+    }
+
+    private static void AssertHeaderOnScreen(Window window, string title)
+    {
+        var header = window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Single(block => block.Text == title);
+        Assert.That(header.IsVisible, Is.True);
+        Assert.That(IsOnScreen(window, header), Is.True);
+    }
+
+    private static bool IsOnScreen(Window window, Visual visual)
+    {
+        if (!visual.IsVisible || visual.Bounds.Width <= 0 || visual.Bounds.Height <= 0)
+        {
+            return false;
+        }
+
+        var origin = visual.TranslatePoint(new Point(0, 0), window);
+        return origin is { } point
+            && point.Y + visual.Bounds.Height > 0
+            && point.Y < window.Bounds.Height;
+    }
+
+    private static Color BrushColor(IBrush? brush) =>
+        brush is ISolidColorBrush solid
+            ? solid.Color
+            : throw new AssertionException("Ожидалась сплошная кисть.");
 
     private static void AssertOpenBuiltIn(TypingWorkspaceViewModel workspace, Window window)
     {

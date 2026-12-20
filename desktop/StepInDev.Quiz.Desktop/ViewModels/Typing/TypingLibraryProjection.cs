@@ -140,7 +140,7 @@ internal static class TypingLibraryProjection
                 continue;
             }
 
-            var key = $"cat:{language}:{category}";
+            var key = CategoryKey(request, language, category);
             var defaultExpanded = category == TypingCategory.Warmup
                 && (request.LanguageFilter is not null || language == TypingLanguage.Ru);
             var categoryNode = new TypingBuiltInGroupNodeViewModel(
@@ -159,6 +159,14 @@ internal static class TypingLibraryProjection
             yield return categoryNode;
         }
     }
+
+    private static string CategoryKey(
+        TypingLibraryProjectionRequest request,
+        TypingLanguage language,
+        TypingCategory category) =>
+        request.LanguageFilter is null
+            ? $"cat:{language}:{category}"
+            : $"filter:cat:{language}:{category}";
 
     private static bool FolderExpanded(TypingLibraryProjectionRequest request, Guid id) =>
         request.IsSearching
