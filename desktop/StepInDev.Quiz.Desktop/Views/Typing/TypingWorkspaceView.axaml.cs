@@ -15,12 +15,26 @@ public partial class TypingWorkspaceView : UserControl
     private void OnLibrarySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (DataContext is not TypingWorkspaceViewModel workspace
-            || sender is not ListBox { SelectedItem: TypingTreeNodeViewModel node })
+            || sender is not ListBox list
+            || list.SelectedItem is not TypingTreeNodeViewModel node)
         {
             return;
         }
 
+        if (node.IsHeader)
+        {
+            RestoreOpenSelection(list, workspace.SelectedNode);
+            return;
+        }
+
         workspace.SelectedNode = node;
+    }
+
+    private static void RestoreOpenSelection(ListBox list, TypingTreeNodeViewModel? selected)
+    {
+        list.SelectedItem = selected is not null && list.Items.Contains(selected)
+            ? selected
+            : null;
     }
 
     private void OnMoveToFolderOpened(object? sender, RoutedEventArgs e)

@@ -61,6 +61,41 @@ public sealed class TypingWorkspaceSelectionTests
         Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-cross-list-selection"));
     }
 
+    [AvaloniaTest]
+    public async Task ClickingALibraryHeader_KeepsTheOpenTextSelected()
+    {
+        using var host = new EditorTestHost();
+        await host.Shell.TypingWorkspace.LoadAsync();
+
+        host.Shell.SelectedSection = WorkspaceSection.Typing;
+        host.Shell.CurrentPage = host.Shell.TypingWorkspace;
+        var window = MainWindowTestHelpers.ShowIsolatedMainWindow(host, 1100, 720);
+        var workspace = host.Shell.TypingWorkspace;
+
+        ClickRow(window, "Дом и двор");
+        await WaitForEditor(workspace, builtIn: true);
+        Assert.That(workspace.IsBuiltInTextSelected, Is.True);
+
+        ClickRow(window, "Встроенные");
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(new Point(8, 8));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(workspace.SelectedNode, Is.InstanceOf<TypingBuiltInTextNodeViewModel>());
+        Assert.That(workspace.IsBuiltInTextSelected, Is.True);
+        Assert.That(workspace.SelectedRightPane, Is.InstanceOf<TypingTextEditorViewModel>());
+        var editor = (TypingTextEditorViewModel)workspace.SelectedRightPane!;
+        Assert.That(editor.IsBuiltIn, Is.True);
+        Assert.That(editor.Title, Is.EqualTo("Дом и двор"));
+        var builtInList = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "BuiltInList");
+        Assert.That(builtInList.SelectedItem, Is.SameAs(workspace.SelectedNode));
+        Assert.That(
+            builtInList.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsSelected)
+                .GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text == "Дом и двор"),
+            Is.True);
+        Assert.DoesNotThrow(() => Screenshot.Capture(window, "typing-workspace-header-click-keeps-selection"));
+    }
+
     private static void ClickRow(Window window, string title)
     {
         var row = window.GetVisualDescendants()
