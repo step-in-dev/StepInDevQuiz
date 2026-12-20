@@ -39,11 +39,6 @@ internal sealed class DebounceGate
             {
                 await previous;
             }
-            catch (Exception ex)
-            {
-                // Already observed by the previous RunAsync caller.
-                Debug.WriteLine(ex);
-            }
             finally
             {
                 previousCts?.Dispose();

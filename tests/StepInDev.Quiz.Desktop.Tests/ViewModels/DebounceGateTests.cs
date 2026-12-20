@@ -54,7 +54,7 @@ public sealed class DebounceGateTests
         var tasks = new List<Task>();
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowReentered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task? reentered = null;
+        var reenteredReady = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         tasks.Add(gate.RunAsync(async cancellationToken =>
         {
@@ -64,11 +64,11 @@ public sealed class DebounceGateTests
             {
                 cancellationToken.Register(() =>
                 {
-                    reentered = gate.RunAsync(async ct =>
+                    reenteredReady.TrySetResult(gate.RunAsync(async ct =>
                     {
                         await allowReentered.Task.WaitAsync(ct);
                         await RunNumberedAsync(-1, ct);
-                    });
+                    }));
                 });
                 firstStarted.TrySetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -82,8 +82,8 @@ public sealed class DebounceGateTests
 
         await firstStarted.Task;
         tasks.Add(gate.RunAsync(cancellationToken => RunNumberedAsync(1, cancellationToken)));
+        var reentered = await reenteredReady.Task;
         await IgnoreCancellation(tasks[0]);
-        Assert.That(reentered, Is.Not.Null);
 
         for (var i = 2; i < burst; i++)
         {
@@ -92,7 +92,7 @@ public sealed class DebounceGateTests
         }
 
         allowReentered.TrySetResult();
-        tasks.Add(reentered!);
+        tasks.Add(reentered);
         foreach (var task in tasks)
         {
             try
@@ -147,7 +147,7 @@ public sealed class DebounceGateTests
         }
         catch (OperationCanceledException)
         {
-            Assert.That(task.IsCanceled || task.IsFaulted, Is.True);
+            Assert.That(task.IsCanceled, Is.True);
         }
     }
 
