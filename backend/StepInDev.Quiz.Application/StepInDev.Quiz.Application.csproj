@@ -19,6 +19,18 @@
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Typing\BuiltIn\ru.json">
+      <LogicalName>StepInDev.Quiz.Application.Typing.BuiltIn.ru.json</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Typing\BuiltIn\en.json">
+      <LogicalName>StepInDev.Quiz.Application.Typing.BuiltIn.en.json</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Typing\BuiltIn\be.json">
+      <LogicalName>StepInDev.Quiz.Application.Typing.BuiltIn.be.json</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <!-- Bundle the built-in material packs (materials/) as an embedded zip so
        Debug, Release, tests, and trimmed single-file publishes all carry the
        same corpus with no extra copy step. ZipDirectory is a built-in MSBuild

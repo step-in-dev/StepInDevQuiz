@@ -1,0 +1,89 @@
+using StepInDev.Quiz.Application.Tests.Domain;
+using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Application.Tests.Application;
+
+[TestFixture]
+public sealed class TypingTakingServiceTests
+{
+    private static readonly string[] EnabledBeOnly = ["be"];
+
+    [Test]
+    public async Task GetStudentText_ReturnsReadyCustomAndBuiltIn()
+    {
+        var (taking, texts, builtIn, _) = Create();
+        var id = await texts.Create("Кот", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        var custom = await texts.GetById(id);
+        Assert.That(builtIn.TryGetById("be-warmup-01", out var warmup), Is.True);
+
+        var customDoc = await taking.GetStudentText(custom.Code);
+        var builtInDoc = await taking.GetStudentText(warmup.Code);
+
+        Assert.That(customDoc.Title, Is.EqualTo("Кот"));
+        Assert.That(customDoc.Language, Is.EqualTo("ru"));
+        Assert.That(customDoc.IsBuiltIn, Is.False);
+        Assert.That(builtInDoc.Id, Is.EqualTo("be-warmup-01"));
+        Assert.That(builtInDoc.Language, Is.EqualTo("be"));
+        Assert.That(builtInDoc.Category, Is.EqualTo("warmup"));
+        Assert.That(builtInDoc.IsBuiltIn, Is.True);
+    }
+
+    [Test]
+    public async Task GetStudentText_NotReadyCustom_ThrowsExactMessage()
+    {
+        var (taking, texts, _, _) = Create();
+        var id = await texts.Create("Черновик", TypingLanguage.Ru, "«Кот сидит на окне»", folderId: null);
+        var custom = await texts.GetById(id);
+
+        var ex = Assert.ThrowsAsync<TypingTextNotReadyException>(() => taking.GetStudentText(custom.Code));
+        Assert.That(ex!.Message, Is.EqualTo("Текст ещё не готов к прохождению."));
+        Assert.That(
+            ex.Issues,
+            Does.Contain("В тексте есть символы, которых нет на клавиатуре: «, ». Нажмите «Нормализовать для клавиатуры»."));
+    }
+
+    [Test]
+    public async Task GetStudentCatalog_FiltersLanguagesAndSources()
+    {
+        var (taking, texts, _, catalog) = Create();
+        var settings = await catalog.GetSettings();
+        await texts.Create("Готовый", TypingLanguage.Ru, "Кот сидит на тёплом окне.", folderId: null);
+        await catalog.UpdateSettings(new UpdateTypingCatalogSettingsRequest(
+            EnableRu: false,
+            EnableEn: false,
+            EnableBe: true,
+            ShowBuiltIn: true,
+            ShowCustom: true));
+
+        var document = await taking.GetStudentCatalog(settings.Code);
+        Assert.That(document.EnabledLanguages, Is.EqualTo(EnabledBeOnly));
+        Assert.That(document.Items, Is.Not.Empty);
+        Assert.That(document.Items.All(item => item.Language == "be"), Is.True);
+
+        var item = document.Items[0];
+        var text = await taking.GetStudentCatalogText(settings.Code, item.Id);
+        Assert.That(text.Language, Is.EqualTo("be"));
+    }
+
+    private static (
+        TypingTakingService Taking,
+        TypingTextService Texts,
+        BuiltInTypingTexts BuiltIn,
+        TypingCatalogService Catalog) Create()
+    {
+        var time = new StubTimeProvider(new DateTimeOffset(2026, 12, 20, 8, 0, 0, TimeSpan.Zero));
+        var repository = new FakeTypingTextRepository();
+        var builtIn = new BuiltInTypingTexts();
+        var joinCodes = new JoinCodeService(
+            new FakeQuizRepository(),
+            new FakeCrosswordRepository(),
+            repository,
+            builtIn);
+        var texts = new TypingTextService(repository, builtIn, time, joinCodes);
+        var catalog = new TypingCatalogService(repository, joinCodes, time);
+        var taking = new TypingTakingService(repository, builtIn, catalog);
+        return (taking, texts, builtIn, catalog);
+    }
+}

@@ -236,6 +236,23 @@
                                                FontSize="12" />
                                 </StackPanel>
                             </Button>
+                            <Button Classes="section-tab"
+                                    Classes.active="{Binding IsTypingSection}"
+                                    Command="{Binding ShowTypingSectionCommand}"
+                                    ToolTip.Tip="Печать">
+                                <StackPanel Spacing="4"
+                                            HorizontalAlignment="Center">
+                                    <PathIcon Data="{StaticResource KeyboardIcon}"
+                                              Width="20"
+                                              Height="20"
+                                              HorizontalAlignment="Center" />
+                                    <TextBlock Text="Печать"
+                                               HorizontalAlignment="Center"
+                                               TextWrapping="NoWrap"
+                                               TextAlignment="Center"
+                                               FontSize="12" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Border>
 

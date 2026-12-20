@@ -8,10 +8,16 @@ internal static class StudentPages
     private const string IndexResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.index.html";
     private const string TakeResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take.html";
     private const string TakeCrosswordResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take-crossword.html";
+    private const string TakeTypingResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take-typing.html";
+    private const string TakeTypingCatalogResourceName = "StepInDev.Quiz.Hosting.StudentHost.Templates.take-typing-catalog.html";
+    private const string CodePlaceholder = "{{CODE}}";
+    private const string PlayerVersionPlaceholder = "{{PLAYER_VERSION}}";
 
     private static readonly string IndexTemplate = LoadTemplate(IndexResourceName);
     private static readonly string TakeTemplate = LoadTemplate(TakeResourceName);
     private static readonly string TakeCrosswordTemplate = LoadTemplate(TakeCrosswordResourceName);
+    private static readonly string TakeTypingTemplate = LoadTemplate(TakeTypingResourceName);
+    private static readonly string TakeTypingCatalogTemplate = LoadTemplate(TakeTypingCatalogResourceName);
 
     public static string Index(string assetVersion, string? error = null, string? code = null)
     {
@@ -28,7 +34,7 @@ internal static class StudentPages
         return IndexTemplate
             .Replace("{{ASSET_VERSION}}", version, StringComparison.Ordinal)
             .Replace("{{ERROR}}", errorHtml, StringComparison.Ordinal)
-            .Replace("{{CODE}}", codeValue, StringComparison.Ordinal);
+            .Replace(CodePlaceholder, codeValue, StringComparison.Ordinal);
     }
 
     public static string Take(string code, string playerVersion)
@@ -37,8 +43,8 @@ internal static class StudentPages
         var version = HtmlEncoder.Default.Encode(playerVersion);
 
         return TakeTemplate
-            .Replace("{{CODE}}", encodedCode, StringComparison.Ordinal)
-            .Replace("{{PLAYER_VERSION}}", version, StringComparison.Ordinal);
+            .Replace(CodePlaceholder, encodedCode, StringComparison.Ordinal)
+            .Replace(PlayerVersionPlaceholder, version, StringComparison.Ordinal);
     }
 
     public static string TakeCrossword(string code, string playerVersion)
@@ -47,8 +53,28 @@ internal static class StudentPages
         var version = HtmlEncoder.Default.Encode(playerVersion);
 
         return TakeCrosswordTemplate
-            .Replace("{{CODE}}", encodedCode, StringComparison.Ordinal)
-            .Replace("{{PLAYER_VERSION}}", version, StringComparison.Ordinal);
+            .Replace(CodePlaceholder, encodedCode, StringComparison.Ordinal)
+            .Replace(PlayerVersionPlaceholder, version, StringComparison.Ordinal);
+    }
+
+    public static string TakeTyping(string code, string playerVersion)
+    {
+        var encodedCode = HtmlEncoder.Default.Encode(code);
+        var version = HtmlEncoder.Default.Encode(playerVersion);
+
+        return TakeTypingTemplate
+            .Replace(CodePlaceholder, encodedCode, StringComparison.Ordinal)
+            .Replace(PlayerVersionPlaceholder, version, StringComparison.Ordinal);
+    }
+
+    public static string TakeTypingCatalog(string code, string playerVersion)
+    {
+        var encodedCode = HtmlEncoder.Default.Encode(code);
+        var version = HtmlEncoder.Default.Encode(playerVersion);
+
+        return TakeTypingCatalogTemplate
+            .Replace(CodePlaceholder, encodedCode, StringComparison.Ordinal)
+            .Replace(PlayerVersionPlaceholder, version, StringComparison.Ordinal);
     }
 
     private static string LoadTemplate(string resourceName)

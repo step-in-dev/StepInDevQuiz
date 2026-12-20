@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain.Quizzes;
 
 namespace StepInDev.Quiz.Hosting;
@@ -12,6 +13,8 @@ public sealed record ApiErrorResponse(string Error);
 public sealed record QuizNotReadyIssueResponse(Guid? QuestionId, int? QuestionNumber, string Message);
 
 public sealed record QuizNotReadyErrorResponse(string Error, IReadOnlyList<QuizNotReadyIssueResponse> Issues);
+
+public sealed record TypingNotReadyErrorResponse(string Error, IReadOnlyList<string> Issues);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -27,6 +30,10 @@ public sealed record QuizNotReadyErrorResponse(string Error, IReadOnlyList<QuizN
 [JsonSerializable(typeof(HealthStatusResponse))]
 [JsonSerializable(typeof(ApiErrorResponse))]
 [JsonSerializable(typeof(QuizNotReadyErrorResponse))]
+[JsonSerializable(typeof(TypingNotReadyErrorResponse))]
+[JsonSerializable(typeof(StudentTypingTextDocument))]
+[JsonSerializable(typeof(StudentTypingCatalogDocument))]
+[JsonSerializable(typeof(StudentTypingCatalogItem))]
 [JsonSerializable(typeof(QuestionShuffle))]
 [JsonSerializable(typeof(QuizAnalyticsReport))]
 [JsonSerializable(typeof(QuestionAnalytics))]

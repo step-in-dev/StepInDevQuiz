@@ -151,7 +151,11 @@ public sealed class EfCrosswordRepository : ICrosswordRepository
                 .AnyAsync(item => item.Code == crossword.Code && item.Id != crossword.Id, cancellationToken);
             var quizTaken = await _db.Quizzes.AsNoTracking()
                 .AnyAsync(quiz => quiz.Code == crossword.Code, cancellationToken);
-            if (crosswordTaken || quizTaken)
+            var typingTaken = await _db.TypingTexts.AsNoTracking()
+                .AnyAsync(text => text.Code == crossword.Code, cancellationToken);
+            var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
+                .AnyAsync(config => config.Code == crossword.Code, cancellationToken);
+            if (crosswordTaken || quizTaken || typingTaken || catalogTaken)
             {
                 throw new InvalidCrosswordException($"Код «{crossword.Code}» уже занят.");
             }

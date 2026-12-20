@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Views.TypingCatalogSettingsView"
+             x:DataType="vm:TypingCatalogSettingsViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,8"
+                Margin="0,0,0,8">
+            <controls:PairWrapPanel Spacing="12"
+                                    StretchFirstChild="True">
+                <TextBlock Text="Свободный тренажёр"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <Button ToolTip.Tip="Копировать код"
+                            Classes="icon quiet"
+                            Command="{Binding CopyCodeCommand}">
+                        <TextBlock Text="{Binding Code}"
+                                   FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <Button ToolTip.Tip="Открыть в браузере"
+                            Classes="icon quiet"
+                            Command="{Binding OpenInBrowserCommand}">
+                        <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                                  Width="16"
+                                  Height="16" />
+                    </Button>
+                    <Button ToolTip.Tip="Ещё"
+                            Classes="icon quiet">
+                        <PathIcon Data="{StaticResource MoreHorizontalIcon}"
+                                  Width="16"
+                                  Height="16" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Копировать адрес"
+                                          Command="{Binding CopyUrlCommand}" />
+                                <MenuItem Header="Сменить код"
+                                          Command="{Binding RegenerateCodeCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </controls:PairWrapPanel>
+        </Border>
+
+        <Border Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+            <StackPanel Spacing="12">
+                <TextBlock Text="По одному коду ученики могут выбирать язык и любой открытый текст для самостоятельной практики."
+                           TextWrapping="Wrap"
+                           Opacity="0.85" />
+                <CheckBox Content="Русский (RU)" IsChecked="{Binding EnableRu}" />
+                <CheckBox Content="English (EN)" IsChecked="{Binding EnableEn}" />
+                <CheckBox Content="Беларуская (BE)" IsChecked="{Binding EnableBe}" />
+                <CheckBox Content="Встроенные тексты" IsChecked="{Binding ShowBuiltIn}" />
+                <CheckBox Content="Мои тексты (готовые)" IsChecked="{Binding ShowCustom}" />
+                <Border Padding="8,6"
+                        CornerRadius="6"
+                        Background="#22C9A227"
+                        IsVisible="{Binding !HasAvailableTexts}">
+                    <TextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
+                </Border>
+                <TextBlock Text="{Binding SummaryText}"
+                           IsVisible="{Binding HasAvailableTexts}"
+                           Opacity="0.8" />
+            </StackPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using StepInDev.Quiz.Domain.Attempts;
 using StepInDev.Quiz.Domain.Crosswords;
 using StepInDev.Quiz.Domain.Quizzes;
+using StepInDev.Quiz.Domain.Typing;
 
 namespace StepInDev.Quiz.Infrastructure.Persistence;
 
@@ -18,6 +19,9 @@ public class QuizDbContext : DbContext
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(QuizRun))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Crossword))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(CrosswordFolder))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingText))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingFolder))]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(TypingCatalogConfig))]
     public QuizDbContext(DbContextOptions options)
         : base(options)
     {
@@ -43,6 +47,12 @@ public class QuizDbContext : DbContext
 
     public DbSet<CrosswordFolder> CrosswordFolders => Set<CrosswordFolder>();
 
+    public DbSet<TypingText> TypingTexts => Set<TypingText>();
+
+    public DbSet<TypingFolder> TypingFolders => Set<TypingFolder>();
+
+    public DbSet<TypingCatalogConfig> TypingCatalogConfigs => Set<TypingCatalogConfig>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new QuizFolderConfiguration());
@@ -55,6 +65,9 @@ public class QuizDbContext : DbContext
         modelBuilder.ApplyConfiguration(new QuizRunConfiguration());
         modelBuilder.ApplyConfiguration(new CrosswordFolderConfiguration());
         modelBuilder.ApplyConfiguration(new CrosswordConfiguration());
+        modelBuilder.ApplyConfiguration(new TypingFolderConfiguration());
+        modelBuilder.ApplyConfiguration(new TypingTextConfiguration());
+        modelBuilder.ApplyConfiguration(new TypingCatalogConfigConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

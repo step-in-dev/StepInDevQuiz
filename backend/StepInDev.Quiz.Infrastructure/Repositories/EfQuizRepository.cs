@@ -219,7 +219,11 @@ public sealed class EfQuizRepository : IQuizRepository
                 .AnyAsync(item => item.Code == quiz.Code && item.Id != quiz.Id, cancellationToken);
             var crosswordTaken = await _db.Crosswords.AsNoTracking()
                 .AnyAsync(crossword => crossword.Code == quiz.Code, cancellationToken);
-            if (quizTaken || crosswordTaken)
+            var typingTaken = await _db.TypingTexts.AsNoTracking()
+                .AnyAsync(text => text.Code == quiz.Code, cancellationToken);
+            var catalogTaken = await _db.TypingCatalogConfigs.AsNoTracking()
+                .AnyAsync(config => config.Code == quiz.Code, cancellationToken);
+            if (quizTaken || crosswordTaken || typingTaken || catalogTaken)
             {
                 throw new InvalidQuizException($"Код «{quiz.Code}» уже занят.");
             }

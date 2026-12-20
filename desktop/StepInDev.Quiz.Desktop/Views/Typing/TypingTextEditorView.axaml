@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:controls="using:StepInDev.Quiz.Desktop.Controls"
+             x:Class="StepInDev.Quiz.Desktop.Views.TypingTextEditorView"
+             x:DataType="vm:TypingTextEditorViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,8"
+                Margin="0,0,0,8">
+            <controls:PairWrapPanel Spacing="12"
+                                    StretchFirstChild="True">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border Width="10"
+                            Height="10"
+                            CornerRadius="5"
+                            Background="{StaticResource AppAccentBrush}"
+                            Opacity="{Binding IsReady}"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding ReadinessTooltip}" />
+                    <TextBox Text="{Binding Title}"
+                             PlaceholderText="Название текста"
+                             MinWidth="180"
+                             IsReadOnly="{Binding IsBuiltIn}"
+                             VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding LanguageOptions}"
+                              SelectedItem="{Binding SelectedLanguageOption}"
+                              IsEnabled="{Binding IsCustom}"
+                              MinWidth="80">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TypingLanguageOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <Button ToolTip.Tip="Копировать код"
+                            Classes="icon quiet"
+                            Command="{Binding CopyCodeCommand}">
+                        <TextBlock Text="{Binding Code}"
+                                   FontFamily="{x:Static controls:CodeFonts.Monospace}"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   VerticalAlignment="Center" />
+                    </Button>
+                    <Button ToolTip.Tip="Открыть в браузере"
+                            Classes="icon quiet"
+                            Command="{Binding OpenInBrowserCommand}">
+                        <PathIcon Data="{StaticResource OpenInBrowserIcon}"
+                                  Width="16"
+                                  Height="16" />
+                    </Button>
+                    <Button ToolTip.Tip="Ещё"
+                            Classes="icon quiet">
+                        <PathIcon Data="{StaticResource MoreHorizontalIcon}"
+                                  Width="16"
+                                  Height="16" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Копировать адрес"
+                                          Command="{Binding CopyUrlCommand}" />
+                                <MenuItem Header="Сменить код"
+                                          Command="{Binding RegenerateCodeCommand}"
+                                          IsVisible="{Binding IsCustom}" />
+                                <MenuItem Header="Экспорт в .txt…"
+                                          Command="{Binding ExportTxtCommand}" />
+                                <MenuItem Header="Дублировать в мои тексты"
+                                          Command="{Binding DuplicateToMyTextsCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </controls:PairWrapPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding IsBuiltIn}"
+                Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="Дублировать в мои тексты"
+                        Command="{Binding DuplicateToMyTextsCommand}" />
+                <TextBlock Text="Встроенный текст (только чтение)"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top"
+                IsVisible="{Binding HasUnsupportedChars}"
+                Background="#33C9A227"
+                BorderBrush="#C9A227"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,8"
+                Margin="0,0,0,8">
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="Нормализовать для клавиатуры"
+                        Command="{Binding NormalizeForKeyboardCommand}"
+                        IsVisible="{Binding IsCustom}" />
+                <TextBlock Text="{Binding UnsupportedCharsSummary}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom"
+                Padding="4,8,0,0">
+            <TextBlock Text="{Binding StatsText}"
+                       Opacity="0.75" />
+        </Border>
+
+        <Border Background="{StaticResource AppCardBrush}"
+                BorderBrush="{StaticResource AppBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="8">
+            <TextBox Text="{Binding Body}"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     IsReadOnly="{Binding IsBuiltIn}"
+                     PlaceholderText="Текст для печати" />
+        </Border>
+    </DockPanel>
+</UserControl>

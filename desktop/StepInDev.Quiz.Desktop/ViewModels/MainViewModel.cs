@@ -21,6 +21,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly WebServerController _web;
     private readonly DesktopReviewServer? _reviewServer;
     private readonly DebounceGate _savedFadeGate = new();
+    private readonly WorkspaceDialogController _dialogs;
 
     public MainViewModel()
         : this(null)
@@ -36,11 +37,13 @@ public partial class MainViewModel : ViewModelBase
     {
         _web = new WebServerController(this, webServer);
         _reviewServer = reviewServer;
+        _dialogs = new WorkspaceDialogController(this);
         Port = UiPreferences.DefaultPort;
         StartWebServerOnLaunch = UiPreferences.DefaultStartWebServerOnLaunch;
         IsInitializing = webServer is not null;
         QuizWorkspace = new QuizWorkspaceViewModel(this);
         CrosswordWorkspace = new CrosswordWorkspaceViewModel(this);
+        TypingWorkspace = new TypingWorkspaceViewModel(this);
         CurrentPage = QuizWorkspace;
         _web.RebuildUrls();
     }
@@ -52,6 +55,8 @@ public partial class MainViewModel : ViewModelBase
     public QuizWorkspaceViewModel QuizWorkspace { get; }
 
     public CrosswordWorkspaceViewModel CrosswordWorkspace { get; }
+
+    public TypingWorkspaceViewModel TypingWorkspace { get; }
 
     public IUserNotifier Notifier { get; set; } = NullUserNotifier.Instance;
 
@@ -100,6 +105,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsQuizzesSection))]
     [NotifyPropertyChangedFor(nameof(IsCrosswordsSection))]
+    [NotifyPropertyChangedFor(nameof(IsTypingSection))]
     public partial WorkspaceSection SelectedSection { get; set; } = WorkspaceSection.Quizzes;
 
     [ObservableProperty]
@@ -117,6 +123,8 @@ public partial class MainViewModel : ViewModelBase
     public bool IsQuizzesSection => SelectedSection == WorkspaceSection.Quizzes;
 
     public bool IsCrosswordsSection => SelectedSection == WorkspaceSection.Crosswords;
+
+    public bool IsTypingSection => SelectedSection == WorkspaceSection.Typing;
 
     public ObservableCollection<string> Urls { get; } = [];
 
@@ -202,19 +210,7 @@ public partial class MainViewModel : ViewModelBase
         await QuizWorkspace.SelectQuizAsync(quizId);
     }
 
-    public async Task ShowLlmSettingsAsync(Window owner)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var viewModel = new LlmSettingsViewModel(this);
-        var window = new LlmSettingsWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-    }
+    public Task ShowLlmSettingsAsync(Window owner) => _dialogs.ShowLlmSettingsAsync(owner);
 
     private static Window? GetOwnerWindow() => ShellDialogs.GetOwnerWindow();
 
@@ -223,6 +219,9 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private Task ShowCrosswordsSectionAsync() => SelectSectionAsync(WorkspaceSection.Crosswords);
+
+    [RelayCommand]
+    private Task ShowTypingSectionAsync() => SelectSectionAsync(WorkspaceSection.Typing);
 
     public async Task SelectSectionAsync(WorkspaceSection section)
     {
@@ -246,6 +245,10 @@ public partial class MainViewModel : ViewModelBase
         if (section == WorkspaceSection.Crosswords)
         {
             await CrosswordWorkspace.LoadAsync();
+        }
+        else if (section == WorkspaceSection.Typing)
+        {
+            await TypingWorkspace.LoadAsync();
         }
         else
         {
@@ -272,6 +275,15 @@ public partial class MainViewModel : ViewModelBase
         {
             CrosswordWorkspace.NotifyCaughtError(ex);
         }
+
+        try
+        {
+            await TypingWorkspace.EnsureCurrentSavedAsync();
+        }
+        catch (Exception ex)
+        {
+            TypingWorkspace.NotifyCaughtError(ex);
+        }
     }
 
     private void NotifyLeavingSectionError(Exception ex)
@@ -282,107 +294,58 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        if (SelectedSection == WorkspaceSection.Typing)
+        {
+            TypingWorkspace.NotifyCaughtError(ex);
+            return;
+        }
+
         QuizWorkspace.NotifyCaughtError(ex);
     }
 
-    private ViewModelBase PageFor(WorkspaceSection section) =>
-        section == WorkspaceSection.Crosswords ? CrosswordWorkspace : QuizWorkspace;
-
-    private Task FlushSectionAsync(WorkspaceSection section) =>
-        section == WorkspaceSection.Crosswords
-            ? CrosswordWorkspace.EnsureCurrentSavedAsync()
-            : QuizWorkspace.EnsureCurrentSavedAsync();
-
-    public async Task<Guid?> ShowCrosswordGeneratorAsync(
-        Guid? folderId,
-        CrosswordDetails? existing = null)
+    private ViewModelBase PageFor(WorkspaceSection section) => section switch
     {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return null;
-        }
+        WorkspaceSection.Crosswords => CrosswordWorkspace,
+        WorkspaceSection.Typing => TypingWorkspace,
+        _ => QuizWorkspace
+    };
 
-        var viewModel = new CrosswordViewModel(this, folderId, existing);
-        var window = new CrosswordWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        viewModel.ConfirmAsync = (title, message) => ShellDialogs.ConfirmAsync(window, title, message);
-        viewModel.ShowGenerateWordsDialogAsync = hasExistingText =>
-            ShowGenerateCrosswordDialogAsync(
-                window,
-                CrosswordGenerationMode.WordsAndClues,
-                hasExistingText,
-                [],
-                []);
-        viewModel.ShowGenerateCluesDialogAsync = (words, filled) =>
-            ShowGenerateCrosswordDialogAsync(
-                window,
-                CrosswordGenerationMode.CluesOnly,
-                hasExistingText: false,
-                words,
-                filled);
-        await window.ShowDialog(owner);
-        return viewModel.SavedId;
-    }
+    private Task FlushSectionAsync(WorkspaceSection section) => section switch
+    {
+        WorkspaceSection.Crosswords => CrosswordWorkspace.EnsureCurrentSavedAsync(),
+        WorkspaceSection.Typing => TypingWorkspace.EnsureCurrentSavedAsync(),
+        _ => QuizWorkspace.EnsureCurrentSavedAsync()
+    };
 
-    public async Task<GeneratedCrosswordWords?> ShowGenerateCrosswordDialogAsync(
+    public Task<Guid?> ShowCrosswordGeneratorAsync(
+        Guid? folderId,
+        CrosswordDetails? existing = null) =>
+        _dialogs.ShowCrosswordGeneratorAsync(folderId, existing);
+
+    public Task<GeneratedCrosswordWords?> ShowGenerateCrosswordDialogAsync(
         Window owner,
         CrosswordGenerationMode mode,
         bool hasExistingText,
         IReadOnlyList<string> wordsNeedingClue,
-        IReadOnlyList<CrosswordEntry> filledEntries)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var viewModel = new GenerateCrosswordViewModel(
-            this,
+        IReadOnlyList<CrosswordEntry> filledEntries) =>
+        _dialogs.ShowGenerateCrosswordDialogAsync(
+            owner,
             mode,
             hasExistingText,
             wordsNeedingClue,
             filledEntries);
-        var window = new GenerateCrosswordWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, window);
-        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-        return viewModel.Result;
-    }
 
-    public async Task<GeneratedCrosswordWords> GenerateCrosswordWordsAsync(
+    public Task<GeneratedCrosswordWords> GenerateCrosswordWordsAsync(
         CrosswordWordsGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
+        CancellationToken cancellationToken = default) =>
+        _dialogs.GenerateCrosswordWordsAsync(request, toolProgress, cancellationToken);
 
-        using var scope = Services.CreateScope();
-        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
-        var generation = scope.ServiceProvider.GetRequiredService<ICrosswordLlmService>();
-        var settings = await settingsStore.Load(cancellationToken);
-        return await generation.GenerateWords(request, settings, toolProgress, cancellationToken);
-    }
-
-    public async Task<IReadOnlyList<CrosswordEntry>> GenerateCrosswordCluesAsync(
+    public Task<IReadOnlyList<CrosswordEntry>> GenerateCrosswordCluesAsync(
         CrosswordCluesGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        using var scope = Services.CreateScope();
-        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
-        var generation = scope.ServiceProvider.GetRequiredService<ICrosswordLlmService>();
-        var settings = await settingsStore.Load(cancellationToken);
-        return await generation.GenerateClues(request, settings, toolProgress, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        _dialogs.GenerateCrosswordCluesAsync(request, toolProgress, cancellationToken);
 
     [RelayCommand]
     private async Task ShowNewQuizSettingsAsync()
@@ -396,19 +359,7 @@ public partial class MainViewModel : ViewModelBase
         await ShowNewQuizSettingsAsync(owner);
     }
 
-    public async Task ShowNewQuizSettingsAsync(Window owner)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var viewModel = new NewQuizSettingsViewModel(this);
-        var window = new NewQuizSettingsWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-    }
+    public Task ShowNewQuizSettingsAsync(Window owner) => _dialogs.ShowNewQuizSettingsAsync(owner);
 
     [RelayCommand]
     private async Task ShowMarkScaleSettingsAsync()
@@ -422,20 +373,7 @@ public partial class MainViewModel : ViewModelBase
         await ShowMarkScaleSettingsAsync(owner);
     }
 
-    public async Task ShowMarkScaleSettingsAsync(Window owner)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        var viewModel = new MarkScaleSettingsViewModel(this);
-        var window = new MarkScaleSettingsWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        viewModel.ConfirmAsync = (title, message) => ShellDialogs.ConfirmAsync(window, title, message);
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-    }
+    public Task ShowMarkScaleSettingsAsync(Window owner) => _dialogs.ShowMarkScaleSettingsAsync(owner);
 
     public async Task ReloadMarkScalesAsync()
     {
@@ -445,147 +383,23 @@ public partial class MainViewModel : ViewModelBase
         QuizWorkspace.AttemptsPanel.NotifyMarkScaleChanged();
     }
 
-    public async Task ShowGenerateQuizAsync()
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return;
-        }
+    public Task ShowGenerateQuizAsync() => _dialogs.ShowGenerateQuizAsync();
 
-        var viewModel = new GenerateQuizViewModel(this);
-        var window = new GenerateQuizWindow
-        {
-            DataContext = viewModel
-        };
-        viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, window);
-        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-    }
-
-    public async Task GenerateQuizAndOpenAsync(
+    public Task GenerateQuizAndOpenAsync(
         QuizGenerationRequest request,
         IProgress<LlmToolActivity>? toolProgress = null,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
+        CancellationToken cancellationToken = default) =>
+        _dialogs.GenerateQuizAndOpenAsync(request, toolProgress, cancellationToken);
 
-        await QuizWorkspace.EnsureCurrentSavedAsync();
-        var folderId = QuizWorkspace.GetTargetFolderId();
+    public Task ShowCreateVariantAsync(Guid quizId, string sourceTitle) =>
+        _dialogs.ShowCreateVariantAsync(quizId, sourceTitle);
 
-        cancellationToken.ThrowIfCancellationRequested();
-
-        using var scope = Services.CreateScope();
-        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
-        var generation = scope.ServiceProvider.GetRequiredService<IQuizGenerationService>();
-        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-
-        var settings = await settingsStore.Load(cancellationToken);
-        var generated = await generation.Generate(request, settings, toolProgress, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-        var id = await quizService.Create(folderId, cancellationToken);
-        var existing = await quizService.GetById(id, cancellationToken);
-        await quizService.Save(existing with
-        {
-            Title = generated.Title,
-            Questions = generated.Questions
-        }, cancellationToken);
-
-        QuizWorkspace.ShowQuestionsTab();
-
-        await SelectQuizInWorkspaceAsync(id);
-    }
-
-    public async Task ShowCreateVariantAsync(Guid quizId, string sourceTitle)
-    {
-        var owner = GetOwnerWindow();
-        if (owner is null)
-        {
-            return;
-        }
-
-        var (imageCount, totalCount) = await CreateVariantViewModel.LoadSourceCountsAsync(Services, quizId);
-        var viewModel = new CreateVariantViewModel(this, quizId, sourceTitle, imageCount, totalCount);
-        var window = new CreateVariantWindow { DataContext = viewModel };
-        viewModel.CloseRequested = window.Close;
-        ShellDialogs.BindMaterialPickers(viewModel, window);
-        viewModel.ShowSettingsAsync = () => ShowLlmSettingsAsync(window);
-        GenerationDialogClosing.Bind(window, viewModel.ShouldCancelWindowClose);
-        await viewModel.LoadAsync();
-        await window.ShowDialog(owner);
-    }
-
-    public async Task CreateVariantAndOpenAsync(
+    public Task CreateVariantAndOpenAsync(
         Guid quizId,
         IReadOnlyList<MaterialSelection>? materials = null,
         IProgress<LlmToolActivity>? toolProgress = null,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        using var scope = Services.CreateScope();
-        var settingsStore = scope.ServiceProvider.GetRequiredService<ILlmSettingsStore>();
-        var variantService = scope.ServiceProvider.GetRequiredService<IQuizVariantService>();
-        var quizService = scope.ServiceProvider.GetRequiredService<IQuizService>();
-
-        var source = await quizService.GetById(quizId, cancellationToken);
-        var library = await quizService.ListLibrary(cancellationToken);
-        var folderId = ResolveFolderId(source, library);
-
-        var settings = await settingsStore.Load(cancellationToken);
-        var result = await variantService.CreateVariant(
-            new QuizVariantRequest(source, materials),
-            settings,
-            toolProgress,
-            cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // Allocate the title immediately before create/save so a quiz added during the LLM wait
-        // is reflected in the next free «вариант N».
-        library = await quizService.ListLibrary(cancellationToken);
-        var titlesInFolder = library
-            .Where(entry => entry.FolderId == folderId)
-            .Select(entry => entry.Title)
-            .ToList();
-        var title = QuizVariantTitle.Next(source.Title, titlesInFolder);
-
-        var id = await quizService.Create(folderId, cancellationToken);
-        var existing = await quizService.GetById(id, cancellationToken);
-        await quizService.Save(existing with
-        {
-            Title = title,
-            Questions = result.Quiz.Questions,
-            Mode = source.Mode,
-            TimeLimitMinutes = source.TimeLimitMinutes,
-            MarkScaleId = source.MarkScaleId,
-            QuestionShuffle = source.QuestionShuffle
-        }, cancellationToken);
-
-        QuizWorkspace.ShowQuestionsTab();
-
-        await SelectQuizInWorkspaceAsync(id);
-
-        var message = result.CopiedImageQuestions > 0
-            ? $"Создан вариант «{title}». Вопросов с изображением без изменений: {result.CopiedImageQuestions}."
-            : $"Создан вариант «{title}».";
-        Notifier.Show(message, NotificationType.Success);
-    }
-
-    private static Guid? ResolveFolderId(QuizContent source, IReadOnlyList<QuizLibraryEntry> library)
-    {
-        foreach (var entry in library)
-        {
-            if (entry.Id == source.Id)
-            {
-                return entry.FolderId;
-            }
-        }
-
-        return null;
-    }
+        CancellationToken cancellationToken = default) =>
+        _dialogs.CreateVariantAndOpenAsync(quizId, materials, toolProgress, cancellationToken);
 
     [RelayCommand(CanExecute = nameof(CanConfigureFirewall))]
     private Task ConfigureFirewallAsync() => _web.ConfigureFirewallAsync();

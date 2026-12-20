@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Desktop.ViewModels;
 
 namespace StepInDev.Quiz.Desktop.TestSupport;
@@ -16,6 +17,10 @@ public sealed class EditorTestHost : IDisposable
         CrosswordService = new FakeCrosswordService();
         CrosswordFolders = new FakeCrosswordFolderService();
         CrosswordPackage = new FakeCrosswordPackageService();
+        TypingTexts = new FakeTypingTextService();
+        TypingFolders = new FakeTypingFolderService();
+        TypingCatalog = new FakeTypingCatalogService();
+        BuiltInTypingTexts = new BuiltInTypingTexts();
         UiPreferences = new FakeUiPreferencesStore();
         Images = new FakeQuizImageService();
         MarkScales = new FakeMarkScaleService(FakeMarkScaleService.Starter());
@@ -30,6 +35,10 @@ public sealed class EditorTestHost : IDisposable
         services.AddScoped<ICrosswordService>(_ => CrosswordService);
         services.AddScoped<ICrosswordFolderService>(_ => CrosswordFolders);
         services.AddScoped<ICrosswordPackageService>(_ => CrosswordPackage);
+        services.AddScoped<ITypingTextService>(_ => TypingTexts);
+        services.AddScoped<ITypingFolderService>(_ => TypingFolders);
+        services.AddScoped<ITypingCatalogService>(_ => TypingCatalog);
+        services.AddSingleton<IBuiltInTypingTexts>(_ => BuiltInTypingTexts);
         services.AddScoped<IQuizImageService>(_ => Images);
         services.AddScoped<IGenerationPreferencesStore>(_ => GenerationPreferences);
         services.AddSingleton<IUiPreferencesStore>(_ => UiPreferences);
@@ -56,6 +65,14 @@ public sealed class EditorTestHost : IDisposable
     public FakeCrosswordFolderService CrosswordFolders { get; }
 
     public FakeCrosswordPackageService CrosswordPackage { get; }
+
+    public FakeTypingTextService TypingTexts { get; }
+
+    public FakeTypingFolderService TypingFolders { get; }
+
+    public FakeTypingCatalogService TypingCatalog { get; }
+
+    public BuiltInTypingTexts BuiltInTypingTexts { get; }
 
     public FakeQuizImageService Images { get; }
 

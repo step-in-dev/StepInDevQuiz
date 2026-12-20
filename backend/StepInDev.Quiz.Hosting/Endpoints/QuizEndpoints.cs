@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Hosting.StudentHost;
 
@@ -37,7 +38,43 @@ public static class QuizEndpoints
         var crosswords = endpoints.MapGroup("/api/crosswords").AddEndpointFilter(filter);
         crosswords.MapGet("/{code}", GetStudentCrossword);
 
+        var typing = endpoints.MapGroup("/api/typing").AddEndpointFilter(filter);
+        typing.MapGet("/texts/{code}", GetStudentTypingText);
+        typing.MapGet("/catalog/{code}", GetStudentTypingCatalog);
+        typing.MapGet("/catalog/{code}/texts/{itemId}", GetStudentTypingCatalogText);
+
         return endpoints;
+    }
+
+    private static async Task<IResult> GetStudentTypingText(
+        string code,
+        HttpContext httpContext,
+        ITypingTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
+        return Results.Ok(await taking.GetStudentText(code, cancellationToken));
+    }
+
+    private static async Task<IResult> GetStudentTypingCatalog(
+        string code,
+        HttpContext httpContext,
+        ITypingTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
+        return Results.Ok(await taking.GetStudentCatalog(code, cancellationToken));
+    }
+
+    private static async Task<IResult> GetStudentTypingCatalogText(
+        string code,
+        string itemId,
+        HttpContext httpContext,
+        ITypingTakingService taking,
+        CancellationToken cancellationToken)
+    {
+        httpContext.Response.Headers.CacheControl = NoStoreCacheControl;
+        return Results.Ok(await taking.GetStudentCatalogText(code, itemId, cancellationToken));
     }
 
     private static async Task<IResult> GetStudentCrossword(
@@ -171,6 +208,8 @@ public static class QuizEndpoints
         {
             JoinCodeTarget.Quiz => Html(httpContext, StudentPages.Take(normalized, version)),
             JoinCodeTarget.Crossword => Html(httpContext, StudentPages.TakeCrossword(normalized, version)),
+            JoinCodeTarget.TypingText => Html(httpContext, StudentPages.TakeTyping(normalized, version)),
+            JoinCodeTarget.TypingCatalog => Html(httpContext, StudentPages.TakeTypingCatalog(normalized, version)),
             _ => Html(
                 httpContext,
                 StudentPages.Index(version, "Задание с таким кодом не найдено.", normalized))

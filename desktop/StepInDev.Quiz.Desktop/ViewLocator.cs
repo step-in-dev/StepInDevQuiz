@@ -15,8 +15,11 @@ public class ViewLocator : IDataTemplate
         null => null,
         QuizWorkspaceViewModel => new QuizWorkspaceView(),
         CrosswordWorkspaceViewModel => new CrosswordWorkspaceView(),
+        TypingWorkspaceViewModel => new TypingWorkspaceView(),
         QuizEditorViewModel => new QuizEditorView(),
         CrosswordDetailsViewModel => new CrosswordDetailsView(),
+        TypingTextEditorViewModel => new TypingTextEditorView(),
+        TypingCatalogSettingsViewModel => new TypingCatalogSettingsView(),
         QuizAttemptsPanelViewModel => new QuizAttemptsPanelView(),
         _ => new TextBlock { Text = "Не найдено: " + param.GetType().Name }
     };
@@ -25,8 +28,11 @@ public class ViewLocator : IDataTemplate
     {
         QuizWorkspaceViewModel => true,
         CrosswordWorkspaceViewModel => true,
+        TypingWorkspaceViewModel => true,
         QuizEditorViewModel => true,
         CrosswordDetailsViewModel => true,
+        TypingTextEditorViewModel => true,
+        TypingCatalogSettingsViewModel => true,
         QuizAttemptsPanelViewModel => true,
         _ => false
     };

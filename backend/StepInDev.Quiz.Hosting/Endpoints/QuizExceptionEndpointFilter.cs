@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Quizzes;
+using StepInDev.Quiz.Application.Typing;
 
 namespace StepInDev.Quiz.Hosting.Endpoints;
 
@@ -21,6 +22,14 @@ public sealed class QuizExceptionEndpointFilter : IEndpointFilter
         catch (CrosswordNotFoundException ex)
         {
             return Results.NotFound(new ApiErrorResponse(ex.Message));
+        }
+        catch (TypingTextNotFoundException ex)
+        {
+            return Results.NotFound(new ApiErrorResponse(ex.Message));
+        }
+        catch (TypingTextNotReadyException ex)
+        {
+            return Results.BadRequest(new TypingNotReadyErrorResponse(ex.Message, ex.Issues));
         }
         catch (QuizAttemptConflictException ex)
         {

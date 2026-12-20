@@ -400,6 +400,105 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.ToTable("QuizImages", (string)null);
                 });
 
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingCatalogConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EnableBe")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EnableEn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("EnableRu")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShowBuiltIn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShowCustom")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("TypingCatalogConfigs", (string)null);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("TypingFolders", (string)null);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingText", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FolderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Language")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("FolderId");
+
+                    b.ToTable("TypingTexts", (string)null);
+                });
+
             modelBuilder.Entity("StepInDev.Quiz.Domain.Attempts.QuizAttempt", b =>
                 {
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.Quiz", null)
@@ -465,6 +564,14 @@ namespace StepInDev.Quiz.Infrastructure.Persistence.Sqlite.Migrations
                     b.HasOne("StepInDev.Quiz.Domain.Quizzes.MarkScale", null)
                         .WithMany()
                         .HasForeignKey("MarkScaleId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("StepInDev.Quiz.Domain.Typing.TypingText", b =>
+                {
+                    b.HasOne("StepInDev.Quiz.Domain.Typing.TypingFolder", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:StepInDev.Quiz.Desktop.ViewModels"
+             xmlns:conv="using:StepInDev.Quiz.Desktop.Converters"
+             xmlns:quizzes="using:StepInDev.Quiz.Application.Quizzes"
+             x:Class="StepInDev.Quiz.Desktop.Views.TypingWorkspaceView"
+             x:DataType="vm:TypingWorkspaceViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="TypingNodeTemplate" x:DataType="vm:TypingTreeNodeViewModel">
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,1">
+                <Ellipse Width="8"
+                         Height="8"
+                         Margin="0,0,6,0"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding ShowReadyDot}"
+                         Fill="{StaticResource AppAccentBrush}"
+                         Opacity="{Binding IsReady}" />
+                <PathIcon Grid.Column="0"
+                          Data="{StaticResource FolderIcon}"
+                          Width="14"
+                          Height="14"
+                          Margin="0,0,6,0"
+                          IsVisible="{Binding IsFolder}" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding DisplayTitle}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           FontWeight="{Binding IsHeader, Converter={x:Static conv:BoolToFontWeightConverter.Instance}}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding LanguageBadge}"
+                           Opacity="0.7"
+                           Margin="8,0,0,0"
+                           IsVisible="{Binding ShowLanguageBadge}"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <DockPanel Margin="8,4,8,8"
+               Background="Transparent">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding TreePaneWidth, Mode=TwoWay, Converter={x:Static conv:PixelsToGridLengthConverter.Instance}}"
+                                  MinWidth="{x:Static quizzes:UiPreferences.MinTreePaneWidth}"
+                                  MaxWidth="{x:Static quizzes:UiPreferences.MaxTreePaneWidth}" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="240" />
+            </Grid.ColumnDefinitions>
+
+            <Border Background="{StaticResource AppCardBrush}"
+                    BorderBrush="{StaticResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Top"
+                            Classes="quiet"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Margin="0,0,0,8"
+                            Command="{Binding SelectCatalogCommand}"
+                            Classes.active="{Binding IsCatalogSelected}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <PathIcon Data="{StaticResource BookOpenIcon}"
+                                      Width="16"
+                                      Height="16"
+                                      Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Свободный тренажёр"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding CatalogCode}"
+                                       FontFamily="Consolas, Menlo, monospace"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0" />
+                        </Grid>
+                    </Button>
+
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                Margin="0,0,0,8">
+                        <Button Content="Все"
+                                Classes="quiet"
+                                Classes.active="{Binding IsFilterAll}"
+                                Command="{Binding FilterAllCommand}" />
+                        <Button Content="RU"
+                                Classes="quiet"
+                                Classes.active="{Binding IsFilterRu}"
+                                Command="{Binding FilterRuCommand}" />
+                        <Button Content="EN"
+                                Classes="quiet"
+                                Classes.active="{Binding IsFilterEn}"
+                                Command="{Binding FilterEnCommand}" />
+                        <Button Content="BE"
+                                Classes="quiet"
+                                Classes.active="{Binding IsFilterBe}"
+                                Command="{Binding FilterBeCommand}" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Top"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                Margin="0,0,0,8">
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Текст"
+                                Command="{Binding NewTextCommand}">
+                            <PathIcon Data="{StaticResource DocumentAddIcon}" Width="16" Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Новая папка"
+                                Command="{Binding NewFolderCommand}">
+                            <PathIcon Data="{StaticResource FolderAddIcon}" Width="16" Height="16" />
+                        </Button>
+                        <Button Classes="icon quiet"
+                                ToolTip.Tip="Импорт .txt"
+                                Command="{Binding ImportTxtCommand}">
+                            <PathIcon Data="{StaticResource ArrowImportIcon}" Width="16" Height="16" />
+                        </Button>
+                    </StackPanel>
+
+                    <TextBox DockPanel.Dock="Top"
+                             Text="{Binding SearchText}"
+                             PlaceholderText="Поиск…"
+                             Margin="0,0,0,8" />
+
+                    <ScrollViewer>
+                        <StackPanel Spacing="8">
+                            <ListBox ItemsSource="{Binding CustomNodes}"
+                                     SelectedItem="{Binding SelectedNode}"
+                                     ItemTemplate="{StaticResource TypingNodeTemplate}">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Переименовать…"
+                                                  Command="{Binding RenameFolderCommand}"
+                                                  IsVisible="{Binding IsFolderSelected}" />
+                                        <MenuItem Header="Дублировать"
+                                                  Command="{Binding DuplicateSelectedCommand}"
+                                                  IsVisible="{Binding IsCustomTextSelected}" />
+                                        <MenuItem Header="Экспорт в .txt…"
+                                                  Command="{Binding ExportSelectedCommand}"
+                                                  IsVisible="{Binding IsCustomTextSelected}" />
+                                        <MenuItem Header="Удалить…"
+                                                  Command="{Binding DeleteSelectedCommand}"
+                                                  IsVisible="{Binding IsCustomTextSelected}" />
+                                        <MenuItem Header="Удалить…"
+                                                  Command="{Binding DeleteSelectedCommand}"
+                                                  IsVisible="{Binding IsFolderSelected}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                            </ListBox>
+                            <ListBox ItemsSource="{Binding BuiltInNodes}"
+                                     SelectedItem="{Binding SelectedNode}"
+                                     ItemTemplate="{StaticResource TypingNodeTemplate}">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Дублировать в мои тексты"
+                                                  Command="{Binding DuplicateSelectedCommand}"
+                                                  IsVisible="{Binding IsBuiltInTextSelected}" />
+                                        <MenuItem Header="Копировать код"
+                                                  Command="{Binding CopySelectedCodeCommand}"
+                                                  IsVisible="{Binding IsBuiltInTextSelected}" />
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                            </ListBox>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1"
+                          Classes="pane"
+                          Background="Transparent" />
+
+            <Panel Grid.Column="2">
+                <TextBlock Text="Выберите текст слева или откройте «Свободный тренажёр»"
+                           IsVisible="{Binding SelectedRightPane, Converter={x:Static ObjectConverters.IsNull}}"
+                           Opacity="0.7"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center" />
+                <ContentControl Content="{Binding SelectedRightPane}"
+                                IsVisible="{Binding SelectedRightPane, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Panel>
+        </Grid>
+    </DockPanel>
+</UserControl>

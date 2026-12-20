@@ -4,5 +4,7 @@ public enum JoinCodeTarget
 {
     None,
     Quiz,
-    Crossword
+    Crossword,
+    TypingText,
+    TypingCatalog
 }

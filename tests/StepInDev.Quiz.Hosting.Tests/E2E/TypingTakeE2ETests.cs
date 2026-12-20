@@ -1,0 +1,128 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Hosting.Tests.E2E;
+
+[TestFixture]
+[NonParallelizable]
+public sealed class TypingTakeE2ETests
+{
+    private KestrelStudentHostFactory _factory = null!;
+    private IBrowserContext _context = null!;
+    private IPage _page = null!;
+    private PlaywrightPageDiagnostics? _diagnostics;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _factory = new KestrelStudentHostFactory();
+        _context = await PlaywrightBrowserFixture.Browser.NewContextAsync();
+        _page = await _context.NewPageAsync();
+        _diagnostics = PlaywrightPageDiagnostics.Attach(_page);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        _diagnostics?.WriteIfTestFailed();
+        _diagnostics?.Dispose();
+        _diagnostics = null;
+
+        if (_context is not null)
+        {
+            await _context.DisposeAsync();
+        }
+
+        _factory?.Dispose();
+    }
+
+    [Test]
+    public async Task CustomText_BlocksMistakesCompletesAndTogglesKeyboard()
+    {
+        var seeded = await SeedReadyText("кот сидит.");
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{seeded.Code}");
+
+        var typing = _page.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator("h1")).ToHaveTextAsync(seeded.Title);
+        var input = typing.Locator(".typing-input");
+        await input.ClickAsync();
+
+        await TypeKey(input, "x");
+        await Assertions.Expect(typing.Locator(".hud")).ToContainTextAsync("Ошибки: 1");
+        await Assertions.Expect(typing.Locator(".ch.is-current")).ToHaveTextAsync("к");
+
+        await typing.Locator(".keyboard-toggle").ClickAsync();
+        await Assertions.Expect(typing.Locator(".keyboard")).ToBeVisibleAsync();
+        await Assertions.Expect(typing.Locator(".key.is-target")).ToBeVisibleAsync();
+
+        await TypeBody(input, "кот сидит.");
+        await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
+        await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("зн/мин");
+        await Assertions.Expect(typing.Locator(".summary")).ToContainTextAsync("Точность");
+    }
+
+    [Test]
+    public async Task Catalog_FiltersBelarusianTextAndReturnsToList()
+    {
+        var catalog = await GetCatalogSettings();
+        await _page.GotoAsync($"{_factory.BaseAddress}/take/{catalog.Code}");
+
+        var root = _page.Locator("stepindev-typing-catalog");
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Свободный тренажёр");
+        await root.Locator(".chip", new() { HasText = "BE" }).ClickAsync();
+        await root.Locator(".catalog-card", new() { HasText = "Дом і двор" }).ClickAsync();
+
+        var typing = root.Locator("stepindev-typing");
+        await Assertions.Expect(typing.Locator("h1")).ToBeVisibleAsync();
+        var body = await FetchCatalogText(catalog.Code, "be-warmup-01");
+        var input = typing.Locator(".typing-input");
+        await input.ClickAsync();
+        await TypeBody(input, body);
+        await Assertions.Expect(typing.Locator(".summary h2")).ToHaveTextAsync("Текст завершён");
+
+        await typing.Locator("button.linkish").ClickAsync();
+        await Assertions.Expect(root.Locator("h1")).ToHaveTextAsync("Свободный тренажёр");
+    }
+
+    private static async Task TypeBody(ILocator input, string body)
+    {
+        foreach (var ch in body)
+        {
+            await TypeKey(input, ch.ToString());
+        }
+    }
+
+    private static async Task TypeKey(ILocator input, string key)
+    {
+        await input.EvaluateAsync(
+            @"(el, key) => {
+                el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            }",
+            key);
+    }
+
+    private async Task<TypingTextDetails> SeedReadyText(string body)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ITypingTextService>();
+        var id = await service.Create("Кот", TypingLanguage.Ru, body, folderId: null);
+        return await service.GetById(id);
+    }
+
+    private async Task<TypingCatalogSettings> GetCatalogSettings()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<ITypingCatalogService>();
+        return await service.GetSettings();
+    }
+
+    private async Task<string> FetchCatalogText(string catalogCode, string itemId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var taking = scope.ServiceProvider.GetRequiredService<ITypingTakingService>();
+        var document = await taking.GetStudentCatalogText(catalogCode, itemId);
+        return document.Body;
+    }
+}

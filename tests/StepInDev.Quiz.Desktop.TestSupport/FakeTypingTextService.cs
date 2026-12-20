@@ -1,0 +1,144 @@
+using StepInDev.Quiz.Application.Typing;
+using StepInDev.Quiz.Domain;
+using StepInDev.Quiz.Domain.Typing;
+
+namespace StepInDev.Quiz.Desktop.TestSupport;
+
+public sealed class FakeTypingTextService : ITypingTextService
+{
+    private readonly Dictionary<Guid, TypingTextDetails> _items = [];
+    private readonly BuiltInTypingTexts _builtIn = new();
+
+    public IReadOnlyDictionary<Guid, TypingTextDetails> Items => _items;
+
+    public int UpdateCallCount { get; private set; }
+
+    public void Seed(TypingTextDetails details)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+        _items[details.Id] = details;
+    }
+
+    public Task<Guid> Create(
+        string title,
+        TypingLanguage language,
+        string body,
+        Guid? folderId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        _items[id] = new TypingTextDetails(
+            id,
+            title?.Trim() ?? string.Empty,
+            language,
+            body ?? string.Empty,
+            JoinCode.Generate(),
+            folderId,
+            now,
+            now);
+        return Task.FromResult(id);
+    }
+
+    public Task Update(
+        Guid id,
+        string title,
+        TypingLanguage language,
+        string body,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        UpdateCallCount++;
+        var existing = Require(id);
+        _items[id] = existing with
+        {
+            Title = title?.Trim() ?? string.Empty,
+            Language = language,
+            Body = body ?? string.Empty,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        return Task.CompletedTask;
+    }
+
+    public Task<Guid> DuplicateBuiltIn(
+        string builtInId,
+        Guid? folderId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_builtIn.TryGetById(builtInId, out var text))
+        {
+            throw new TypingTextNotFoundException($"Встроенный текст «{builtInId}» не найден.");
+        }
+
+        return Create(text.Title, text.Language, text.Body, folderId, cancellationToken);
+    }
+
+    public Task<TypingTextDetails> GetById(Guid id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Require(id));
+    }
+
+    public Task<IReadOnlyList<TypingTextLibraryEntry>> ListLibrary(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyList<TypingTextLibraryEntry> entries = _items.Values
+            .Select(item =>
+            {
+                var draft = TypingText.Create(
+                    item.Title,
+                    item.Language,
+                    item.Body,
+                    item.FolderId,
+                    TimeProvider.System,
+                    item.Code);
+                return new TypingTextLibraryEntry(
+                    item.Id,
+                    item.Title,
+                    item.Language,
+                    item.Code,
+                    item.FolderId,
+                    item.Body.Length,
+                    TypingReadiness.Check(draft).IsReady,
+                    item.CreatedAt,
+                    item.UpdatedAt);
+            })
+            .ToList();
+        return Task.FromResult(entries);
+    }
+
+    public Task Rename(Guid id, string title, CancellationToken cancellationToken = default)
+    {
+        var existing = Require(id);
+        _items[id] = existing with { Title = title?.Trim() ?? string.Empty, UpdatedAt = DateTimeOffset.UtcNow };
+        return Task.CompletedTask;
+    }
+
+    public Task MoveToFolder(Guid textId, Guid? folderId, CancellationToken cancellationToken = default)
+    {
+        var existing = Require(textId);
+        _items[textId] = existing with { FolderId = folderId, UpdatedAt = DateTimeOffset.UtcNow };
+        return Task.CompletedTask;
+    }
+
+    public Task Delete(Guid id, CancellationToken cancellationToken = default)
+    {
+        _items.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task<string> RegenerateCode(Guid id, CancellationToken cancellationToken = default)
+    {
+        var existing = Require(id);
+        var code = JoinCode.Generate();
+        _items[id] = existing with { Code = code, UpdatedAt = DateTimeOffset.UtcNow };
+        return Task.FromResult(code);
+    }
+
+    private TypingTextDetails Require(Guid id) =>
+        _items.TryGetValue(id, out var details)
+            ? details
+            : throw new TypingTextNotFoundException(id);
+}

@@ -165,6 +165,55 @@ public static class ShellDialogs
         return file?.TryGetLocalPath();
     }
 
+    public static async Task<string?> PickOpenTxtPathAsync()
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Импорт текста",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Текстовый файл")
+                {
+                    Patterns = ["*.txt"]
+                }
+            ]
+        });
+
+        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public static async Task<string?> PickSaveTxtPathAsync(string suggestedFileName)
+    {
+        var owner = GetOwnerWindow();
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Экспорт в .txt",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "txt",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Текстовый файл")
+                {
+                    Patterns = ["*.txt"]
+                }
+            ]
+        });
+
+        return file?.TryGetLocalPath();
+    }
+
     public static async Task<string?> PickOpenCrosswordPackagePathAsync()
     {
         var owner = GetOwnerWindow();

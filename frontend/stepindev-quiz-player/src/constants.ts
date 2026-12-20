@@ -13,5 +13,11 @@ export const CROSSWORD_TAG = 'stepindev-crossword';
 /** Loopback classroom discussion host: anonymous per-question analytics. */
 export const REVIEW_TAG = 'stepindev-quiz-review';
 
+/** Classroom typing tutor: strict inline practice for one text. */
+export const TYPING_TAG = 'stepindev-typing';
+
+/** Classroom free-practice catalog: students pick a language and text. */
+export const TYPING_CATALOG_TAG = 'stepindev-typing-catalog';
+
 /** In-page JSON payload used by player tests (`mountEmbedded`). */
 export const TEST_DOCUMENT_SCRIPT_ID = 'test-document';

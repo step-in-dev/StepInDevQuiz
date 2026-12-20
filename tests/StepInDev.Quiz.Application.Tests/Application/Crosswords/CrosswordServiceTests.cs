@@ -2,6 +2,7 @@ using StepInDev.Quiz.Application;
 using StepInDev.Quiz.Application.Crosswords;
 using StepInDev.Quiz.Application.Tests.Domain;
 using StepInDev.Quiz.Application.Tests.Infrastructure;
+using StepInDev.Quiz.Application.Typing;
 using StepInDev.Quiz.Domain;
 using StepInDev.Quiz.Domain.Crosswords;
 using QuizAggregate = StepInDev.Quiz.Domain.Quizzes.Quiz;
@@ -149,7 +150,11 @@ public sealed class CrosswordServiceTests
         var time = new StubTimeProvider(new DateTimeOffset(2026, 3, 1, 8, 0, 0, TimeSpan.Zero));
         var quizzes = new FakeQuizRepository();
         var crosswords = new FakeCrosswordRepository();
-        var joinCodes = new JoinCodeService(quizzes, crosswords);
+        var joinCodes = new JoinCodeService(
+            quizzes,
+            crosswords,
+            new FakeTypingTextRepository(),
+            new BuiltInTypingTexts());
         await quizzes.Add(QuizAggregate.Create(time, code: "AAAAAA"));
         var service = new CrosswordService(crosswords, time, joinCodes);
 

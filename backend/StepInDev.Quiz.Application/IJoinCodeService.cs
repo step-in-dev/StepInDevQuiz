@@ -7,5 +7,6 @@ public interface IJoinCodeService
     Task<string> GenerateUnique(
         Guid? exceptQuizId = null,
         Guid? exceptCrosswordId = null,
+        Guid? exceptTypingTextId = null,
         CancellationToken cancellationToken = default);
 }

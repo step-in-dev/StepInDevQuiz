@@ -1,0 +1,142 @@
+[
+  {
+    "id": "en-warmup-01",
+    "code": "CUAC2H",
+    "title": "Home and yard",
+    "category": "Warmup",
+    "body": "Mom washed the frame by the window, Dad read the paper at the table, and the cat slept on the warm sill all evening."
+  },
+  {
+    "id": "en-warmup-02",
+    "code": "D56SSU",
+    "title": "Morning at school",
+    "category": "Warmup",
+    "body": "In the morning children walk to school along a familiar street. In class they read a story, write words, and count sums."
+  },
+  {
+    "id": "en-warmup-03",
+    "code": "DA8C6G",
+    "title": "Garden after rain",
+    "category": "Warmup",
+    "body": "After the rain the garden smells of wet earth. Drops of water shine on the leaves, and the path looks dark and fresh."
+  },
+  {
+    "id": "en-warmup-04",
+    "code": "EKB9MD",
+    "title": "Quiet evening",
+    "category": "Warmup",
+    "body": "In the evening the house is quiet and calm. The lamp burns above the table, the kettle hums in the kitchen, a book lies by the notebook."
+  },
+  {
+    "id": "en-warmup-05",
+    "code": "F6JDWE",
+    "title": "First snow",
+    "category": "Warmup",
+    "body": "The first snow fell, and the yard turned white. Footprints lead to the gate, and light flakes rest on the branches."
+  },
+  {
+    "id": "en-general-01",
+    "code": "FN95KM",
+    "title": "River and forest",
+    "category": "General",
+    "body": "The river flows slowly between the hills. Willows grow on the bank, and birds can be heard in the forest. In summer it stays cool here even at noon, and a narrow path leads to an old wooden bridge over the water."
+  },
+  {
+    "id": "en-general-02",
+    "code": "FV59PY",
+    "title": "How plants grow",
+    "category": "General",
+    "body": "Plants need light, water, and warmth. Roots take moisture from the soil, and leaves catch sunlight. If you care for a sprout every day, water it, and keep it out of deep shade, it becomes strong and tall."
+  },
+  {
+    "id": "en-general-03",
+    "code": "GABG29",
+    "title": "School library",
+    "category": "General",
+    "body": "The library smells of paper and silence. Fairy tales, problem books, and atlases stand on the shelves. You can take a book home, read it in the evening, and return it in a week so another student can borrow it."
+  },
+  {
+    "id": "en-general-04",
+    "code": "GS5ETM",
+    "title": "Why a rainbow appears",
+    "category": "General",
+    "body": "After rain a sunbeam passes through water drops and splits into colors. That is how a rainbow appears: red on top and violet below. It is best to look at it with your back to the sun, then the whole arc is visible."
+  },
+  {
+    "id": "en-general-05",
+    "code": "GSWNFB",
+    "title": "City park",
+    "category": "General",
+    "body": "The park has alleys, benches, and a pond. Athletes run here in the morning, families walk in the day, and lamps light up in the evening. A park helps the city breathe, gives shade in the heat, and offers a quiet walk."
+  },
+  {
+    "id": "en-informatics-01",
+    "code": "GW4N2X",
+    "title": "What an algorithm is",
+    "category": "Informatics",
+    "body": "An algorithm is a precise order of steps for solving a task. First we read the condition, then we choose an action and check the result. A computer runs an algorithm quickly and without fatigue if the steps are clear."
+  },
+  {
+    "id": "en-informatics-02",
+    "code": "HNV7Y5",
+    "title": "File and folder",
+    "category": "Informatics",
+    "body": "A file stores text, a picture, or a program. A folder gathers files so they are easier to find. A clear file name helps you remember what is inside even a month later, when the desktop is full of other work."
+  },
+  {
+    "id": "en-informatics-03",
+    "code": "HSFQKQ",
+    "title": "Keyboard and input",
+    "category": "Informatics",
+    "body": "A keyboard sends letters, digits, and commands to the computer. Each key has its own place, so fingers learn to find them almost without looking. The more accurate the input, the fewer errors appear in the text."
+  },
+  {
+    "id": "en-informatics-04",
+    "code": "K5BMHF",
+    "title": "Network and address",
+    "category": "Informatics",
+    "body": "Computers on a network exchange data by addresses. A browser opens a page if the address is typed correctly. Do not share a password: that is how you protect your files, mail, and school work from strangers."
+  },
+  {
+    "id": "en-informatics-05",
+    "code": "KCN4X6",
+    "title": "Program and command",
+    "category": "Informatics",
+    "body": "A program is a set of commands for a computer. A command can add numbers, show a word, or check an answer. If a command is written exactly, the computer will run it the same way many times in a row."
+  },
+  {
+    "id": "en-hard-01",
+    "code": "KXG4Y4",
+    "title": "She sells seashells",
+    "category": "Hard",
+    "body": "She sells seashells by the seashore. The shells she sells are seashells, I am sure. Unique New York, unique New York. How much wood would a woodchuck chuck?"
+  },
+  {
+    "id": "en-hard-02",
+    "code": "N4KZ5B",
+    "title": "Digits and signs",
+    "category": "Hard",
+    "body": "In 2026 the lesson started at 8:30. The journal showed marks 9, 10, and 8, and task #14 asked for 25% of 80. The answer was written in the notebook: 20."
+  },
+  {
+    "id": "en-hard-03",
+    "code": "NH2NUM",
+    "title": "Quick brown fox",
+    "category": "Hard",
+    "body": "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. Amazingly few discotheques provide jukeboxes. Sphinx of black quartz, judge my vow."
+  },
+  {
+    "id": "en-hard-04",
+    "code": "NX2N7K",
+    "title": "Punctuation on the way",
+    "category": "Hard",
+    "body": "Stop! Who goes there? It is I, the postman. A letter, a card, a paper - all in the bag. Where to take them? 7 Peace Street, flat 12. May I leave them by the door? Yes, you may."
+  },
+  {
+    "id": "en-hard-05",
+    "code": "PVWYR5",
+    "title": "Mixed set",
+    "category": "Hard",
+    "body": "How razorback-jumping frogs can level six piqued gymnasts! Then type the mixed line: 120 km/h, window #3, room 12-B. Keep the rhythm even when the signs change."
+  }
+]

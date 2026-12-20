@@ -1,0 +1,258 @@
+:host {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+  color: var(--ink);
+  line-height: 1.5;
+  background: var(--bg);
+}
+
+.typing,
+.catalog {
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.4rem 1.1rem 2.2rem;
+}
+
+.typing-header,
+.hud,
+.summary-actions,
+.catalog-tabs,
+.catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.typing-header h1,
+.catalog h1 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.lang-badge,
+.chip,
+.keyboard-toggle,
+.summary-actions button,
+.catalog-card {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-control);
+}
+
+.lang-badge {
+  padding: 0.1rem 0.45rem;
+  font-weight: 700;
+}
+
+.hud {
+  margin: 0.9rem 0;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.progress {
+  flex: 1 1 8rem;
+  height: 0.45rem;
+  background: var(--track);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0;
+  background: var(--teal);
+}
+
+.keyboard-toggle,
+.chip,
+.summary-actions button,
+.linkish {
+  cursor: pointer;
+  padding: 0.35rem 0.7rem;
+}
+
+.keyboard-toggle.is-on,
+.chip.is-active {
+  background: var(--wash);
+  border-color: var(--teal);
+}
+
+.linkish {
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  padding: 0;
+}
+
+.typing-box {
+  position: relative;
+  min-height: 8.5rem;
+  max-height: 11.5rem;
+  overflow: auto;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  font-size: 1.45rem;
+  line-height: 1.7;
+}
+
+.typing-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.ch.is-done {
+  color: var(--good);
+}
+
+.ch.is-current {
+  background: var(--active-word-bg);
+  border-radius: 0.15rem;
+}
+
+.ch.is-wrong {
+  background: var(--wrong-bg);
+  color: var(--wrong);
+}
+
+.typing-box.is-shake {
+  animation: typing-shake 0.22s ease;
+}
+
+.layout-banner {
+  margin: 0 0 0.8rem;
+  padding: 0.65rem 0.8rem;
+  background: #fff4d6;
+  color: var(--warning-ink);
+  border: 1px solid #e6c56a;
+  border-radius: var(--radius-card);
+}
+
+.keyboard-wrap {
+  margin-top: 1rem;
+}
+
+.keyboard {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.keyboard-row {
+  display: flex;
+  gap: 0.28rem;
+}
+
+.key {
+  flex: 1 1 0;
+  min-height: 2.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  font-size: 0.92rem;
+  background: var(--surface);
+}
+
+.key.is-home {
+  box-shadow: inset 0 -2px 0 var(--teal);
+}
+
+.key.is-target,
+.key.is-target-shift {
+  outline: 2px solid var(--teal);
+  background: var(--wash);
+}
+
+.key.is-wrong {
+  background: var(--wrong-bg);
+  border-color: var(--bad);
+}
+
+.zone-lp {
+  background: #f3e4e4;
+}
+.zone-lr {
+  background: #f6ead8;
+}
+.zone-lm {
+  background: #f4f0d4;
+}
+.zone-li {
+  background: #e4f0dc;
+}
+.zone-ri {
+  background: #dceee8;
+}
+.zone-rm {
+  background: #dce8f3;
+}
+.zone-rr {
+  background: #e6e2f3;
+}
+.zone-rp {
+  background: #f0e2ee;
+}
+.zone-thumb {
+  background: #ece8df;
+}
+
+.summary {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.catalog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.85rem 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.catalog-empty,
+.typing-error {
+  padding: 1rem;
+}
+
+@keyframes typing-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-box.is-shake {
+    animation: none;
+  }
+}
