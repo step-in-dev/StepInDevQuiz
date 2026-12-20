@@ -53,6 +53,7 @@ public sealed class DebounceGateTests
         const int burst = 8;
         var tasks = new List<Task>();
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowReentered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task? reentered = null;
 
         tasks.Add(gate.RunAsync(async cancellationToken =>
@@ -63,7 +64,11 @@ public sealed class DebounceGateTests
             {
                 cancellationToken.Register(() =>
                 {
-                    reentered = gate.RunAsync(cancellationToken => RunNumberedAsync(-1, cancellationToken));
+                    reentered = gate.RunAsync(async ct =>
+                    {
+                        await allowReentered.Task.WaitAsync(ct);
+                        await RunNumberedAsync(-1, ct);
+                    });
                 });
                 firstStarted.TrySetResult();
                 await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -86,6 +91,7 @@ public sealed class DebounceGateTests
             tasks.Add(gate.RunAsync(cancellationToken => RunNumberedAsync(n, cancellationToken)));
         }
 
+        allowReentered.TrySetResult();
         tasks.Add(reentered!);
         foreach (var task in tasks)
         {
@@ -99,7 +105,6 @@ public sealed class DebounceGateTests
             }
         }
 
-        Assert.That(reentered, Is.Not.Null);
         Assert.That(completed.ToArray(), Is.EqualTo(new[] { burst - 1 }));
         Assert.That(canceled, Is.EqualTo(tasks.Count - 1));
         Assert.That(maxInFlight, Is.EqualTo(1));
@@ -118,6 +123,20 @@ public sealed class DebounceGateTests
                 Interlocked.Decrement(ref inFlight);
             }
         }
+    }
+
+    [Test]
+    public void RunAsync_PropagatesUnrelatedCancellationAsTheOriginalException()
+    {
+        var gate = new DebounceGate();
+        using var other = new CancellationTokenSource();
+        other.Cancel();
+
+        var task = gate.RunAsync(_ => throw new OperationCanceledException("timeout", other.Token));
+        var ex = Assert.CatchAsync<OperationCanceledException>(async () => await task);
+
+        Assert.That(ex!.CancellationToken, Is.EqualTo(other.Token));
+        Assert.That(ex.Message, Does.Contain("timeout"));
     }
 
     private static async Task IgnoreCancellation(Task task)

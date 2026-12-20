@@ -16,7 +16,7 @@ internal sealed class DebounceGate
         var cts = new CancellationTokenSource();
         _cts = cts;
 
-        var completion = new TaskCompletionSource();
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _running = ObserveAsync(completion.Task);
         _ = RunCoreAsync(completion, previous, previousCts, action, cts.Token);
         await completion.Task;
@@ -53,7 +53,7 @@ internal sealed class DebounceGate
             await action(cancellationToken);
             completion.TrySetResult();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             completion.TrySetCanceled(cancellationToken);
         }
