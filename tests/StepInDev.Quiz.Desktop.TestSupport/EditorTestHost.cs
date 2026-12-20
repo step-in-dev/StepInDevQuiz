@@ -18,7 +18,7 @@ public sealed class EditorTestHost : IDisposable
         CrosswordFolders = new FakeCrosswordFolderService();
         CrosswordPackage = new FakeCrosswordPackageService();
         TypingTexts = new FakeTypingTextService();
-        TypingFolders = new FakeTypingFolderService();
+        TypingFolders = new FakeTypingFolderService(TypingTexts);
         TypingCatalog = new FakeTypingCatalogService();
         BuiltInTypingTexts = new BuiltInTypingTexts();
         UiPreferences = new FakeUiPreferencesStore();

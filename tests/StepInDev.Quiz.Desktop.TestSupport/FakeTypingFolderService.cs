@@ -5,6 +5,9 @@ namespace StepInDev.Quiz.Desktop.TestSupport;
 public sealed class FakeTypingFolderService : ITypingFolderService
 {
     private readonly List<TypingFolderSummary> _folders = [];
+    private readonly FakeTypingTextService? _texts;
+
+    public FakeTypingFolderService(FakeTypingTextService? texts = null) => _texts = texts;
 
     public void Seed(TypingFolderSummary folder)
     {
@@ -42,6 +45,7 @@ public sealed class FakeTypingFolderService : ITypingFolderService
     public Task Delete(Guid id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        _texts?.RemoveTextsInFolder(id);
         _folders.RemoveAll(folder => folder.Id == id);
         return Task.CompletedTask;
     }

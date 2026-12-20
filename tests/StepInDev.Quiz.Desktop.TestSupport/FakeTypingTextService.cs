@@ -19,6 +19,14 @@ public sealed class FakeTypingTextService : ITypingTextService
         _items[details.Id] = details;
     }
 
+    public void RemoveTextsInFolder(Guid folderId)
+    {
+        foreach (var id in _items.Where(item => item.Value.FolderId == folderId).Select(item => item.Key).ToList())
+        {
+            _items.Remove(id);
+        }
+    }
+
     public Task<Guid> Create(
         string title,
         TypingLanguage language,

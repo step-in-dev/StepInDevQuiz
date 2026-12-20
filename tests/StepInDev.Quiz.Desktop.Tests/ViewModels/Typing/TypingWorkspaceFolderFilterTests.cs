@@ -202,7 +202,7 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         Assert.That(
             confirmMessage,
-            Is.EqualTo("В папке «Школа» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?"));
+            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
         Assert.That(workspace.FindFolderNode(schoolId), Is.Not.Null);
         Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.True);
 
@@ -215,9 +215,43 @@ public sealed class TypingWorkspaceFolderFilterTests
 
         Assert.That(
             confirmMessage,
-            Is.EqualTo("В папке «Школа» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?"));
+            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
         Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
         Assert.That(workspace.CustomNodes.OfType<TypingFolderNodeViewModel>(), Is.Empty);
+        Assert.That(host.TypingTexts.Items.ContainsKey(textId), Is.False);
+    }
+
+    [Test]
+    public async Task DeleteFolder_WhileSearchHidesSiblingTexts_UsesTheSameHiddenTextsWarning()
+    {
+        using var host = new EditorTestHost();
+        var schoolId = Guid.NewGuid();
+        var catId = Guid.NewGuid();
+        var houseId = Guid.NewGuid();
+        host.TypingFolders.Seed(new TypingFolderSummary(schoolId, "Школа", DateTimeOffset.UtcNow));
+        host.TypingTexts.Seed(Details(catId, "Кот", "Кот сидит на окне.", folderId: schoolId));
+        host.TypingTexts.Seed(Details(houseId, "Дом", "Дом стоит у реки.", folderId: schoolId));
+        var workspace = host.Shell.TypingWorkspace;
+        await workspace.LoadAsync();
+        workspace.SearchText = "Кот";
+        workspace.SelectedNode = workspace.FindFolderNode(schoolId);
+        Assert.That(Folder(workspace, "Школа").ItemCount, Is.EqualTo(1));
+
+        string? confirmMessage = null;
+        workspace.ConfirmAsync = (_, message) =>
+        {
+            confirmMessage = message;
+            return Task.FromResult(true);
+        };
+
+        await workspace.DeleteSelectedCommand.ExecuteAsync(null);
+
+        Assert.That(
+            confirmMessage,
+            Is.EqualTo("В папке «Школа» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?"));
+        Assert.That(workspace.FindFolderNode(schoolId), Is.Null);
+        Assert.That(host.TypingTexts.Items.ContainsKey(catId), Is.False);
+        Assert.That(host.TypingTexts.Items.ContainsKey(houseId), Is.False);
     }
 
     [Test]

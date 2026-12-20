@@ -144,7 +144,7 @@ internal sealed class TypingWorkspaceMutations
     {
         if (_workspace.CountTextsInFolder(folder.Id) > folder.ItemCount)
         {
-            return $"В папке «{folder.Name}» есть тексты, скрытые текущим фильтром. Папка и все тексты в ней будут удалены. Продолжить?";
+            return $"В папке «{folder.Name}» есть тексты, которые сейчас скрыты. Папка и все тексты в ней будут удалены. Продолжить?";
         }
 
         return $"Папка «{folder.Name}» и тексты в ней будут удалены. Продолжить?";
